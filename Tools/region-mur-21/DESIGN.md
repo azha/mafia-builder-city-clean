@@ -216,7 +216,7 @@ en FR `:3393-3423` — aucune ne porte un rôle de ce tableau). Rôles soumis à
 porte une espace ordinaire) — dite ici pour qu'aucune confrontation « fr == maquette à l'octet » ne la
 certifie à l'envers. **Une seule valeur est concernée, la n° 12**, et le caractère y est **invisible** :
 la recopier **par `python3`** depuis ce fichier, jamais à l'œil. Contrôle, dans ce worktree :
-`python3 -c "s=open('Tools/region-mur-21/DESIGN.md',encoding='utf-8').read(); print(s.count(' '))"`
+`python3 -c "s=open('Tools/region-mur-21/DESIGN.md',encoding='utf-8').read(); print(s.count(chr(160)))"`
 ⇒ **1**. Aucune autre valeur FR ne porte « : », « ; » ni « ? » ; les guillemets de la n° 15 gardent
 l'espace ordinaire de la maquette.
 
