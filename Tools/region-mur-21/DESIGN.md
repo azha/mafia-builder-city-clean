@@ -1,9 +1,22 @@
-# ㉑ « Le tableau de région et le mur » — DESIGN v1 (TD-1040), 2026-11-12
+# ㉑ « Le tableau de région et le mur » — DESIGN v2 (TD-1040), 2026-11-12
+
+> **v2 — correction de la revue ⊥ n°1** (4 BLOCKING, 5 MAJOR, 8 MINOR). Table « finding → correction »
+> au message de commit. Toutes les ancres back de ce document ont été **re-mesurées au tip du cumul du
+> 15/11** (voir *Base re-mesurée* ci-dessous) : la v1 était ancrée sur `af6c3645`, la revue sur
+> `44a645a2`, et **5 des fichiers du lot ont bougé entre les deux**. Les comptes de la revue qui
+> portaient sur ces fichiers sont donc **périmés** et sont recomptés ici (B2 : 178/56 → **179/57** de
+> base). Les mesures neuves de ce tour sont marquées **[v2]**.
 
 **Portée.** Les deux cadres que le lot ardoise a explicitement laissés hors de lui : le **tableau de
 région** (6 genres d'endroit × 4 substances, directions seules) et le **mur de réciprocité**.
 Client : `design/region-mur-21` @`c70d6040` (worktree `/home/erutheone/project/mafia-unity-design-region`).
-Back : même branche @`af6c3645` (`gate/cumul-2026-11-14`, worktree `/home/erutheone/project/mafia-design-region`).
+
+**Base re-mesurée [v2].** Back : **`gate/cumul-2026-11-15` @`bb8b9f10`**, worktree
+`/home/erutheone/project/mafia-cumul-1115` (lecture seule). `44a645a2` (cumul du 14/11) en est
+**ancêtre** (`git merge-base --is-ancestor 44a645a2 bb8b9f10` ⇒ OUI) ; entre les deux, **141** fichiers
+ont changé, dont **5 du lot** : `string_table.ts`, `_en-egal-fr.py`, `body-field-classes.ts`,
+`instruments_pins.spec.ts`, `tech_debt_inventory.md`. ⇒ le lot se code **sur `bb8b9f10` ou plus récent**,
+et tout compte repris de la revue ⊥ n°1 (mesurée sur `44a645a2`) est à re-dériver avant usage.
 
 **Précondition, comptée.** Ce lot **empile sur** `lot/client1-marche-ardoise-2026-11-11`
 (`git merge-base --is-ancestor … HEAD` ⇒ **PAS dans HEAD** au moment d'écrire). Les trois fichiers
@@ -17,14 +30,14 @@ qu'il crée — `Assets/Scripts/Operational/Marche/{MarcheClient,MarcheDtos,Marc
 > Résumé de file : « l'énumérateur `me/meta-market/signals`, puis le client (cadres 104/105) » —
 > **DÉDUIT** que le lot back `lot/marche-ardoise-enumerateur` le porte déjà.
 
-**COMPTÉ, et c'est faux.** Dans le worktree back @`af6c3645` :
+**COMPTÉ, et c'est faux.** Re-mesuré au tip `bb8b9f10` **[v2]** :
 
 | mesure | commande | résultat |
 |---|---|---|
 | routes du contrôleur méta-marché | `grep -n "@Get\|@Put" meta-market.controller.ts` | **2** : `me/meta-market/signal` (:76), `me/meta-market/visibility` (:113) |
 | énumérateur de signaux | idem | **0** — aucun `signals` au pluriel |
 | le lot est-il dans le cumul ? | `git merge-base --is-ancestor lot/marche-ardoise-enumerateur HEAD` | **OUI** |
-| ce que ce lot a livré | `grep -n "@Get" market.controller.ts` | `me/market/lanes` (:104) — l'**ardoise** 18 × 4, pas la région |
+| ce que ce lot a livré | `grep -n "@Get" market.controller.ts` | **2** `@Get` : `me/market/lanes/:districtId/:substanceType` (**:60**) et `me/market/lanes` (**:104**) — l'**ardoise** 18 × 4, pas la région **[v2, m5]** |
 
 ⇒ `lot/marche-ardoise-enumerateur` est bien dans le cumul ; il a livré l'énumérateur des **lignes**
 (`operational/market`), pas celui des **signaux de région** (`operational/meta_market`). Deux domaines,
@@ -43,7 +56,17 @@ deux contrôleurs. **Un changement back EST dû** (§4). C'est exactement la lig
 **Le mur, côté back, existe déjà** : visibilité `FALSE` ⇒ `'insufficient_signal'` **avant** toute
 lecture (`meta-market-read.service.ts:216-224`, « privacy wall »). Et `GET /v1/me` sert déjà au client
 **son propre côté** du mur : le client **n'a besoin d'aucune clé neuve** pour trancher « vous ne dites
-rien ». Côté client, ce jeton est **déjà déclaré** : `Assets/Scripts/Account/Profile/ProfileDtos.cs:14`.
+rien ». Côté client, ce jeton est **déjà déclaré** :
+`Assets/Scripts/Account/Profile/ProfileDtos.cs:16` (**[v2, m1]** — la v1 disait `:14` ; mesuré
+`git show b92f7723:…/ProfileDtos.cs | grep -n meta_market` ⇒ `16: public bool
+meta_market_visibility_enabled;`).
+
+⚠️ **Consigne de lane unitaire, à tenir au code** (mesure de la revue ⊥, re-vérifiée **[v2]**) :
+`meta-market-signal-response.ts:9` importe son type par `import type { MetaMarketSignalView } from
+'./meta-market-read.service';`. Le `type` est **porteur** : il est effacé à la compilation, donc le
+constructeur `@Inject(DB)` du service n'est jamais chargé par la lane unitaire. Un `import` **sans**
+`type` rouvrirait le piège TD-360 et **viderait la collecte en silence** (`garde-collecte-e2e.mjs:4-8`).
+La projection neuve de §4 vit dans **ce même fichier** et doit garder cette forme.
 
 **Énoncé daté à ne pas recopier** : l'`<aside>` de l'atelier (`ecrans-brennar-6.html:5670`) dit encore
 « AUCUN ÉNUMÉRATEUR … la route exige le couple `:districtId/:substanceType` ». C'est **périmé pour
@@ -53,8 +76,11 @@ l'ardoise** (livrée) et **encore vrai pour la région**. À amender au même co
 
 ## 2. Ce que la maquette montre — cadres 104 et 105
 
-Maître : `~/project/atelier3d-mafia/ecrans-brennar-6.html` @`39818df`, **ligne 5656** (cadre 104) et
-**ligne 5659** (cadre 105) ; étiquettes `…<span class="m21-hors-lot">hors lot, à venir · TD-1040</span>`
+Maître : `~/project/atelier3d-mafia/ecrans-brennar-6.html` @**`454f4b6`** (master du jour — **[v2, m7]** :
+la v1 épinglait `39818df`, qui est **ancêtre** de master ; les **4** ancres ont été relues à `454f4b6`
+et rendent le **même contenu**, `:5614` CSS `.m21-hors-lot`, `:5656`, `:5659`, `:5670`), **ligne 5656**
+(cadre 104) et **ligne 5659** (cadre 105) ; étiquettes
+`…<span class="m21-hors-lot">hors lot, à venir · TD-1040</span>`
 (CSS `:5614`). Extraits lisibles épinglés par le juge :
 `Tools/juge-donnees/marche-21/maquette-t2-2026-11-11/mesures/cadre-10{4,5}.lisible.html`.
 
@@ -76,7 +102,11 @@ Maître : `~/project/atelier3d-mafia/ecrans-brennar-6.html` @`39818df`, **ligne 
 
 ⇒ Le cadre 105 n'est pas un écran d'erreur : c'est **le même tableau sous une autre cause**, et la
 cause est **dite**. Le renvoi est atteignable : la bascule « Dire mes prix au marché » existe et est
-câblée (`Assets/Scripts/Account/Settings/SettingsScreenController.cs:43`, tiroir « Le jeu », `:199`).
+câblée — **`Assets/Scripts/Account/Settings/SettingsScreenController.cs:211`**
+(`Bascule("Bascule_Marche", Lib("Dire mes prix au marché"), …)`), mesuré à `b92f7723` **[v2, m2]**.
+La v1 citait `:43` et `:199` : `:43` est un **commentaire** (socle §5 — une correspondance portée par un
+commentaire ne s'asserte pas), et `Section(Lib("Le jeu"))` apparaît **deux fois** (`:189` et `:200`),
+donc ne désigne rien à lui seul. **Seule `:211` est le câblage**, et c'est la seule ancre citée ici.
 
 ---
 
@@ -86,9 +116,9 @@ câblée (`Assets/Scripts/Account/Settings/SettingsScreenController.cs:43`, tiro
 |---|---|---|---|
 | **A1** | **aucun énumérateur de signaux de région** : 24 cases dessinées, la route sert **une** case par appel ⇒ 24 requêtes, et chacune rend des **cents** que l'écran n'a pas le droit d'afficher | **A** (élément absent, et mur R2.2) | §4 — route back neuve |
 | **A2** | ㉑ ne dessine **ni** le tableau de région **ni** le mur : 0 ligne de code (le lot ardoise s'arrête aux cadres 101-103/106/146) | **A** | §5 |
-| **A3** | **21 textes dessinés sans aucune clé** (les 31 clés `marche.*` ne couvrent que le tableau 18 × 4) | **A** (texte) | §6 |
+| **A3** | **21 textes dessinés sans aucune clé** (les 31 clés `marche.*` ne couvrent que le tableau 18 × 4) | **A** (texte) | §6 — **22** clés : les 21 littéraux de maquette + **1 générée** (état muet, Q1 tranchée) |
 | **B1** | **l'ordre des rangées diffère de l'énuméré** : migration `0015:9` déclare `… 'lattice', 'stack' …`, la maquette dessine `… stack, lattice …` | **B** (texte perçu) | §5, décision D3 |
-| **B2** | **un troisième état n'est dessiné nulle part** : visibilité **ON** et **0 signal** (compte frais). `00/24` sans `✕ vous ne dites rien` — la maquette ne donne ni cadre ni mots | **B** (élément absent) | §9, Q1 — **mots à demander** |
+| **B2** | **un troisième état n'est dessiné nulle part** : visibilité **ON** et **0 signal** (compte frais). `00/24` sans `✕ vous ne dites rien` — la maquette ne donne ni cadre ni mots | **B** (élément absent) | **§6, f2 génère** (Q1 **tranchée**, option 1, ruling 08/10 — clé n° 16) **[v2, M5]** |
 | **C1** | brightness `.24` du décor, lueurs `box-shadow 0 0 8px`, `letter-spacing` de l'étiquette | **C** | **consigné, ni correctif ni tour de juge** |
 
 ---
@@ -109,18 +139,41 @@ même contrôleur versionné, `regionId` **dérivé serveur** comme au `:90` du 
 Corps de succès — enveloppe maison `payload.data` (patron recopié de `MarcheDtos.cs` du lot ardoise) :
 
 ```
-{ districtProfiles: string[6], substances: string[4],
+{ district_profiles: string[6], substances: string[4],
   signals: [ { substance, district_profile, trend } ] }
 ```
 
+**Casse : snake_case INTÉGRAL [v2, M4].** La v1 mêlait `districtProfiles` (camel) et `district_profile`
+(snake) **pour la même grandeur, dans le même corps**. Tranché : tout snake, parce que les trois sources
+disent la même chose et qu'aucune ne plaide l'inverse —
+- `docs/tech/18_api_protocol/envelope_format.md:314` : « **R-EF-2** : JSON-only, UTF-8, snake_case. » ;
+- le patron REUSE que ce design désigne sert du snake intégral : `market.controller.ts:117-119`
+  (`district_id`, `substance_type`, `lane_confidence_bucket`) ;
+- le DTO client du lot ardoise les déclare déjà en snake :
+  `MarcheDtos.cs` `LaneConfidenceRowDto { public int district_id; public string substance_type;
+  public string lane_confidence_bucket; }` (branche `lot/client1-marche-ardoise-2026-11-11`).
+
+⇒ `district_profiles`, `substances`, `signals[].{substance, district_profile, trend}`. Les camels
+existants du domaine (`medianCents`, `visibilityEnabled`) ne sont **ni renommés ni étendus** : la règle
+additive du socle §7 interdit de renommer une clé servie, elle n'oblige pas à propager sa casse. Une
+casse incohérente est précisément ce que la **forme G** punit (`JsonUtility` jette en silence toute clé
+non déclarée) : une seule convention par corps, et la garde R1 asserte l'ensemble de clés.
+
 - **`trend` SEUL.** Aucun `medianCents`/`p10Cents`/`p90Cents`/`sampleCount`/`lastAggregatedAt` ne sort :
-  le canon de ㉑ interdit le prix, et l'arbitrage user sur les prix de région est **ouvert** (§9 Q2).
+  le canon de ㉑ interdit le prix, et Q2 est **tranchée** (§9 — `trend` seul, aucun cent).
   La projection est une fonction **pure** à côté de `toPlayerSignal`, dans
   `meta-market-signal-response.ts`, pour que la route et l'épingle lisent la **même** fonction
   (c'est la raison écrite `:2-3` : le constructeur `@Inject(DB)` n'est pas chargeable par Playwright).
-- **Le mur s'applique à l'énumérateur comme au singulier.** La liste passe par la **même** porte
-  (`getSignalWithVisibility`, `meta-market-read.service.ts:202-231`) : visibilité `FALSE` ⇒ `signals: []`.
-  ⛔ Un énumérateur qui court-circuiterait cette porte **rouvrirait** ce que le singulier ferme.
+  ⚠️ **`trend` n'est PAS une colonne et ne se REUSE pas de l'ardoise** — sa dérivation est la seule
+  pièce non triviale du lot : **voir D4**, qui est normatif sur la requête, la fenêtre et le seuil.
+- **Le mur s'applique à l'énumérateur comme au singulier.** La route neuve lit
+  `listSignalsWithVisibility(playerId, regionId)`, qui ouvre par **la même règle** que le singulier —
+  `isMetaMarketVisible(visibilityEnabled)`, **producteur unique** `meta-market-visibility.ts`, appelé
+  par `getSignalWithVisibility` à `meta-market-read.service.ts:220` : visibilité `FALSE` ⇒
+  `signals: []`, **avant** toute lecture de la table. ⛔ Un énumérateur qui recopierait la condition au
+  lieu d'appeler le producteur **rouvrirait** ce que le singulier ferme, et les deux routes pourraient
+  diverger en silence. Les **deux axes restent servis** derrière le mur : le client a besoin de la
+  géométrie 6 × 4 pour dessiner le cadre **105** grisé.
 - **Le plancher s'applique case par case** (`sample_count < sampleFloor` ⇒ la case est **absente**,
   `:124-130`). Une case absente est un **renseignement**, jamais un bucket neutre fabriqué — c'est la
   règle déjà écrite pour l'ardoise ; aucune case « vide » n'est émise.
@@ -144,27 +197,307 @@ deviennent **comptés** et non codés en dur.
 
 6 × 4 = **24**, le dénominateur des deux cadres. ✅
 
-### Fichiers back touchés — **8**, dont 3 neufs
+### D4 — `trend` par case : la requête, la fenêtre, le seuil **[v2, B4]**
+
+La v1 disait de la route « REUSE de la forme de l'énumérateur des lignes ». **C'est faux pour `trend`**,
+et c'est la seule pièce non triviale du lot. `me/market/lanes` projette **une colonne d'une seule
+requête** (`market.controller.ts:113-121`). `trend` n'est **pas une colonne** : `meta_market_signals`
+porte `sample_count, median_price_cents, p10_price_cents, p90_price_cents` (`0103:22-33`), rien d'autre.
+
+**Ce que fait le singulier, lu au corps** (`meta-market-read.service.ts`, ancres re-mesurées **[v2]**) :
+
+| étape | ancre | ce qu'elle fait |
+|---|---|---|
+| 1 | `:98-109` | la **dernière** ligne de la clé, `ORDER BY aggregated_at DESC LIMIT 1`, **sans borne de temps** |
+| 2 | `:111-117` | aucune ligne ⇒ `'insufficient_signal'` |
+| 3 | `:124-131` | `latest.sample_count < this.tunables.sampleFloor` ⇒ `'insufficient_signal'` (plancher **5**, `meta-market.tunables.ts:99-105`, `resolveInt('meta_market.sample_floor', …, 5)`) |
+| 4 | `:136-147` | **une requête SQL par clé** : `SELECT median_price_cents … WHERE region_id = … AND substance = … AND district_profile = … AND aggregated_at >= NOW() - INTERVAL '7 days' ORDER BY aggregated_at ASC` |
+| 5 | `:170-180` | `_computeTrend(rows)` : `if (rows.length < 2) return 'stable';` puis `BigInt(rows[0])` contre `BigInt(rows[rows.length-1])` |
+
+**Le mode d'échec que la v1 rendait probable.** Un coder qui suit « le patron des lignes » écrit un
+`DISTINCT ON (substance, district_profile) … ORDER BY aggregated_at DESC` — **une** ligne par case — et
+passe chaque ligne à la projection. `_computeTrend` sur une liste d'**une** ligne rend `'stable'` : les
+24 cases porteraient **`= TIENT`**, `▲ MONTE` et `▼ DESCEND` ne seraient **jamais** rendus en
+production, et aucune garde de §7 ne le verrait (R3/R4/R6 travaillent sur des corps **fabriqués**).
+Une grille toujours « = TIENT » est un **écran mensonger**, pas un détail.
+
+**D4.1 — la requête : UNE passe, deux bornes par case.** Pas 24 allers, pas un `DISTINCT ON` seul :
+
+```sql
+WITH fenetre AS (
+  SELECT substance, district_profile, sample_count, median_price_cents,
+         first_value(median_price_cents) OVER w                                   AS plus_vieux,
+         count(*)    OVER (PARTITION BY substance, district_profile)              AS lignes_fenetre,
+         row_number()OVER (PARTITION BY substance, district_profile
+                           ORDER BY aggregated_at DESC)                           AS rang
+    FROM meta_market_signals
+   WHERE region_id = $1
+     AND aggregated_at >= NOW() - INTERVAL '7 days'     -- MÊME fenêtre que le singulier (:142)
+  WINDOW w AS (PARTITION BY substance, district_profile ORDER BY aggregated_at ASC
+               ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+)
+SELECT substance, district_profile, plus_vieux, median_price_cents AS plus_recent
+  FROM fenetre
+ WHERE rang = 1 AND lignes_fenetre >= 2 AND sample_count >= $2   -- $2 = tunables.sampleFloor
+```
+
+**D4.2 — le seuil : `lignes_fenetre >= 2`, sinon la case est ABSENTE.** C'est la décision du lot, et
+elle **diverge volontairement** du singulier : là où `getSignal` rend `'stable'` par défaut (`:171`), le
+pluriel **omet la case**. Raison : dans le singulier, `trend` décore un prix ; ici, la direction **est**
+tout le contenu de la case. Une case fraîche qui afficherait `= TIENT` donnerait au joueur un
+**renseignement faux**, et §5 prend soin de distinguer « muet » de « ça tient ». La règle est celle que
+le lot ardoise applique déjà aux lignes : **une case absente est un renseignement, jamais un bucket
+neutre fabriqué**.
+
+**D4.3 — l'invariant qui tient les deux routes ensemble.** *Le pluriel ne dit jamais rien que le
+singulier ne dirait pas au même joueur au même instant.* Formellement : pour toute case servie par le
+pluriel avec la direction `d`, `GET /v1/me/meta-market/signal` sur la même paire rend un `signal` dont
+`trend == d`. C'est ce qui porte l'argument R2.2/P5 : le pluriel est un **sous-ensemble** strict de ce
+que le singulier sert déjà, donc il n'ouvre aucune surface d'information neuve.
+**Les trois prémisses de l'invariant, chacune vérifiable :**
+1. **même fenêtre** — `NOW() - INTERVAL '7 days'`, recopiée de `:142` ;
+2. **même dernière ligne** — une ligne hors fenêtre est forcément plus **vieille** que toute ligne dans
+   la fenêtre ; donc dès que la fenêtre est non vide, `rang = 1` **est** la ligne que `:98-109` prend
+   sans borne de temps. (Fenêtre vide ⇒ `lignes_fenetre = 0 < 2` ⇒ case absente : le pluriel se tait.)
+3. **même fonction de décision** — `_computeTrend` ne lit que `rows[0]` et `rows[rows.length-1]`
+   (`:174-179`, relu). Lui passer **les deux bornes** d'une fenêtre de `n ≥ 2` lignes est donc
+   **exactement** équivalent à lui passer les `n` lignes. Ce n'est pas une paraphrase : c'est la lecture
+   du corps.
+
+**D4.4 — producteur unique, et il doit être chargeable sans pile.** `_computeTrend` est `private`
+(`:170`). Le lot l'**extrait** en fonction pure exportée dans `meta-market-signal-response.ts` (le
+fichier qui existe déjà pour cette raison, `:2-3`), et `_computeTrend` **délègue** — patron maison
+`meta-market-visibility.ts`, « PRODUCTEUR UNIQUE », cité par `meta-market-read.service.ts:217-218`.
+Ainsi la route, le singulier et l'épingle unitaire lisent **la même** décision.
+⚠️ Le fichier importe déjà `MetaMarketSignalView` en `import type` (§1) : l'import inverse (service →
+fichier de projection) est un import **de valeur**, l'autre sens reste **de type**, donc effacé — pas de
+cycle à l'exécution. Ne pas transformer le `import type` en `import`.
+
+### D5 — la marche V18, écrivains comptés PAR MAILLON **[v2, M1]**
+
+| maillon | écrivains | détail, re-mesuré au tip `bb8b9f10` |
+|---|---|---|
+| `meta_market_signals` | **2** | `meta-market-aggregation.service.ts:161` `.insert(metaMarketSignals)` — **PRODUCTION** · `meta-market-test.controller.ts:478` — seam `_test` |
+| déclencheur | **1** | `MetaMarketTickService.onApplicationBootstrap` enregistre `META_MARKET_AGGREGATION_TICK` en **HOURLY/4** (`meta-market-tick.service.ts:61-71`) ; `aggregated_at` = **borne d'heure UTC** (`meta-market-aggregation.service.ts:18-19`) |
+| `meta_market_contributions` | **2** | `meta-market-contribution.service.ts:155` — **PRODUCTION** · `meta-market-test.controller.ts:570` — seam `_test` |
+| appelant de production de `recordDeal` | **1** | `SellingSellService` → `this.metaMarketContribution.recordDeal(…)` (`selling-sell.service.ts:324-325`) ; le seul autre appelant du dépôt est le seam `_test` (`meta-market-test.controller.ts:825`) |
+
+⇒ **La chaîne est VIVANTE** : ce n'est pas une chaîne morte, et c'est à porter au crédit du lot. Mais
+**trois préconditions** la gouvernent, qu'aucune version du design ne comptait :
+
+1. **plancher 5** — `meta-market.tunables.ts:99-105` (`'meta_market.sample_floor'`, défaut **5**,
+   plage 3..20) ; il mord sur la **dernière** ligne seulement (`:122-133`).
+2. **rate-limit 1 par (joueur × substance × profil × heure)** — `meta-market-contribution.service.ts:128-152`,
+   SELECT-guard sur `(contributor_hash, substance, district_profile, bucket_hour)`.
+3. **`ash` n'a aucun écrivain de production — 0, mesuré [v2]**, et la raison est plus forte que celle
+   qu'avançait la revue : non seulement `SellingSellService.runMinuteTick` écarte toute substance de
+   luxe avant `recordDeal` (`selling-sell.service.ts:133-139`, `(d) => !isLuxurySubstance(d.substance_type)`),
+   mais **le seul autre chemin de vente d'`ash`** — les rendez-vous `operational/ash/` — **ne cite le
+   méta-marché nulle part** (`grep -rn "metaMarket\|meta_market\|MetaMarket" src/operational/ash/` ⇒
+   **0 hit**). Donc aucune contribution `ash` n'est jamais écrite par la production.
+
+**Ce que le joueur voit quand les données sont rares — la décision, pas le détail.**
+Allumer **une** case en production demande : **5 contributeurs distincts** sur la même paire
+(substance × genre d'endroit) dans la même heure de bucket, puis un tick horaire — et, pour qu'une
+**direction** soit visible, **deux** buckets agrégés dans la fenêtre de 7 jours, de médianes
+différentes. ⇒ trois conséquences écrites ici plutôt que découvertes à l'écran :
+- **la 4ᵉ colonne (`ash`) est structurellement éteinte.** Elle se dessine quand même, **nommée et
+  éteinte** : c'est la décision **déjà écrite dans le code pour cet écran**, à ne pas re-trancher —
+  `market.controller.ts:105-113` : « *The client (screen ㉑, not built yet) is to draw the `ash` column
+  named and UNLIT: it is a fact of the board, not a hole.* » Un trou de 6 cases sur 24 est un **fait du
+  tableau**, pas une panne (dette **TD-1204** pour le jour où `ash` aura un écrivain).
+- **en monde mono-joueur, la grille est TOUJOURS `00/24`.** Aucune suite, aucune démo à un joueur ne
+  peut allumer une case : le rate-limit interdit qu'un même joueur compte deux fois dans une heure.
+  L'état que le joueur voit aujourd'hui en jeu normal est donc l'état **muet** (§5.3) — c'est lui, pas
+  le cadre 104, qui est le cas courant, et c'est pourquoi Q1 (ses mots) est tranchée et servie.
+- **l'atteignabilité du cadre 104 en production n'est PAS mesurée** et ne peut pas l'être depuis ce
+  dépôt : elle dépend du nombre de joueurs réels vendant la même substance dans le même genre d'endroit
+  dans la même heure. Dit comme tel, avec son **détecteur** (dette **TD-1200**) : une requête d'ops
+  `SELECT region_id, substance, district_profile, count(*) FROM meta_market_signals WHERE aggregated_at
+  >= NOW() - INTERVAL '7 days' GROUP BY 1,2,3 HAVING count(*) >= 2` — tant qu'elle rend **0 ligne**, le
+  cadre 104 n'est **jamais** rendu en vrai, et le lot n'aura livré qu'un écran **vérifié** sans être
+  **vu**. ⛔ Ce n'est pas une raison de ne pas le livrer : c'est une raison de ne pas **conclure** du
+  vert des gardes que le joueur voit quelque chose.
+
+### D6 — l'isolation de la falsifiable sous co-tenance **[v2, M2]**
+
+**La table est GLOBALE** : `db/schema/meta_market.ts:15` — « *GLOBAL table: no player FK.* » — et
+`region_id` est **dérivé du pays** : `region.service.ts:151` `if (!country) return REGION_FALLBACK;`,
+`:45` `export const REGION_FALLBACK = 'unknown'`. Sans lecteur d'IP, **tous** les joueurs de test
+partagent `'unknown'`.
+
+**La population co-tenante, recomptée [v2]** : **25** fichiers de `tests/e2e` citent le domaine, dont
+**22** sont des `.spec.ts` — mais **8** seulement **écrivent** `meta_market_signals` (socle §7 :
+« avant *ce compte est protégé*, énumérer tout ce qui écrit dessus ») : les **7** qui appellent un seam
+(`seed-signal`, `seed-contribution`, `record-deal`, `run-aggregation`) et **`meta_market_admin_endpoints.spec.ts`**,
+qui écrit en **SQL littéral** (`:150-157`, `INSERT INTO meta_market_signals … VALUES ('${regionId}',
+'brindle', 'tidewater', NOW(), …)`) **et supprime** (`:482`, `DELETE FROM meta_market_signals WHERE
+region_id = 'eu-west' AND substance = 'brindle' …`).
+
+**Règle de f2 du 12/11, appliquée** (mesure BACK-4, `lot/b4-districts` @`46f0b196`,
+`tests/e2e/_helpers/districts-reserves.ts`) : *« une assertion FILTRE SUR SES PROPRES IDENTIFIANTS
+(anti-vacuité "mon id y est", puis "mon id n'y est plus"). Une paire exclusive est un CLIQUET, pas une
+preuve d'absence de voisin. »* Et : *« Sur une table … qu'une route `_test` mutante sait écrire, AUCUNE
+réservation ne protège. »* ⇒ **aucune réserve de région n'est demandée ni ne protégerait** :
+`meta_market_signals` a **5 seams mutants** (`seed-signal`, `seed-contribution`, `record-deal`,
+`run-aggregation`, `clear-contributions`, `meta-market-test.controller.ts:444/542/797/926/1174`).
+
+**Le registre `districts-reserves.ts` n'est PAS un fichier de ce lot, et c'est mesuré** : son critère
+d'appartenance, recopié de son en-tête, est « *table à colonne `district_id` dont la ligne n'est pas
+scopée par un joueur* ». `meta_market_signals` n'a **pas** de colonne `district_id` (`0103:22-33` :
+`region_id, substance, district_profile, aggregated_at, sample_count, …`) — son axe est le **profil**,
+pas le district — et il n'est pas dans `TABLES_GLOBALES`. Le lot n'ajoute **aucun SQL d'écriture** dans
+`tests/e2e` (il passe par les seams) et n'appelle **pas** `resetLanePricingStateForDistricts`. ⇒ rien à
+y enregistrer. *(Si un jour `meta_market_signals` rejoint ce registre, ce sera un lot à lui : la liste
+est portée par la garde `tests/unit/e2e_infra/districts_reserves_unit.spec.ts`, pas par ce design.)*
+
+**Ce que chaque couche prouve donc, et ce qu'elle ne prouve pas :**
+
+| couche | ce qu'elle asserte | pourquoi elle tient sous co-tenance |
+|---|---|---|
+| **unité** (sans pile) | les **trois** directions : la fonction pure de D4.4 sur `(plus_vieux, plus_recent, lignes_fenetre)` — table de cas, dont `lignes_fenetre < 2` ⇒ case **omise** | aucune base, aucun voisin. **C'est ici, et nulle part ailleurs, que `▲`/`=`/`▼` sont prouvés** |
+| **moteur** (E2E) | « **ma paire y est** » puis « **ma paire n'y est plus** » : la spec sème **ses propres** bornes sur **sa** paire, force la région de **son** joueur, et ne lit que les lignes de `signals` dont `(substance, district_profile)` **est la sienne** | ne lit jamais le **cardinal** de `signals`, jamais une **absence globale** |
+| **parcours** (routes joueur seules) | l'**ensemble de clés** de l'enveloppe et de chaque ligne, et le **cardinal des deux axes** (6 et 4 — domaines **fermés**, pas une population) | vrai quel que soit l'état de la table ; non vacuous car les axes sont **toujours** servis, mur compris |
+
+**L'amorçage, nommé.** La spec moteur prend la paire **(`hush`, `stack`)** et la région **`me-af`**.
+Mesuré **[v2]**, et dit pour ce que ça vaut : sur les **8** écrivains, **19** des 24 paires sont déjà
+nommées par au moins un d'entre eux ; **5** ne le sont par aucun — `(brindle, stack)`, `(crick, stack)`,
+`(hush, lattice)`, `(hush, stack)`, `(ash, stack)` — et **5** des 10 régions seedées
+(`0102_region_geo.sql:46-55`) ne sont citées **nulle part** dans `tests/e2e` : `eu-east`, `oce`,
+`me-af`, `ap-ne`, `ap-sc`. ⛔ **Ce n'est pas une réservation et ça ne protège de rien** : c'est une
+**borne basse** d'écrivains mesurés ; ce qui n'y figure pas n'est pas « libre », c'est « non vu »
+(mot pour mot le registre de BACK-4). `'eu-west'` est **exclu** (supprimé en entier par
+`meta_market_admin_endpoints.spec.ts:482`) et `'unknown'` aussi (région par défaut de **tout** joueur de
+test). Contraintes recopiées de la migration (**V15**) : `region_id varchar(16) NOT NULL REFERENCES
+region(region_id)` (`0103:23-24`) ⇒ la région doit être **seedée** et tenir en **16 caractères** —
+`'me-af'` : 5 caractères, seedée `0102:52`. La région se force par
+`POST /v1/_test/meta-market/assign-region` `{playerId}` + en-tête `X-Test-Force-Region` (signature
+**relue** au corps, `meta-market-test.controller.ts:334-360`, socle §7), et les bornes se sèment par
+`POST /v1/_test/meta-market/seed-signal` `{regionId, substance, districtProfile, aggregatedAt,
+sampleCount, medianPriceCents, p10PriceCents, p90PriceCents}` (`:444-468`, **tous requis**, 400 sinon).
+
+**Les deux chemins par lesquels un voisin peut quand même faire rougir la spec moteur**, nommés pour
+qu'un rouge soit **attribuable** plutôt que mystérieux (socle §7) : (a) un voisin qui sèmerait une ligne
+**plus récente** sur `(me-af, hush, stack)` déplacerait `rang = 1` et **changerait la direction** — c'est
+pourquoi la direction n'est **pas** assertée là ; (b) un voisin qui sèmerait une dernière ligne
+`sample_count < 5` sur la même paire **masquerait** la paire (plancher sur la dernière ligne). ⇒ la spec
+moteur **imprime** ce qu'elle a vu (paire, bornes, direction) avant d'asserter : un dispositif
+conditionnel imprime s'il s'est activé.
+
+### Falsifiables du ticket back **[v2, M3]**
+
+**Statiques — dues au lot, sans pile, sans gate** (V14 : « APPROVED, design ou lot = case statique
+cochée ») :
+
+| # | falsifiable | contrôle positif (ce qui DOIT rougir) |
+|---|---|---|
+| **S1** | `python3 tests/e2e/conventions/_en-egal-fr.py` sort **0** et `VIOLATIONS (en == fr, NON CLASSÉE) : 0` avec les 22 clés et les **7** entrées de classement (§6) | retirer **une** des 7 entrées du classement ⇒ la clé reparaît en violation et l'oracle sort **1** (`:202-204`, `:266`) |
+| **S2** | l'ancre `body-field-classes.ts:247` re-dérivée après insertion : simulation de `param_pipes_structural.spec.ts` test (e) (`WINDOW = 3`, `:485-486`, `checkAnchor` `:576-581`) ⇒ **≥ 1 ligne de CODE** portant `enabled` dans la fenêtre | rejouer la simulation sur l'arbre **sans** le ré-ancrage ⇒ « aucune ligne de CODE … dans une fenêtre de ±3 » (cf. B1 ci-dessous : la rupture est arithmétique, `N ≥ 5`) |
+| **S3** | `_scanner-sweep.py` rend **181** et **58** (§ *Épingles* ci-dessous) | le rejouer sur l'arbre **sans** les deux specs neuves ⇒ **179 / 57**, et le diff des deux listes ne nomme **que** les deux fichiers neufs |
+| **S4** | `tsc` : le `.map((row): RegionSignalRow => …)` fait mordre le contrôle d'excédent — patron **recopié** de `market.controller.ts:117` (« *`: LaneConfidenceRow` on the callback makes the excess-property check bite* ») | ajouter `median_price_cents` à l'objet rendu ⇒ **TS2353**, pas une clé servie en silence |
+| **S5** | `node scripts/.../garde-collecte-e2e.mjs` : la lane unitaire collecte toujours ses specs | transformer le `import type` de `meta-market-signal-response.ts:9` en `import` ⇒ la collecte se **vide** (`garde-collecte-e2e.mjs:4-8`) |
+| **S6** | unitaire `marche_mots_region_unit.spec.ts` : la fonction pure de D4.4 sur une table de cas — `(100, 120, 2) ⇒ 'up'` · `(120, 100, 2) ⇒ 'down'` · `(100, 100, 2) ⇒ 'stable'` · `lignes_fenetre < 2 ⇒ case OMISE` ; et la projection rend **exactement** `{substance, district_profile, trend}` | amputer le dictionnaire d'une direction, ou rendre `'stable'` à `lignes_fenetre = 1` ⇒ rouge |
+| **S7** | **V15, recopie** : la région d'amorçage de la spec moteur est dans le seed `0102:46-55` **et** tient en `varchar(16)` (`0103:23`) ; les deux énumérés du corps sont recopiés de `0015:9` et `0017:19` | une région inventée (`'m21-run'`) ⇒ **23503** FK à l'INSERT, muet au compilateur — le contrôle est un `python3` qui relit les deux migrations, pas une relecture à l'œil |
+
+**Au gate, pas au lot** (socle §1 : aucun E2E par lot ; elles sont **nommées** ici pour que le
+relecteur ⊥ du ticket back ait quelque chose à confronter) : la spec **moteur** (D6, « ma paire y est »
+/ « ma paire n'y est plus », avec le mur basculé sur **le seul** jeton `meta_market_visibility_enabled`)
+et la spec **parcours** (ensemble de clés + cardinal des deux axes + **aucun cent nulle part** dans le
+corps, par un scanner `deepValues`/`FORBIDDEN_*`). La clé interdite qui doit rougir : `median_cents`
+ou `medianCents` **dans le corps de l'énumérateur**.
+
+### Épingles d'instruments que le lot DÉPLACE **[v2, B1 + B2]**
+
+**B1 — l'ancre `body-field-classes.ts:247`.** Population de la classe (ancres `chemin:ligne` vers un
+fichier que le lot édite), balayée sur **tout le dépôt** et non sur un seul répertoire :
+**1 entrée gardée**, deux ancres (`at` **et** `evidence`), toutes deux dans le fichier **#1**
+(`'PUT|/v1/me/meta-market/visibility|enabled': { … at: 'operational/meta_market/meta-market.controller.ts:119',
+… evidence: 'meta-market.controller.ts:119-120 …' }`). **Recalage chiffré, re-simulé [v2]** sur le
+fichier réel au tip :
+
+```
+fenêtre de `at` (:119, ±3)            = 116..122
+fenêtre de `evidence` (:119-120, ±3)  = 116..123
+lignes de CODE (non-commentaire) portant `enabled` dans 116..123 : 4
+   118: ): Promise<{ visibilityEnabled: boolean }> {
+   121: rejectUnknownFields(body as unknown as Record<string, unknown>, ['enabled']);
+   122: if (typeof body?.enabled !== 'boolean') {
+   123: throw new ApiError('VALIDATION_FAILED', { message: 'enabled must be a bo…
+⇒ première occurrence = 118 ; insérer N lignes au-dessus la porte à 118+N
+⇒ `at` casse dès 118+N > 122, soit **N ≥ 5** ; `evidence` dès 118+N > 123, soit **N ≥ 6**
+```
+
+Le handler `signal` existant fait **35** lignes à lui seul (`:72-106`) et les interfaces du fichier sont
+déclarées en tête (`:40-62`) : une route neuve + son interface de réponse dépassent 5 lignes **dans
+toutes les formes**. ⇒ `tests/e2e/conventions/body-field-classes.ts` entre dans les fichiers touchés,
+avec la consigne : **re-dériver les deux ancres du fichier édité** (`grep -n "typeof body?.enabled"`),
+écrire `at: '…:<L>'` et `evidence: '…:<L>-<L+1> …'`, et **re-jouer S2**. Sans ça le lot part rouge au
+gate et V14 ne le voit pas (aucun E2E par lot).
+*Deux ancres **non gardées** pointent aussi un fichier du lot* — `back.md:1240` et `front.md:1738`,
+toutes deux `meta-market-read.service.ts:8` (ligne d'en-tête « FALSE = opted out → … privacy wall »).
+Mesuré **[v2]** : `_checklist-anchor-sweep.py` rend `ancres QUALIFIÉES : 180 justes : 180 dérivées : 0`
+et ces deux-là sont dans les **135 « ancres NUES, NON ATTRIBUÉES »** (l'outil refuse de deviner un
+chemin) — donc **aucune garde ne les protège**, et elles deviennent **fausses en silence** si le lot
+ajoute une ligne d'en-tête au-dessus de `:8` (la convention du fichier est d'y documenter chaque
+méthode, `:6` et `:15`). ⇒ à re-dériver **au même commit**, comptées.
+
+**B2 — les deux épingles exactes de `_scanner-sweep.py`.** **Base recomptée [v2]**, V2 (`$( )`, jamais
+une lecture de terminal) : `179 spec files with a scanner` · `57 spec files with a scanner touching
+['session/open']` — et non 178/56 : le lot **routes sauvées** (`parcours/routes_sauvees_bandes.parcours.spec.ts`)
+les a bumpées le 12/11, commentaire daté à l'appui (`instruments_pins.spec.ts:249-251`). Les deux
+épingles sont **exactes** : `:252` `expect(mAll![1], '179 fichiers').toBe('179')` et `:271`
+`['session/open', 'session/open', '57']` (table `const motifs` `:259-277`, entrées `:266-276`),
+consommée par la boucle `:278-283`.
+
+Ce que le lot ajoute, et **pourquoi chaque compte bouge, mesuré un par un** :
+
+| compte | base | après | cause |
+|---|---|---|---|
+| fichiers à scanner | **179** | **181** | les **2** specs neuves portent un scanner : #6 une épingle de fuite (`FORBIDDEN_*` / `assertNo…` — « aucun cent ne sort »), #7 une épingle d'**ensemble de clés** (`Object.keys(…).sort()`), les deux formes que `_scanner-sweep.py:11` reconnaît. **Aucune** des 12 specs `meta_market` existantes ne porte de scanner aujourd'hui (mesuré : la sortie de l'instrument n'en cite aucune) ⇒ ce sont bien **2 entrées neuves**, pas des fichiers déjà comptés |
+| `session/open` | **57** | **58** | **+1 seulement** : le **parcours** porte `/v1/session/open` par construction (socle §5, couche 2). La spec **moteur** ne le porte **pas** : les 12 specs `meta_market` existantes n'appellent **jamais** `session/open` (mesuré : `grep -rln "session/open" tests/e2e/operational/meta_market/` ⇒ **0 fichier**) — elles frappent leur propre JWT (`seedBarePlayer` + `playerTokenFor`, `meta_market_player_signal.spec.ts:110-121`), et la spec neuve suit ce patron |
+| les **7** autres motifs (`:266-276`) | 44 · 35 · 11 · 6 · 5 · 4 · 3 | **inchangés** | aucune route des deux specs neuves ne matche `building/:id`, `/v1/lieutenants`, `exceptions/queue\|escalations`, `/heat$`, `interior`, `/v1/progression`, `autonomy-reports`. **Un delta non uniforme** — c'est la convention du fichier, et c'est ce qui distingue « la population a grandi » de « un compteur dérive » |
+
+⇒ `tests/e2e/conventions/instruments_pins.spec.ts` entre dans les fichiers touchés, avec les **deux**
+comptes à bumper **et leur commentaire daté** (convention maison : chaque bump porte sa raison,
+`:97-107`, `:243-251`), et le **témoin** exigé par le fichier : l'instrument rejoué sur l'arbre **sans**
+les specs neuves doit rendre **179 / 57** (= S3).
+
+*Vérifié NÉGATIF, rien à faire* **[v2]** : `_name-interface-sweep.py` reste à **92 = 17/73/2** — son
+motif ne retient qu'une interface portant un **champ d'identité d'entité**
+(`ID_FIELDS = {building, building_id, dealer, dealer_id, node, node_id, route_id, leg_id, lieutenant_id}`,
+`:21`, `:85`), et `{substance, district_profile, trend}` n'en porte aucun · les pins de
+`route-inventory.ts` et `_live-param-sweep.py --inventory` sont des **planchers** (`≥174/≥78/≥80`,
+`≥80/≥18/≥117`) qu'une route de plus laisse verts · `en_egal_fr.spec.ts` ne porte **aucune épingle
+exacte de population** (ses comptes sont des `toBeGreaterThanOrEqual` et des `… : 0`), donc +22 clés et
++7 classements ne la bougent pas tant que le classement est complet.
+
+### Fichiers back touchés — **12**, dont 3 neufs **[v2 : 8 → 12]**
 
 | # | fichier | nature |
 |---|---|---|
 | 1 | `services/game-back/src/operational/meta_market/meta-market.controller.ts` | M — la route |
-| 2 | `…/meta-market-read.service.ts` | M — `listSignalsWithVisibility` (même porte) |
-| 3 | `…/meta-market-signal-response.ts` | M — projection `trend` seul, épinglable |
-| 4 | `services/game-back/src/i18n/string_table.ts` | M — 21 clés × 2 bundles (§6) |
-| 5 | `tests/e2e/conventions/_en-egal-fr-classement.txt` | M — 6 entrées `NOM_PROPRE` |
-| 6 | `tests/e2e/operational/meta_market/meta_market_region_enumerateur.spec.ts` | **NEW** |
-| 7 | `tests/e2e/parcours/marche_region_mur.parcours.spec.ts` | **NEW** — épingle sur l'**ensemble de clés** |
-| 8 | `tests/unit/i18n/marche_mots_region_unit.spec.ts` | **NEW** (ou extension de `marche_mots_21_unit.spec.ts`) |
+| 2 | `…/meta-market-read.service.ts` | M — `listSignalsWithVisibility` (même porte, même fenêtre) ; `_computeTrend` **délègue** (D4.4) |
+| 3 | `…/meta-market-signal-response.ts` | M — projection `trend` seul **+ la fonction pure de direction**, épinglables sans pile |
+| 4 | `services/game-back/src/i18n/string_table.ts` | M — **22** clés × 2 bundles (§6) |
+| 5 | `tests/e2e/conventions/_en-egal-fr-classement.txt` | M — **7** entrées (**6** `NOM_PROPRE` + **1** `MOT_IDENTIQUE`) |
+| 6 | `tests/e2e/operational/meta_market/meta_market_region_enumerateur.engine.spec.ts` | **NEW** — couche moteur (socle §5 : le nom porte la couche) |
+| 7 | `tests/e2e/parcours/marche_region_mur.parcours.spec.ts` | **NEW** — ensemble de clés + cardinal des axes |
+| 8 | `tests/unit/i18n/marche_mots_region_unit.spec.ts` | **NEW** — mots **et** fonction pure de direction (S6) |
+| 9 | `tests/e2e/conventions/body-field-classes.ts` | M — **B1**, ré-ancrage de `at` **et** `evidence` |
+| 10 | `tests/e2e/conventions/instruments_pins.spec.ts` | M — **B2**, `179 → 181` et `57 → 58`, commentaires datés |
+| 11 | `back.md` | M — l'item de surface du maillon (socle §9.1) **et** l'ancre `:1240` à re-dériver |
+| 12 | `front.md` | M — l'ancre `:1738` à re-dériver ; la ligne ㉑ reste `[ ] monté` (détecteur de TD-1040) |
 
 ⇒ Volume suffisant pour **sa propre revue ⊥ et son propre ticket back** (ruling 11/11 : revue à chaque
 ticket). Le client ne se code qu'une fois cette route **dans le cumul**.
+**Aucune migration.** Le schéma porte déjà tout (`0103:22-33`) ; si le code en faisait apparaître une,
+son numéro est **à demander** — il ne se devine pas.
 
 ---
 
 ## 5. CHANGEMENT CLIENT
 
-### Fichiers client touchés — **5**
+### Fichiers client touchés — **4** de code **[v2, m6 : 5 → 4]**
 
 | # | fichier | nature |
 |---|---|---|
@@ -172,16 +505,24 @@ ticket). Le client ne se code qu'une fois cette route **dans le cumul**.
 | 2 | `Assets/Scripts/Operational/Marche/MarcheClient.cs` | M — `GetSignalsDeRegion` |
 | 3 | `Assets/Scripts/Operational/Marche/MarcheScreenController.cs` | M — les deux panneaux |
 | 4 | `Assets/Tests/PlayMode/MarchePlayModeTests.cs` | M — gardes R0a…R6 (§7) |
-| 5 | `Tools/region-mur-21/DESIGN.md` | **NEW** — ce document |
 
-*(Si le composeur du tableau de région est extrait en `TableauDeRegion.cs`, ajouter `+2` — le `.cs` et
-son `.meta` : le pathspec laisse le `.meta` derrière.)*
+*(`Tools/region-mur-21/DESIGN.md` n'est **pas** un 5ᵉ fichier touché : il est **déjà commité** sur
+`design/region-mur-21` @`0e75a15c`. Si le composeur du tableau de région est extrait en
+`TableauDeRegion.cs`, ajouter `+2` — le `.cs` et son `.meta` : le pathspec laisse le `.meta` derrière.)*
 
 ### DTO — forme G, bijection corps ↔ DTO
 
 `JsonUtility` **jette en silence** toute clé non déclarée. Le DTO déclare **exactement** les clés
-servies, et la garde R1 asserte la bijection dans les deux sens. Trois champs par signal
-(`substance`, `district_profile`, `trend`), deux tableaux d'axes, enveloppe `payload.data`.
+servies, et la garde R1 asserte la bijection dans les deux sens. Deux tableaux d'axes, trois champs par
+signal, enveloppe `payload.data` — **tout en snake_case** (D1), sur le patron **recopié** du lot
+ardoise (`LaneConfidenceRowDto` / `LanesPayload` / `LanesEnvelope`) :
+
+```csharp
+[Serializable] public class RegionSignalRowDto { public string substance; public string district_profile; public string trend; }
+[Serializable] public class RegionResponseDto { public string[] district_profiles; public string[] substances; public RegionSignalRowDto[] signals; }
+[Serializable] public class RegionPayload  { public RegionResponseDto data; }
+[Serializable] public class RegionEnvelope { public RegionPayload payload; }
+```
 
 ### D3 — l'ordre des rangées (écart B1)
 
@@ -196,16 +537,20 @@ disparaître de l'écran. *(Patron : `OrdreDesRangees` du lot ardoise, §7-G2.)*
 1. **erreur** — pas de corps : le tableau n'est **pas** dessiné, une phrase nommée.
 2. **mur** — `GET /v1/me` dit `meta_market_visibility_enabled == false` ⇒ cadre **105** : `00/24`,
    les deux `✕`, en-tête et rangées grisés, panneau rouge. La cause **prime** sur le compte.
-3. **muet** — visibilité **ON** et `signals.Length == 0` ⇒ **état B2, mots manquants** (§9 Q1).
-   Par défaut : la grille éteinte + `00/24`, **sans** les deux `✕` et **sans** le panneau rouge.
+3. **muet** — visibilité **ON** et `signals.Length == 0` ⇒ la grille éteinte + `00/24`, **sans** les
+   deux `✕` et **sans** le panneau rouge, **plus la phrase de la clé n° 16** (§6 — Q1 **tranchée**,
+   f2 génère, ruling 08/10). ⚠️ **C'est l'état courant en jeu normal** (D5) : aucune case ne peut
+   s'allumer sans 5 contributeurs distincts sur la même paire dans la même heure.
 4. **peuplé** — `0 < Length ≤ 24` ⇒ cadre **104**, compteur `NN/24`, les cases allumées portent leur mot.
+   Le compteur compte les cases **servies**, c'est-à-dire celles qui portent une direction **réelle**
+   (D4.2) : jamais une case fraîche maquillée en `= TIENT`.
 
 ⛔ L'état **muet** n'est **pas** le mur et n'est **pas** une erreur. Les confondre dirait au joueur
 qu'il s'est tu alors qu'il parle — c'est la faute que B2 rend possible si personne ne tranche Q1.
 
 ---
 
-## 6. Les mots — 21 entrées (FR = littéral maquette, EN généré)
+## 6. Les mots — 22 entrées (21 littéraux de maquette + 1 **générée**, EN généré) **[v2]**
 
 **Aucune** n'existe dans les 31 clés `marche.*`
 (mesuré @`af6c3645` : **62** lignes-clés `marche.*` = **31** en EN `string_table.ts:335-365` et **31**
@@ -237,26 +582,78 @@ l'espace ordinaire de la maquette.
 | 13 | `panneau.le_mur` | le mur | the wall | `.pann i` · 105 |
 | 14 | `panneau.vous_ne_dites_pas_vos_prix` | Vous ne dites pas vos prix | You don’t give your prices | `.pann b` · 105 |
 | 15 | `panneau.reciprocite` | alors on ne vous dit pas les nôtres. Ça se rouvre au Coffre, tiroir « le jeu ». | so nobody gives you theirs. It reopens in the Vault, the “the game” drawer. | `.pann small` · 105 |
-| 16 | `genre.tidewater` | tidewater | tidewater | rangée 1 |
-| 17 | `genre.spine` | spine | spine | rangée 2 |
-| 18 | `genre.stack` | stack | stack | rangée 3 |
-| 19 | `genre.lattice` | lattice | lattice | rangée 4 |
-| 20 | `genre.glass` | glass | glass | rangée 5 |
-| 21 | `genre.verge` | verge | verge | rangée 6 |
+| 16 | `panneau.personne_n_a_parle` | personne n’a encore parlé. Les autres maisons disent une direction quand elles vendent assez, pas avant. | nobody has spoken yet. The other houses give a direction when they sell enough, not before. | `.pann small` · **état muet** — **GÉNÉRÉE** |
+| 17 | `genre.tidewater` | tidewater | tidewater | rangée 1 |
+| 18 | `genre.spine` | spine | spine | rangée 2 |
+| 19 | `genre.stack` | stack | stack | rangée 3 |
+| 20 | `genre.lattice` | lattice | lattice | rangée 4 |
+| 21 | `genre.glass` | glass | glass | rangée 5 |
+| 22 | `genre.verge` | verge | verge | rangée 6 |
 
-- **16-21 sont `en == fr`** ⇒ **6 lignes à ajouter** à `tests/e2e/conventions/_en-egal-fr-classement.txt`,
-  classe **`NOM_PROPRE`**, raison recopiée du patron existant `marche.substance.*` (`:29-32`).
-- **Rôles courts** (`entete`, `compteur`, `direction`, `genre`) : la 2ᵉ règle de `_en-egal-fr.py`
-  interdit dans ces valeurs « », « ; », « ** », « — » entouré d'espaces, et > 40 caractères. Les 12
-  valeurs concernées passent ; **n° 11, 12, 15** sont sous le rôle `panneau`, hors `ROLES_COURTS`.
+**n° 16 — la seule valeur sans littéral de maquette [v2, Q1 tranchée].** Le ruling 08/10 dit que les
+mots manquants, **f2 les génère** (« FR = littéral client, EN généré, servi par un coder ; jamais une
+liste "à fournir" pour l'user ») : elle est **écrite ici**, pas demandée. Dans l'état **muet**, le
+panneau du cadre 104 garde son `i` (n° 10) et son `b` (n° 11), et son `.pann small` sert **n° 16 au lieu
+de n° 12** — la règle de région n'a rien à expliquer tant que rien n'est dit. Elle dit *pourquoi* la
+grille est noire (D5), ce qu'aucun des deux cadres dessinés ne dit, et elle ne promet aucun délai.
+
+- **Sept clés sont `en == fr`, pas six [v2, B3]** ⇒ **7 lignes à ajouter** à
+  `tests/e2e/conventions/_en-egal-fr-classement.txt` — et la 7ᵉ n'a **pas** la même classe :
+  - **n° 17-22** (les six genres) : classe **`NOM_PROPRE`**, raison recopiée du patron existant
+    `marche.substance.*` (`_en-egal-fr-classement.txt:29-32`) ⇒
+    `marche.genre.<g> | NOM_PROPRE | nom propre de la fiction, identique dans les deux langues (㉑ Le marché)` ;
+  - **n° 4** `marche.compteur.substances` : « substances » n'est **pas** un nom propre de la fiction,
+    c'est un **mot commun identique** ⇒ classe **`MOT_IDENTIQUE`**, sur le patron **du fichier**
+    (`:44` `building.row.substance | MOT_IDENTIQUE | « Substance », même mot`) ⇒
+    `marche.compteur.substances | MOT_IDENTIQUE | « substances », même mot (㉑ Le marché)`.
+    Lui recopier la raison de `marche.substance.*` serait **faux** : les 5 classes admises sont
+    `{GABARIT_PUR, NOM_PROPRE, MOT_IDENTIQUE, DEFAUT_FR_DANS_EN, DEFAUT_EN_DANS_FR}` (`_en-egal-fr.py:66`),
+    et la raison d'une `MOT_IDENTIQUE` **cite le mot** (en-tête du classement, `:12`).
+  - Les 7 lignes s'ajoutent **à la fin** du fichier (72 lignes ⇒ **79**) : il n'est ni trié ni groupé —
+    les blocs de classe y alternent (mesuré : changements de bloc aux lignes 20, 25, 39, 53, 55, 59,
+    61, 64, 67, 69, 71, 72), chaque lot ayant ajouté les siennes à la suite.
+- **Le jeu complet, passé aux deux règles de l'oracle** (`python3 -I` sur la table ci-dessus, jeux
+  `CLASSES` et `ROLES_COURTS` **recopiés du fichier d'oracle**, jamais d'un design voisin) :
+
+```
+lignes de mots lues dans le design : 22
+RÈGLE 1 — en == fr : 7
+   n°4   marche.compteur.substances         = 'substances'
+   n°17  marche.genre.tidewater             = 'tidewater'
+   n°18  marche.genre.spine                 = 'spine'
+   n°19  marche.genre.stack                 = 'stack'
+   n°20  marche.genre.lattice               = 'lattice'
+   n°21  marche.genre.glass                 = 'glass'
+   n°22  marche.genre.verge                 = 'verge'
+RÈGLE 2 — rôles courts (p[-2] dans ROLES_COURTS, 33 membres) :
+   population mordue : 0  []
+   rôles du lot : ['compteur', 'direction', 'entete', 'genre', 'panneau']
+   ∩ ROLES_COURTS : []
+CLASSES admises (recopiées de l'oracle) : ['DEFAUT_EN_DANS_FR', 'DEFAUT_FR_DANS_EN', 'GABARIT_PUR', 'MOT_IDENTIQUE', 'NOM_PROPRE']
+```
+
+  Et l'oracle **au tip, avant le lot**, pour que le delta soit attribuable :
+  `POPULATION : 53 clés en == fr · classées {GABARIT_PUR: 5, MOT_IDENTIQUE: 24, NOM_PROPRE: 24}` ·
+  `VIOLATIONS (en == fr, NON CLASSÉE) : 0` · `LECTURE : clés lues en/fr = 2098/2098` · exit **0**.
+  ⇒ après le lot : **2120/2120** clés lues, **60** en == fr, `{GABARIT_PUR: 5, MOT_IDENTIQUE: 25,
+  NOM_PROPRE: 30}`, violations **0**. (5 + 25 + 30 = 60 ✅ — somme = total.)
+- **Rôles courts : le mécanisme invoqué par la v1 était FAUX [v2, m3].** La 2ᵉ règle ne mord que si
+  l'avant-dernier segment de la clé est dans `ROLES_COURTS` (`_en-egal-fr.py:81`,
+  `if len(p) < 3 or p[-2] not in ROLES_COURTS: continue`) — **aucun** des 5 rôles de ce lot
+  (`entete`, `compteur`, `direction`, `genre`, `panneau`) n'y figure (`:70-74`, 33 membres, recopiés et
+  intersectés ci-dessus : ∅). ⇒ la conclusion de la v1 (« les 12 valeurs passent ») reste **vraie**,
+  mais **à vide** : elle ne passe aucun filtre, elle n'est pas filtrée. Rien à faire côté gloses ; si
+  un rôle de ce lot entrait un jour dans `ROLES_COURTS`, **n° 12, 15 et 16** (> 40 caractères)
+  rougiraient aussitôt — c'est le détecteur.
 - **n° 7-9** : les chevrons `▲ = ▼` sont **dans la valeur**, comme la maquette les dessine.
   ⚠️ À **vérifier au code** que `▲`/`▼` existent dans l'atlas de la police embarquée — sinon ils
-  rendent un carré, et la garde R3 les comptera comme rendus (dette, §8).
+  rendent un carré, et la garde R3 les comptera comme rendus (**TD-1202**).
 - **n° 15, « Coffre »** : le libellé EN de l'écran ㉖/⑲ **n'existe pas** dans `string_table.ts`
-  (mesuré : seuls `district.type_batiment.banque = Vault` et `building.type.money_holding = Vault`).
+  (mesuré : seuls `district.type_batiment.banque = Vault` et `building.type.money_holding = Vault` ;
+  **TD-1203**).
   L'EN proposé dit « the Vault » ; il doit être **aligné** sur le titre EN que rend
   `SettingsScreenController.cs` — à **confronter au code** avant de servir, pas à décider ici.
-- **Reco** : servir les 21 clés **dans le même ticket back** que la route (§4 fichier 4), et le client
+- **Reco** : servir les **22** clés **dans le même ticket back** que la route (§4 fichier 4), et le client
   code **clé dérivée + repli compté** sur ces littéraux exacts, régime déjà retenu par le lot ardoise
   pour TD-1017.
 
@@ -269,13 +666,24 @@ l'espace ordinaire de la maquette.
   l'exécution n'honore pas `[RequireComponent]` : sans lui **rien ne dessine et la console est muette**.
   *Contrôle positif* : un `Image` sans `CanvasRenderer` **DOIT** rougir.
 - **R0b** tout `Graphic` sous le `Mask` du panneau est un `MaskableGraphic`.
+  *Contrôle positif* **[v2, m8]** : poser un `Graphic` **non maskable** sous ce `Mask` (le patron du
+  dépôt client : un composant qui dérive de `Graphic` sans passer par `MaskableGraphic`) **DOIT**
+  rougir. *Cible inerte* : un `Graphic` **hors** du `Mask`, que la garde ne doit **pas** compter.
 - **R0c** ordre de fratrie : enseigne, les 3 fenêtres, l'en-tête, les **6** rangées, le panneau.
+  *Contrôle positif* **[v2, m8]** : **permuter deux frères** (l'en-tête et la 1ʳᵉ rangée) **DOIT**
+  rougir — une garde d'ordre qui ne rougit pas sur une permutation ne mesure que la **présence**.
+  *Anti-vacuité* : asserter d'abord que la fratrie porte **le nombre attendu d'enfants** — un ordre
+  est vrai à vide sur une fratrie de 0.
+
+⇒ Ce sont les **deux gardes structurelles** du lot, celles dont le socle §5 dit qu'elles ferment des
+**classes** ; les laisser sans contrôle positif, comme en v1, c'était garder les deux seules gardes
+qu'un défaut récurrent justifie et ne jamais vérifier qu'elles mordent.
 
 **Puis l'effet** (une garde sur les PARAMÈTRES n'est pas une garde sur l'EFFET : rendre et compter) :
 - **R1 BIJECTION du corps** — un corps de succès se désérialise avec **tous** ses champs non nuls, et
-  l'ensemble des clés assertées est exactement `{districtProfiles, substances, signals}` ×
-  `{substance, district_profile, trend}`. *Contrôle positif* : un corps portant `"medianCents":"1200"`
-  ⇒ la garde **nomme** la clé en trop (mur R2.2 : aucun cent ne sort).
+  l'ensemble des clés assertées est exactement `{district_profiles, substances, signals}` ×
+  `{substance, district_profile, trend}` (**snake**, D1 **[v2, M4]**). *Contrôle positif* : un corps
+  portant `"median_cents":"1200"` ⇒ la garde **nomme** la clé en trop (mur R2.2 : aucun cent ne sort).
 - **R2 PERMUTATION DE L'AXE** — `OrdreDesGenres` et l'axe **servi** ont les mêmes membres et le même
   cardinal. *Contrôle positif* : un axe servi à **5** membres **DOIT** rougir ; un axe servi dans
   l'ordre de la migration (`lattice` avant `stack`) **ne doit PAS** rougir — c'est le cas réel.
@@ -299,9 +707,11 @@ perdu (R2, R4), la cause du mur confondue avec le compte (R5), un compteur déri
 DONNÉE et GÉOMÉTRIE (la fratrie, R0c). (2) **DÉGÉNÉRÉ** : « 24 cases éteintes » serait vrai pour une
 grille **absente** ⇒ R3 asserte la grille **puis** le compte d'allumées, dans la même grandeur.
 (3) **EFFET** : R1/R2/R4 sont des paramètres ; R0a-c, R3, R5, R6 rendent et comptent.
-(4) **CONTRÔLES POSITIFS** : `Image` sans `CanvasRenderer`, clé `medianCents` en trop, axe à 5 membres,
-domaine amputé, bascule du jeton de visibilité, 2 lignes même rangée ; **cible inerte** = une case
-éteinte, jamais comptée comme allumée. (5) **VALEUR d'une clé PRÉSENTE** : R5 part du **booléen servi**
+(4) **CONTRÔLES POSITIFS — 8, soit un par garde [v2, m8]** : `Image` sans `CanvasRenderer` (R0a),
+`Graphic` non maskable sous le `Mask` (R0b), deux frères permutés (R0c), clé `median_cents` en trop
+(R1), axe à 5 membres (R2), domaine amputé (R4), bascule du jeton de visibilité (R5), 2 lignes même
+rangée (R6) ; R3 porte **anti-vacuité + cible inerte** (24 cases assertées avant le compte d'allumées,
+une case **éteinte** jamais comptée comme allumée). (5) **VALEUR d'une clé PRÉSENTE** : R5 part du **booléen servi**
 par `GET /v1/me`, jamais d'une absence de clé. (6) **DIMENSIONNÉ** : 4 états × (0, 1, 2, 24 signaux) =
 5 scénarios, grille à son cardinal **réel** 6 × 4. (7) **LIGNES ACTIVES** : R2 et R4 lisent les
 **constantes compilées**, jamais un commentaire ni la maquette. (8) **MÊME CLÉ** : tous les comptes de
@@ -311,9 +721,11 @@ cases portent sur les enfants de la **même** grille, par le même nom d'objet.
 patron `PlanchesParEcranCapturePlayModeTests.cs` + `CaptureSousShell.cs` :
 `region_peuplee` (2 cases, les 2 mots de direction) · `region_muette` (`00/24`, 0 `✕`) ·
 `mur` (le cadre 105 entier) · `region_descend` (la 3ᵉ direction, que la maquette ne dessine pas).
-**Référence** = cadres **104** et **105** de `ecrans-brennar-6.html` @`39818df` (`:5656`, `:5659`).
+**Référence** = cadres **104** et **105** de `ecrans-brennar-6.html` @**`454f4b6`** (`:5656`, `:5659`).
 Deux juges ⊥, agents **neufs** (`juge-visuel` puis `juge-donnees`), jamais l'auteur, jamais un juge
-précédent de ㉑. Le juge-données devra retrouver **21 textes avec clé** là où il en a compté **0**.
+précédent de ㉑. Le juge-données devra retrouver **21 textes dessinés avec clé** là où il en a compté
+**0** — plus la **22ᵉ**, générée (n° 16), qu'aucun cadre ne dessine : elle ne s'oppose à aucune
+référence, et c'est à dire au juge pour qu'il ne la compte pas comme un écart.
 
 ---
 
@@ -325,56 +737,80 @@ précédent de ㉑. Le juge-données devra retrouver **21 textes avec clé** là
 > *Ouverte le 2026-11-11 par le design du lot ardoise client (`Tools/marche-ardoise/DESIGN.md` §9),
 > jamais inscrite à l'inventaire : seules sources jusqu'ici, ce design §9 et le juge-données
 > `Tools/juge-donnees/marche-21/maquette-2026-11-11/rapport.md` (E5, N11-N15).*
-> Les cadres **104** et **105** de `ecrans-brennar-6.html` @`39818df` (`:5656`, `:5659`, étiquetés
+> Les cadres **104** et **105** de `ecrans-brennar-6.html` @`454f4b6` (`:5656`, `:5659`, étiquetés
 > « hors lot, à venir · TD-1040 ») dessinent une grille **6 genres d'endroit × 4 substances = 24 cases**
 > à directions seules, et le **mur de réciprocité**. **Back** : aucun énumérateur — `GET
 > /v1/me/meta-market/signal` exige `substance` + `district_profile` et rend des **cents**
 > (`meta-market.controller.ts:76-106`) ; 24 cases ⇒ 24 requêtes, et le mur R2.2 interdit le prix.
 > **Client** : 0 ligne — le lot ardoise s'arrête aux cadres 101-103/106/146. **Mots** : 21 textes
 > dessinés sans aucune des 31 clés `marche.*`. ㉑ reste **incomplet** tant que ce lot n'est pas livré.
-> **Se ferme** quand : `GET /v1/me/meta-market/signals` sert `{districtProfiles, substances, signals[]}`
-> avec `trend` seul et le même mur de visibilité ; les 21 clés sont servies dans les 2 bundles ; les
+> **Se ferme** quand : `GET /v1/me/meta-market/signals` sert `{district_profiles, substances, signals[]}`
+> avec `trend` seul (direction RÉELLE, D4.2) et le même mur de visibilité ; les **22** clés sont
+> servies dans les 2 bundles ; les
 > gardes R0a-R6 sont vertes ; les deux juges ⊥ ont approuvé les cadres 104/105.
 > **Détecteur** : la ligne ㉑ de `front.md` reste `[ ] monté` tant que TD-1040 est ouverte.
 > **Prescription non re-dérivée** : l'intitulé ci-dessus a été re-mesuré sur
 > `af6c3645` (back) et `c70d6040` (client) le 2026-11-12, pas recopié du design d'origine.
 
-### Dettes neuves — **à numéroter par f2** (la plage TD-1100..1119 est épuisée)
+### Dettes neuves — **TD-1200 à TD-1204** (plage f2 de ce lot) **[v2]**
 
-| # | intitulé | evidence |
+| n° | intitulé | evidence · détecteur |
 |---|---|---|
-| **a** | **l'état « muet » n'a pas de mots** : visibilité ON + 0 signal n'est dessiné dans **aucun** cadre ; le client rend une grille éteinte sans phrase | §3 B2 · §9 Q1 |
-| **b** | **l'`<aside>` de l'atelier est périmé** : « AUCUN ÉNUMÉRATEUR » est faux pour l'ardoise depuis `ef8be64e`, encore vrai pour la région | `ecrans-brennar-6.html:5670` |
-| **c** | **`▲` / `▼` : glyphes non vérifiés** dans l'atlas de la police embarquée — un carré rendu passerait R3 | §6, note n° 7-9 |
-| **d** | **le libellé EN de « Coffre »** n'existe nulle part : l'EN de la clé 15 est généré sans source | §6, note n° 15 |
-| **e** | **`region_id` n'est pas observable côté joueur** (dérivé serveur, `:90`) ⇒ impossible, sans pile, de vérifier qu'un `NN/24` donné est atteignable | rapport juge-données, réserve 4 |
+| **TD-1200** | **le cadre 104 n'est pas atteignable en jeu normal, et ce n'est pas mesuré** : allumer une case demande 5 contributeurs distincts sur la même paire dans la même heure, et une **direction** en demande deux buckets dans 7 jours ; en monde mono-joueur c'est **impossible** (rate-limit) | D5 · **détecteur** : la requête d'ops `… GROUP BY region_id, substance, district_profile HAVING count(*) >= 2` sur 7 jours ; tant qu'elle rend 0 ligne, l'écran est **vérifié** sans être **vu** |
+| **TD-1201** | **l'`<aside>` de l'atelier est périmé** : « AUCUN ÉNUMÉRATEUR » est faux pour l'ardoise depuis `ef8be64e`, encore vrai pour la région | `ecrans-brennar-6.html:5670` @`454f4b6` · à amender au commit du lot |
+| **TD-1202** | **`▲` / `▼` : glyphes non vérifiés** dans l'atlas de la police embarquée — un carré rendu passerait R3 | §6, note n° 7-9 · **détecteur** : la capture `region_peuplee` lue par le juge-visuel |
+| **TD-1203** | **le libellé EN de « Coffre »** n'existe nulle part : l'EN de la clé 15 est généré sans source, et doit être **aligné** sur le titre EN que rend `SettingsScreenController.cs` | §6, note n° 15 · **détecteur** : la clé `marche.panneau.reciprocite` EN citera un mot absent de `string_table.ts` |
+| **TD-1204** | **`ash` n'a aucun écrivain de production** : la 4ᵉ colonne est structurellement éteinte — le chemin dealer écarte le luxe (`selling-sell.service.ts:133-139`) **et** le module `operational/ash/` ne cite le méta-marché nulle part (**0 hit**) | D5 · **détecteur** : un `grep -rn "metaMarket" src/operational/ash/` qui rendrait > 0 ferme la dette ; recoupe **TD-966** (`ash` jamais allumé côté ardoise) |
 
-**Déjà ouvertes, citées sans re-mesure ici** : TD-1017 (les mots `marche.*` non servis), TD-1019
-(compteurs dérivés client), TD-1041 (`sample_count` : prose contre code), TD-966 (`ash` jamais allumé).
+*(`region_id` non observable côté joueur — réserve 4 du rapport juge-données — **n'est plus une dette
+neuve** : D6 la **tranche**, la spec moteur force sa propre région par le seam `assign-region` et ne
+dépend d'aucune observabilité joueur.)*
+
+**Citées, et à inscrire par leur propre lot — pas « déjà ouvertes » [v2, m4].** Mesuré : `TD-1017`,
+`TD-1019` et `TD-1041` ne sont inscrites **nulle part** (0 hit dans le dépôt back, 0 dans le client
+@`b92f7723`) ; elles n'existent que sur `lot/client1-marche-ardoise-2026-11-11`
+(`Tools/juge-donnees/dettes-client1.md`, `Tools/marche-ardoise/DESIGN.md`). Dire « déjà ouvertes »
+les **surévaluait** : elles sont **citées, jamais inscrites**, et ce lot ne les reprend pas à son
+compte — il ne les renumérote pas non plus (hors plage f2 de ce lot). Seule **TD-966** est réellement
+inscrite (1 hit). `TD-1040` : **0 hit** ⇒ « à INSCRIRE » ci-dessus est juste.
 
 ---
 
-## 9. Questions ouvertes — numérotées, avec reco
+## 9. Les trois questions — **toutes tranchées** **[v2, M5]**
 
-**Q1 — les mots de l'état « muet » (B2).** Visibilité ON, 0 signal : que lit le joueur ?
-1. *(reco)* **f2 génère** une 16ᵉ entrée de panneau sur le patron des deux autres — l'écran dit
-   « personne n'a encore parlé », distinct du mur ;
-2. un cadre neuf à l'atelier avant tout code (coûte un tour d'atelier) ;
-3. rien : la grille éteinte, muette. ⛔ **Déconseillé** — le joueur lira le mur.
-*Pourquoi ça remonte* : c'est un **mot**, pas une décision technique, et le ruling 08/10 dit que les
-mots manquants, f2 les **génère**.
+Aucune ne remonte. V13 : le registre des décisions prises a été lu avant de trancher ; rien de ce qui
+suit ne demande un arbitrage user.
 
-**Q2 — les prix de région (arbitrage user, déjà ouvert).** `signal` rend `medianCents`/`p10Cents`/
-`p90Cents` ; le canon de ㉑ interdit le prix modal ; la v6 ne montre que `trend`.
-Ce design **suit la maquette** : `trend` seul, et l'énumérateur **ne sert aucun cent**.
-Si l'arbitrage s'inverse plus tard, l'ajout est **additif** (on ajoute des clés, on ne renomme rien).
-⇒ **rien à trancher pour livrer ce lot.**
+**Q1 — les mots de l'état « muet » (B2) : TRANCHÉE, option 1.** Le ruling 08/10 (mémoire
+`feedback_mots_generes_par_f2.md` : « FR = littéral client, EN généré, servi par un coder ; **jamais une
+liste "à fournir" pour l'user** ») **tranche déjà** : ce n'est pas une question ouverte, c'est un mot, et
+f2 le **génère**. ⇒ la 16ᵉ entrée de panneau est **écrite** (§6, n° 16), servie dans les deux bundles,
+et §3 B2 renvoie désormais à « §6, f2 génère » et non à cette section. *(La v1 se contredisait d'une
+case à l'autre : §3 B2 disait « mots à demander » tandis que §9 Q1 citait le ruling qui l'interdit.)*
+Les deux autres options sont **écartées, avec leur coût** : un cadre neuf à l'atelier coûte un tour
+d'atelier pour un texte que le ruling nous demande d'écrire ; « rien » laisse le joueur lire le mur à la
+place du silence, c'est-à-dire lui dire qu'il s'est tu alors qu'il parle.
 
-**Q3 — un ou deux tickets ?** *(reco)* **Deux** : le back (§4, 8 fichiers, sa revue ⊥ de fin de ticket)
-**puis** le client (§5, 5 fichiers), le client ne se codant qu'une fois la route dans le cumul.
-Le client dépend en plus de `lot/client1-marche-ardoise-2026-11-11`, **pas encore dans la base**.
+**Q2 — les prix de région : TRANCHÉE par ce design, et sans arbitrage à demander.** `signal` rend
+`medianCents`/`p10Cents`/`p90Cents` ; le canon de ㉑ interdit le prix modal
+(`screen_b1_substance_market.md:121`, `:6` — P5) ; la maquette ne montre que `trend`. Ce design **suit
+la maquette** : `trend` seul, l'énumérateur **ne sert aucun cent**, et D4.3 donne l'argument R2.2 qui
+le tient (le pluriel ne dit rien que le singulier ne dise déjà). Si l'arbitrage s'inversait plus tard,
+l'ajout serait **additif** (on ajoute des clés, on ne renomme rien). ⇒ **rien à trancher pour livrer.**
 
-**Non mesuré, dit comme tel.** (1) Aucune route n'a été **appelée** : tout le §1 est lu dans le code,
-pas dans un corps réel — un corps pourrait porter une clé hors interface. (2) Aucune spec n'a été
-**exécutée** : lire une garde n'est pas la faire rougir. (3) Le rendu des glyphes `▲`/`▼` dans Unity
-n'est pas mesuré (dette **c**). (4) Aucun créneau Unity n'a été pris (V9).
+**Q3 — un ou deux tickets ? TRANCHÉE par le code : DEUX.** Le back (§4, **12** fichiers, sa revue ⊥ de
+fin de ticket — ruling 11/11) **puis** le client (§5, **4** fichiers de code). Ce n'est pas une
+préférence : le client dépend de `lot/client1-marche-ardoise-2026-11-11`, et **la mesure dit qu'elle
+n'est dans aucune base** — ni dans le cumul client `b92f7723`, ni dans `c70d6040`
+(`git merge-base --is-ancestor` ⇒ NON des deux côtés), alors que les trois fichiers que ce design
+**modifie** n'existent que sur elle. Le client ne se code donc qu'une fois cette branche **et** la route
+dans le cumul.
+
+**Non mesuré, dit comme tel [v2].** (1) Aucune route n'a été **appelée** : tout le §1 et tout le §4
+sont lus dans le code, pas dans un corps réel — un corps pourrait porter une clé hors interface.
+(2) Aucune spec, aucun oracle de garde n'a été **exécuté contre un arbre modifié** : B1 et B2 sont des
+**simulations de l'algorithme recopié** du fichier de garde, et S1-S7 sont des falsifiables **à jouer**,
+pas des runs. `_en-egal-fr.py` et `_checklist-anchor-sweep.py`, eux, ont bien été **exécutés** au tip
+(sorties collées §6 et §4). (3) Le rendu des glyphes `▲`/`▼` dans Unity n'est pas mesuré (**TD-1202**).
+(4) L'atteignabilité du cadre 104 en production n'est pas mesurable depuis ce dépôt (**TD-1200**).
+(5) Aucun créneau Unity n'a été pris (**V9**), aucun fichier de code ni de test n'a été modifié.
