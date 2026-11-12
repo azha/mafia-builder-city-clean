@@ -1,5 +1,7 @@
 # TD-955 — `shell.entree` sur les SURIMPRESSIONS (client Unity)
 
+> APPROUVÉ PAR ARBITRAGE f2 (12/11) après revue ⊥ n°4 bornée (Q1-Q4 OUI, aucune régression produit depuis la r3). Volet harnais : à confirmer au premier run PlayMode, [CHROME-CAPITALE] puis S11 d'abord ; un rouge renvoie ce volet au design.
+
 Arbre : `~/project/mafia-unity-design-surimpression`, branche `design/td-955-surimpression-entree`,
 base `gate/cumul-client-2026-09-22 @c70d6040`. Dette : `Tools/juge-donnees/dettes-client2.md:45`.
 Origine : `Tools/anim-l1/design-l1.md` §1 · catalogue `Tools/conformite-anim-2026-10-07/catalogue-mouvements.md:439`.
@@ -141,9 +143,9 @@ le balayage de fratrie mord alors sur de vrais occultants. **Durcissement**, pas
 | `DistrictInteriorDioramaPlayModeTests.cs` | 137, **139**, **140** | 1 `Find`, 1 `.parent`, 1 message [J1] |
 | `VuePrincipaleCapturePlayModeTests.cs` · `ParcoursJoueurNeufCapturePlayModeTests.cs` · `NavigationPlayModeTests.cs` · `CharpenteMontageLocatairesPlayModeTests.cs` | 317 · 176 · 119 · 213 | `Find` |
 | `CarteVillePlayModeTests.cs` | 237-245 | vacuité |
-| `CaptureSousShell.cs` | 292-317, **367-390** | harnais [B1] + [B3] |
+| `CaptureSousShell.cs` | 292-317 **seulement** | harnais [B1] — **[MINOR-1]** `:367-390` **ne se touche pas** (la prescription v3 est retirée, §2(d)) |
 
-**9 `Find` + 3 `.parent` + 3 messages + 1 vacuité = 16 lignes, 10 fichiers, + 1 harnais à deux endroits.**
+**9 `Find` + 3 `.parent` + 3 messages + 1 vacuité = 16 lignes, 10 fichiers, + 1 harnais à UN endroit.**
 
 ### 2(d) [B1][B3] — Le harnais de capture : deux grandeurs, deux nœuds
 
@@ -188,10 +190,41 @@ montage s'ajoute **à la fin** : aujourd'hui la feuille est le dernier enfant de
 dernier enfant de l'hôte. `rang == parent.childCount - 1` ⇒ court-circuit à `:370`, **avant comme après**.
 Le lot ne crée pas cette inertie et ne la répare pas ⇒ **TD-1210**, avec sa mesure.
 **Ce qui protège réellement ces 4 planches** est l'autre filet, et le lot le rend **exact** : l'extinction
-**par différence** (`:243`, puis `:487-492`) éteint, le temps du rendu, **tout** enfant direct de
-`ContentSlot` qui n'est pas dans `gardes` — après le lot, un écran = **un** hôte, donc l'éteindre masque
-l'écran entier au lieu d'un objet nommé. C'est ce filet-là qui garantit « une capture montre un seul écran ».
+**par la liste `gardes`** (`:475-493`) éteint, **avant le rendu**, tout enfant direct de `ContentSlot`
+qui n'est pas dans `gardes` — après le lot, un écran = **un** hôte, donc l'éteindre masque l'écran entier
+au lieu d'un objet nommé. C'est ce filet-là qui garantit « une capture montre un seul écran ».
+**[MINOR-2]** La v4 l'appelait « extinction par différence (`:243`, `:487-492`) » : **deux dispositifs
+confondus**. `:242-243` (`avantMontage`) alimente **`:609-615`**, qui éteint par **différence** et **après**
+le PNG ; `:475-493` éteint par la **liste**, **avant** le rendu. C'est le second qui protège ces planches.
 Le §3 de la v2 affirmait que `:367-390` devenait « plus exact » : **énoncé retiré, pas cité**.
+
+**[BLOCKING-1] Et le lot RALLUME le fond de ville sur `planche_l_accueil` — je le dis, et je tranche :
+sa présence est JUSTE.** Mécanisme, lu : `nomFeuille == "AccueilHlCard"` ne finit pas par `Sheet`, donc la
+convention `:480-485` **ne s'exécute pas** et `DashboardBackdrop` n'entre pas dans `gardes`
+(`= { Tenant_DashboardController, AccueilHlCard, AccueilExceptionQueue }`). Avant le lot il était enfant
+direct de `ContentSlot` ⇒ **éteint** par `:475-493` ; après, il est enfant de l'hôte, qui **est** dans
+`gardes`, et la boucle `:487` ne parcourt que les enfants **directs** ⇒ **il reste allumé**. Population de
+la classe = **1** (les 4 autres sites ont un `<X>Backdrop` couvert par la convention ; les 11 appels sans
+`nomFeuille` bâtissent sur l'hôte).
+
+**Pourquoi sa présence est juste, démontré et non supposé** : `MasquerLaFeuille()`
+(`DashboardController.cs:104-109`) éteint la feuille **et** fait `fondDeVille.SetActive(true)` ; elle est
+appelée sur le chemin canon par `AppShell.cs:532`, dans `MonterLAccueil` — le point de passage des trois
+sites qui montent l'Accueil. ⇒ **le fond de ville EST ce que le joueur a sous les yeux à l'Accueil**, et
+c'est la planche d'aujourd'hui qui ment : elle éteint une partie de l'écran qu'elle photographie. Le lot la
+rend fidèle. Je ne prescris donc **pas** de l'éteindre, et je ne touche pas au harnais (option conservatrice,
+socle §4.11).
+
+**Ce que je ne peux PAS établir statiquement, et qui devient une falsifiable** : `EchelleDuChromeOuEchoue`
+(`:62-90`, appelée `:574`) compte les pixels **clairs** des 60 lignes du haut sur `x ∈ [40,340)`, et le
+bandeau **ne porte aucun aplat** (`TopBarController.cs:988-989`) ⇒ elle lit **en partie ce qu'il y a
+derrière**, c'est-à-dire l'objet que le lot rallume. Aucune planche du dépôt n'en est témoin (la planche
+livrée montre le monde d'AVANT). ⇒ **falsifiable `[CHROME-CAPITALE]`, jouée AVANT S11** : au premier run,
+lire la ligne `Debug.Log` de `:85-86` (`[CHROME-CAPITALE] l_accueil 1080x2400 capitale=… px`) et exiger
+**`|capitale − 19| ≤ 2`**. **Si elle rouge**, le volet harnais revient au design (en-tête f2) et le remède
+déjà instruit est l'option 2 de la revue ⊥ n°4 : étendre `:480-485` au cas « `racine` n'est pas sous
+`ecran.transform` » en éteignant les enfants de l'hôte qui ne sont ni `racine` ni déclarés — une
+modification **de plus** dans le harnais, que l'on ne prend que si la mesure l'exige.
 
 **17ᵉ ligne de la classe [B1], classée SAUF** : `PlancheEditeurDeReglesCapturePlayModeTests.cs:139`
 (`TrouverParNom(e.transform.parent, "LieutenantSheet")`). `TrouverParNom` (`:77-82`) fait un
@@ -200,7 +233,7 @@ sous l'hôte sans modification. **À ne pas « corriger »** : nommée ici pour 
 
 ### 2(e) [J1][J2] — Les énoncés rendus FAUX, amendés en PARAPHRASE (V17)
 
-Je ne cite jamais l'énoncé supprimé : le citer le réintroduit. **10 sites [I3]** — les 6 de la revue n°1
+Je ne cite jamais l'énoncé supprimé : le citer le réintroduit. **11 sites [I3][MINOR-3]** — les 6 de la revue n°1
 (dont `AppShell.cs:2039-2042`, **remis** : la v2 l'avait remplacé par un site déjà traité, conservant le
 compte et changeant la population **[J2]**), plus 3 nommés par la revue n°2 :
 
@@ -215,6 +248,7 @@ compte et changeant la population **[J2]**), plus 3 nommés par la revue n°2 :
 | **`DistrictInteriorScreenController.cs:299-306`** | `root` parenté directement sous `ContentSlot` · l'hôte ne porte aucun visuel · les surimpressions s'empilent en simples frères | les trois tombent ; c'est aussi la justification du `SetAsLastSibling` de `:307` (**[J3]**) |
 | **`AppShellPlayModeTests.cs:212-218`** | le commentaire qui fonde `:222` (« asserter le parent effectif ») | paraphrasé sur le parent effectif **à deux crans** |
 | **`AppShell.cs:1488`** **[I3]** | l'en-tête d'`AnimerEntreeDeLOnglet` : cible `ContentSlot`, et le locataire serait « un hôte sans `RectTransform` » — le bloc **même** que le geste n°5 du §2(a) édite | l'hôte **porte** son `RectTransform` depuis `:1168` et **est** la cible ; la sœur du §2(a).5 est nommée juste en dessous |
+| **`CaptureSousShell.cs:363-366`** **[MINOR-3]** | le commentaire de la garde que S11 exerce : ④ serait légitimement recouvert par « les **quatre** panneaux de l'Accueil » | `MonterPanneauxAccueil` n'en pose jamais quatre (**2**, **2** ou **3** selon branche, [m2]) et le site `:122` n'en **déclare qu'un** — paraphrasé au commit qui traverse ce bloc (V17) |
 | `catalogue-mouvements.md:80` | un seul montage exclu au cold-open | **deux** le sont : le premier onglet et la première surimpression |
 
 **[J1] Classe voisine, 3 messages mensongers** — `rg -c 'DIRECT child of ContentSlot' Assets/` = **3** :
@@ -355,7 +389,7 @@ ligne sur la racine** une fois ce lot vert. **Aucun mot joueur** : table FR/EN s
 | **S6** [J5] | **refus de quota** : saturer jusqu'au refus (patron `P3e:372-398`, quota **relu**), monter ⇒ `Regie.Refus` croît de **1** (la **valeur d'une clé présente**), et `Assert.IsNull(racine.GetComponent<CanvasGroup>(), "refus ⇒ la régie n'a rien posé : il n'y a pas d'α à 0 à restituer")` — **absence assertée DÉLIBÉRÉMENT, et sa raison écrite**, parce que sur refus il n'existe aucune clé α à lire (§5-(5) : la v2 écrivait « α racine = 1 », qui n'est pas une valeur mais une absence déguisée) | un écran bloqué à α 0 sur refus | forcer l'attache à réussir ⇒ un `CanvasGroup` à α 0 apparaît ⇒ l'assertion rougit, et nomme l'objet |
 | **S7** | fermée pendant le fondu : monter, ticker à mi-course, `Depiler()`, ticker ⇒ `PistesVivantes` revenu au niveau d'avant, aucune exception | fuite de piste sur cible détruite | retirer la frame de `Tick` après `Depiler` ⇒ le compte ne redescend pas (contrôle de l'instrument) |
 | **S8** [B1] | le harnais résout `LieutenantSheet` **sous l'hôte** et `AccueilHlCard` **en frère**, dans la **même** itération | une résolution qui ne regarde qu'un côté | supprimer la branche « enfants de l'hôte » ⇒ cas 1 rouge ; supprimer « frères » ⇒ cas 2 rouge |
-| **S11** [B4] | **le contrôle d'occultation mord encore, là où il mord** : sur `planche_l_accueil` — le **seul** des 5 sites où il n'est pas court-circuité (table du §2(d)) — retirer `AccueilExceptionQueue` de `freresAttendusAuDessus` (`PlancheEcransManquants:122`) ⇒ la planche **DOIT** rougir par « frère(s) NON DÉCLARÉ(S) » en le nommant. **Monde réel, aucun frère injecté** (la v3 en fabriquait un, ce qui créait la condition `rang != childCount-1` que les planches réelles n'ont pas — socle §5-(2)) | le contrôle d'occultation devenu inerte sur son dernier site vivant | le retrait du nom EST le contrôle positif : remis, la planche repasse au vert |
+| **S11** [B4][BLOCKING-1] | **le contrôle d'occultation mord encore, là où il mord** : sur `planche_l_accueil` — le **seul** des 5 sites où il n'est pas court-circuité (table du §2(d)) — retirer `AccueilExceptionQueue` de `freresAttendusAuDessus` (`PlancheEcransManquants:122`) ⇒ `echecs` **DOIT** contenir le message « frère(s) NON DÉCLARÉ(S) » de `:384-386`, **en le nommant**. **Monde réel, aucun frère injecté** (la v3 en fabriquait un, ce qui créait la condition `rang != childCount-1` que les planches réelles n'ont pas — socle §5-(2)) ; la condition est réelle parce qu'`AccueilHlCard` (`:1872`/`:1895`) naît **avant** `AccueilExceptionQueue` (`:1909`), et l'occultant porte ≥ 4 `Graphic` quelle que soit la donnée | le contrôle d'occultation devenu inerte sur son dernier site vivant | **la moitié inverse, DÉCONFONDUE** : nom remis ⇒ on asserte **l'ABSENCE de ce message précis** dans `echecs`, **jamais** « la planche est verte » — sinon un rouge de `EchelleDuChromeOuEchoue` (`:574`) la rendrait illisible (socle §5-(4), témoin non inerte). Et S11 ne se lit **qu'après** `[CHROME-CAPITALE]` |
 | **S12** [J3] | **le correctif de production de `DistrictInteriorScreenController.cs:307`** : ouvrir une surimpression par-dessus un district, déclencher un `Render()` du district, asserter que l'hôte de la surimpression est **toujours** le dernier enfant de `ContentSlot` | la réapparition du comportement d'aujourd'hui (un re-rendu de district repasse au-dessus) | porter `:307` sur l'hôte du district ⇒ le district repasse devant ⇒ S12 rouge |
 
 **Les huit questions du §5 du socle.** (1) **Événement** : un montage ; classe assertée = l'**alpha rendu**
