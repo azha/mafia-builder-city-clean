@@ -1,0 +1,2 @@
+# APRÈS POST /v1/me/legal/lawyers {"tier":"boutique"} (201) — un parcours JOUEUR met-il un acteur au roster ?
+curl -s -H "Authorization: Bearer ***" http://localhost/v1/me/internal-affairs/actors

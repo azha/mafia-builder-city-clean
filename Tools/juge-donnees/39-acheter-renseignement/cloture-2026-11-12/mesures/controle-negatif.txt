@@ -1,0 +1,30 @@
+|B| = 17
+    GET actors · actors
+    GET actors · intelCostCents
+    GET actors · actors[].actorRef
+    GET actors · actors[].actorType
+    GET actors · actors[].status
+    POST intel 200 · purchaseId
+    POST intel 200 · band
+    POST intel 200 · costCents
+    POST intel refus · error.code
+    POST intel refus · error.details
+    POST intel refus · error.http_status
+    POST intel refus · error.message
+    POST intel refus · error.payload_vars
+    POST intel refus · error.retry_after_s
+    POST intel refus · error.retryable_class
+    POST intel refus · error.trace
+    POST intel refus · error.user_facing_i18n_key
+|M non appariés| = 7
+    M-a note du pied « ce que vous venez d’apprendre ne sera pas redit : notez-le » (cadre 174)
+    M-b surtitre du panneau de refus « Acheter du renseignement » (cadres 175-176)
+    M-c libellé du geste « renseignement » (.rg, cadre 173)
+    M-d .rg ÉTEINT pour la session sur la ligne refusée en 404 (cadre 176, ligne 2)
+    M-e encre du panneau de refus : rouge 402 / orange 404 / crème autre (cadres 175-176)
+    M-f note du pied en vue PISTES « sur un acteur, pas sur une piste… » (aside)
+    M-g phrase de TOUT AUTRE refus « on n’a pas eu de réponse… » (aside, aucun cadre)
+|F sans source| = 0
+somme = 17 + 7 + 0 = 24
+lignes de la table = 25
+ROUGE : la somme ne fait pas le nombre de lignes

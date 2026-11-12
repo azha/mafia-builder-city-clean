@@ -1,0 +1,16 @@
+ia_intel_purchases|1|purchase_id|uuid|NO
+ia_intel_purchases|2|player_id|uuid|NO
+ia_intel_purchases|3|target_id|uuid|NO
+ia_intel_purchases|4|purchased_at|timestamp with time zone|NO
+ia_intel_purchases|5|revealed_band|USER-DEFINED|NO
+ia_intel_purchases|6|cost_cents|bigint|NO
+internal_affairs_targets|1|target_id|uuid|NO
+internal_affairs_targets|2|target_type|USER-DEFINED|NO
+internal_affairs_targets|3|target_npc_id|uuid|NO
+internal_affairs_targets|4|suspicion_level|real|NO
+internal_affairs_targets|5|investigation_open_since|timestamp with time zone|YES
+internal_affairs_targets|6|discovered_at|timestamp with time zone|YES
+internal_affairs_targets|7|cooperators|jsonb|NO
+internal_affairs_targets|8|weight_per_player|jsonb|NO
+internal_affairs_targets|9|last_weekly_decay_at|timestamp with time zone|NO
+internal_affairs_targets|10|investigation_id|uuid|YES

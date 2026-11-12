@@ -1,0 +1,9 @@
+nb cadres = 177   nb etiquettes = 177
+150	㊴ · les pistes — la fenêtre des acteurs mène à eux ; deux pistes éteintes, « pas encore sur la table » (PROPOSÉ)
+151	㊴ · les acteurs — le renseignement par ligne, éteint ; la fenêtre des pistes ramène ; « ceux qui ne sont pas sur la liste » (PROPOSÉ)
+152	㊴ · les pistes — « le train de vie de Lt. Marrek » : le back sert le NOM (lifestyle_lieutenant_name), piste vivante, bande « On vous regarde » (état cible Q5, PROPOSÉ) — productible après le lot back de l’écrivain lifestyle
+153	㊴ · les pistes — le nom n’est PAS servi (null : aucune ligne unique ne porte les trois maxima, option B) : la piste garde son titre, sans nom ; même piste, même bande (PROPOSÉ) — productible après le lot back de l’écrivain lifestyle
+173	㊴ · le renseignement — le prix est servi, le geste s’ouvre
+174	㊴ · le renseignement — après l’achat : ce qu’il a donné
+175	㊴ · le renseignement — refusé : pas assez d’argent
+176	㊴ · le renseignement — refusé : rien à révéler sur cet acteur

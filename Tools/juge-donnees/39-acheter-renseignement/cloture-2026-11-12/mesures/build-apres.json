@@ -1,0 +1,35 @@
+{
+  payload:
+  {
+    error:
+    {
+      code: string,
+      details: null,
+      http_status: int,
+      message: string,
+      payload_vars: null,
+      retry_after_s: null,
+      retryable_class: string,
+      trace:
+      {
+        correlation_id: null,
+        request_id_echo: string,
+        server_emitted_at: string,
+        trace_id: null
+      }
+      user_facing_i18n_key: string
+    }
+  }
+  response_meta:
+  {
+    api_version: int,
+    correlation_id_echo: null,
+    request_id_echo: string,
+    server_build_ref:
+    {
+      built_at: string,
+      git_sha: string
+    }
+    server_processed_at: string
+  }
+}

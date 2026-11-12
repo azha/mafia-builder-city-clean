@@ -1,0 +1,5 @@
+# session/open (session.controller.ts) — octroie le kit de départ
+KEY=$(python3 -c 'import uuid;print(uuid.uuid4())')
+curl -s -X POST http://localhost/v1/session/open -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $KEY" -H "Authorization: Bearer ***" -d '{}'
+# corps effectif : {"client_version":"jd-rens-1.0"}  (client_version REQUIS, session.controller.ts:38-43/67)

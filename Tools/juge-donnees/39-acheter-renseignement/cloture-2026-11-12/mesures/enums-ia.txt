@@ -1,0 +1,3 @@
+ia_suspicion_band = silent|watching|investigating|revealing
+ia_target_type = clerk|port_inspector|lawyer|broker|judge_aide
+lawyer_tier = public_defender|boutique|corruption_pipeline

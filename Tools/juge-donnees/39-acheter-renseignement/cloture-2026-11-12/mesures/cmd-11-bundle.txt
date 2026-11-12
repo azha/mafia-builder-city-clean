@@ -1,0 +1,2 @@
+curl -s -H "Authorization: Bearer ***" "http://localhost/v1/i18n/bundle?locale=fr"  > bundle-fr.json
+curl -s -H "Authorization: Bearer ***" "http://localhost/v1/i18n/bundle?locale=en"  > bundle-en.json

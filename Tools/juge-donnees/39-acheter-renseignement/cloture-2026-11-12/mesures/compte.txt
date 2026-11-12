@@ -1,0 +1,4 @@
+callsign=jd-rens-1794487895
+player_id=01a1cfd0-4419-7a03-9a65-f91253c65c26
+callsign_B=jd-rens-b-1794488371
+player_id_B=01a1cfd7-87ba-7113-8657-a4ac9bff0e89
