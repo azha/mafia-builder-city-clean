@@ -335,6 +335,7 @@ namespace MafiaCleanCity.Shell.Tests
                 yield return null; yield return null; yield return null;   // le `Start()` du locataire a bâti son UI
                 Canvas.ForceUpdateCanvases();
                 int apres = shell.ContentSlot.childCount;
+                Assert.Greater(locataire.transform.childCount, 0, $"{nom} : le locataire a BÂTI quelque chose sous son hôte « {locataire.name} » (sinon « avant + 1 » serait vrai par l'hôte seul — revue ⊥ MINOR-3)");
                 Assert.AreEqual(avant + 1, apres, $"{nom} : ContentSlot gagne UN enfant (l'hôte « {locataire.name} ») — un locataire qui bâtit un frère de son hôte donnerait +2 ({avant} → {apres})");
                 Object.DestroyImmediate(locataire.gameObject);
             }
@@ -429,8 +430,8 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual(hoteDessus, dernier, $"précondition : l'hôte de la surimpression « {hoteDessus.name} » est le dernier enfant de ContentSlot (c'est « {dernier.name} »)");
             Assert.Less(hoteDistrict.GetSiblingIndex(), hoteDessus.GetSiblingIndex(), $"précondition : le district « {hoteDistrict.name} » est SOUS la surimpression");
             district.Render(DistrictMinimal());   // le re-rendu
-            // CONTRÔLE POSITIF : le re-rendu a bien rejoué `root.SetAsLastSibling()` — à l'INTÉRIEUR de l'hôte du district (porter `:307` sur l'hôte ferait passer le district devant : rouge ci-dessous)
-            Assert.AreEqual(racineDistrict.parent.childCount - 1, racineDistrict.GetSiblingIndex(), $"CONTRÔLE : « {racineDistrict.name} » est réaffirmée dernière sous son hôte « {racineDistrict.parent.name} »");
+            // COHÉRENCE (NON discriminante — revue ⊥ MINOR-2 : l'hôte du district n'a qu'UN enfant, vrai avec ou sans le rejeu ; la falsifiabilité est portée par les deux assertions qui suivent) : le re-rendu a bien rejoué `root.SetAsLastSibling()` — à l'INTÉRIEUR de l'hôte du district (porter `:307` sur l'hôte ferait passer le district devant : rouge ci-dessous)
+            Assert.AreEqual(racineDistrict.parent.childCount - 1, racineDistrict.GetSiblingIndex(), $"COHÉRENCE : « {racineDistrict.name} » est réaffirmée dernière sous son hôte « {racineDistrict.parent.name} »");
             dernier = shell.ContentSlot.GetChild(shell.ContentSlot.childCount - 1);
             Assert.AreEqual(hoteDessus, dernier, $"après le re-rendu du district, l'hôte de la surimpression « {hoteDessus.name} » est TOUJOURS le dernier enfant de ContentSlot (c'est « {dernier.name} »)");
             Assert.Less(hoteDistrict.GetSiblingIndex(), hoteDessus.GetSiblingIndex(), $"le district « {hoteDistrict.name} » reste sous la surimpression « {hoteDessus.name} »");
@@ -721,7 +722,8 @@ namespace MafiaCleanCity.Shell.Tests
 
             var violations = new List<string>();
             var levants = new List<string>();
-            int montesEtMesures = 0, graphicsInspectes = graphicsInitiaux;
+            int montesEtMesures = 0, graphicsInspectes = graphicsInitiaux, locatairesQuiOntDessine = 0;
+            var sansGraphic = new List<string>();
             foreach (Type t in population)
             {
                 var avant = new HashSet<Transform>();
@@ -756,6 +758,7 @@ namespace MafiaCleanCity.Shell.Tests
                     // (c) tout Graphic apparu sous ContentSlot est sous un hôte Tenant_*, sauf les nœuds que le shell pose
                     List<string> v = Td955Outils.GraphicsHorsDeTousLesHotes(slot, declares, avant, out int graphics, out _);
                     graphicsInspectes += graphics;
+                    if (hote.GetComponentsInChildren<Graphic>(true).Length > 0) locatairesQuiOntDessine++; else sansGraphic.Add(t.Name);   // revue ⊥ MINOR-3 : le total amorcé par le cold-open ne dit rien d'un locataire
                     foreach (string ligne in v) violations.Add($"{t.Name} : {ligne}");
                     montesEtMesures++;
                 }
@@ -776,6 +779,8 @@ namespace MafiaCleanCity.Shell.Tests
                 $"{levants.Count} locataires lèvent (plafond déclaré {PlafondDeLocatairesQuiLevent}) : le jeu d'assertions se réduit trop — " + string.Join(" · ", levants));
             Assert.Greater(montesEtMesures, 0, "au moins un locataire a été monté et mesuré");
             Assert.Greater(graphicsInspectes, 0, "des Graphic ont été inspectés : sans eux, « aucun Graphic hors hôte » serait vrai à vide");
+            Debug.Log($"[TD-955 S10] locataires dont l'hôte porte au moins un Graphic={locatairesQuiOntDessine}/{montesEtMesures} ; sans Graphic : " + string.Join(", ", sansGraphic));
+            Assert.Greater(locatairesQuiOntDessine, 0, "au moins un locataire monté a dessiné sous son hôte (le total amorcé par le cold-open ne prouve rien d'un locataire)");
         }
     }
 

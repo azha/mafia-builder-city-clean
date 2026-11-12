@@ -54,6 +54,7 @@ namespace MafiaCleanCity.Operational
         /// le shell est un `Transform` NU : il n'devient `RectTransform` que si l'écran dessine
         /// dessus. On le demande donc explicitement — sinon le harnais de capture mesure un objet
         /// sans pixel, et un cast dur rend une `InvalidCastException` nue (mesuré sur ㉜).</summary>
+        // ⚠️ TD-955 (12/11) PARAPHRASE : depuis ce lot `AppShell.ConstruireLocataire` crée l'hôte AVEC un `RectTransform` (`new GameObject($"Tenant_…", typeof(RectTransform))`) ; ce qui SUIT décrit l'état d'AVANT (hôte nu, mesuré alors) et l'appel ci-dessous est désormais une sûreté redondante (l'hôte EST déjà un `RectTransform`, la conversion ne fait rien).
         public void SetMountParent(Transform parent)
         {
             mountParent = parent;

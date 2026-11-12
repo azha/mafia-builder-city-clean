@@ -65,6 +65,7 @@ namespace MafiaCleanCity.Operational
             // essayé, l'a vu mort, et corrigé par un second appel dans `Start()` — c'est CE
             // patron-là que ce fichier suit, pas celui du brief (voir implementation-notes.md
             // § Deviations).
+            // ⚠️ TD-955 (12/11) PARAPHRASE : depuis ce lot `AppShell.ConstruireLocataire` crée l'hôte AVEC un `RectTransform` (`new GameObject($"Tenant_…", typeof(RectTransform))`) ; ce qui SUIT décrit l'état d'AVANT (hôte nu, mesuré alors) et l'appel ci-dessous est désormais une sûreté redondante (l'hôte EST déjà un `RectTransform`, la conversion ne fait rien).
             // ⛔ L'HÔTE N'EST PAS UN `RectTransform` — `ConstruireLocataire` le crée par un
             // `new GameObject($"Tenant_{T}")` nu (vérifié le 2026-09-03 sur `main` : zéro
             // `AddComponent<RectTransform>` dans `AppShell.cs`). On le demande donc
@@ -1175,7 +1176,7 @@ namespace MafiaCleanCity.Operational
         {
             Canvas canvas = MafiaCleanCity.Shell.CanvasRacine.Resoudre(transform, mountParent);
             // ⛔ SOUS L'HÔTE, PAS SOUS `mountParent` — aligné le 2026-09-03 sur le gabarit
-            // corrigé (`Tools/nouvel-ecran.py:515-518`). Bâtir sous `mountParent` faisait
+            // corrigé (`Tools/nouvel-ecran.py:516-519`). Bâtir sous `mountParent` faisait
             // naître la feuille en FRÈRE de l'hôte : toute garde en `GetComponentsInChildren`
             // sur le composant mesurait alors un sous-arbre VIDE et rapportait « chargement non
             // abouti » sur un écran parfaitement affiché — payé le même jour sur quatre écrans

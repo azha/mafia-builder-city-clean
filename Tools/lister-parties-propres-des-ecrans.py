@@ -16,7 +16,7 @@ décrivait des FRÈRES ; la liste ci-dessous reste donc celle des écrans qui b�
    comme son propre fossoyeur. *« Ce qui est après moi dans la fratrie » n'est pas « ce qui
    m'enterre ».*
 
-⇒ Ce n'est pas un cas isolé : **DIX** écrans le font. Toute garde de rang les rencontrera, et
+⇒ Ce n'est pas un cas isolé : l'outil en imprime le compte (un par écran). Toute garde de rang les rencontrera, et
   chaque test qui se réécrit sa propre liste d'exclusion la fera incomplète — un producteur,
   N citations, jamais N listes.
 
@@ -25,7 +25,12 @@ décrivait des FRÈRES ; la liste ci-dessous reste donc celle des écrans qui b�
    `NewUI(nom, root)`, pas par un `SetParent` explicite). Un balayage UNIFORME à zéro ne dit pas
    « il n'y en a pas », il dit « je ne mesure pas ça ».
 
-Sortie : un écran par ligne, avec le nom de ses parties. Code 1 si le contrôle positif échoue.
+Sortie : un écran par ligne, avec le nom de ses parties. Code 1 si le témoin échoue.
+
+RETIRÉ (TD-955, 12/11) : la seconde question de cet outil (« quels locataires n'ajoutent PAS de
+`RectTransform` à leur host — un cast dur y jette `InvalidCastException` ? ») reposait sur un host
+NU (`new GameObject($"Tenant_{T}")`). `AppShell.ConstruireLocataire` crée désormais l'hôte AVEC un
+`RectTransform` : aucun de ces casts ne peut jeter, et la liste imprimée aurait été une fausse mesure.
 """
 import glob, os, re, sys
 
@@ -58,30 +63,6 @@ def balayer():
     return trouve
 
 
-def hosts_sans_recttransform():
-    """Quels contrôleurs N'AJOUTENT PAS de `RectTransform` à leur propre host ?
-
-    ⛔ Seconde question que les gardes de capture doivent poser, et pour la même raison que la
-       première : `ConstruireLocataire` crée `new GameObject($"Tenant_{T}")` — un GameObject NU.
-       Un test qui fait `(RectTransform)<locataire>.transform` jette donc `InvalidCastException`…
-       SAUF si le contrôleur s'en ajoute un lui-même, ce que la plupart font.
-    ⚠️ ET C'EST LÀ QUE J'AI EU TORT AVANT DE MESURER : ayant vu le cas Lieutenant (mesuré par la
-       session 85), j'ai compté les `(RectTransform)x.transform` des tests de capture, trouvé
-       « cinq sites », et annoncé une classe. **Quatre des cinq ajoutent le composant** — leur cast
-       est sûr. Et les 7 écrans de la planche l'ajoutent tous. Il ne restait qu'UN site, déjà
-       corrigé. *Un hit VU est un fait déduit ; seul un hit CLASSÉ est un fait compté* — j'ai
-       compté juste et lu faux, ce qui est plus crédible qu'une erreur de comptage.
-    """
-    sans = []
-    for f in glob.glob(os.path.join(RACINE, 'Assets/Scripts/**/*Controller.cs'), recursive=True):
-        t = open(f, encoding='utf-8', errors='replace').read()
-        if 'IShellTenant' not in t:
-            continue
-        if not re.search(r'(gameObject|this)\.AddComponent<RectTransform>\(\)', t):
-            sans.append(os.path.basename(f)[:-3])
-    return sorted(sans)
-
-
 def main():
     ecrans = balayer()
     # ⚠️ ANTI-VACUITÉ : un balayage qui ne voit pas l'arbre rendrait « 0 écran » — vert pour
@@ -102,17 +83,6 @@ def main():
     print("  ⇒ Une garde de rang de fratrie sous l'hôte DOIT exclure ces noms avant de conclure "
           "qu'un écran est recouvert.")
 
-    sans = hosts_sans_recttransform()
-    print(f"\n  {len(sans)} locataire(s) SANS `RectTransform` sur leur propre host — un test qui fait")
-    print("  `(RectTransform)<locataire>.transform` y jette InvalidCastException :")
-    for n in sans:
-        print(f"    {n}")
-    # Contrôle positif de CETTE question : Lieutenant doit y être (InvalidCastException mesurée
-    # par la session 85). S'il n'y est pas, le motif rate le seul cas confirmé.
-    if 'LieutenantScreenController' not in sans:
-        print("✗ CONTRÔLE POSITIF ÉCHOUÉ : Lieutenant devrait être dans cette liste.")
-        return 1
-    print("  ✓ contrôle positif : Lieutenant y est bien.")
     return 0
 
 

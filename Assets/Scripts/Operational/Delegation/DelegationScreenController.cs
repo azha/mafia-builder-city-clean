@@ -90,6 +90,7 @@ namespace MafiaCleanCity.Operational
             // (1) L'hôte remplit son conteneur. Sans ça son rect reste à 100×100 — la taille par
             // défaut d'un RectTransform neuf — et tout ce qu'on bâtit dessous se retrouve dans une
             // boîte de 100 px, sans la moindre erreur console.
+            // ⚠️ TD-955 (12/11) PARAPHRASE : depuis ce lot `AppShell.ConstruireLocataire` crée l'hôte AVEC un `RectTransform` (`new GameObject($"Tenant_…", typeof(RectTransform))`) ; ce qui SUIT décrit l'état d'AVANT (hôte nu, mesuré alors) et l'appel ci-dessous est désormais une sûreté redondante (l'hôte EST déjà un `RectTransform`, la conversion ne fait rien).
             // ⛔⛔ L'HÔTE N'EST PAS UN `RectTransform` — ET LA RÈGLE EXACTE A ÉTÉ MESURÉE.
             // `AppShell.ConstruireLocataire` crée l'hôte par `new GameObject($"Tenant_{…}")`,
             // donc avec un `Transform` NU. Les écrans qui en ont quand même un ne l'ont pas

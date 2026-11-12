@@ -50,6 +50,7 @@ namespace MafiaCleanCity.Operational
             // racine sous `mountParent`, ce qui en faisait un FRÈRE de l'hôte au lieu d'un enfant :
             // l'écran se retrouvait hors de la sous-arborescence que le shell croit contrôler, et
             // n'importe quel frère posé après lui le recouvrait.
+            // ⚠️ TD-955 (12/11) PARAPHRASE : depuis ce lot `AppShell.ConstruireLocataire` crée l'hôte AVEC un `RectTransform` (`new GameObject($"Tenant_…", typeof(RectTransform))`) ; ce qui SUIT décrit l'état d'AVANT (hôte nu, mesuré alors) et l'appel ci-dessous est désormais une sûreté redondante (l'hôte EST déjà un `RectTransform`, la conversion ne fait rien).
             // ⚠️ Les quatre gestes vont ENSEMBLE, aucun ne suffit seul :
             //   1. un `RectTransform` EXPLICITE sur l'hôte — `ConstruireLocataire` crée un
             //      GameObject NU, et un `(RectTransform)transform` jetterait ;
@@ -58,7 +59,7 @@ namespace MafiaCleanCity.Operational
             //   3. `SetAsLastSibling()` ICI **et** dans `Start()` — le montage et la frame
             //      suivante sont deux moments où un frère peut passer devant ;
             //   4. la racine sous `transform` (voir `BuildLayout`), pas sous `mountParent`.
-            // ⚠️ ALIGNÉ MOT POUR MOT sur `Tools/nouvel-ecran.py:393-405` — un producteur, N
+            // ⚠️ ALIGNÉ MOT POUR MOT sur `Tools/nouvel-ecran.py:394-406` — un producteur, N
             // citations. Ma première version appelait en plus `SetParent(parent)` : inutile, car
             // `ConstruireLocataire` a DÉJÀ parenté l'hôte sous `ContentSlot` avant d'appeler
             // ceci. Un geste redondant dans une copie manuelle est le début d'une divergence.

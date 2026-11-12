@@ -55,6 +55,7 @@ namespace MafiaCleanCity.Operational
         {
             mountParent = parent;
 
+            // ⚠️ TD-955 (12/11) PARAPHRASE : depuis ce lot `AppShell.ConstruireLocataire` crée l'hôte AVEC un `RectTransform` (`new GameObject($"Tenant_…", typeof(RectTransform))`) ; ce qui SUIT décrit l'état d'AVANT (hôte nu, mesuré alors) et l'appel ci-dessous est désormais une sûreté redondante (l'hôte EST déjà un `RectTransform`, la conversion ne fait rien).
             // ⛔⛔ L'HÔTE N'EST PAS UN `RectTransform` (mesuré : `AppShell.ConstruireLocataire`
             // crée l'hôte par `new GameObject($"Tenant_...")`, `Transform` nu) — demandé
             // EXPLICITEMENT, jamais supposé.

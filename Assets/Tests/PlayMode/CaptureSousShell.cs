@@ -376,9 +376,10 @@ namespace MafiaCleanCity.Shell.Tests
             // ⚠️ « QUELS nœuds », jamais « combien ». Un compte nu dit qu'il y a des frères
             // au-dessus, jamais LESQUELS — j'ai deviné quatre fois au lieu de lire une fois. Et
             // l'appelant doit NOMMER ceux qu'il accepte : un écran légitimement recouvert (④ l'est,
-            // par les quatre panneaux de l'Accueil que `AppShell.MonterPanneauxAccueil` monte
-            // EXPRÈS une frame plus tard pour qu'ils soient cadets — c'est écrit verbatim dans
-            // `AcquireSessionThenActivateHome`) doit le DÉCLARER, pas le subir en silence.
+            // par les panneaux de l'Accueil que `AppShell.MonterPanneauxAccueil` pose en frères
+            // APRÈS l'hôte — 2, 2 ou 3 selon la branche, jamais quatre ; TD-955 : ils ne sont plus
+            // cadets par le TIMING d'une frame de marge, l'hôte garde son index figé) doit le
+            // DÉCLARER, pas le subir en silence.
             var attendus = new HashSet<string>(freresAttendusAuDessus ?? new string[0]);
             Transform parent = racine.parent;
             int rang = racine.GetSiblingIndex();
