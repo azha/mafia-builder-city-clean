@@ -199,8 +199,7 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.Greater(racine.GetComponentsInChildren<Graphic>(true).Length, 0, $"CONTRÔLE (monde dégénéré) : la racine « {racine.name} » porte de l'encre — un fondu sur une racine vide serait vrai sans rien montrer");
             Assert.IsNotNull(racine.GetComponent<CanvasGroup>(), $"CONTRÔLE : la régie a posé un CanvasGroup sur la racine « {racine.name} » (sans l'attache, il n'y en a pas : retirer l'appel rougit ici)");
             Assert.AreEqual(1, Td955Outils.PistesSur(r, racine), $"une piste `shell.entree` est posée sur la racine « {racine.name} »");
-            Assert.IsTrue(RegieMouvement.ValeurEcrite(racine, Propriete.Alpha, out float alphaT0), $"la régie écrit l'Alpha de la racine « {racine.name} »");
-            Assert.AreEqual(0f, alphaT0, 1e-3f, "à t0 la valeur écrite est 0");
+            // (`ValeurEcrite` ne rend vrai que pour un canal en mode Absolu — `occupant` n'est posé que là, Regie.cs:612 — et `shell.entree` n'en a pas : jouée au run 1, elle rendait faux sur une piste vivante. On lit donc la piste (PistesSur) et le CanvasGroup RÉEL.)
             Assert.AreEqual(0f, Td955Outils.AlphaDe(racine), 1e-3f, $"à t0 le CanvasGroup RÉEL de « {racine.name} » est à 0");
             Td955Outils.A(r, t0 + 0.08f);
             float mi = Td955Outils.AlphaDe(racine);
@@ -227,13 +226,13 @@ namespace MafiaCleanCity.Shell.Tests
             yield return null;
             Td955Outils.A(shell.RegieDeMouvement, t0 + 0.08f);
             // CONTRÔLE POSITIF : la cible active EST la racine neuve, et l'instrument la voit en plein fondu (viser ContentSlot ferait rougir les assertions de dessous)
-            Assert.IsTrue(RegieMouvement.ValeurEcrite(racine, Propriete.Alpha, out float enCours), $"CONTRÔLE : la racine neuve « {racine.name} » est en plein fondu");
-            Assert.Less(enCours, 0.99f, $"CONTRÔLE : « {racine.name} » n'est pas encore entière à 80 ms");
+            Assert.AreEqual(1, Td955Outils.PistesSur(shell.RegieDeMouvement, racine), $"CONTRÔLE : une piste tient la racine neuve « {racine.name} »");
+            Assert.Less(Td955Outils.AlphaDe(racine), 0.99f, $"CONTRÔLE : « {racine.name} » n'est pas encore entière à 80 ms");
             foreach ((string nom, RectTransform rt) in new[] { ("ContentSlot", shell.ContentSlot), ("Tenant_DashboardController", accueil), ("Tenant_CityMapController", carte) })
             {
                 Assert.AreEqual(1f, Td955Outils.AlphaDe(rt), 1e-4f, $"l'écran du dessous « {nom} » reste à α = 1");
                 // un α à 1 n'exclut pas une piste qui écrit 1 : on lit aussi la régie (reprise de P3a:304)
-                Assert.IsFalse(RegieMouvement.ValeurEcrite(rt, Propriete.Alpha, out _), $"aucune piste ne tient l'Alpha de « {nom} »");
+                Assert.AreEqual(0, Td955Outils.PistesSur(shell.RegieDeMouvement, rt), $"aucune piste ne tient « {nom} »");
                 Assert.AreEqual(0, Td955Outils.PistesSur(r, rt), $"aucune piste vivante sur « {nom} »");
             }
         }
@@ -246,7 +245,7 @@ namespace MafiaCleanCity.Shell.Tests
             Regie r = shell.RegieDeMouvement;
             var accueil = (RectTransform)shell.ContentSlot.Find("Tenant_DashboardController");
             Assert.IsNotNull(accueil, "précondition : l'Accueil du cold-open est monté");
-            Assert.IsFalse(RegieMouvement.ValeurEcrite(accueil, Propriete.Alpha, out _), "cold-open : aucune écriture d'Alpha sur la racine de l'Accueil");
+            Assert.AreEqual(0, Td955Outils.PistesSur(shell.RegieDeMouvement, accueil), "cold-open : aucune piste sur la racine de l'Accueil");
             Assert.AreEqual(0, Td955Outils.PistesSur(r, accueil), "cold-open : aucune piste sur la racine de l'Accueil (régie gelée : une piste y resterait)");
 
             // CONTRÔLE POSITIF (l'instrument voit une piste sur une racine) : la SECONDE surimpression, elle, fond
@@ -254,7 +253,7 @@ namespace MafiaCleanCity.Shell.Tests
             FiliereScreenController seconde = shell.MonterLocataireEnSurimpression<FiliereScreenController>();
             var racineSeconde = (RectTransform)seconde.transform;
             yield return null;
-            Assert.IsTrue(RegieMouvement.ValeurEcrite(racineSeconde, Propriete.Alpha, out _), $"CONTRÔLE : la seconde surimpression « {racineSeconde.name} » fond — l'instrument voit ce que le cold-open ne produit pas");
+            Assert.AreEqual(1, Td955Outils.PistesSur(shell.RegieDeMouvement, racineSeconde), $"CONTRÔLE : la seconde surimpression « {racineSeconde.name} » fond — l'instrument voit ce que le cold-open ne produit pas");
             Assert.AreEqual(1, Td955Outils.PistesSur(r, racineSeconde));
 
             // la relance du coffre : le lancement REJOUÉ est un cold-open (F4), l'Accueil relancé ne fond pas non plus
@@ -270,7 +269,7 @@ namespace MafiaCleanCity.Shell.Tests
             var accueilRelance = (RectTransform)shell.ContentSlot.Find("Tenant_DashboardController");
             Assert.IsNotNull(accueilRelance, "le lancement rejoué a remonté l'Accueil");
             Assert.AreNotSame(ancienAccueil, accueilRelance.gameObject, "CONTRÔLE : c'est une racine NEUVE, pas celle d'avant la fermeture");
-            Assert.IsFalse(RegieMouvement.ValeurEcrite(accueilRelance, Propriete.Alpha, out _), "relance du coffre : aucune écriture d'Alpha sur la racine de l'Accueil relancé");
+            Assert.AreEqual(0, Td955Outils.PistesSur(shell.RegieDeMouvement, accueilRelance), "relance du coffre : aucune piste sur la racine de l'Accueil relancé");
             Assert.AreEqual(0, Td955Outils.PistesSur(r, accueilRelance), "relance du coffre : aucune piste sur la racine de l'Accueil relancé (régie gelée : une piste y resterait — le drapeau de la 1ʳᵉ surimpression est bien remis à faux)");
         }
 
@@ -539,18 +538,18 @@ namespace MafiaCleanCity.Shell.Tests
             "Assets/Tests/PlayMode/AppShellPlayModeTests.cs:247",
             "Assets/Tests/PlayMode/AppShellPlayModeTests.cs:256",
             "Assets/Tests/PlayMode/CaptureSousShell.cs:257",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:456",
             "Assets/Tests/PlayMode/CaptureSousShell.cs:457",
             "Assets/Tests/PlayMode/CaptureSousShell.cs:458",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:492",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:459",
             "Assets/Tests/PlayMode/CaptureSousShell.cs:493",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:498",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:494",
             "Assets/Tests/PlayMode/CaptureSousShell.cs:499",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:502",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:504",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:624",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:626",
-            "Assets/Tests/PlayMode/CaptureSousShell.cs:1372",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:500",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:503",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:505",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:625",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:627",
+            "Assets/Tests/PlayMode/CaptureSousShell.cs:1373",
             "Assets/Tests/PlayMode/CarteVillePlayModeTests.cs:210",
             "Assets/Tests/PlayMode/CharpenteMontageLocatairesPlayModeTests.cs:241",
             "Assets/Tests/PlayMode/CharpenteMontageLocatairesPlayModeTests.cs:424",

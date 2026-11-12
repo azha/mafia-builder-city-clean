@@ -307,8 +307,8 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsFalse(RegieMouvement.ValeurEcrite(shell.ContentSlot, Propriete.Alpha, out _));
             Assert.AreEqual(1f, AlphaDeContentSlot(), 1e-4f, "l'écran visible dessous reste à α = 1");
             RectTransform racine = (RectTransform)surimpression.transform;
-            Assert.IsTrue(RegieMouvement.ValeurEcrite(racine, Propriete.Alpha, out float alphaRacine), "TD-955 : la racine de la surimpression a SA piste d'Alpha");
-            Assert.AreEqual(0f, alphaRacine, 1e-3f, "et elle part de 0 à t0");
+            Assert.AreEqual(1, Td955Outils.PistesSur(r, racine), "TD-955 : la racine de la surimpression a SA piste (`ValeurEcrite` ne voit que les canaux Absolu : jouée au run 1, elle rendait faux sur une piste vivante)");
+            Assert.AreEqual(0f, racine.GetComponent<CanvasGroup>().alpha, 1e-3f, "et son CanvasGroup RÉEL part de 0 à t0");
         }
 
         [UnityTest]
