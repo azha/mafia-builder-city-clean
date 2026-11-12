@@ -1,147 +1,199 @@
-# L2 — gestes de matière (DESIGN)
+# L2 — gestes de matière (DESIGN v2)
 
-**Base** `0034237b` (`gate/cumul-client-2026-09-22`), branche `design/anim-l2-gestes-matiere`.
-**Statut : DESIGN.** Aucun `.cs` touché, aucun créneau Unity pris, aucun typecheck lancé (gel gate).
-Toute ancre `fichier:ligne` ci-dessous est relue **sur `0034237b`**, jamais recopiée d'un document : la
-synthèse `mafia-unity-C1/Tools/anim-e2e-lecture/synthese.md` (11/11, HEAD `32f2e05f`) et le catalogue
-`Tools/conformite-anim-2026-10-07/catalogue-mouvements.md` (CAT) sont des faits **rapportés** ; les
-ancres de CAT sur ⑤, ⑨, ⑩ et ⑭ ont **dérivé** (annexe A).
+**Base** `0034237b`, branche `design/anim-l2-gestes-matiere`. **Statut : DESIGN**, aucun `.cs` touché.
+Gel partiel : statiques ciblés (`grep`, `sed`, lecture de corps) ; **ni Unity, ni docker, ni E2E, ni
+typecheck** — ce qui l'exigerait est au §8. Ancres relues sur `0034237b` ; CAT =
+`Tools/conformite-anim-2026-10-07/catalogue-mouvements.md`, fait **rapporté**.
+**Périmètre** : les 9 entrées L2 — **7 retenues**, **2 écartées** (§7).
 
-**Périmètre.** Les 9 entrées L2 de la synthèse (`:43`). **7 retenues**, **2 écartées** (§0 D3).
-Ce document ne rouvre pas : `Echelle` retirée · relâchement non animé · `Melange` ≤ 10 · `Alpha`
-d'abord · pas de `Canvas` imbriqué · `Melange` interdit aux `Ambiance` · capture à t = 0.
+## Corrections r1 (revue ⊥ n°1, `REVUE-1.md`, `3080b755` — NOT_APPROVED 2 B / 3 M / 12 m)
+
+| finding | changement | falsifiable |
+|---|---|---|
+| **B1** « aucun CSF sur `Comptoir` » : FAUX | Annexe A corrigée : **deux** `AddComponent<ContentSizeFitter>`, `:499` **et `:1132`** sur `comptoirGo` nommé « Comptoir » (`:1106`), ancêtre du Cachet via `BuildApres(comptoirGo.transform)` `:1162`. **CAT `:576` avait raison sur les deux moitiés.** La prescription d'amender CAT sur ce point est **retirée** de TD-1219 | GL2-4 : `Gardes.cs:211` refuse une `Echelle` dont **la cible ou un ancêtre** porte un CSF (`GetComponentInParent<ContentSizeFitter>(true)`) ⇒ sur ⑨ toute `Echelle` **sous le Comptoir** est refusée, pas seulement sur le Cachet |
+| **B2** D1 (i) asserté sans condition, faux pour 3 entrées sur 7 | §0 D1 qualifié + table « vie de l'hôte » : un hôte désactivé **pendant** la course est **PARKÉ** 30 s (`Regie.cs:272-281`, `MouvementTunables.cs:42`), pas libéré ; 3 écrivains nommés ; correctif `DetacherSous` à chaque site d'extinction. L'avertissement de CAT `:548` est repris **et corrigé** (« libérée » y est faux : c'est parké) | **GL2-5** (neuve) et son contrôle positif |
+| **M1** D4 tranché sans arbitrage | D4 réécrit : la règle vise le **seul** retour d'appui (`dettes-design-mouvement.md:44`, dette **29** — l'ancre `:29` du v1 était une ligne **vide**). Elle ne s'étend pas à L2. TD-1218 perd son motif (a) | — |
+| **M2** cible inerte de ⑤ hors sujet | « Degrade » (`:711`, sous le `Tampon`) remplacé par `BordCarte` `:600` et `Coin` `:613`, voisins réels de `carteRoot` | GL2-1 (c) |
+| **M3** site d'attache = une plage contenant son site interdit | ⑤ : **deux lignes** nommées — lecture du `card_id` précédent **avant `:257`**, attache **en dernière ligne d'`Afficher`, après `:286`** | GL2-1 (a) |
+| **m1-m13** | ancres : `PeindreVerdict` `:651` · `Commit` `:361-362` · `Couple.Init` `:110-151` + `LireBase` `:154` · `FinRejointLaBase` `:417-442` · G11 **corps** `:201-212` · `Progres` `:248-251` · `fileRoot`+groupe `:1148-1149` · `ClearBody` `:237`/`:785` · `LibererCiblesNulles` `:252-259`. m8, m10, m11 traités au §5, §2, §2bis | GL2-4 |
 
 ---
 
 ## 0. Les quatre décisions qui changeraient l'architecture
 
 **D1 — on attache APRÈS que le propriétaire a posé la valeur d'ARRIVÉE.** La régie libère d'elle-même
-une piste finie dont chaque canal a rejoint la base du propriétaire (`FinRejointLaBase`,
-`Regie.cs:405-438` ; pour un `Absolu` la comparaison est `v` contre `couples[…].baseF`, `:435-437`),
-et `Couple.Init` capture cette base **à l'attachement** (`RegieInterne.cs:110-125`). Conséquences, les
-deux dans le même sens : (i) aucune piste de L2 ne tient un emplacement après son mouvement — le quota
-non-`Ambiance` ne fuit pas ; (ii) `Detacher` ne **défait** rien, puisque la base *est* la valeur
-d'arrivée. C'est le patron maison, déjà relu : `Mouvements/CourseDeBascule.cs:8-10` (« le curseur est
-déjà à sa position d'ARRIVÉE `xArr` […] la piste est libérée d'elle-même à la fin »), corps `:18-30`. **Si D1 bouge**,
-il faut un `Detacher` explicite par entrée, et le détachement repeint l'état d'avant le geste.
+une piste **finie** dont chaque canal a rejoint la base (`FinRejointLaBase`, `Regie.cs:417-442` ; pour
+un `Absolu`, `v` contre `couples[…].baseF`, `:435-437`), base capturée **à l'attachement**
+(`RegieInterne.cs:110-151` ; Alpha `:119-121`, transforms par `LireBase` `:154`). Donc (i) une piste
+finie ne tient pas d'emplacement, (ii) `Detacher` ne défait rien — pour un `CanvasGroup`
+**préexistant** la restitution rend `baseF`, pas 1 (`RegieInterne.cs:348`). Patron maison relu :
+`CourseDeBascule.cs:8-10`, corps `:18-30`.
+⚠️ **(i) ne vaut QUE pour une piste FINIE.** Une piste **en cours** dont l'hôte devient inactif est
+**PARKÉE** : `Regie.cs:272-281` rend `:280` sans évaluer, garde l'emplacement, et ne libère (avec
+restitution, `:278`) qu'après `HorsChampLibereS = 30 s` d'horloge de régie (`MouvementTunables.cs:42`) ;
+si l'hôte revient elle **reprend où elle en était** (`:282-286`). Un hôte **détruit** est propre :
+`LibererCiblesNulles` (`Regie.cs:252-259`) libère sans restituer, au début de `Tick` (`:234`), **avant**
+le court-circuit d'idempotence (`:235`).
 
-**D2 — un seul écrivain par entrée : le site du GESTE, jamais le site du RE-RENDU.** Les quatre
-contrôleurs reposent leur UI à chaque rendu, et trois d'entre eux **rejouent** l'état d'après-geste
-mémorisé. Le site d'attache et le site **interdit** sont nommés par entrée au §2. **Si D2 bouge**,
-chaque rafraîchissement redistribue les cartes, re-abat les cachets et re-tourne les jetons.
+**Vie de l'hôte, par entrée — la classe entière, 3 parkées + 4 détruites :**
 
-**D3 — deux entrées sortent du lot** (mesure, pas confort) : `decision.cachet` (CAT `:368`, `:500`) et
-`semaine.jeton-depense` (CAT `:378`, `:621`). Raisons et détecteurs au §7. Elles ne sont ni maquillées
-ni différées en silence : le lot livre 7 entrées, pas 9.
+| entrée | hôte | au re-rendu | écrivain | sans correctif | correctif |
+|---|---|---|---|---|---|
+| `decision.distribuee` | `carteRoot` | **désactivé** si `carte == null` | `DecisionDetailScreenController.cs:263` | emplacement tenu ≤ 30 s, geste **gelé** à mi-course | `if (carte == null) RegieMouvement.DetacherSous(carteRoot);` **avant `:263`** |
+| `revue.cachet` | `tamponCachet`, parent `tamponRoot` (`:1287`) | **parent désactivé** si le lot n'est plus disponible | `DailyReviewScreenController.cs:395` (`MajRegistre` `:390`, appelé `:370` et `:383`) | idem | `if (!tamponDisponible) RegieMouvement.DetacherSous(tamponRoot.transform);` **avant `:395`** |
+| `file.cachet` | `cachet`, parent `apresBloc` (`:477`) | **parent désactivé** dès que `ApresPresent` retombe | `ExceptionQueueController.cs:517` (et `:508` au montage) | idem | `if (!montre) RegieMouvement.DetacherSous(apresBloc.transform);` **avant `:517`** |
+| `revue.jeton-rendu/jeton` et `/bulle` | `b.Jeton` `:568`, « Bulle » `:440` | **détruits** | `DailyReviewScreenController.cs:314-315` (`Destroy` + `billets.Clear()`) | aucun | aucun |
+| `file.part` | « Parti » | **détruit** | `ExceptionQueueController.cs:570-571` | aucun | aucun |
+| `main.distribuee` | les 3 « Face » | **détruits** | `ExceptionDetailController.cs:237` `ClearBody()` (défini `:785`) | aucun | aucun |
 
-**D4 — `Echelle` hors L2.** La règle reçue est appliquée telle quelle. Son périmètre écrit est le
-retour d'appui (`dettes-design-mouvement.md:29`, `design-retour-appui-v5.md:33`) ; je ne l'élargis pas
-de ma propre autorité, je **n'ouvre pas** de canal `Echelle` dans L2 et j'en consigne le coût :
-`semaine.jeton-depense` perd son unique canal (§7, TD-1218). Indépendamment de la règle, G11 refuse
-déjà l'`Echelle` sur les deux cachets (`ContentSizeFitter` sur la cible même : `Gardes.cs:190-196`,
-`DailyReviewScreenController.cs:1304-1306`, `ExceptionQueueController.cs:499-501`).
+`DetacherSous` restitue puis libère (`Regie.cs:210-218`, `LibererPiste(i, true)`) et couvre la racine
+elle-même (`IsChildOf`) ; façade `RegieMouvement.cs:117`. L'objet s'éteignant dans la même image, la
+restitution n'est pas vue.
+
+**D2 — un seul écrivain par entrée : le site du GESTE, jamais celui du RE-RENDU.** Les quatre
+contrôleurs reposent leur UI à chaque rendu et **rejouent** leur après-geste mémorisé
+(`DailyReviewScreenController.cs:382`, `:404` ; `ExceptionDetailController.cs:400`, le dépli du talon ;
+`DecisionDetailScreenController.cs:400`). Site d'attache et site **interdit** nommés par entrée au §2.
+**Si D2 bouge**, chaque rafraîchissement redistribue les cartes et re-abat les cachets.
+
+**D3 — deux entrées sortent du lot**, sur mesure : `decision.cachet` et `semaine.jeton-depense` (§7).
+Le lot livre 7 entrées, pas 9 ; rien n'est différé en silence.
+
+**D4 — `Echelle` : la règle reçue ne s'étend PAS à L2, et L2 n'en a pas besoin.** Portée écrite de
+« `Echelle` retirée » : le **seul retour d'appui** — `dettes-design-mouvement.md:44` (dette **29**,
+titre « `Echelle` **du retour d'appui** »), reprise sans élargissement dans
+`design-retour-appui-v5.md:32-33`. Ses trois raisons d'inapplicabilité lui sont propres (condition
+**par bouton** · canaux statiques partagés par 67 boutons sous **un** `Id` · `AttacherRetourAppui`
+imposant `Reglage.Defaut`) ; aucune ne touche une entrée L2, qui a son `Id`, sa propre `Entree` et un
+`Reglage` **libre**. ⇒ **Je ne l'étends pas** : ce serait un arbitrage produit, qui appartient à f2. Et
+c'est **sans objet pour le lot** : aucune des 7 retenues n'a besoin d'`Echelle`, et G11 la refuserait
+sur les deux cachets — `Gardes.cs:211` teste `GetComponentInParent<ContentSizeFitter>(true)`, vrai par
+la cible même (`DailyReviewScreenController.cs:1304-1306`, `ExceptionQueueController.cs:499-501`) **et**,
+sur ⑨, par l'ancêtre « Comptoir » (`:1132`). Pour qui rouvrira : `EchelleX`/`EchelleY` ne sont **pas**
+nommées par G11 (`implementation-notes.md:20-21`, à trancher avant E3) — D4 n'en dit rien.
 
 ---
 
 ## 1. Dépendances
 
-**L1 est LIVRÉ dans cette base** — la synthèse (`:48`, « Reco : L1 […] puis L2 ») est périmée :
-`shell.entree`, `bandeau.entree`, `bascule.course` sont au catalogue (`CatalogueHud.cs:183-237`),
-attachées en production (`AppShell.cs:1551`, `BandeauEphemere.cs:288`, `CourseDeBascule.cs:24`) et
-épinglées (`MouvementsGardesPlayModeTests.cs:48` : 15 entrées). Commits `547d4d9f`, `99ed9a49`,
-`ae48c8dc`. **L2 ne dépend donc d'aucun lot non livré** : pas de L1 à attendre, aucun art à produire,
-aucun hôte à construire — les 7 hôtes retenus existent et sont cités au §2. Aucune entrée retenue n'est
-`SansHote` (`Entree.PrefixeSansHote`, `Modele.cs:215`).
+**L1 est LIVRÉ dans cette base** — la synthèse `anim-e2e-lecture/synthese.md:48` (« Reco : L1 […] puis
+L2 ») est périmée : `shell.entree`, `bandeau.entree`, `bascule.course` sont au catalogue
+(`CatalogueHud.cs:183-237`), attachées en production (`AppShell.cs:1551`, `BandeauEphemere.cs:288`,
+`CourseDeBascule.cs:24`), épinglées (`MouvementsGardesPlayModeTests.cs:48`) ; commits `547d4d9f`,
+`99ed9a49`, `ae48c8dc`. **L2 ne dépend d'aucun lot non livré** : aucun art à produire, aucun hôte à
+construire, aucune entrée retenue `SansHote` (`Modele.cs:215`).
 
 ---
 
 ## 2. Les 7 entrées retenues
 
-`Genre.Transition`, `Bloquante = false`, `Hote = Entree.HoteClient` pour les sept. La `Cause` (phrase de
-fiction, ≥ 20 car. : `Gardes.cs:39`, `:54-56`) se **recopie** de la colonne récit de CAT à la ligne citée.
-`Aisance` : membres recopiés de `Aisance.cs:21-25` (`Lineaire`, `Ease`, `EaseIn`, `EaseOut`, `EaseInOut`) ;
-le constructeur `public Aisance(float x1, float y1, float x2, float y2)` (`Aisance.cs:16`) sert pour une
-courbe non nommée. `Attacher(e, cible, r)` / `Transitionner(e, cible, de, vers)` : `Regie.cs:175`, `:184`
-(`Transitionner` exige **un** canal `Absolu`, `:188-189`).
+`Genre.Transition`, `Bloquante = false`, `Hote = Entree.HoteClient` pour les sept. La `Cause` (≥ 20
+car. : `Gardes.cs:39`, `:54-56`) se **recopie** de la colonne récit de CAT à la ligne citée. `Aisance` :
+membres de `Aisance.cs:21-25` (`Lineaire`, `Ease`, `EaseIn`, `EaseOut`, `EaseInOut`), constructeur
+`public Aisance(float x1, float y1, float x2, float y2)` `:16` pour une courbe non nommée. Les clés
+d'une `Transitionner` prennent **obligatoirement** la forme `CatalogueHud.Progres(Aisance)` `:248-251`
+(0 → 1, **un** canal `Absolu` : `Regie.cs:188-189`). API : `Attacher` `:175`, `Transitionner` `:184`.
 
-| Id | CAT | écran | hôte (fichier:ligne) + repos | geste : site d'attache | site INTERDIT | canaux (Propriete, Mode, de → vers) | pistes |
+| Id | CAT | écran | hôte + repos | geste : site d'attache | site INTERDIT | canaux | pistes |
 |---|---|---|---|---|---|---|--:|
-| `decision.distribuee` | `:367`, `:499` | ⑤ | `carteRoot` = « CarteDuJour », `DecisionDetailScreenController.cs:141`, construit `:575-576` ; repos `localRotation` **+2°** (`:146` `InclinaisonCarteDeg = 2f`, posé `:584`) | `Afficher(carte, budget)` `:253`, **première** pose d'une carte (mémo du `card_id` pris avant `:257` ; `EtatSabot = carte == null` `:258`) | le reste de `Afficher` `:253` — rejoué à chaque rafraîchissement **et** par `AfficherApresGeste` `:400` | `Rotation` `Additif` **+5 → 0** · `Alpha` `Multiplicatif` **0 → 1**, 220 ms, `new Aisance(0.2f,0.8f,0.3f,1f)` puis `Lineaire`, `Fois(1)`. **Aucune translation** : `carteRoot` est enfant **direct** de « TableDeJeu » (`:567-568`, `HorizontalLayoutGroup`) sans `ignoreLayout` (`LayoutElement` `:607-611`) ⇒ G11 refuse (`Gardes.cs:190-192`) | 1 |
-| `revue.jeton-rendu/jeton` | `:372`, `:547` | ⑯ | `b.Jeton.rectTransform`, `DailyReviewScreenController.cs:95`, construit `:568` | `AppliquerVerdict` `:644-649` (appelé `:236` validate / `:244` dismiss), **après** `PeindreVerdict` qui pose +12° à `:667` ; sous `if (verdict.token_returned)` `:662` | `PeindreVerdict` `:650` — rejoué pour **tous** les verdicts mémorisés à `:382` | `Transitionner` `Rotation` `Absolu`, **de 0 → vers 12** (la valeur du code, `:667`), 220 ms, `EaseOut` | 1 |
-| `revue.jeton-rendu/bulle` | `:373`, `:547` | ⑯ | le `RectTransform` de « Bulle » (`:440`) ; son `CanvasGroup` existe (`:443`, champ `:94`) | `AppliquerVerdict` `:644-649`, **après** `b.Bulle.alpha = 0.72f` `:658` | `PeindreVerdict` `:650` (`:382`) | `Transitionner` `Alpha` `Absolu`, **de 1,00 → vers 0,72** (`:658`), 200 ms, `EaseOut` | 1 |
-| `revue.cachet` | `:374`, `:548` | ⑯ | `tamponCachet` = « Cachet », champ `:83`, construit `:1284-1311` ; repos `localRotation` **+14°** (`:1293`), `ignoreLayout` `:1288`, `ContentSizeFitter` `:1304-1306` | `AppliquerLotSigne` `:719-724` (appelé `:256`), **après** `PeindreLotSigne` qui fait `tamponCachet.SetActive(true)` `:735` | `PeindreLotSigne` `:726` — rejoué à `:404` | `Rotation` `Additif` **+6 → 0** sur 160 ms · `Alpha` `Multiplicatif` **0 → 1** atteint à `T = 0,75` (= 120 ms) puis tenu, `EaseOut`, `Fois(1)`. **Pas d'`Echelle`** (G11, CSF `:1304-1306`) | 1 |
-| `file.cachet` | `:375`, `:576` | ⑨ | « Cachet », `ExceptionQueueController.cs:477` ; repos `localRotation` **+8°** (`:482`), `ignoreLayout` `:478`, `ContentSizeFitter` `:499-501`. Construit **une fois** par `BuildApres` `:462` (appelé `:1162`), persiste | le mémo « ce rendu suit le geste », posé **là où `garderTranchee = true`** (`ApresPuisRecharger` `:437-438`) et par la couture `PoserApresPourTest` `:447-452` — **2 écrivains comptés** ; lu puis effacé dans `RendreApres` `:514-517` | `RendreApres` `:514` **sans** le mémo : `ApresPresent` (`:425`) reste vrai à tout rendu jusqu'au rechargement suivant, qui seul l'efface (`:177-178`) | mêmes canaux que `revue.cachet` (160 / 120 ms) | 1 |
-| `file.part` | `:376`, `:577` | ⑨ | le GameObject « Parti », `ExceptionQueueController.cs:576`, construit par `Attendant` `:596-598` ; son `CanvasGroup` est posé `alpha = 0.28f` à `:610` | `RendreFile` `:568`, **après** `:576`, sous le même mémo que `file.cachet` | `RendreFile` `:568` sans mémo | `Transitionner` `Alpha` `Absolu`, **de 1,00 → vers 0,28**, 200 ms, `EaseOut`. **Aucune translation** (enfant direct de `fileRoot`, `HorizontalLayoutGroup`) | 1 |
-| `main.distribuee` | `:377`, `:604` | ⑩ | les **3** « Face », `ExceptionDetailController.cs:528` ; repos repère Unity **+5 ♠ / 0 ♦ / −5 ♣** (`rotationCss` −5 / 0 / +5 à `:382`, `:384`, `:386`, appliqué `Euler(0,0,-rotationCss)` `:533`) et `anchoredPosition.y = -PxD(translateYCss)` `:532` | `RendreMain(c)` `:341` (appelé `:288`), **première** main servie pour un `card_id` donné (mémo) | `Render()` `:231` — rappelé par 6 sites, dont le **dépli du talon** `talonBouton.onClick` `:400` : sans mémo, l'éventail est redistribué à chaque dépli | `TranslationY` `Additif` **+48 u → 0** · `Rotation` `Additif` **+9 → 0** · `Alpha` `Multiplicatif` **0 → 1**, 150 ms, `EaseOut`, `Fois(1)`, **3** attachements à `Reglage.AvecPhase(0f / 0.045f / 0.090f)` (`Modele.cs:203`). La translation **passe** : le parent direct `carte` (`:524`) porte un `LayoutElement` (`:525`), **aucun** `LayoutGroup` — celui-ci est sur `main` (`:367`), le grand-parent, que G11 ne regarde pas (`Gardes.cs:190-192`) | 3 |
+| `decision.distribuee` | `:367`, `:499` | ⑤ | `carteRoot` = « CarteDuJour », `DecisionDetailScreenController.cs:141`, construit `:575-576` ; repos `localRotation` **+2°** (`:146`, posé `:584`) | **deux lignes** : le `card_id` précédent est lu **avant `:257`** (que `CarteAffichee = carte` écrase) ; l'attache est la **dernière ligne d'`Afficher`, après `:286`** — l'hôte y est actif (`:263`) et la carte entièrement posée | toute autre ligne d'`Afficher` `:253-287` : rejouée à chaque rafraîchissement **et** par `AfficherApresGeste` `:395` → `Afficher(carte, null)` `:400` | `Rotation` `Additif` **+5 → 0** · `Alpha` `Multiplicatif` **0 → 1**, 220 ms, `new Aisance(0.2f,0.8f,0.3f,1f)` puis `Lineaire`, `Fois(1)`. **Aucune translation** : enfant **direct** de « TableDeJeu » (`:567-568`, `HorizontalLayoutGroup`), `LayoutElement` `:607-611` sans `ignoreLayout` ⇒ G11 refuse (`Gardes.cs:203-208`) | 1 |
+| `revue.jeton-rendu/jeton` | `:372`, `:547` | ⑯ | `b.Jeton.rectTransform`, champ `DailyReviewScreenController.cs:95`, construit `:568` | `AppliquerVerdict` `:644-649` (appelé `:236` / `:244`), **après** l'appel `:648` qui pose +12° (`:667`) ; sous `if (verdict.token_returned)` `:662` | `PeindreVerdict` `:651` — rejoué pour **tous** les verdicts mémorisés à `:382` | `Transitionner` `Rotation` `Absolu`, **de 0 → vers 12** (`:667`), 220 ms, `EaseOut` | 1 |
+| `revue.jeton-rendu/bulle` | `:373`, `:547` | ⑯ | « Bulle » `:440`, `CanvasGroup` **préexistant** `:443` (champ `:94`) | `AppliquerVerdict` `:644-649`, **après** `b.Bulle.alpha = 0.72f` `:658` | `PeindreVerdict` `:651` (`:382`) | `Transitionner` `Alpha` `Absolu`, **de 1,00 → vers 0,72** (`:658`), 200 ms, `EaseOut` | 1 |
+| `revue.cachet` | `:374`, `:548` | ⑯ | `tamponCachet` = « Cachet », champ `:83`, construit `:1284-1311` ; repos **+14°** `:1293`, `ignoreLayout` `:1288`, CSF `:1304-1306` | `AppliquerLotSigne` `:719-724` (appelé `:256`), **après** `tamponCachet.SetActive(true)` `:735` | `PeindreLotSigne` `:726` — rejoué à `:404` | `Rotation` `Additif` **+6 → 0** sur 160 ms · `Alpha` `Multiplicatif` **0 → 1** atteint à `T = 0,75` (= 120 ms) puis tenu, `EaseOut`, `Fois(1)` | 1 |
+| `file.cachet` | `:375`, `:576` | ⑨ | « Cachet » `ExceptionQueueController.cs:477` ; repos **+8°** `:482`, `ignoreLayout` `:478`, CSF `:499-501` **et** sur l'ancêtre « Comptoir » `:1132`. Construit une fois (`BuildApres` `:462`, appelé `:1162`), persiste | le mémo « ce rendu suit le geste », posé là où `garderTranchee = true` (`:437-438`) et par la couture `PoserApresPourTest` `:447-452` — **2 écrivains comptés** ; lu puis effacé dans `RendreApres` `:514-517` | `RendreApres` `:514` **sans** le mémo : `ApresPresent` `:425` reste vrai à tout rendu jusqu'au rechargement suivant, qui seul l'efface (`:177-178`) | mêmes canaux que `revue.cachet` | 1 |
+| `file.part` | `:376`, `:577` | ⑨ | « Parti » `:576`, construit par `Attendant` `:596-598` ; `CanvasGroup` posé `alpha = 0.28f` `:610` | `RendreFile` `:568`, **après `:576`**, sous le même mémo | `RendreFile` `:568` sans mémo | `Transitionner` `Alpha` `Absolu`, **de 1,00 → vers 0,28**, 200 ms, `EaseOut`. **Aucune translation** : enfant direct de `fileRoot` (`:1148`), `HorizontalLayoutGroup` `:1149` | 1 |
+| `main.distribuee` | `:377`, `:604` | ⑩ | les **3** « Face » `ExceptionDetailController.cs:528` ; repos Unity **+5 ♠ / 0 ♦ / −5 ♣** (`rotationCss` −5/0/+5 `:382`/`:384`/`:386`, `Euler(0,0,-rotationCss)` `:533`) et `anchoredPosition.y = -PxD(translateYCss)` `:532` | `RendreMain(c)` `:341` (appelé `:288`), première main servie pour un `card_id` donné (mémo) | `Render()` `:231`, rappelé par 6 sites dont le dépli du talon `:400` (`:125`, `:128`, `:162`, `:198`, `:400`, `:482`) | `TranslationY` `Additif` **+48 → 0** · `Rotation` `Additif` **+9 → 0** · `Alpha` `Multiplicatif` **0 → 1**, 150 ms, `EaseOut`, `Fois(1)`, **3** attachements à `Reglage.AvecPhase` (0 / 0,045 / 0,090 s, `Modele.cs:203`). **Unité**, cf. m10 ci-dessous | 3 |
 
-**Deux corrections à CAT, mesurées.**
+**m10 — l'unité de « +48 ».** Le canal écrit la valeur **telle quelle** dans `anchoredPosition`, or tous
+les repos de ⑩ passent par `PxD(...)` (`:532`) : les « 48 u = 40,5 px » de CAT `:604` ne sont **pas**
+l'unité du canal — la classe payée par la revue ⊥ B3 de L1 (`CatalogueHud.cs:185-187`). Forme retenue :
+le canal porte **48** en unités de maquette, l'échelle d'écran passe **par instance** par
+`Reglage.KDepl`, que la régie applique aux seules translations (`Regie.cs:345-346`). Le site passe donc
+`new Reglage(phaseS, 1f, 1f, PxD(1f), 0f, 0f)` — jamais `Reglage.AvecPhase`, qui force `KDepl = 1`
+(`Modele.cs:203`). **Épinglé par GL2-2** : la valeur écrite doit valoir `PxD(48f)`, pas 48.
+**m11 — G8.** La dernière « Face » finit à 240 ms (150 + 90 de phase) : trois pistes de 150 ms, pas une
+animation de 240 ms, et `Bloquante = false` ⇒ G8 ne s'applique pas (`Regie.cs:536-537` ne teste que les
+bloquantes). Question de CAT `:604` close.
+
+## 2bis. Deux corrections à CAT, mesurées
+
 1. `revue.jeton-rendu/bulle` — CAT `:547` met les deux pistes sous `verdict.token_returned`. Faux :
-   `b.Bulle.alpha = 0.72f` est à `:658`, **hors** du `if` de `:662`. La bulle s'atténue pour **tout**
-   verdict résolu ; seule la rotation du jeton est conditionnée. La piste de la bulle part donc du
-   geste, sans condition.
-2. `file.part` — CAT `:577` donne `de = 1,00 s'il était le premier, 0,78 sinon (:611)`. Sur ce chemin
-   `de = 1,00` **toujours** : la carte tranchée gardait la **première** place (`:574-576`), et un
-   `premier` non parti ne reçoit **aucun** `CanvasGroup` (`:610-611`) — son alpha valait 1,00. Le cas
-   `0,78` ne se produit pas. ⚠️ Et la file entière est **détruite puis reconstruite** à chaque rendu
-   (`:570-571`) : il n'existe aucun objet qui *transite*. La piste anime un nouveau-né ; c'est le mémo
-   de D2, et lui seul, qui l'empêche de rejouer.
+   `b.Bulle.alpha = 0.72f` est à `:658`, **hors** du `if` de `:662` ⇒ la bulle s'atténue pour **tout**
+   verdict résolu ; seule la rotation du jeton est conditionnée.
+2. `file.part` — CAT `:577` donne « 1,00 si premier, **0,78** sinon (`:611`) ». `de = 1,00` **toujours** :
+   `:576` passe `parti: true`, donc `:610` court-circuite `:611`, et la carte tranchée tenait la
+   **première** place (`:574-576`) — un `premier` non parti ne reçoit aucun `CanvasGroup`. ⚠️ Et la file
+   est **détruite puis reconstruite** à chaque rendu (`:570-571`) : aucun objet ne *transite*. La piste
+   anime un nouveau-né ; le mémo de D2, et lui seul, l'empêche de rejouer.
+
+⇒ **Ce qui n'est PAS une correction à CAT** : `:576` (« CSF sur le Cachet **et** sur son ancêtre
+`Comptoir` `:1132` ») et `:548` (l'avertissement sur `:395`) sont **justes** ; seul l'effet annoncé par
+`:548`, « la piste est alors libérée », se paraphrase en « parkée 30 s » (§7, TD-1219).
 
 ---
 
 ## 3. Falsifiables
 
-**GL2-1 — STRUCTURELLE : la piste est attachée à la bonne cible, après le geste.** Par entrée, sur la
-régie du montage, en parcourant les 48 rangs de `Regie.Inspecter(rang, out entree, out cible)`
-(`Regie.cs:141-147`, lecture seule, sans allocation) :
-(a) **anti-vacuité, avant le geste** : 0 piste dont `entree.Id` est celui de l'entrée ;
-(b) **après le geste** : ≥ 1 piste de cet `Id` dont `cible` est `ReferenceEquals` à l'hôte nommé au §2
-— l'identité de la **référence**, jamais le `name`, jamais le parent ;
-(c) **cible inerte** : aucune piste de cet `Id` sur l'hôte voisin — ⑤ « Degrade » (`:711`), ⑯ « Verbe »,
-⑨ « Verre » (`:469`), ⑩ la `carte` parente (`:524`).
-**Contrôle positif qui DOIT rougir** : déplacer l'attachement au **site INTERDIT** du §2 ⇒ (a) voit une
-piste avant le geste. Un tour par entrée, mutation relevée.
+**GL2-1 — STRUCTURELLE : la piste est attachée à la bonne cible, après le geste.** Par entrée, en
+parcourant les 48 rangs de `Regie.Inspecter(rang, out entree, out cible)` (`Regie.cs:141-147`) :
+(a) **anti-vacuité, avant le geste** : 0 piste portant cet `Id` ; (b) **après le geste** : ≥ 1 piste de
+cet `Id` dont `cible` est `ReferenceEquals` à l'hôte du §2 — l'identité de la **référence**, jamais le
+`name`, jamais le parent ; (c) **cibles inertes**, les voisins réellement plausibles : ⑤ `BordCarte`
+`:600` et `Coin` `:613` · ⑯ « Verbe » · ⑨ « Verre » `:469` (frère du Cachet) · ⑩ la `carte` parente
+`:524` ⇒ aucune piste. **Contrôle positif qui DOIT rougir** : déplacer l'attache au **site INTERDIT**
+du §2 ⇒ (a) voit une piste avant le geste. Un tour par entrée, mutation relevée.
 
 **GL2-2 — la VALEUR écrite par la régie, sur un corps de succès.** `ValeurEcrite(cible, p, out v)`
 (`Regie.cs:152-165`) rend `true` et `v` = la valeur attendue à `MouvementTunables.Epsilon(p)`
-(`MouvementTunables.cs:83-100`). Elle n'est vraie **que tant qu'une piste tient le couple** (`:158`
-exige `occupant >= 0`) ⇒ l'épingle se prend **à mi-course**, horloge **injectée**
-(`Regie.Horloge`, `Regie.cs:64`), pas l'horloge réelle.
-*Monde dégénéré écarté* : par D1 le propriétaire a **déjà** posé la valeur d'arrivée ; une épingle sur
-la propriété de la cible serait donc vraie **sans aucune piste**. C'est précisément pourquoi
-l'assertion porte sur `ValeurEcrite` et pas sur `localRotation` / `CanvasGroup.alpha`.
+(`:83-100`). Elle n'est vraie **que tant qu'une piste tient le couple** (`:158`, `occupant >= 0`) ⇒
+l'épingle se prend **à mi-course**, horloge **injectée** (`Regie.Horloge` `:64`) ; porte aussi l'unité
+de ⑩ (m10 : `PxD(48f)`, pas 48). *Monde dégénéré écarté* : par D1 le propriétaire a **déjà** posé la
+valeur d'arrivée, donc une épingle sur `localRotation` ou `CanvasGroup.alpha` serait vraie **sans
+aucune piste**.
 
-**GL2-3 — le quota ne fuit pas (D1).** Par entrée : `regie.PistesVivantes` (`Regie.cs:70`) relevé
-**avant** le geste, **après** (= avant + `Pistes`), puis après `DureeTotaleS` + un `Tick` (= la valeur
-d'avant). Les trois comptes sur **la même** régie — jamais l'un sur `RegieMouvement.Courante` et
-l'autre sur une instance de test.
-**Contrôle positif** : une entrée jumelle, hors catalogue, dans l'assembly de tests, dont un canal
-`Multiplicatif` finit à **0,72** au lieu de 1 ⇒ `PistesVivantes` **ne revient pas**. Sans ce témoin,
-GL2-3 passe aussi quand la régie ne fait rien du tout.
+**GL2-3 — la piste FINIE ne tient pas d'emplacement.** Par entrée : `PistesVivantes` (`Regie.cs:70`)
+avant le geste, après (= avant + `Pistes`), puis après `DureeTotaleS` + un `Tick` (= la valeur
+d'avant). Les trois comptes sur **la même** régie. **Contrôle positif** : une entrée jumelle, hors
+catalogue, dans l'assembly de tests, dont un canal `Multiplicatif` finit à **0,72** au lieu de 1 ⇒
+`PistesVivantes` **ne revient pas**.
 
-**GL2-4 — statiques du catalogue** : `Gardes.Toutes(CatalogueHud.Entrees, ContexteRendu.Defaut)` vide ;
-`CatalogueHud.Entrees.Count == 22` (15 aujourd'hui, `MouvementsGardesPlayModeTests.cs:48`) ; G4 par
-écran ≤ 16 (`Gardes.cs:98-119`, comptes du §4) ; `RefusMelange` (`Regie.cs:73`) **inchangé** — L2
-n'ouvre aucun canal `Melange`.
+**GL2-4 — statiques du catalogue** : `Gardes.Toutes(CatalogueHud.Entrees, ContexteRendu.Defaut)`
+(`Gardes.cs:294`) vide ; `CatalogueHud.Entrees.Count == 22` ; G4 par écran ≤ 16 (`Gardes.cs:98-119`,
+comptes du §4) ; `RefusMelange` (`:73`) inchangé — L2 n'ouvre aucun `Melange`. **Contrôle positif** :
+une entrée d'essai à canal `Echelle` sur le Cachet de ⑨ ⇒ `Gardes.G11` (`:211`) doit rendre une raison,
+par la cible (`:499`) **et** par l'ancêtre « Comptoir » (`:1132`) — c'est le fait que B1 avait détruit.
 
-**Dimensionnement** (§5 q6) : ⑯ le roster porte **≥ 2** billets et **un seul** est tranché, sinon « la
-bonne cible » est vraie par unicité · ⑩ les **3** « Face » sont trois cibles **distinctes** et les trois
-`PhaseS` diffèrent (0 / 0,045 / 0,090) · ⑨ la file porte **≥ 2** attendants en plus du « Parti ».
+**GL2-5 — NEUVE (B2) : un hôte qui s'éteint pendant la course ne parke pas la piste.** Pour les **3**
+entrées de la table D1 : attacher, avancer l'horloge injectée à **mi-course**, faire écrire au
+contrôleur son extinction (`DecisionDetailScreenController.cs:263` avec `carte == null` ·
+`DailyReviewScreenController.cs:395` avec `tamponDisponible = false` · `ExceptionQueueController.cs:517`
+avec `ApresPresent` faux), `Tick` ⇒ `PistesVivantes` revient **aussitôt** à la valeur d'avant le geste.
+**Contrôle positif qui DOIT rougir** : retirer le `DetacherSous` ⇒ la piste est **parkée**, et la garde
+le montre en deux temps — `PistesVivantes` ne revient pas, puis, l'horloge injectée avancée de **plus de
+30 s** (`MouvementTunables.cs:42`), elle revient (`Regie.cs:275-278`). Sans ce second temps, l'échec
+serait indiscernable d'une piste simplement non libérée. **Témoin négatif** : pour les **4** entrées à
+hôte détruit, détruire l'hôte à mi-course doit rendre l'emplacement **sans aucun correctif**
+(`LibererCiblesNulles` `Regie.cs:252-259`, appelé `Tick` `:234` avant `:235`) — si ce témoin rougit,
+c'est l'instrument qui est faux, pas le lot.
+
+**Dimensionnement** (§5 q6) : ⑯ le roster porte **≥ 2** billets, **un seul** tranché (sinon « la bonne
+cible » est vraie par unicité) · ⑩ les **3** « Face » sont trois cibles **distinctes**, les trois
+`PhaseS` diffèrent · ⑨ la file porte **≥ 2** attendants en plus du « Parti » · GL2-5 exige un
+**re-rendu concurrent**, que GL2-1 à GL2-3 n'exercent jamais.
 
 ---
 
 ## 4. Quota — G4 et le plafond `Melange`
 
 `Gardes.G4` (`Gardes.cs:98-119`) somme les `Pistes` **déclarées** des entrées qui `Concerne(ecran)`
-(`Modele.cs:248-253`), plafond `PistesParEcranMax = 16` (`MouvementTunables.cs:28`). Les 11 entrées
-`Entree.Tous` du catalogue d'aujourd'hui pèsent **12** pistes sur **chaque** écran (pouls 2 ; tremble,
-gyrophare, filet, anneau, aiguille, bandeau.sortie, retour.appui, retour.appui-voile, shell.entree,
-bandeau.entree : 1 chacune). Avec L2 : **⑤ 13 · ⑨ 14 · ⑯ 15 · ⑩ 15** — tous sous 16.
+(`Modele.cs:248-253`) ; plafond `PistesParEcranMax = 16` (`MouvementTunables.cs:28`). Les 11 entrées
+`Entree.Tous` d'aujourd'hui pèsent **12** pistes sur **chaque** écran (pouls 2 + 10 × 1). Avec L2 :
+**⑤ 13 · ⑨ 14 · ⑯ 15 · ⑩ 15**, tous sous 16.
 ⚠️ **① est déjà à 16** (12 + néon 2 + fumée 1 + scintillement 1) : toute future entrée `Entree.Tous`
 fait rougir G4 sur ①. L2 n'en ajoute **aucune** — c'est ce qui le fait tenir.
-Plafond `Melange` : `PistesMelangeMax = 10` (`MouvementTunables.cs:26`). L2 retenu = **0** `Melange`
-(la seule entrée qui en portait, `decision.cachet`, sort du lot). Le quota non-`Ambiance` à l'exécution
-reste 16 dont 1 réservée au retour d'appui (`Regie.cs:539-547`), soit 15 utilisables ; par D1 les
-pistes de L2 se libèrent seules, donc au plus `Pistes` d'une entrée à la fois.
+`PistesMelangeMax = 10` (`:26`) : L2 retenu = **0** `Melange`. À l'exécution, 16 places non-`Ambiance`
+dont 1 réservée au retour d'appui (`Regie.cs:539-547`), soit 15 ; par D1 **et** par le correctif de
+B2, au plus `Pistes` d'une entrée à la fois.
 
 ---
 
@@ -149,97 +201,90 @@ pistes de L2 se libèrent seules, donc au plus `Pistes` d'une entrée à la fois
 
 | fichier | ce qui change | surface de conflit |
 |---|---|---|
-| `Assets/Scripts/ShellContracts/Mouvements/CatalogueHud.cs` | 7 `Entree` **neuves** et leurs constantes de durée, **après `:237`** (fin de `BasculeCourse`) ; les 7 noms ajoutés à la liste `Entrees` | **`:240-245`** (la liste) est la seule ligne existante modifiée |
-| `Assets/Scripts/Shell/DecisionDetailScreenController.cs` | un mémo de `card_id` + 1 attachement dans `Afficher` `:253-258` | `:253-258` |
-| `Assets/Scripts/Shell/DailyReviewScreenController.cs` | 2 attachements dans `AppliquerVerdict` **`:644-649`** ; 1 dans `AppliquerLotSigne` **`:719-724`**. Rien dans `PeindreVerdict` `:650` ni `PeindreLotSigne` `:726` | `:644-649`, `:719-724` |
-| `Assets/Scripts/Operational/Exceptions/ExceptionQueueController.cs` | un mémo posé à `:438` **et** `:447-452`, lu/effacé dans `RendreApres` `:514-517` ; 2 attachements (`:514-517`, `:568-576`) | `:438`, `:447-452`, `:514-517`, `:568-576` |
-| `Assets/Scripts/Operational/Exceptions/ExceptionDetailController.cs` | un mémo de `card_id` + 3 attachements dans `RendreMain` `:341`, après `:386` | `:341`, `:382-386` |
-| `Assets/Tests/PlayMode/MouvementsGardesPlayModeTests.cs` | **`:48`** : le compte 15 → 22, une ligne | `:48` |
+| `Mouvements/CatalogueHud.cs` | 7 `Entree` neuves + leurs constantes de durée **après `:237`** ; les 7 noms ajoutés à la liste `Entrees` | **`:240-245`** (la liste) est la seule ligne existante modifiée |
+| `Shell/DecisionDetailScreenController.cs` | lecture du `card_id` précédent avant `:257` ; attache en dernière ligne d'`Afficher` (après `:286`) ; `DetacherSous` avant `:263` | `:253-257`, `:263`, `:286` |
+| `Shell/DailyReviewScreenController.cs` | 2 attaches dans `AppliquerVerdict` `:644-649` ; 1 dans `AppliquerLotSigne` `:719-724` ; `DetacherSous` avant `:395`. **Rien** dans `PeindreVerdict` `:651` ni `PeindreLotSigne` `:726` | `:395`, `:644-649`, `:719-724` |
+| `Operational/Exceptions/ExceptionQueueController.cs` | mémo posé à `:437-438` **et** `:447-452`, lu/effacé `:514-517` ; 2 attaches ; `DetacherSous` avant `:517` | `:437-438`, `:447-452`, `:514-517`, `:568-576` |
+| `Operational/Exceptions/ExceptionDetailController.cs` | mémo de `card_id` + 3 attaches dans `RendreMain` `:341`, après `:386`, chacune avec son `Reglage` (m10) | `:341`, `:382-386` |
+| `Tests/PlayMode/MouvementsGardesPlayModeTests.cs:48` | compte 15 → **22**, **et** son message, qui énumère le contenu (« 10 du chrome et du ① + les deux retours d'appui + les trois passages de L1 ») : sans la mention des 7 entrées L2 il mentirait sur 22 (m8) | `:48` |
 
 **Fichiers chauds NON TOUCHÉS, et c'est une propriété du lot** : `Mouvements/Regie.cs`,
 `ShellContracts/Retour.cs`, `Shell/AppShell.cs`. L2 n'ajoute aucun canal, aucune méthode de régie,
 aucune garde, aucune entrée `Entree.Tous` : tout passe par la **donnée** (`CatalogueHud`) et par
-`Attacher` / `Transitionner` existants. Une session voisine peut travailler dans `Regie.cs` sans
-rencontrer L2 avant le gate.
+`Attacher` / `Transitionner` / `DetacherSous` existants — une session voisine peut travailler dans
+`Regie.cs` sans rencontrer L2 avant le gate.
 
 ---
 
 ## 6. Ce qu'une capture doit prouver
 
-**Capture à t = 0** (règle en vigueur) : la première image clé est **tenue**. Quatre entrées y ont
-α = 0 (`decision.distribuee`, `revue.cachet`, `file.cachet`, `main.distribuee`) ⇒ **l'objet est absent
-de l'image**. Une capture à t = 0 ne prouve donc *pas* le mouvement : elle prouve que rien d'**autre**
-n'a bougé dans l'écran.
-**Capture à t = `DureeTotaleS` + une image** : elle doit être **identique** à celle du même montage
-**sans l'entrée**. C'est la seule assertion de pixels qui rendrait l'image mensongère — un mouvement
-qui laisse un **résidu** au repos (angle non refermé, alpha non revenu, carte décalée). Deux
-résolutions. Aucune garde par pixel au-delà de celle-là.
-**Sous `PolitiqueMouvement.Reduit`** : aucune entrée de L2 ne déclare `PoseDeReposS`, donc
-`MouvementDefini.PoseALaFin` (`Modele.cs:154-155`) — « un mouvement fini saute à sa FIN (l'état du
-propriétaire) » ⇒ même image que ci-dessus, et c'est assertable.
-**Classes** : matière, élément absent, geste, lisibilité ⇒ **A/B**, corrigés fidèlement ; nuance et px
-⇒ **C**, consignés, ni correctif ni tour de juge.
+**À t = 0** (règle en vigueur) : la première image clé est **tenue**, et quatre entrées y ont α = 0
+(`decision.distribuee`, `revue.cachet`, `file.cachet`, `main.distribuee`) ⇒ l'objet est **absent** de
+l'image. Une capture à t = 0 ne prouve donc pas le mouvement : elle prouve que rien d'**autre** n'a bougé.
+**À t = `DureeTotaleS` + une image** : l'image doit être **identique** à celle du même montage **sans
+l'entrée**. C'est la seule assertion de pixels qui rendrait l'image mensongère — un mouvement qui laisse
+un **résidu** au repos (angle non refermé, alpha non revenu, carte décalée). Deux résolutions, et rien
+de plus au pixel. **Sous `Reduit`** : aucune entrée de L2 ne déclare `PoseDeReposS`, donc
+`MouvementDefini.PoseALaFin` (`Modele.cs:154-155`) — le mouvement saute à sa fin, l'état du
+propriétaire ⇒ même image. **Classes** : matière, élément absent, geste, lisibilité ⇒ **A/B**,
+corrigés ; nuance et px ⇒ **C**, consignés, sans tour de juge.
 
 ---
 
-## 7. Dettes — les deux entrées écartées, et une carte à amender
+## 7. Dettes
 
-**TD-1189 — `decision.cachet` (⑤) sort du lot.** Trois mesures, chacune suffisante.
-(a) La matière désignée par CAT `:500` (« son `Image` `tf` ») est, sur `0034237b`, le **stencil** d'un
-masque : `tf.sprite = RoundedRectMask`, `tf.color = Color.white`
-(`DecisionDetailScreenController.cs:706-709`) puis
-`tampon.AddComponent<Mask>().showMaskGraphic = false` (`:710`). Un `Melange` y serait **admis**
-(`Couple.Realisable` ne demande qu'un `Graphic`, `RegieInterne.cs:101-102`) et **jamais rendu** : une
-piste vivante qui écrit, et rien à l'écran. Ce dépôt a déjà nommé ce prédicat en production —
-`Retour.MasqueInvisible` (`Retour.cs:153-155`) classe exactement ce cas comme « ne rend pas » et
-`RendSurface` (`:113`) l'écarte. La prémisse de CAT (série 4 `.tampon` crème/brique) est morte : la
-série 6 l'a remplacée (`:101`).
-(b) `Echelle`, son second canal, est hors L2 (D4).
-(c) La seule matière visible restante, « Degrade » (`:711-712`), est un **re-ciblage du geste
-principal de ⑤** — un arbitrage de matière, pas un câblage ; et sa visibilité **court contre la réponse
-réseau** : `Commit()` `:353` attend le serveur (`:362`), puis `PoserLApres` → `AfficherApresGeste`
-`:395-400` → `Afficher` repose l'écran et `:402` fait `tampon.SetActive(false)`. Une réponse en moins
-de 180 ms efface la frappe.
-**Détecteur** : une garde de source qui rougit si un canal `Melange` cible un `Graphic` portant
-`Mask.showMaskGraphic == false` — réutilise `Retour.MasqueInvisible` (`Retour.cs:153-155`), déjà écrit
-et déjà relu ; elle ferme la **classe**, pas cette instance.
+**TD-1189 — `decision.cachet` (⑤) sort du lot.** Deux mesures, chacune suffisante.
+(a) La matière désignée par CAT `:500` est le **stencil** d'un masque : `tf.sprite = RoundedRectMask`
+`:707`, `tf.color = Color.white` `:709`, `tampon.AddComponent<Mask>().showMaskGraphic = false` `:710`.
+Un `Melange` y serait **admis** (`Couple.Realisable` ne demande qu'un `Graphic`,
+`RegieInterne.cs:101-102`) et **jamais rendu** : une piste vivante qui écrit, rien à l'écran. Le dépôt
+nomme déjà ce prédicat en production — `Retour.MasqueInvisible` (`Retour.cs:155`) et `RendSurface`
+(`:113`) écartent ce cas. La prémisse de CAT (série 4 `.tampon` crème/brique) est morte : la série 6
+l'a remplacée (`DecisionDetailScreenController.cs:101`).
+(b) La seule matière visible restante, « Degrade » `:711-712`, est un **re-ciblage du geste principal
+de ⑤** — arbitrage de matière, pas câblage ; et sa visibilité **court contre la réponse réseau** :
+`Commit()` `:353` attend le serveur `:361-362` → `PoserLApres` `:382` → `AfficherApresGeste` `:395` →
+`Afficher(carte, null)` `:400` → `tampon.SetActive(false)` `:402`. Une réponse en moins de 180 ms
+efface la frappe. **Détecteur** : une garde de source qui rougit si un canal `Melange` cible un
+`Graphic` portant `Mask.showMaskGraphic == false` — elle **réutilise** `Retour.MasqueInvisible`
+(`Retour.cs:153-155`) et ferme la **classe**, pas l'instance.
 
-**TD-1218 — `semaine.jeton-depense` (⑭) sort du lot.** (a) Son unique canal est `Echelle` (CAT `:378`,
-`:621`) : D4 le retire, l'entrée n'a plus de canal. (b) Indépendamment : le jeton **n'existe pas** d'un
-rendu à l'autre — `CompressionScreenController.cs:208-209` détruit tous les enfants de `jetons`, et
-`Jeton(bool libre)` `:249-254` crée un GameObject neuf nommé « Libre » **ou** « Depense », sa couleur
-**cuite dans le sprite** à la construction (`:254`). Il n'y a pas de jeton qui se retourne : il y a un
-jeton remplacé. Le geste est `Decider` `:340-344` (câblé `:337`).
-**Détecteur** : la garde statique du catalogue (GL2-4) rougit si un canal `Echelle` entre au
-catalogue ; et l'entrée n'est rouvrable qu'avec un hôte qui **survit** au rendu — une garde
-structurelle « le jeton dépensé est le MÊME `RectTransform` qu'avant le geste » la tiendrait.
+**TD-1218 — `semaine.jeton-depense` (⑭) sort du lot, par UN seul motif.** Le jeton **n'existe pas**
+d'un rendu à l'autre : `CompressionScreenController.cs:208-209` détruit tous les enfants de `jetons`,
+et `Jeton(bool libre)` `:249-254` crée un GameObject neuf nommé « Libre » **ou** « Depense », couleur
+**cuite dans le sprite** `:254`. Il n'y a pas un jeton qui se retourne, il y a un jeton remplacé. Geste
+`Decider` `:340-344`, câblé `:337`. ⚠️ Le motif « `Echelle` retirée » du v1 est **retiré** : la règle ne
+porte pas sur L2 (D4). **Détecteur** : une garde structurelle « le jeton dépensé est le **MÊME**
+`RectTransform` qu'avant le geste » — tant qu'elle rougit, l'entrée n'a pas d'hôte.
 
-**TD-1219 — les ancres de CAT sur ⑤, ⑨, ⑩, ⑭ sont périmées** (annexe A) et sa ligne `:500` porte une
-**prémisse fausse** sur la matière du tampon de ⑤. À amender par **paraphrase** (jamais en citant
-l'énoncé faux), au même commit que le contrôle, motifs désignés par index, comptes avant/après et
-portée écrite. Non fait ici : ce document ne touche pas CAT.
+**TD-1219 — CAT `:548` à paraphraser, et trois rangs d'ancres à rafraîchir.** (i) CAT `:548` dit juste
+que `:395` peut éteindre le tampon, mais annonce « la piste est alors **libérée** » : c'est **parkée
+30 s** (`Regie.cs:272-281`). À **paraphraser** (jamais citer l'énoncé faux), au même commit que le
+contrôle, motifs désignés par index, comptes avant/après et portée écrite. (ii) Les ancres de CAT sur
+⑤, ⑩ et ⑭ ont dérivé (annexe A) ; celles de ⑯ et ⑨ tiennent. ⚠️ **Rien à amender sur le CSF du
+« Comptoir »** : CAT `:576` est vrai (B1). Non fait ici — ce document ne touche pas CAT.
 
 ---
 
-## 8. Non mesuré (gel gate)
+## 8. Non mesuré
 
-Un gate E2E tourne : **lecture et écriture seulement**. Donc, non mesuré ici — `tsc`/Roslyn et son
-contrôle positif · toute suite PlayMode · les captures du §6 et leurs deux résolutions · le coût GPU
-des 7 pistes · les `Refus` / `RefusMelange` à l'exécution · la fréquence réelle de `Render()` de ⑩ en
-jeu (les 6 appelants sont comptés par lecture de source, `:125`, `:128`, `:162`, `:198`, `:400`,
-`:482`, pas par un run). Aucun chiffre de ce document ne vient d'une exécution.
+Statiques ciblés seulement. Non mesuré : `tsc`/Roslyn et son contrôle positif · toute suite PlayMode ·
+les captures du §6 · le coût GPU des 7 pistes · `Refus` / `RefusMelange` / le parking à l'exécution ·
+la fréquence réelle de `Render()` de ⑩ en jeu (ses 6 appelants sont comptés par lecture de source).
+**Aucun chiffre de ce document ne vient d'une exécution.** Tout `grep` cité l'a été **sans
+troncature** : c'est une troncature par `sed -n '1,20p'` qui a produit le BLOCKING B1 de la r1.
 
 ---
 
-## Annexe A — ancres de CAT re-mesurées sur `0034237b`
+## Annexe A — ancres de CAT re-mesurées sur `0034237b` (8 rangs, tous rejoués)
 
 | CAT dit | `0034237b` |
 |---|---|
 | `decision.distribuee` : `EtatSabot` `:174`, `:179-184` | déclaré `:39`, posé `:258` |
-| `carteRoot` « CarteDuJour » `:302-328`, repos `:311`, `flexibleWidth = 1` `:328`, `HorizontalLayoutGroup` `:299-300` | `:575-576`, repos `:146` / `:584`, **`flexibleWidth = 0f`** `:610`, groupe `:567-568` |
-| `decision.cachet` : `BoutonLire` `:428-429`, `Image tf` « `RoundedRectOutline` rouge `#93402c` » `:416-419` | `:725-726` ; **`RoundedRectMask`, `color = Color.white`** `:706-709` + `Mask showMaskGraphic = false` `:710` |
+| `carteRoot` `:302-328`, repos `:311`, `flexibleWidth = 1` `:328`, groupe `:299-300` | `:575-576`, repos `:146` / `:584`, **`flexibleWidth = 0f`** `:610`, groupe `:567-568` |
+| `decision.cachet` : `BoutonLire` `:428-429` ; `Image tf` « `RoundedRectOutline` rouge `#93402c` » `:416-419` | `:725-726` ; **`RoundedRectMask`, `color = Color.white`** `:707-709` + `Mask showMaskGraphic = false` `:710` |
 | ⑯ : `:395`, `:443`, `:658`, `:662`, `:667`, `:719-724`, `:735`, `:751`, `:1276`, `:1286-1311`, `:1288`, `:1304-1306` | **toutes tenues** |
-| `file.cachet` : `:477-495`, `:499-501`, CSF sur l'ancêtre `Comptoir` `:1132` | `:477-508`, `:499-501` tenue ; **aucun CSF sur `Comptoir`** — `BuildApres(comptoirGo.transform)` est `:1162`, et le seul `ContentSizeFitter` du fichier est `:499` |
-| `file.part` : `:596`, `:610`, `:611` | tenues ; `:618`, `:1420-1430` sans objet (aucune translation) |
-| `main.distribuee` : `:365-373`, `:380-385`, `:532` ; « `Face` sous `carte`, sans groupe » `:523-527` | `:366-373`, `:382-386`, `:533` ; `:521-533` (le `Face` porte lui aussi un `Mask` invisible, `:539` — l'`Alpha` passe par un `CanvasGroup` posé sur `Face`, `RegieInterne.cs:118-121`) |
+| `file.cachet` : `:477-495`, `:499-501`, **CSF sur l'ancêtre `Comptoir` `:1132`** | `:477-508` ; `:499-501` tenue ; **`:1132` TENUE** — `comptoirGo` est nommé « Comptoir » `:1106` et `BuildApres(comptoirGo.transform)` `:1162` en fait un ancêtre du Cachet. **CAT a raison** (corrige le v1, B1) |
+| `file.part` : `:596`, `:610`, `:611`, `:1149` | tenues (`fileRoot` `:1148`, groupe `:1149`) ; `:618`, `:1420-1430` sans objet (aucune translation) |
+| `main.distribuee` : `:365-373`, `:380-385`, `:532` ; « `Face` sous `carte`, sans groupe » `:523-527` | `:366-373`, `:382-386`, `:533` ; `:521-533` — le « Face » porte lui aussi un `Mask` invisible `:539`, l'`Alpha` passe par un `CanvasGroup` posé par la régie (`RegieInterne.cs:118-121`) |
 | `semaine.jeton-depense` : `Decider` `:322-335`, `Jeton(bool libre)` `:231-239` | `:340-344`, `:249-254` |
