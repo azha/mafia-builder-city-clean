@@ -226,5 +226,68 @@ namespace MafiaCleanCity.CityMap.Tests
             }
             finally { Object.DestroyImmediate(court); }
         }
+
+        /// <summary>L5 — LE DOIGT ATTEINT LA FENÊTRE (㊴ 12/11). Un écran pose son FOND par un helper qui éteint `raycastTarget` ; `Equiper` le réutilise comme
+        /// receveur. EFFET mesuré par le vrai raycast d'un EventSystem, sur un point de la fenêtre où le contenu n'a AUCUN graphique : le premier touché a pour
+        /// gestionnaire de glissé le ScrollRect. Les deux formes : fond déjà posé (non raycastable avant `Equiper`), et cadre sans graphique (receveur créé).
+        /// CONTRÔLE : le receveur repassé non raycastable ⇒ plus aucun gestionnaire de glissé n'est atteint (le cas d'avant le correctif).</summary>
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator L5_LeReceveur_EstRaycastable_LeGlisseSurUnVideDeLaFenetre_AtteintLeScrollRect()
+        {
+            var canvasGo = new GameObject("CanvasL5", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+            var esGo = new GameObject("EsL5", typeof(UnityEngine.EventSystems.EventSystem));
+            try
+            {
+                canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+                UnityEngine.EventSystems.EventSystem.current = esGo.GetComponent<UnityEngine.EventSystems.EventSystem>();   // un résiduel ne gagne pas l'élection
+                yield return null;   // ⛔ run 7 : sans frame, le canvas Overlay n'est pas encore posé sur l'écran — le raycast ne touchait RIEN (instrument, pas l'écran)
+                foreach (bool fondDejaPose in new[] { true, false })
+                {
+                    var cadreGo = new GameObject("FenetreL5", typeof(RectTransform));
+                    cadreGo.transform.SetParent(canvasGo.transform, false);
+                    var cadre = (RectTransform)cadreGo.transform;
+                    cadre.anchorMin = cadre.anchorMax = new Vector2(0.5f, 0.5f); cadre.sizeDelta = new Vector2(300f, 200f);
+                    cadreGo.AddComponent<RectMask2D>();
+                    if (fondDejaPose)
+                    {
+                        Image fond = cadreGo.AddComponent<Image>();
+                        fond.color = new Color(0.05f, 0.06f, 0.07f, 1f);
+                        fond.raycastTarget = false;   // ce que fait le helper de fond des écrans
+                    }
+                    var contenuGo = new GameObject("Contenu", typeof(RectTransform));
+                    contenuGo.transform.SetParent(cadre, false);
+                    var contenu = (RectTransform)contenuGo.transform;
+                    contenu.anchorMin = new Vector2(0f, 1f); contenu.anchorMax = new Vector2(1f, 1f); contenu.pivot = new Vector2(0.5f, 1f);
+                    contenu.sizeDelta = new Vector2(0f, 600f);
+
+                    ListeDefilante l = ListeDefilante.Equiper(cadre, contenu, new Color(0.05f, 0.06f, 0.07f));
+                    Image receveur = cadreGo.GetComponent<Image>();
+                    Assert.IsTrue(receveur.raycastTarget, $"(fond déjà posé : {fondDejaPose}) le receveur du ScrollRect est raycastable");
+                    if (fondDejaPose) Assert.AreEqual(1f, receveur.color.a, 1e-3f, "le fond réutilisé garde sa couleur (on ne repeint pas l'écran)");
+
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    GameObject gestionnaire = PremierGestionnaireDeGlisse(cadre);
+                    Assert.AreSame(l.Defilement.gameObject, gestionnaire,
+                        $"(fond déjà posé : {fondDejaPose}) un glissé posé sur un VIDE de la fenêtre atteint le ScrollRect (atteint : {(gestionnaire != null ? gestionnaire.name : "rien")})");
+
+                    receveur.raycastTarget = false;   // CONTRÔLE : le monde d'avant le correctif
+                    Assert.IsNull(PremierGestionnaireDeGlisse(cadre), "CONTRÔLE : receveur non raycastable ⇒ aucun gestionnaire de glissé atteint");
+                    Object.DestroyImmediate(cadreGo);
+                }
+            }
+            finally { Object.DestroyImmediate(esGo); Object.DestroyImmediate(canvasGo); }
+        }
+
+        /// <summary>Raycast de l'EventSystem courant au centre de `rt` ; rend le gestionnaire de GLISSÉ du premier touché (null si rien).</summary>
+        private static GameObject PremierGestionnaireDeGlisse(RectTransform rt)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            Assert.IsNotNull(es, "précondition : un EventSystem courant");
+            Vector2 centre = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));
+            var r = new List<UnityEngine.EventSystems.RaycastResult>();
+            es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = centre }, r);
+            return r.Count == 0 ? null : UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IDragHandler>(r[0].gameObject);
+        }
     }
 }

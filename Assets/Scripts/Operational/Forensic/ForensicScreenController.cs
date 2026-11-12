@@ -811,10 +811,12 @@ namespace MafiaCleanCity.Operational
             // VARIABLE ; `minHeight` garde la silhouette quand le texte est court, le layout rend la hauteur au contenu quand il est long.
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = Px(CssHPanneau); le.preferredHeight = -1f; le.flexibleHeight = 0f;
+            panneauLe = le;
             var v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(9f));
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            plancherDuRefus = go.AddComponent<PlancherAuContenu>();   // APRÈS le groupe : il lit sa préférée
 
             pannSur = NouveauTexte(go.transform, "SurTitre", "", Px(5.6f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
@@ -856,10 +858,21 @@ namespace MafiaCleanCity.Operational
             note6.alignment = TextAlignmentOptions.Center;
         }
 
+        /// <summary>⛔ F3 (juge visuel r1 12/11) : le panneau de REFUS n'a que deux textes (le geste, la phrase) — la maquette (cadres 175/176) le fait épouser sa phrase,
+        /// 53 px CSS. Le plancher `CssHPanneau` (70) et la ligne réservée d'un troisième texte vide y laissaient 51 % de vide. Texte vide ⇒ ni troisième ligne, et le plancher = le contenu ;
+        /// les encarts à trois textes gardent leur silhouette. Garde : ScreenB7RG9.</summary>
+        private LayoutElement panneauLe;
+        private PlancherAuContenu plancherDuRefus;
+
         private void MajPanneau(string sur, string titre, string texte, Color encreTitre)
         {
             pannSur.text = sur; pannTitre.text = titre; pannTexte.text = texte;
             pannTitre.color = encreTitre;
+            bool sansTexte = string.IsNullOrEmpty(texte);
+            pannTexte.gameObject.SetActive(!sansTexte);
+            // ⛔ PAS « aucun plancher » : sans min, une pile à court de place écrase le panneau jusqu'à 0 u (RG9 au banc) — au refus le plancher EST le contenu.
+            if (panneauLe != null) panneauLe.minHeight = sansTexte ? 0f : Px(CssHPanneau);
+            if (plancherDuRefus != null) plancherDuRefus.Actif = sansTexte;
         }
 
         /// <summary>`<u>` de la maquette : `{…}` devient du texte or gras (`color:#f2c96b;font-weight:700`). Les accolades vivent DANS la

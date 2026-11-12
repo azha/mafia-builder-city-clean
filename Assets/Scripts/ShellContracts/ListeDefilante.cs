@@ -79,6 +79,11 @@ namespace MafiaCleanCity.Shell
                 receveur = cadre.gameObject.AddComponent<Image>();
                 receveur.color = new Color(0f, 0f, 0f, 0f);   // transparent, mais RECEVEUR : un ScrollRect sans graphique ne reçoit aucun geste
             }
+            // ⛔ UN FOND RÉUTILISÉ COMME RECEVEUR DOIT ÊTRE RAYCASTABLE (㊴, juge visuel r1 12/11 + dette latente du lot TD-988) : les écrans posent leur fond par un
+            // helper qui éteint `raycastTarget` (il ne doit pas avaler les clics) ; réutilisé ici tel quel, il laissait le ScrollRect SOURD — le doigt ne faisait
+            // défiler la fenêtre qu'en partant d'un bouton enfant, et sur une ligne sans bouton le glissé tombait sur ce qui est DERRIÈRE (le capteur du décor).
+            // « Contenu atteignable par défilement » était alors vrai au code (`verticalNormalizedPosition`) et faux au doigt. Garde : ListeDefilante L5.
+            receveur.raycastTarget = true;
             ScrollRect sr = cadre.GetComponent<ScrollRect>();
             if (sr == null) sr = cadre.gameObject.AddComponent<ScrollRect>();
             sr.horizontal = false;

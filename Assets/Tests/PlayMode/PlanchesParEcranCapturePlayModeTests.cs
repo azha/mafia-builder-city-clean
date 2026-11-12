@@ -315,6 +315,22 @@ namespace MafiaCleanCity.Capture.Tests
             for (int i = 0; i < 5; i++) yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
                 yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_{largeur}x{hauteur}.png"), false, null);
+            // juge visuel r1 (12/11, F1/F2) : à 1080×1920 la 4ᵉ ligne est sous le bord de la fenêtre. Planche « _bas » : la fenêtre DÉFILÉE JUSQU'EN BAS, course MESURÉE dans le
+            // régime de capture (patron E13 du 11/11) et la 4ᵉ ligne (`gone`) dite visible ou non ; une liste qui déborde sans atteindre son bout rougit.
+            RectTransform quatrieme = (RectTransform)RacineDossier().transform.Find("Elast/Contenu/Acteurs/Acteur3");
+            foreach ((int largeur, int hauteur) in Resolutions)
+            {
+                MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.Course course = default;
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_bas_{largeur}x{hauteur}.png"), false, () =>
+                    course = MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(ecran.FenetreDefilante, quatrieme));
+                string mesure = $"fenêtre {course.Fenetre:0.#} u, contenu {course.Contenu:0.#} u, course attendue {course.Attendue:0.#} u, remontée {course.Remontee:0.#} u ⇒ "
+                    + (course.Deborde ? (course.AtteintLeBout ? "DÉBORDE et ATTEINT son bout" : "DÉBORDE et N'ATTEINT PAS son bout") : "ne déborde pas")
+                    + $" · 4ᵉ ligne (parti) entière dans la fenêtre : {(course.DernierVisible ? "OUI" : "NON")}";
+                Noter(pas, $"{nom} — défilé jusqu'en bas — {largeur}x{hauteur}", mesure, reference);
+                if (course.Deborde && !course.AtteintLeBout) echecsNotes.Add($"{pas} {largeur}x{hauteur} : la liste déborde sans atteindre son bout : {mesure}");
+                if (!course.DernierVisible) echecsNotes.Add($"{pas} {largeur}x{hauteur} : défilée jusqu'en bas, la 4ᵉ ligne n'est pas entière dans la fenêtre : {mesure}");
+                ecran.FenetreDefilante.Defilement.verticalNormalizedPosition = 1f;
+            }
             Noter(pas, nom, $"ForensicScreenController · vue Acteurs · {etat} · gestes allumés {ecran.GestesAllumes} · phrase du panneau « {ecran.PhraseDeRefus ?? "—"} » · pied « {Nu(RacineDossier().transform.Find("Pied/Note").GetComponent<TMPro.TextMeshProUGUI>().text)} »", reference);
         }
 

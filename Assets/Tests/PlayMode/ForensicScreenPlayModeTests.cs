@@ -1348,8 +1348,9 @@ namespace MafiaCleanCity.Operational.Tests
                 List<RaycastResult> sansFond = Toucher((RectTransform)GesteDe(1).transform);
                 Assert.IsFalse(sansFond.Any(x => x.gameObject == GesteDe(1).gameObject), "CONTRÔLE : fond non raycastable ⇒ le raycast ne touche plus le `.rg`");
                 Assert.IsFalse(AUnGestionnaireDeClic(sansFond), "CONTRÔLE : … ni aucun gestionnaire de clic");
-                Assert.IsTrue(sansFond.Count == 0 || sansFond[0].gameObject.name == "Capteur",
-                    $"CONTRÔLE : seule cible restante admise, le capteur du décor (touché : {(sansFond.Count > 0 ? sansFond[0].gameObject.name : "rien")})");
+                // ⚠️ Depuis le receveur raycastable de ListeDefilante (L5, 12/11) le premier touché est la FENÊTRE elle-même (`Elast`, gestionnaire de GLISSÉ, jamais de clic).
+                Assert.IsTrue(sansFond.Count == 0 || sansFond[0].gameObject.name == "Elast" || sansFond[0].gameObject.name == "Capteur",
+                    $"CONTRÔLE : seules cibles restantes admises, la fenêtre défilante ou le capteur du décor (touché : {(sansFond.Count > 0 ? sansFond[0].gameObject.name : "rien")})");
                 fond1.raycastTarget = true;
 
                 // le clic de production (jamais `onClick.Invoke`, qui court-circuite IsActive/IsInteractable)
@@ -1562,6 +1563,133 @@ namespace MafiaCleanCity.Operational.Tests
                 }
             }
             finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+        }
+
+        /// <summary>RG8 (juge visuel r1 12/11, F1/F2 + dette latente du lot) — à 1080×1920 la 4ᵉ ligne n'entre dans la fenêtre qu'en DÉFILANT (précédent f2 11/11 : défilement
+        /// d'un petit écran, contenu atteignable). « Atteignable » au DOIGT : un glissé posé sur le VIDE entre deux lignes (aucun bouton, aucun texte) a pour gestionnaire le
+        /// ScrollRect de la fenêtre — vrai raycast de l'EventSystem. CONTRÔLE : le receveur de la fenêtre repassé non raycastable (le monde d'avant ListeDefilante L5) ⇒ le
+        /// glissé n'atteint plus la fenêtre (il tombait sur le capteur du décor, derrière).</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG8_UnGlisseEntreDeuxLignes_AtteintLaFenetreDefilante()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                ScrollRect sr = ecran.FenetreDefilante.Defilement;
+                RectTransform l0 = (RectTransform)Ligne(0), l1 = (RectTransform)Ligne(1);
+                Assert.IsTrue(AmenerDansLaFenetre(ecran, l1), "précondition : la ligne 1 est dans la fenêtre");
+                Canvas.ForceUpdateCanvases();
+                Vector2 bas0 = RectTransformUtility.WorldToScreenPoint(null, l0.TransformPoint(new Vector3(l0.rect.center.x, l0.rect.yMin, 0f)));
+                Vector2 haut1 = RectTransformUtility.WorldToScreenPoint(null, l1.TransformPoint(new Vector3(l1.rect.center.x, l1.rect.yMax, 0f)));
+                Assert.Greater(bas0.y - haut1.y, 1f, $"précondition : un vide entre les lignes 0 et 1 (bas0 {bas0.y:0.#}, haut1 {haut1.y:0.#})");
+                Vector2 vide = (bas0 + haut1) * 0.5f;
+                Assert.IsTrue(RectTransformUtility.RectangleContainsScreenPoint(sr.viewport, vide, null), "précondition : le point est dans la fenêtre");
+
+                GameObject g = GestionnaireDeGlisseEn(vide, out string touche);
+                Assert.AreSame(sr.gameObject, g, $"un glissé entre deux lignes atteint la fenêtre défilante (premier touché : {touche})");
+
+                Image receveur = sr.GetComponent<Image>();
+                receveur.raycastTarget = false;
+                Assert.AreNotSame(sr.gameObject, GestionnaireDeGlisseEn(vide, out string toucheSans),
+                    $"CONTRÔLE : receveur non raycastable ⇒ le glissé n'atteint plus la fenêtre (premier touché : {toucheSans})");
+                receveur.raycastTarget = true;
+            }
+        }
+
+        /// <summary>RG10 (f2 12/11) — le receveur DEVENU raycastable (ListeDefilante L5) ne vole AUCUN tap hors de sa fenêtre. Voisin mesuré : la PORTE (compteur cliquable
+        /// juste au-dessus de la fenêtre) — vrai raycast à son centre : le premier gestionnaire de clic est la porte, et la fenêtre n'est PAS parmi les touchés ; idem à 2 px
+        /// au-dessus du bord haut de la fenêtre (rien de la fenêtre n'y est touché). CONTRÔLE : le receveur étendu vers le haut (`raycastPadding`, la forme exacte d'un cadre
+        /// plus grand que sa liste) ⇒ la fenêtre est touchée au centre de la porte, AVANT elle — l'instrument voit le vol.</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG10_LeReceveurDeLaFenetre_NeVoleAucunTapHorsDeSaFenetre()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                Canvas.ForceUpdateCanvases();
+                ScrollRect sr = ecran.FenetreDefilante.Defilement;
+                Image receveur = sr.GetComponent<Image>();
+                Assert.IsTrue(receveur.raycastTarget, "précondition : le receveur est raycastable (L5)");
+                Button porte = Sous("Compteurs/Fenetre2").GetComponent<Button>();
+                RectTransform rp = (RectTransform)porte.transform, rf = (RectTransform)sr.transform;
+
+                List<RaycastResult> surPorte = Toucher(rp);
+                Assert.Greater(surPorte.Count, 0, "ANTI-VACUITÉ : le centre de la porte touche quelque chose");
+                Assert.AreSame(porte.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(surPorte[0].gameObject),
+                    $"le tap au centre de la porte va à la porte (premier touché : {surPorte[0].gameObject.name})");
+                Assert.IsFalse(surPorte.Any(x => x.gameObject == sr.gameObject), "la fenêtre n'est pas touchée au centre de la porte");
+
+                Vector2 hautFenetre = RectTransformUtility.WorldToScreenPoint(null, rf.TransformPoint(new Vector3(rf.rect.center.x, rf.rect.yMax, 0f)));
+                var juste = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = hautFenetre + new Vector2(0f, 2f) }, juste);
+                Assert.IsFalse(juste.Any(x => x.gameObject == sr.gameObject), "à 2 px au-dessus du bord haut, la fenêtre n'est pas touchée");
+
+                // CONTRÔLE : un receveur plus grand que sa fenêtre VOLE le tap de la porte
+                Vector4 avant = receveur.raycastPadding;
+                float jusquALaPorte = RectTransformUtility.WorldToScreenPoint(null, rp.TransformPoint(rp.rect.center)).y - hautFenetre.y + 20f;
+                // ⚠️ le RectMask2D de la fenêtre filtre AUSSI le raycast de son propre graphique (ICanvasRaycastFilter, rect strict) : un cadre « plus grand que sa liste »
+                // = receveur ET masque étendus ensemble.
+                RectMask2D masque = sr.GetComponent<RectMask2D>();
+                Vector4 masqueAvant = masque != null ? masque.padding : Vector4.zero;
+                receveur.raycastPadding = new Vector4(0f, 0f, 0f, -jusquALaPorte / rf.lossyScale.y);
+                if (masque != null) masque.padding = new Vector4(0f, 0f, 0f, -jusquALaPorte / rf.lossyScale.y);
+                List<RaycastResult> vole = Toucher(rp);
+                Assert.IsTrue(vole.Count > 0 && vole[0].gameObject == sr.gameObject,
+                    $"CONTRÔLE : receveur étendu jusqu'à la porte ⇒ la fenêtre est touchée la première (premier : {(vole.Count > 0 ? vole[0].gameObject.name : "rien")})");
+                receveur.raycastPadding = avant;
+                if (masque != null) masque.padding = masqueAvant;
+            }
+        }
+
+        private static GameObject GestionnaireDeGlisseEn(Vector2 ecranPx, out string premier)
+        {
+            var r = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = ecranPx }, r);
+            premier = r.Count > 0 ? r[0].gameObject.name : "rien";
+            return r.Count == 0 ? null : ExecuteEvents.GetEventHandler<IDragHandler>(r[0].gameObject);
+        }
+
+        /// <summary>RG9 (juge visuel r1 12/11, F3) — le panneau de REFUS épouse sa phrase : surtitre + phrase, aucun troisième texte, et PAS de hauteur plancher (la maquette
+        /// fait 53 px CSS, le plancher de 70 laissait 51 % de vide) — ni plancher de silhouette ni écrasement : au banc (place courte) un min de 0 rendait 0 u, mesuré au run 7. Mesuré sur la hauteur RÉELLE du panneau contre sa préférée ; puis l'encart de la vue
+        /// acteurs (trois textes) retrouve son plancher et son troisième texte : CONTRÔLE que le plancher n'est rendu qu'au refus.</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG9_LePanneauDeRefus_EpouseSaPhrase_SansPlancher()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (404L, CorpsRefus("RESOURCE_NOT_FOUND", "error.resource.not_found"));
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(1)));
+                yield return null; yield return null; yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.IsNotNull(ecran.PhraseDeRefus, "précondition : un refus est affiché");
+                Assert.IsFalse(Sous("Panneau/Texte").gameObject.activeSelf, "au refus, le panneau n'a pas de troisième texte (il ne réserve pas sa ligne)");
+                RectTransform pann = (RectTransform)Sous("Panneau");
+                float contenu = LayoutUtility.GetPreferredHeight(pann);
+                Assert.AreEqual(contenu, pann.rect.height, 1f, $"au refus, le panneau vaut ce qu'il contient ({contenu:0.#} u), pas un plancher (mesuré {pann.rect.height:0.#} u)");
+                Assert.AreEqual(0f, pann.GetComponent<LayoutElement>().minHeight, 1e-3f, "au refus, le plancher de silhouette (70 px CSS) est levé");
+                Assert.IsTrue(pann.GetComponent<PlancherAuContenu>().Actif, "au refus, le plancher est le CONTENU (sinon une pile à court de place écrase le panneau à 0 u)");
+                Assert.AreEqual(contenu, LayoutUtility.GetMinHeight(pann), 1f, "au refus, le min du panneau vaut sa préférée");
+
+                // l'encart des acteurs (sans refus) retrouve son plancher : un achat réussi efface la phrase de refus
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchat);
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(0)));
+                yield return null; yield return null; yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.IsNull(ecran.PhraseDeRefus, "précondition : l'achat a effacé le refus");
+                Assert.IsTrue(Sous("Panneau/Texte").gameObject.activeSelf, "l'encart des acteurs a son troisième texte");
+                Assert.Greater(pann.GetComponent<LayoutElement>().minHeight, 0f, "l'encart des acteurs retrouve son plancher");
+                Assert.IsFalse(pann.GetComponent<PlancherAuContenu>().Actif, "l'encart des acteurs n'a pas le plancher-contenu du refus");
+            }
         }
 
         /// <summary>G6 — les clés du DTO du POST sont EXACTEMENT celles du `return` servi (`purchaseId`, `band`, `costCents`). Une clé de plus au
