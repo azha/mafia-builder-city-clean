@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Quels écrans parentent leurs PARTIES sous `mountParent` — donc en FRÈRES de leur host ?
+"""Quels écrans bâtissent leurs PARTIES sous `mountParent` — et sous QUOI le shell le leur donne-t-il ?
+
+Depuis TD-955, `AppShell.ConstruireLocataire` injecte l'HÔTE (`hostRect`, le `Tenant_<T>` étiré) via
+`tenant.SetMountParent(...)`, et plus `ContentSlot`. Bâtir sous `mountParent` = bâtir SOUS l'hôte :
+les parties ne sont plus des frères de l'hôte, elles sont ses enfants. Avant le lot, le même motif
+décrivait des FRÈRES ; la liste ci-dessous reste donc celle des écrans qui bâtissent sous
+`mountParent` (le motif est inchangé), et c'est la PROPRIÉTÉ du shell qui dit où cela tombe.
 
 ⛔⛔ POURQUOI — trois sessions ont payé le même angle mort le 2026-09-02, séparément :
    · f1 : « frère 6 sur 11 », corrigé trois fois le mauvais objet ;
@@ -24,8 +30,19 @@ Sortie : un écran par ligne, avec le nom de ses parties. Code 1 si le contrôle
 import glob, os, re, sys
 
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-# Le cas mesuré INDÉPENDAMMENT par une autre session : si le motif ne le trouve pas, il est faux.
-TEMOIN = ('LieutenantScreenController', 'LieutenantBackdrop')
+APPSHELL = os.path.join(RACINE, 'Assets/Scripts/Shell/AppShell.cs')
+
+
+def montage_du_shell():
+    """TÉMOIN = la PROPRIÉTÉ, pas le motif : que donne `AppShell` à `tenant.SetMountParent(...)` ?
+
+    ⇒ (arguments, ok). `ok` = au moins un appel, tous sur `hostRect`, aucun sur `ContentSlot`.
+    Rougit si `tenant.SetMountParent(ContentSlot` revient (les parties redeviendraient des frères
+    de l'hôte et le titre de cet outil, faux)."""
+    t = open(APPSHELL, encoding='utf-8', errors='replace').read()
+    args = re.findall(r'tenant\.SetMountParent\(\s*([^)]*?)\s*\)', t)
+    ok = bool(args) and all(a == 'hostRect' for a in args)
+    return args, ok
 
 
 def balayer():
@@ -72,17 +89,18 @@ def main():
     if len(ecrans) < 3:
         print(f"⛔ {len(ecrans)} écran(s) seulement : le motif ne voit pas l'arbre, son résultat ne vaut rien.")
         return 2
-    nom, partie = TEMOIN
-    if partie not in ecrans.get(nom, []):
-        print(f"✗ CONTRÔLE POSITIF ÉCHOUÉ : {nom} devrait porter {partie}. Le motif rate un cas "
-              f"mesuré indépendamment — ne pas se fier à cette liste.")
+    args, ok = montage_du_shell()
+    if not ok:
+        print(f"✗ TÉMOIN ÉCHOUÉ : AppShell appelle tenant.SetMountParent({', '.join(args) or '∅'}) ; "
+              f"attendu : uniquement `hostRect` (TD-955). Si `ContentSlot` est revenu, les parties "
+              f"sont de nouveau des FRÈRES de l'hôte : cet outil et les gardes de rang sont à revoir.")
         return 1
-    print(f"  {len(ecrans)} écran(s) parentent leurs parties sous `mountParent` ⇒ FRÈRES de leur host :")
+    print(f"  {len(ecrans)} écran(s) bâtissent leurs parties sous `mountParent` ⇒ ENFANTS de l'hôte (TD-955) :")
     for n in sorted(ecrans):
         print(f"    {n:<38} {', '.join(ecrans[n])}")
-    print(f"\n  ✓ contrôle positif : {nom} porte bien {partie}.")
-    print("  ⇒ Toute garde de rang de fratrie DOIT exclure ces noms avant de conclure qu'un écran "
-          "est recouvert.")
+    print(f"\n  ✓ témoin : AppShell monte les locataires sous {args[0]} (jamais ContentSlot).")
+    print("  ⇒ Une garde de rang de fratrie sous l'hôte DOIT exclure ces noms avant de conclure "
+          "qu'un écran est recouvert.")
 
     sans = hosts_sans_recttransform()
     print(f"\n  {len(sans)} locataire(s) SANS `RectTransform` sur leur propre host — un test qui fait")
