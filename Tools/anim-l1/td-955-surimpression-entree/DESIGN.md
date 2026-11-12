@@ -15,7 +15,7 @@ Corrections marquées **[B2]**, **[B3]**, **[J1]**-**[J5]** (MAJOR n°2), **[n1]
 > **[I1] Ce qu'elles ne ferment PAS, dit ici** : S9 ne voit que les lignes qui écrivent `ContentSlot`
 > **elles-mêmes** ; la forme où l'on y arrive par une variable (`carte.transform.parent`) lui échappe.
 > La phrase « un balayage futur devient inutile » de la v3 était donc **plus large que ce que ces gardes
-> portent** : elle est retirée. Le résidu est compté, classé et consigné (**TD-1174**).
+> portent** : elle est retirée. Le résidu est compté, classé et consigné (**TD-1211**).
 
 ---
 
@@ -186,7 +186,7 @@ avant comme après le lot ; et les panneaux de ④ naissent **une frame après**
 Les écrans ne sont jamais démontés entre deux captures, seulement désactivés (`:604-615`), donc chaque
 montage s'ajoute **à la fin** : aujourd'hui la feuille est le dernier enfant de `ContentSlot`, demain le
 dernier enfant de l'hôte. `rang == parent.childCount - 1` ⇒ court-circuit à `:370`, **avant comme après**.
-Le lot ne crée pas cette inertie et ne la répare pas ⇒ **TD-1173**, avec sa mesure.
+Le lot ne crée pas cette inertie et ne la répare pas ⇒ **TD-1210**, avec sa mesure.
 **Ce qui protège réellement ces 4 planches** est l'autre filet, et le lot le rend **exact** : l'extinction
 **par différence** (`:243`, puis `:487-492`) éteint, le temps du rendu, **tout** enfant direct de
 `ContentSlot` qui n'est pas dans `gardes` — après le lot, un écran = **un** hôte, donc l'éteindre masque
@@ -340,7 +340,7 @@ ligne sur la racine** une fois ce lot vert. **Aucun mot joueur** : table FR/EN s
 
 | # | la garde | l'événement qui la fait rougir | son contrôle positif |
 |---|---|---|---|
-| **S9** [B2][I1] | **Garde de TEXTE, patron `F0_4c`, portée NOMMÉE.** Balaie `Assets/Scripts`, `Assets/Tests`, `Assets/Editor`, `Tools/*.py` et compte les lignes portant `ContentSlot` **et** l'un des 6 jetons de parenté/fratrie (`.parent` \| `GetParent` \| `GetChild(` \| `childCount` \| `GetSiblingIndex(` \| `IsChildOf(`). L'ensemble **fichier:ligne** doit être **exactement** la liste déclarée. Population mesurée : **40** lignes (5 « parent », 35 « fratrie », 0 en `.py`), toutes classées — 3 requalifiées par ce lot, 37 inchangées. **Elle aurait rougi sur `:222`, `:239` et `:140`.** ⚠️ **Ce qu'elle NE voit PAS, et c'est écrit dans le test** : une ligne qui atteint `ContentSlot` par une **variable** (`CarteVillePlayModeTests.cs:235` → `:237`, le site que le §2(c) durcit). Celui-là est **déclaré nommément** dans la liste de S9 ; la forme générale est consignée en **TD-1174** | toute nouvelle lecture NOMMÉE de `ContentSlot` comme parent ou fratrie directe | **5 `[TestCase]` sur fixtures fabriquées** (jamais sur le dépôt réel, patron `F0_4c:532-538`) : positif `Assert.AreEqual(shell.ContentSlot, x.parent)` ⇒ 1 · positif `ContentSlot.GetChild(0)` ⇒ 1 · négatif `// ContentSlot en prose` ⇒ 0 · négatif `x.parent` sans `ContentSlot` ⇒ 0 · **anti-vacuité** `""` ⇒ 0. Et un 6ᵉ, sur le dépôt : retirer un site de la liste déclarée ⇒ le test rougit en le nommant |
+| **S9** [B2][I1] | **Garde de TEXTE, patron `F0_4c`, portée NOMMÉE.** Balaie `Assets/Scripts`, `Assets/Tests`, `Assets/Editor`, `Tools/*.py` et compte les lignes portant `ContentSlot` **et** l'un des 6 jetons de parenté/fratrie (`.parent` \| `GetParent` \| `GetChild(` \| `childCount` \| `GetSiblingIndex(` \| `IsChildOf(`). L'ensemble **fichier:ligne** doit être **exactement** la liste déclarée. Population mesurée : **40** lignes (5 « parent », 35 « fratrie », 0 en `.py`), toutes classées — 3 requalifiées par ce lot, 37 inchangées. **Elle aurait rougi sur `:222`, `:239` et `:140`.** ⚠️ **Ce qu'elle NE voit PAS, et c'est écrit dans le test** : une ligne qui atteint `ContentSlot` par une **variable** (`CarteVillePlayModeTests.cs:235` → `:237`, le site que le §2(c) durcit). Celui-là est **déclaré nommément** dans la liste de S9 ; la forme générale est consignée en **TD-1211** | toute nouvelle lecture NOMMÉE de `ContentSlot` comme parent ou fratrie directe | **5 `[TestCase]` sur fixtures fabriquées** (jamais sur le dépôt réel, patron `F0_4c:532-538`) : positif `Assert.AreEqual(shell.ContentSlot, x.parent)` ⇒ 1 · positif `ContentSlot.GetChild(0)` ⇒ 1 · négatif `// ContentSlot en prose` ⇒ 0 · négatif `x.parent` sans `ContentSlot` ⇒ 0 · **anti-vacuité** `""` ⇒ 0. Et un 6ᵉ, sur le dépôt : retirer un site de la liste déclarée ⇒ le test rougit en le nommant |
 | **S10** [MAJOR-1][I2] | **Garde STRUCTURELLE de production, population DÉRIVÉE.** Énumère par **réflexion** les implémentations d'`IShellTenant` (**30** ; un locataire neuf est couvert sans qu'on touche au test), monte chacune et asserte le contrat : (a) l'hôte est un `RectTransform` dont le `rect` égale celui de `ContentSlot` ; (b) l'hôte est enfant **direct** de `ContentSlot` ; (c) **tout `Graphic` vivant sous `ContentSlot` est sous un hôte `Tenant_*`**, sauf les **5** nœuds posés par le shell — `AccueilHlCard`, `AccueilLaSuite`, `AccueilExceptionQueue` (`AppShell.cs:1872`, `:1895`, `:1902`, `:1909`), `MenuPlus` (`:1394`), `CoffreFerme` (`:1654`) — **liste régénérée par commande**, pas recopiée : `rg -o 'NouveauPanneauAccueil<[A-Za-z]+>\("([A-Za-z]+)"' -r '$1' AppShell.cs | sort -u` + les deux `new GameObject("MenuPlus"\|"CoffreFerme"`, et le test **rougit si la commande rend un nom qu'il ne déclare pas**. ⚠️ **Le repli ne réduit JAMAIS la population** (correction de la v3, qui repliait sur « les 13 » — un `rg` sur le texte source, donc une liste morte) : les **30** sont toujours énumérés et montés ; seuls les locataires qui lèvent sortent du jeu d'assertions, **nommés dans la sortie**, et leur compte est lui-même asserté ≤ un plafond déclaré | un locataire qui rebâtit hors de son hôte — aujourd'hui ou dans six mois | rendre `SetMountParent(ContentSlot)` sur **un** locataire ⇒ ses `Graphic` tombent hors hôte ⇒ (c) rouge en le nommant. **Anti-vacuité** : `Graphic` inspectés > 0, et locataires montés + locataires nommés comme levant = **30** |
 
 **Les falsifiables du mouvement :**
@@ -432,6 +432,9 @@ les 160 ms. C'est aussi ce qui oblige S5 à exclure `DashboardController` **[J4]
 `~/project/mafia-clean-city/scratchpad/relance-fraiche/HANDOFF-SPECS-2.md:23`, § *Règles communes* (`:16`),
 « Plages FIXES (V10, jamais de « max + 1 ») : dettes TD-1170/1189 » ; sous-plage **TD-1170..1179** attribuée
 par l'orchestrateur. Ancre **relue et confirmée exacte** par la revue ⊥ n°2.
+**TD-1210 et TD-1211** ne sont **pas** dans cette plage : 1173..1179 appartient à la spec des ticks
+(collision V10 relevée le 12/11). Ils sont pris dans la plage **TD-1210..1229**, attribuée par **f2 le 12/11
+à SPECS-2**.
 **Je n'écris rien dans les registres.** Lignes à ajouter par le fusionneur dans `dettes-client2.md`, après TD-956 :
 
 - **TD-1170** — `CaptureSousShell.cs:480-484` : la recherche de `<Feuille>Backdrop` parmi les enfants
@@ -441,12 +444,12 @@ par l'orchestrateur. Ancre **relue et confirmée exacte** par la revue ⊥ n°2.
   Un renommage les casserait en silence. *Se ferme* par `AppShell.PrefixeHoteLocataire` ou une garde du nom.
 - **TD-1172** — la limite d'`AppShell.cs:480-483` voit sa **précondition remplie** ; le dépilage fin des
   surimpressions imbriquées reste hors périmètre (`Depiler`, `remonterLaRacine`, `surimpressionsALaRacine`).
-- **TD-1173** [B4] — le contrôle d'occultation de `CaptureSousShell.cs:367-390` est **inerte sur les 4 planches
+- **TD-1210** [B4] — le contrôle d'occultation de `CaptureSousShell.cs:367-390` est **inerte sur les 4 planches
   `monter: true`**, avant comme après ce lot : les écrans s'accumulent et ne sont que désactivés (`:604-615`),
   donc l'écran capturé est toujours le **dernier** enfant ⇒ court-circuit à `:370`. Son seul site vivant est
   `planche_l_accueil` (S11 le prouve). *Se ferme* en remontant la chaîne du nœud visible jusqu'à `ContentSlot`
   (un niveau par cran) au lieu d'un seul rang. **Pré-existant : ni créé ni réparé par ce lot.**
-- **TD-1174** [I1] — S9 ne voit que les lignes qui **nomment** `ContentSlot` (40). La forme « variable »
+- **TD-1211** [I1] — S9 ne voit que les lignes qui **nomment** `ContentSlot` (40). La forme « variable »
   (`carte.transform.parent` puis fratrie) lui échappe ; la seule instance connue (`CarteVillePlayModeTests.cs:235`)
   est déclarée nommément dans S9. *Se ferme* par une garde de flot (remonte-au-parent + balayage de fratrie dans
   la même méthode), qui n'est pas écrivable en balayage littéral — donc hors de ce lot.
