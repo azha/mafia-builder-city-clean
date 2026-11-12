@@ -212,8 +212,9 @@ namespace MafiaCleanCity.Operational
                 bool rien = DernierCodeDeRefus == "RESOURCE_NOT_FOUND" || (DernierCodeDeRefus == null && statut == 404);
                 if (paiement)
                 {
-                    // site 2/4 : la phrase SERVIE, sinon le mot 9 (`Phrase` rend null tant que le bundle ne sert pas `error.payment.required`)
-                    PhraseDeRefus = MafiaCleanCity.I18n.RefusServi.Phrase(corps) ?? Lib("vous n’avez pas de quoi le payer");
+                    // site 2/4 : TOUJOURS le mot 9, même quand le bundle sert `error.payment.required` — la phrase générique servie parle
+                    // d'un achat in-app en argent réel (« Finalisez-le pour continuer ») : un mensonge sur un refus d'argent du JEU (défaut A, f2 12/11).
+                    PhraseDeRefus = Lib("vous n’avez pas de quoi le payer");
                     encreDuRefus = DesignTokens.Current.accentDanger;
                 }
                 else if (rien)

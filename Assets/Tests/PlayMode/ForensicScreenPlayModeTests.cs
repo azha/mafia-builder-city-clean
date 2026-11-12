@@ -1496,7 +1496,7 @@ namespace MafiaCleanCity.Operational.Tests
         /// <summary>G5 — le refus DISCRIMINÉ, sous la fixture, le compte d'allumés asserté APRÈS CHAQUE branche (c'est la garde de M1 : sans
         /// `Rendre()` dans les branches terminales, le vol aurait éteint les 3 et rien ne les rallumerait). 402 sans clé servie ⇒ le mot 9, jamais
         /// vide ni le message de dev, 3 allumés ; un SECOND 402 sur la même ligne repart (+1) — « rallumé » et non « allumé à l'écran mais mort au
-        /// doigt ». 402 avec la clé servie ⇒ la phrase servie. 404 ⇒ le mot 8, 2 allumés (CETTE ligne éteinte pour la session, même après
+        /// doigt ». 402 avec la clé servie ⇒ TOUJOURS le mot 9 (la phrase générique servie parle d'un achat in-app : défaut A, f2 12/11). 404 ⇒ le mot 8, 2 allumés (CETTE ligne éteinte pour la session, même après
         /// reconstruction). 500 ⇒ « on ne sait pas », 2 allumés (la 404 reste éteinte).</summary>
         [UnityTest, Timeout(120000)]
         [Category("ScreenB7")]
@@ -1528,12 +1528,15 @@ namespace MafiaCleanCity.Operational.Tests
                     Button b0 = GesteDe(0);
                     Assert.IsTrue(b0.interactable && b0.targetGraphic.raycastTarget, "rallumé : cliquable ET joignable");
 
-                    // un SECOND 402 sur la même ligne repart — clé servie cette fois
-                    MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { ["error.payment.required"] = "Pas assez d’argent, servi." });
+                    // un SECOND 402 sur la même ligne repart — clé servie cette fois, et elle NE GAGNE PAS (défaut A, f2 12/11 : la phrase
+                    // générique servie parle d'un achat in-app ; ce refus-ci est un manque d'argent du jeu ⇒ le mot 9, servi ou non)
+                    MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { ["error.payment.required"] = "Ceci exige un achat qui n’a pas abouti. Finalisez-le pour continuer." });
                     ProductionClickSupport.Click(b0);
                     yield return null; yield return null; yield return null;
                     Assert.AreEqual(avant + 2, ecran.RequetesEmises, "le second 402 repart : le geste était bien rallumé au doigt");
-                    Assert.AreEqual("Pas assez d’argent, servi.", ecran.PhraseDeRefus, "402, clé servie ⇒ la phrase servie");
+                    Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "vous n’avez pas de quoi le payer"), ecran.PhraseDeRefus,
+                        "402, clé error.payment.required SERVIE ⇒ toujours le mot 9, jamais la phrase générique d'achat in-app");
+                    StringAssert.DoesNotContain("Finalisez", Texte("Panneau/Titre") + Texte("Panneau/Texte"), "la phrase générique servie n'atteint pas le panneau");
                     Assert.AreEqual(3, ecran.GestesAllumes);
                     MafiaCleanCity.I18n.I18nCatalog.Oublier();
 
