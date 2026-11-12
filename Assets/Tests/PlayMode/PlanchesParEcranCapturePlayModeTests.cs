@@ -205,6 +205,121 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsEmpty(echecsNotes, "vue(s) non photographiée(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
 
+        // ═══ ㊴ ACHETER DU RENSEIGNEMENT (TD-988, CLIENT-1 12/11 — fin d'écran, pour les deux juges) ═══════════════════════════════════════════════════════════════════════════
+        // Les QUATRE états des cadres 173-176 (atelier/renseignement-39-2026-11-12) : prix servi et 3 gestes vifs · après un achat (`watching`) · refus 402 · refus 404 sur la 2ᵉ ligne.
+        // Compte NEUF, vrai shell, ㊴ en surimpression, corps FABRIQUÉS (patron E12) : aucun compte n'a d'acteurs au roster ET le prix servi (f2 12/11). Le POST d'achat n'est pas
+        // atteignable par les routes joueur (TD-1183) : sa RÉPONSE est fabriquée par `ReponseDAchatPourTest`, recopiée de la forme servie (`return` de ia-intel-purchase.service.ts,
+        // enveloppe d'erreur du back). Le geste est un CLIC DE PRODUCTION (`ProductionClickSupport.Click`, jamais `onClick.Invoke`). CHAQUE planche le DIT au journal.
+        // ⚠️ L'état « après achat » vient APRÈS le 404 : la ligne 404 reste éteinte pour la SESSION de l'écran ; elle est remise à zéro (champ privé, réflexion) — comme un écran remonté —
+        // pour que la planche montre le cadre 174 (lignes 2 et 3 vives), et c'est DIT au journal.
+        private static readonly MafiaCleanCity.Operational.ActeurDto[] RosterRenseignement =
+        {
+            new MafiaCleanCity.Operational.ActeurDto { actorType = "lawyer", status = "steady", actorRef = "4f21aaaa" },
+            new MafiaCleanCity.Operational.ActeurDto { actorType = "clerk", status = "nervous", actorRef = "9c07bbbb" },
+            new MafiaCleanCity.Operational.ActeurDto { actorType = "clerk", status = "unavailable", actorRef = "1b44cccc" },
+            new MafiaCleanCity.Operational.ActeurDto { actorType = "lawyer", status = "gone", actorRef = "7e90dddd" },
+        };
+        private const string CorpsAchatServi = "{\"ok\":true,\"payload\":{\"data\":{\"purchaseId\":\"p-capture\",\"band\":\"watching\",\"costCents\":800000}}}";
+        private static string CorpsRefusServi(string code, string cle) =>
+            "{\"ok\":false,\"payload\":{\"error\":{\"code\":\"" + code + "\",\"message\":\"message de dev\",\"user_facing_i18n_key\":\"" + cle + "\"}}}";
+
+        [UnityTest]
+        [Category("ClicheRenseignement39")]
+        [Timeout(600000)]
+        public IEnumerator Planche_Renseignement_QuatreEtats_CorpsFabriques()
+        {
+            yield return Ouvrir();
+            shell.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.ForensicScreenController>();
+            MafiaCleanCity.Operational.ForensicScreenController ecran = null;
+            for (float f = Time.realtimeSinceStartup + 15f; ecran == null && Time.realtimeSinceStartup < f;)
+            {
+                ecran = shell.ContentSlot.GetComponentInChildren<MafiaCleanCity.Operational.ForensicScreenController>(true);
+                yield return null;
+            }
+            const string refs = "Tools/acheter-renseignement-39/maquette-reference/cadre-";
+            if (ecran == null) { Noter("E14", "㊴ Renseignement", "ÉCHEC : ㊴ non monté", refs + "173..176.png"); Assert.Fail("㊴ E14 non monté : rien n'a été photographié"); }
+            for (int i = 0; i < 10; i++) yield return null;
+            Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "le shell n'a pas d'EventSystem : aucun clic de production possible");
+
+            var bandes = new MafiaCleanCity.Operational.GetForensicResponseDto { audit_risk_bucket = "clean", effluent_visibility_bucket = "visible", lifestyle_alarm_bucket = "quiet" };
+            ecran.RendrePourTest(bandes, RosterRenseignement, null, 800000L);
+            for (int i = 0; i < 5; i++) yield return null;
+            ecran.Basculer();
+            for (int i = 0; i < 20; i++) yield return null;
+            const string corps = "corps FABRIQUÉS (audit clean, effluent visible, train de vie quiet ; 4 acteurs steady/nervous/unavailable/gone ; prix servi 800000 centimes) — NON servis";
+
+            // +0 · prix servi, 3 gestes vifs (cadre 173)
+            yield return PhotographierEtat(ecran, "E14a", "㊴ Renseignement — prix dit, 3 gestes", 3, false, null, corps, refs + "173.png");
+
+            // +2 · refus 402 sur la 1ʳᵉ ligne (cadre 175)
+            ecran.ClientPourTest.ReponseDAchatPourTest = () => (402L, CorpsRefusServi("PAYMENT_REQUIRED", "error.payment.required"));
+            yield return Toucher(ecran, 0);
+            yield return PhotographierEtat(ecran, "E14c", "㊴ Renseignement — refus 402", 3, false, "PAYMENT_REQUIRED",
+                corps + " · réponse du POST FABRIQUÉE : 402 PAYMENT_REQUIRED (clé error.payment.required), clic de production sur la ligne 1", refs + "175.png");
+
+            // +3 · refus 404 sur la 2ᵉ ligne (cadre 176)
+            ecran.ClientPourTest.ReponseDAchatPourTest = () => (404L, CorpsRefusServi("RESOURCE_NOT_FOUND", "error.resource.not_found"));
+            yield return Toucher(ecran, 1);
+            yield return PhotographierEtat(ecran, "E14d", "㊴ Renseignement — refus 404, 2ᵉ ligne", 2, false, "RESOURCE_NOT_FOUND",
+                corps + " · réponse du POST FABRIQUÉE : 404 RESOURCE_NOT_FOUND, clic de production sur la ligne 2 (éteinte pour la session)", refs + "176.png");
+
+            // +1 · après un achat `watching` sur la 1ʳᵉ ligne (cadre 174) — la ligne 404 remise à zéro AVANT (voir l'en-tête)
+            var champ = typeof(MafiaCleanCity.Operational.ForensicScreenController).GetField("acteursSansRien",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Assert.IsNotNull(champ, "acteursSansRien introuvable : le champ a été renommé");
+            ((HashSet<string>)champ.GetValue(ecran)).Clear();
+            ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchatServi);
+            yield return Toucher(ecran, 0);
+            yield return PhotographierEtat(ecran, "E14b", "㊴ Renseignement — après achat (watching)", 2, true, null,
+                corps + " · réponse du POST FABRIQUÉE : 200 {purchaseId, band: watching, costCents 800000}, clic de production sur la ligne 1 ; la ligne 404 de l'état précédent REMISE À ZÉRO (réflexion)", refs + "174.png");
+            Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
+        }
+
+        /// <summary>Clic de PRODUCTION sur le `.rg` de la ligne `i`, puis laisse la coroutine d'achat finir (la réponse fabriquée ne fait pas de réseau).</summary>
+        private IEnumerator Toucher(MafiaCleanCity.Operational.ForensicScreenController ecran, int i)
+        {
+            Transform rg = RacineDossier().transform.Find($"Elast/Contenu/Acteurs/Acteur{i}/Renseignement");
+            Assert.IsNotNull(rg, $"ligne {i} : pas de `.rg`");
+            Button b = rg.GetComponent<Button>();
+            Assert.IsTrue(b != null && b.interactable, $"ligne {i} : le `.rg` n'est pas allumé");
+            int avant = ecran.RequetesEmises;
+            Assert.IsTrue(ProductionClickSupport.Click(b), $"ligne {i} : le clic de production n'a atteint aucun gestionnaire");
+            for (int k = 0; k < 20; k++) yield return null;
+            Assert.AreEqual(avant + 1, ecran.RequetesEmises, $"ligne {i} : la requête d'achat n'est pas partie");
+        }
+
+        private static GameObject RacineDossier()
+        {
+            GameObject r = GameObject.Find("ForensicRoot");
+            Assert.IsNotNull(r, "ForensicRoot introuvable sous le shell");
+            return r;
+        }
+
+        /// <summary>Lit l'état (gestes allumés, `.rgr`, code de refus), remet la liste en haut, photographie aux deux résolutions et note au journal. Un état qui
+        /// n'est pas celui du cadre est un ÉCHEC noté.</summary>
+        private IEnumerator PhotographierEtat(MafiaCleanCity.Operational.ForensicScreenController ecran, string pas, string nom, int allumes, bool revele,
+                                              string codeRefus, string etat, string reference)
+        {
+            var ecarts = new List<string>();
+            if (ecran.Vue != MafiaCleanCity.Operational.VueDossier.Acteurs) ecarts.Add("vue " + ecran.Vue);
+            if (ecran.GestesAllumes != allumes) ecarts.Add($"gestes allumés {ecran.GestesAllumes} ≠ {allumes}");
+            bool aRevele = RacineDossier().transform.Find("Elast/Contenu/Acteurs/Acteur0/Revele") != null;
+            if (aRevele != revele) ecarts.Add($"`.rgr` sur la 1ʳᵉ ligne : {aRevele}");
+            if (ecran.DernierCodeDeRefus != codeRefus) ecarts.Add($"code de refus {ecran.DernierCodeDeRefus ?? "aucun"} ≠ {codeRefus ?? "aucun"}");
+            if (ecarts.Count > 0) { Noter(pas, nom, "ÉCHEC : " + string.Join(" · ", ecarts), reference); yield break; }
+            if (ecran.FenetreDefilante != null && ecran.FenetreDefilante.Defilement != null)
+            {
+                ecran.FenetreDefilante.Defilement.StopMovement();
+                ecran.FenetreDefilante.Defilement.verticalNormalizedPosition = 1f;
+            }
+            for (int i = 0; i < 5; i++) yield return null;
+            foreach ((int largeur, int hauteur) in Resolutions)
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_{largeur}x{hauteur}.png"), false, null);
+            Noter(pas, nom, $"ForensicScreenController · vue Acteurs · {etat} · gestes allumés {ecran.GestesAllumes} · phrase du panneau « {ecran.PhraseDeRefus ?? "—"} » · pied « {Nu(RacineDossier().transform.Find("Pied/Note").GetComponent<TMPro.TextMeshProUGUI>().text)} »", reference);
+        }
+
+        private static string Nu(string riche) => System.Text.RegularExpressions.Regex.Replace(riche ?? "", "<[^>]+>", "");
+
         // ═══ ㊴ LE DOSSIER, SERVI PAR LA VRAIE PILE (f2 11/11, pour le juge-données moment 2) ═══════════════════════════════════════════════════════════════════════════
         // Pas de corps fabriqué : l'écran se charge LUI-MÊME (`GET /v1/me/forensic`, `GET /v1/me/internal-affairs/actors`) sous le vrai shell, avec le bundle i18n SERVI (FR, puis EN : le catalogue est
         // rechargé par `GET /v1/i18n/bundle?locale=en` et l'écran recharge ses données). Les comptes sont JETABLES et PRÉPARÉS HORS DU TEST (`MAFIA_DOSSIER_COMPTES` = « callsign,callsign,callsign », mot de passe
