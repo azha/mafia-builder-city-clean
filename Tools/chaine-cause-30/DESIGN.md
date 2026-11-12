@@ -8,6 +8,13 @@ Base client : worktree `~/project/mafia-unity-design-cause`, `design/chaine-caus
 au moment de poser**, par le motif §0.3, jamais recopié d'ici. Ce qui ne périme pas : l'indice **154** de ㉚ (aucune fusion n'a inséré avant lui) et `grep -c bouche` = **0**.
 Back relu pour les recopies : **la pile** `~/project/mafia-cumul-1115` **@70ea6e07** (`gate/cumul-2026-11-15`), arbre propre, dont `44a645a2` (revues ⊥ 1-2) est un **ancêtre** (`git merge-base --is-ancestor 44a645a2 HEAD` ✓) ; la spec back annonce `af6c3645`, commit connu, branche avancée depuis — signalé. **Toute ancre back citée ici est celle de 70ea6e07** : celles de `string_table.ts` ont bougé (la sœur `appro.etiquette.refoule_vers` = EN `:768` / FR **`:3846`**, là où la spec back dit FR `:3809` @44a645a2).
 
+## ⚠️ Corrections À L'IMPLÉMENTATION (12/11, lot `lot/client1-cause-30-2026-11-12`, revue ⊥ du code MAJOR-2) — elles PRIMENT sur le texte ci-dessous
+- **`DetteDatee` EST touchée** (ruling f2 12/11, postérieur à ce design) : la clé `appro.etiquette.c_est_ici_que_ca_bouche` y est réinscrite avec son lecteur. Raison mesurée : la garde `Tools/garde-population-cles.py` (fusionnée au cumul ee24d36e) prend pour « servi » le back DÉPLOYÉ 8d0184a4, où la clé est absente ; sans l'entrée elle rend rc 1. ⇒ §1 (« 3 fichiers », « reste à 51 »), I1 de la table r2, §6.3 et §7 sont périmés sur ce point : **4** fichiers client.
+- **`is_blocked_output` était déjà déclaré** sur la base du lot (lot BACK-6) et un jumeau de G-C3 existait : le lot réécrit le docblock et ajoute le contrôle (c).
+- **§5 M3 : 4 → 3**, pas 4 → 4 : le docblock ne cite plus l'énoncé au présent (« jamais cité »), il porte l'énoncé daté au passé.
+- **TD-1187 et TD-1188** : textes corrigés dans `Tools/juge-donnees/dettes-client1.md` du lot (TD-1187 : la clé est en dette ; TD-1188 : **48 des 94** clés de `DetteDatee` servies @70ea6e07, re-mesuré). Les lignes de §7 ci-dessous ne sont plus à recopier.
+- **Cadre d'atelier** : posé, atelier master @6c0a963, indice **172** ; l'`aside` porte l'énoncé daté et son détecteur (I-2 de la revue ⊥ 3).
+
 ## Corrections r2 — les 8 findings, fermés un par un
 | # | finding r2 | ce qui a changé dans ce document | la falsifiable qui le ferme |
 |---|---|---|---|
