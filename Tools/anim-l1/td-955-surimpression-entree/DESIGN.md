@@ -10,9 +10,12 @@ Corrections marquées **[B2]**, **[B3]**, **[J1]**-**[J5]** (MAJOR n°2), **[n1]
 > **Ce que la v2 a raté, et ce que la v3 en tire.** La v2 a réparé l'**instance** que la revue n°1
 > lui nommait, et a laissé le **motif de balayage** qui l'avait rendue invisible. Résultat : la même
 > classe est revenue sous une troisième formulation (`<var>.parent` comparé à `ContentSlot`). Socle §5 :
-> *« défaut qui revient sous des formes voisines ⇒ garde STRUCTURELLE »*. La v3 ne répond donc **pas**
-> par un balayage de plus : elle pose **deux gardes qui voient la classe** (§5, **S9** texte et **S10**
-> structure), dont la population est **dérivée** et non recopiée — un balayage futur devient inutile.
+> *« défaut qui revient sous des formes voisines ⇒ garde STRUCTURELLE »*. La réponse n'est donc **pas**
+> un balayage de plus : **S9** (texte) et **S10** (structure) ferment chacune une portée **nommée**.
+> **[I1] Ce qu'elles ne ferment PAS, dit ici** : S9 ne voit que les lignes qui écrivent `ContentSlot`
+> **elles-mêmes** ; la forme où l'on y arrive par une variable (`carte.transform.parent`) lui échappe.
+> La phrase « un balayage futur devient inutile » de la v3 était donc **plus large que ce que ces gardes
+> portent** : elle est retirée. Le résidu est compté, classé et consigné (**TD-1174**).
 
 ---
 
@@ -94,7 +97,9 @@ parent×fratrie n'est pas reproductible : son unité de comptage n'est pas défi
 
 ```
 $ rg -n '\.parent\b|GetParent' Assets/Scripts Assets/Tests Assets/Editor --glob '*.cs' | rg 'ContentSlot'
-  → 5          ($ … | rg 'ContentSlot' Tools --glob '*.py'  → 0)
+  → 5
+$ rg -n '\.parent\b|GetParent' Tools --glob '*.py' | rg -c 'ContentSlot'
+  → 0          [m3] un `rg` qui reçoit un pipe ET des chemins IGNORE stdin : les deux commandes sont séparées
 ```
 
 **5 sites, classés un par un, corps ouvert — 3 ROUGES, 2 SAUF :**
@@ -113,8 +118,10 @@ direct de `ContentSlot`. ⇒ chacune devient **deux** assertions (`x.parent == h
 `hôte.parent == ContentSlot`) : la garde est **renforcée**, jamais relâchée. Les `AreNotEqual(ShellCanvas…)`
 voisines (`:223`, `:240`, `:141`) restent vraies mot pour mot.
 
-**Les 13 `ContentSlot.Find(` restent requalifiés** (recomptés exacts par les deux revues) : **9**
-rougissent — `CityMapRoot` : `AppShellPlayModeTests.cs:219`, `:241`, `VuePrincipaleCapturePlayModeTests.cs:317`,
+**Les 13 `ContentSlot.Find(` restent requalifiés** (recomptés exacts par les trois revues) : **8**
+rougissent et **1 devient vacueuse** — **[m1]** `AppShellPlayModeTests.cs:241` est un `Assert.IsNull` :
+après le lot il reste **VERT** sans rien dire (`CityMapRoot` n'est plus jamais enfant direct, monté ou non)
+⇒ même remède, autre classement. `CityMapRoot` : `AppShellPlayModeTests.cs:219`, `:241` *(vacueuse)*, `VuePrincipaleCapturePlayModeTests.cs:317`,
 `ParcoursJoueurNeufCapturePlayModeTests.cs:176` ; `DetailPanel` : `AppShellPlayModeTests.cs:388`,
 `NavigationPlayModeTests.cs:119`, `CharpenteMontageLocatairesPlayModeTests.cs:213` ; `LieutenantBackdrop` :
 `AppShellPlayModeTests.cs:236` ; `DistrictInteriorRoot` : `DistrictInteriorDioramaPlayModeTests.cs:137` —
@@ -154,23 +161,46 @@ Gain collatéral : cela ferme l'autre moitié du défaut de `PlancheEcransCaptur
 Les 5 appelants ne changent pas. **[n1]** `rg -o 'nomFeuille:' Assets/Tests | wc -l` rend **6**, pas 5 : le 6ᵉ
 (`PlancheEcransCapturePlayModeTests.cs:234`) est un **passe-plat** `nomFeuille: nomFeuille`, pas un appelant.
 
-**[B3] Et la garde d'occultation ne doit PAS suivre la feuille.** `:316` réassigne `racineT = feuille` ;
-50 lignes plus bas, `:368` lit `racine.parent` et `:369` `racine.GetSiblingIndex()`. Aujourd'hui la feuille
-est frère de l'hôte ⇒ `parent` = `ContentSlot` ⇒ la garde voit tout ce qui se dessine **au-dessus de
-l'écran** (panneaux de ④, `MenuPlus`, coffre) : c'est sa raison d'être, écrite à `:360-366`. Après le lot,
-la feuille devient enfant de l'hôte ⇒ `parent` = **l'hôte** ⇒ pour `LieutenantScreenController` la feuille
-(`:1304`) est le dernier enfant après le voile (`:1299`) ⇒ `rang == parent.childCount - 1` ⇒ **la garde se
-court-circuite à `:370` et reste verte sans rien échantillonner**, sur les **4** mêmes planches.
-⇒ **Les deux grandeurs se séparent, parce que le lot les porte désormais sur deux nœuds** :
-- **mesure de pixels / taille / encre** (`:318-358`) : sur la **feuille**, inchangé ;
-- **contrôle d'occultation** (`:367-390`) : sur **`ecran.transform`** — l'hôte, dont le parent **demeure**
-  `ContentSlot` — avec le même `freresAttendusAuDessus`, le même message, la même sortie.
-Le §3 de la v2 affirmait l'inverse (« plus exacts ») : **énoncé retiré, pas cité**.
-**Contrôle positif obligatoire** (sinon on ne saura pas qu'elle mord encore) : **S11** ci-dessous.
+**[B4] La garde d'occultation ne bouge PAS — la prescription de la v3 est RETIRÉE.** `:367-390` est une
+garde de **RANG** : `:368` lit `racine.parent`, `:369` `racine.GetSiblingIndex()`, et la boucle part de
+**`rang + 1`** (`:374`). **Descendre le nœud porteur ÉLARGIT l'ensemble balayé** — la v3 prescrivait de le
+porter sur `ecran.transform` « avec la même sortie », ce qui n'avait pas été calculé. Mesure :
+`ecran` est résolu par `GetComponentInChildren<T>(true)` (`:250`), donc `ecran.transform` **est l'hôte**,
+avant comme après le lot ; et les panneaux de ④ naissent **une frame après** l'hôte (`:1922-1923` contre
+`:1177`), donc **au-dessus** de lui. ⇒ la v3 aurait rendu `planche_l_accueil` **rouge**.
+⇒ **Le contrôle d'occultation reste sur `racine`** (la feuille, ou l'hôte quand `nomFeuille` est absent),
+**à l'identique**, et `freresAttendusAuDessus` de `PlancheEcransManquantsCapturePlayModeTests.cs:122` est
+**inchangé**. Seule la **résolution** de la feuille change (ci-dessus).
+
+**Les 5 sites `nomFeuille`, nœud par nœud, après le lot** — enfants directs de `ContentSlot` au contrôle :
+
+| planche | `monter` | `racine` | est-ce un enfant direct de `ContentSlot` ? | rang | ce que `:374` balaie | verdict |
+|---|---|---|---|---|---|---|
+| `l_accueil` (`PlancheEcransManquants:118-122`) | **false** | `AccueilHlCard` — **posé par le shell** (`AppShell.cs:1872`/`:1895` → `:1923`) | **oui, inchangé par le lot** | < dernier | les panneaux au-dessus : `AccueilExceptionQueue`, **déclaré** `:122` | **VERT, et le contrôle MORD** |
+| `l_autonomie` (`:127`) | true | `AutonomyInboxSheet` → passe sous l'hôte | non (grandchild) | dernier enfant de l'hôte | — | **VERT par court-circuit `:370`** |
+| `la_famille` (`:176`) | true | `LieutenantSheet` (`:1304`, après `LieutenantBackdrop` `:1299`) | non | dernier enfant de l'hôte | — | **VERT par court-circuit** |
+| `l_editeur_de_regles` (`PlancheEditeurDeRegles:136`) | true | `LieutenantSheet` | non | dernier | — | **VERT par court-circuit** |
+| ⑧ (`PlancheEcransCapture:207`) | true | `LieutenantSheet` | non | dernier | — | **VERT par court-circuit** |
+
+**Et je le dis : sur les 4 planches `monter: true`, le contrôle ne mord pas — et il ne mordait DÉJÀ PAS.**
+Les écrans ne sont jamais démontés entre deux captures, seulement désactivés (`:604-615`), donc chaque
+montage s'ajoute **à la fin** : aujourd'hui la feuille est le dernier enfant de `ContentSlot`, demain le
+dernier enfant de l'hôte. `rang == parent.childCount - 1` ⇒ court-circuit à `:370`, **avant comme après**.
+Le lot ne crée pas cette inertie et ne la répare pas ⇒ **TD-1173**, avec sa mesure.
+**Ce qui protège réellement ces 4 planches** est l'autre filet, et le lot le rend **exact** : l'extinction
+**par différence** (`:243`, puis `:487-492`) éteint, le temps du rendu, **tout** enfant direct de
+`ContentSlot` qui n'est pas dans `gardes` — après le lot, un écran = **un** hôte, donc l'éteindre masque
+l'écran entier au lieu d'un objet nommé. C'est ce filet-là qui garantit « une capture montre un seul écran ».
+Le §3 de la v2 affirmait que `:367-390` devenait « plus exact » : **énoncé retiré, pas cité**.
+
+**17ᵉ ligne de la classe [B1], classée SAUF** : `PlancheEditeurDeReglesCapturePlayModeTests.cs:139`
+(`TrouverParNom(e.transform.parent, "LieutenantSheet")`). `TrouverParNom` (`:77-82`) fait un
+`GetComponentsInChildren<RectTransform>(true)` **récursif** depuis `ContentSlot` ⇒ il trouve la feuille
+sous l'hôte sans modification. **À ne pas « corriger »** : nommée ici pour que le coder la laisse.
 
 ### 2(e) [J1][J2] — Les énoncés rendus FAUX, amendés en PARAPHRASE (V17)
 
-Je ne cite jamais l'énoncé supprimé : le citer le réintroduit. **9 sites** — les 6 de la revue n°1
+Je ne cite jamais l'énoncé supprimé : le citer le réintroduit. **10 sites [I3]** — les 6 de la revue n°1
 (dont `AppShell.cs:2039-2042`, **remis** : la v2 l'avait remplacé par un site déjà traité, conservant le
 compte et changeant la population **[J2]**), plus 3 nommés par la revue n°2 :
 
@@ -184,6 +214,7 @@ compte et changeant la population **[J2]**), plus 3 nommés par la revue n°2 :
 | **`AppShell.cs:2039-2042`** **[J2]** | la docstring d'`UnmountCurrentTenant` : l'hôte ne porterait aucun enfant visuel, chaque contrôleur parentant dans `ContentSlot` | l'hôte **porte** l'écran ; détruire l'hôte emporte l'arbre — c'est **pourquoi** aucun chemin de destruction n'est à créer (§3) |
 | **`DistrictInteriorScreenController.cs:299-306`** | `root` parenté directement sous `ContentSlot` · l'hôte ne porte aucun visuel · les surimpressions s'empilent en simples frères | les trois tombent ; c'est aussi la justification du `SetAsLastSibling` de `:307` (**[J3]**) |
 | **`AppShellPlayModeTests.cs:212-218`** | le commentaire qui fonde `:222` (« asserter le parent effectif ») | paraphrasé sur le parent effectif **à deux crans** |
+| **`AppShell.cs:1488`** **[I3]** | l'en-tête d'`AnimerEntreeDeLOnglet` : cible `ContentSlot`, et le locataire serait « un hôte sans `RectTransform` » — le bloc **même** que le geste n°5 du §2(a) édite | l'hôte **porte** son `RectTransform` depuis `:1168` et **est** la cible ; la sœur du §2(a).5 est nommée juste en dessous |
 | `catalogue-mouvements.md:80` | un seul montage exclu au cold-open | **deux** le sont : le premier onglet et la première surimpression |
 
 **[J1] Classe voisine, 3 messages mensongers** — `rg -c 'DIRECT child of ContentSlot' Assets/` = **3** :
@@ -261,10 +292,12 @@ au montage (`:1177`), donc **avant** `NouveauPanneauAccueil` (`:1922-1923`) ⇒ 
 cadets **sans dépendre du timing**. Les deux frames de marge (`:973` branche d'échec, `:1093` branche
 nominale) restent en place, conservatrices ; elles ne sont plus porteuses (§2(e)).
 
-**Harnais de capture.** Résolution réparée et **grandeurs séparées** au §2(d). Le reste tient : différence
-sur les enfants directs (`:243`, `:609-614`) et gardes `{ ecran.transform, racine }` (`:477`) — un hôte par
-écran les rend **plus exactes**. Témoin `AccueilHlCard` (`:441-443`) : posé par le shell, intouché. La
-branche `<Feuille>Backdrop` parmi les enfants directs (`:480-484`) devient morte pour F2 ⇒ **TD-1170**.
+**Harnais de capture.** Seule la **résolution** de la feuille change (§2(d)) ; le contrôle d'occultation
+`:367-390` n'est **pas** déplacé [B4]. Ce qui devient **plus exact** est l'autre filet, celui qui protège
+réellement les 4 planches `monter: true` : l'extinction **par différence** (`:243`, `:487-492`, `:609-614`)
+et les gardes `{ ecran.transform, racine }` (`:477`) — un écran = **un** hôte, donc éteindre l'hôte masque
+l'écran entier. Témoin `AccueilHlCard` (`:441-443`) : posé par le shell, intouché. La branche
+`<Feuille>Backdrop` parmi les enfants directs (`:480-484`) devient morte pour F2 ⇒ **TD-1170**.
 
 **Insets et géométrie.** `PublierInsetsDuChrome()` (`:1183`) précède `AddComponent<T>` (**`:1184`** — **[n3]**,
 `:1185-1186` sont son commentaire) et publie dans un statique : **rien à déplacer**. L'hôte étiré plein
@@ -307,8 +340,8 @@ ligne sur la racine** une fois ce lot vert. **Aucun mot joueur** : table FR/EN s
 
 | # | la garde | l'événement qui la fait rougir | son contrôle positif |
 |---|---|---|---|
-| **S9** [B2] | **Garde de TEXTE, patron `F0_4c`.** Balaie `Assets/Scripts`, `Assets/Tests`, `Assets/Editor`, `Tools/*.py` et compte les lignes portant **à la fois** `ContentSlot` et (`.parent` \| `GetParent`). L'ensemble **fichier:ligne** doit être **exactement** la liste déclarée dans le test (après le lot : `LocataireBatitDansLeSlot:204`, `RetourGpLotB:765`, + les 3 requalifiées). Aucun runtime. **Elle aurait rougi sur `:222`, `:239` et `:140`** | toute nouvelle lecture de `ContentSlot` comme parent direct — c'est la classe revenue 3 fois (B1, puis B2 ×3) | **4 `[TestCase]` sur fixtures fabriquées** (jamais sur le dépôt réel, patron `F0_4c:532-538`) : positif `Assert.AreEqual(shell.ContentSlot, x.parent)` ⇒ 1 · négatif `// ContentSlot en prose` ⇒ 0 · négatif `x.parent` sans `ContentSlot` ⇒ 0 · **anti-vacuité** `""` ⇒ 0. Et un 5ᵉ : retirer un site de la liste déclarée ⇒ le test rougit |
-| **S10** [MAJOR-1] | **Garde STRUCTURELLE de production.** Énumère par **réflexion** les implémentations d'`IShellTenant` (population dérivée : un locataire neuf est couvert sans qu'on touche au test), monte chacune par les deux chemins du shell, et asserte le **contrat** : (a) l'hôte est un `RectTransform` dont le `rect` égale celui de `ContentSlot` ; (b) l'hôte est enfant **direct** de `ContentSlot` ; (c) **tout `Graphic` vivant sous `ContentSlot` est sous un hôte `Tenant_*`**, sauf les panneaux posés par le shell, **nommés** dans le test. Un locataire qui lève est **rapporté**, jamais sauté en silence | un locataire qui rebâtit hors de son hôte — aujourd'hui ou dans six mois | rendre `SetMountParent(ContentSlot)` sur **un** locataire ⇒ ses `Graphic` tombent hors hôte ⇒ (c) rouge en le nommant. **Anti-vacuité** : le nombre de `Graphic` inspectés doit être > 0, et le nombre de locataires montés égal au nombre énuméré |
+| **S9** [B2][I1] | **Garde de TEXTE, patron `F0_4c`, portée NOMMÉE.** Balaie `Assets/Scripts`, `Assets/Tests`, `Assets/Editor`, `Tools/*.py` et compte les lignes portant `ContentSlot` **et** l'un des 6 jetons de parenté/fratrie (`.parent` \| `GetParent` \| `GetChild(` \| `childCount` \| `GetSiblingIndex(` \| `IsChildOf(`). L'ensemble **fichier:ligne** doit être **exactement** la liste déclarée. Population mesurée : **40** lignes (5 « parent », 35 « fratrie », 0 en `.py`), toutes classées — 3 requalifiées par ce lot, 37 inchangées. **Elle aurait rougi sur `:222`, `:239` et `:140`.** ⚠️ **Ce qu'elle NE voit PAS, et c'est écrit dans le test** : une ligne qui atteint `ContentSlot` par une **variable** (`CarteVillePlayModeTests.cs:235` → `:237`, le site que le §2(c) durcit). Celui-là est **déclaré nommément** dans la liste de S9 ; la forme générale est consignée en **TD-1174** | toute nouvelle lecture NOMMÉE de `ContentSlot` comme parent ou fratrie directe | **5 `[TestCase]` sur fixtures fabriquées** (jamais sur le dépôt réel, patron `F0_4c:532-538`) : positif `Assert.AreEqual(shell.ContentSlot, x.parent)` ⇒ 1 · positif `ContentSlot.GetChild(0)` ⇒ 1 · négatif `// ContentSlot en prose` ⇒ 0 · négatif `x.parent` sans `ContentSlot` ⇒ 0 · **anti-vacuité** `""` ⇒ 0. Et un 6ᵉ, sur le dépôt : retirer un site de la liste déclarée ⇒ le test rougit en le nommant |
+| **S10** [MAJOR-1][I2] | **Garde STRUCTURELLE de production, population DÉRIVÉE.** Énumère par **réflexion** les implémentations d'`IShellTenant` (**30** ; un locataire neuf est couvert sans qu'on touche au test), monte chacune et asserte le contrat : (a) l'hôte est un `RectTransform` dont le `rect` égale celui de `ContentSlot` ; (b) l'hôte est enfant **direct** de `ContentSlot` ; (c) **tout `Graphic` vivant sous `ContentSlot` est sous un hôte `Tenant_*`**, sauf les **5** nœuds posés par le shell — `AccueilHlCard`, `AccueilLaSuite`, `AccueilExceptionQueue` (`AppShell.cs:1872`, `:1895`, `:1902`, `:1909`), `MenuPlus` (`:1394`), `CoffreFerme` (`:1654`) — **liste régénérée par commande**, pas recopiée : `rg -o 'NouveauPanneauAccueil<[A-Za-z]+>\("([A-Za-z]+)"' -r '$1' AppShell.cs | sort -u` + les deux `new GameObject("MenuPlus"\|"CoffreFerme"`, et le test **rougit si la commande rend un nom qu'il ne déclare pas**. ⚠️ **Le repli ne réduit JAMAIS la population** (correction de la v3, qui repliait sur « les 13 » — un `rg` sur le texte source, donc une liste morte) : les **30** sont toujours énumérés et montés ; seuls les locataires qui lèvent sortent du jeu d'assertions, **nommés dans la sortie**, et leur compte est lui-même asserté ≤ un plafond déclaré | un locataire qui rebâtit hors de son hôte — aujourd'hui ou dans six mois | rendre `SetMountParent(ContentSlot)` sur **un** locataire ⇒ ses `Graphic` tombent hors hôte ⇒ (c) rouge en le nommant. **Anti-vacuité** : `Graphic` inspectés > 0, et locataires montés + locataires nommés comme levant = **30** |
 
 **Les falsifiables du mouvement :**
 
@@ -318,11 +351,11 @@ ligne sur la racine** une fois ce lot vert. **Aucun mot joueur** : table FR/EN s
 | **S2** | l'écran du dessous ne repart pas de 0 : α `ContentSlot` **et** α de la racine déjà montée restent à 1, **et** `Assert.IsFalse(RegieMouvement.ValeurEcrite(shell.ContentSlot, Alpha, out _))` (reprise de `P3a:304` — un α à 1 n'exclut pas une piste qui écrit 1) | rebrancher le fondu sur `ContentSlot` | viser `ContentSlot` ⇒ l'assertion sur l'écran du dessous rougit |
 | **S3** | cold-open **et** relance du coffre : `ValeurEcrite(racineAccueil, Alpha, out _)` = faux | F4 violée | remplacer le drapeau sœur par `premierMontageFait` ⇒ l'Accueil du lancement fond |
 | **S4** | **profondeur seule** : `ContentSlot.Find("Tenant_CityMapController").Find("CityMapRoot") != null` (F2) et idem pour un F1 | un locataire qui rebâtit hors de sa racine | `SetMountParent(ContentSlot)` sur un locataire ⇒ `Find` à deux crans rend null |
-| **S5** [J4] | **compte seul** : pour un locataire **qui ne fait pas poser de panneau par le shell**, `ContentSlot.childCount` n'augmente que de **1**. Les locataires du scénario sont **nommés** : `CityMapController`, `FiliereScreenController`, `ExceptionDetailController`. **`DashboardController` est exclu et la raison est écrite** : son montage est suivi de `NouveauPanneauAccueil` ×4 (`AppShell.cs:1922-1923`), soit **+5** — le §7 Deviations le dit déjà | un locataire qui pose un frère de son hôte | idem S4 ⇒ +2 au lieu de +1 |
+| **S5** [J4] | **compte seul** : pour un locataire **qui ne fait pas poser de panneau par le shell**, `ContentSlot.childCount` n'augmente que de **1**. Les locataires du scénario sont **nommés** : `CityMapController`, `FiliereScreenController`, `ExceptionDetailController`. **`DashboardController` est exclu et la raison est écrite** **[m2]** : `MonterPanneauxAccueil` ne pose **jamais 4** panneaux — `:1872` (`avecCarte`) et `:1895` (`!avecCarte && !avecFile`) sont deux branches **exclusives** du même nom `AccueilHlCard`, et `:1902` (`AccueilLaSuite`) n'existe que dans le `else` ⇒ **2** panneaux (`avecCarte`), **2** (`!avecCarte && avecFile`), **3** (ni l'un ni l'autre), soit **+3 ou +4** avec l'hôte, jamais +5 — le §7 Deviations le dit déjà | un locataire qui pose un frère de son hôte | idem S4 ⇒ +2 au lieu de +1 |
 | **S6** [J5] | **refus de quota** : saturer jusqu'au refus (patron `P3e:372-398`, quota **relu**), monter ⇒ `Regie.Refus` croît de **1** (la **valeur d'une clé présente**), et `Assert.IsNull(racine.GetComponent<CanvasGroup>(), "refus ⇒ la régie n'a rien posé : il n'y a pas d'α à 0 à restituer")` — **absence assertée DÉLIBÉRÉMENT, et sa raison écrite**, parce que sur refus il n'existe aucune clé α à lire (§5-(5) : la v2 écrivait « α racine = 1 », qui n'est pas une valeur mais une absence déguisée) | un écran bloqué à α 0 sur refus | forcer l'attache à réussir ⇒ un `CanvasGroup` à α 0 apparaît ⇒ l'assertion rougit, et nomme l'objet |
 | **S7** | fermée pendant le fondu : monter, ticker à mi-course, `Depiler()`, ticker ⇒ `PistesVivantes` revenu au niveau d'avant, aucune exception | fuite de piste sur cible détruite | retirer la frame de `Tick` après `Depiler` ⇒ le compte ne redescend pas (contrôle de l'instrument) |
 | **S8** [B1] | le harnais résout `LieutenantSheet` **sous l'hôte** et `AccueilHlCard` **en frère**, dans la **même** itération | une résolution qui ne regarde qu'un côté | supprimer la branche « enfants de l'hôte » ⇒ cas 1 rouge ; supprimer « frères » ⇒ cas 2 rouge |
-| **S11** [B3] | **le contrôle d'occultation mord encore** : monter un écran `nomFeuille` (F2), poser un `Graphic` en frère **cadet** de l'hôte sous `ContentSlot`, lancer la planche ⇒ `echecs` contient « frère(s) NON DÉCLARÉ(S) » et nomme cet objet | le court-circuit silencieux de `:370` que le remède [B1] créerait si l'occultation suivait la feuille | faire porter l'occultation sur la **feuille** ⇒ la garde se tait, et S11 rougit |
+| **S11** [B4] | **le contrôle d'occultation mord encore, là où il mord** : sur `planche_l_accueil` — le **seul** des 5 sites où il n'est pas court-circuité (table du §2(d)) — retirer `AccueilExceptionQueue` de `freresAttendusAuDessus` (`PlancheEcransManquants:122`) ⇒ la planche **DOIT** rougir par « frère(s) NON DÉCLARÉ(S) » en le nommant. **Monde réel, aucun frère injecté** (la v3 en fabriquait un, ce qui créait la condition `rang != childCount-1` que les planches réelles n'ont pas — socle §5-(2)) | le contrôle d'occultation devenu inerte sur son dernier site vivant | le retrait du nom EST le contrôle positif : remis, la planche repasse au vert |
 | **S12** [J3] | **le correctif de production de `DistrictInteriorScreenController.cs:307`** : ouvrir une surimpression par-dessus un district, déclencher un `Render()` du district, asserter que l'hôte de la surimpression est **toujours** le dernier enfant de `ContentSlot` | la réapparition du comportement d'aujourd'hui (un re-rendu de district repasse au-dessus) | porter `:307` sur l'hôte du district ⇒ le district repasse devant ⇒ S12 rouge |
 
 **Les huit questions du §5 du socle.** (1) **Événement** : un montage ; classe assertée = l'**alpha rendu**
@@ -362,8 +395,14 @@ même objet, même frame après `Canvas.ForceUpdateCanvases()`.
 
 ```
 rg -n '\.parent\b|GetParent' Assets/Scripts Assets/Tests Assets/Editor --glob '*.cs' | rg -c 'ContentSlot'
-      → 5 avant · 5 après (2 SAUF + 3 requalifiées) ; et S9 fait de ce compte une GARDE
-rg -o 'ContentSlot\??\.Find\(' Assets/ | wc -l                    → 13 avant · 13 après (4 directs + 9 à deux crans)
+      → 5 avant · 5 après (2 SAUF + 3 requalifiées)
+rg -n '\.parent\b|GetParent|GetChild\(|childCount|GetSiblingIndex\(|IsChildOf\(' \
+   Assets/Scripts Assets/Tests Assets/Editor --glob '*.cs' | rg -c 'ContentSlot'
+      → 40 avant · 40 après  [I1] — c'est de CE compte que S9 fait une garde (5 « parent » + 35 « fratrie »)
+rg -n '\.parent\b|GetParent|GetChild\(|childCount|GetSiblingIndex\(|IsChildOf\(' Tools --glob '*.py' | rg -c 'ContentSlot'
+      → 0 · 0   (commande SÉPARÉE : un rg qui reçoit un pipe ET des chemins ignore stdin — [m3])
+rg -o 'ContentSlot\??\.Find\(' Assets/ | wc -l                    → 13 avant · 13 après (4 directs + 9 à deux crans,
+                                                                      dont 1 vacueuse assumée, AppShell…:241 — [m1])
 rg -c 'DIRECT child of ContentSlot' Assets/ --glob '*.cs'         →  3 avant ·  0 après  [J1]
 rg -o 'nomFeuille:' Assets/Tests | wc -l                          →  6 avant ·  6 après  [n1] (5 appelants + 1 passe-plat)
 rg -o '^\s+transform\.SetParent\(' Assets/Scripts | wc -l         →  3 avant ·  3 après (gardés)
@@ -371,6 +410,8 @@ rg -o 'tenant\.SetMountParent\(' Assets/Scripts/Shell/AppShell.cs | wc -l   → 
 rg -o 'lister-parties-propres' Assets Tools --glob '!Tools/anim-l1/td-955-*' | wc -l   → 0 · 0   [n2]
 rg -o --no-filename 'MonterLocataireEnSurimpression<([A-Za-z0-9_.]+)>' -r '$1' Assets/Scripts \
    --glob '*.cs' | sed 's/.*\.//' | grep -v '^T$' | sort -u | wc -l        → 13 · 13   [n6]
+rg -o 'NouveauPanneauAccueil<[A-Za-z]+>\("([A-Za-z]+)"' -r '$1' Assets/Scripts/Shell/AppShell.cs | sort -u
+      → 3 noms · 3 noms  [I2] — + MenuPlus (:1394) et CoffreFerme (:1654) = les 5 nœuds du shell que S10 déclare
 CatalogueHud.Entrees (:240-245)                                   → 15 · 15
 ```
 
@@ -400,6 +441,15 @@ par l'orchestrateur. Ancre **relue et confirmée exacte** par la revue ⊥ n°2.
   Un renommage les casserait en silence. *Se ferme* par `AppShell.PrefixeHoteLocataire` ou une garde du nom.
 - **TD-1172** — la limite d'`AppShell.cs:480-483` voit sa **précondition remplie** ; le dépilage fin des
   surimpressions imbriquées reste hors périmètre (`Depiler`, `remonterLaRacine`, `surimpressionsALaRacine`).
+- **TD-1173** [B4] — le contrôle d'occultation de `CaptureSousShell.cs:367-390` est **inerte sur les 4 planches
+  `monter: true`**, avant comme après ce lot : les écrans s'accumulent et ne sont que désactivés (`:604-615`),
+  donc l'écran capturé est toujours le **dernier** enfant ⇒ court-circuit à `:370`. Son seul site vivant est
+  `planche_l_accueil` (S11 le prouve). *Se ferme* en remontant la chaîne du nœud visible jusqu'à `ContentSlot`
+  (un niveau par cran) au lieu d'un seul rang. **Pré-existant : ni créé ni réparé par ce lot.**
+- **TD-1174** [I1] — S9 ne voit que les lignes qui **nomment** `ContentSlot` (40). La forme « variable »
+  (`carte.transform.parent` puis fratrie) lui échappe ; la seule instance connue (`CarteVillePlayModeTests.cs:235`)
+  est déclarée nommément dans S9. *Se ferme* par une garde de flot (remonte-au-parent + balayage de fratrie dans
+  la même méthode), qui n'est pas écrivable en balayage littéral — donc hors de ce lot.
 
 **NON MESURÉ.**
 1. `Transform.SetParent(self)` — la garde du §2(b) rend le cas **inatteignable** ; elle ne le tranche pas.
@@ -407,11 +457,14 @@ par l'orchestrateur. Ancre **relue et confirmée exacte** par la revue ⊥ n°2.
    profondeur explicitement plutôt que de s'y fier.
 3. Les 10 F3 comptent sur une conversion implicite du `Transform` ; donner le `RectTransform` au point de
    passage ne peut que **supprimer** cette dépendance, mais aucun run ne l'a montré.
-4. **Nouveau, et c'est le seul doute dû** : S10 monte 30 locataires par réflexion ; **je ne sais pas combien
-   lèvent sans jeton ni réseau**, ni si le temps de montage tient dans un test PlayMode. Le dispositif
-   **rapporte** chaque locataire qui lève au lieu de le sauter (§5-(4)), donc le trou est visible et non
-   masqué ; si plus de la moitié lèvent, S10 se replie sur les **13** types montés en surimpression, qui
-   sont le périmètre du ticket — à trancher **par le run du coder**, pas par une estimation d'ici.
+4. **Le seul doute dû** : S10 monte 30 locataires par réflexion ; **je ne sais pas combien lèvent sans jeton
+   ni réseau**, ni si le temps de montage tient dans un test PlayMode. **[I2] Le repli de la v3 (« se replier sur
+   les 13 ») est RETIRÉ** : il remplaçait une population dérivée au runtime par un `rg` sur le texte source, donc
+   une liste morte — c'était détruire la seule propriété pour laquelle S10 existe. Le dispositif énumère **toujours
+   les 30** et **rapporte** chaque locataire qui lève au lieu de le sauter (§5-(4)) ; seul le jeu d'**assertions**
+   se réduit, et son plafond est lui-même asserté. Le trou est visible et non
+   masqué, et la population reste **30** quoi qu'il arrive — à trancher **par le run du coder**, pas par
+   une estimation d'ici.
 5. ~~Conflit avec `lot/client1-couts-30-v15`~~ — **FERMÉ** (revue n°1, 4 commandes ; non rejouées par la
    revue n°2, qui le signale sans s'y fonder). Reste le décalage de lignes, traité au §2(h).
 6. ~~Provenance de la plage~~ — **FERMÉ** par la revue ⊥ n°2, qui a relu l'ancre.
