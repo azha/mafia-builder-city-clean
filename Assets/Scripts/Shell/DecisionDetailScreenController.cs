@@ -196,7 +196,7 @@ namespace MafiaCleanCity.Shell
             mountParent = parent;
             Init();
             if (parent == null) return;
-            transform.SetParent(parent, false);
+            if (parent != transform) transform.SetParent(parent, false);   // TD-955 : `mountParent` PEUT être l'hôte lui-même — jamais d'auto-parentage
             RectTransform rt = (RectTransform)transform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;

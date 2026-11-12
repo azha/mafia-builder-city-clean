@@ -314,7 +314,7 @@ namespace MafiaCleanCity.Capture.Tests
             // ★ La garde a quand même fait son travail : elle a refusé de produire une image tant que
             // je ne savais pas ce que je mesurais. Une sonde fausse qui aurait rendu « beaucoup »
             // m'aurait laissé publier une capture sans savoir ce qu'elle montre.
-            Transform racineCarte = shell.ContentSlot.Find("CityMapRoot");
+            Transform racineCarte = shell.ContentSlot.Find("Tenant_CityMapController")?.Find("CityMapRoot");
             Assert.IsNotNull(racineCarte,
                 "la carte monte son `CityMapRoot` dans le slot de contenu du shell");
             int noeuds = racineCarte.GetComponentsInChildren<Transform>(true).Length;

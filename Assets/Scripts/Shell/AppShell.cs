@@ -37,9 +37,10 @@ namespace MafiaCleanCity.Shell
     // DÉCOUVRENT un Canvas (`FindFirstObjectByType<Canvas>`) et étirent un fond plein écran à SA
     // racine. Monté nu dans un shell propriétaire du Canvas, ce comportement recouvre les deux
     // barres (ni détruites ni recréées — simplement cachées). `MountTenant<T>` appelle
-    // `IShellTenant.SetMountParent(ContentSlot)` sur le locataire AVANT que son `Start()` (différé
+    // `IShellTenant.SetMountParent(hôte)` sur le locataire AVANT que son `Start()` (différé
     // d'une frame après `AddComponent`) ne construise sa mise en page — le locataire parente alors
-    // sa racine dans `ContentSlot` au lieu de découvrir le Canvas.
+    // sa racine sous SON HÔTE au lieu de découvrir le Canvas ; l'hôte (TD-955) porte un `RectTransform`
+    // étiré sur `ContentSlot` et est lui-même enfant direct de `ContentSlot`.
     //
     // Ordre des enfants du Canvas (sibling order — c'est ce qui prouve la non-occlusion, design
     // C1-F2, "ordre de frères ou test de raycast") : ContentSlot (index 0, sous les barres) PUIS
@@ -478,8 +479,8 @@ namespace MafiaCleanCity.Shell
         //       Plus → le menu ; racine d'un autre onglet → la carte. Sur la carte : rien (`racine`).
         //   ⇒ Depuis tout écran monté par le shell, des appuis successifs mènent à la carte (garde `RetourSerie6PlayModeTests`).
         // ⚠️ Limites dites : (a) les surimpressions IMBRIQUÉES (Conflit › Recruter ouvre la Famille) se dépilent ENSEMBLE vers la
-        //    racine — le contenu d'une surimpression est bâti dans `ContentSlot` au `Start()` suivant, mêlé à celui de la racine ; un
-        //    dépilage fin exigerait que chaque locataire range son contenu sous son hôte ; (b) la racine est REMONTÉE, pas conservée :
+        //    racine — TD-955 a rempli la précondition d'un dépilage fin (chaque locataire range désormais son contenu sous son hôte) mais
+        //    ne l'écrit pas : le dépilage fin reste hors périmètre (TD-1172) ; (b) la racine est REMONTÉE, pas conservée :
         //    un district re-demande son intérieur, un écran du menu recharge.
 
         /// <summary>Le compteur de surimpressions au dernier montage de RACINE : au-delà, une surimpression est ouverte.</summary>
@@ -1006,16 +1007,18 @@ namespace MafiaCleanCity.Shell
                     // ITEM 0.5 §2 (C2) — CORRIGÉ (mesuré, pas supposé — garde de RAYCAST du
                     // C2_AccueilMonteLes4Panneaux..., rouge à sa première version) : `DashboardController.
                     // BuildLayout()` est différé d'une frame (`Start()`, IShellTenant) et parente SON
-                    // PROPRE fond plein écran opaque (`DashboardBackdrop`) DIRECTEMENT sous `ContentSlot`
-                    // (comme tout tenant hors confinement de son propre host). Monter les 4 panneaux
-                    // AVANT cette frame les rend PLUS TÔT dans l'ordre de fratrie de `ContentSlot` —
-                    // `DashboardBackdrop`, créé APRÈS eux, les recouvre TOUS au raycast ET au rendu, un
+                    // PROPRE fond plein écran opaque (`DashboardBackdrop`) sous son HÔTE (TD-955 : l'hôte, étiré sur
+                    // `ContentSlot`, est la racine du locataire ; son index de fratrie est figé au montage, donc AVANT les panneaux).
+                    // Avant TD-955 le voile naissait en enfant direct de `ContentSlot` : monter les 4 panneaux
+                    // AVANT cette frame les rendait PLUS TÔT dans l'ordre de fratrie —
+                    // `DashboardBackdrop`, créé APRÈS eux, les recouvrait TOUS au raycast ET au rendu, un
                     // défaut invisible à toute assertion qui ne lit que l'état C# (RenderedTexts, etc.),
                     // exactement le trou que §5 (la note Raycast) nomme. ⇒ Un seul frame de marge (même
                     // patron que `CharpenteOuvertureSessionOverlayPlayModeTests.cs` : "le montage EN
                     // SURIMPRESSION du Dashboard est SYNCHRONE ... un seul frame de marge suffit") suffit
                     // pour que `DashboardBackdrop`/`DashboardSheet` existent déjà quand les panneaux sont
-                    // montés À LEUR TOUR — ils deviennent alors les frères CADETS, rendus PAR-DESSUS.
+                    // montés À LEUR TOUR — ils sont alors cadets de l'HÔTE qui contient ces objets (TD-955 : l'hôte garde l'index figé à sa création, les panneaux
+                    // restent au-dessus sans dépendre du timing ; cette frame de marge n'est plus porteuse, elle est conservée), rendus PAR-DESSUS.
                     yield return null;
                     // I1 (revue ⊥ item05-C2, IMPORTANT-PRODUCTION) — des 5 reprises intérieures de
                     // cette coroutine, les 2 `yield return null;` neufs de ce chunk étaient les
@@ -1134,8 +1137,8 @@ namespace MafiaCleanCity.Shell
                 // les deux : I5, revue ⊥ v4, "la source unique des quatre est CETTE réponse").
                 // CORRIGÉ (mesuré, même défaut et même correctif que la branche d'échec ci-dessus,
                 // voir son commentaire) : un frame de marge AVANT de monter les panneaux, pour qu'ils
-                // deviennent les frères CADETS de `DashboardBackdrop`/`DashboardSheet` (différés d'une
-                // frame par le cycle de vie `IShellTenant`), jamais recouverts par eux.
+                // restent cadets de l'HÔTE qui porte `DashboardBackdrop`/`DashboardSheet` (différés d'une
+                // frame par le cycle de vie `IShellTenant`), jamais recouverts par eux (TD-955 : plus des frères de ces objets, cadets de leur hôte).
                 yield return null;
                 // I1 (revue ⊥ item05-C2, IMPORTANT-PRODUCTION) — mêmes DEUX modes d'échec que la
                 // branche d'échec ci-dessus (shell détruit / joueur déjà parti vers un autre onglet
@@ -1211,7 +1214,9 @@ namespace MafiaCleanCity.Shell
             //      rend l'oubli IMPOSSIBLE : aucun locataire ne se construit sans passer par cette
             //      ligne. C'est la garde structurelle qui remplace trois gardes de discipline.
             MontagesEffectues++;
-            host = new GameObject($"Tenant_{typeof(T).Name}");
+            // TD-955 : l'hôte naît AVEC son `RectTransform` — il EST la racine de l'écran (cible de `shell.entree` pour une surimpression, étiré sur `ContentSlot`
+            // ci-dessous, injecté en `mountParent` : tout ce que le locataire construit naît sous lui, onglet comme surimpression).
+            host = new GameObject($"Tenant_{typeof(T).Name}", typeof(RectTransform));
             // Parent the HOST itself under ContentSlot (lifecycle only — the tenant's OWN UI is a
             // SEPARATE set of GameObjects it builds and parents there itself, see IShellTenant's own
             // header). Without this, the host was an independent scene-root object: destroying the
@@ -1221,6 +1226,11 @@ namespace MafiaCleanCity.Shell
             // measured: an orphaned CityMapController's failed sign-in attributed a `Debug.LogError`
             // to an unconnected exceptions-panel test three fixtures later in the SAME PlayMode domain.
             host.transform.SetParent(ContentSlot, false);
+            RectTransform hostRect = (RectTransform)host.transform;
+            hostRect.anchorMin = Vector2.zero;       // TD-955 : l'hôte couvre `ContentSlot` exactement (même `rect` : `ContentSlot` couvre tout le canvas par conception,
+            hostRect.anchorMax = Vector2.one;        // les insets du chrome restent publiés ci-dessous, jamais portés par l'hôte)
+            hostRect.offsetMin = Vector2.zero;
+            hostRect.offsetMax = Vector2.zero;
             // Le chrome publie ce qu'il MANGE avant que le locataire ne construise quoi que ce
             // soit. Sans ça, un locataire qui veut poser du texte lisible n'a aucun moyen de savoir
             // où commence la zone libre : `ContentSlot` couvre tout le canvas par conception (pour
@@ -1230,7 +1240,7 @@ namespace MafiaCleanCity.Shell
             T tenant = host.AddComponent<T>();
             // Synchronous, same frame as AddComponent — Start() (and therefore BuildLayout()) is
             // deferred to the NEXT frame, so this is always visible in time (design D2).
-            tenant.SetMountParent(ContentSlot);
+            tenant.SetMountParent(hostRect);   // TD-955 : l'hôte, plus `ContentSlot` — le locataire bâtit SOUS sa racine (voir `AnimerEntreeDeLaSurimpression`)
             // B1 (hud-session-arbitrages-design.md §1.2) — le shell DONNE son jeton, MÊME fenêtre
             // synchrone que `SetMountParent` (vérifiée par le ⊥ : AVANT tout Boot()/SignIn() du
             // locataire, différé d'une frame). Distinction à retenir : cette fenêtre même-frame est
@@ -1532,9 +1542,10 @@ namespace MafiaCleanCity.Shell
         }
 
         // ---- L1 (design Tools/anim-l1/design-l1.md, ratifié f2 11/11) : `shell.entree`, le fondu d'entrée d'un écran d'ONGLET.
-        // Cible = `ContentSlot` (le locataire est un hôte sans RectTransform, son UI naît au `Start()` suivant). Appelée à la fin des TROIS chemins qui
+        // Cible = `ContentSlot` (un onglet remplace tout l'écran : le fondu porte sur la zone entière). L'hôte du locataire, lui, porte son `RectTransform` depuis
+        // sa création et EST la cible d'une SURIMPRESSION (`AnimerEntreeDeLaSurimpression`, ci-dessous, TD-955). Appelée à la fin des TROIS chemins qui
         // démontent d'abord (`MountTenant<T>`, `EnterDistrict`, `MonterMenuPlus`) : une SURIMPRESSION monte par-dessus l'écran visible sans le détruire,
-        // un fondu de `ContentSlot` le ferait repartir de 0 (hors L1, dette). Le PREMIER montage est sauté (F4 : pas d'animation au cold-open) ; le
+        // un fondu de `ContentSlot` le ferait repartir de 0 — c'est pourquoi sa propre entrée vise sa racine. Le PREMIER montage est sauté (F4 : pas d'animation au cold-open) ; le
         // cold-open monte Empire (sauté) puis l'Accueil EN SURIMPRESSION (non animé). Sans régie, ou refus de quota : handle nul, comportement d'avant.
         private bool premierMontageFait;
         private Handle entreeOnglet = Handle.Nul;
@@ -1550,6 +1561,20 @@ namespace MafiaCleanCity.Shell
             if (ContentSlot == null) return;
             entreeOnglet = RegieMouvement.Attacher(CatalogueHud.ShellEntree, ContentSlot, Reglage.Defaut, FinDeLEntreeDeLOnglet);
             BloquerLesAppuisPendantLEntree();
+        }
+
+        // ---- TD-955 (design Tools/anim-l1/td-955-surimpression-entree/DESIGN.md §2(a).5) : `shell.entree` sur une SURIMPRESSION. Sœur d'`AnimerEntreeDeLOnglet`,
+        // mais la cible est la RACINE du locataire (son hôte, étiré sur `ContentSlot`) : l'écran visible dessous n'est pas touché, et deux surimpressions
+        // successives ont chacune leur piste et leur `CanvasGroup`. Aucun handle mémorisé (la régie libère la piste seule). Le PREMIER montage est sauté (F4) :
+        // le cold-open monte Empire (onglet, sauté) puis l'Accueil EN SURIMPRESSION — celle-ci est la première, donc sautée aussi. Sans régie ou refus de
+        // quota : handle nul, comportement d'avant. TD-956 reste ouvert pour les surimpressions (la racine, à α ≈ 0 pendant 160 ms, reste touchable).
+        private bool premiereSurimpressionFaite;
+
+        private void AnimerEntreeDeLaSurimpression(RectTransform racine)
+        {
+            if (!premiereSurimpressionFaite) { premiereSurimpressionFaite = true; return; }
+            if (racine == null) return;
+            RegieMouvement.Attacher(CatalogueHud.ShellEntree, racine, Reglage.Defaut);
         }
 
         // ---- TD-956 (design Tools/anim-l1/design-td956.md) : pendant `shell.entree`, ContentSlot est à α ≈ 0 mais touchable — la régie n'écrit jamais `blocksRaycasts` (G8). Le shell, propriétaire de la piste,
@@ -1701,7 +1726,9 @@ namespace MafiaCleanCity.Shell
             //    puisque c'est le shell lui-même qui vient de le mettre à vrai en montant l'Accueil.
             //    *Un drapeau déjà armé ne discrimine plus rien ; seule une GÉNÉRATION le peut.*
             SurimpressionsMontees++;
-            return ConstruireLocataire<T>(out _);
+            T locataire = ConstruireLocataire<T>(out GameObject hote);
+            AnimerEntreeDeLaSurimpression((RectTransform)hote.transform);   // TD-955 : L1 `shell.entree`, sur la RACINE de la surimpression (jamais `ContentSlot`)
+            return locataire;
         }
 
         /// <summary>①-0 (additif, 2026-09-23) — la fiche opérationnelle d'un bâtiment, AVEC ce bâtiment (`IOuvreurDeFicheOperationnelle`).
@@ -1773,6 +1800,7 @@ namespace MafiaCleanCity.Shell
             ActiverBarreDOnglets(true);
             relanceApresFermeture = true;
             premierMontageFait = false;   // L1 : la relance après fermeture est un cold-open (F4) — son premier onglet ne s'anime pas
+            premiereSurimpressionFaite = false;   // TD-955 : idem pour la première surimpression (l'Accueil du cold-open)
             StartCoroutine(AcquireSessionThenActivateHome());
         }
 
@@ -2116,13 +2144,10 @@ namespace MafiaCleanCity.Shell
 
         private void UnmountCurrentTenant()
         {
-            // Two DISTINCT things to tear down: (a) the host GameObject carrying the tenant's
-            // MonoBehaviour (its coroutines/state — e.g. DashboardController.Boot()), and (b)
-            // whatever UI that tenant's BuildLayout() actually parented INTO ContentSlot (a
-            // SEPARATE set of GameObjects — the host itself carries no visual children; every
-            // controller creates fresh UI objects and parents them to the injected `root`). Clearing
-            // only (a) would leave the previous tenant's screen visually stacked underneath the
-            // next one forever — ContentSlot is the single source of truth for "what's shown now".
+            // TD-955 : l'hôte PORTE l'écran — le locataire bâtit sous la racine qu'on lui injecte (l'hôte, étiré sur ContentSlot), donc détruire l'hôte emporte
+            // l'arbre visuel. C'est pourquoi aucun chemin de destruction n'est à créer. Ce qui reste à vider, ce sont les enfants DIRECTS de ContentSlot : les
+            // hôtes de toutes les surimpressions encore ouvertes et les panneaux que le shell pose lui-même (Accueil, MenuPlus, CoffreFerme).
+            // ContentSlot est la source unique de « ce qui est montré maintenant ».
             if (MountedTenantGameObject != null) Object.Destroy(MountedTenantGameObject);
             MountedTenantGameObject = null;
             MountedTenantType = null;

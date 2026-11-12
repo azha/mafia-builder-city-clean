@@ -19,7 +19,7 @@ namespace MafiaCleanCity.Shell.Tests
     // couleur, nombre de pistes vivantes), jamais le seul paramètre du catalogue. Horloge FIGÉE : le `Tick` est posé à la main.
     //   P1  bandeau.entree : descend de 10 unités (+ apparaît), 200 ms ; un toucher l'annule ; la sortie n'arrive jamais sur deux pistes d'`Alpha` ; sans régie, il paraît d'un coup
     //   P2  bascule.course : ⑲ ET ㉕, les deux sens ; la couleur n'arrive qu'au bout ; sans geste, pas de course ; sans régie, couleur finale aussitôt
-    //   P3  shell.entree : un 2ᵉ montage d'onglet (3 chemins) fond l'écran ; le cold-open et les surimpressions ne s'animent pas ; sous Réduit jamais α < 1 ; quota refusé = comportement d'avant
+    //   P3  shell.entree : un 2ᵉ montage d'onglet (3 chemins) fond l'écran ; le cold-open (premier onglet, première surimpression) ne s'anime pas ; une surimpression suivante fond SA racine (TD-955), jamais ContentSlot ; sous Réduit jamais α < 1 ; quota refusé = comportement d'avant
     [Category("PassagesL1")]
     public class PassagesL1PlayModeTests
     {
@@ -298,13 +298,17 @@ namespace MafiaCleanCity.Shell.Tests
             r.Horloge = new HorlogeFigee(100f);
             Assert.IsTrue(shell.EntreeOngletPourTest.EstNul, "le cold-open (Empire sauté, Accueil en surimpression) ne pose aucune piste `shell.entree`");
             Assert.IsFalse(RegieMouvement.ValeurEcrite(shell.ContentSlot, Propriete.Alpha, out _), "aucune piste sur l'Alpha de ContentSlot après l'acquisition");
-            // une SURIMPRESSION monte par-dessus l'écran visible sans le détruire : elle ne le fait pas repartir de 0
-            shell.MonterLocataireEnSurimpression<DashboardController>();
+            // une SURIMPRESSION monte par-dessus l'écran visible sans le détruire : elle ne le fait pas repartir de 0 (TD-955 : c'est la SECONDE surimpression
+            // de la session — la première, l'Accueil du cold-open, est sautée — donc la sienne fond, sur SA racine, jamais sur `ContentSlot`)
+            DashboardController surimpression = shell.MonterLocataireEnSurimpression<DashboardController>();
             yield return null;
             A(r, 100f);
-            Assert.IsTrue(shell.EntreeOngletPourTest.EstNul, "une surimpression ne pose pas `shell.entree`");
+            Assert.IsTrue(shell.EntreeOngletPourTest.EstNul, "une surimpression n'écrit jamais la piste d'ONGLET (`EntreeOngletPourTest`) : elle n'a pas de handle mémorisé");
             Assert.IsFalse(RegieMouvement.ValeurEcrite(shell.ContentSlot, Propriete.Alpha, out _));
             Assert.AreEqual(1f, AlphaDeContentSlot(), 1e-4f, "l'écran visible dessous reste à α = 1");
+            RectTransform racine = (RectTransform)surimpression.transform;
+            Assert.IsTrue(RegieMouvement.ValeurEcrite(racine, Propriete.Alpha, out float alphaRacine), "TD-955 : la racine de la surimpression a SA piste d'Alpha");
+            Assert.AreEqual(0f, alphaRacine, 1e-3f, "et elle part de 0 à t0");
         }
 
         [UnityTest]

@@ -134,10 +134,13 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual(3, shell.ShellCanvas.transform.childCount,
                 "the Canvas root holds EXACTLY the 3 shell slots — the diorama's UI did not escape to its root");
 
-            Transform dioramaRoot = shell.ContentSlot.Find("DistrictInteriorRoot");
+            Transform dioramaHost = shell.ContentSlot.Find("Tenant_DistrictInteriorScreenController");
+            Assert.IsNotNull(dioramaHost, "the diorama's HOST ('Tenant_DistrictInteriorScreenController') is a direct child of ContentSlot");
+            Transform dioramaRoot = dioramaHost.Find("DistrictInteriorRoot");
             Assert.IsNotNull(dioramaRoot,
-                "the diorama's OWN named root ('DistrictInteriorRoot') exists as a DIRECT child of ContentSlot");
-            Assert.AreEqual(shell.ContentSlot, dioramaRoot.parent, "the diorama's effective parent IS ContentSlot");
+                "the diorama's OWN named root ('DistrictInteriorRoot') exists as a direct child of ITS HOST (two levels below ContentSlot)");
+            Assert.AreEqual(dioramaHost, dioramaRoot.parent, "the diorama's effective parent IS its host");
+            Assert.AreEqual(shell.ContentSlot, dioramaHost.parent, "and the host IS a direct child of ContentSlot");
             Assert.AreNotEqual(shell.ShellCanvas.transform, dioramaRoot.parent, "and NOT the Canvas root");
         }
 

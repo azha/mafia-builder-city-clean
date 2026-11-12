@@ -213,6 +213,20 @@ namespace MafiaCleanCity.Shell.Tests
             yield return IdentiteConnecteeOuEchoue(shell.Token, annonce, quoi);
         }
 
+        /// <summary>TD-955 [B1] : un enfant DIRECT de `parent` nommé `nom`, ou null.</summary>
+        public static Transform ChercherEnfantDirect(Transform parent, string nom)
+        {
+            if (parent == null) return null;
+            for (int k = 0; k < parent.childCount; k++)
+                if (parent.GetChild(k).name == nom) return parent.GetChild(k);
+            return null;
+        }
+
+        /// <summary>TD-955 [B1][S8] : la FEUILLE d'un écran, des DEUX côtés de l'hôte — d'abord ses enfants (le locataire bâtit sous sa racine : `LieutenantSheet`),
+        /// puis ses frères (une feuille posée par le shell, `AccueilHlCard`, reste enfant direct de `ContentSlot`). Testé par S8.</summary>
+        public static Transform ResoudreLaFeuille(Transform hote, string nomFeuille)
+            => ChercherEnfantDirect(hote, nomFeuille) ?? ChercherEnfantDirect(hote != null ? hote.parent : null, nomFeuille);
+
         public static IEnumerator CapturerLocataire<T>(AppShell shell, string nom,
                                                        System.Func<T, RectTransform, bool> charge,
                                                        List<string> echecs,
@@ -296,9 +310,10 @@ namespace MafiaCleanCity.Shell.Tests
                 float rechercheFeuille = 0f;
                 while (rechercheFeuille < 10f && feuille == null)
                 {
-                    if (parentHote != null)
-                        for (int k = 0; k < parentHote.childCount; k++)
-                            if (parentHote.GetChild(k).name == nomFeuille) { feuille = parentHote.GetChild(k); break; }
+                    // TD-955 [B1][n5] : DEUX côtés, dans la MÊME itération (jamais « 10 s d'un côté puis 10 s de l'autre » : `AccueilHlCard` coûterait 10 s par
+                    // planche). D'abord les ENFANTS de l'hôte (la feuille d'un locataire qui bâtit sous sa racine : `LieutenantSheet`…), PUIS ses FRÈRES (une
+                    // feuille posée par le shell, `AccueilHlCard`, reste enfant direct de ContentSlot).
+                    feuille = ResoudreLaFeuille(ecran.transform, nomFeuille);
                     if (feuille != null) break;
                     rechercheFeuille += Time.deltaTime;
                     yield return null;
@@ -309,7 +324,7 @@ namespace MafiaCleanCity.Shell.Tests
                     if (parentHote != null)
                         for (int k = 0; k < parentHote.childCount; k++)
                             fratrie.Append($"\n      [{k}] {parentHote.GetChild(k).name}");
-                    echecs.Add($"{nom} : feuille « {nomFeuille} » introuvable parmi les frères de "
+                    echecs.Add($"{nom} : feuille « {nomFeuille} » introuvable parmi les enfants NI parmi les frères de "
                                + $"l'hôte — la garde mesurerait un hôte sans pixel. Fratrie :{fratrie}");
                     yield break;
                 }

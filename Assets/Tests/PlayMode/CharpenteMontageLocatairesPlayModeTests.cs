@@ -210,7 +210,7 @@ namespace MafiaCleanCity.Shell.Tests
             cityMap.SelectDistrict(districtId);
             yield return null;
 
-            Transform enterBtnT = shell.ContentSlot.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
+            Transform enterBtnT = shell.ContentSlot.Find("Tenant_CityMapController")?.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
             Assert.IsNotNull(enterBtnT, "'Entrer' doit exister (Footer persistant, §3.2 nav-hud-design-v1.md)");
             Button enterBtn = enterBtnT.GetComponent<Button>();
             float elapsedInteractable = 0f;
@@ -507,7 +507,7 @@ namespace MafiaCleanCity.Shell.Tests
         // F0.4-c — le corps de montage est UNIQUE après la fusion (design §3, motif n°1). Pur
         // balayage de texte, aucun runtime Unity requis — synchrone, [Test] et non [UnityTest].
         // ─────────────────────────────────────────────────────────────────────────────────────────
-        private const string MotifCorpsDeMontage = "tenant.SetMountParent(ContentSlot)";
+        private const string MotifCorpsDeMontage = "tenant.SetMountParent(";   // TD-955 : l'argument n'est plus `ContentSlot` (l'hôte) ; le motif reste qualifié par son receveur
 
         /// <summary>Décompte de SOUS-CHAÎNE littérale — jamais une regex à alternance (le socle :
         /// une alternance nue matche littéralement sur ce dépôt et rend un zéro silencieux ; ici un
@@ -529,9 +529,9 @@ namespace MafiaCleanCity.Shell.Tests
         // un motif satisfait, c'est un motif faux ») — sur des fixtures fabriquées, jamais sur
         // AppShell.cs réel. Le motif est qualifié par son RÉCEPTEUR (`tenant.`), ce qui l'exclut
         // PAR CONSTRUCTION d'une mention en PROSE (récepteur différent, ex. « IShellTenant.… »).
-        [TestCase("            tenant.SetMountParent(ContentSlot);", 1,
+        [TestCase("            tenant.SetMountParent(hostRect);", 1,
             TestName = "positif — forme réceveur-qualifiée, telle qu'écrite dans ConstruireLocataire")]
-        [TestCase("// … `IShellTenant.SetMountParent(ContentSlot)` sur le locataire AVANT que son Start()…", 0,
+        [TestCase("// … `IShellTenant.SetMountParent(hôte)` sur le locataire AVANT que son Start()…", 0,
             TestName = "négatif — mention en PROSE, récepteur différent (IShellTenant, pas tenant)")]
         [TestCase("private void MountTenant<T>() where T : MonoBehaviour, IShellTenant { }", 0,
             TestName = "négatif — nom de méthode nu, absent du motif qualifié")]
@@ -542,7 +542,7 @@ namespace MafiaCleanCity.Shell.Tests
         }
 
         [Test]
-        public void F0_4c_LeCorpsDeMontageEstUnique_UnSeulSiteAppelleTenantSetMountParentContentSlot()
+        public void F0_4c_LeCorpsDeMontageEstUnique_UnSeulSiteAppelleTenantSetMountParent()
         {
             string chemin = Path.Combine(Application.dataPath, "Scripts", "Shell", "AppShell.cs");
             Assert.IsTrue(File.Exists(chemin), $"AppShell.cs introuvable à {chemin}");

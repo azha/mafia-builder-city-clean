@@ -186,10 +186,11 @@ namespace MafiaCleanCity.Mouvements
         /// 10 × 3,265 × 0,84375 ≈ 27,6 px ÉCRAN — les « 27,6 px » du catalogue ne sont pas l'unité du canal, revue ⊥ B3). Repère Unity : au-dessus = +.</summary>
         public const float BandeauEntreeDecalageU = 10f;
 
-        /// <summary>L'écran d'un onglet qu'on vient d'ouvrir se découvre (fondu 160 ms, une fois) au lieu de remplacer l'ancien d'un coup. Cible : `ContentSlot`
-        /// (le locataire n'a pas encore de racine : son UI naît au `Start()` suivant). Montages d'ONGLET seulement : une surimpression ne détruit pas l'écran dessous.</summary>
+        /// <summary>L'écran qu'on vient d'ouvrir se découvre (fondu 160 ms, une fois) au lieu de remplacer l'ancien d'un coup. Cible : la RACINE du locataire (TD-955 : son hôte,
+        /// étiré sur `ContentSlot`) — onglets ET surimpressions, hors les deux montages du cold-open (le premier onglet et la première surimpression). Une surimpression ne
+        /// détruit pas l'écran dessous : sa propre racine fond, jamais `ContentSlot`.</summary>
         public static readonly Entree ShellEntree = new Entree(
-            "shell.entree", TousLesEcrans, "PROPOSE: entrée d'un écran d'onglet (catalogue l.360, amendé 11/11 : cible ContentSlot, onglets seuls)",
+            "shell.entree", TousLesEcrans, "PROPOSE: entrée d'un écran d'onglet (catalogue l.360, amendé 12/11 (TD-955) : cible = racine du locataire, onglets et surimpressions, hors les deux montages du cold-open)",
             "On ne se téléporte pas d'une pièce à l'autre : on pousse une porte, et ce qu'il y a derrière se découvre le temps du geste.",
             Genre.Transition,
             new MouvementDefini("shell.entree", Genre.Transition, ShellEntreeDureeS,

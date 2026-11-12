@@ -138,7 +138,7 @@ namespace MafiaCleanCity.Shell
             mountParent = parent;
             EnsureInitialized();
             if (parent == null) return;
-            transform.SetParent(parent, false);
+            if (parent != transform) transform.SetParent(parent, false);   // TD-955 : `mountParent` PEUT être l'hôte lui-même — jamais d'auto-parentage
             RectTransform rt = (RectTransform)transform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
@@ -1022,7 +1022,7 @@ namespace MafiaCleanCity.Shell
             // découvrir un Canvas, sinon l'écran se monte à côté de la zone de contenu.
             if (mountParent != null)
             {
-                transform.SetParent(mountParent, false);
+                if (mountParent != transform) transform.SetParent(mountParent, false);   // TD-955 : `mountParent` PEUT être l'hôte lui-même — jamais d'auto-parentage
                 selfRt.anchorMin = Vector2.zero;
                 selfRt.anchorMax = Vector2.one;
                 selfRt.offsetMin = Vector2.zero;

@@ -116,7 +116,7 @@ namespace MafiaCleanCity.Shell.Tests
         }
 
         private static Transform EnterButtonTransform(AppShell s) =>
-            s.ContentSlot.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
+            s.ContentSlot.Find("Tenant_CityMapController")?.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
 
         private static Transform LeadingButtonTransform(AppShell s) =>
             s.TopBar.transform.Find("LeadingAction");

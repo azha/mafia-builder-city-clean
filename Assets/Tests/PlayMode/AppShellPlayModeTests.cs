@@ -215,12 +215,17 @@ namespace MafiaCleanCity.Shell.Tests
             // NOMMÉ que le locataire construit lui-même — c'est la « cible » littérale du design
             // (§3 C1-F2 : « cible : le parent effectif du locataire »), et ça échoue réellement si
             // `mountParent` est nul (le locataire découvre alors le Canvas et y construit son
-            // "CityMapRoot" directement, jamais sous ContentSlot).
-            Transform cityMapRoot = shell.ContentSlot.Find("CityMapRoot");
+            // "CityMapRoot" directement, jamais sous ContentSlot). TD-955 : le parent effectif est
+            // l'HÔTE du locataire (sa racine, étiré sur ContentSlot), lui-même enfant direct de
+            // ContentSlot — la propriété se lit à DEUX crans, et chacun est asserté.
+            Transform cityMapHost = shell.ContentSlot.Find("Tenant_CityMapController");
+            Assert.IsNotNull(cityMapHost, "the Empire tenant's HOST ('Tenant_CityMapController') is a direct child of ContentSlot");
+            Transform cityMapRoot = cityMapHost.Find("CityMapRoot");
             Assert.IsNotNull(cityMapRoot,
-                "the Empire tenant's OWN named object ('CityMapRoot', CityMapController.BuildLayout) exists as a DIRECT child of ContentSlot");
-            Assert.AreEqual(shell.ContentSlot, cityMapRoot.parent,
-                "the tenant's effective parent IS ContentSlot — not merely 'ContentSlot has some child' (which the host itself would already satisfy)");
+                "the Empire tenant's OWN named object ('CityMapRoot', CityMapController.BuildLayout) exists as a direct child of ITS HOST (two levels below ContentSlot)");
+            Assert.AreEqual(cityMapHost, cityMapRoot.parent,
+                "the tenant's effective parent IS its host — not merely 'ContentSlot has some child' (which the host itself would already satisfy)");
+            Assert.AreEqual(shell.ContentSlot, cityMapHost.parent, "and the host IS a direct child of ContentSlot");
             Assert.AreNotEqual(shell.ShellCanvas.transform, cityMapRoot.parent,
                 "and NOT the Canvas root — the exact degenerate case an unset mountParent would produce");
 
@@ -233,13 +238,17 @@ namespace MafiaCleanCity.Shell.Tests
             yield return null;
             Assert.AreEqual(3, shell.ShellCanvas.transform.childCount,
                 "STILL exactly 3 Canvas children after a SECOND tenant — confinement holds across swaps");
-            Transform lieutenantBackdrop = shell.ContentSlot.Find("LieutenantBackdrop");
+            Transform lieutenantHost = shell.ContentSlot.Find("Tenant_LieutenantScreenController");
+            Assert.IsNotNull(lieutenantHost, "the Org tenant's HOST ('Tenant_LieutenantScreenController') is a direct child of ContentSlot");
+            Transform lieutenantBackdrop = lieutenantHost.Find("LieutenantBackdrop");
             Assert.IsNotNull(lieutenantBackdrop,
-                "the Org tenant's OWN named object ('LieutenantBackdrop', LieutenantScreenController.BuildLayout) exists as a DIRECT child of ContentSlot");
-            Assert.AreEqual(shell.ContentSlot, lieutenantBackdrop.parent, "the Org tenant's effective parent IS ContentSlot");
+                "the Org tenant's OWN named object ('LieutenantBackdrop', LieutenantScreenController.BuildLayout) exists as a direct child of ITS HOST (two levels below ContentSlot)");
+            Assert.AreEqual(lieutenantHost, lieutenantBackdrop.parent, "the Org tenant's effective parent IS its host");
+            Assert.AreEqual(shell.ContentSlot, lieutenantHost.parent, "and the host IS a direct child of ContentSlot");
             Assert.AreNotEqual(shell.ShellCanvas.transform, lieutenantBackdrop.parent, "and NOT the Canvas root");
-            Assert.IsNull(shell.ContentSlot.Find("CityMapRoot"),
-                "the FIRST tenant's object is genuinely gone — unmount/remount swaps, it doesn't accumulate");
+            // `CityMapRoot` n'est plus JAMAIS enfant direct de ContentSlot (monté ou non) : ce qui prouve que le premier locataire est parti est l'absence de son HÔTE.
+            Assert.IsNull(shell.ContentSlot.Find("Tenant_CityMapController"),
+                "the FIRST tenant's host is genuinely gone — unmount/remount swaps, it doesn't accumulate");
 
             // Non-occlusion via SIBLING ORDER (design C1-F2 explicitly sanctions "ordre de frères OU
             // test de raycast" — sibling order is deterministic under batchmode, unlike a real
@@ -385,7 +394,7 @@ namespace MafiaCleanCity.Shell.Tests
             const int districtId = 16;
             cityMapB.SelectDistrict(districtId);
             yield return null;
-            Transform enterBtnT = shell.ContentSlot.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
+            Transform enterBtnT = shell.ContentSlot.Find("Tenant_CityMapController")?.Find("DetailPanel")?.Find("Footer")?.Find("EnterButton");
             Assert.IsNotNull(enterBtnT, "'Entrer' existe");
             Button enterBtn = enterBtnT.GetComponent<Button>();
             float interactElapsed = 0f;

@@ -173,7 +173,7 @@ namespace MafiaCleanCity.Capture.Tests
             fin = Time.realtimeSinceStartup + 30f;
             while (!carte.IsLoaded && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsTrue(carte.IsLoaded, "P2 : la carte n'a pas chargé ses districts");
-            Transform racineCarte = shell.ContentSlot.Find("CityMapRoot");
+            Transform racineCarte = shell.ContentSlot.Find("Tenant_CityMapController")?.Find("CityMapRoot");
             Assert.IsNotNull(racineCarte, "P2 : la carte monte son `CityMapRoot` dans le slot de contenu du shell");
             int noeuds = racineCarte.GetComponentsInChildren<Transform>(true).Length;
             Assert.Greater(noeuds, 20, $"P2 : la carte n'a rien construit ({noeuds} nœuds)");

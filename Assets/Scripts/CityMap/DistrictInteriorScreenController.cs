@@ -296,14 +296,13 @@ namespace MafiaCleanCity.CityMap
             // 6 frères par-dessus l'écran). Le patron de Shop (SetAsLastSibling posé dans
             // SetMountParent + réaffirmé par OnTransformParentChanged) NE SE TRANSPOSE PAS ICI tel
             // quel : Shop EST son propre RectTransform de contenu, alors qu'ici le contenu vit dans
-            // `root`, un GameObject SÉPARÉ créé paresseusement (BuildRoot) et parenté directement
-            // sous ContentSlot — le host de ce contrôleur (celui que le shell reparente) ne porte
-            // aucun visuel, donc `OnTransformParentChanged` dessus ne protégerait rien. `root` n'est
-            // jamais re-parenté après sa création (rien ne le touche hors ce fichier), mais
-            // `MonterLocataireEnSurimpression<T>` empile d'AUTRES locataires comme simples frères
-            // sous ContentSlot SANS le vider (c'est le sens même de « en surimpression ») : on
-            // réaffirme donc l'ordre à CHAQUE Render() plutôt qu'à un seul événement — idempotent,
-            // sans coût, et ça couvre aussi bien la construction initiale que tout ré-rendu.
+            // `root`, un GameObject SÉPARÉ créé paresseusement (BuildRoot) et parenté sous `mountParent`
+            // (TD-955 : l'HÔTE du district, enfant direct de ContentSlot et porteur de l'écran). `root` n'est
+            // jamais re-parenté après sa création (rien ne le touche hors ce fichier). Chaque surimpression
+            // empile son propre hôte comme enfant de ContentSlot SANS le vider (c'est le sens même de « en
+            // surimpression ») : réaffirmer l'ordre à CHAQUE Render() ne joue donc plus qu'à l'INTÉRIEUR de
+            // l'hôte — un re-rendu du district cesse de recouvrir la surimpression ouverte par-dessus lui
+            // (correctif de production, falsifiable S12). Idempotent, sans coût.
             root.SetAsLastSibling();
             ClearContent();
             renderedTexts.Clear();

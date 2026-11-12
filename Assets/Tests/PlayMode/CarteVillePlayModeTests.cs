@@ -232,15 +232,15 @@ namespace MafiaCleanCity.Shell.Tests
             yield return null;
             yield return null;
 
-            // Fratrie NOMMÉE : les parties propres de cet écran (CityMapRoot, DetailPanel) vivent sous
-            // ContentSlot en frères de leur hôte nu — tout AUTRE frère d'après est un occultant.
+            // Fratrie de l'HÔTE sous ContentSlot : les parties propres de cet écran (CityMapRoot, DetailPanel) vivent
+            // SOUS l'hôte (TD-955), plus parmi ses frères — tout frère d'après, quel qu'il soit, est un occultant.
+            // (La liste blanche des deux noms est retirée : elle excluait des frères qui n'existent plus, et rendait ce balayage vacueux.)
             Transform parent = carte.transform.parent;
             var occultants = new List<string>();
             for (int k = carte.transform.GetSiblingIndex() + 1; k < parent.childCount; k++)
             {
                 Transform f = parent.GetChild(k);
                 if (!f.gameObject.activeInHierarchy) continue;
-                if (f.name == "CityMapRoot" || f.name == "DetailPanel") continue;
                 occultants.Add(f.name);
             }
             Assert.IsEmpty(occultants, "la carte se fait recouvrir par : [" + string.Join(", ", occultants) + "]");
