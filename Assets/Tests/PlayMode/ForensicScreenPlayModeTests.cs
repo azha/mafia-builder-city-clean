@@ -483,8 +483,9 @@ namespace MafiaCleanCity.Operational.Tests
         [Category("ScreenB7")]
         public IEnumerator ScreenB7D5_GestesEteints_AucuneRequete_CompteurMisALEpreuve()
         {
-            GameObject es = EventSystem.current == null ? new GameObject("fil_es", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule))   /* 12/11 : jamais StandaloneInputModule — sous Input System il lève à chaque image et 78 tests rougissaient à sa suite (run 5) */ : null;
-            try
+            // ㊴ TD-988 (§0 du design) : la fixture UNIQUE `FilEventSystem` — elle prend `current` même sur un résiduel, pose son module, et
+            // asserte ses postconditions (avant : un EventSystem créé seulement si `current` était null, ce qui laissait tourner D5 contre le résiduel).
+            using (new FilEventSystem())
             {
                 ForensicScreenController ecran = MonterEcran();
                 ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4());   // arrête l'auto-chargement
@@ -519,7 +520,6 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.IsFalse(AUnGestionnaireDeClic(Toucher(pied)), "(c) « ACHETER DU RENSEIGNEMENT » éteint ne doit porter aucun gestionnaire de clic");
                 Assert.AreEqual(avant, ecran.RequetesEmises, "(c) aucune requête");
             }
-            finally { if (es != null) Object.DestroyImmediate(es); }
         }
 
         private static List<RaycastResult> Toucher(RectTransform rt)
@@ -1108,8 +1108,8 @@ namespace MafiaCleanCity.Operational.Tests
         private List<string> NotesDuPiedVisibles() =>
             RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(false).Select(t => t.text).Where(t => t != null && t.Contains(PrixNonServi)).ToList();
 
-        /// <summary>TD-891 (ruling f2 11/11) : prix SERVI ⇒ les deux notes « le prix n’est pas servi » (vue pistes, vue acteurs) sont RETIRÉES — fausses —
-        /// et rien n'est inventé à leur place ; le geste reste éteint. CONTRÔLE POSITIF : prix absent ⇒ la note est là dans les deux vues (comportement
+        /// <summary>TD-891 (ruling f2 11/11) : prix SERVI ⇒ les deux notes « le prix n’est pas servi » (vue pistes, vue acteurs) sont RETIRÉES — fausses ;
+        /// depuis TD-988, le pied des acteurs dit le PRIX à leur place (contenu gardé par G1) et le `.cta6` des pistes reste éteint. CONTRÔLE POSITIF : prix absent ⇒ la note est là dans les deux vues (comportement
         /// d'avant) — le compte voit bien la phrase quand elle existe.</summary>
         [UnityTest]
         [Category("ScreenB7")]
@@ -1141,12 +1141,12 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsEmpty(NotesDuPiedVisibles(), "prix servi : « le prix n’est pas servi » est FAUX, il ne s'affiche pas (vue pistes)");
             Assert.AreEqual(1, PiedsVisibles(), "prix servi : le pied des PISTES reste (il porte le geste éteint)");
             Assert.IsTrue(RacineEcran().GetComponentsInChildren<Transform>(false).Any(t => t.name == "BoutonAcheter"), "le geste éteint reste montré (vue pistes)");
-            Assert.IsFalse(RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(false).Any(t => t.text != null && (t.text.Contains("8 000") || t.text.Contains("8000"))),
-                "aucun montant affiché : il attend son cadre (TD-988)");
+            // (TD-988 : l'ancienne assertion « aucun montant affiché » est RETIRÉE — verte à vide, elle cherchait « 8 000 » avec une espace 0x20 quand
+            //  `Argent` sépare par U+202F. Le montant est désormais DIT en vue acteurs, et c'est G1 (`ScreenB7RG1_…`) qui le garde, formateur APPELÉ.)
             ecran.Basculer();
             yield return null;
             Assert.IsEmpty(NotesDuPiedVisibles(), "prix servi : la note des acteurs ne s'affiche pas non plus");
-            Assert.AreEqual(0, PiedsVisibles(), "prix servi : le pied des ACTEURS n'est pas dessiné (il ne portait que la note : une bande vide serait un écart B)");
+            Assert.AreEqual(1, PiedsVisibles(), "prix servi : le pied des acteurs est dessiné, il porte désormais la note du prix (TD-988 livré ; le contenu est gardé par G1)");
             Assert.AreEqual(requetes, ecran.RequetesEmises, "rendre et basculer avec un prix servi n'émettent aucune requête (le geste éteint est gardé ailleurs)");
         }
 
@@ -1177,8 +1177,412 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("—", Texte("Elast/Contenu/Pistes/Piste0/Mot"), "la comptabilité reste éteinte");
         }
 
-        // MÉTIER ICI — ajouter ici les tests de PARCOURS (signup → session/open → la route) et
-        // les tests d'état (AppliquerEtat sur un corps fabriqué via RendrePourTest), patron ㊲
-        // §§ 1/3/5 de ReputationScreenPlayModeTests.
+        // ═══ ㊴ TD-988 — ACHETER DU RENSEIGNEMENT (DESIGN `Tools/acheter-renseignement-39/DESIGN.md` v4, revue ⊥ 4 APPROVED) ═══════════
+
+        /// <summary>§0 du design — LA fixture d'EventSystem, UN site, cité par G2, G5, G8, la falsifiable et D5. Elle ferme SÉPARÉMENT les deux
+        /// élections flaky d'un domaine PlayMode qui peut porter un EventSystem résiduel d'un test voisin : (1) qui est `current` — posé par le
+        /// SETTER PUBLIC (`EventSystem.cs:32-48`, il déplace l'instance à l'index 0) ; (2) quel module est `currentInputModule` — posé par
+        /// RÉFLEXION sur `m_CurrentInputModule` (patron `CharpenteMontageLocatairesPlayModeTests`, aucun `yield` requis). Module
+        /// `InputSystemUIInputModule` : `activeInputHandler: 1` (Input System seul). Elle ASSERTE ses 3 postconditions avant de rendre la main :
+        /// une fixture muette rougit AVANT la garde qui l'emploie. ⚠️ La 3ᵉ (`HasActiveInputModule`) est une précondition d'INSTRUMENT, pas une
+        /// propriété de jeu : sous `MonterEcran()` l'EventSystem vient du TEST (TD-1216 : ㊴ n'a pas de garde de module sur un EventSystem de
+        /// production). `poserCurrent: false` n'existe QUE pour le contrôle positif de la fixture (MAJOR 3 de la revue 4).</summary>
+        private sealed class FilEventSystem : System.IDisposable
+        {
+            public readonly GameObject Go;
+            public readonly EventSystem Es;
+
+            public FilEventSystem(bool poserCurrent = true)
+            {
+                Go = new GameObject("fil_es", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+                Es = Go.GetComponent<EventSystem>();
+                if (poserCurrent) EventSystem.current = Es;
+                var champ = typeof(EventSystem).GetField("m_CurrentInputModule",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                Assert.IsNotNull(champ, "m_CurrentInputModule introuvable : le package com.unity.ugui a renommé le champ (Deviation 9 du design)");
+                champ.SetValue(Es, Go.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
+                if (!poserCurrent) return;
+                Assert.IsTrue(ReferenceEquals(EventSystem.current, Es), "fixture : EventSystem.current n'est pas l'instance de la fixture (un résiduel a gagné l'élection)");
+                Assert.IsNotNull(Es.currentInputModule, "fixture : aucun module d'entrée sélectionné");
+                Assert.IsTrue(ProductionClickSupport.HasActiveInputModule(Es, out string d), "fixture (précondition d'instrument) : " + d);
+            }
+
+            public void Dispose() { Object.DestroyImmediate(Go); }   // inconditionnel : la fixture POSSÈDE son objet
+        }
+
+        private const string RefDe0 = "4f21aaaa";   // la 1ʳᵉ ligne de `RosterDe4()` (steady)
+        private const string CorpsAchat = "{\"payload\":{\"data\":{\"purchaseId\":\"p-1\",\"band\":\"watching\",\"costCents\":800000}}}";
+        private static string CorpsRefus(string code, string cle) =>
+            "{\"ok\":false,\"payload\":{\"error\":{\"code\":\"" + code + "\",\"message\":\"message de dev, jamais montré\""
+            + (cle == null ? "" : ",\"user_facing_i18n_key\":\"" + cle + "\"") + "}}}";
+
+        private Transform Ligne(int i) => Sous($"Elast/Contenu/Acteurs/Acteur{i}");
+        private Button GesteDe(int i) { Transform t = Ligne(i).Find("Renseignement"); return t != null ? t.GetComponent<Button>() : null; }
+        private string NoteDuPied() => Texte("Pied/Note");
+
+        /// <summary>Monte l'écran, rend le roster de 4 (3 vivants + 1 `gone`), prix servi ou non, et bascule en vue ACTEURS.</summary>
+        private IEnumerator MonterActeurs(ForensicScreenController ecran, long? prix)
+        {
+            ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, prix);
+            yield return null;
+            ecran.Basculer();
+            yield return null; yield return null;
+            Assert.AreEqual(VueDossier.Acteurs, ecran.Vue, "précondition : vue des acteurs");
+        }
+
+        /// <summary>Contrôle positif de la FIXTURE (§6 du design, MAJOR 3 de la revue 4) : le monde qui la fait mordre est FABRIQUÉ — un EventSystem
+        /// RÉSIDUEL créé AVANT elle. Sans la ligne 2 (le setter), `current` reste le résiduel ⇒ la postcondition `ReferenceEquals` serait fausse ;
+        /// avec, la fixture prend la main. Dans un domaine propre, retirer la ligne 2 ne rougirait PAS (le getter rend `m_EventSystems[0]`).</summary>
+        [Test]
+        [Category("ScreenB7")]
+        public void ScreenB7RG0_LaFixture_PrendLaMainSurUnEventSystemResiduel_ControleSansSetter()
+        {
+            GameObject residuel = new GameObject("es_residuel", typeof(EventSystem));
+            try
+            {
+                EventSystem.current = residuel.GetComponent<EventSystem>();   // le résiduel tient l'élection, comme un voisin qui n'a rien rendu
+                using (var sans = new FilEventSystem(poserCurrent: false))
+                    Assert.IsFalse(ReferenceEquals(EventSystem.current, sans.Es), "CONTRÔLE : sans le setter, le résiduel garde `current` — la postcondition DOIT voir l'écart");
+                using (var fil = new FilEventSystem())
+                    Assert.IsTrue(ReferenceEquals(EventSystem.current, fil.Es), "avec le setter, la fixture prend la main malgré le résiduel");
+            }
+            finally { Object.DestroyImmediate(residuel); }
+        }
+
+        /// <summary>G1 — remplace l'ancien « aucun montant affiché » (vert à vide : il cherchait « 8 000 » avec une espace 0x20, `Argent` sépare par
+        /// U+202F). UN SI-ET-SEULEMENT-SI : vue acteurs, prix servi ⇒ le pied est dessiné ET sa note contient le retour d'`Argent.DepuisCentimes`
+        /// APPELÉ ; prix absent ⇒ le pied est dessiné et porte la note d'avant, sans montant. Et un ENSEMBLE : `Libelle.ClesEnRepli` ne porte
+        /// qu'UNE clé `forensic.bloc.le_renseignement_coute…` (une note composée par `Riche` en ajouterait une 2ᵉ, parasite — contrôle exécuté ici).
+        /// Bundle SERVANT la clé : la phrase servie gagne et l'or du montant survit (valeur substituée, jamais re-scannée).</summary>
+        [UnityTest]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG1_LePrixServi_EstDitAuPiedDesActeurs_SiEtSeulementSi()
+        {
+            string montant = MafiaCleanCity.Shell.Argent.DepuisCentimes("800000", "fr");
+            const string cle = "forensic.bloc.le_renseignement_coute_montant_par_acteur";
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // bundle muet : locale du montant = le français de la maquette
+            try
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                MafiaCleanCity.I18n.Libelle.RemettreLesCompteurs();
+                yield return MonterActeurs(ecran, 800000L);
+                Assert.AreEqual(1, PiedsVisibles(), "prix servi : le pied des acteurs est dessiné");
+                StringAssert.Contains(montant, NoteDuPied(), "prix servi : la note porte le montant FORMATÉ PAR `Argent` (appelé, jamais recopié)");
+                StringAssert.Contains(montant, Nu(NoteDuPied()), "le montant est du TEXTE, pas un fragment de balise");
+                StringAssert.DoesNotContain("{montant}", NoteDuPied(), "le trou est rempli");
+                StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color>", NoteDuPied(), "l'or va sur le MONTANT");
+                Assert.IsEmpty(NotesDuPiedVisibles(), "« le prix n’est pas servi » serait faux");
+                List<string> cles = MafiaCleanCity.I18n.Libelle.ClesEnRepli.Where(k => k.StartsWith("forensic.bloc.le_renseignement_coute")).ToList();
+                CollectionAssert.AreEqual(new[] { cle }, cles, "UNE clé en repli pour la note du prix, la clé DÉRIVÉE du littéral — jamais une clé du texte rempli");
+                // CONTRÔLE : ce qu'une composition `Riche(Gabarit(…))` ferait — rappeler `Lib` sur la chaîne remplie — ajoute une clé parasite, et l'ENSEMBLE la voit
+                MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", Nu(NoteDuPied()));
+                Assert.AreEqual(2, MafiaCleanCity.I18n.Libelle.ClesEnRepli.Count(k => k.StartsWith("forensic.bloc.le_renseignement_coute")),
+                    "CONTRÔLE : une clé parasite se voit dans l'ensemble (le compte de G1 discrimine)");
+
+                // la clé SERVIE : la phrase du bundle gagne, le trou est rempli, l'or survit
+                MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { [cle] = "SERVI : {montant} l’acteur" });
+                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, 800000L);
+                yield return null;
+                StringAssert.StartsWith("SERVI : ", NoteDuPied(), "bundle servant la clé : la phrase servie");
+                StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color>", NoteDuPied(), "l'or survit dans la phrase servie");
+                MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
+                // L'AUTRE MOITIÉ : prix absent ⇒ le pied est dessiné, il porte la note d'avant, et aucun montant
+                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, null);
+                yield return null;
+                Assert.AreEqual(1, PiedsVisibles(), "prix absent : le pied des acteurs est dessiné (note « le prix n’est pas servi »)");
+                Assert.AreEqual(1, NotesDuPiedVisibles().Count, "prix absent : la note d'avant");
+                StringAssert.DoesNotContain(montant, NoteDuPied(), "CONTRÔLE : prix absent ⇒ aucun montant (comparé au retour APPELÉ)");
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+        }
+
+        /// <summary>LA FALSIFIABLE (§3) + G2 (l'EFFET du geste) + G8 (le hit-testing) — sous la fixture. Prix servi, roster de 4 : 3 `.rg` ALLUMÉS
+        /// (cliquables ET joignables : le raycast de leur centre touche CE `.rg` en premier), le `gone` n'en a pas. Un clic de production sur le 1ᵉʳ :
+        /// pendant le vol, TOUT s'éteint ; la requête part (+1 exactement) ; sur le corps `watching`, la ligne porte `.rgr` (le mot de la bande) À LA
+        /// PLACE du `.rg`, 2 gestes restent allumés, le pied ajoute le mot 7. ANTI-VACUITÉ de G8 en AMONT : le raycast voit bien un gestionnaire
+        /// sur la PORTE (cible de contrôle). CONTRÔLE de G8 : le fond d'un `.rg` allumé repassé non raycastable ⇒ le raycast n'atteint plus le `.rg` ni aucun gestionnaire de clic
+        /// (seul reste le capteur du décor).</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG2_LeGeste_JoignableAuDoigt_Achete_EtLaLignePorteCeQuIlADonne()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+
+                Button porte = Sous("Compteurs/Fenetre2").GetComponent<Button>();
+                Assert.IsTrue(AUnGestionnaireDeClic(Toucher((RectTransform)porte.transform)), "ANTI-VACUITÉ : le raycast voit le gestionnaire de la porte");
+
+                Assert.AreEqual(3, ecran.GestesAllumes, "3 et pas 4 : le `gone` n'a pas de geste");
+                Assert.IsNull(Ligne(3).Find("Renseignement"), "le `gone` n'a pas de `.rg`");
+                for (int i = 0; i < 3; i++)
+                {
+                    Button b = GesteDe(i);
+                    Assert.IsNotNull(b, $"ligne {i} : le `.rg` porte un Button");
+                    Assert.IsTrue(b.interactable, $"ligne {i} : interactable");
+                    Assert.IsNotNull(b.targetGraphic, $"ligne {i} : targetGraphic");
+                    Assert.IsTrue(b.targetGraphic.raycastTarget, $"ligne {i} : le fond du `.rg` est raycastable (sans quoi aucun doigt ne l'atteint)");
+                    RectTransform rt = (RectTransform)b.transform;
+                    Assert.Greater(rt.rect.width, 0f); Assert.Greater(rt.rect.height, 0f);
+                    // le joueur FAIT DÉFILER jusqu'à la ligne (mesuré au run 3 : à la résolution du banc la 3ᵉ ligne est sous le bord de la fenêtre,
+                    // et le RectMask2D filtre le raycast de ce qui est caché — c'est voulu : on ne touche pas ce qu'on ne voit pas)
+                    Assert.IsTrue(AmenerDansLaFenetre(ecran, rt), $"ligne {i} : aucune position de défilement ne montre le centre du `.rg`");
+                    List<RaycastResult> r = Toucher(rt);
+                    Assert.Greater(r.Count, 0, $"ligne {i} : le raycast du centre ne touche rien (le roster sort-il de la fenêtre ?)");
+                    Assert.AreSame(b.gameObject, r[0].gameObject, $"ligne {i} : le raycast du centre touche ce `.rg` EN PREMIER (touché : {r[0].gameObject.name})");
+                }
+
+                // CONTRÔLE de G8 : un `.rg` allumé dont le fond n'est pas raycastable n'est atteint par aucun doigt
+                Image fond1 = (Image)GesteDe(1).targetGraphic;
+                Assert.IsTrue(AmenerDansLaFenetre(ecran, (RectTransform)GesteDe(1).transform));
+                Assert.AreSame(GesteDe(1).gameObject, Toucher((RectTransform)GesteDe(1).transform)[0].gameObject,
+                    "précondition du contrôle : la ligne 1 est dans la fenêtre et son raycast la touche (sinon le « 0 » ci-dessous serait vrai à vide)");
+                fond1.raycastTarget = false;
+                // Derrière le `.rg` il reste UNE cible, le `Decor/Capteur` du décor de scène (plein écran, transparent, raycastable : il empêche un clic
+                // de traverser l'écran ; mesuré au run 4 — la prémisse « 0 cible derrière » du design était fausse). Le contrôle porte donc sur la
+                // PROPRIÉTÉ : le doigt n'atteint plus le `.rg`, ni aucun gestionnaire de clic.
+                List<RaycastResult> sansFond = Toucher((RectTransform)GesteDe(1).transform);
+                Assert.IsFalse(sansFond.Any(x => x.gameObject == GesteDe(1).gameObject), "CONTRÔLE : fond non raycastable ⇒ le raycast ne touche plus le `.rg`");
+                Assert.IsFalse(AUnGestionnaireDeClic(sansFond), "CONTRÔLE : … ni aucun gestionnaire de clic");
+                Assert.IsTrue(sansFond.Count == 0 || sansFond[0].gameObject.name == "Capteur",
+                    $"CONTRÔLE : seule cible restante admise, le capteur du décor (touché : {(sansFond.Count > 0 ? sansFond[0].gameObject.name : "rien")})");
+                fond1.raycastTarget = true;
+
+                // le clic de production (jamais `onClick.Invoke`, qui court-circuite IsActive/IsInteractable)
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchat);
+                int avant = ecran.RequetesEmises;
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(0)));
+                Assert.AreEqual(0, ecran.GestesAllumes, "pendant le vol, TOUS les gestes sont éteints (le double-clic est fermé)");
+                yield return null; yield return null; yield return null;
+                Assert.AreEqual(avant + 1, ecran.RequetesEmises, "la requête d'achat part : +1 exactement");
+                Assert.IsTrue(ecran.BandesAchetees.TryGetValue(RefDe0, out string bande) && bande == "watching", "la bande servie est retenue");
+                Assert.IsNull(Ligne(0).Find("Renseignement"), "la ligne achetée n'a plus de `.rg` : il n'est pas éteint, il n'est pas construit");
+                Transform revele = Ligne(0).Find("Revele");
+                Assert.IsNotNull(revele, "la ligne achetée porte `.rgr`");
+                Assert.AreEqual(ForensicResolvers.MotDeLaBande("watching"), revele.GetComponent<TMPro.TextMeshProUGUI>().text, "`.rgr` dit le mot de la bande");
+                Assert.IsFalse(revele.GetComponent<Graphic>().raycastTarget, "`.rgr` est un texte : jamais raycastable");
+                Assert.AreEqual("Revele", Ligne(0).GetChild(Ligne(0).childCount - 1).name, "`.rgr` est le DERNIER enfant, à la place du `.rg`");
+                Assert.AreEqual(2, ecran.GestesAllumes, "après l'achat, les 2 autres gestes se RALLUMENT (Rendre)");
+                StringAssert.Contains(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "ce que vous venez d’apprendre ne sera pas redit : notez-le"), NoteDuPied(),
+                    "après l'achat, le pied dit que la bande ne sera pas redite (mot 7)");
+                Assert.IsNull(ecran.PhraseDeRefus, "un achat réussi n'est pas un refus");
+            }
+        }
+
+        /// <summary>Fait défiler la fenêtre de l'écran (sa `ListeDefilante`) jusqu'à ce que le CENTRE de `rt` soit dans la fenêtre : essaie le haut,
+        /// le milieu, le bas. Vrai si une position le montre.</summary>
+        private static bool AmenerDansLaFenetre(ForensicScreenController ecran, RectTransform rt)
+        {
+            ScrollRect sr = ecran.FenetreDefilante != null ? ecran.FenetreDefilante.Defilement : null;
+            Assert.IsNotNull(sr, "précondition : la fenêtre défilante de l'écran existe");
+            foreach (float pos in new[] { 1f, 0.5f, 0f })
+            {
+                sr.StopMovement();
+                sr.verticalNormalizedPosition = pos;
+                Canvas.ForceUpdateCanvases();
+                Vector2 centre = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));
+                if (RectTransformUtility.RectangleContainsScreenPoint(sr.viewport, centre, null)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>CONTRÔLE POSITIF de G2 : prix NON servi ⇒ 0 geste allumé, aucun montant, et un clic de production sur CHACUNE des lignes
+        /// n'émet AUCUNE requête (c'est l'absence d'effet qu'on observe).</summary>
+        [UnityTest]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG2b_PrixNonServi_ZeroGeste_AucuneRequeteSurAucuneLigne()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, null);
+                Assert.AreEqual(0, ecran.GestesAllumes, "prix non servi : aucun geste allumé");
+                StringAssert.DoesNotContain(MafiaCleanCity.Shell.Argent.DepuisCentimes("800000", "fr"), NoteDuPied());
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchat);
+                int avant = ecran.RequetesEmises;
+                for (int i = 0; i < 3; i++)
+                {
+                    Button b = GesteDe(i);
+                    Assert.IsFalse(b.interactable, $"ligne {i} : éteinte");
+                    ProductionClickSupport.Click(b);
+                    yield return null; yield return null;
+                }
+                Assert.AreEqual(avant, ecran.RequetesEmises, "un geste éteint n'émet rien, sur aucune ligne");
+                Assert.AreEqual(0, ecran.BandesAchetees.Count);
+            }
+        }
+
+        /// <summary>G3 STRUCTURELLE — chaque `.rg` allumé a son `Image` ET son `CanvasRenderer`, son bord est la recette VIVE (`.rg.vif` : l'or
+        /// #b08d3e, pas le #2a3648 de l'éteint) et son texte l'encre d'or (#f2c96b) — les DEUX propriétés de la règle CSS ; le `.rgr` est un
+        /// `MaskableGraphic` sous le `RectMask2D`. CONTRÔLES : un `.rg` ÉTEINT a le bord et l'encre éteints ; un bloc sans `Image` est vu par le
+        /// même relevé.</summary>
+        [UnityTest]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG3_LeGesteAllume_PorteSonRenduEtSonBordVif_LeRevele_EstMasquable()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                Color or = DesignTokens.Current.hudHairlineGold, eteint = new Color32(0x2A, 0x36, 0x48, 0xFF);
+                for (int i = 0; i < 3; i++)
+                {
+                    GameObject rg = GesteDe(i).gameObject;
+                    Assert.IsEmpty(DefautsDeRendu(rg), $"ligne {i} : {string.Join(", ", DefautsDeRendu(rg))}");
+                    Image bord = rg.transform.Find("Filets/Haut").GetComponent<Image>();
+                    Assert.Less(Ecart(bord.color, or), Ecart(bord.color, eteint), $"ligne {i} : le bord du `.rg` allumé est l'OR de `.rg.vif` (lu {bord.color})");
+                    Assert.IsTrue(Meme(DesignTokens.Current.hudMoneyGold, rg.transform.Find("Libelle").GetComponent<TMPro.TextMeshProUGUI>().color),
+                        $"ligne {i} : l'encre du `.rg` allumé est l'or #f2c96b");
+                }
+                GameObject nu = new GameObject("sans_rendu", typeof(RectTransform));
+                try { Assert.IsNotEmpty(DefautsDeRendu(nu), "CONTRÔLE : un bloc sans Image (donc sans rien qui dessine) est vu par le relevé"); }
+                finally { Object.DestroyImmediate(nu); }
+
+                // après un achat : `.rgr` masquable ; CONTRÔLE : prix absent ⇒ bord et encre éteints
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchat);
+                ProductionClickSupport.Click(GesteDe(0));
+                yield return null; yield return null; yield return null;
+                Graphic rgr = Ligne(0).Find("Revele").GetComponent<Graphic>();
+                Assert.IsInstanceOf<MaskableGraphic>(rgr, "`.rgr` est un MaskableGraphic");
+                Assert.IsNotNull(rgr.GetComponentInParent<RectMask2D>(), "`.rgr` est sous le RectMask2D de la fenêtre");
+                Assert.IsNotNull(rgr.GetComponent<CanvasRenderer>(), "`.rgr` porte son CanvasRenderer");
+
+                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, null);
+                yield return null; yield return null;
+                Transform rgEteint = Ligne(1).Find("Renseignement");
+                Image bordEteint = rgEteint.Find("Filets/Haut").GetComponent<Image>();
+                Assert.Less(Ecart(bordEteint.color, eteint), Ecart(bordEteint.color, or), "CONTRÔLE : le `.rg` éteint garde le bord #2a3648");
+                Assert.IsFalse(Meme(DesignTokens.Current.hudMoneyGold, rgEteint.Find("Libelle").GetComponent<TMPro.TextMeshProUGUI>().color), "CONTRÔLE : encre éteinte");
+            }
+        }
+
+        private static List<string> DefautsDeRendu(GameObject go)
+        {
+            var defauts = new List<string>();
+            foreach (Graphic g in go.GetComponents<Graphic>())
+                if (g.GetComponent<CanvasRenderer>() == null) defauts.Add($"{go.name}.{g.GetType().Name} sans CanvasRenderer");
+            if (go.GetComponent<Image>() == null) defauts.Add($"{go.name} sans Image");
+            return defauts;
+        }
+
+        /// <summary>G4 — les QUATRE bandes du domaine (`0099_internal_affairs_targets.sql:40-45`) rendent 4 mots DISTINCTS, aucun égal à la valeur
+        /// servie. CONTRÔLE : une 5ᵉ valeur ⇒ « état inconnu », distinct des 4 mots ET de la valeur brute.</summary>
+        [Test]
+        [Category("ScreenB7")]
+        public void ScreenB7RG4_LesQuatreBandes_QuatreMots_JamaisLaValeurBrute()
+        {
+            string[] bandes = { "silent", "watching", "investigating", "revealing" };
+            var mots = new HashSet<string>();
+            foreach (string b in bandes)
+            {
+                string mot = ForensicResolvers.MotDeLaBande(b);
+                Assert.IsFalse(string.IsNullOrEmpty(mot), b);
+                Assert.AreNotEqual(b, mot, $"{b} : jamais la valeur brute");
+                mots.Add(mot);
+            }
+            Assert.AreEqual(4, mots.Count, "quatre bandes, quatre mots");
+            string inconnu = ForensicResolvers.MotDeLaBande("inconnue");
+            Assert.AreEqual(MafiaCleanCity.I18n.Repli.EtatInconnu, inconnu, "CONTRÔLE : hors domaine ⇒ « état inconnu »");
+            Assert.IsFalse(mots.Contains(inconnu));
+            Assert.AreNotEqual("inconnue", inconnu);
+        }
+
+        /// <summary>G5 — le refus DISCRIMINÉ, sous la fixture, le compte d'allumés asserté APRÈS CHAQUE branche (c'est la garde de M1 : sans
+        /// `Rendre()` dans les branches terminales, le vol aurait éteint les 3 et rien ne les rallumerait). 402 sans clé servie ⇒ le mot 9, jamais
+        /// vide ni le message de dev, 3 allumés ; un SECOND 402 sur la même ligne repart (+1) — « rallumé » et non « allumé à l'écran mais mort au
+        /// doigt ». 402 avec la clé servie ⇒ la phrase servie. 404 ⇒ le mot 8, 2 allumés (CETTE ligne éteinte pour la session, même après
+        /// reconstruction). 500 ⇒ « on ne sait pas », 2 allumés (la 404 reste éteinte).</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG5_LeRefusDiscrimine_RallumeCeQuIlDoit_ApresChaqueBranche()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            try
+            {
+                using (new FilEventSystem())
+                {
+                    ForensicScreenController ecran = MonterEcran();
+                    yield return null;
+                    yield return MonterActeurs(ecran, 800000L);
+                    string mot9 = MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "vous n’avez pas de quoi le payer");
+                    string mot8 = MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "personne n’a rien à dire sur lui");
+
+                    // 402, bundle muet
+                    ecran.ClientPourTest.ReponseDAchatPourTest = () => (402L, CorpsRefus("PAYMENT_REQUIRED", "error.payment.required"));
+                    int avant = ecran.RequetesEmises;
+                    ProductionClickSupport.Click(GesteDe(0));
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual(avant + 1, ecran.RequetesEmises);
+                    Assert.AreEqual("PAYMENT_REQUIRED", ecran.DernierCodeDeRefus);
+                    Assert.AreEqual(mot9, ecran.PhraseDeRefus, "402, clé non servie ⇒ le mot 9 (repli), jamais vide");
+                    Assert.AreEqual(mot9, Texte("Panneau/Titre"), "le panneau dit le refus");
+                    StringAssert.DoesNotContain("message de dev", Texte("Panneau/Titre") + Texte("Panneau/Texte"));
+                    Assert.IsTrue(Meme(DesignTokens.Current.accentDanger, Sous("Panneau/Titre").GetComponent<TMPro.TextMeshProUGUI>().color), "402 : rouge");
+                    Assert.AreEqual(3, ecran.GestesAllumes, "402 : les 3 gestes se RALLUMENT");
+                    Button b0 = GesteDe(0);
+                    Assert.IsTrue(b0.interactable && b0.targetGraphic.raycastTarget, "rallumé : cliquable ET joignable");
+
+                    // un SECOND 402 sur la même ligne repart — clé servie cette fois
+                    MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { ["error.payment.required"] = "Pas assez d’argent, servi." });
+                    ProductionClickSupport.Click(b0);
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual(avant + 2, ecran.RequetesEmises, "le second 402 repart : le geste était bien rallumé au doigt");
+                    Assert.AreEqual("Pas assez d’argent, servi.", ecran.PhraseDeRefus, "402, clé servie ⇒ la phrase servie");
+                    Assert.AreEqual(3, ecran.GestesAllumes);
+                    MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
+                    // 404 sur la ligne 1
+                    ecran.ClientPourTest.ReponseDAchatPourTest = () => (404L, CorpsRefus("RESOURCE_NOT_FOUND", "error.resource.not_found"));
+                    ProductionClickSupport.Click(GesteDe(1));
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual(mot8, ecran.PhraseDeRefus, "404 ⇒ le mot 8");
+                    Assert.IsTrue(Meme(DesignTokens.Current.accentWarning, Sous("Panneau/Titre").GetComponent<TMPro.TextMeshProUGUI>().color), "404 : orange");
+                    Assert.AreEqual(2, ecran.GestesAllumes, "404 : CETTE ligne reste éteinte, les 2 autres se rallument");
+                    Assert.IsFalse(GesteDe(1).interactable, "la ligne 404 est éteinte");
+                    ecran.Basculer(); yield return null; ecran.Basculer(); yield return null; yield return null;
+                    Assert.AreEqual(2, ecran.GestesAllumes, "pour la SESSION : la ligne 404 reste éteinte après reconstruction");
+
+                    // 500 (tout autre code)
+                    ecran.ClientPourTest.ReponseDAchatPourTest = () => (500L, CorpsRefus("INTERNAL_ERROR", "error.internal.unexpected"));
+                    ProductionClickSupport.Click(GesteDe(2));
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "on n'a pas eu de réponse. Ce n'est pas « tout va bien » : c'est « on ne sait pas »."),
+                        ecran.PhraseDeRefus, "tout autre code ⇒ « on ne sait pas »");
+                    Assert.AreEqual(2, ecran.GestesAllumes, "500 : les gestes se rallument (la ligne 404 exceptée)");
+                    Assert.AreEqual(0, ecran.BandesAchetees.Count, "aucun refus n'achète");
+                }
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+        }
+
+        /// <summary>G6 — les clés du DTO du POST sont EXACTEMENT celles du `return` servi (`purchaseId`, `band`, `costCents`). Une clé de plus au
+        /// CORPS est jetée par `JsonUtility` (forme G, contrôle ci-dessous) : c'est le DTO qu'on garde.</summary>
+        [Test]
+        [Category("ScreenB7")]
+        public void ScreenB7RG6_LeDtoDeLAchat_PorteLesTroisClesServies()
+        {
+            CollectionAssert.AreEquivalent(new[] { "purchaseId", "band", "costCents" },
+                typeof(AchatRenseignementDto).GetFields().Select(f => f.Name).ToArray());
+            var dto = JsonUtility.FromJson<AchatRenseignementEnvelope>(
+                "{\"payload\":{\"data\":{\"purchaseId\":\"p\",\"band\":\"silent\",\"costCents\":800000,\"suspicion_level\":0.42}}}").payload.data;
+            Assert.AreEqual("silent", dto.band); Assert.AreEqual(800000L, dto.costCents);
+        }
+
+        /// <summary>G7 — DÉTECTEUR de TD-1180 : les clés du GET des acteurs sont EXACTEMENT `{actors, intelCostCents}` (`PrixServiCents` est une
+        /// propriété, invisible à `GetFields`). Le jour où le back sert la dernière bande achetée et qu'on l'ajoute au DTO, cette garde rougit : la
+        /// bande deviendra RELISIBLE, et le mot 7 (« ne sera pas redit ») faux.</summary>
+        [Test]
+        [Category("ScreenB7")]
+        public void ScreenB7RG7_LeGetDesActeurs_NeRelitAucuneBande_DetecteurTD1180()
+        {
+            CollectionAssert.AreEquivalent(new[] { "actors", "intelCostCents" },
+                typeof(GetActeursResponseDto).GetFields().Select(f => f.Name).ToArray());
+        }
     }
 }

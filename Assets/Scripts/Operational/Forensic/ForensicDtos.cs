@@ -56,6 +56,21 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class GetActeursPayload { public GetActeursResponseDto data; }
     [Serializable] public class GetActeursEnvelope { public GetActeursPayload payload; }
 
+    /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel` → `payload.data` : `{ purchaseId, band, costCents }`, les TROIS clés
+    /// RECOPIÉES (V15) du `return` de `ia-intel-purchase.service.ts:121-134` (back @44a645a2), rien d'autre (forme G : une clé de plus au corps est jetée
+    /// par `JsonUtility`, une clé de plus ICI rougit la garde G6). `band` est une BANDE (`silent|watching|investigating|revealing`, migration
+    /// `0099_internal_affairs_targets.sql:40-45`), jamais le niveau de soupçon (mur P5). `costCents` : le seul scalaire.</summary>
+    [Serializable] public class AchatRenseignementDto
+    {
+        public string purchaseId;
+        public string band;
+        public long costCents;
+    }
+    [Serializable] public class AchatRenseignementPayload { public AchatRenseignementDto data; }
+    [Serializable] public class AchatRenseignementEnvelope { public AchatRenseignementPayload payload; }
+    /// <summary>Le corps du POST d'achat : `{ actor_type }` (`internal-affairs.controller.ts:76`).</summary>
+    [Serializable] public class AchatRenseignementCorps { public string actor_type; }
+
     [Serializable] public class GetForensicPayload { public GetForensicResponseDto data; }
     [Serializable] public class GetForensicEnvelope { public GetForensicPayload payload; }
 }

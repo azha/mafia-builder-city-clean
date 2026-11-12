@@ -69,6 +69,50 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>⛔ RÉSERVÉ AUX TESTS hors réseau (patron `MarcheClient.ReponsePourTest`) : (statut, corps) à la place du back pour le POST
+        /// d'achat. Le corps passe par le MÊME chemin de lecture que la réponse réseau — seul le transport est remplacé, et la requête est COMPTÉE
+        /// (`RequetesEmises`) comme si elle partait.</summary>
+        public Func<(long statut, string corps)> ReponseDAchatPourTest;
+
+        /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel`, corps `{ actor_type }` (patron `ReputationClient.DeclareHouseRule`,
+        /// en-têtes par `ClientHttp` seulement). Succès ⇒ `onOk(dto)` ; échec ⇒ `onErr(statut, corps)` — le CORPS tel quel, que l'appelant lit par
+        /// `RefusServi.Code` / `.Phrase` (le code discrimine, jamais le message de dev).</summary>
+        public IEnumerator AcheterRenseignement(string bearer, string actorRef, string actorType,
+                                                Action<AchatRenseignementDto> onOk, Action<long, string> onErr)
+        {
+            long statut; string texte; bool succes;
+            RequetesEmises++;   // AVANT l'envoi : une requête partie compte, qu'elle aboutisse ou non
+            if (ReponseDAchatPourTest != null)
+            {
+                (statut, texte) = ReponseDAchatPourTest();
+                succes = statut >= 200 && statut < 300;
+            }
+            else
+            {
+                string body = JsonUtility.ToJson(new AchatRenseignementCorps { actor_type = actorType });
+                string url = BaseUrl.TrimEnd('/') + "/v1/me/internal-affairs/actors/" + Uri.EscapeDataString(actorRef ?? "") + "/intel";
+                using (var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+                {
+                    req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
+                    req.downloadHandler = new DownloadHandlerBuffer();
+                    MafiaCleanCity.ClientHttp.Json(req);
+                    MafiaCleanCity.ClientHttp.Idempotent(req);
+                    MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
+                    MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
+                    yield return req.SendWebRequest();
+                    statut = req.responseCode;
+                    succes = req.result == UnityWebRequest.Result.Success;
+                    texte = req.downloadHandler != null ? req.downloadHandler.text : null;
+                }
+            }
+            if (!succes) { onErr?.Invoke(statut, texte); yield break; }
+            AchatRenseignementDto dto = null;
+            try { dto = JsonUtility.FromJson<AchatRenseignementEnvelope>(texte)?.payload?.data; }
+            catch (Exception) { dto = null; }
+            if (dto == null || string.IsNullOrEmpty(dto.band)) { onErr?.Invoke(statut, texte); yield break; }
+            onOk?.Invoke(dto);
+        }
+
         /// <summary>`GET /v1/me/legal` → `{ lawyerId → nom de la personne }` (Q1 : la ligne d'un acteur `lawyer` porte son NOM, pas un
         /// identifiant). Le nom est `lawyerNameI18n.params.nom` ; vide ou sentinelle `unknown_lawyer` ⇒ l'avocat n'est PAS dans le
         /// dictionnaire (l'écran retombe sur la référence). Une erreur ne casse rien d'autre : l'appelant garde les références.</summary>
