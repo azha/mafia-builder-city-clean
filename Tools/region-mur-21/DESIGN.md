@@ -1,4 +1,29 @@
-# ㉑ « Le tableau de région et le mur » — DESIGN v2 (TD-1040), 2026-11-12
+# ㉑ « Le tableau de région et le mur » — DESIGN v3 (TD-1040), 2026-11-12
+
+> # ⛔ GELÉ PAR f2 LE 2026-11-12 — rien ne se code
+>
+> **Aucun réglage ratifié n'allume une case.** Il faut **3 à 5 joueurs distincts** sur la **même paire**
+> (substance × genre d'endroit), dans la **même fenêtre d'environ 2 minutes réelles**. **Rouvrir
+> demande un changement de modèle** — fenêtre plus longue, ou agrégation **cumulative** — **donc un
+> design neuf**, pas un réglage de ce design-ci.
+>
+> Ce document **reste APPROUVÉ** (revue ⊥ n°2, 0 BLOCKING) et **reste au rayon** : il est **assigné à
+> personne**, et **aucun de ses 12 fichiers back ni de ses 4 fichiers client ne se code**. Le gel est
+> **conservatoire et réversible** : il ne retire rien au document, il suspend son exécution.
+>
+> **f2 porte la question de fond à l'user** : *veut-il un signal de marché régional dans un jeu à
+> population faible — et donc un autre modèle d'agrégation ?* Tant que cette question n'est pas
+> tranchée, ni le ticket back ni le ticket client ne partent. Détecteur de réouverture : **TD-1209**.
+>
+> ⇒ Tout ce qui suit est **la carte d'un lot gelé**, pas une consigne de travail. Les mesures y restent
+> valides et datées ; ce sont elles qui ont **produit** le gel (§D5, §7bis, TD-1200).
+
+> **v3 — les 3 MAJOR de la revue ⊥ n°2 fermés au même commit** (0 BLOCKING, 3 MAJOR, 8 MINOR ;
+> l'auteur ferme, sans nouvelle revue — ruling 07/10) : **A** la population de la classe d'ancres de B1
+> était fausse (**5** ancres, pas 4, et **une garde les lit**) · **B** le mécanisme de la précondition 2
+> de D5 était faux (**fenêtre de tick ~2 min réelles**, pas « la même heure »), **paraphrasé** (V17) et
+> ses conséquences re-dérivées · **C** l'ancre FR de `string_table.ts` était périmée (re-mesurée à la
+> tête). Les MINOR lisibles sont pris. Mesures de la revue n°2 portées en §7bis.
 
 > **v2 — correction de la revue ⊥ n°1** (4 BLOCKING, 5 MAJOR, 8 MINOR). Table « finding → correction »
 > au message de commit. Toutes les ancres back de ce document ont été **re-mesurées au tip du cumul du
@@ -287,8 +312,29 @@ cycle à l'exécution. Ne pas transformer le `import type` en `import`.
 
 1. **plancher 5** — `meta-market.tunables.ts:99-105` (`'meta_market.sample_floor'`, défaut **5**,
    plage 3..20) ; il mord sur la **dernière** ligne seulement (`:122-133`).
-2. **rate-limit 1 par (joueur × substance × profil × heure)** — `meta-market-contribution.service.ts:128-152`,
-   SELECT-guard sur `(contributor_hash, substance, district_profile, bucket_hour)`.
+2. **le compte d'une case n'est PAS un cumul d'heure : c'est le compte d'UN passage de tick**
+   **[v3, MAJOR-B — énoncé de la v2 PARAPHRASÉ, V17]**. La v2 décrivait la précondition comme
+   « 5 contributeurs distincts dans la même heure de bucket, puis un tick horaire » : **la partie
+   "heure" est fausse**, et dans le sens qui rend la condition **plus dure**. Les quatre pièces du
+   mécanisme réel, chacune lue au corps :
+   - **le rate-limit est bien horaire, et c'est tout ce qui l'est** : SELECT-guard sur
+     `(contributor_hash, substance, district_profile, bucket_hour)`
+     (`meta-market-contribution.service.ts:128-152`), où `bucket_hour` est une **heure UTC réelle**
+     (`:112-115`, `:175`) ⇒ un joueur ne peut compter **qu'une fois par heure réelle** sur une paire ;
+   - **l'agrégation ne filtre pas par `bucket_hour`** : `:140-141`, « *No bucket_hour filter: aggregate
+     ALL pending contributions for this signal key* » — elle prend **tout ce qui est en attente** ;
+   - **elle CONSOMME** : `:186-192`, `delete(metaMarketContributions)` sur la clé agrégée ⇒ la table
+     d'attente est **vidée à chaque passage** ;
+   - **l'UPSERT ÉCRASE, il n'accumule pas** : `:179-184`, `set: { sample_count: stats.sampleCount, … }`,
+     et la PK contient `aggregated_at` = **borne d'heure UTC réelle** (`0103:32`) ⇒ tous les passages
+     d'une même heure réelle écrivent **la même ligne**, chacun **remplaçant** `sample_count` par le
+     compte de **son seul** passage.
+   - **et le tick est horaire en temps de JEU** : `Cadence.HOURLY` (`meta-market-tick.service.ts:66-71`)
+     avec `T.tick.real_seconds_per_game_minute` = **2** par défaut (`citysim/citysim-tunables.ts:24`)
+     ⇒ 1 heure de jeu = **120 s réelles** ⇒ le tick passe **toutes les ~2 minutes réelles**.
+
+   ⇒ **La précondition réelle** : `sample_count` d'une case = le nombre de contributeurs distincts
+   présents dans **une seule fenêtre de tick, soit ~2 minutes réelles** — jamais le cumul d'une heure.
 3. **`ash` n'a aucun écrivain de production — 0, mesuré [v2]**, et la raison est plus forte que celle
    qu'avançait la revue : non seulement `SellingSellService.runMinuteTick` écarte toute substance de
    luxe avant `recordDeal` (`selling-sell.service.ts:133-139`, `(d) => !isLuxurySubstance(d.substance_type)`),
@@ -297,22 +343,41 @@ cycle à l'exécution. Ne pas transformer le `import type` en `import`.
    **0 hit**). Donc aucune contribution `ash` n'est jamais écrite par la production.
 
 **Ce que le joueur voit quand les données sont rares — la décision, pas le détail.**
-Allumer **une** case en production demande : **5 contributeurs distincts** sur la même paire
-(substance × genre d'endroit) dans la même heure de bucket, puis un tick horaire — et, pour qu'une
-**direction** soit visible, **deux** buckets agrégés dans la fenêtre de 7 jours, de médianes
-différentes. ⇒ trois conséquences écrites ici plutôt que découvertes à l'écran :
+**Re-dérivé sur le mécanisme corrigé [v3, MAJOR-B]**, la condition pour qu'une case soit servie se
+décompose en **deux** termes très inégaux — et c'est le premier qui tue :
+- **(i) le plancher, sur la DERNIÈRE ligne seulement** (`:124-131`) : **5 contributeurs distincts sur
+  la même paire dans UNE fenêtre de tick (~2 min réelles)**. Dur, et **plus** dur que ce que la v2
+  écrivait. Comme le rate-limit est **horaire**, ces 5 contributeurs sont nécessairement **5 joueurs
+  différents** — un joueur ne peut pas se compter deux fois dans l'heure.
+- **(ii) `lignes_fenetre >= 2`** (D4.2) : **bon marché**, et la v2 le surévaluait. Une ligne existe par
+  **heure UTC réelle** où au moins un passage a agrégé quelque chose (l'`aggregated_at` de la PK est
+  une borne d'heure **réelle**) ⇒ `lignes_fenetre` compte des **heures réelles distinctes avec
+  activité**, au plus 168 sur 7 jours, et **non** des « buckets de 5 ». Deux heures actives dans la
+  semaine suffisent.
+⇒ **Le goulot est (i), et lui seul.** La direction, elle, compare la médiane de la plus vieille ligne
+de la fenêtre à celle de la plus récente — deux heures actives aux médianes différentes.
+⇒ **Conséquence de l'écrasement** (`:179-184`) : une case **clignote**. Allumée au passage de tick où 5
+joueurs ont vendu, **éteinte** au passage suivant (~2 min plus tard) où un seul a vendu, puisque le
+même `aggregated_at` est réécrit avec le compte du dernier passage. Comportement **préexistant** et
+**commun au singulier** — donc **pas un défaut de ce design** — mais il faut le savoir avant de lire
+une capture : consigné en **TD-1200**.
+
+⇒ quatre conséquences écrites ici plutôt que découvertes à l'écran :
 - **la 4ᵉ colonne (`ash`) est structurellement éteinte.** Elle se dessine quand même, **nommée et
   éteinte** : c'est la décision **déjà écrite dans le code pour cet écran**, à ne pas re-trancher —
   `market.controller.ts:105-113` : « *The client (screen ㉑, not built yet) is to draw the `ash` column
   named and UNLIT: it is a fact of the board, not a hole.* » Un trou de 6 cases sur 24 est un **fait du
-  tableau**, pas une panne (dette **TD-1204** pour le jour où `ash` aura un écrivain).
-- **en monde mono-joueur, la grille est TOUJOURS `00/24`.** Aucune suite, aucune démo à un joueur ne
-  peut allumer une case : le rate-limit interdit qu'un même joueur compte deux fois dans une heure.
-  L'état que le joueur voit aujourd'hui en jeu normal est donc l'état **muet** (§5.3) — c'est lui, pas
-  le cadre 104, qui est le cas courant, et c'est pourquoi Q1 (ses mots) est tranchée et servie.
+  tableau**, pas une panne — dette **TD-1204**, reclassée **forme A, hors ㉑** (§8).
+- **en monde mono-joueur, la grille est TOUJOURS `00/24`, à TOUT point de la plage ratifiée.** Aucune
+  suite, aucune démo à un joueur ne peut allumer une case : `sample_count ≤ 1`, et le plancher ne
+  descend pas sous **3** (`meta-market.tunables.ts:54`, plage **3..20**) — le rate-limit horaire
+  interdit qu'un même joueur compte deux fois. L'état que le joueur voit en jeu normal est donc l'état
+  **muet** (§5.3) — c'est lui, pas le cadre 104, qui est le cas courant, et c'est pourquoi Q1 (ses
+  mots) est tranchée et servie. **C'est la mesure qui a produit le gel** (en-tête, §7bis).
 - **l'atteignabilité du cadre 104 en production n'est PAS mesurée** et ne peut pas l'être depuis ce
   dépôt : elle dépend du nombre de joueurs réels vendant la même substance dans le même genre d'endroit
-  dans la même heure. Dit comme tel, avec son **détecteur** (dette **TD-1200**) : une requête d'ops
+  **dans la même fenêtre de ~2 minutes réelles**. Dit comme tel, avec son **détecteur** (**TD-1200**) :
+  une requête d'ops
   `SELECT region_id, substance, district_profile, count(*) FROM meta_market_signals WHERE aggregated_at
   >= NOW() - INTERVAL '7 days' GROUP BY 1,2,3 HAVING count(*) >= 2` — tant qu'elle rend **0 ligne**, le
   cadre 104 n'est **jamais** rendu en vrai, et le lot n'aura livré qu'un écran **vérifié** sans être
@@ -365,12 +430,17 @@ nommées par au moins un d'entre eux ; **5** ne le sont par aucun — `(brindle,
 `(hush, lattice)`, `(hush, stack)`, `(ash, stack)` — et **5** des 10 régions seedées
 (`0102_region_geo.sql:46-55`) ne sont citées **nulle part** dans `tests/e2e` : `eu-east`, `oce`,
 `me-af`, `ap-ne`, `ap-sc`. ⛔ **Ce n'est pas une réservation et ça ne protège de rien** : c'est une
-**borne basse** d'écrivains mesurés ; ce qui n'y figure pas n'est pas « libre », c'est « non vu »
-(mot pour mot le registre de BACK-4). `'eu-west'` est **exclu** (supprimé en entier par
-`meta_market_admin_endpoints.spec.ts:482`) et `'unknown'` aussi (région par défaut de **tout** joueur de
+**borne basse** d'écrivains mesurés — et **non durcie [v3, m6]** : le littéral `stack` est aussi le mot
+anglais du *docker stack* dans ces specs (« *the REAL dockerized game-back stack* », « *waitForStack* »
+— aucun de ces hits ne désigne un genre d'endroit), donc la co-occurrence **sur-compte** les paires
+« nommées » et **sous-compte** les libres. Sans conséquence ici, parce que **rien ne repose sur ce
+chiffre** : ce qui n'y figure pas n'est pas « libre », c'est « non vu »
+(mot pour mot le registre de BACK-4). `'eu-west'` est **exclu** par prudence — son `DELETE`
+(`meta_market_admin_endpoints.spec.ts:482`) est scopé **région + substance**, pas la région entière,
+mais l'éviter ne coûte rien **[v3, m4]** et `'unknown'` aussi (région par défaut de **tout** joueur de
 test). Contraintes recopiées de la migration (**V15**) : `region_id varchar(16) NOT NULL REFERENCES
 region(region_id)` (`0103:23-24`) ⇒ la région doit être **seedée** et tenir en **16 caractères** —
-`'me-af'` : 5 caractères, seedée `0102:52`. La région se force par
+`'me-af'` : 5 caractères, seedée **`0102:53`** (**[v3, m5]** — `:52` est `oce` ; **S7** relit `:53`). La région se force par
 `POST /v1/_test/meta-market/assign-region` `{playerId}` + en-tête `X-Test-Force-Region` (signature
 **relue** au corps, `meta-market-test.controller.ts:334-360`, socle §7), et les bornes se sèment par
 `POST /v1/_test/meta-market/seed-signal` `{regionId, substance, districtProfile, aggregatedAt,
@@ -396,15 +466,21 @@ cochée ») :
 | **S3** | `_scanner-sweep.py` rend **181** et **58** (§ *Épingles* ci-dessous) | le rejouer sur l'arbre **sans** les deux specs neuves ⇒ **179 / 57**, et le diff des deux listes ne nomme **que** les deux fichiers neufs |
 | **S4** | `tsc` : le `.map((row): RegionSignalRow => …)` fait mordre le contrôle d'excédent — patron **recopié** de `market.controller.ts:117` (« *`: LaneConfidenceRow` on the callback makes the excess-property check bite* ») | ajouter `median_price_cents` à l'objet rendu ⇒ **TS2353**, pas une clé servie en silence |
 | **S5** | `node scripts/.../garde-collecte-e2e.mjs` : la lane unitaire collecte toujours ses specs | transformer le `import type` de `meta-market-signal-response.ts:9` en `import` ⇒ la collecte se **vide** (`garde-collecte-e2e.mjs:4-8`) |
-| **S6** | unitaire `marche_mots_region_unit.spec.ts` : la fonction pure de D4.4 sur une table de cas — `(100, 120, 2) ⇒ 'up'` · `(120, 100, 2) ⇒ 'down'` · `(100, 100, 2) ⇒ 'stable'` · `lignes_fenetre < 2 ⇒ case OMISE` ; et la projection rend **exactement** `{substance, district_profile, trend}` | amputer le dictionnaire d'une direction, ou rendre `'stable'` à `lignes_fenetre = 1` ⇒ rouge |
+| **S6** | unitaire `marche_mots_region_unit.spec.ts` : la fonction pure de D4.4 sur une table de cas — `('100', '120', 2) ⇒ 'up'` · `('120', '100', 2) ⇒ 'down'` · `('100', '100', 2) ⇒ 'stable'` · `lignes_fenetre < 2 ⇒ case OMISE` ; et la projection rend **exactement** `{substance, district_profile, trend}`. ⚠️ **Les deux bornes sont des CHAÎNES [v3, m2]** : `median_price_cents` est `bigint` (`0103:28`), donc rendu en `string` par le driver — c'est la signature que `_computeTrend` déclare déjà (`:170`, `rows: { median_price_cents: string }[]`) et qu'il convertit par `BigInt()` (`:174-175`). La fonction extraite garde ce type ; un `>` posé sur les chaînes rendrait `'9' > '100'` **vrai** | amputer le dictionnaire d'une direction, rendre `'stable'` à `lignes_fenetre = 1`, **ou comparer les deux bornes sans `BigInt()`** (cas `('9', '100', 2)` qui doit rendre `'up'`) ⇒ rouge |
 | **S7** | **V15, recopie** : la région d'amorçage de la spec moteur est dans le seed `0102:46-55` **et** tient en `varchar(16)` (`0103:23`) ; les deux énumérés du corps sont recopiés de `0015:9` et `0017:19` | une région inventée (`'m21-run'`) ⇒ **23503** FK à l'INSERT, muet au compilateur — le contrôle est un `python3` qui relit les deux migrations, pas une relecture à l'œil |
 
 **Au gate, pas au lot** (socle §1 : aucun E2E par lot ; elles sont **nommées** ici pour que le
 relecteur ⊥ du ticket back ait quelque chose à confronter) : la spec **moteur** (D6, « ma paire y est »
 / « ma paire n'y est plus », avec le mur basculé sur **le seul** jeton `meta_market_visibility_enabled`)
-et la spec **parcours** (ensemble de clés + cardinal des deux axes + **aucun cent nulle part** dans le
-corps, par un scanner `deepValues`/`FORBIDDEN_*`). La clé interdite qui doit rougir : `median_cents`
-ou `medianCents` **dans le corps de l'énumérateur**.
+et la spec **parcours** (ensemble de clés + cardinal des deux axes). La clé interdite qui doit rougir :
+`median_cents` ou `medianCents` **dans le corps de l'énumérateur**.
+
+⚠️ **NORMATIF, et les deux specs en portent un [v3, m1]** : **#6 (moteur)** porte le scanner de
+**fuite** (`FORBIDDEN_*` / `assertNo…` / `deepValues` — « aucun cent ne sort »), **#7 (parcours)**
+porte l'épingle d'**ensemble de clés** (`Object.keys(…).sort()`). Ce n'est pas un détail de rédaction :
+le compte de B2 (**179 → 181**) suppose **deux** fichiers neufs porteurs d'un scanner. Si la spec
+moteur finissait **sans** scanner, le total vaudrait **180** et `instruments_pins.spec.ts:252`
+partirait **rouge** — un rouge dont la cause serait cherchée dans l'instrument, pas dans la spec.
 
 ### Épingles d'instruments que le lot DÉPLACE **[v2, B1 + B2]**
 
@@ -433,13 +509,36 @@ toutes les formes**. ⇒ `tests/e2e/conventions/body-field-classes.ts` entre dan
 avec la consigne : **re-dériver les deux ancres du fichier édité** (`grep -n "typeof body?.enabled"`),
 écrire `at: '…:<L>'` et `evidence: '…:<L>-<L+1> …'`, et **re-jouer S2**. Sans ça le lot part rouge au
 gate et V14 ne le voit pas (aucun E2E par lot).
-*Deux ancres **non gardées** pointent aussi un fichier du lot* — `back.md:1240` et `front.md:1738`,
-toutes deux `meta-market-read.service.ts:8` (ligne d'en-tête « FALSE = opted out → … privacy wall »).
-Mesuré **[v2]** : `_checklist-anchor-sweep.py` rend `ancres QUALIFIÉES : 180 justes : 180 dérivées : 0`
-et ces deux-là sont dans les **135 « ancres NUES, NON ATTRIBUÉES »** (l'outil refuse de deviner un
-chemin) — donc **aucune garde ne les protège**, et elles deviennent **fausses en silence** si le lot
-ajoute une ligne d'en-tête au-dessus de `:8` (la convention du fichier est d'y documenter chaque
-méthode, `:6` et `:15`). ⇒ à re-dériver **au même commit**, comptées.
+**La population de la classe — 5 ancres, et 3 d'entre elles SONT lues par une garde [v3, MAJOR-A].**
+La v2 écrivait « **deux** ancres non gardées … dans les 135 ancres NUES … aucune garde ne les
+protège » : **les trois affirmations étaient fausses**, et une ancre manquait. Re-mesuré :
+
+| # | ancre | pointe | gardée par |
+|---|---|---|---|
+| 1-2 | `body-field-classes.ts:247`, champs `at` **et** `evidence` | `meta-market.controller.ts:119` (+`:119-120`) | `param_pipes_structural.spec.ts` test (e), fenêtre ±3 — **rouge** si l'ancre sort de la fenêtre |
+| 3 | **`back.md:169`** | **`meta-market.controller.ts:76`** = la ligne `@Get('me/meta-market/signal')` du fichier **#1** | `_checklist-anchor-sweep.py`, épinglé `instruments_pins.spec.ts:910-919` |
+| 4 | `back.md:1240` | `meta-market-read.service.ts:8` | idem |
+| 5 | `front.md:1738` | `meta-market-read.service.ts:8` | idem |
+
+- **Elles ne sont pas NUES.** Le motif de qualification, **recopié** du script
+  (`_checklist-anchor-sweep.py:106`) : `QUAL = re.compile(r'`([a-zA-Z0-9_./-]+\.ts)(?::(\d+)(?:-(\d+))?)?`')`
+  — un **nom de fichier `.ts` suivi d'un numéro** qualifie ; `BARE` (`:107`) ne prend que les `` `:N` ``
+  **sans** nom de fichier. `` `meta-market-read.service.ts:8` `` et `` `…meta-market.controller.ts:76` ``
+  portent les deux ⇒ elles sont dans les **180 QUALIFIÉES**, jamais dans les 135 NUES.
+- **Une garde les lit** : `instruments_pins.spec.ts:910` joue le balayage, `:917` plancher
+  `≥ 100` sur `qualifiees`, **`:918` `expect(Number(derivees), …).toBe(0)`**, `:919`
+  `justes == qualifiees`. ⇒ « aucune garde ne les protège » était **faux**.
+- **Ce que la garde attrape, et ce qu'elle laisse passer** — c'est ce qui en fait un MAJOR et non un
+  BLOCKING : le script compare la ligne citée au **dernier commit du document**. Si le lot commite
+  `back.md`/`front.md` **avec** le code, les deux lectures se font dans un code identique ⇒
+  `derivees = 0`, **vert**, même si l'ancre est devenue fausse. L'en-tête du script le dit lui-même
+  (« fausser une ancre à la main le laisse vert »). ⇒ pas de rouge, mais une ancre **fausse en
+  silence** — et `:76` comme `:8` se décalent dès que le lot insère une ligne au-dessus (les
+  interfaces du contrôleur sont déclarées en tête, `:40-62` ; la convention du service est de
+  documenter chaque méthode dans l'en-tête, `:6` et `:15`).
+⇒ **5 ancres à re-dériver au même commit que le code**, pas 4, dont **`back.md:169`** que la v2 ne
+nommait nulle part. Comptes de la classe : **1 table gardée** (2 ancres, garde **rouge**) + **3**
+ancres de checklist (garde **verte mais fausse**, et `derivees` **doit** rester à 0).
 
 **B2 — les deux épingles exactes de `_scanner-sweep.py`.** **Base recomptée [v2]**, V2 (`$( )`, jamais
 une lecture de terminal) : `179 spec files with a scanner` · `57 spec files with a scanner touching
@@ -553,8 +652,17 @@ qu'il s'est tu alors qu'il parle — c'est la faute que B2 rend possible si pers
 ## 6. Les mots — 22 entrées (21 littéraux de maquette + 1 **générée**, EN généré) **[v2]**
 
 **Aucune** n'existe dans les 31 clés `marche.*`
-(mesuré @`af6c3645` : **62** lignes-clés `marche.*` = **31** en EN `string_table.ts:335-365` et **31**
-en FR `:3393-3423` — aucune ne porte un rôle de ce tableau). Rôles soumis à
+(**re-mesuré [v3, MAJOR-C]** à la tête du cumul 15/11 @`70ea6e07` : **62** lignes-clés `marche.*` =
+**31** en EN `string_table.ts:335-365` et **31** en FR **`:3430-3460`** — aucune ne porte un rôle de ce
+tableau).
+⚠️ **L'ancre FR de la v2 (`:3393-3423`) était périmée, sur le premier des 5 fichiers que ce design
+déclare lui-même avoir bougé** : le bloc FR descend à chaque lot (`3393` @`af6c3645` et `44a645a2` →
+`3404` @`bb8b9f10` → `3430` à la tête), tandis que le bloc EN `:335-365` et le compte **62 = 31 + 31**
+sont **stables aux quatre commits** — donc la conclusion de §3 A3 tenait, seule l'ancre était fausse.
+⇒ **Consigne** : ce bloc bouge trop vite pour être épinglé dans un document. Le coder **re-dérive**
+l'ancre au commit du lot par `grep -n "'marche\." services/game-back/src/i18n/string_table.ts`
+(1ʳᵉ et 31ᵉ ligne = bloc EN, 32ᵉ et 62ᵉ = bloc FR) et n'insère **jamais** sur un numéro recopié d'ici.
+Rôles soumis à
 `python3 tests/e2e/conventions/_en-egal-fr.py` **dans le worktree back**.
 **Typographie maison** appliquée aux valeurs FR : apostrophe `’` (U+2019), **U+00A0** avant « : »,
 **U+202F** avant « ; » et « ? ». C'est la **seule** déviation volontaire du littéral maquette (qui
@@ -729,6 +837,66 @@ référence, et c'est à dire au juge pour qu'il ne la compte pas comme un écar
 
 ---
 
+## 7bis. La mesure qui a produit le gel — rien n'y est tranché **[v3]**
+
+Portée de cette section : **constat**, pas décision. Elle rassemble les mesures de la revue ⊥ n°2
+(jouées **avant** le gel machine du gate de f2) et celles de ce tour. Aucune n'ouvre une option neuve :
+la seule décision est le **gel** de l'en-tête, qui est de f2.
+
+**(1) La grille vaut TOUJOURS `00/24` en jeu normal — et c'est un état HONNÊTE NOMMÉ, pas un trou
+énorme.** Au sens du socle §1, un trou énorme est une chaîne morte, un défaut de production ou une
+prémisse fausse qui porte un lot. Aucun des trois :
+- la chaîne **n'est pas morte** : les 4 maillons ont un écrivain de **production** (D5) ; elle est
+  **sous-alimentée en population**, ce qui est une propriété du **monde**, pas du code ;
+- l'écran **ne serait pas vide** : l'état **muet** est un **quatrième état de plein droit**, avec sa
+  **cause dite** (clé n° 16, FR + EN) et sa garde discriminante **R5** — une forme A **fermée par un
+  mot**, pas une chaîne morte servie en silence ;
+- c'est **écrit avec son détecteur** (TD-1200).
+
+**(2) Le seul levier vivant est `sample_floor`, et il ne suffit pas.** Mesuré, un levier par ligne :
+
+| levier | défaut | plage ratifiée | réellement lu ? |
+|---|---|---|---|
+| `meta_market.sample_floor` | **5** | **3 .. 20** (`meta-market.tunables.ts:54`) | **OUI** — `meta-market-read.service.ts:124` |
+| `meta_market.contribution_rate_limit_per_player_per_hour` | 1 | 1 .. 3 (`:59`) | **NON — jamais lu** (getter `:197`) |
+| `meta_market.bucket_duration_minutes` | 60 | 15 .. 360 (`:56`) | **NON — jamais lu** (getter `:129`) |
+| fenêtre de tendance | **7 jours** | *aucune* | **littéral inline** `meta-market-read.service.ts:142` — pas un tunable |
+| `T.tick.real_seconds_per_game_minute` | **2** | non mesurée | OUI (`citysim/citysim-tunables.ts:24`) |
+
+⇒ **Deux des trois leviers que la question suppose n'existent pas** : les seuls fichiers qui citent
+ces deux getters sont `meta-market.tunables.ts` **et** `meta-market-test.controller.ts` — **aucun
+lecteur métier** ; le garde réel est **codé en dur à 1** (`meta-market-contribution.service.ts:128-152`).
+⇒ Au bord le plus permissif de toute la plage ratifiée (`floor = 3`), il faut encore **3 joueurs
+distincts** sur la même paire dans la même fenêtre de tick. **Mono-joueur : impossible partout.**
+⇒ Dette **TD-1208** (R2.3) pour les deux tunables morts **et** le littéral de 7 jours.
+
+**(3) Le contraste à l'intérieur du MÊME écran, qui n'est pas un réglage mais une structure.**
+L'ardoise 18 × 4 déjà construite lit **une autre source** — `GET /v1/me/market/lanes` →
+`lane_pricing_state`, **jamais** `meta_market_signals` — et elle s'allume **dès un joueur** :
+`ensureLane(districtId, substanceType)` est appelé en production par le tick de vente
+(`selling-sell.service.ts:418`), donc la **première vente** crée la ligne de la paire ; aucun plancher
+de contributeurs, aucun rate-limit, aucune agrégation multi-joueurs. ⇒ sur ㉑, **un** cadre s'allume
+seul et **l'autre** exige une population. C'est **structurel** : état **par joueur** contre état
+**global agrégé**. *(Note pour qui lira ce document à l'envers : `lane_pricing_state` **est**, elle, une
+des 11 `TABLES_GLOBALES` de `districts-reserves.ts` — les falsifiables de l'ardoise sont donc soumises
+à la règle f2/BACK-4. Hors périmètre de ce lot.)*
+
+**(4) Ce qui n'est pas mesuré, et le reste.** Le nombre de paires qu'un joueur alimente par fenêtre de
+tick (ses ventes viennent de `listSellableDealers`) n'est pas mesuré ⇒ les bornes d'une grille entière
+(entre 3 et 90 joueurs selon la dispersion) sont des **bornes**, pas une mesure. La plage ratifiée de
+`T.tick.real_seconds_per_game_minute` n'est pas mesurée ; l'allonger élargirait la fenêtre de tick et
+serait le **seul** levier réel sur le nombre de joueurs simultanés — **mais il ralentit tout le jeu**,
+donc ce n'est pas un réglage de ce lot.
+
+**Décision portée, et à qui elle appartient.** Le gel (en-tête) est la décision **conservatoire** de
+f2 : il ne retire rien au document. **La question de fond appartient à l'user** et f2 la lui porte :
+*un signal de marché régional dans un jeu à population faible — donc un autre modèle d'agrégation ?*
+Les deux familles de réponses sont nommées, **sans être conçues ici** (ce serait un design neuf) :
+une **fenêtre d'agrégation plus longue**, ou une **agrégation cumulative** (qui additionnerait au lieu
+d'écraser, cf. MAJOR-B). ⇒ **TD-1209** porte le gel et son **détecteur de réouverture**.
+
+---
+
 ## 8. Dettes
 
 ### TD-1040 — à **INSCRIRE** (texte proposé, pour `docs_int/tech_debt_inventory.md`)
@@ -752,15 +920,46 @@ référence, et c'est à dire au juge pour qu'il ne la compte pas comme un écar
 > **Prescription non re-dérivée** : l'intitulé ci-dessus a été re-mesuré sur
 > `af6c3645` (back) et `c70d6040` (client) le 2026-11-12, pas recopié du design d'origine.
 
-### Dettes neuves — **TD-1200 à TD-1204** (plage f2 de ce lot) **[v2]**
+### Dettes neuves — **TD-1200 à TD-1204**, puis **TD-1208 et TD-1209** (plage f2 de ce lot) **[v3]**
+
+*(V10 — les dettes de ce tour **sautent** à **TD-1208** et **TD-1209** : les trois numéros qui
+suivent TD-1204 sont pris ailleurs, le dernier par la spec voisine TD-1241 **pendant** la rédaction de
+ce tour. Une plage se vérifie au moment d'écrire, jamais de mémoire.)*
 
 | n° | intitulé | evidence · détecteur |
 |---|---|---|
-| **TD-1200** | **le cadre 104 n'est pas atteignable en jeu normal, et ce n'est pas mesuré** : allumer une case demande 5 contributeurs distincts sur la même paire dans la même heure, et une **direction** en demande deux buckets dans 7 jours ; en monde mono-joueur c'est **impossible** (rate-limit) | D5 · **détecteur** : la requête d'ops `… GROUP BY region_id, substance, district_profile HAVING count(*) >= 2` sur 7 jours ; tant qu'elle rend 0 ligne, l'écran est **vérifié** sans être **vu** |
+| **TD-1200** | **le cadre 104 n'est pas atteignable en jeu normal, et ce n'est pas mesuré** — intitulé **re-dérivé [v3, MAJOR-B]**, l'énoncé précédent plaçait la condition sur *l'heure* : allumer une case demande **5 contributeurs distincts sur la même paire dans UNE fenêtre de tick, soit ~2 minutes réelles** (le tick est horaire **en temps de jeu**, ratio 2 s/min de jeu) ; l'UPSERT **écrase** `sample_count` au lieu de l'accumuler, donc une case **clignote** d'un passage à l'autre ; `lignes_fenetre >= 2` est en revanche **bon marché** (2 heures réelles actives sur 7 jours). Mono-joueur : **impossible à tout point de la plage 3..20** | D5 · **détecteur** : la requête d'ops `… GROUP BY region_id, substance, district_profile HAVING count(*) >= 2` sur 7 jours ; tant qu'elle rend 0 ligne, l'écran est **vérifié** sans être **vu** |
 | **TD-1201** | **l'`<aside>` de l'atelier est périmé** : « AUCUN ÉNUMÉRATEUR » est faux pour l'ardoise depuis `ef8be64e`, encore vrai pour la région | `ecrans-brennar-6.html:5670` @`454f4b6` · à amender au commit du lot |
 | **TD-1202** | **`▲` / `▼` : glyphes non vérifiés** dans l'atlas de la police embarquée — un carré rendu passerait R3 | §6, note n° 7-9 · **détecteur** : la capture `region_peuplee` lue par le juge-visuel |
 | **TD-1203** | **le libellé EN de « Coffre »** n'existe nulle part : l'EN de la clé 15 est généré sans source, et doit être **aligné** sur le titre EN que rend `SettingsScreenController.cs` | §6, note n° 15 · **détecteur** : la clé `marche.panneau.reciprocite` EN citera un mot absent de `string_table.ts` |
-| **TD-1204** | **`ash` n'a aucun écrivain de production** : la 4ᵉ colonne est structurellement éteinte — le chemin dealer écarte le luxe (`selling-sell.service.ts:133-139`) **et** le module `operational/ash/` ne cite le méta-marché nulle part (**0 hit**) | D5 · **détecteur** : un `grep -rn "metaMarket" src/operational/ash/` qui rendrait > 0 ferme la dette ; recoupe **TD-966** (`ash` jamais allumé côté ardoise) |
+| **TD-1208** | **R2.3 — deux tunables du méta-marché déclarés, cappés, exposés par le seam, et JAMAIS LUS**, plus une grandeur normative écrite **en dur** : `meta_market.contribution_rate_limit_per_player_per_hour` (caps `meta-market.tunables.ts:59`, getter `:197`) et `meta_market.bucket_duration_minutes` (caps `:56`, getter `:129`) n'ont **aucun lecteur métier** — le garde réel est **codé en dur à 1** (`meta-market-contribution.service.ts:128-152`) et le bucket à `floor(Date.now()/3600000)` (`:112-115`) ; et la **fenêtre de tendance de 7 jours** est un **littéral inline** (`meta-market-read.service.ts:142`) sur la grandeur même que D4 rend normative | §7bis(2) · **détecteur** : un `grep -rn "contributionRateLimitPerPlayerPerHour\|bucketDurationMinutes" --include='*.ts' services/game-back/src` dont la sortie citerait un fichier **autre que** `*.tunables.ts` et `*-test.controller.ts` ferme la 1ʳᵉ moitié (mesuré ce jour : **2 fichiers, les deux exclus**) ; un `grep -n "INTERVAL '7 days'"` qui ne rendrait **plus** `read.service.ts:142` ferme la 2ᵈᵉ |
+| **TD-1209** | **le GEL de ㉑ lui-même** : le cadre région est gelé par f2 le 12/11, le design reste approuvé et au rayon, assigné à personne ; rouvrir demande un **changement de modèle** (fenêtre plus longue ou agrégation **cumulative**), donc **un design neuf**. La question de fond est chez l'user : *un signal de marché régional dans un jeu à population faible ?* | en-tête · §7bis · **détecteur de réouverture, trois branches, une seule suffit** : (a) l'user tranche la question de fond — le gel tombe et un design neuf s'ouvre ; (b) la requête d'ops de **TD-1200** rend ≥ 1 ligne — la population a rattrapé le modèle, et le lot part **tel quel** ; (c) `meta-market-aggregation.service.ts:179-184` cesse d'**écraser** `sample_count` (agrégation cumulative) **ou** `read.service.ts:142` n'est plus une fenêtre de 7 jours inline — le modèle a changé sous le design, qui doit alors être **re-mesuré avant** d'être repris |
+
+### TD-1204 — **dette de CODE séparée : `ash`, chaîne morte de forme A, HORS ㉑** **[v3]**
+
+**Elle ne se ferme pas par ce lot** et ne doit pas être lue comme un reliquat de ㉑ : elle existe depuis
+le lot méta-marché ; ㉑ ne fait que la **rendre visible** sous la forme de 6 cases noires sur 24.
+Classement : **forme A — ligne jamais écrite** (`docs/socle/tests.md`), sur `meta_market_contributions`
+pour `substance = 'ash'`.
+
+- **Le compte** : **0** écrivain de production. `grep -rn "metaMarket\|meta_market\|MetaMarket"
+  services/game-back/src/operational/ash/` ⇒ **0 hit** sur les 8 fichiers du module.
+- **L'écrivain manquant, nommé** : le geste joueur **« honorer un rendez-vous `ash` dans un lieu
+  `glass` »** (`operational/ash/ash-appointment.service.ts`, avec
+  `ash-appointment-advance.service.ts`) devrait appeler
+  `MetaMarketContributionService.recordDeal(playerId, 'ash', districtId, prixRéalisé, gameMinute)` et
+  donc écrire une ligne de `meta_market_contributions` — qui, agrégée, remplirait
+  `meta_market_signals` pour `ash`. **Personne ne l'appelle.**
+- **Pourquoi** : le **seul** appelant de production de `recordDeal` est le tick `DEALER_SELL`
+  (`selling-sell.service.ts:325`), et ce tick **écarte `ash` avant** d'y arriver — `:137-138`
+  `const sellable = (await this.repo.listSellableDealers(ctx.playerId)).filter((d) =>
+  !isLuxurySubstance(d.substance_type),` **[v3, m3 : l'ancre de la v2 `:133-139` incluait `:133`, qui
+  est un commentaire ; le code est `:137-138`]**. Le commentaire du fichier l'assume : `ash` n'est
+  **jamais** vendu par `DEALER_SELL`, sa seule voie de vente est le rendez-vous. ⇒ **le filtre n'est
+  pas le bug : l'absence d'appel depuis `operational/ash/` l'est.**
+- **Détecteur** : un `grep -rn "metaMarket" services/game-back/src/operational/ash/` qui rendrait
+  **> 0** ferme la dette. Recoupe **TD-966** (`ash` jamais allumé côté ardoise) : même cause, autre
+  table.
 
 *(`region_id` non observable côté joueur — réserve 4 du rapport juge-données — **n'est plus une dette
 neuve** : D6 la **tranche**, la spec moteur force sa propre région par le seam `assign-region` et ne
@@ -801,8 +1000,11 @@ l'ajout serait **additif** (on ajoute des clés, on ne renomme rien). ⇒ **rien
 **Q3 — un ou deux tickets ? TRANCHÉE par le code : DEUX.** Le back (§4, **12** fichiers, sa revue ⊥ de
 fin de ticket — ruling 11/11) **puis** le client (§5, **4** fichiers de code). Ce n'est pas une
 préférence : le client dépend de `lot/client1-marche-ardoise-2026-11-11`, et **la mesure dit qu'elle
-n'est dans aucune base** — ni dans le cumul client `b92f7723`, ni dans `c70d6040`
-(`git merge-base --is-ancestor` ⇒ NON des deux côtés), alors que les trois fichiers que ce design
+n'est dans aucune des bases de ce design** — ni dans le cumul client `b92f7723`, ni dans `c70d6040`,
+ni dans `685a93be` (`git merge-base --is-ancestor` ⇒ NON des trois côtés). **[v3, m8]** Elle **est** en
+revanche entrée dans `integration/client1-2026-11-12` @`e5993195` le 12/11 : la conclusion (« DEUX
+tickets, le client attend ») **tient**, mais c'est désormais cette intégration, et non la branche de
+lot, qu'il faudra regarder arriver dans le cumul client. Alors que les trois fichiers que ce design
 **modifie** n'existent que sur elle. Le client ne se code donc qu'une fois cette branche **et** la route
 dans le cumul.
 
@@ -814,3 +1016,12 @@ pas des runs. `_en-egal-fr.py` et `_checklist-anchor-sweep.py`, eux, ont bien é
 (sorties collées §6 et §4). (3) Le rendu des glyphes `▲`/`▼` dans Unity n'est pas mesuré (**TD-1202**).
 (4) L'atteignabilité du cadre 104 en production n'est pas mesurable depuis ce dépôt (**TD-1200**).
 (5) Aucun créneau Unity n'a été pris (**V9**), aucun fichier de code ni de test n'a été modifié.
+(6) **[v3]** Les mesures du gel (§7bis) ont été jouées sous **gel machine** (gate E2E de f2) : `grep` et
+`sed` ciblés seulement — aucun instrument lourd rejoué à ce tour. Les trois comptes que la revue ⊥ n°2
+a re-dérivés par l'instrument réel (**179/57** · **2098/53/{5,24,24}/exit 0** · **7** clés `en == fr`)
+sont **repris d'elle**, datés, donc réfutables par un run. (7) La plage ratifiée de
+`T.tick.real_seconds_per_game_minute` n'est pas mesurée : seul son **défaut 2** l'est.
+
+⛔ **Et rien de tout cela ne se code** : le cadre région est **gelé** (en-tête, **TD-1209**). Les deux
+tickets ci-dessus décrivent l'ordre dans lequel ils partiraient **si** le gel tombait — ils ne sont
+assignés à personne, et le détecteur de réouverture est le seul chemin qui les rouvre.
