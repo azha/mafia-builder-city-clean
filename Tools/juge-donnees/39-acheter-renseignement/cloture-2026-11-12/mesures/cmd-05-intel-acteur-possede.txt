@@ -1,0 +1,6 @@
+# POST d'achat sur l'acteur RÉELLEMENT POSSÉDÉ (statut « steady » dans la liste), aucun internal_affairs_targets
+curl -s -o intel-acteur-possede.json -w '%{http_code}' -X POST \
+  http://localhost/v1/me/internal-affairs/actors/d4beb312-1b7e-40bb-a0ab-3bbfc06bc0d5/intel \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <uuid>' \
+  -H 'Authorization: Bearer ***' -d '{"actor_type":"lawyer"}'
+HTTP=404

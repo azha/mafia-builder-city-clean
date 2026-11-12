@@ -1,0 +1,6 @@
+# POST d'achat sur une référence INEXISTANTE (uuid tiré au hasard) — corps d'erreur RÉEL
+curl -s -o intel-404.json -w '%{http_code}' -X POST \
+  http://localhost/v1/me/internal-affairs/actors/9dd410d0-ecaf-42da-9f05-92beb935ec51/intel \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <uuid>' \
+  -H 'Authorization: Bearer ***' -d '{"actor_type":"lawyer"}'
+HTTP=404

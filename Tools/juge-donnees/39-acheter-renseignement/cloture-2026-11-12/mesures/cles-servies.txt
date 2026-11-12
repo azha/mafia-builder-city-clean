@@ -1,0 +1,26 @@
+site	cle_derivee	fr	en
+ForensicScreenController.cs:330	forensic.bloc.acheter_du_renseignement	SERVIE	SERVIE
+ForensicScreenController.cs:216	forensic.bloc.vous_n_avez_pas_de_quoi_le_payer	ABSENTE	ABSENTE
+ForensicScreenController.cs:222	forensic.bloc.personne_n_a_rien_a_dire_sur_lui	ABSENTE	ABSENTE
+ForensicScreenController.cs:229	forensic.bloc.on_n_a_pas_eu_de_reponse_ce_n_est_pas_tout_va_bien_c_est_on_ne_sait_pas	SERVIE	SERVIE
+ForensicScreenController.cs:371+381	forensic.bloc.le_renseignement_coute_montant_par_acteur	ABSENTE	ABSENTE
+ForensicScreenController.cs:383	forensic.bloc.ce_que_vous_venez_d_apprendre_ne_sera_pas_redit_notez_le	ABSENTE	ABSENTE
+ForensicScreenController.cs:525	forensic.bloc.renseignement	SERVIE	SERVIE
+ForensicScreenController.cs:365	forensic.bloc.le_renseignement_s_achete_acteur_par_acteur_eteint_tant_que_le_prix_n_est_pas_servi_on_n_achete_pas_sans_savoir_combien	SERVIE	SERVIE
+ForensicScreenController.cs:378	forensic.bloc.sur_un_acteur_pas_sur_une_piste_on_n_achete_pas_un_dossier	SERVIE	SERVIE
+ForensicScreenController.cs:1420	forensic.renseignement.silent	ABSENTE	ABSENTE
+ForensicScreenController.cs:1421	forensic.renseignement.watching	ABSENTE	ABSENTE
+ForensicScreenController.cs:1422	forensic.renseignement.investigating	ABSENTE	ABSENTE
+ForensicScreenController.cs:1423	forensic.renseignement.revealing	ABSENTE	ABSENTE
+
+clés examinées = 13  ·  non servies (fr ou en) = 8
+  ABSENTE: forensic.bloc.vous_n_avez_pas_de_quoi_le_payer
+  ABSENTE: forensic.bloc.personne_n_a_rien_a_dire_sur_lui
+  ABSENTE: forensic.bloc.le_renseignement_coute_montant_par_acteur
+  ABSENTE: forensic.bloc.ce_que_vous_venez_d_apprendre_ne_sera_pas_redit_notez_le
+  ABSENTE: forensic.renseignement.silent
+  ABSENTE: forensic.renseignement.watching
+  ABSENTE: forensic.renseignement.investigating
+  ABSENTE: forensic.renseignement.revealing
+contrôle positif VERT : forensic.bloc.acheter_du_renseignement = 'Acheter du renseignement'
+contrôle négatif VERT : un littéral fabriqué n'est pas servi

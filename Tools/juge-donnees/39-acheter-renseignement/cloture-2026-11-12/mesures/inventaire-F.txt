@@ -1,0 +1,54 @@
+actorRef	ForensicScreenController.cs:184:        private IEnumerator Acheter(string actorRef, string actorType)
+actorRef	ForensicScreenController.cs:198:            yield return client.AcheterRenseignement(token, actorRef, actorType,
+actorRef	ForensicScreenController.cs:491:            if (bandesAchetees.TryGetValue(a.actorRef ?? "", out string bande))
+actorRef	ForensicScreenController.cs:504:                          && !bandesAchetees.ContainsKey(a.actorRef ?? "") && !acteursSansRien.Contains(a.actorRef ?? "");
+actorRef	ForensicScreenController.cs:512:            string actorRef = a.actorRef, actorType = a.actorType;
+actorRef	ForensicScreenController.cs:1185:        public static string RefAffichee(string actorRef)
+actorRef	ForensicScreenController.cs:1188:            string court = actorRef.Length > 4 ? actorRef.Substring(0, 4) : actorRef;
+actorRef	ForensicScreenController.cs:1197:            if (a != null && a.actorType == "lawyer" && noms != null && a.actorRef != null
+actorRef	ForensicScreenController.cs:1198:                && noms.TryGetValue(a.actorRef, out string nom) && !string.IsNullOrWhiteSpace(nom))
+actorRef	ForensicScreenController.cs:1200:            return RefAffichee(a?.actorRef);
+actorRef	ForensicClient.cs:80:        public IEnumerator AcheterRenseignement(string bearer, string actorRef, string actorType,
+actorRef	ForensicDtos.cs:41:        public string actorRef;
+TOTAL	actorRef	12
+actorType	ForensicScreenController.cs:184:        private IEnumerator Acheter(string actorRef, string actorType)
+actorType	ForensicScreenController.cs:198:            yield return client.AcheterRenseignement(token, actorRef, actorType,
+actorType	ForensicScreenController.cs:473:            TextMeshProUGUI nom = NouveauTexte(col.transform, "Type", DossierCalculs.NomDuType(a.actorType), Px(8f),
+actorType	ForensicScreenController.cs:512:            string actorRef = a.actorRef, actorType = a.actorType;
+actorType	ForensicScreenController.cs:513:            btn.onClick.AddListener(() => StartCoroutine(Acheter(actorRef, actorType)));
+actorType	ForensicScreenController.cs:1197:            if (a != null && a.actorType == "lawyer" && noms != null && a.actorRef != null
+actorType	ForensicScreenController.cs:1222:            if (acteurs != null) foreach (ActeurDto x in acteurs) if (x != null && x.actorType == "lawyer") return true;
+actorType	ForensicClient.cs:80:        public IEnumerator AcheterRenseignement(string bearer, string actorRef, string actorType,
+actorType	ForensicClient.cs:92:                string body = JsonUtility.ToJson(new AchatRenseignementCorps { actor_type = actorType });
+actorType	ForensicDtos.cs:42:        public string actorType;
+TOTAL	actorType	10
+status	ForensicScreenController.cs:442:            bool parti = DossierCalculs.EstParti(a.status);
+status	ForensicScreenController.cs:456:            Color encreStatut = DossierCalculs.EncreDuStatut(a.status);
+status	ForensicScreenController.cs:459:            silImg.sprite = Silhouette(encreStatut, DossierCalculs.SilhouetteAChevron(a.status));
+status	ForensicScreenController.cs:481:            TextMeshProUGUI st = NouveauTexte(ligne.transform, "Statut", DossierCalculs.MotDuStatut(a.status), Px(5.8f),
+status	ForensicScreenController.cs:1116:            if (a != null) foreach (ActeurDto x in a) if (x != null && x.status == statut) n++;
+status	ForensicDtos.cs:43:        public string status;
+TOTAL	status	6
+purchaseId	ForensicDtos.cs:59:    /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel` → `payload.data` : `{ purchaseId, band, costCents }`, les TROIS clés
+purchaseId	ForensicDtos.cs:65:        public string purchaseId;
+TOTAL	purchaseId	2
+band	ForensicScreenController.cs:204:                bandesAchetees[actorRef] = recu.band;   // site 1/4 : la ligne porte `.rgr`, les autres se rallument
+band	ForensicClient.cs:112:            if (dto == null || string.IsNullOrEmpty(dto.band)) { onErr?.Invoke(statut, texte); yield break; }
+band	ForensicDtos.cs:59:    /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel` → `payload.data` : `{ purchaseId, band, costCents }`, les TROIS clés
+band	ForensicDtos.cs:66:        public string band;
+TOTAL	band	4
+costCents	ForensicDtos.cs:59:    /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel` → `payload.data` : `{ purchaseId, band, costCents }`, les TROIS clés
+costCents	ForensicDtos.cs:67:        public long costCents;
+TOTAL	costCents	2
+intelCostCents	ForensicDtos.cs:46:    /// <summary>`GET /v1/me/internal-affairs/actors` → `payload.data` : `{ actors, intelCostCents }` — RECOPIÉ (V15) de
+intelCostCents	ForensicDtos.cs:52:        public long intelCostCents;
+intelCostCents	ForensicDtos.cs:54:        public long? PrixServiCents => intelCostCents > 0 ? intelCostCents : (long?)null;
+TOTAL	intelCostCents	3
+PrixServiCents	ForensicClient.cs:64:                    onPrix?.Invoke(dto.PrixServiCents);
+PrixServiCents	ForensicDtos.cs:54:        public long? PrixServiCents => intelCostCents > 0 ? intelCostCents : (long?)null;
+TOTAL	PrixServiCents	2
+actor_type	ForensicClient.cs:77:        /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel`, corps `{ actor_type }` (patron `ReputationClient.DeclareHouseRule`,
+actor_type	ForensicClient.cs:92:                string body = JsonUtility.ToJson(new AchatRenseignementCorps { actor_type = actorType });
+actor_type	ForensicDtos.cs:71:    /// <summary>Le corps du POST d'achat : `{ actor_type }` (`internal-affairs.controller.ts:76`).</summary>
+actor_type	ForensicDtos.cs:72:    [Serializable] public class AchatRenseignementCorps { public string actor_type; }
+TOTAL	actor_type	4

@@ -1,0 +1,11 @@
+A.player_id=01a1cfd0-4419-7a03-9a65-f91253c65c26
+A.lawyers=1
+A.lawyer_id=d4beb312-1b7e-40bb-a0ab-3bbfc06bc0d5
+A.ia_targets(ecrites par moi)=1
+A.target_id=553878de-7f84-44d3-a82b-a506e35e0b9e susp=0.45 coop=["01a1cfd0-4419-7a03-9a65-f91253c65c26"] inv=181f0650-9206-4080-b8df-1981a2c346f3 disc=2026-11-12 12:55:02.51746+00
+A.ia_investigations(ecrites par moi)=1
+A.ia_intel_purchases(par la route joueur)=10
+A.cash_cents(actuel, forcé par UPDATE)=200000
+B.player_id=01a1cfd7-87ba-7113-8657-a4ac9bff0e89
+B.cash_cents(actuel, forcé par UPDATE)=5000000
+B.ia_intel_purchases=0

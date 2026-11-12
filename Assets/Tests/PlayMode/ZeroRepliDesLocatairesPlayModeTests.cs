@@ -91,6 +91,15 @@ namespace MafiaCleanCity.Operational.Tests
             // ㊴ LE DOSSIER (CLIENT-2, 08/10 ; DESIGN v5.2, cadres 150-151-135) : une clé restante, non servie à la pile du 08/10 (les 15 autres le sont : retirées ci-dessus). Les statuts et types d'acteur
             // sont lus par la VALEUR servie (`forensic.statut.*`, `forensic.acteur.lawyer|clerk`).
             "forensic.enseigne.rien_a_votre_nom",   // le sous-titre de l'enseigne du cadre 135 (sans point) : son rôle propre, la clé bloc.* est celle du texte `.rien`
+            // ㊴ TD-988 « ACHETER DU RENSEIGNEMENT » (12/11, CLIENT-1, design `Tools/acheter-renseignement-39/DESIGN.md` §4 ; mots RATIFIÉS par f2, à servir par le
+            // back : `scratchpad/relance-fraiche/fusionneur/MOTS-A-SERVIR-par-le-back.md`) : 8 clés NEUVES, 0 servie. Le FR à l'octet est le repli. LEVÉE : la
+            // règle (2) rougit le jour où la pile les sert. (REUSE servis, PAS ici : `forensic.bloc.acheter_du_renseignement`,
+            // `forensic.bloc.sur_un_acteur_pas_sur_une_piste_on_n_achete_pas_un_dossier`, la phrase « on ne sait pas », `error.payment.required`.)
+            "forensic.bloc.le_renseignement_coute_montant_par_acteur",
+            "forensic.renseignement.silent", "forensic.renseignement.watching", "forensic.renseignement.investigating", "forensic.renseignement.revealing",
+            "forensic.bloc.ce_que_vous_venez_d_apprendre_ne_sera_pas_redit_notez_le",
+            "forensic.bloc.personne_n_a_rien_a_dire_sur_lui",
+            "forensic.bloc.vous_n_avez_pas_de_quoi_le_payer",
             // ㉚ CADRE 154 « La chaîne vue du graphe » (11/11, CLIENT-1, décision f2) : 18 clés, 0 servie sur back main 6040a213 (mesuré dans
             // `string_table.ts`). 11 sont servies par BACK-1 (`lot/chaine-bandes-2` @1845e0e8 : les 8 bandes et les 3 du fournisseur) ; les 7 de
             // structure (noms FIGÉS par BACK-1, design a7df3592) ne le sont pas encore — code BACK-1 en cours. À RETIRER quand la règle (2) rougit.

@@ -1,0 +1,6 @@
+# IDOR : le compte B (caisse 5 000 000) tente d'acheter le renseignement sur l'acteur du compte A
+curl -s -o idor.json -w '%{http_code}' -X POST \
+  http://localhost/v1/me/internal-affairs/actors/<lawyer_id DE A>/intel \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <uuid>' \
+  -H 'Authorization: Bearer *** (compte B)' -d '{"actor_type":"lawyer"}'
+HTTP=404

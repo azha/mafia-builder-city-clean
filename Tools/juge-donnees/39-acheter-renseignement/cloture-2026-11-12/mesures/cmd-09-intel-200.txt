@@ -1,0 +1,6 @@
+curl -s -o intel-200.json -w '%{http_code}' -X POST \
+  http://localhost/v1/me/internal-affairs/actors/d4beb312-1b7e-40bb-a0ab-3bbfc06bc0d5/intel \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <uuid>' \
+  -H 'Authorization: Bearer ***' -d '{"actor_type":"lawyer"}'
+# préalable : cible susp=0.45 (sql-06), caisse portée à 1000000 (sql-08)
+HTTP=200

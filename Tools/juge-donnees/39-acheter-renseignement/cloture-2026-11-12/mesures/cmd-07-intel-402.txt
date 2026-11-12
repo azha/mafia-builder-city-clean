@@ -1,0 +1,6 @@
+curl -s -o intel-402.json -w '%{http_code}' -X POST \
+  http://localhost/v1/me/internal-affairs/actors/d4beb312-1b7e-40bb-a0ab-3bbfc06bc0d5/intel \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <uuid>' \
+  -H 'Authorization: Bearer ***' -d '{"actor_type":"lawyer"}'
+# préalable : cible posée en SQL (sql-06), cash_cents=500000 du compte neuf, prix 800000
+HTTP=402

@@ -105,7 +105,9 @@ namespace MafiaCleanCity.Tests.PlayMode
             // ㊴ (08/10, DESIGN v5.2) — la vue pistes/acteurs/vide est construite d'après les cadres 150, 151 et 135 : toutes les recettes de
             //   `.dos6` sont posées SAUF deux. Cta6 : le pied « acheter du renseignement » ALLUMÉ des cadres 131-132, dessin ANCIEN (le pied
             //   qui fait foi est Cta6Eteint, 150 : le prix n'est pas servi). Mano : le cadran des cadres 131-134, que le client ne construit pas.
-            { "㊴", new[] { "Cta6", "Mano" } },
+            //   12/11 (㊴ TD-988, CLIENT-1) : Cta6 RETIRÉE — branchée comme bord de `.rg.vif` (même recette mesurée : 1 px #b08d3e, `hudHairlineGold`),
+            //   prise par référence (`RecetteRgVif`) en attendant le re-mesurage de la série 6 (TD-1182).
+            { "㊴", new[] { "Mano" } },
             // ㉜ (08/10) — toutes les recettes de blocs (tête, bas, plaques, réserves, jetons, gestes, aperçu, rien, ligne pointillée,
             //   cadran) : blocs de CLIENT-1, tracés par ses propres bords (`Bord`, `FiletG`, `Filet`) — à déléguer à Filets avec Cerner.
             { "㉜", new[] { "L", "Mano", "Rond", "Rond_2", "SvApercu", "SvBas", "SvGeste", "SvGesteMort", "SvJeton", "SvJetonUse", "SvPlaque", "SvPlaqueConfiee", "SvPlaqueGris", "SvPlaqueViser", "SvRien", "SvTete" } },

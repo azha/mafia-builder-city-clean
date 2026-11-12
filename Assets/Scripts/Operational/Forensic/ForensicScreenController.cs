@@ -16,8 +16,9 @@ namespace MafiaCleanCity.Operational
     /// maquette, DESIGN `Tools/ecran-39-elements-absents/DESIGN.md` (v5.2, revue ⊥ APPROVED).
     ///
     /// Ce que l'écran montre est ce que le back SERT : trois bandes (`GET /v1/me/forensic`, dont UNE seule vivante) et le roster des
-    /// acteurs (`GET /v1/me/internal-affairs/actors`). Il n'ACHÈTE rien : le prix d'un renseignement n'est servi par aucune route
-    /// avant l'achat — le pied et le geste par ligne sont dessinés ÉTEINTS, et rien d'éteint n'émet de requête.
+    /// acteurs (`GET /v1/me/internal-affairs/actors`, qui sert aussi le PRIX d'un renseignement, TD-891). TD-988 : prix servi ⇒ le pied des acteurs
+    /// dit le montant et le geste `.rg` de chaque ligne ACHÈTE (`POST …/actors/:ref/intel`) ; prix absent ⇒ tout reste ÉTEINT, et rien d'éteint
+    /// n'émet de requête. Le `.cta6` de la vue pistes reste éteint (on achète sur un acteur, pas sur une piste).
     ///
     /// GÉOMÉTRIE — aucune valeur dérivée de `Screen.*` ni d'un `rect` lu au montage : `EchelleMaquette.Px(...)` sur la largeur DÉCLARÉE
     /// de la maquette de la série 6. `Canvas.scaleFactor` lu la frame de la création rend 1,0 : toute lecture attend `yield return null`.</summary>
@@ -40,8 +41,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le roster servi (null : pas encore reçu OU route en erreur — voir <see cref="ActeursIndisponibles"/>).</summary>
         public ActeurDto[] DerniersActeurs { get; private set; }
         public bool ActeursIndisponibles { get; private set; }
-        /// <summary>TD-891 — le prix SERVI d'un renseignement, en cents (null : non servi, back plus ancien, ou route en erreur). Il n'est PAS affiché
-        /// (aucun cadre ne le dessine, ruling f2 11/11 : TD-988) ; servi, il RETIRE les notes « le prix n'est pas servi », devenues fausses.</summary>
+        /// <summary>TD-891 — le prix SERVI d'un renseignement, en cents (null : non servi, back plus ancien, ou route en erreur). Servi, il RETIRE les
+        /// notes « le prix n'est pas servi », devenues fausses, il est DIT au pied des acteurs et il ALLUME le geste `.rg` (TD-988).</summary>
         public long? PrixDuRenseignementCents { get; private set; }
         /// <summary>Q1 — `lawyerId → nom de la personne` (null : pas reçu, route en erreur, ou aucun avocat au roster).</summary>
         public Dictionary<string, string> DerniersNoms { get; private set; }
@@ -50,6 +51,37 @@ namespace MafiaCleanCity.Operational
         public VueDossier Vue { get; private set; } = VueDossier.Pistes;
         /// <summary>Les requêtes envoyées par l'écran (compteur des gardes « un geste éteint n'émet rien »).</summary>
         public int RequetesEmises => client != null ? client.RequetesEmises : 0;
+
+        // ---- ㊴ TD-988 — acheter du renseignement (DESIGN `Tools/acheter-renseignement-39/DESIGN.md` v4, revue ⊥ 4 APPROVED) -----------------
+        /// <summary>`actorRef → bande achetée` (la réponse du POST, JAMAIS relue par une route : TD-1180). Survit aux reconstructions de la liste.</summary>
+        public IReadOnlyDictionary<string, string> BandesAchetees => bandesAchetees;
+        private readonly Dictionary<string, string> bandesAchetees = new Dictionary<string, string>();
+        /// <summary>Les acteurs pour qui l'achat a rendu 404 (« rien à révéler ») : leur geste reste éteint POUR LA SESSION. Un état qui doit survivre à
+        /// une reconstruction vit dans un CHAMP, jamais dans la hiérarchie (`RendreActeurs` détruit les lignes).</summary>
+        public IReadOnlyCollection<string> ActeursSansRien => acteursSansRien;
+        private readonly HashSet<string> acteursSansRien = new HashSet<string>();
+        /// <summary>La phrase du dernier refus d'achat (null : aucun refus, ou un achat a réussi depuis).</summary>
+        public string PhraseDeRefus { get; private set; }
+        /// <summary>Le CODE servi du dernier refus (`RefusServi.Code`) — c'est lui qui discrimine, jamais le message de dev.</summary>
+        public string DernierCodeDeRefus { get; private set; }
+        private Color encreDuRefus;
+        /// <summary>Un achat à la fois : posé AVANT le premier `yield` d'`Acheter` (le seul verrou du double-clic).</summary>
+        private bool achatEnVol;
+        /// <summary>Les gestes `.rg` de la liste ACTUELLE (vidée à chaque reconstruction) : c'est par elle que le vol les éteint EN PLACE.</summary>
+        private readonly List<(Button btn, Image fond)> boutonsDeLigne = new List<(Button btn, Image fond)>();
+        /// <summary>Le nombre de gestes `.rg` ALLUMÉS — cliquables (`interactable`) ET joignables au doigt (`raycastTarget`), les deux ensemble.</summary>
+        public int GestesAllumes
+        {
+            get
+            {
+                int n = 0;
+                foreach ((Button btn, Image fond) in boutonsDeLigne)
+                    if (btn != null && fond != null && btn.interactable && fond.raycastTarget) n++;
+                return n;
+            }
+        }
+        /// <summary>⛔ Réservé aux tests hors réseau : le client, pour lui poser `ForensicClient.ReponseDAchatPourTest`.</summary>
+        public ForensicClient ClientPourTest { get { EnsureInitialized(); return client; } }
 
         private RectTransform racinePleinEcran;
         private ForensicClient client;
@@ -102,6 +134,8 @@ namespace MafiaCleanCity.Operational
             PrixDuRenseignementCents = null;
             DerniersNoms = null;
             NomsIndisponibles = false;
+            PhraseDeRefus = null;          // un refus d'achat ne survit pas à un rechargement ; les bandes achetées et les 404, si (pour la session)
+            DernierCodeDeRefus = null;
 
             yield return client.GetForensic(token,
                 dto => DernierChargement = dto,
@@ -141,6 +175,63 @@ namespace MafiaCleanCity.Operational
             ActeursIndisponibles = acteurs == null;
             DerniersNoms = noms;
             NomsIndisponibles = false;
+            Rendre();
+        }
+
+        /// <summary>㊴ TD-988 — le geste `.rg` d'une ligne : achète le renseignement sur CET acteur. Le vol éteint TOUS les gestes en place (sans
+        /// reconstruire : le `Button` dont l'`onClick` court serait détruit) ; chacune des QUATRE branches terminales (200, 402, 404, autre) pose son
+        /// état, rend la main (`achatEnVol = false`) PUIS appelle `Rendre()`, qui recalcule `allume` ligne par ligne (M1 de la revue 3).</summary>
+        private IEnumerator Acheter(string actorRef, string actorType)
+        {
+            if (achatEnVol || !PrixDuRenseignementCents.HasValue) yield break;
+            achatEnVol = true;   // AVANT tout `yield` : le corps d'une coroutine court jusque-là dans l'appel même du clic
+            foreach ((Button btn, Image fond) in boutonsDeLigne)
+            {
+                if (btn != null) btn.interactable = false;
+                if (fond != null) fond.raycastTarget = false;
+            }
+            yield return null;   // l'`onClick` a rendu la main avant toute reconstruction (même si le transport répond sans attendre)
+
+            AchatRenseignementDto recu = null;
+            long statut = 0;
+            string corps = null;
+            yield return client.AcheterRenseignement(token, actorRef, actorType,
+                dto => recu = dto,
+                (s, c) => { statut = s; corps = c; });
+
+            if (recu != null)
+            {
+                bandesAchetees[actorRef] = recu.band;   // site 1/4 : la ligne porte `.rgr`, les autres se rallument
+                PhraseDeRefus = null;
+                DernierCodeDeRefus = null;
+            }
+            else
+            {
+                DernierCodeDeRefus = MafiaCleanCity.I18n.RefusServi.Code(corps);
+                bool paiement = DernierCodeDeRefus == "PAYMENT_REQUIRED" || (DernierCodeDeRefus == null && statut == 402);
+                bool rien = DernierCodeDeRefus == "RESOURCE_NOT_FOUND" || (DernierCodeDeRefus == null && statut == 404);
+                if (paiement)
+                {
+                    // site 2/4 : TOUJOURS le mot 9, même quand le bundle sert `error.payment.required` — la phrase générique servie parle
+                    // d'un achat in-app en argent réel (« Finalisez-le pour continuer ») : un mensonge sur un refus d'argent du JEU (défaut A, f2 12/11).
+                    PhraseDeRefus = Lib("vous n’avez pas de quoi le payer");
+                    encreDuRefus = DesignTokens.Current.accentDanger;
+                }
+                else if (rien)
+                {
+                    // site 3/4 : cette ligne reste éteinte pour la session
+                    PhraseDeRefus = Lib("personne n’a rien à dire sur lui");
+                    acteursSansRien.Add(actorRef);
+                    encreDuRefus = DesignTokens.Current.accentWarning;
+                }
+                else
+                {
+                    // site 4/4 : « on ne sait pas » n'est pas « tout va bien » (le littéral du repli réseau, REUSE)
+                    PhraseDeRefus = Lib("on n'a pas eu de réponse. Ce n'est pas « tout va bien » : c'est « on ne sait pas ».");
+                    encreDuRefus = DesignTokens.Current.hudCreme;
+                }
+            }
+            achatEnVol = false;
             Rendre();
         }
 
@@ -233,6 +324,13 @@ namespace MafiaCleanCity.Operational
             switch (Vue)
             {
                 case VueDossier.Acteurs:
+                    if (PhraseDeRefus != null)
+                    {
+                        // ㊴ TD-988 — le refus d'achat (décision f2 12/11 : des chaînes DÉJÀ ratifiées seulement, encre par jeton) : le geste en surtitre,
+                        // la phrase du refus en titre — rouge (402), orange (404), crème (tout autre).
+                        MajPanneau(Lib("Acheter du renseignement"), PhraseDeRefus, "", encreDuRefus);
+                        break;
+                    }
                     MajPanneau(Lib("ceux qui ne sont pas sur la liste"), Lib("D’autres parlent, et vous ne les voyez pas"),
                         Riche("un inspecteur du port, un courtier, le greffier d’un juge : {ils se paient} comme les autres, mais {personne ne vous a encore donné leur nom}."),
                         DesignTokens.Current.accentWarning);
@@ -257,18 +355,38 @@ namespace MafiaCleanCity.Operational
 
         private void RendrePied()
         {
-            // TD-891 (ruling f2 11/11) : prix SERVI ⇒ les deux notes « le prix n'est pas servi » sont FAUSSES : retirées, rien d'inventé à leur place
-            // (le montant et sa note attendent le cadre du lot « acheter du renseignement », TD-988). Le geste reste éteint.
+            // TD-891 (ruling f2 11/11) : prix SERVI ⇒ les deux notes « le prix n'est pas servi » sont FAUSSES. ㊴ TD-988 : le prix servi se DIT — en vue
+            // ACTEURS la note porte le montant (mot 1) et, après un achat, le mot 7 ; en vue PISTES, la note qui dit où s'achète le renseignement (REUSE).
             bool noteVraie = !PrixDuRenseignementCents.HasValue;
-            // f2 11/11 (après la revue ⊥) : en vue ACTEURS le pied ne porte QUE cette note (feuille unique) — prix servi ⇒ une bande active et VIDE serait
-            // un écart B ; le pied n'est pas dessiné. En vue PISTES il porte le geste éteint : il reste.
-            pied.gameObject.SetActive(Vue != VueDossier.Vide && !(Vue == VueDossier.Acteurs && !noteVraie));
+            // TD-988 : le pied des acteurs porte la note du prix (il n'est plus vide) ⇒ il est dessiné dans les deux vues non vides.
+            pied.gameObject.SetActive(Vue != VueDossier.Vide);
             boutonAcheter.gameObject.SetActive(Vue == VueDossier.Pistes);
-            note6.gameObject.SetActive(noteVraie);
-            note6.text = !noteVraie ? "" : Vue == VueDossier.Acteurs
+            note6.gameObject.SetActive(true);
+            note6.text = !noteVraie ? NoteDuPrixServi() : Vue == VueDossier.Acteurs
                 ? Riche("le renseignement s’achète {acteur par acteur} — éteint tant que {le prix n’est pas servi} : on n’achète pas sans savoir combien")
                 : Riche("sur un acteur, pas sur une piste — éteint : {le prix n’est pas servi}");
         }
+
+        /// <summary>㊴ TD-988, mot 1 — le littéral écrit UNE fois ; sa clé se DÉRIVE (`Libelle.CleDe`), jamais tapée. `{montant}` est une clé de
+        /// PARAMÈTRE (même nom dans les deux langues), pas un mot.</summary>
+        private const string MotDuPrix = "le renseignement coûte {montant} par acteur";
+
+        /// <summary>La note du pied quand le prix EST servi. Acteurs : `Gabarit` NU (jamais `Riche` : il dorerait le MOT « montant » et rappellerait
+        /// `Lib` sur la chaîne remplie ⇒ une clé parasite comptée en repli, M3) ; l'or va sur la VALEUR substituée, que `IcuFormat` ne re-scanne pas.
+        /// Pistes : la note servie qui dit où le renseignement s'achète.</summary>
+        private string NoteDuPrixServi()
+        {
+            if (Vue != VueDossier.Acteurs) return Lib("sur un acteur, pas sur une piste — on n’achète pas un dossier");
+            string montant = Argent.DepuisCentimes(PrixDuRenseignementCents.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), LocaleDArgent());
+            string montantOr = $"<b><color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color></b>";
+            string note = MafiaCleanCity.I18n.Libelle.Gabarit(MafiaCleanCity.I18n.Libelle.CleDe("forensic", "bloc", MotDuPrix), MotDuPrix,
+                                                              new Dictionary<string, string> { ["montant"] = montantOr });
+            if (bandesAchetees.Count > 0) note += "\n" + Lib("ce que vous venez d’apprendre ne sera pas redit : notez-le");
+            return note;
+        }
+
+        /// <summary>La langue du montant : « en » si le catalogue est anglais, sinon le français de la maquette (patron `ChaineDApproFeuille`).</summary>
+        private static string LocaleDArgent() => MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr";
 
         // ── les pistes (150) ──────────────────────────────────────────────────────────────────
 
@@ -315,6 +433,7 @@ namespace MafiaCleanCity.Operational
                 t.SetParent(null, false);
                 Destroy(t.gameObject);
             }
+            boutonsDeLigne.Clear();
             if (DerniersActeurs == null) return;   // route en erreur : les compteurs disent « — », la liste ne ment pas
             for (int i = 0; i < DerniersActeurs.Length; i++) ConstruireLigneActeur(DerniersActeurs[i], i);
         }
@@ -368,19 +487,53 @@ namespace MafiaCleanCity.Operational
             var stLe = st.gameObject.AddComponent<LayoutElement>(); stLe.flexibleWidth = 0f;
 
             if (parti) return;   // `.rg` : DERNIER enfant de chaque ligne sauf `gone`
+
+            // ㊴ TD-988 — après l'achat, `.rgr` (un TEXTE, jamais raycastable) REMPLACE le `.rg` : le geste n'est pas éteint, il n'est pas construit.
+            if (bandesAchetees.TryGetValue(a.actorRef ?? "", out string bande))
+            {
+                TextMeshProUGUI rgr = NouveauTexte(ligne.transform, "Revele", ForensicResolvers.MotDeLaBande(bande), Px(5.8f),
+                                                   DesignTokens.Current.hudMoneyGold, DesignTokens.Current.primaryFont);
+                rgr.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.rgr` : 700 5.8px, letter-spacing .11em, uppercase, #f2c96b
+                rgr.characterSpacing = 11f;
+                rgr.enableWordWrapping = false;
+                var rgrLe = rgr.gameObject.AddComponent<LayoutElement>(); rgrLe.flexibleWidth = 0f;
+                return;
+            }
+
+            // `allume` à 5 termes : prix servi, pas parti, aucun achat en vol, pas déjà acheté, pas « rien à révéler » (404) pour la session.
+            bool allume = PrixDuRenseignementCents.HasValue && !parti && !achatEnVol
+                          && !bandesAchetees.ContainsKey(a.actorRef ?? "") && !acteursSansRien.Contains(a.actorRef ?? "");
             GameObject rg = NouveauUI("Renseignement", ligne.transform);
-            AjouterFond(rg, DesignTokens.Current.hudGaugeFaceOuter);
-            Filets.Poser((RectTransform)rg.transform, DecorsDeScene.Filets.Forensic.Rg);   // `.rg` : 1 px #2a3648 mesuré — ÉTEINT, non cliquable
+            // Le patron `fenPorte` EN ENTIER (fond retenu, Button, targetGraphic, transition, onClick ; au rendu interactable ET raycastTarget ensemble) :
+            // `AjouterFond` crée le fond NON raycastable ⇒ un Button posé seul ne serait atteint par aucun doigt (classe vue par la garde G8).
+            Image rgFond = AjouterFond(rg, DesignTokens.Current.hudGaugeFaceOuter);
+            var btn = rg.AddComponent<Button>();
+            btn.targetGraphic = rgFond;
+            btn.transition = Selectable.Transition.None;
+            string actorRef = a.actorRef, actorType = a.actorType;
+            btn.onClick.AddListener(() => StartCoroutine(Acheter(actorRef, actorType)));
+            btn.interactable = allume;
+            rgFond.raycastTarget = allume;
+            boutonsDeLigne.Add((btn, rgFond));
+            // `.rg` : 1 px #2a3648 mesuré (éteint) ; `.rg.vif` : 1 px #b08d3e (allumé) — la recette mesurée de `.cta6`, même bord par jeton.
+            Filets.Poser((RectTransform)rg.transform, allume ? RecetteRgVif : DecorsDeScene.Filets.Forensic.Rg);
             var rgLe = rg.AddComponent<LayoutElement>(); rgLe.flexibleWidth = 0f;
             var rgH = rg.AddComponent<HorizontalLayoutGroup>();
             rgH.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(4f), PxTrait(4f));
             rgH.childAlignment = TextAnchor.MiddleCenter;
             rgH.childControlWidth = true; rgH.childControlHeight = true;
-            TextMeshProUGUI rgT = NouveauTexte(rg.transform, "Libelle", Lib("renseignement"), Px(5.4f), EncreEteinte, DesignTokens.Current.primaryFont);
+            // `.rg.vif{border-color:#b08d3e;color:#f2c96b}` pose DEUX propriétés : le bord (ci-dessus) ET l'encre du texte (M5).
+            TextMeshProUGUI rgT = NouveauTexte(rg.transform, "Libelle", Lib("renseignement"), Px(5.4f),
+                                               allume ? (Color)DesignTokens.Current.hudMoneyGold : (Color)EncreEteinte, DesignTokens.Current.primaryFont);
             rgT.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             rgT.characterSpacing = 12f;
             rgT.enableWordWrapping = false;
         }
+
+        /// <summary>`.rg.vif` (cadre ㊴ « le prix est servi ») : 1 px plein #b08d3e — EXACTEMENT la recette mesurée de `.cta6` (même côtés, épaisseur,
+        /// style, jeton `hudHairlineGold`). Prise PAR RÉFÉRENCE plutôt qu'ajoutée à `DecorsDeSceneFilets.cs`, fichier GÉNÉRÉ depuis la mesure (« NE PAS
+        /// ÉDITER », garde D6a) : la recette `RgVif` propre naîtra au re-mesurage de la série 6 qui ajoutera les cadres neufs à l'index (TD-1182).</summary>
+        private static SpecFilet[] RecetteRgVif => DecorsDeScene.Filets.Forensic.Cta6;
 
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════
 
@@ -658,10 +811,12 @@ namespace MafiaCleanCity.Operational
             // VARIABLE ; `minHeight` garde la silhouette quand le texte est court, le layout rend la hauteur au contenu quand il est long.
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = Px(CssHPanneau); le.preferredHeight = -1f; le.flexibleHeight = 0f;
+            panneauLe = le;
             var v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(9f));
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            plancherDuRefus = go.AddComponent<PlancherAuContenu>();   // APRÈS le groupe : il lit sa préférée
 
             pannSur = NouveauTexte(go.transform, "SurTitre", "", Px(5.6f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
@@ -673,8 +828,8 @@ namespace MafiaCleanCity.Operational
             pannTexte.margin = new Vector4(0f, Px(4f), 0f, 0f);
         }
 
-        /// <summary>`.pied` : le geste ÉTEINT (« ACHETER DU RENSEIGNEMENT », vue pistes) et sa note. Rien ici n'est cliquable : le prix
-        /// d'un renseignement n'est servi par aucune route avant l'achat.</summary>
+        /// <summary>`.pied` : le geste ÉTEINT (« ACHETER DU RENSEIGNEMENT », vue pistes) et sa note. Rien ici n'est cliquable : on achète sur un
+        /// ACTEUR (le `.rg` de sa ligne, TD-988), jamais sur une piste.</summary>
         private void ConstruirePied(Transform parent)
         {
             GameObject go = NouveauUI("Pied", parent);
@@ -703,10 +858,21 @@ namespace MafiaCleanCity.Operational
             note6.alignment = TextAlignmentOptions.Center;
         }
 
+        /// <summary>⛔ F3 (juge visuel r1 12/11) : le panneau de REFUS n'a que deux textes (le geste, la phrase) — la maquette (cadres 175/176) le fait épouser sa phrase,
+        /// 53 px CSS. Le plancher `CssHPanneau` (70) et la ligne réservée d'un troisième texte vide y laissaient 51 % de vide. Texte vide ⇒ ni troisième ligne, et le plancher = le contenu ;
+        /// les encarts à trois textes gardent leur silhouette. Garde : ScreenB7RG9.</summary>
+        private LayoutElement panneauLe;
+        private PlancherAuContenu plancherDuRefus;
+
         private void MajPanneau(string sur, string titre, string texte, Color encreTitre)
         {
             pannSur.text = sur; pannTitre.text = titre; pannTexte.text = texte;
             pannTitre.color = encreTitre;
+            bool sansTexte = string.IsNullOrEmpty(texte);
+            pannTexte.gameObject.SetActive(!sansTexte);
+            // ⛔ PAS « aucun plancher » : sans min, une pile à court de place écrase le panneau jusqu'à 0 u (RG9 au banc) — au refus le plancher EST le contenu.
+            if (panneauLe != null) panneauLe.minHeight = sansTexte ? 0f : Px(CssHPanneau);
+            if (plancherDuRefus != null) plancherDuRefus.Actif = sansTexte;
         }
 
         /// <summary>`<u>` de la maquette : `{…}` devient du texte or gras (`color:#f2c96b;font-weight:700`). Les accolades vivent DANS la
@@ -1255,6 +1421,21 @@ namespace MafiaCleanCity.Operational
                 case Gravite.Surveille: return MafiaCleanCity.I18n.Libelle.De("forensic", "gravite", "On vous regarde");
                 case Gravite.Criant:    return MafiaCleanCity.I18n.Libelle.De("forensic", "gravite", "Ça se voit de loin");
                 default: return MafiaCleanCity.I18n.Repli.Etat(bande);   // hors domaine : le mot de la famille (atelier 28) ; absent : « — » ; jamais la valeur brute
+            }
+        }
+
+        /// <summary>㊴ TD-988 — le mot de la BANDE révélée par l'achat (`.rgr`). Domaine RECOPIÉ (V15) de `0099_internal_affairs_targets.sql:40-45` :
+        /// `silent|watching|investigating|revealing`. Clé = la VALEUR servie (`forensic.renseignement.<bande>`, `ParValeur`) ; repli = le mot ratifié
+        /// par f2. Hors domaine : « état inconnu » (`Repli.Etat`), JAMAIS la valeur brute.</summary>
+        public static string MotDeLaBande(string bande)
+        {
+            switch (bande)
+            {
+                case "silent":        return MafiaCleanCity.I18n.Libelle.ParValeur("forensic", "renseignement", "silent", "personne ne le regarde");
+                case "watching":      return MafiaCleanCity.I18n.Libelle.ParValeur("forensic", "renseignement", "watching", "on le regarde");
+                case "investigating": return MafiaCleanCity.I18n.Libelle.ParValeur("forensic", "renseignement", "investigating", "un dossier est ouvert sur lui");
+                case "revealing":     return MafiaCleanCity.I18n.Libelle.ParValeur("forensic", "renseignement", "revealing", "ils savent");
+                default:              return MafiaCleanCity.I18n.Repli.Etat(bande);
             }
         }
     }
