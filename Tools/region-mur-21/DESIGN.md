@@ -1,5 +1,7 @@
 # ㉑ « Le tableau de région et le mur » — DESIGN v3 (TD-1040), 2026-11-12
 
+> **ÉTAT : NON REVU — NON CODABLE en l'état.** Aucune revue ⊥ enregistrée ; versé dans le cumul comme document (2026-12-20).
+
 > # ⛔ GELÉ PAR f2 LE 2026-11-12 — rien ne se code
 >
 > **Aucun réglage ratifié n'allume une case.** Il faut **3 à 5 joueurs distincts** sur la **même paire**
