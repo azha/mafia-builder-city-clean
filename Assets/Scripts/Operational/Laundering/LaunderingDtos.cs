@@ -30,23 +30,44 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class LaunderingNodePayload { public LaunderingNodeDto data; }
 
     // GET /v1/operational/laundering/:nodeId/pipeline  (Phase-2b MULTI-NODE overview, screen_6)
-    //   { stages: [ { node, cleanliness_band, terminal, has_cash }, … ] }
+    //   { stages: [ { node, building_id, stage_index, cleanliness_band, clean_enough_to_release, terminal, has_cash }, … ],
+    //     next_stage_candidates: [ building_id, … ], next_stage_blocked: [ { building_id, blocked_reason, blocked_reason_i18n }, … ] }
+    // (lot « filière-étage », C1 — SEPT clés par étape, DEUX clés de pipeline ; recopiées de `laundering.projection.service.ts`, V15.)
     // The ordered chain head→tail (Stage1→2→3→4). Each stage carries a stage_index-derived cleanliness
     // BAND that RISES per stage (PARTIAL→MOSTLY_CLEAN→…→CLEAN), a terminal flag, and a has_cash presence
-    // flag — qualitative bands + booleans + uuid identity ONLY (R2.2; no raw cents/float/length-int leaks).
+    // flag — qualitative bands + booleans + uuid identity + the stage's ordinal ONLY (R2.2; no raw cents/float/length-int leaks).
     [Serializable]
     public class LaunderingStageDto
     {
         public string node;             // uuid identity (this stage's laundering node)
+        public string building_id;      // le bâtiment qui porte cette étape (`laundering_node.building_id`, jamais vide côté back)
+        public int stage_index;         // le rang de l'étape (1 = Stage-1) — un ordinal, jamais un scalaire de simulation (R2.2)
         public string cleanliness_band; // DIRTY | PARTIAL | MOSTLY_CLEAN | CLEAN (stage_index-derived; rises per stage)
+        /// <summary>Le rang de cette étape suffit-il à libérer l'argent (condition d'ÉTAGE de la garde de sortie, lue au même symbole que la garde) ? Un booléen ;
+        /// la sortie exige aussi `terminal`, donc l'écran compose `terminal && clean_enough_to_release` et ne promet jamais une minute. ABSENT du corps d'un back
+        /// antérieur à B1 : `false` (JsonUtility ne dit pas l'absence).</summary>
+        public bool clean_enough_to_release;
         public bool terminal;           // true for the chain's terminal/release stage (no outgoing edge → credits the wallet)
         public bool has_cash;           // presence flag — whether cash is buffered at this stage (never the raw cents)
+    }
+
+    /// <summary>Un bâtiment que `POST …/laundering/stage` REFUSERAIT comme hôte, et pourquoi — sur un corps de SUCCÈS (`/pipeline`), rien à voir avec le `details`
+    /// d'un refus (que ce lot ne lit pas : TD-1299). Contrat FIXÉ à 3 clés (`name-pending-interfaces.ts`).</summary>
+    [Serializable]
+    public class NextStageBlockedDto
+    {
+        public string building_id;
+        public string blocked_reason;       // NOT_OWNED_OR_NOT_OPERATIONAL | ALREADY_HOSTS_NODE
+        public string blocked_reason_i18n;  // la clé `filiere.refus.*` de la phrase
     }
 
     [Serializable]
     public class LaunderingPipelineDto
     {
         public LaunderingStageDto[] stages; // ordered head→tail (by stage_index)
+        /// <summary>Les bâtiments du joueur que `POST …/laundering/stage` ACCEPTERAIT comme hôte de l'étape suivante (`[]` est une valeur, jamais une clé absente).</summary>
+        public string[] next_stage_candidates;
+        public NextStageBlockedDto[] next_stage_blocked;
     }
 
     /// <summary>La liste des nœuds du joueur.
@@ -94,6 +115,29 @@ namespace MafiaCleanCity.Operational
 
     [Serializable] public class LaunderingPipelineEnvelope { public LaunderingPipelinePayload payload; }
     [Serializable] public class LaunderingPipelinePayload { public LaunderingPipelineDto data; }
+
+    // ----- AddStage action (lot « filière-étage », C2) : accroche une étape au bout de la chaîne. -----
+
+    // POST /v1/operational/laundering/stage  { from_node_id, building_id }
+    // Le back REJETTE tout autre champ (`rejectUnknownFields`, allowlist de 2) : ce DTO n'en porte pas d'autre.
+    [Serializable]
+    public class AddStageRequestDto
+    {
+        public string from_node_id;
+        public string building_id;
+    }
+
+    // addStage → 201 { from_node_id, node_id, building_id, stage_index } (`laundering.controller.ts`, ids + l'ordinal du nouveau rang)
+    [Serializable]
+    public class AddStageResultDto
+    {
+        public string from_node_id;
+        public string node_id;
+        public string building_id;
+        public int stage_index;
+    }
+    [Serializable] public class AddStageResultPayload { public AddStageResultDto data; }
+    [Serializable] public class AddStageResultEnvelope { public AddStageResultPayload payload; }
 
     // ----- Collect action: ferries a dealer float into the cash-safehouse so the
     //       front-shop has dirty cash to launder. Used by the screen's E2E to put a

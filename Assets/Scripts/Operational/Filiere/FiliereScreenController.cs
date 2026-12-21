@@ -220,8 +220,10 @@ namespace MafiaCleanCity.Operational
             PlanqueTrouvee = false; EnseigneDeLaPlanque = null;
             ChargeDeLaPlanque = null; SafehouseIdDeLaPlanque = null; FacadeId = null;
             MafiaCleanCity.Shell.BatimentPossedeDto[] possedes = null;
+            PossedesLus = null;
             yield return new MafiaCleanCity.Shell.MesBatimentsClient { BaseUrl = baseUrl }.Lire(token, b => possedes = b, (c, m) => { });
             if (possedes == null) yield break;
+            PossedesLus = possedes;   // ㊵ « accrocher une étape » : de quoi NOMMER les candidats (enseigne + district servis) — aucune clé back de plus
             FacadeId = possedes.FirstOrDefault(b => b != null && b.operational_type == "front_shop" && !string.IsNullOrEmpty(b.building))?.building;
             var projections = new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl };
             // ㊵ (f2 26/09) : TOUTES les planques servies de ses quartiers, puis la plus chargée — la règle de l'Accueil (« La suite »)
@@ -267,6 +269,7 @@ namespace MafiaCleanCity.Operational
             EnsureInitialized();
             DerniereErreur = null;
             DernierCodeErreur = 0;
+            ligneAccrocher = null;   // la ligne de résultat de l'ajout vaut pour CE rendu ; l'appelant la repose après la relecture
 
             // ⛔ SANS CETTE LIGNE, LA CONVERSION i18n EST INERTE. `Libelle.De` rend son LITTÉRAL
             // tant que `I18nCatalog` est vide, donc un écran « converti » qui n'amorce jamais le
@@ -439,6 +442,8 @@ namespace MafiaCleanCity.Operational
         private void AppliquerEtat(LaunderingPipelineDto dto, LaunderingNodesDto liste, IDictionary<string, bool> ecartsLus)
         {
             ViderListe();
+            FermerLaFeuille();   // un corps neuf périme la liste des candidats que la feuille tenait
+            rendu = dto;
             ordreAffiche.Clear();
             LaunderingStageDto[] etapes = dto != null && dto.stages != null
                 ? dto.stages : new LaunderingStageDto[0];
@@ -508,6 +513,8 @@ namespace MafiaCleanCity.Operational
             // ㊵ Q2 (f2 08/10) : le geste au pied, comme le cadre 142 — mêmes conditions que la chaîne vide (absent, jamais éteint).
             if (PlanqueTrouvee && GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque))
                 RendreGesteBlanchir();
+            // ㊵ « accrocher une étape » (lot filière-étage) : le frère de BLANCHIR, sous lui, dans le même pied — ABSENT quand sa condition (§4.b) n'est pas servie.
+            RendreGesteAccrocher(dto);
         }
 
         /// <summary>Une étape RÉELLE de la chaîne — la rangée `.et6` des cadres 137-138 (A2 du juge groupé du 07/10) : la CUVE à gauche, la
@@ -808,6 +815,393 @@ namespace MafiaCleanCity.Operational
             if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
         }
 
+        // ═══ ㊵ le geste ACCROCHER UNE ÉTAPE (lot « filière-étage », spec §4 b-f, C3) — le frère de BLANCHIR, sous lui, dans le même pied ═══════════════
+        // IRRÉVERSIBLE (aucune route ne retire une étape) ⇒ trois temps : le bouton du pied, la FEUILLE (une rangée par bâtiment candidat, l'effet et le prix en tête),
+        // la CONFIRMATION « Accrocher ici » sur la rangée choisie. Refus : `BuildingCardController.LigneDAction` — JAMAIS `ActionOutcome.Message` (prose de développeur) —
+        // puis `Charger()` : les cinq refus atteignables disent tous « l'écran est périmé ». Succès : `Charger()`, et le rang vient de la queue RELUE (`stage_index`).
+
+        public const string NomFeuilleVoile = "FeuilleVoile";
+        public const string NomFeuillePanneau = "FeuillePanneau";
+        /// <summary>Combien de rangées la feuille montre avant de défiler (R2.3 : un réglage nommé, pas un nombre au site de pose).</summary>
+        private const int FeuilleRangeesVisibles = 5;
+        /// <summary>Les hauteurs (CSS px) d'une rangée de la feuille et du bouton de confirmation — de quoi dimensionner la fenêtre ; le contenu qui déborde défile.</summary>
+        private const float FeuilleRangeeCss = 26f, FeuilleConfirmationCss = 24f;
+
+
+        /// <summary>La queue de la chaîne : l'étape `terminal` (la dernière, si le corps en sert plusieurs). Null si aucune. Pure.</summary>
+        public static LaunderingStageDto QueueDe(LaunderingPipelineDto dto)
+        {
+            if (dto == null || dto.stages == null) return null;
+            LaunderingStageDto queue = null;
+            foreach (LaunderingStageDto s in dto.stages) if (s != null && s.terminal) queue = s;
+            return queue;
+        }
+
+        /// <summary>Un candidat est un id non vide. Pure.</summary>
+        private static bool EstUnCandidat(string id) => !string.IsNullOrEmpty(id);
+
+        /// <summary>§4.b — le geste est offert si la chaîne existe (une queue), que la queue NE libère PAS encore (`clean_enough_to_release == false`, clé SERVIE : jamais un seuil
+        /// écrit en dur ici, donc il suit les tunables du back) ET qu'au moins un bâtiment peut porter l'étape suivante. Sinon il est ABSENT, jamais éteint (la règle de ce pied).
+        /// ⚠️ C'est CETTE ligne qui rend le refus `CHAIN_AT_MAX_LENGTH` inatteignable depuis le geste (spec §4.e) : si l'arbitrage user l'ouvre aux rangs 3-4, TD-1299 devient due
+        /// — à relire ICI, au même endroit que le changement. Pure.</summary>
+        public static bool GesteAccrocherOffert(LaunderingPipelineDto dto)
+        {
+            LaunderingStageDto queue = QueueDe(dto);
+            return queue != null && !string.IsNullOrEmpty(queue.node) && !queue.clean_enough_to_release
+                && dto.next_stage_candidates != null && dto.next_stage_candidates.Any(EstUnCandidat);
+        }
+
+        /// <summary>La phrase qui prend la place du geste quand il est absent (§5 n° 9 ou n° 7), null sinon. `next_stage_candidates` ABSENT (null : écran fabriqué, corps non lu) ne dit rien —
+        /// seul un `[]` SERVI dit « aucun bâtiment ». Pure.</summary>
+        public static string PhraseDEtatDeLAjout(LaunderingPipelineDto dto)
+        {
+            LaunderingStageDto queue = QueueDe(dto);
+            if (queue == null) return null;
+            if (queue.clean_enough_to_release)
+                return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.la_filiere_est_complete_l_argent_sort_au_bout",
+                    "La fili\u00E8re est compl\u00E8te\u00A0: l\u2019argent sort au bout.");
+            if (dto.next_stage_candidates != null && !dto.next_stage_candidates.Any(EstUnCandidat))
+                return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.aucun_batiment_a_vous_ne_peut_porter_d_etape",
+                    "Aucun b\u00E2timent \u00E0 vous ne peut porter d\u2019\u00E9tape.");
+            return null;
+        }
+
+        /// <summary>La rangée d'un candidat : `enseigne · district_name` (les deux SERVIS par `me/buildings`). `district_name` peut être vide « sur un monde ancien » ⇒ l'enseigne SEULE, sans séparateur orphelin ;
+        /// pas d'enseigne ⇒ le rang de la rangée (jamais un nom inventé), suivi du district s'il est servi ; ni l'un ni l'autre ⇒ le rang seul. Pure.</summary>
+        public static string LibelleDeRangee(BatimentPossedeDto b, int rang)
+        {
+            string enseigne = b?.name_i18n?.@params?.enseigne;
+            string district = b?.district_name;
+            string nom = string.IsNullOrWhiteSpace(enseigne) ? rang.ToString("00") : enseigne;
+            return string.IsNullOrWhiteSpace(district) ? nom : nom + " \u00B7 " + district;
+        }
+
+        /// <summary>« mes bâtiments » tels que `TrouverLaPlanque` les a lus (`GET /v1/me/buildings`) — c'est tout ce qu'il faut pour NOMMER les candidats ; null tant que non lus.</summary>
+        public BatimentPossedeDto[] PossedesLus { get; private set; }
+        /// <summary>Réservé aux tests (patron `PoserLaPlanquePourTest`) : les bâtiments que `TrouverLaPlanque` aurait lus.</summary>
+        public void PoserLesPossedesPourTest(BatimentPossedeDto[] possedes) => PossedesLus = possedes;
+
+        private LaunderingPipelineDto rendu;                       // le corps que l'écran RENDAIT au dernier `AppliquerEtat` (queue, candidats)
+        private bool envoiEnCours;                                 // §4.f — posé AVANT le POST, relâché dans TOUS les chemins de sortie
+        private string ligneAccrocher;                             // la ligne de résultat du geste (n° 8 ou n° 12), survit au redessin du pied
+        private TextMeshProUGUI resultatAccrocher;
+        private GameObject feuilleVoile, feuillePanneau;
+        private string choixAccrocher;
+        private readonly Dictionary<string, GameObject> confirmations = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, Image> fondsDeRangee = new Dictionary<string, Image>();
+        private readonly List<Button> boutonsDeFeuille = new List<Button>();
+
+        /// <summary>Un POST d'ajout est en vol (ou la relecture qui le suit) : toute ouverture et toute confirmation sont refusées.</summary>
+        public bool EnvoiEnCours => envoiEnCours;
+        /// <summary>Combien de POST d'ajout ont réellement PARTI — crochet de test (l'anti-double-envoi se mesure ici, pas sur un drapeau).</summary>
+        public int AjoutsEnvoyes { get; private set; }
+        /// <summary>La ligne de résultat posée sous le geste (n° 8 sur succès, n° 12 + « . » sur refus) ; null = aucune.</summary>
+        public string LigneDeLAjout => ligneAccrocher;
+        public bool FeuilleOuverte => feuillePanneau != null;
+        public string ChoixDeLaFeuille => choixAccrocher;
+
+        /// <summary>Le seul point de naissance d'un bouton du geste (pied, rangées, confirmation, annulation) : UN site `Retour.NouveauBouton` (inventaire GS1).</summary>
+        private static Button NouveauBoutonDeFiliere(GameObject hote, Image surface)
+        {
+            surface.raycastTarget = true;
+            Button b = Retour.NouveauBouton(hote, surface);
+            b.targetGraphic = surface;
+            return b;
+        }
+
+        /// <summary>Le pied, à la suite de BLANCHIR : bouton + sous-note quand le geste est offert, sinon la phrase d'état qui le remplace ; puis la ligne de résultat. Rien du tout si rien n'est à dire.</summary>
+        private void RendreGesteAccrocher(LaunderingPipelineDto dto)
+        {
+            if (pied == null) return;
+            bool offert = GesteAccrocherOffert(dto);
+            string etat = offert ? null : PhraseDEtatDeLAjout(dto);
+            if (!offert && etat == null && string.IsNullOrEmpty(ligneAccrocher)) return;
+            pied.gameObject.SetActive(true);
+            if (offert)
+            {
+                GameObject bouton = NouveauUI("BoutonAccrocher", pied);
+                Image fond = AjouterImage(bouton);
+                fond.color = DesignTokens.Current.surfaceRaised;
+                Button b = NouveauBoutonDeFiliere(bouton, fond);
+                b.onClick.AddListener(OuvrirLaFeuille);
+                var h = bouton.AddComponent<HorizontalLayoutGroup>();
+                h.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(8f), (int)Px(8f));
+                h.childAlignment = TextAnchor.MiddleCenter;
+                h.childControlWidth = true; h.childControlHeight = true;
+                var le = bouton.AddComponent<LayoutElement>();
+                le.minHeight = Px(26f); le.flexibleHeight = 0f;
+                TextMeshProUGUI libelle = NouveauTexte(bouton.transform, "Libelle",
+                    MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.accrocher_une_etape", "Accrocher une \u00E9tape").ToUpperInvariant(), Px(9f),
+                    DesignTokens.Current.onSurfacePrimary, DesignTokens.Current.primaryFont);
+                libelle.fontStyle = FontStyles.Bold;
+                libelle.characterSpacing = 11f;
+                libelle.alignment = TextAlignmentOptions.Center;
+                PiedDEcran.StylerLeBouton(bouton, libelle);
+                TextMeshProUGUI note = NouveauTexte(pied, "SousAccrocher",
+                    MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.au_bout_de_la_chaine_sur_un_batiment_a_vous",
+                        "au bout de la cha\u00EEne, sur un b\u00E2timent \u00E0 vous"), Px(6.4f),
+                    DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
+                note.alignment = TextAlignmentOptions.Center;
+            }
+            else if (etat != null)
+            {
+                TextMeshProUGUI phrase = NouveauTexte(pied, "EtatAccrocher", etat, Px(6.4f),
+                    DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
+                phrase.alignment = TextAlignmentOptions.Center;
+            }
+            CreerLeResultat();
+        }
+
+        /// <summary>La ligne de résultat du geste, au pied : un nœud vide à la suite du geste (comme `ResultatBlanchir`), que la ligne vient remplir.</summary>
+        private void CreerLeResultat()
+        {
+            pied.gameObject.SetActive(true);
+            resultatAccrocher = NouveauTexte(pied, "ResultatAccrocher", ligneAccrocher ?? "", Px(8f),
+                DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
+            resultatAccrocher.alignment = TextAlignmentOptions.Center;
+        }
+
+        /// <summary>Pose la ligne après une relecture : le pied est reconstruit à chaque `Charger()`, la ligne vit dans `ligneAccrocher`. Rien à dire ⇒ on ne réveille pas un pied vide.</summary>
+        private void PoserLeResultat()
+        {
+            if (pied == null) return;
+            if (resultatAccrocher == null)
+            {
+                if (string.IsNullOrEmpty(ligneAccrocher)) return;
+                CreerLeResultat();
+            }
+            resultatAccrocher.text = ligneAccrocher ?? "";
+        }
+
+        /// <summary>Temps 2 — la FEUILLE. Ne s'ouvre que si le geste est offert pour le corps RENDU, et jamais pendant un envoi.</summary>
+        public void OuvrirLaFeuille()
+        {
+            if (envoiEnCours || racinePleinEcran == null || !GesteAccrocherOffert(rendu)) return;
+            choixAccrocher = null;
+            ConstruireLaFeuille();
+        }
+
+        /// <summary>Annule : rien n'est envoyé, rien ne change.</summary>
+        public void FermerLaFeuille()
+        {
+            DetruireUnObjet(ref feuilleVoile);
+            DetruireUnObjet(ref feuillePanneau);
+            confirmations.Clear(); fondsDeRangee.Clear(); boutonsDeFeuille.Clear();
+            choixAccrocher = null;
+        }
+
+        private static void DetruireUnObjet(ref GameObject go)
+        {
+            if (go == null) return;
+            go.SetActive(false);
+            go.transform.SetParent(null, false);   // plus un enfant de la racine tout de suite (la destruction n'a lieu qu'en fin d'image)
+            UnityEngine.Object.Destroy(go);
+            go = null;
+        }
+
+        /// <summary>Temps 3 — choisir une rangée la marque et fait apparaître SA confirmation « Accrocher ici » ; aucune requête ne part.</summary>
+        public void ChoisirLaRangee(string buildingId)
+        {
+            if (envoiEnCours || !confirmations.ContainsKey(buildingId)) return;
+            choixAccrocher = buildingId;
+            foreach (KeyValuePair<string, GameObject> c in confirmations) c.Value.SetActive(c.Key == buildingId);
+            foreach (KeyValuePair<string, Image> f in fondsDeRangee)
+                f.Value.color = f.Key == buildingId ? DesignTokens.Current.surfaceRaised : DesignTokens.Current.surfaceCard;
+        }
+
+        private void ConstruireLaFeuille()
+        {
+            FermerLaFeuille();
+            string[] candidats = rendu.next_stage_candidates.Where(EstUnCandidat).ToArray();
+
+            // le VOILE : la teinte est le jeton `hudGaugeFaceOuter`, l'alpha est l'opacité CSS CONVERTIE pour le mélange LINÉAIRE d'Unity (comme le voile de ㉚) ; il BARRE le clic.
+            feuilleVoile = NouveauUI(NomFeuilleVoile, racinePleinEcran);
+            feuilleVoile.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)feuilleVoile.transform);
+            Image fondVoile = AjouterImage(feuilleVoile);
+            Color teinteVoile = DesignTokens.Current.hudGaugeFaceOuter;
+            teinteVoile.a = DashboardController.AlphaLineaireDuVoile(ChaineDApproGestes.AlphaCssDuVoile);
+            fondVoile.color = teinteVoile;
+            fondVoile.raycastTarget = true;
+
+            // le PANNEAU, en bas, AU-DESSUS du chrome du shell (sinon « Annuler » passe derrière la barre d'onglets et le joueur est enfermé dans la feuille).
+            feuillePanneau = NouveauUI(NomFeuillePanneau, racinePleinEcran);
+            feuillePanneau.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = (RectTransform)feuillePanneau.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = new Vector2(1f, 0f); rt.pivot = new Vector2(0.5f, 0f);
+            rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            rt.anchoredPosition = new Vector2(0f, MafiaCleanCity.Shell.ShellChrome.BottomInsetPx);
+            Image fond = AjouterImage(feuillePanneau);
+            fond.color = DesignTokens.Current.surfaceCard;
+            fond.raycastTarget = true;
+            PiedDEcran.Cerner(feuillePanneau.transform, BordDeChaine, Mathf.Max(1f, PxTrait(1f)));
+            VerticalLayoutGroup v = feuillePanneau.AddComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset((int)Px(13f), (int)Px(13f), (int)Px(11f), (int)Px(13f));
+            v.spacing = Px(5f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            feuillePanneau.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            TextMeshProUGUI titre = NouveauTexte(feuillePanneau.transform, "Titre",
+                MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.ou_accrocher_cette_etape", "O\u00D9 ACCROCHER CETTE \u00C9TAPE"), Px(12f),
+                DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudSerifFont);
+            titre.fontStyle = FontStyles.Bold;
+            // le PRIX, puis l'EFFET — avant de confirmer. Le prix ne dit AUCUN chiffre (R2.2) ; l'effet ne parle que de l'acquis (aucune promesse que le back n'ait pas déjà servie).
+            TextMeshProUGUI prix = NouveauTexte(feuillePanneau.transform, "Prix",
+                MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.rien_a_payer_chaque_etape_prend_sa_part_sur_l_argent_qui_la_traverse",
+                    "Rien \u00E0 payer\u00A0: chaque \u00E9tape prend sa part sur l\u2019argent qui la traverse."), Px(7f),
+                DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
+            prix.enableWordWrapping = true;
+            TextMeshProUGUI effet = NouveauTexte(feuillePanneau.transform, "Effet",
+                MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.l_argent_ne_sort_pas_encore_une_etape_de_plus_la_rapproche_de_sa_sortie",
+                    "L\u2019argent ne sort pas encore de cette cha\u00EEne. Une \u00E9tape de plus la rapproche de sa sortie."), Px(7f),
+                DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            effet.enableWordWrapping = true;
+
+            // la LISTE : une fenêtre de `FeuilleRangeesVisibles` rangées, qui défile (`ListeDefilante`) au-delà — jamais une liste tronquée en silence.
+            GameObject cadre = NouveauUI("Liste", feuillePanneau.transform);
+            var lcadre = cadre.AddComponent<LayoutElement>();
+            lcadre.flexibleHeight = 0f; lcadre.flexibleWidth = 1f;
+            lcadre.minHeight = lcadre.preferredHeight = Px(FeuilleRangeeCss) * Mathf.Min(candidats.Length, FeuilleRangeesVisibles) + Px(FeuilleConfirmationCss);
+            cadre.AddComponent<RectMask2D>();
+            GameObject contenu = NouveauUI("Contenu", cadre.transform);
+            var rtc = (RectTransform)contenu.transform;
+            rtc.anchorMin = new Vector2(0f, 1f); rtc.anchorMax = new Vector2(1f, 1f); rtc.pivot = new Vector2(0.5f, 1f);
+            rtc.offsetMin = Vector2.zero; rtc.offsetMax = Vector2.zero;
+            var vco = contenu.AddComponent<VerticalLayoutGroup>();
+            vco.spacing = Px(3f);
+            vco.childControlWidth = true; vco.childControlHeight = true;
+            vco.childForceExpandWidth = true; vco.childForceExpandHeight = false;
+            contenu.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            ListeDefilante.Equiper((RectTransform)cadre.transform, rtc, DesignTokens.Current.surfaceCard);
+
+            for (int i = 0; i < candidats.Length; i++) ConstruireUneRangee(contenu.transform, candidats[i], i + 1);
+
+            GameObject annuler = NouveauUI("Annuler", feuillePanneau.transform);
+            Image fondAnnuler = AjouterImage(annuler);
+            fondAnnuler.color = Color.clear;   // transparent, mais une CIBLE de clic
+            Button ba = NouveauBoutonDeFiliere(annuler, fondAnnuler);
+            ba.onClick.AddListener(FermerLaFeuille);
+            boutonsDeFeuille.Add(ba);
+            var ha = annuler.AddComponent<HorizontalLayoutGroup>();
+            ha.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(6f), (int)Px(6f));
+            ha.childAlignment = TextAnchor.MiddleCenter;
+            ha.childControlWidth = true; ha.childControlHeight = true;
+            TextMeshProUGUI ta = NouveauTexte(annuler.transform, "Libelle",
+                MafiaCleanCity.I18n.Libelle.Gabarit("game.ui_common.cancel_button", "Annuler"), Px(8f),
+                EncreEteinte, DesignTokens.Current.primaryFont);
+            ta.fontStyle = FontStyles.Bold;
+            ta.alignment = TextAlignmentOptions.Center;
+
+            // EN DERNIERS enfants de la racine : au-dessus du pied et de tout (la racine est une pile, la feuille la survole — `ignoreLayout`)
+            feuilleVoile.transform.SetAsLastSibling();
+            feuillePanneau.transform.SetAsLastSibling();
+        }
+
+        /// <summary>Une rangée : le bouton de choix (« enseigne · district ») et, dessous, SA confirmation « Accrocher ici » — cachée tant que la rangée n'est pas choisie.</summary>
+        private void ConstruireUneRangee(Transform parent, string buildingId, int rang)
+        {
+            BatimentPossedeDto b = PossedesLus?.FirstOrDefault(x => x != null && x.building == buildingId);
+            GameObject rangee = NouveauUI("Rangee_" + rang, parent);
+            var v = rangee.AddComponent<VerticalLayoutGroup>();
+            v.spacing = Px(2f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            rangee.AddComponent<LayoutElement>().flexibleHeight = 0f;
+
+            GameObject choix = NouveauUI("Choix", rangee.transform);
+            Image fond = AjouterImage(choix);
+            fond.color = DesignTokens.Current.surfaceCard;
+            Button bc = NouveauBoutonDeFiliere(choix, fond);
+            bc.onClick.AddListener(() => ChoisirLaRangee(buildingId));
+            boutonsDeFeuille.Add(bc);
+            fondsDeRangee[buildingId] = fond;
+            var h = choix.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(6f), (int)Px(6f));
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = true; h.childControlHeight = true;
+            choix.AddComponent<LayoutElement>().minHeight = Px(FeuilleRangeeCss);
+            TextMeshProUGUI nom = NouveauTexte(choix.transform, "Libelle", LibelleDeRangee(b, rang), Px(8f),
+                DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
+            nom.enableWordWrapping = true;
+            PiedDEcran.Cerner(choix.transform, BordDeChaine, Mathf.Max(1f, PxTrait(1f)));
+
+            GameObject confirmer = NouveauUI("Confirmer", rangee.transform);
+            Image fondConfirmer = AjouterImage(confirmer);
+            Button bf = NouveauBoutonDeFiliere(confirmer, fondConfirmer);
+            bf.onClick.AddListener(() => Confirmer(buildingId));
+            boutonsDeFeuille.Add(bf);
+            var hf = confirmer.AddComponent<HorizontalLayoutGroup>();
+            hf.padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(7f), (int)Px(7f));
+            hf.childAlignment = TextAnchor.MiddleCenter;
+            hf.childControlWidth = true; hf.childControlHeight = true;
+            confirmer.AddComponent<LayoutElement>().minHeight = Px(FeuilleConfirmationCss);
+            TextMeshProUGUI lc = NouveauTexte(confirmer.transform, "Libelle",
+                MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.accrocher_ici", "Accrocher ici"), Px(8.5f),
+                DesignTokens.Current.onSurfacePrimary, DesignTokens.Current.primaryFont);
+            lc.fontStyle = FontStyles.Bold;
+            lc.characterSpacing = 11f;
+            lc.alignment = TextAlignmentOptions.Center;
+            PiedDEcran.StylerLeBouton(confirmer, lc);
+            confirmer.SetActive(false);
+            confirmations[buildingId] = confirmer;
+        }
+
+        /// <summary>La confirmation d'une rangée : le POST. Un seul envoi à la fois (`envoiEnCours`).</summary>
+        private void Confirmer(string buildingId)
+        {
+            LaunderingStageDto queue = QueueDe(rendu);
+            if (envoiEnCours || queue == null || string.IsNullOrEmpty(queue.node)) return;
+            StartCoroutine(Accrocher(queue.node, buildingId));
+        }
+
+        /// <summary>Le geste, de bout en bout : POST, la feuille se ferme, la ligne de résultat (`LigneDAction` sur refus — jamais `Message`), puis `Charger()` — sur succès COMME sur refus.
+        /// §4.f : `envoiEnCours` est posé AVANT le `yield`, les boutons de la feuille sont éteints tant qu'il l'est, et il est relâché dans TOUS les chemins de sortie (succès, refus,
+        /// réponse nulle, `this == null`) — `finally`. Le `Blanchir` voisin n'a pas cette garde (TD-1297) : on ne recopie pas son manque. Crochet de test : awaitable.</summary>
+        public IEnumerator Accrocher(string fromNodeId, string buildingId)
+        {
+            if (envoiEnCours || string.IsNullOrEmpty(token) || string.IsNullOrEmpty(fromNodeId) || string.IsNullOrEmpty(buildingId)) yield break;
+            envoiEnCours = true;
+            try
+            {
+                foreach (Button b in boutonsDeFeuille) if (b != null) b.interactable = false;
+                // `Retour.NouveauBouton` pose Transition.None : `interactable` seul n'éteint RIEN à l'écran (leçon du lot ㊱) — la confirmation est aussi PEINTE éteinte
+                foreach (GameObject c in confirmations.Values)
+                    if (c != null) PiedDEcran.StylerLeBouton(c, c.GetComponentInChildren<TextMeshProUGUI>(), PiedDEcran.Forme.Cta6, PiedDEcran.Etat.Eteint);
+                AjoutsEnvoyes++;
+                ActionOutcome o = null;
+                yield return client.AddStage(fromNodeId, buildingId, token, x => o = x);
+                if (this == null) yield break;
+                FermerLaFeuille();
+                bool ok = o != null && o.Ok;
+                string refus = ok ? null : BuildingCardController.LigneDAction(o, null,
+                    MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.impossible_d_accrocher_cette_etape", "Impossible d\u2019accrocher cette \u00E9tape"));
+                // §5 n° 11 — sur TOUT refus (les cinq disent « l'écran est périmé »), sous le geste, le temps de la relecture ; `Charger()` redessine le pied et l'efface.
+                if (!ok && pied != null)
+                {
+                    TextMeshProUGUI relit = NouveauTexte(pied, "RelectureAccrocher",
+                        MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.la_chaine_a_bouge_on_la_relit", "La cha\u00EEne a boug\u00E9\u00A0: on la relit."), Px(6.4f),
+                        DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
+                    relit.alignment = TextAlignmentOptions.Center;
+                }
+                LaunderingPipelineDto avant = rendu;
+                yield return Charger();
+                if (this == null) yield break;
+                if (!ok) ligneAccrocher = refus;
+                else if (!ReferenceEquals(rendu, avant))
+                {
+                    // §5 n° 8 : `{rang}` = le `stage_index` de la queue RELUE (clé servie), jamais l'id renvoyé par le POST. Relecture ratée ⇒ aucun rang à dire : la ligne se tait plutôt que d'inventer.
+                    LaunderingStageDto queue = QueueDe(rendu);
+                    if (queue != null && queue.stage_index > 0)
+                        ligneAccrocher = MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.une_etape_de_plus_la_chaine_en_compte_rang",
+                            "Une \u00E9tape de plus\u00A0: la cha\u00EEne en compte {rang}.",
+                            new Dictionary<string, string> { { "rang", queue.stage_index.ToString() } });
+                }
+                PoserLeResultat();
+            }
+            finally { envoiEnCours = false; }
+        }
+
         /// <summary>L'état AVANT tout chargement — le troisième, celui qu'on oublie (leçon ㊳).</summary>
         private void RendreEtatInitial()
         {
@@ -831,6 +1225,7 @@ namespace MafiaCleanCity.Operational
                 UnityEngine.Object.Destroy(pied.GetChild(i).gameObject);
             pied.gameObject.SetActive(false);
             resultatBlanchir = null;
+            resultatAccrocher = null;
         }
 
         private void MajCompteur(int i, int valeur, string libelle)

@@ -188,6 +188,24 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>
+        /// POST /v1/operational/laundering/stage — accroche une étape (sur le bâtiment `buildingId`) au bout de la chaîne dont `fromNodeId` est la queue.
+        /// Body EXACTEMENT `{from_node_id, building_id}` (le back rejette tout autre champ). Réussi (201) ⇒ `ResultId` = le `node_id` créé. Refus ⇒ `ActionOutcome`
+        /// non Ok : l'appelant n'affiche JAMAIS `Message` (prose de développeur), seulement `BuildingCardController.LigneDAction`.
+        /// </summary>
+        public IEnumerator AddStage(string fromNodeId, string buildingId,
+            string bearer, Action<ActionOutcome> done)
+        {
+            string body = JsonUtility.ToJson(new AddStageRequestDto
+            {
+                from_node_id = fromNodeId,
+                building_id = buildingId,
+            });
+            return Post(Url("laundering/stage"), body, bearer,
+                json => JsonUtility.FromJson<AddStageResultEnvelope>(json)?.payload?.data?.node_id,
+                done);
+        }
+
+        /// <summary>
         /// POST /v1/operational/dealer/:id/collect — ferry a dealer float into the
         /// cash-safehouse (stages dirty cash so a subsequent Inject has a balance to launder).
         /// </summary>

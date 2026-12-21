@@ -72,5 +72,26 @@ namespace MafiaCleanCity.Tests
                 Assert.IsTrue(v == "o?.Message ?? \"\"" || v == "\"\"",
                     $"㊵ affiche « {v} » : seule la phrase de CityProjectionsClient (o.Message) — jamais un littéral ni un fragment");
         }
+
+        private static readonly Regex AffectationDuResultatAccrocher = new Regex(@"resultatAccrocher\.text\s*=\s*([^;]+);");
+
+        // Lot ㊵ « accrocher » : la garde ci-dessus est liée au SYMBOLE resultatBlanchir ; la 2ᵉ ligne de résultat du pied a la sienne.
+        [Test]
+        public void B3_Filiere_Accrocher_NAfficheQueLigneDActionOuLeMotServi()
+        {
+            Assert.AreEqual(1, AffectationDuResultatAccrocher.Matches("resultatAccrocher.text = ligneAccrocher ?? \"\";").Count,
+                "contrôle positif : une affectation est VUE");
+            string source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Operational", "Filiere", "FiliereScreenController.cs"));
+            var valeurs = AffectationDuResultatAccrocher.Matches(source).Cast<Match>().Select(m => m.Groups[1].Value.Trim()).ToList();
+            Assert.IsNotEmpty(valeurs, "㊵ n'affiche plus la ligne d'ajout d'étape : la garde ne voit rien");
+            foreach (string v in valeurs)
+                Assert.AreEqual("ligneAccrocher ?? \"\"", v, $"㊵ affiche « {v} » : seulement la ligne posée par le geste, jamais un fragment du back");
+            int debut = source.IndexOf("string refus = ok ? null : BuildingCardController.LigneDAction(o, null,", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(debut, 0, "le refus de l'ajout ne passe plus par LigneDAction");
+            int fin = source.IndexOf("PoserLeResultat();", debut, System.StringComparison.Ordinal);
+            Assert.Greater(fin, debut);
+            StringAssert.DoesNotContain("Message", source.Substring(debut, fin - debut),
+                "la coroutine d'ajout ne lit jamais Message (prose de développeur), sous aucune forme (o.Message, o?.Message)");
+        }
     }
 }
