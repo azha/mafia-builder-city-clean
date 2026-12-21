@@ -332,7 +332,7 @@ namespace MafiaCleanCity.Operational
             string mot; Color encre;
             switch (etat)
             {
-                case "unseen":   mot = Lib("neuf");        encre = EncreNeuve;   break;
+                case "unseen":   mot = Lib("neuf");        encre = DesignTokens.Current.hudMoneyGold; break;
                 case "seen":     mot = Lib("vu");          encre = DesignTokens.Current.onSurfaceSecondary; break;
                 case "deferred": mot = Lib("mis de côté"); encre = TexteFaible;  break;
                 case "adopted":  mot = Lib("pris");        encre = DesignTokens.Current.accentCalm; break;
@@ -749,9 +749,8 @@ namespace MafiaCleanCity.Operational
         private static Color AccentRecule => HeatBucketResolver.SeverityColor(HeatBucketResolver.Severity.Severe);
         private static Color TexteFort   => DesignTokens.Current.hudCreme;
         private static Color TexteFaible => DesignTokens.Current.hudCremeSecondary;
-        /// <summary>`.rien` (#7a838d) et `.etiq` neuf (#ffd23f, posé en ligne dans la maquette — pas le jeton du CTA).</summary>
+        /// <summary>`.rien` (#7a838d). `.etiq` neuf vaut #ffd23f dans la maquette, qui EST `accentGold`, réservé aux CTA (C5F2) : l'or `hudMoneyGold` le remplace (nuance).</summary>
         private static readonly Color32 EncreEteinte = new Color32(0x7A, 0x83, 0x8D, 0xFF);
-        private static readonly Color32 EncreNeuve = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
 
         private RectTransform listeRoot;
         private LayoutElement listeLayout;
