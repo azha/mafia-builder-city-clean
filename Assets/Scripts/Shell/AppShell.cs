@@ -917,7 +917,8 @@ namespace MafiaCleanCity.Shell
             string t = null, authErr = null;
             // B5 — dans un BUILD JOUEUR (et sans identité posée), le compte de l'APPAREIL ; jamais le compte de démo. Un échec monte
             // « La partie n'a pas pu commencer » À LA PLACE de l'Accueil — jamais un Accueil vide, jamais un repli sur la démo.
-            if (RegimeDIdentite.Choisir(Application.isEditor && !RegimeAppareilPourTest, identityExplicitlySet) == RegimeDIdentite.Regime.Appareil)
+            bool regimeAppareil = RegimeDIdentite.Choisir(Application.isEditor && !RegimeAppareilPourTest, identityExplicitlySet) == RegimeDIdentite.Regime.Appareil;
+            if (regimeAppareil)
             {
                 IssueDuCompte issue = null;
                 yield return CompteDeLAppareil.Acquerir(AuthDuComptePourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
@@ -1164,6 +1165,20 @@ namespace MafiaCleanCity.Shell
                 //      mettre à vrai en montant l'Accueil. D'où la génération.
                 if (this == null) yield break; // shell torn down mid-fetch
                 if (CurrentTab == Tab.Empire && MontagesEffectues == generation) MonterPanneauxAccueil(dto);
+                // ㉕ (spec 2026-11-12-tutoriel-ouverture-auto) — le tutoriel s'ouvre SEUL, une fois par exécution du lancement : D1 régime
+                // Appareil seulement (le compte de démo a un `next_tutorial_id` non nul et poserait un voile opaque sur 36 suites), D2 le
+                // prédicat `LeconMontrable` (jamais `next_tutorial_id` : il est null pour un joueur neuf), D3 sous le MÊME sentinelle que
+                // l'Accueil, lecture best-effort (un échec laisse l'overlay fermé), D3-bis l'état lu est TRANSMIS au locataire.
+                if (regimeAppareil && CurrentTab == Tab.Empire && MontagesEffectues == generation)
+                {
+                    TutorielData etatTuto = null;
+                    yield return (SourceDuTutorielPourTest ?? new SourceDuTutorielReseau { BaseUrl = baseUrl }).Lire(t, e => etatTuto = e);
+                    if (this == null) yield break;
+                    // le monde a-t-il bougé pendant l'aller-retour ? (même question que la garde des panneaux, plus haut)
+                    if (etatTuto != null && CurrentTab == Tab.Empire && MontagesEffectues == generation
+                        && TutorialScreenController.LeconMontrable(etatTuto, out _) != null)
+                        MonterLeTutorielAuto(etatTuto);
+                }
             }
 
             // §6.2, AMENDÉ (B1, Deviation) — le chunk 5 sondait CONDITIONNELLEMENT ("seulement si le
@@ -1703,6 +1718,23 @@ namespace MafiaCleanCity.Shell
             SurimpressionsMontees++;
             return ConstruireLocataire<T>(out _);
         }
+
+        /// <summary>㉕ — monte le tutoriel en surimpression (au-dessus de l'Accueil), lui pose l'état déjà lu (D3-bis) et le rappel de
+        /// fermeture (D4). ⛔ Détruire le host est sûr ICI : l'écran vit tout entier sur son propre GameObject (contrairement à
+        /// `DashboardController`, qui parente son fond sous `ContentSlot`). Aucun compteur décrémenté : l'Accueil reste ouvert dessous.</summary>
+        private void MonterLeTutorielAuto(TutorielData etat)
+        {
+            TutorialScreenController ctrl = MonterLocataireEnSurimpression<TutorialScreenController>();
+            GameObject host = ctrl.gameObject;
+            ctrl.PoserEtatServi(etat);
+            ctrl.ALaFermeture = () => { if (host != null) Destroy(host); };
+            OuverturesAutoDuTutoriel++;
+        }
+
+        /// <summary>Test hook (patron `SurimpressionsMontees`) : nombre d'ouvertures automatiques du tutoriel au lancement.</summary>
+        public int OuverturesAutoDuTutoriel { get; private set; }
+        /// <summary>㉕ — la source de l'état du tutoriel au lancement. Null ⇒ la source réseau ; un test pose la sienne (hors réseau).</summary>
+        public ISourceDuTutoriel SourceDuTutorielPourTest;
 
         /// <summary>①-0 (additif, 2026-09-23) — la fiche opérationnelle d'un bâtiment, AVEC ce bâtiment (`IOuvreurDeFicheOperationnelle`).
         /// La fiche de ① y passe pour AMÉLIORER ; c'est le seul geste qui monte la fiche opérationnelle (le bouton « La fiche » de

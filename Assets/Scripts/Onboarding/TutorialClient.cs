@@ -12,6 +12,22 @@ namespace MafiaCleanCity.Onboarding
     // ⚠️ `PATCH`, pas `POST` — pour les deux mutations. `UnityWebRequest.Post` enverrait un verbe
     // que le contrôleur ne sert pas, et le 404 qui en résulterait ressemblerait à une route
     // absente. On construit donc la requête à la main avec son verbe.
+    /// <summary>㉕ (ouverture automatique) — d'où le shell tient l'état du tutoriel au lancement. Le shell prend la source réseau ; un test
+    /// pose la sienne (hors réseau). Patron `ISourceDeLaSuite`. Un échec laisse `ok` NON appelé : l'overlay reste fermé.</summary>
+    public interface ISourceDuTutoriel
+    {
+        IEnumerator Lire(string jeton, Action<TutorielData> ok);
+    }
+
+    public sealed class SourceDuTutorielReseau : ISourceDuTutoriel
+    {
+        public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
+
+        public IEnumerator Lire(string jeton, Action<TutorielData> ok) =>
+            new TutorialClient { BaseUrl = BaseUrl }.LireEtat(jeton, ok,
+                (c, m) => Debug.LogWarning($"[AppShell] état du tutoriel (best-effort) : {c} {m}"));
+    }
+
     public class TutorialClient
     {
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;

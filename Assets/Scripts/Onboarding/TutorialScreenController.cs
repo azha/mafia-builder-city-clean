@@ -125,14 +125,46 @@ namespace MafiaCleanCity.Onboarding
             e != null && (e.shown_tutorial_ids == null || e.shown_tutorial_ids.Length == 0)
             && e.eligible_tutorial_ids != null && e.eligible_tutorial_ids.Length > 0;
 
-        /// <summary>Couture de test : rend un état fabriqué, sans réseau.</summary>
-        public void RendrePourTest(TutorielData etat)
+        /// <summary>㉕ (ouverture automatique, D2) — l'id de la leçon qui serait AFFICHÉE avec son bouton « Compris », ou null. Pure, statique :
+        /// le déplacement de l'expression de `Rendre()` (même ordre, mêmes appels), que `Rendre()` CONSOMME — un seul lieu. Deux expressions
+        /// dériveraient, et la dérive ouvrirait un overlay sans « Compris » (donc sans écrivain de `shown_tutorial_ids`), revenant à chaque
+        /// session. `nommeEnAttente` : une leçon attend mais son texte porte un `{nom}` non servi — rien à montrer, rien à ouvrir.</summary>
+        public static string LeconMontrable(TutorielData e, out bool nommeEnAttente)
+        {
+            nommeEnAttente = false;
+            if (e == null) return null;
+            if (e.tutorials_opt_out) return null;
+            string suivant = e.next_tutorial_id;
+            // ㉕ : un tutoriel NOMMÉ sans nom servi ne se montre pas (rien de nommé) — mais il ATTEND : ce n'est ni « tout vu » ni
+            // « rien de nouveau ».
+            if (!string.IsNullOrEmpty(suivant) && TexteDuTutoriel(suivant, NomServi(e, suivant)) == null) { nommeEnAttente = true; suivant = null; }
+            if (string.IsNullOrEmpty(suivant))
+            {
+                // C10 — `next` null n'épuise pas l'éligible : un tutoriel éligible, pas encore vu, et dont le texte est SERVI, se montre.
+                string eligible = PremierEligibleNonVu(e.eligible_tutorial_ids, e.shown_tutorial_ids);
+                string texteEligible = eligible != null ? TexteDuTutoriel(eligible, NomServi(e, eligible)) : "—";
+                if (texteEligible == null) nommeEnAttente = true;
+                else if (texteEligible != "—") suivant = eligible;
+            }
+            return string.IsNullOrEmpty(suivant) ? null : suivant;
+        }
+
+        /// <summary>㉕ D3-bis — le shell pose l'état qu'il vient de lire : la seconde lecture (`SetToken` → `Charger`) ne peut plus blanchir
+        /// l'écran, car son échec n'écrase pas `Etat`. Production, additif ; `RendrePourTest` y délègue (un seul chemin de rendu).</summary>
+        public void PoserEtatServi(TutorielData etat)
         {
             Init();
             Etat = etat;
             DerniereErreur = null;
             Rendre();
         }
+
+        /// <summary>㉕ D4 — posé par le shell sur l'overlay AUTO-OUVERT seulement : invoqué après le PATCH « Compris » réussi (jamais avant).
+        /// Null depuis le menu Plus ⇒ comportement inchangé.</summary>
+        public System.Action ALaFermeture;
+
+        /// <summary>Couture de test : rend un état fabriqué, sans réseau.</summary>
+        public void RendrePourTest(TutorielData etat) => PoserEtatServi(etat);
 
         private const float K = 1280f / 300f;
         private static float Px(float cssPx) => cssPx * K;
@@ -228,6 +260,9 @@ namespace MafiaCleanCity.Onboarding
             for (int i = corps.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(corps.GetChild(i).gameObject);
 
+            // D4 (revue ⊥ lot 1) : un overlay AUTO-OUVERT dont l'état n'offre plus de leçon montrable — refus par la bascule, ou relecture qui
+            // a perdu la leçon — n'a plus de « Compris » pour se fermer : il se retire. Null depuis le menu Plus ⇒ inchangé.
+            if (ALaFermeture != null && Etat != null && LeconMontrable(Etat, out _) == null) { ALaFermeture(); return; }
             EtatVide = Etat == null;
             videTexte.gameObject.SetActive(EtatVide);
             if (EtatVide)
@@ -249,19 +284,8 @@ namespace MafiaCleanCity.Onboarding
                 return;
             }
 
-            string suivant = Etat.next_tutorial_id;
-            // ㉕ : un tutoriel NOMMÉ sans nom servi ne se montre pas (rien de nommé) — mais il ATTEND : ce n'est ni « tout vu » ni
-            // « rien de nouveau ».
-            bool nommeEnAttente = false;
-            if (!string.IsNullOrEmpty(suivant) && TexteDuTutoriel(suivant, NomServi(Etat, suivant)) == null) { nommeEnAttente = true; suivant = null; }
-            if (string.IsNullOrEmpty(suivant))
-            {
-                // C10 — `next` null n'épuise pas l'éligible : un tutoriel éligible, pas encore vu, et dont le texte est SERVI, se montre.
-                string eligible = PremierEligibleNonVu(Etat.eligible_tutorial_ids, Etat.shown_tutorial_ids);
-                string texteEligible = eligible != null ? TexteDuTutoriel(eligible, NomServi(Etat, eligible)) : "—";
-                if (texteEligible == null) nommeEnAttente = true;
-                else if (texteEligible != "—") suivant = eligible;
-            }
+            // D2 : le prédicat est partagé avec l'ouverture automatique (`LeconMontrable`), jamais réécrit ici.
+            string suivant = LeconMontrable(Etat, out bool nommeEnAttente);
             if (string.IsNullOrEmpty(suivant) && nommeEnAttente)
             {
                 // ㉕ : la tête seule — une leçon attend, on ne la lit pas encore (son texte nomme un lieutenant qui n'est pas le vôtre).
@@ -386,8 +410,11 @@ namespace MafiaCleanCity.Onboarding
         private IEnumerator MarquerVu(string tutorialId)
         {
             if (string.IsNullOrEmpty(token)) yield break;
-            yield return client.MarquerVu(tutorialId, token, () => { },
+            bool marque = false;
+            yield return client.MarquerVu(tutorialId, token, () => marque = true,
                                           (c, m) => DerniereErreur = $"marquage {c}: {m}");
+            // D4 : auto-ouvert, « Compris » RETIRE l'overlay (le joueur n'a rien demandé) ; le PATCH a réussi, il n'y a plus rien à relire.
+            if (marque && ALaFermeture != null) { ALaFermeture(); yield break; }
             yield return Charger(token);
         }
 

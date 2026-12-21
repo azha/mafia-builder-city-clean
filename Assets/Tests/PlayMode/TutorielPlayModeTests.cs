@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Onboarding;
@@ -177,6 +179,120 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual(!optOut, e.DernierRefusDemande,
                     $"opt-out {optOut} : toucher la bascule envoie tutorials_opt_out = {!optOut} (l'état inverse)");
             }
+        }
+
+        // ── ㉕ ouverture automatique (spec 2026-11-12) : F3 · F4 · F5 ───────────────────────────────────────────────────────────
+        private const string Preseed = "tutorial.exception_card.onboarding_preseed";
+
+        // Les quatre corps de §0, RECOPIÉS des fichiers cités par la spec (scratchpad/confrontation-ecrans-2026-08-25/bodies/tutorial.fresh.json,
+        // …/tutorial.demo.json, ux-passe-2026-09-26/corps/ux_vps_0709/010-GET_v1_ui_tutorial-state.json) — pas fabriqués.
+        private const string CorpsNeuf0825 = @"{""payload"":{""data"":{""tutorials_opt_out"":false,""shown_tutorial_ids"":[],"
+            + @"""eligible_tutorial_ids"":[""tutorial.exception_card.onboarding_preseed""],""next_tutorial_id"":null}}}";
+        private const string CorpsNeuf0924 = CorpsNeuf0825;   // 012-… et 072-… (@66060cc1) : même forme, mêmes champs
+        private const string CorpsNeuf0926 = @"{""payload"":{""data"":{""tutorials_opt_out"":false,""shown_tutorial_ids"":[],"
+            + @"""eligible_tutorial_ids"":[""tutorial.exception_card.onboarding_preseed""],""next_tutorial_id"":null,"
+            + @"""onboarding_preseed_params"":{""nom"":""Lt. Marr""}}}}";
+        private const string CorpsDemo = @"{""payload"":{""data"":{""tutorials_opt_out"":false,""shown_tutorial_ids"":[],"
+            + @"""eligible_tutorial_ids"":[""tutorial.cue_stack_intro"",""tutorial.city_map_heat_intro"",""tutorial.graduation_eligibility_intro""],"
+            + @"""next_tutorial_id"":""tutorial.cue_stack_intro""}}}";
+
+        [Test]
+        public void F3_LeconMontrable_SurLesQuatreCorpsReels()
+        {
+            foreach (string corps in new[] { CorpsNeuf0825, CorpsNeuf0924, CorpsNeuf0926 })
+            {
+                string id = TutorialScreenController.LeconMontrable(TutorialClient.Lire(corps), out bool attente);
+                Assert.AreEqual(Preseed, id, "joueur neuf : `next_tutorial_id` est null, la leçon vient du repli C10 — " + corps);
+                Assert.IsFalse(attente);
+            }
+            Assert.AreEqual("tutorial.cue_stack_intro", TutorialScreenController.LeconMontrable(TutorialClient.Lire(CorpsDemo), out _), "compte de démo");
+
+            // anti-vacuité
+            TutorielData optOut = TutorialClient.Lire(CorpsNeuf0926); optOut.tutorials_opt_out = true;
+            Assert.IsNull(TutorialScreenController.LeconMontrable(optOut, out _), "refus : rien ne s'ouvre");
+            TutorielData vu = TutorialClient.Lire(CorpsNeuf0926);
+            vu.shown_tutorial_ids = new[] { Preseed }; vu.eligible_tutorial_ids = new string[0];
+            Assert.IsNull(TutorialScreenController.LeconMontrable(vu, out _), "tout vu : rien ne s'ouvre");
+            Assert.IsNull(TutorialScreenController.LeconMontrable(null, out _), "pas d'état : rien ne s'ouvre");
+
+            // contrôle positif : un texte servi qui porte un trou {nom} non servi ⇒ null ET nommeEnAttente (le cas qui rendrait l'overlay indéfermable)
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { Preseed, "Lt. {nom} — cuisson du soir bloquée." } });
+            Assert.IsNull(TutorialScreenController.LeconMontrable(TutorialClient.Lire(CorpsNeuf0825), out bool nomme), "trou {nom} non servi");
+            Assert.IsTrue(nomme, "…et la leçon ATTEND");
+        }
+
+        [Test]
+        public void F4_UnSeulLieu_BoutonComprisSiEtSeulementSiLeconMontrable()
+        {
+            var etats = new List<TutorielData>();
+            foreach (string c in new[] { CorpsNeuf0825, CorpsNeuf0926, CorpsDemo }) etats.Add(TutorialClient.Lire(c));
+            TutorielData refus = TutorialClient.Lire(CorpsNeuf0926); refus.tutorials_opt_out = true; etats.Add(refus);
+            TutorielData vus = TutorialClient.Lire(CorpsNeuf0926); vus.shown_tutorial_ids = new[] { Preseed }; vus.eligible_tutorial_ids = new string[0]; etats.Add(vus);
+            etats.Add(null);
+            int avec = 0, sans = 0;
+            foreach (TutorielData e in etats)
+            {
+                string id = TutorialScreenController.LeconMontrable(e, out _);
+                TutorialScreenController ecran = Ecran(e);
+                bool bouton = ecran.GetComponentsInChildren<Transform>(true).Any(x => x.name == "B_Compris");
+                Assert.AreEqual(id != null, bouton, "« Compris » ⇔ une leçon montrable");
+                if (bouton) avec++; else sans++;
+            }
+            Assert.IsTrue(avec >= 3 && sans >= 3, $"les deux côtés sont exercés ({avec} avec, {sans} sans)");
+            // le cas nommeEnAttente : leçon qui attend ⇒ ni id ni bouton
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { Preseed, "Lt. {nom} — cuisson." } });
+            TutorielData attente = TutorialClient.Lire(CorpsNeuf0825);
+            Assert.IsNull(TutorialScreenController.LeconMontrable(attente, out bool a)); Assert.IsTrue(a);
+            Assert.IsFalse(Ecran(attente).GetComponentsInChildren<Transform>(true).Any(x => x.name == "B_Compris"), "pas de « Compris » pour ce qu'on n'a pas montré");
+        }
+
+        // F7 — D4 (revue ⊥ lot 1) : un overlay auto-ouvert (ALaFermeture posé) dont l'état perd sa leçon se retire ; depuis le menu Plus (null), jamais.
+        [Test]
+        public void F7_OverlayAutoOuvert_SeRetireQuandPlusDeLecon()
+        {
+            TutorialScreenController e = Ecran(TutorialClient.Lire(CorpsNeuf0926));
+            int fermetures = 0;
+            e.ALaFermeture = () => fermetures++;
+            e.PoserEtatServi(TutorialClient.Lire(CorpsNeuf0926));
+            Assert.AreEqual(0, fermetures, "une leçon montrable : il reste");
+            TutorielData refus = TutorialClient.Lire(CorpsNeuf0926); refus.tutorials_opt_out = true;
+            e.PoserEtatServi(refus);
+            Assert.AreEqual(1, fermetures, "refus par la bascule : l'overlay se retire");
+            TutorialScreenController plus = Ecran(TutorialClient.Lire(CorpsNeuf0926));   // menu Plus : ALaFermeture null
+            plus.PoserEtatServi(refus);
+            Assert.IsFalse(plus.EtatVide, "depuis le menu Plus : l'écran montre le refus, il ne se retire jamais");
+        }
+
+        // F5 — D3-bis : une seconde lecture qui ÉCHOUE ne blanchit pas l'écran. Back injoignable (port mort) : l'échec est le même
+        // chemin `onErr` qu'un jeton invalide, sans dépendre d'un back vivant.
+        [UnityTest]
+        public IEnumerator F5_SecondeLectureEnEchec_NeBlanchitPasLEcran()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            MafiaCleanCity.AdresseDuBack.PoserPourTest("http://127.0.0.1:9");
+            try
+            {
+                TutorialScreenController avec = Ecran(null); // Ecran(null) rend l'état vide ; on pose ensuite l'état servi
+                avec.PoserEtatServi(TutorialClient.Lire(CorpsNeuf0926));
+                int r0 = avec.RendusEffectues;
+                avec.SetToken("jeton-invalide");
+                float t0 = Time.realtimeSinceStartup;
+                while (avec.RendusEffectues == r0 && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+                Assert.Greater(avec.RendusEffectues, r0, "la seconde lecture est revenue (en échec)");
+                Assert.IsNotNull(avec.DerniereErreur, "elle a bien ÉCHOUÉ");
+                Assert.IsFalse(avec.EtatVide, "l'état déjà posé n'est pas écrasé");
+                Assert.IsTrue(avec.GetComponentsInChildren<Transform>(true).Any(x => x.name == "B_Compris"), "« Compris » est toujours posé");
+
+                // contrôle positif : la même séquence SANS PoserEtatServi — l'état d'aujourd'hui, le voile sans issue
+                var go = new GameObject("TutorielSans", typeof(RectTransform)); montes.Add(go);
+                var sans = go.AddComponent<TutorialScreenController>();
+                sans.SetToken("jeton-invalide");
+                t0 = Time.realtimeSinceStartup;
+                while (sans.RendusEffectues == 0 && Time.realtimeSinceStartup - t0 < 15f) yield return null;
+                Assert.IsTrue(sans.EtatVide, "sans l'état posé : EtatVide");
+                Assert.IsFalse(sans.GetComponentsInChildren<Transform>(true).Any(x => x.name == "B_Compris"), "…et zéro bouton");
+            }
+            finally { MafiaCleanCity.AdresseDuBack.Oublier(); LogAssert.ignoreFailingMessages = false; }
         }
     }
 }
