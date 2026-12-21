@@ -507,7 +507,7 @@ namespace MafiaCleanCity.Operational
             // Le patron `fenPorte` EN ENTIER (fond retenu, Button, targetGraphic, transition, onClick ; au rendu interactable ET raycastTarget ensemble) :
             // `AjouterFond` crée le fond NON raycastable ⇒ un Button posé seul ne serait atteint par aucun doigt (classe vue par la garde G8).
             Image rgFond = AjouterFond(rg, DesignTokens.Current.hudGaugeFaceOuter);
-            var btn = rg.AddComponent<Button>();
+            Button btn = Retour.NouveauBouton(rg);   // le guichet (retour d'appui), jamais un Button posé en direct
             btn.targetGraphic = rgFond;
             btn.transition = Selectable.Transition.None;
             string actorRef = a.actorRef, actorType = a.actorType;
