@@ -1,10 +1,10 @@
-# back-ref: 11b84b7f5713f002f1d19bae194fcb25b7091056
-# back-sha: 11b84b7f5713f002f1d19bae194fcb25b7091056
+# back-ref: 64537793ca928205ab61b50e3226110b6f21e243
+# back-sha: 64537793ca928205ab61b50e3226110b6f21e243
 # date: 2026-12-21
 # source: services/game-back/src/i18n/string_table.ts (registre FR ET EN, + ERROR_TEXT_RATIFIED par locale)
-# comptes: EN=2264 FR=2264 ERR_EN=77 ERR_FR=77 servies_FR_ET_EN=2341
-# compte: 2341
-# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 11b84b7f5713f002f1d19bae194fcb25b7091056
+# comptes: EN=2288 FR=2288 ERR_EN=77 ERR_FR=77 servies_FR_ET_EN=2365
+# compte: 2365
+# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 64537793ca928205ab61b50e3226110b6f21e243
 accueil.bandeau.la_chaufferie
 accueil.bandeau.la_chaufferie_etat
 accueil.carte.aucune_decision_en_attente
@@ -456,6 +456,26 @@ building.vide.rien_a_blanchir_la_planque_est_vide
 building.yield.earning
 building.yield.idle
 building.yield.none
+capability.vocab_tier_3.desc
+capability.vocab_tier_3.name
+capability.vocab_tier_3.predicate.current_vocab_tier_is
+capability.vocab_tier_3.predicate.exceptions_handled_min
+capability.vocab_tier_3.predicate.sessions_closed_min
+capability.vocab_tier_4.desc
+capability.vocab_tier_4.name
+capability.vocab_tier_4.predicate.current_vocab_tier_is
+capability.vocab_tier_4.predicate.delegated_categories_min
+capability.vocab_tier_4.predicate.scripted_lieutenants_min
+capability.vocab_tier_5.desc
+capability.vocab_tier_5.name
+capability.vocab_tier_5.predicate.current_vocab_tier_is
+capability.vocab_tier_5.predicate.delegated_categories_min
+capability.vocab_tier_5.predicate.mastery_eligible_min
+capability.vocab_tier_6.desc
+capability.vocab_tier_6.name
+capability.vocab_tier_6.predicate.current_vocab_tier_is
+capability.vocab_tier_6.predicate.delegated_categories_min
+capability.vocab_tier_6.predicate.scripted_lieutenants_min
 carnet.bloc.a_batiment_quartier
 carnet.bloc.aller_a_l_enterrement
 carnet.bloc.annonce
@@ -1669,6 +1689,7 @@ horizon.bloc.c_etait_a_portee_ca_s_est_eloigne
 horizon.bloc.ce_palier_est_acquis
 horizon.bloc.ce_qu_on_sait_vraiment
 horizon.bloc.ce_qui_manque_encore
+horizon.bloc.ce_qui_s_ouvre_et_pourquoi
 horizon.bloc.deja_prises
 horizon.bloc.etat_inconnu
 horizon.bloc.indisponible
@@ -1685,8 +1706,11 @@ horizon.bloc.plus_tard
 horizon.bloc.pourquoi_c_est_vide
 horizon.bloc.rien_a_l_horizon
 horizon.bloc.rien_ne_s_ouvre_pour_l_instant
+horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions
 horizon.bloc.vous_avez_commence
 horizon.bloc.vous_n_avez_encore_rien_engage
+horizon.geste.mise_de_cote_elle_revient_demain
+horizon.geste.prendre_une_carte_engage_votre_decision_de_structure_du_jour
 horizon.refus.impossible_de_la_mettre_de_cote_pour_l_instant
 horizon.refus.la_carte_n_a_pas_ete_prise_reessayez
 immobilier.geste.acheter_un_local
