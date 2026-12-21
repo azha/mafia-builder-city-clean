@@ -889,13 +889,20 @@ namespace MafiaCleanCity.Operational
 
             GameObject inner = NouveauUI("Cartes", go.transform);
             listeRoot = (RectTransform)inner.transform;
-            Etirer(listeRoot);
+            listeRoot.anchorMin = new Vector2(0f, 1f); listeRoot.anchorMax = new Vector2(1f, 1f);
+            listeRoot.pivot = new Vector2(0.5f, 1f);
+            listeRoot.offsetMin = Vector2.zero; listeRoot.offsetMax = Vector2.zero;
             VerticalLayoutGroup v = inner.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxI(8f), PxI(8f), PxI(8f), PxI(8f));
             v.spacing = Px(6f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.UpperCenter;
+            // La liste DÉFILE : son contenu prend sa hauteur naturelle. Étiré à la fenêtre, une carte plus haute qu'elle était comprimée et ses textes (minimum 0 en TMP)
+            // se recouvraient à 1080×1920, description sur condition. Garde : HorizonMots M5.
+            inner.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            go.AddComponent<RectMask2D>();
+            MafiaCleanCity.Shell.ListeDefilante.Equiper((RectTransform)go.transform, listeRoot, DesignTokens.Current.surfaceBase);
         }
 
         private void ConstruirePanneau(Transform parent)

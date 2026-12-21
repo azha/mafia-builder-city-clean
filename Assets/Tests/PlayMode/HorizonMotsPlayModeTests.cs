@@ -284,5 +284,65 @@ namespace MafiaCleanCity.Operational.Tests
             yield return Mesurer(1080, 1920, true, m);
             Assert.Greater(m.Recouvrement, 0.5f, "le contrôle DOIT rougir : à hauteur figée, un titre sur plusieurs lignes recouvre son paragraphe");
         }
+
+        // ═══ M5 — la carte n'est jamais comprimée par la fenêtre de la liste ═════════════════════════════════════
+
+        /// <summary>Deux cartes aux mots longs dans un canvas MONDE 1080×1920 ; rend le plus grand manque (hauteur naturelle − hauteur posée) des textes de carte.
+        /// `etiree` = CONTRÔLE : le contenu est ré-étiré à la fenêtre, l'état d'avant le correctif.</summary>
+        private IEnumerator MesurerLesCartes(bool etiree, float[] manque)
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var cvGo = new GameObject("CanvasDeMesureCartes", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                cvGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                ((RectTransform)cvGo.transform).sizeDelta = new Vector2(1080, 1920);
+                cvGo.transform.position = Vector3.zero;
+                ShellChrome.PublierInsets(0f, 245f);
+                Dictionary<string, string> mots = Servis();
+                mots["capability.vocab_tier_3.desc"] = "Vos ordres à un lieutenant peuvent aller plus loin qu’un seul geste, et la suite tient sur plusieurs lignes à cette largeur.";
+                I18nCatalog.ChargerPourTest("fr", mots);
+                hote = new GameObject("HorizonScreen", typeof(RectTransform));
+                hote.transform.SetParent(cvGo.transform, false);
+                HorizonScreenController ecran = hote.AddComponent<HorizonScreenController>();
+                ecran.RendrePourTest(Flux(Carte("c-1"), Carte("c-2")));
+                yield return null; yield return null;
+                var contenu = (RectTransform)Corps().Find("Liste/Cartes");
+                if (etiree)
+                {
+                    contenu.GetComponent<ContentSizeFitter>().enabled = false;
+                    contenu.anchorMin = Vector2.zero; contenu.anchorMax = Vector2.one; contenu.offsetMin = Vector2.zero; contenu.offsetMax = Vector2.zero;
+                }
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)Corps());
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(contenu);
+                TextMeshProUGUI[] textes = contenu.GetComponentsInChildren<TextMeshProUGUI>(false);
+                Assert.GreaterOrEqual(textes.Length, 6, "anti-vacuité : deux cartes, titre + description + condition");
+                manque[0] = textes.Max(t => LayoutUtility.GetPreferredHeight(t.rectTransform) - t.rectTransform.rect.height);
+                Assert.IsNotNull(Corps().Find("Liste").GetComponent<ScrollRect>(), "la liste défile");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (cvGo != null) Object.DestroyImmediate(cvGo);
+            }
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ScreenC6M5_A1920_AucunTexteDeCarteNEstComprime()
+        {
+            var manque = new float[1];
+            yield return MesurerLesCartes(false, manque);
+            Assert.LessOrEqual(manque[0], 0.5f, $"un texte de carte est comprimé de {manque[0]:0.0} px sous sa hauteur naturelle");
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator ScreenC6M5_Controle_UnContenuEtireALaFenetre_FaitRougirLaMesure()
+        {
+            var manque = new float[1];
+            yield return MesurerLesCartes(true, manque);
+            Assert.Greater(manque[0], 0.5f, "le contrôle DOIT rougir : étiré à la fenêtre, le contenu comprime ses textes");
+        }
     }
 }
