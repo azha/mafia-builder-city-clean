@@ -72,7 +72,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>⛔ RÉSERVÉ AUX TESTS hors réseau (patron `MarcheClient.ReponsePourTest`) : (statut, corps) à la place du back pour le POST
         /// d'achat. Le corps passe par le MÊME chemin de lecture que la réponse réseau — seul le transport est remplacé, et la requête est COMPTÉE
         /// (`RequetesEmises`) comme si elle partait.</summary>
-        public Func<(long statut, string corps)> ReponseDAchatPourTest;
+        public Func<(long statut, string corps)> ReponseDAchatPourTest { set { substitutDuTransport = value; } }
+        /// <summary>Le substitut posé par la couture ci-dessus : le code de production lit CE champ, jamais la couture nommée `…PourTest` (garde « aucun appel hors tests »).</summary>
+        private Func<(long statut, string corps)> substitutDuTransport;
 
         /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel`, corps `{ actor_type }` (patron `ReputationClient.DeclareHouseRule`,
         /// en-têtes par `ClientHttp` seulement). Succès ⇒ `onOk(dto)` ; échec ⇒ `onErr(statut, corps)` — le CORPS tel quel, que l'appelant lit par
@@ -82,9 +84,9 @@ namespace MafiaCleanCity.Operational
         {
             long statut; string texte; bool succes;
             RequetesEmises++;   // AVANT l'envoi : une requête partie compte, qu'elle aboutisse ou non
-            if (ReponseDAchatPourTest != null)
+            if (substitutDuTransport != null)
             {
-                (statut, texte) = ReponseDAchatPourTest();
+                (statut, texte) = substitutDuTransport();
                 succes = statut >= 200 && statut < 300;
             }
             else
