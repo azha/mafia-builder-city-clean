@@ -182,6 +182,8 @@ namespace MafiaCleanCity.Tests
             { "Scripts/Shell/HlCardClient.cs", 1 },
             { "Scripts/CitySim/Inspection/InspectionClient.cs", 1 },
             { "Scripts/Operational/Marche/MarcheClient.cs", 1 },
+            // 21/12, CLIENT-1 (TD-1402) : +1 — `RelecturePourTest`, le substitut de la relecture de l'intérieur après un achat de local (lot 2), lu par le code de prod ; même classe que les substituts réseau ci-dessus.
+            { "Scripts/CityMap/DistrictInteriorScreenController.cs", 1 },
         };
 
         [Test]

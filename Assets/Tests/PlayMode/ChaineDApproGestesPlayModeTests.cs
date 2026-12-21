@@ -546,7 +546,44 @@ namespace MafiaCleanCity.Operational.Tests
             cle == "appro.bouton.ca_part_du_compte_tout_de_suite" || cle == "game.ui_common.cancel_button"
             || cle.StartsWith("appro.sinuosite.", StringComparison.Ordinal) || cle.StartsWith("appro.effondrement.", StringComparison.Ordinal)
             || Array.IndexOf(BandesServiesLe12Novembre, cle) >= 0
+            || Array.IndexOf(ClesServiesLe21Decembre, cle) >= 0
             || cle == CleCap;
+
+        /// <summary>21/12 (CLIENT-1, gate) : clés SORTIES de la DetteDatee parce que le back 11b84b7f les SERT (`garde-population-cles.py --rafraichir`, de9fef2e) ; hors réseau le catalogue de test ne les connaît pas ⇒ REUSE nommés, par leur NOM (jamais par préfixe).</summary>
+        private static readonly string[] ClesServiesLe21Decembre =
+        {
+            "appro.titre.la_chaine",
+            "appro.sous_titre.chaque_maillon_sa_pression_chaque_liaison_son_entretien",
+            "appro.etat_route.active",
+            "appro.etat_route.severed",
+            "appro.etat_route.saturated",
+            "appro.titre.les_liaisons",
+            "appro.etiquette.en_entretien",
+            "appro.titre.les_routes",
+            "appro.etiquette.en_reconstruction",
+            "appro.titre.entretenir_la_liaison",
+            "appro.etiquette.rafistoler",
+            "appro.consequence.rafistoler",
+            "appro.cout.on_ne_sait_pas_encore_combien",
+            "appro.etiquette.renforcer",
+            "appro.consequence.renforcer",
+            "accueil.jeton.votre_grande_decision_du_jour",
+            "appro.etiquette.contourner",
+            "appro.consequence.contourner",
+            "appro.titre.reconstruire_la_route",
+            "appro.sous_titre.pendant_les_travaux_plus_rien_ne_passe_sur_cette_route",
+            "appro.etiquette.petit_detour",
+            "appro.consequence.petit_detour",
+            "appro.etiquette.remise_a_plat",
+            "appro.consequence.remise_a_plat",
+            "appro.etiquette.quelques_minutes",
+            "appro.etiquette.plus_longtemps",
+            "appro.etiquette.tout_de_suite",
+            "appro.etiquette.un_batiment_detruit",
+            "appro.titre.les_maillons",
+            "appro.etiquette.refoule_vers",
+            "appro.etiquette.contournee",
+        };
 
         /// <summary>Les 11 bandes de ㉚ servies par la pile de dev 8d0184a4 (créneau du 12/11), par leur NOM — jamais par préfixe (revue ⊥ du 12/11 : un préfixe avalerait une clé future non servie).</summary>
         private static readonly string[] BandesServiesLe12Novembre =
@@ -589,7 +626,7 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (string k in ClesNeuves) CollectionAssert.Contains(observees, k, "anti-vacuité : la clé neuve " + k + " est bien demandée par l'écran (sinon la garde ne la voit pas)");
             Assert.IsEmpty(HorsDette(observees), "clé non servie hors de la DetteDatee : " + string.Join(" · ", HorsDette(observees)));
             foreach (string k in ClesNeuves)
-                Assert.IsTrue(ZeroRepliDesLocatairesPlayModeTests.DetteDatee.Contains(k) || I18nCatalog.Connait(k), k + " : ni servie ni inscrite à la DetteDatee");
+                Assert.IsTrue(ZeroRepliDesLocatairesPlayModeTests.DetteDatee.Contains(k) || I18nCatalog.Connait(k) || EstUnReuse(k), k + " : ni servie ni inscrite à la DetteDatee");
 
             // CONTRÔLE POSITIF : une clé du lot qui ne serait PAS inscrite est NOMMÉE (et la règle (2) de ZeroRepli rougit dès qu'une clé inscrite est servie)
             CollectionAssert.Contains(HorsDette(new[] { "appro.geste.oubliee_de_la_dette" }), "appro.geste.oubliee_de_la_dette", "CONTRÔLE POSITIF : une clé neuve hors dette est vue");
