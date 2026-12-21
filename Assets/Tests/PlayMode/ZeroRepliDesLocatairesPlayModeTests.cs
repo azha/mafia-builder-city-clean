@@ -42,13 +42,13 @@ namespace MafiaCleanCity.Operational.Tests
         // `internal` : la garde de l'écran lieutenant (`BundleReelZeroRepliPlayModeTests`) applique la MÊME dette — une source.
         internal static readonly HashSet<string> DetteDatee = new HashSet<string>
         {
+            // ⚠️ COUPE du 2026-12-21 (CLIENT-1, back 11b84b7f, instantané Tools/juge-donnees/i18n/cles-servies-11b84b7f.txt) : la garde de population a rougi « DETTE_PERIMEE (servie) » sur 108 clés, toutes SERVIES — retirées (accueil.carte/jeton, appro.*, autonomie.*, boutique.dit/locuteur, filiere.bloc.*, journal.bloc/bouton, loi.dit.*, vente.*, …). Les commentaires plus bas qui les nomment sont historiques.
             // ⚠️ COUPE du 2026-09-26 (créneau CLIENT-1, cumul 9e9704e1) contre la pile reconstruite sur main 256de0f8 (bundle fr 1996
             // clés) : la règle (2) a rougi, 37 des 43 clés de la dette SONT servies (vente.vide, accueil.suite ligne E, filiere.etat, ㉞…)
             // — retirées. Restent 6 clés, non servies à 256de0f8 (7 avec E2a, ci-dessous) :
             "filiere.bloc.blanchir",       // le mot du bouton de ㊵ (clé dérivée) — demandé à l'atelier
             "building.action.blanchir",
             // B5 (table 79 @f81ad7cb) : la ligne de ㉒. (Les trois `demarrage.echec.*` de l'écran d'échec de démarrage ne sont plus une dette : `RepliVoulu`, 12/11.)
-            "reglages.bloc.votre_partie_vit_sur_cet_appareil_desinstaller_l_appli_l_efface",
             // E2a (08/10) : la ligne « Mouvement réduit » de ⑲ (REUSE du canon `screen_14`, mot du canon « Mouvement réduit ») — clé dérivée,
             // non servie à 83b4f291 ; voir `Tools/juge-donnees/i18n/cles-neuves-e2a-2026-10-08.md`.
             "reglages.bloc.mouvement_reduit",
@@ -57,37 +57,21 @@ namespace MafiaCleanCity.Operational.Tests
             // ㉚ `appro.bouton.ca_part_du_compte_tout_de_suite`, et 15 clés `forensic.bloc.*` de ㊴. Restent, non servies : celles ci-dessous.
             // ⚠️ COUPE du 2026-10-11 (CLIENT-2, cumul back `gate/cumul-2026-10-10` @14ba96b3, `string_table.ts`, fr ET en) : SERVIES, donc retirées — ⑭ `semaine.bloc.tension` / `semaine.bloc.vos_affaires_respirent` et ㊴ Q5 `forensic.bloc.le_train_de_vie_de_nom` (fr `le train de vie de {nom}` · en `{nom}’s lifestyle`, égales au gabarit du client ; le nom lui-même vient de `lifestyle_lieutenant_name`, lot Q5 @d64941bd). Restent, non servies : `journal.bouton.y_preter_attention`, `forensic.enseigne.rien_a_votre_nom`.
             // ㊳ le pied éteint (CAUSES 3 ET 4, CLIENT-1) : mot de la maquette, clé dérivée, non servie. 1 entrée.
-            "journal.bouton.y_preter_attention",
             // ④/⑤ l'APRÈS-GESTE (11/11, relevé par CLIENT-1, demandé par f2) : le petit texte du jeton, `ApresGesteHl.PetitTexteDuJeton` (`Lib("jeton", "votre grande décision du jour")`), clé dérivée NON servie à la pile dev
             // (8d0184a4) ; repli = « votre grande décision du jour », octet pour octet le texte ratifié (maquette r2 `01-inventaire-M-b2ceebeb.txt` L803/809, é = U+00E9 NFC). LEVÉE : la clé est servie sur la pile
             // (lot/couts-30 de BACK-1 @87820327, tranche suivante) — la règle (2) rougit alors et la retire d'ici.
-            "accueil.jeton.votre_grande_decision_du_jour",
             // TD-1092 (12/11) : la phrase « équipe au complet » de ③ (LieutenantScreenController.PhraseDeBlocage) lit `roster_room_label_key` SERVIE ; sa valeur n'est pas encore servie sur la pile dev (back lot/equipe-pleine @ff076d49,
             // fusion au cumul back 11/14 puis service). Repli = « Votre équipe est au complet. », ratifié f2 11/11 (le même mot que la valeur FR du back). LEVÉE : la clé est servie sur la pile — la règle (2) rougit et la retire.
-            "famille.rosterroom.votre_equipe_est_au_complet",
             // ㉟ LA VENTE (CLIENT-3, 12/11) : le coin, l'écoulement et la clientèle d'un dealer (`VenteMots`, clés dérivées de la VALEUR servie de `lek_band`, `lane_band`,
             // `addiction_loyalty_status`, plus `withdrawn`). 11 mots ratifiés f2 12/11 (atelier cadre 171 @73806af8), NON servis au back cumul @44a645a2 (`string_table.ts`, FR et EN).
             // LEVÉE : f2 les fait servir à la tranche suivante — la règle (2) rougit alors et les retire d'ici.
-            "vente.coin.bande.absent", "vente.coin.bande.low", "vente.coin.bande.medium", "vente.coin.bande.high",
-            "vente.ecoulement.bande.fast", "vente.ecoulement.bande.steady", "vente.ecoulement.bande.scattered",
-            "vente.clientele.bande.low", "vente.clientele.bande.stable", "vente.clientele.bande.high",
-            "vente.clientele.perdue",
             // ㉟ les LITTÉRAUX de l'écran passés par `Libelle` (D7 du juge données 12/11 ; table ratifiée f2 12/11) : 7 clés neuves, non servies à @44a645a2. Le titre et « Ramasser »
             // réutilisent deux clés SERVIES (`plus.entree.la_vente`, `accueil.suite.ramasser`) et ne sont donc pas ici. LEVÉE : comme ci-dessus.
-            "vente.sous_titre.qui_vend_et_ce_qu_il_y_a_dans_la_caisse", "vente.compteur.caisses_pleines", "vente.compteur.grilles",
-            "vente.raison.caisse_vide", "vente.raison.aucune_planque_disponible", "vente.jauge.caisse", "vente.jauge.marge",
             // TD-954 (12/11) : la raison de « Réaffecter… » en ON_COOLDOWN (LieutenantScreenController.PhraseDeIndisponibilite) lit `reassign_availability_label_key` SERVIE ; sa valeur n'est pas encore servie sur la pile dev
             // (back lot/td-954-reassign @ff5430b2, non fusionné). Repli = « Trop tôt pour le déplacer à nouveau. », ratifié f2 12/11 (le même mot que la valeur FR du back). LEVÉE : la clé est servie sur la pile — la règle (2) la retire.
-            "famille.reaffectation.trop_tot_pour_le_deplacer_a_nouveau",
             // TD-847 (12/11) : ㉔ AutonomyInboxController, états d'ARRIVÉE (sans rapport) : le titre et la phrase « la boîte n'a pas répondu » passent par le catalogue (replis ratifiés f2 12/11). Les 21 autres clés neuves de l'écran
             // (`autonomie.entete.*`, `.age.cycles`, `.bouton.*`, `.resultat.*`, `.etat.decide`) ne se voient qu'avec un rapport : non servies non plus, listées dans la page `Tools/autonomie-td847/design-td847.md`. LEVÉE : servies sur la pile.
-            "autonomie.titre.rapports_d_autonomie",
-            "autonomie.refus.la_boite_n_a_pas_repondu",
             // + les 4 que la garde VOIT à l'arrivée (un rapport monté : en-tête et deux boutons) — mesuré au run1 du 12/11 : `age.cycles`, `entete.de_nom_age`, `bouton.choisir_a`, `bouton.choisir_b`.
-            "autonomie.age.cycles",
-            "autonomie.entete.de_nom_age",
-            "autonomie.bouton.choisir_a",
-            "autonomie.bouton.choisir_b",
             // ㊴ LE DOSSIER (CLIENT-2, 08/10 ; DESIGN v5.2, cadres 150-151-135) : une clé restante, non servie à la pile du 08/10 (les 15 autres le sont : retirées ci-dessus). Les statuts et types d'acteur
             // sont lus par la VALEUR servie (`forensic.statut.*`, `forensic.acteur.lawyer|clerk`).
             "forensic.enseigne.rien_a_votre_nom",   // le sous-titre de l'enseigne du cadre 135 (sans point) : son rôle propre, la clé bloc.* est celle du texte `.rien`
@@ -103,91 +87,30 @@ namespace MafiaCleanCity.Operational.Tests
             // ㉚ CADRE 154 « La chaîne vue du graphe » (11/11, CLIENT-1, décision f2) : 18 clés, 0 servie sur back main 6040a213 (mesuré dans
             // `string_table.ts`). 11 sont servies par BACK-1 (`lot/chaine-bandes-2` @1845e0e8 : les 8 bandes et les 3 du fournisseur) ; les 7 de
             // structure (noms FIGÉS par BACK-1, design a7df3592) ne le sont pas encore — code BACK-1 en cours. À RETIRER quand la règle (2) rougit.
-            "appro.titre.la_chaine", "appro.sous_titre.chaque_maillon_sa_pression_chaque_liaison_son_entretien",
-            "appro.titre.les_maillons", "appro.titre.les_liaisons", "appro.etiquette.refoule_vers", "appro.etiquette.contournee",
-            "appro.etiquette.un_batiment_detruit",
             // ㉚ « LES DEUX GESTES » (11/11, CLIENT-1, `Tools/gestes-30/DESIGN.md` §6 ; TD-1048) puis V15 « COÛTS PAR MODE » (`Tools/couts-30-v15/DESIGN.md` §2, branche lot/client1-couts-30-v15-2026-11-11) : 24 clés, 0 servie à ce jour
             // sur la pile — les 17 du lot BACK-1 `lot/couts-30` @87820327 (clés RENOMMÉES aux noms SERVIS, FR à l'octet ; pas encore sur la pile : back main 51cece7d, 0/22) et 7 NEUVES du lot précédent. Elles partent au fil du service.
             // Les REUSE ne sont PAS ici : `appro.bouton.ca_part_du_compte_tout_de_suite`, `game.ui_common.cancel_button` (servis), `appro.sinuosite.*` / `appro.effondrement.*` (servis au cumul 74c5a0b0).
             // ⚠️ `accueil.jeton.votre_grande_decision_du_jour` n'est PAS un REUSE servi (0 à back main 51cece7d et au cumul 74c5a0b0 : le lot BACK-1 l'ajoute) — elle est dans la dette, UNE fois : inscrite plus haut par le cumul (c5a66a6b, après-geste ④/⑤), donc retirée de ce bloc à l'intégration (23 entrées ici, la 24ᵉ là-haut).
             // Retirées (13 noms disparus du code) : `appro.geste.*` ×2, `appro.mode.*` ×5, `appro.mode_sous.*` ×5, `appro.bloc.pendant_les_travaux_…` ×1. Non lues par le client : `appro.etiquette.remaniement`,
             // `appro.consequence.remaniement`, `error.funds.insufficient` (par la clé du corps du refus).
-            "appro.titre.entretenir_la_liaison", "appro.titre.reconstruire_la_route",
-            "appro.etiquette.rafistoler", "appro.etiquette.renforcer", "appro.etiquette.contourner",
-            "appro.etiquette.petit_detour", "appro.etiquette.remise_a_plat",
-            "appro.etiquette.quelques_minutes", "appro.etiquette.plus_longtemps", "appro.etiquette.tout_de_suite",
-            "appro.consequence.rafistoler", "appro.consequence.renforcer", "appro.consequence.contourner",
-            "appro.consequence.petit_detour", "appro.consequence.remise_a_plat",
-            "appro.sous_titre.pendant_les_travaux_plus_rien_ne_passe_sur_cette_route",
-            "appro.cout.on_ne_sait_pas_encore_combien",
-            "appro.etiquette.en_entretien", "appro.titre.les_routes",
-            "appro.etat_route.active", "appro.etat_route.saturated", "appro.etat_route.severed", "appro.etiquette.en_reconstruction",
             // TD-1035 (12/11, ruling f2) : « appro.etiquette.c_est_ici_que_ca_bouche » RÉINSCRITE avec son lecteur (la 2ᵉ ligne du maillon de ㉚, `ConstruireMaillon`) — la garde de population l'a réclamée (HORS_DES_TROIS : 1). NON servie sur le back déployé 8d0184a4 ; servie par le cumul de la tranche (`string_table.ts`) ⇒ la règle (2) rougira alors : la RETIRER.
-            "appro.etiquette.c_est_ici_que_ca_bouche",
             // ⚠️ COUPE du 12/11 (créneau CLIENT-1, run 2 contre la pile de dev 8d0184a4) : la règle (2) a rougi, 42 clés SONT servies — retirées : les 11 bandes de ㉚
             // (`appro.pression.*`, `appro.dette.*`, `appro.fournisseur.*`) et les 31 `marche.*` de ㉑. Restent ci-dessous l'entrée du menu Plus et les clés des lots d'après.
             // ㉑ LE MARCHÉ (CLIENT-1, 11/11 ; TD-1017 BASCULÉE) : les 31 clés `marche.*` SERVIES par BACK-3 sous leurs noms FIGÉS (`lot/marche-mots` @163402f1,
             // recopiées de string_table.ts à ce SHA, V15) — NON servies sur le back `main` tant que ce lot n'y est pas fusionné : la règle (2) rougira le jour
             // où la pile les sert ⇒ les retirer alors. + l'entrée du menu Plus (non servie).
-            "plus.entree.le_marche",
             // TD-823 (11/11, CLIENT-1, décision f2) : la voix des lieutenants (㉛) et de Wexler (㉓) — 8 clés, 0 servie sur back main (mesuré dans
             // `string_table.ts`). BACK-2 les sert sur `lot/td-823-voix` (noms à figer pour boutique.dit.* : clés DÉRIVÉES ici jusqu'à son SHA, puis V15).
-            "loi.dit.pour_l_instant_il_n_a_rien_dit_ca_ne_durera_pas_tout_seul",
-            "loi.dit.il_a_commence_a_parler_ce_qui_est_sorti_ne_rentrera_pas",
-            "loi.dit.il_a_tout_vide_il_n_y_a_plus_rien_a_sauver_de_ce_cote",
             // LB-1 (12/11, CLIENT-1, file f2) : la phrase qui nomme l'élément fuité de ㉛ — servie par BACK-3 `lot/loi-31` (cumul back 11-15 @70ea6e07, V15),
             // 0 servie sur la pile de dev 8d0184a4. Les 8 `loi.element.*` ne sont PAS ici : références SERVIES, jamais demandées par un littéral du client.
-            "loi.dit.il_a_donne_ce_qui_est_sorti_ne_rentrera_pas",
-            "boutique.locuteur.nom", "boutique.locuteur.role",
-            "boutique.dit.vous_avez_tout_claque_d_un_coup_ce_qui_reste_au_mur_vous_ne_l_aurez_pas_avec_de_la_bonne_volonte",
-            "boutique.dit.ce_qui_est_la_est_a_vendre_ce_qui_est_trop_cher_pour_vous_je_le_laisse_en_vitrine_ca_vous_fera_un_but",
-            "boutique.dit.les_marks_c_est_dehors_qu_on_les_achete_moi_je_vous_les_compte_je_ne_les_vends_pas",
             // GARDE STATIQUE DE POPULATION (Tools/garde-population-cles.py, 12/11, décision f2) : clés AFFICHABLES aujourd'hui, non servies à 8d0184a4 (back déployé), que la garde a trouvées HORS de la dette.
             // 17 textes RATIFIÉS par f2 (FR à l'octet du code, EN ratifié : Tools/garde-population-cles/textes-a-servir-2026-11-12.tsv), servis par le lot de mots de BACK-2 — accueil.carte.* (après-geste), accueil.jeton.*, ㊵ Filière (écart actif) :
-            "accueil.carte.c_est_note",
-            "accueil.carte.deja_tranchee",
-            "accueil.carte.la_carte_reste_sur_la_table",
-            "accueil.carte.la_carte_vous_attend_encore",
-            "accueil.carte.lire_maintenant",
-            "accueil.carte.retour_a_l_accueil",
-            "accueil.carte.rien_d_autre_a_trancher_pour_l_instant",
-            "accueil.carte.tranchee",
-            "accueil.carte.vous_avez_tranche",
-            "accueil.jeton.fermee_aujourd_hui",
-            "accueil.jeton.libre",
-            "accueil.jeton.pris",
-            "filiere.bloc.ecart",
-            "filiere.bloc.la_filiere_s_ecarte_de_son_profil",
-            "filiere.bloc.on_vous_dit_oui_ou_non_jamais_de_combien_ni_pourquoi_c_est_le_seul_signal_d_alerte_de_la_filiere_et_il_ne_se_mesure_pas",
-            "filiere.bloc.un_seul_voyant",
-            "filiere.sous_titre.la_filiere_s_ecarte_de_son_profil",
             // 4 clés du Journal (spec du Journal back, lot/journal-38 de BACK-4) : panneau « sans texte » et quartier sans nom — DetteDatee, levée au service (ruling f2 12/11).
-            "journal.bloc.0_breves_sont_arrivees_sans_leur_texte",
-            "journal.bloc.leur_cle_est_montree_a_la_place_du_titre_le_reste_du_journal_est_ecrit",
-            "journal.bloc.quartier_0",
-            "journal.bloc.une_breve_est_arrivee_sans_son_texte",
             // Écran Loi (LoiResolvers.TexteBoutonRetainer) : « LIBÉRER », bouton d'un avocat sous rétention — AFFICHÉ, ni servi ni en dette (trouvé par la garde de population, B1). Mot RATIFIÉ par f2 le 12/11 : FR = le littéral du code à l'octet,
             // EN « RELEASE » (symétrique de « PUT ON RETAINER » / « METTRE SOUS RÉTENTION », majuscules) ; versé au lot de mots du back. DetteDatee, levée au service sur la pile.
             "loi.bouton.liberer",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
-            "autonomie.entete.votre_lieutenant",
-            "autonomie.etat.decide",
-            "autonomie.resultat.argent_injecte",
-            "autonomie.resultat.argent_injecte_prudemment",
-            "autonomie.resultat.c_est_fait",
-            "autonomie.resultat.cuisson_affinee",
-            "autonomie.resultat.cuisson_lancee",
-            "autonomie.resultat.depose",
-            "autonomie.resultat.depose_en_reserve",
-            "autonomie.resultat.envoi_parti",
-            "autonomie.resultat.laisse_tel_quel",
-            "autonomie.resultat.mis_en_attente",
-            "autonomie.resultat.prefixe",
-            "autonomie.resultat.ramassage_fait",
-            "autonomie.resultat.repare",
-            "autonomie.resultat.reporte",
-            "autonomie.resultat.rien_n_a_change",
         };
 
         /// <summary>REPLI VOULU (décision f2 du 12/11/2026, TD-1068) — des clés dont le repli FR est l'état NORMAL et définitif, pas une dette :
