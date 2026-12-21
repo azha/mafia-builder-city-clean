@@ -89,7 +89,20 @@ namespace MafiaCleanCity.CityMap
         /// diorama's own payload (grid + day_phase + per-building bands). onOk(dto) on 2xx via
         /// payload.data; onMissing(code) otherwise (e.g. an out-of-range district id → VALIDATION_FAILED).</summary>
         public IEnumerator Interior(int districtId, string token, Action<DistrictInteriorDto> ok, Action<long> missing) =>
-            Get(D(districtId, "interior"), token, j => ok(JsonUtility.FromJson<DistrictInteriorEnvelope>(j)?.payload?.data), missing);
+            Get(D(districtId, "interior"), token, j => ok(LireInterieur(j)), missing);
+
+        /// <summary>Le corps brut de `…/interior` → le DTO ; `TypesOuvrablesServis` / `PurchaseOptionsServies` = `openable_types` / `purchase_options` sont dans le
+        /// corps (forme G, lot 2 « acheter le local de son choix » : un back antérieur ne les sert pas, et JsonUtility ne dit pas l'absence). Pur.</summary>
+        public static DistrictInteriorDto LireInterieur(string corps)
+        {
+            DistrictInteriorDto dto = JsonUtility.FromJson<DistrictInteriorEnvelope>(corps)?.payload?.data;
+            if (dto != null && corps != null)
+            {
+                dto.TypesOuvrablesServis = corps.Contains("\"openable_types\"");
+                dto.PurchaseOptionsServies = corps.Contains("\"purchase_options\"");
+            }
+            return dto;
+        }
 
         /// <summary>Projection minimale des dealers pour relier la fiche du bâtiment au geste de
         /// collecte. `dealer_spot_id` est une identité de bâtiment possédé, jamais la tuile de lek.</summary>

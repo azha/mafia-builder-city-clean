@@ -79,7 +79,7 @@ namespace MafiaCleanCity.Shell
     // jamais sur un joueur qui a déjà navigué ailleurs). Toujours PAS un onglet du dock. CORRIGÉ
     // (item 0.5 §2, C2) — l'énoncé précédent disait que son propre écran (les 4 panneaux orphelins)
     // restait ENTIÈREMENT hors périmètre : FAUX depuis ce chunk — voir `MonterPanneauxAccueil`.
-    public class AppShell : MonoBehaviour, IShellSessionSink, IShellNavigator, IOuvreurDeFicheOperationnelle, IFermetureDuCoffre, IEntreeDeDistrict, IRetourDuShell
+    public class AppShell : MonoBehaviour, IShellSessionSink, IShellNavigator, IOuvreurDeFicheOperationnelle, IFermetureDuCoffre, IEntreeDeDistrict, IRetourDuShell, IAcheteurDeLocal
     {
         public enum Tab { Empire, Org, Pipeline, More }
 
@@ -1833,6 +1833,36 @@ namespace MafiaCleanCity.Shell
 
         public bool OuvrirFicheOperationnelle(string buildingId) =>
             OuvertureFicheOperationnelle.Ouvrir(this, buildingId) != null;
+
+        /// <summary>Lot 2 « acheter le local de son choix » (B1) — `IAcheteurDeLocal` : le shell POSSÈDE la session (`Token`) et lance lui-même
+        /// `BuildingCardClient.AcheterBatiment` ; `ActionOutcome` (Operational) est mappé vers `ResultatDAchat` (ShellContracts), le seul type qui traverse
+        /// vers ① (CityMap). `fini` est appelé SUR TOUT CHEMIN : sans session, c'est un refus sans clé (l'écran dit sa phrase d'échec), jamais un silence.</summary>
+        public void AcheterLocal(int blockId, string buildingTypeTarget, System.Action<ResultatDAchat> fini)
+        {
+            if (string.IsNullOrEmpty(Token) || blockId < 0 || string.IsNullOrEmpty(buildingTypeTarget))
+            {
+                fini?.Invoke(new ResultatDAchat { Reussi = false, Message = "no session or no target" });
+                return;
+            }
+            StartCoroutine(AcheterLocalCoroutine(blockId, buildingTypeTarget, fini));
+        }
+
+        private IEnumerator AcheterLocalCoroutine(int blockId, string buildingTypeTarget, System.Action<ResultatDAchat> fini)
+        {
+            ActionOutcome outcome = null;
+            yield return new BuildingCardClient { BaseUrl = baseUrl }.AcheterBatiment(blockId, buildingTypeTarget, Token, o => outcome = o);
+            fini?.Invoke(DepuisLeResultat(outcome));
+        }
+
+        /// <summary>`ActionOutcome` → `ResultatDAchat` : un succès porte l'id du bâtiment ; un refus porte la clé servie et ses variables résolues. Pur.</summary>
+        public static ResultatDAchat DepuisLeResultat(ActionOutcome outcome) => new ResultatDAchat
+        {
+            Reussi = outcome != null && outcome.Ok,
+            BuildingId = outcome != null && outcome.Ok ? outcome.ResultId : null,
+            CleI18n = outcome?.CleI18n,
+            Message = outcome?.Message,
+            Variables = outcome?.Variables,
+        };
 
         /// <summary>Vrai dès qu'une surimpression a été montée par un geste du joueur. Lu par le
         /// sentinel d'acquisition, qui sans lui ne voit que la navigation par onglet.</summary>

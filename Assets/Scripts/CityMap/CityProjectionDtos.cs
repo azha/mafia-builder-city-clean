@@ -291,6 +291,25 @@ namespace MafiaCleanCity.CityMap
         // de texte) — hors budget de ce lot, voir
         // Tools/district-interior-name-i18n-implementation-notes.md § Deviations.
         public DistrictLieutenantDto[] lieutenants;
+        /// <summary>Lot 2 « acheter le local de son choix » (B2) — les types qui peuvent s'ouvrir dans ce district (la MÊME liste que `purchase_options`,
+        /// une seule source côté back), et ce que l'achat de chacun coûte en BANDE. Forme G : lire `TypesOuvrablesServis` / `PurchaseOptionsServies`
+        /// avant de conclure « rien » d'un tableau null ou vide.</summary>
+        public string[] openable_types;
+        public PurchaseOptionDto[] purchase_options;
+        /// <summary>`openable_types` est-il dans le corps SERVI ? Posé par `CityProjectionsClient.LireInterieur` (corps brut). Pas un champ JsonUtility.</summary>
+        public bool TypesOuvrablesServis { get; set; }
+        /// <summary>`purchase_options` est-il dans le corps SERVI ? Absent ⇒ le geste d'achat n'est pas offert (le comportement d'avant) ; servi `[]` ⇒
+        /// « rien ne s'ouvre dans ce quartier ».</summary>
+        public bool PurchaseOptionsServies { get; set; }
+    }
+
+    /// <summary>Une entrée de `purchase_options` — champs DÉCLARÉS un par un (JsonUtility ne lit pas un objet à clés arbitraires). Que des chaînes : jamais un
+    /// montant (R2.2) — `acquisition_price_band` est `MINOR` | `MODERATE` | `MAJOR`.</summary>
+    [Serializable]
+    public class PurchaseOptionDto
+    {
+        public string building_type;
+        public string acquisition_price_band;
     }
 
     [Serializable] public class DistrictInteriorPayload { public DistrictInteriorDto data; }

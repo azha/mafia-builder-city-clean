@@ -37,6 +37,13 @@ namespace MafiaCleanCity.CityMap
         // CityProjectionsClient.Belief/Patrol), the formula is a fallback for callers that
         // only have a bare districtId.
         public int precinct_id;
+        /// <summary>Lot 2 « acheter le local de son choix » (B2 ; back `openable_types`, TD-762 fermée) — les types qui peuvent S'OUVRIR dans ce
+        /// district, l'ordre servi. Déclaré par un DTO que ni `DistrictNomDto` (CitySim) ni `WorldDistrictDto` (Operational) ne reçoivent : trois
+        /// classes pour une route, une seule consommée par `RelaisAAcheter` (forme G : un seul `DistrictDto` dans `MafiaCleanCity.CityMap`, CS0101).</summary>
+        public string[] openable_types;
+        /// <summary>Forme G : `openable_types` est-il dans le corps SERVI ? Lu dans le corps brut (`WorldApiClient.ParseDistricts`) — JsonUtility ne
+        /// dit pas l'absence, et un tableau absent n'est pas un tableau vide (« rien ne s'ouvre »). Pas un champ : JsonUtility ne le touche pas.</summary>
+        public bool TypesOuvrablesServis { get; set; }
     }
 
     [Serializable]

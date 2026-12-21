@@ -39,15 +39,13 @@ namespace MafiaCleanCity.Operational.Selling
             return premier != null ? premier.district_id : -1;
         }
 
-        /// <summary>Le premier bloc de l'intérieur servi qui ne porte aucun bâtiment du joueur ; -1 s'il n'y en a pas.</summary>
+        /// <summary>Le premier bloc de l'intérieur servi qui ne porte aucun bâtiment du joueur ; -1 s'il n'y en a pas.
+        /// ⛔ La SENTINELLE −1 est lue par ㉘ (`bloc < 0`) et ㉟ (`bloc < 0`) : jamais `FirstOrDefault()` seul, qui rend `default(int)` = 0 sur une liste
+        /// vide, et 0 n'est pas `< 0` (lot 2 « acheter le local de son choix », B3 : la liste vient de `AchatDuLocal.BlocsLibres`, dans CityMap).</summary>
         public static int BlocLibre(DistrictInteriorDto interieur, IEnumerable<BatimentPossedeDto> possedes)
         {
-            if (interieur?.blocks == null) return -1;
-            var occupes = new HashSet<int>((possedes ?? Enumerable.Empty<BatimentPossedeDto>()).Where(b => b != null).Select(b => b.block_id));
-            if (interieur.buildings != null)
-                foreach (DistrictInteriorBuildingDto b in interieur.buildings) if (b != null) occupes.Add(b.block_id);
-            DistrictInteriorBlockDto libre = interieur.blocks.FirstOrDefault(k => k != null && !occupes.Contains(k.block_id));
-            return libre != null ? libre.block_id : -1;
+            var libres = AchatDuLocal.BlocsLibres(interieur, possedes);
+            return libres.Count > 0 ? libres[0] : -1;
         }
     }
 }

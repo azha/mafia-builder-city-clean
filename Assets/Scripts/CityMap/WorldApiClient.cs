@@ -118,7 +118,11 @@ namespace MafiaCleanCity.CityMap
             }
 
             DistrictsEnvelope env = JsonUtility.FromJson<DistrictsEnvelope>(json);
-            return env?.payload?.data?.districts ?? new List<DistrictDto>();
+            List<DistrictDto> districts = env?.payload?.data?.districts ?? new List<DistrictDto>();
+            // forme G (lot 2 achat du local) : `openable_types` est-il dans le corps ? Clé absente (back antérieur) ⇒ aucun avis servi, le repli d'avant joue.
+            bool servis = json.Contains("\"openable_types\"");
+            foreach (DistrictDto d in districts) if (d != null) d.TypesOuvrablesServis = servis;
+            return districts;
         }
     }
 }

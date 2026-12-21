@@ -1,0 +1,451 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using MafiaCleanCity.I18n;
+using MafiaCleanCity.Operational;
+using MafiaCleanCity.Operational.Selling;
+using MafiaCleanCity.Shell;
+using Object = UnityEngine.Object;
+
+namespace MafiaCleanCity.CityMap.Tests
+{
+    // LOT 2 « ACHETER LE LOCAL DE SON CHOIX » (client, page-codeur `2026-11-13-achat-local-choix` B1-B6). Hors réseau : le contrat `IAcheteurDeLocal` est
+    // remplacé par un FAUX acheteur (la couture `AcheteurPourTest`), la relecture de l'intérieur par `RelecturePourTest` — aucune base, aucune route.
+    //   P1-P3  `AchatDuLocal.BlocsLibres` : l'ordre servi · vide sur entrée absente · l'union possédés ∪ intérieur ; `BlocLibre` garde sa sentinelle −1
+    //   F1-F3  forme G : un corps SANS `purchase_options` / `openable_types` n'est pas un corps où ils sont VIDES (intérieur, world/districts)
+    //   E1-E2  l'écran : clé absente ⇒ l'arbre d'avant (aucune entrée) · les deux états vides · une parcelle libre listée, entrée offerte sans fiche ouverte
+    //   A1-A5  le geste : le coût dit avant l'appui · succès ⇒ jeton dépensé + fiche ouverte · relecture impossible ⇒ panneau gardé · refus ⇒ phrase servie
+    //          (et le jeton INTACT) · jeton épuisé ⇒ rien ne part
+    //   M1     le mapping `ActionOutcome` → `ResultatDAchat` du shell · les 6 mots, à l'octet
+    [Category("EcranDistrict")]
+    public class AchatDuLocalPlayModeTests
+    {
+        private readonly List<GameObject> montes = new List<GameObject>();
+
+        [SetUp] public void Preparer() { JetonDeStructure.OublierPourTest(); I18nCatalog.Oublier(); }
+
+        [TearDown]
+        public void Demonter()
+        {
+            JetonDeStructure.OublierPourTest();
+            I18nCatalog.Oublier();
+            foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
+            montes.Clear();
+        }
+
+        // ───────────────────────────── fabrique ─────────────────────────────
+
+        private static BatimentPossedeDto Possede(int bloc) => new BatimentPossedeDto { building = "p-" + bloc, block_id = bloc };
+
+        private static DistrictInteriorBuildingDto Batiment(string id, int bloc) => new DistrictInteriorBuildingDto
+        {
+            building = id, block_id = bloc, operational_type = "", conversion_band = "NOT_CONVERTED", shell_state = "STANDING",
+            condition_band = "SOUND", revenue_band = "IDLE", revenue_chain = "UNWIRED", activity_band = "IDLE",
+            lapse_phase_bucket = "WITHIN_WINDOW", maintenance_in_progress = false, lieutenant_ids = new string[0],
+        };
+
+        /// <summary>Trois blocs (10, 11, 12) aux coordonnées distinctes ; `occupes` = les blocs qui portent un bâtiment du joueur.</summary>
+        private static DistrictInteriorDto Interieur(bool optionsServies, PurchaseOptionDto[] options, params int[] occupes)
+        {
+            var batiments = occupes.Select(b => Batiment("b-" + b, b)).ToArray();
+            return new DistrictInteriorDto
+            {
+                district = "district-1", district_id = 1, profile = "lattice", name_canonical = "Test", bank_side = "north", day_phase = "NIGHT",
+                grid = new DistrictInteriorGridDto { width = 3, height = 1 },
+                blocks = new[]
+                {
+                    new DistrictInteriorBlockDto { block_id = 10, x = 4, y = 7 },
+                    new DistrictInteriorBlockDto { block_id = 11, x = 5, y = 7 },
+                    new DistrictInteriorBlockDto { block_id = 12, x = 6, y = 7 },
+                },
+                buildings = batiments,
+                purchase_options = options,
+                PurchaseOptionsServies = optionsServies,
+            };
+        }
+
+        private static PurchaseOptionDto Option(string type, string bande) => new PurchaseOptionDto { building_type = type, acquisition_price_band = bande };
+
+        private sealed class FauxAcheteur : IAcheteurDeLocal
+        {
+            public readonly List<(int bloc, string type)> Appels = new List<(int, string)>();
+            public ResultatDAchat Reponse;
+            public void AcheterLocal(int blockId, string buildingTypeTarget, System.Action<ResultatDAchat> fini)
+            {
+                Appels.Add((blockId, buildingTypeTarget));
+                fini(Reponse);
+            }
+        }
+
+        private DistrictInteriorScreenController Monter(DistrictInteriorDto dto)
+        {
+            var hote = new GameObject("AchatHote", typeof(RectTransform));
+            montes.Add(hote);
+            var ecran = hote.AddComponent<DistrictInteriorScreenController>();
+            ecran.Render(dto);
+            if (ecran.ScreenRoot != null) montes.Add(ecran.ScreenRoot.gameObject);
+            return ecran;
+        }
+
+        private static Button Bouton(DistrictInteriorScreenController e, string nom) =>
+            e.ScreenRoot.GetComponentsInChildren<Button>(true).Single(b => b.gameObject.name == nom);
+
+        private static string[] Textes(DistrictInteriorScreenController e) =>
+            e.ScreenRoot.Find("AchatDuLocal").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+
+        private static void Ouvrir(DistrictInteriorScreenController e) => Bouton(e, "Entree_AcheterUnLocal").onClick.Invoke();
+
+        // ───────────────────────────── P : BlocsLibres, pur ─────────────────────────────
+
+        [Test]
+        public void P1_BlocsLibres_DansLOrdreServi_EtBlocLibreGardeLaSentinelle()
+        {
+            var dto = new DistrictInteriorDto
+            {
+                blocks = new[] { 9, 3, 7, 5 }.Select(i => new DistrictInteriorBlockDto { block_id = i }).ToArray(),
+                buildings = new[] { Batiment("x", 3) },
+            };
+            CollectionAssert.AreEqual(new[] { 9, 7, 5 }, AchatDuLocal.BlocsLibres(dto, null), "l'ordre SERVI (9, 7, 5), jamais trié");
+            Assert.AreEqual(9, PointsDeVente.BlocLibre(dto, null), "BlocLibre = le premier de la liste");
+            // la sentinelle : une liste vide rend −1, JAMAIS 0 — `FirstOrDefault()` seul aurait rendu 0 sur un district dont le bloc 0 est pris
+            var plein = new DistrictInteriorDto
+            {
+                blocks = new[] { new DistrictInteriorBlockDto { block_id = 0 } },
+                buildings = new[] { Batiment("x", 0) },
+            };
+            CollectionAssert.IsEmpty(AchatDuLocal.BlocsLibres(plein, null));
+            Assert.AreEqual(-1, PointsDeVente.BlocLibre(plein, null), "aucun bloc libre ⇒ −1 (㉘ et ㉟ testent `bloc < 0`, et 0 n'est pas < 0)");
+        }
+
+        [Test]
+        public void P2_BlocsLibres_EntreeAbsente_ListeVide_JamaisNull()
+        {
+            Assert.IsNotNull(AchatDuLocal.BlocsLibres(null, null));
+            CollectionAssert.IsEmpty(AchatDuLocal.BlocsLibres(null, null));
+            CollectionAssert.IsEmpty(AchatDuLocal.BlocsLibres(new DistrictInteriorDto { blocks = null }, new[] { Possede(1) }));
+            Assert.AreEqual(-1, PointsDeVente.BlocLibre(new DistrictInteriorDto { blocks = null }, null), "intérieur sans blocs ⇒ −1");
+        }
+
+        [Test]
+        public void P3_BlocsLibres_UnionDesPossedesEtDeLInterieur()
+        {
+            DistrictInteriorDto dto = Interieur(true, null, 11);   // 11 porte un bâtiment (intérieur)
+            CollectionAssert.AreEqual(new[] { 10, 12 }, AchatDuLocal.BlocsLibres(dto, null), "possedes null : l'intérieur seul soustrait");
+            CollectionAssert.AreEqual(new[] { 12 }, AchatDuLocal.BlocsLibres(dto, new[] { Possede(10) }), "10 est possédé (me/buildings), 11 par l'intérieur");
+            CollectionAssert.AreEqual(new[] { 10, 12 }, AchatDuLocal.BlocsLibres(dto, new BatimentPossedeDto[] { null }), "une entrée nulle est ignorée");
+        }
+
+        // ───────────────────────────── F : forme G ─────────────────────────────
+
+        private const string Coque = "{\"payload\":{\"data\":{\"district_id\":1,\"blocks\":[{\"block_id\":10,\"x\":1,\"y\":2}]{0}}}}";
+
+        [Test]
+        public void F1_Interieur_CleAbsente_N_EstPasUnVide()
+        {
+            DistrictInteriorDto sans = CityProjectionsClient.LireInterieur(Coque.Replace("{0}", ""));
+            Assert.IsFalse(sans.PurchaseOptionsServies, "corps SANS la clé : le geste n'est pas offert (le comportement d'avant)");
+            Assert.IsFalse(sans.TypesOuvrablesServis);
+            DistrictInteriorDto vide = CityProjectionsClient.LireInterieur(Coque.Replace("{0}", ",\"purchase_options\":[],\"openable_types\":[]"));
+            Assert.IsTrue(vide.PurchaseOptionsServies, "corps AVEC la clé, vide : « rien ne s'ouvre » — un autre état");
+            Assert.IsTrue(vide.TypesOuvrablesServis);
+            Assert.AreEqual(0, AchatDuLocal.Options(vide).Count);
+        }
+
+        [Test]
+        public void F2_Interieur_LesOptionsServies_ParLeursChampsDeclares_DansLOrdre()
+        {
+            DistrictInteriorDto d = CityProjectionsClient.LireInterieur(Coque.Replace("{0}",
+                ",\"openable_types\":[\"lab\",\"stash\"],\"purchase_options\":[{\"building_type\":\"lab\",\"acquisition_price_band\":\"MODERATE\"},"
+                + "{\"building_type\":\"stash\",\"acquisition_price_band\":\"MINOR\"}]"));
+            List<PurchaseOptionDto> o = AchatDuLocal.Options(d);
+            Assert.AreEqual(2, o.Count);
+            Assert.AreEqual(("lab", "MODERATE"), (o[0].building_type, o[0].acquisition_price_band));
+            Assert.AreEqual(("stash", "MINOR"), (o[1].building_type, o[1].acquisition_price_band));
+            CollectionAssert.AreEqual(new[] { "lab", "stash" }, d.openable_types);
+        }
+
+        [Test]
+        public void F3_WorldDistricts_OpenableTypes_ServisOuAbsents()
+        {
+            const string avec = "{\"payload\":{\"data\":{\"districts\":[{\"id\":3,\"profile\":\"verge\",\"openable_types\":[\"distribution_hub\"]},{\"id\":4,\"profile\":\"stack\",\"openable_types\":[]}]}}}";
+            const string sans = "{\"payload\":{\"data\":{\"districts\":[{\"id\":3,\"profile\":\"stack\"}]}}}";
+            List<DistrictDto> a = WorldApiClient.ParseDistricts(avec);
+            Assert.IsTrue(a.All(d => d.TypesOuvrablesServis));
+            CollectionAssert.AreEqual(new[] { "distribution_hub" }, a[0].openable_types);
+            Assert.IsFalse(WorldApiClient.ParseDistricts(sans).Single().TypesOuvrablesServis, "back antérieur : aucun avis servi");
+        }
+
+        // ───────────────────────────── E : l'écran, les états de donnée ─────────────────────────────
+
+        [Test]
+        public void E1_CleAbsente_AucuneEntree_L_ArbreDAvant()
+        {
+            DistrictInteriorScreenController e = Monter(Interieur(false, null));
+            Assert.IsFalse(e.AchatEntreeOfferte, "purchase_options non servie : le geste n'est pas offert");
+            Assert.AreEqual(AchatDuLocal.Etat.Absent, e.EtatDeLAchat);
+            Assert.IsNull(e.ScreenRoot.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.gameObject.name == "Entree_AcheterUnLocal"));
+            e.OuvrirAchat();
+            Assert.IsFalse(e.AchatOuvert, "rien à ouvrir");
+            var noms = new SortedSet<string>(Enumerable.Range(0, e.ScreenRoot.childCount).Select(i => e.ScreenRoot.GetChild(i).name));
+            CollectionAssert.DoesNotContain(noms, "AchatDuLocal", "la racine garde ses nœuds nommés tant que le panneau n'est pas ouvert");
+        }
+
+        [Test]
+        public void E2_LesDeuxEtatsVides_SontDits()
+        {
+            // purchase_options servie et VIDE : « rien ne s'ouvre »
+            DistrictInteriorScreenController a = Monter(Interieur(true, new PurchaseOptionDto[0]));
+            Assert.IsTrue(a.AchatEntreeOfferte);
+            Ouvrir(a);
+            Assert.AreEqual(AchatDuLocal.Etat.RienNOuvre, a.EtatDeLAchat);
+            CollectionAssert.Contains(Textes(a), "Rien ne s\u2019ouvre dans ce quartier.");
+            Assert.IsNull(a.ScreenRoot.GetComponentsInChildren<Button>(true).FirstOrDefault(b => b.gameObject.name == "Btn_AcheterLeLocal"), "rien à acheter : pas de bouton");
+
+            // des types, mais les trois blocs sont pris : « aucune parcelle libre »
+            DistrictInteriorScreenController b = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }, 10, 11, 12));
+            Ouvrir(b);
+            Assert.AreEqual(AchatDuLocal.Etat.SansParcelle, b.EtatDeLAchat);
+            CollectionAssert.Contains(Textes(b), "Aucune parcelle libre dans ce quartier.");
+            Assert.AreEqual(0, b.AchatTentatives);
+        }
+
+        [Test]
+        public void E3_UneParcelleLibre_EstListee_ParSesCoordonnees_EntreeSansFicheNiBatiment()
+        {
+            // AUCUN bâtiment du joueur : pas de fiche, pas de cellule — l'entrée existe quand même (c'est la tête de l'écran, pas celle d'une fiche)
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE"), Option("stash", "MINOR") }));
+            Assert.IsFalse(e.FicheOuverte, "aucune fiche");
+            Assert.IsTrue(e.AchatEntreeOfferte);
+            Ouvrir(e);
+            Assert.IsTrue(e.AchatOuvert);
+            Assert.AreEqual(AchatDuLocal.Etat.Choix, e.EtatDeLAchat);
+            string[] t = Textes(e);
+            CollectionAssert.Contains(t, "Labo \u00b7 frais moyens", "le type par `building.type.lab`, sa bande de prix par le mot servi de la bande");
+            CollectionAssert.Contains(t, "Réserve \u00b7 petits frais");
+            CollectionAssert.AreEquivalent(new[] { "4,7", "5,7", "6,7" }, t.Where(x => x.Contains(",") && x.Length == 3).ToArray(), "les trois parcelles, par x,y");
+            Assert.AreEqual("lab", e.AchatTypeChoisi, "le premier type servi est préchoisi");
+            Assert.AreEqual(10, e.AchatBlocChoisi, "la première parcelle libre servie est préchoisie");
+            Assert.AreEqual(0, e.ScreenRoot.GetComponentsInChildren<Transform>(true).Count(x => x.name.StartsWith("Cell_")), "aucune cellule de parcelle sur le diorama");
+
+            // un bloc pris n'est pas listé
+            DistrictInteriorScreenController f = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }, 11));
+            Ouvrir(f);
+            CollectionAssert.AreEquivalent(new[] { "4,7", "6,7" }, Textes(f).Where(x => x.Contains(",") && x.Length == 3).ToArray());
+        }
+
+        // ───────────────────────────── A : le geste ─────────────────────────────
+
+        [Test]
+        public void A1_LeCout_EstDitAvantLAppui_SansMontant()
+        {
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
+            var faux = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "nouveau" } };
+            e.AcheteurPourTest = faux;
+            Ouvrir(e);
+            string cout = "Coûte de l\u2019argent et votre décision de structure du jour\u202f; il s\u2019ouvre ensuite depuis sa fiche, et en demandera une autre, demain.";
+            CollectionAssert.Contains(Textes(e), cout, "la ligne de coût, à l'octet (U+2019, U+202F devant le point-virgule)");
+            Assert.AreEqual(0, faux.Appels.Count, "rien n'est parti : le coût se lit AVANT l'appui");
+            Assert.AreEqual(0, e.AchatTentatives);
+            Assert.IsFalse(Textes(e).Any(x => x.Contains("$") || x.Contains("€")), "aucun montant (R2.2)");
+        }
+
+        [Test]
+        public void A2_Succes_JetonDepense_EtLaFicheS_OuvreSurLeBatimentAchete()
+        {
+            var options = new[] { Option("lab", "MODERATE"), Option("stash", "MINOR") };
+            DistrictInteriorScreenController e = Monter(Interieur(true, options));
+            var faux = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "b-neuf" } };
+            e.AcheteurPourTest = faux;
+            e.RelecturePourTest = quartier =>
+            {
+                Assert.AreEqual(1, quartier, "la relecture vise le district de l'écran");
+                DistrictInteriorDto relu = Interieur(true, options, 11);   // le bâtiment neuf est sur le bloc 11 — et b-neuf est son id
+                relu.buildings[0].building = "b-neuf";
+                return relu;
+            };
+            Ouvrir(e);
+            e.ChoisirLeType("stash");
+            e.ChoisirLaParcelle(11);
+            Assert.AreEqual(0, JetonDeStructure.Utilises);
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+
+            CollectionAssert.AreEqual(new[] { (11, "stash") }, faux.Appels, "le TYPE et la PARCELLE choisis, pas les premiers servis");
+            Assert.AreEqual(1, JetonDeStructure.Utilises, "la décision de structure du jour est dépensée");
+            Assert.IsFalse(JetonDeStructure.Connu, "DepenseLocalement n'invente pas un jeton publié (Connu inchangé)");
+            Assert.IsFalse(e.AchatOuvert, "le panneau s'efface devant la fiche");
+        }
+
+        [Test]
+        public void A2b_Succes_LaFicheS_OuvreSurLId()
+        {
+            DistrictInteriorDto avant = Interieur(true, new[] { Option("lab", "MODERATE") });
+            DistrictInteriorDto apres = Interieur(true, new[] { Option("lab", "MODERATE") }, 10);
+            apres.buildings[0].building = "b-neuf";
+            DistrictInteriorScreenController e = Monter(avant);
+            e.AcheteurPourTest = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "b-neuf" } };
+            e.RelecturePourTest = _ => apres;
+            Ouvrir(e);
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+            Assert.IsTrue(e.FicheOuverte, "la fiche s'ouvre");
+            Assert.AreEqual("b-neuf", e.FicheBuildingId, "sur le bâtiment acheté, jamais un autre");
+            Assert.AreSame(apres, e.LastFetch, "l'intérieur relu est celui que l'écran tient désormais");
+        }
+
+        [Test]
+        public void A3_Succes_RelectureImpossible_LePanneauResteAvecSaPhrase_SansFicheInventee()
+        {
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
+            e.AcheteurPourTest = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "b-neuf" } };
+            e.RelecturePourTest = _ => null;
+            Ouvrir(e);
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+            Assert.AreEqual(1, JetonDeStructure.Utilises, "l'achat a eu lieu : le jeton est dépensé même si la relecture échoue");
+            Assert.IsTrue(e.AchatOuvert);
+            Assert.IsFalse(e.FicheOuverte, "aucune fiche bâtie sur des bandes inventées");
+            Assert.AreEqual("Local acheté. Reste à l\u2019ouvrir, depuis sa fiche.", e.AchatPhrase);
+            Assert.IsFalse(e.AchatActionnable, "la parcelle est prise : on ne rachète pas le même bloc");
+            Assert.IsFalse(e.ScreenRoot.GetComponentsInChildren<Button>(true).Any(b => b.gameObject.name == "Parcelle_10"),
+                           "revue ⊥ M-3 : la puce de la parcelle achetée n'est plus offerte (sinon le CTA se réactive sur un bloc pris)");
+            Assert.IsTrue(e.ScreenRoot.GetComponentsInChildren<Button>(true).Any(b => b.gameObject.name == "Parcelle_11"), "les autres parcelles restent");
+        }
+
+        [Test]
+        public void A5_UnBatimentTouchePendantLAchat_LaFicheSOuvreAuDessus_JamaisSousLePanneau()
+        {
+            // revue ⊥ lot 2 B-2 : panneau et fiche sont deux feuilles ancrées en bas ; la cellule est un Button, donc `OnToucheSol` ne ferme pas le panneau
+            DistrictInteriorDto dto = Interieur(true, new[] { Option("lab", "MODERATE") }, 10);
+            DistrictInteriorScreenController e = Monter(dto);
+            Ouvrir(e);
+            Assert.IsTrue(e.AchatOuvert);
+            e.OuvrirFiche(dto.buildings[0]);
+            Assert.IsTrue(e.FicheOuverte);
+            Assert.IsFalse(e.AchatOuvert, "une seule surimpression : le panneau s'efface devant la fiche");
+            Transform fiche = e.ScreenRoot.Find("FicheBatiment");
+            Assert.IsNotNull(fiche);
+            Assert.AreEqual(e.ScreenRoot.childCount - 1, fiche.GetSiblingIndex(), "la fiche ouverte est le dernier frère (invariant de DistrictBackgroundPlayModeTests)");
+        }
+
+        [Test]
+        public void A6_LaFicheOuverte_PuisLEntreeDAchat_LePanneauPrendLaPlace_SansFicheInvisible()
+        {
+            DistrictInteriorDto dto = Interieur(true, new[] { Option("lab", "MODERATE") }, 10);
+            DistrictInteriorScreenController e = Monter(dto);
+            e.OuvrirFiche(dto.buildings[0]);
+            Assert.IsTrue(e.FicheOuverte);
+            Ouvrir(e);
+            Assert.IsTrue(e.AchatOuvert);
+            Assert.IsFalse(e.FicheOuverte, "la fiche est fermée, pas laissée présente sous le panneau");
+            Assert.AreEqual(e.ScreenRoot.childCount - 1, e.ScreenRoot.Find("AchatDuLocal").GetSiblingIndex(), "le panneau est le dernier frère");
+        }
+
+        [Test]
+        public void A4_Refus_LaPhraseServie_Sinon_LAchatNAPasAbouti_EtLeJetonIntact()
+        {
+            const string cle = "error.core_loops.structural_cap_exhausted";
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { cle, "Une seule grande décision par jour." } });
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
+            var faux = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = false, CleI18n = cle, Message = "STRUCTURAL_CAP_EXHAUSTED dev message" } };
+            e.AcheteurPourTest = faux;
+            Ouvrir(e);
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+            Assert.AreEqual("Une seule grande décision par jour.", e.AchatPhrase, "la phrase SERVIE du refus");
+            StringAssert.DoesNotContain("STRUCTURAL", e.AchatPhrase, "jamais le message de développeur");
+            Assert.AreEqual(0, JetonDeStructure.Utilises, "un refus ne dépense RIEN");
+            Assert.IsTrue(e.AchatOuvert, "le panneau reste, on peut réessayer");
+
+            // sans clé servie, puis avec une clé GÉNÉRIQUE (la couche protocole ne nomme aucune cause) : la phrase d'échec du lot
+            foreach (string c in new[] { null, "error.resource.state_conflict" })
+            {
+                faux.Reponse = new ResultatDAchat { Reussi = false, CleI18n = c };
+                I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "error.resource.state_conflict", "conflit générique" } });
+                Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+                Assert.AreEqual("L\u2019achat n\u2019a pas abouti", e.AchatPhrase, "clé " + (c ?? "absente"));
+            }
+        }
+
+        [Test]
+        public void A5_JetonEpuise_RienNePart()
+        {
+            JetonDeStructure.Publier(1, true);   // le shell a publié : le plafond du jour est atteint
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
+            var faux = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "x" } };
+            e.AcheteurPourTest = faux;
+            Ouvrir(e);
+            Assert.IsFalse(e.AchatActionnable, "jeton épuisé : le bouton est estompé");
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+            e.AcheterLeLocalChoisi();
+            Assert.AreEqual(0, faux.Appels.Count, "le plafond est connu : aucun achat ne part");
+            Assert.AreEqual(1, JetonDeStructure.Utilises, "et rien n'est dépensé de plus");
+        }
+
+        [Test]
+        public void A6_JetonNonPublie_EstDisponible_CommeHorsShell()
+        {
+            Assert.IsTrue(AchatDuLocal.JetonDisponible, "non publié ⇒ disponible (rien n'a été mesuré)");
+            JetonDeStructure.Publier(0, false);
+            Assert.IsTrue(AchatDuLocal.JetonDisponible);
+            JetonDeStructure.Publier(1, true);
+            Assert.IsFalse(AchatDuLocal.JetonDisponible);
+        }
+
+        // ───────────────────────────── M : le shell, les mots ─────────────────────────────
+
+        [Test]
+        public void M1_LeShell_MappeActionOutcome_VersResultatDAchat()
+        {
+            ResultatDAchat ok = AppShell.DepuisLeResultat(new ActionOutcome { Ok = true, ResultId = "uuid-1", Message = "ok" });
+            Assert.IsTrue(ok.Reussi);
+            Assert.AreEqual("uuid-1", ok.BuildingId);
+            var vars = new Dictionary<string, string> { { "ressource", "argent" } };
+            ResultatDAchat ko = AppShell.DepuisLeResultat(new ActionOutcome { Ok = false, ResultId = "ne-doit-pas-passer", CleI18n = "error.funds.insufficient", Variables = vars, Message = "m" });
+            Assert.IsFalse(ko.Reussi);
+            Assert.IsNull(ko.BuildingId, "un refus ne porte pas d'identité de bâtiment");
+            Assert.AreEqual("error.funds.insufficient", ko.CleI18n);
+            Assert.AreSame(vars, ko.Variables);
+            Assert.IsFalse(AppShell.DepuisLeResultat(null).Reussi, "pas de réponse ⇒ un refus, jamais un succès");
+        }
+
+        [Test]
+        public void M2_LesSixMots_ALOctet_EtLaTypographie_EtChaqueMotLitSaCle()
+        {
+            var mots = new (string cle, string fr, System.Func<string> mot)[]
+            {
+                (AchatDuLocal.CleBouton, "Acheter un local", () => AchatDuLocal.MotBouton),
+                (AchatDuLocal.CleCout, "Coûte de l\u2019argent et votre décision de structure du jour\u202f; il s\u2019ouvre ensuite depuis sa fiche, et en demandera une autre, demain.", () => AchatDuLocal.MotCout),
+                (AchatDuLocal.CleSucces, "Local acheté. Reste à l\u2019ouvrir, depuis sa fiche.", () => AchatDuLocal.MotSucces),
+                (AchatDuLocal.CleEchec, "L\u2019achat n\u2019a pas abouti", () => AchatDuLocal.MotEchec),
+                (AchatDuLocal.CleSansParcelle, "Aucune parcelle libre dans ce quartier.", () => AchatDuLocal.MotSansParcelle),
+                (AchatDuLocal.CleRienNOuvre, "Rien ne s\u2019ouvre dans ce quartier.", () => AchatDuLocal.MotRienNOuvre),
+            };
+            Assert.AreEqual(6, mots.Select(m => m.cle).Distinct().Count(), "six clés distinctes");
+            foreach (var m in mots)
+            {
+                Assert.AreEqual(m.fr, m.mot(), m.cle + " : le repli FR, à l'octet de la page-codeur B5");
+                Assert.IsTrue(m.cle.StartsWith("immobilier.geste."), m.cle);
+                Assert.IsFalse(m.fr.Contains("'"), "R1 : aucune apostrophe droite — " + m.cle);
+                Assert.IsFalse(m.fr.Contains(" ;"), "R4 : jamais une espace ordinaire devant « ; » — " + m.cle);
+                // LA CLÉ ÉCRITE AU SITE EST CELLE DE LA CONSTANTE : une valeur SERVIE sous cette clé gagne sur le repli
+                I18nCatalog.ChargerPourTest("en", new Dictionary<string, string> { { m.cle, "servi:" + m.cle } });
+                Assert.AreEqual("servi:" + m.cle, m.mot(), "le mot lit la clé " + m.cle);
+                I18nCatalog.Oublier();
+            }
+            Assert.AreEqual(1, mots[1].fr.Count(c => c == '\u202f'), "un seul U+202F, devant le point-virgule de la ligne de coût");
+        }
+
+        [Test]
+        public void M3_LaBande_ParLeMotServiDeSonDomaine_JamaisLaValeurBrute()
+        {
+            Assert.AreEqual("petits frais", AchatDuLocal.MotDeLaBande("MINOR"));
+            Assert.AreEqual("frais moyens", AchatDuLocal.MotDeLaBande("MODERATE"));
+            Assert.AreEqual("gros frais", AchatDuLocal.MotDeLaBande("MAJOR"));
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "building.repair_cost.moderate", "servi" } });
+            Assert.AreEqual("servi", AchatDuLocal.MotDeLaBande("MODERATE"), "la clé servie gagne");
+            Assert.AreNotEqual("HUGE", AchatDuLocal.MotDeLaBande("HUGE"), "hors domaine : le mot de la famille, jamais la valeur brute");
+            Assert.AreNotEqual("NONE", AchatDuLocal.MotDeLaBande("NONE"), "NONE n'est pas dans le domaine de l'achat (MINOR | MODERATE | MAJOR)");
+            Assert.AreEqual("—", AchatDuLocal.MotDeLaBande(null), "aucune bande servie : le tiret de la famille");
+        }
+    }
+}

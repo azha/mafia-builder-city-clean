@@ -305,7 +305,9 @@ namespace MafiaCleanCity.CityMap
             // réaffirme donc l'ordre à CHAQUE Render() plutôt qu'à un seul événement — idempotent,
             // sans coût, et ça couvre aussi bien la construction initiale que tout ré-rendu.
             root.SetAsLastSibling();
+            dernierRendu = dto;   // lot 2 « acheter le local » : le panneau lit CET intérieur
             ClearContent();
+            OublierLAchat();      // le panneau et l'entrée partent avec le décor
             renderedTexts.Clear();
             RenderedBuildingCount = 0;
             cellulesParBatiment.Clear();   // ①-5 — M6 : la sélection vise une cellule de CE rendu
@@ -472,6 +474,9 @@ namespace MafiaCleanCity.CityMap
             TrackText(title);
             titreDistrictGroupe = title.gameObject.AddComponent<CanvasGroup>();
             titreDistrictGroupe.alpha = bandeauParle ? 0f : 1f;   // ①-3 — un rendu pendant un bandeau ne le recouvre pas
+            // lot 2 « acheter le local de son choix » : l'entrée du geste, dans la TÊTE (sous le titre) — SEULEMENT si le back sert `purchase_options`
+            // (forme G : clé absente ⇒ l'arbre d'avant, que les suites de cet écran mesurent)
+            if (dto.PurchaseOptionsServies) ConstruireEntreeAchat(title.transform);
 
             // scaleFactor LU AU RUNTIME (design §2.1 : "la valeur 0,859375 n'est vraie qu'à 1100×577,
             // jamais en dur") — le MÊME facteur compense le fond ET chaque sprite joueur.
@@ -2482,6 +2487,7 @@ namespace MafiaCleanCity.CityMap
         public void OuvrirFiche(DistrictInteriorBuildingDto b)
         {
             if (ficheRoot == null || b == null) return;
+            FermerAchat();   // revue ⊥ lot 2 B-2 : un bâtiment touché PENDANT l'achat ouvrait la fiche SOUS le panneau (deux feuilles ancrées en bas) — présente et invisible ; une seule surimpression à la fois
             FicheBuildingId = b.building;
             Selectionner(b.building);   // ①-5 — M6
             ficheOperationalType = b.operational_type;
@@ -2547,6 +2553,7 @@ namespace MafiaCleanCity.CityMap
                 Destroy(root.gameObject);
                 root = null;
                 ficheRoot = null;
+                OublierLAchat();
                 ficheTitre = null; ficheType = null; ficheSortie = null;
                 for (int i = 0; i < 3; i++) { ficheStatValeurs[i] = null; ficheStatLibelles[i] = null; }
             }
@@ -2584,6 +2591,7 @@ namespace MafiaCleanCity.CityMap
         private void QuandLeSolEstTouche(Vector2 screenPos)
         {
             if (FicheOuverte && EstLeSol(screenPos)) FermerFiche();
+            if (AchatOuvert && EstLeSol(screenPos)) FermerAchat();   // lot 2 : le toucher du sol referme aussi le panneau d'achat
         }
 
         /// <summary>Le sol, c'est ce que le PREMIER objet sous le doigt dit : rien (le fond et le décor sont inertes, pp-F6) ou un
@@ -2598,7 +2606,8 @@ namespace MafiaCleanCity.CityMap
             UnityEngine.EventSystems.EventSystem.current.RaycastAll(ped, touches);
             if (touches.Count == 0) return true;
             Transform premier = touches[0].gameObject.transform;
-            return premier.IsChildOf(root) && (ficheRoot == null || !premier.IsChildOf(ficheRoot));
+            return premier.IsChildOf(root) && (ficheRoot == null || !premier.IsChildOf(ficheRoot))
+                   && (achatRoot == null || !premier.IsChildOf(achatRoot));   // lot 2 : un toucher sur le panneau d'achat n'est pas un toucher du sol
         }
 
         /// <summary>⚠️ CE QUE CHAQUE ACTION FAIT VRAIMENT, MESURÉ AVANT D'ÊTRE CÂBLÉ.
@@ -2682,6 +2691,309 @@ namespace MafiaCleanCity.CityMap
             }
             DerniereFicheOperationnelleDemandee = FicheBuildingId;
             ouvreur.OuvrirFicheOperationnelle(FicheBuildingId);
+        }
+
+        // ══════════════════════════════════════════════════════════════════════════════════════
+        // LOT 2 « ACHETER LE LOCAL DE SON CHOIX » (page-codeur `2026-11-13-achat-local-choix` B1-B5) — le geste d'achat d'un bâtiment, sur ① déjà monté.
+        //   · UN point d'entrée, dans la TÊTE de l'écran (sous le titre du district, souligné comme la tête de la fiche) : il n'existe QUE si le back sert
+        //     `purchase_options` (forme G) — clé absente ⇒ l'arbre d'avant, octet pour octet, que les suites de cet écran mesurent ;
+        //   · un panneau en SURIMPRESSION (patron `ficheRoot` : dernier frère de la racine, construit à l'ouverture et détruit à la fermeture — la racine
+        //     garde ses nœuds nommés tant qu'il est fermé) : le TYPE (nom `building.type.*`) + sa BANDE de prix, puis les parcelles libres par leurs `x,y` ;
+        //   · ⛔ AUCUNE cellule de parcelle sur le diorama (TD-1229) : la géométrie que 38 suites mesurent n'est pas touchée ;
+        //   · l'achat passe par le CONTRAT `IAcheteurDeLocal` (le shell lance `BuildingCardClient`, que `CityMap` ne voit pas) ;
+        //   · le coût est DIT avant l'appui (argent propre + la décision de structure du jour), sans montant (R2.2).
+        // ══════════════════════════════════════════════════════════════════════════════════════
+        private const float AchatEntreeLargeurCss = 170f, AchatEntreeHauteurCss = 22f;
+        private const float AchatMargeCss = 14f, AchatEspaceCss = 8f, AchatLigneCss = 30f, AchatBoutonCss = 40f;
+        private const float AchatPuceLargeurCss = 64f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
+        private const float AchatTailleTitreCss = 14f, AchatTailleCorpsCss = 12f, AchatTaillePetiteCss = 10f;
+        private const int AchatColonnes = 5;
+        /// <summary>Opacité du fond d'une ligne ou d'une puce, au repos et choisie (une valeur d'alpha uGUI, pas une opacité CSS : le client compose en linéaire).</summary>
+        private const float AchatFondAuRepos = 0.10f, AchatFondChoisi = 0.24f;
+
+        private DistrictInteriorDto dernierRendu;
+        private RectTransform achatRoot;
+        private GameObject achatEntree;
+        private TextMeshProUGUI achatSortie;
+        private Button achatCta;
+        private string achatType;
+        private int achatBloc = -1;
+        private bool achatEnCours;
+        private readonly HashSet<int> blocsAchetes = new HashSet<int>();
+
+        /// <summary>Couture de test : un acheteur posé ici passe AVANT celui du shell (aucun shell étranger ne répond à sa place, aucun réseau).</summary>
+        public MafiaCleanCity.Shell.IAcheteurDeLocal AcheteurPourTest;
+        /// <summary>Couture de test : la relecture de l'intérieur après un achat réussi (sans elle : `projections.Interior`, avec le jeton de la session).</summary>
+        public System.Func<int, DistrictInteriorDto> RelecturePourTest;
+
+        public bool AchatEntreeOfferte => achatEntree != null;
+        public bool AchatOuvert => achatRoot != null && achatRoot.gameObject.activeSelf;
+        public string AchatTypeChoisi => achatType;
+        public int AchatBlocChoisi => achatBloc;
+        public int AchatTentatives { get; private set; }
+        public MafiaCleanCity.Shell.ResultatDAchat DernierAchat { get; private set; }
+        /// <summary>La phrase que le panneau dit du dernier achat (succès ou refus), vide avant.</summary>
+        public string AchatPhrase => achatSortie != null ? achatSortie.text : string.Empty;
+        /// <summary>Le bouton d'achat est-il actionnable ? (non quand le jeton de structure est épuisé — `AchatDuLocal.JetonDisponible` — ou sans parcelle choisie.)</summary>
+        public bool AchatActionnable => achatCta != null && achatCta.interactable;
+
+        private static GameObject NewUIRendu(string name, Transform parent)
+        {
+            // un Graphic naît AVEC son CanvasRenderer : `AddComponent` à l'exécution ne l'honore pas toujours, et sans lui rien ne dessine, console muette
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer));
+            go.transform.SetParent(parent, false);
+            return go;
+        }
+
+        private TextMeshProUGUI NouveauTexteDAchat(string nom, Transform parent, string valeur, float tailleCss, TextAlignmentOptions alignement, Color couleur)
+        {
+            TextMeshProUGUI t = NewUIRendu(nom, parent).AddComponent<TextMeshProUGUI>();
+            t.font = DesignTokens.Current.primaryFont;
+            t.text = valeur;
+            t.fontSize = FDi(tailleCss);
+            t.alignment = alignement;
+            t.color = couleur;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        /// <summary>Un bouton du panneau : une zone qui peint (`fond`) et son texte ; créé par le guichet unique `Retour.NouveauBouton` (UN seul site pour
+        /// l'entrée, les lignes, les puces et l'action — le retour d'appui est celui du client).</summary>
+        private Button NouveauBoutonDAchat(Transform parent, string nom, string valeur, float tailleCss, TextAlignmentOptions alignement, Color encre, Color fond,
+                                           UnityEngine.Events.UnityAction action)
+        {
+            GameObject go = NewUIRendu(nom, parent);
+            Image zone = go.AddComponent<Image>();
+            zone.color = fond;
+            zone.raycastTarget = true;
+            TextMeshProUGUI t = NouveauTexteDAchat("Texte", go.transform, valeur, tailleCss, alignement, encre);
+            Stretch((RectTransform)t.transform, new Vector2(FD(8f), 0f), new Vector2(-FD(8f), 0f));
+            Button b = Retour.NouveauBouton(go, zone);
+            b.targetGraphic = zone;
+            b.onClick.AddListener(action);
+            return b;
+        }
+
+        private Color FondDAchat(bool choisi)
+        {
+            Color c = DesignTokens.Current.hudCreme;
+            c.a = choisi ? AchatFondChoisi : AchatFondAuRepos;
+            return c;
+        }
+
+        /// <summary>L'ENTRÉE : sous le titre du district (enfant du titre — la racine garde ses cinq nœuds nommés). Un seul `Button`, un seul `onClick`.</summary>
+        private void ConstruireEntreeAchat(Transform titre)
+        {
+            Color invisible = Color.white; invisible.a = 0f;
+            Button b = NouveauBoutonDAchat(titre, "Entree_AcheterUnLocal", AchatDuLocal.MotBouton, AchatTailleCorpsCss,
+                                           TextAlignmentOptions.MidlineLeft, DesignTokens.Current.hudCreme, invisible, BasculerAchat);
+            achatEntree = b.gameObject;
+            RectTransform rt = (RectTransform)achatEntree.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(FD(AchatEntreeLargeurCss), FD(AchatEntreeHauteurCss));
+            rt.anchoredPosition = Vector2.zero;
+            TextMeshProUGUI mot = achatEntree.GetComponentInChildren<TextMeshProUGUI>();
+            mot.fontStyle |= FontStyles.Underline;   // le signe le plus discret d'un « ceci s'ouvre » — celui de la tête de la fiche
+        }
+
+        /// <summary>Les `possedes` du panneau : ① ne charge pas `me/buildings` ⇒ vide, et l'union dégénère sur `interieur.buildings[]` (le prédicat du back pour
+        /// ce district) ; seuls les blocs que CE panneau vient d'acheter s'y ajoutent, tant que la relecture n'a pas eu lieu.</summary>
+        private List<MafiaCleanCity.Shell.BatimentPossedeDto> PossedesDuPanneau()
+        {
+            var l = new List<MafiaCleanCity.Shell.BatimentPossedeDto>();
+            foreach (int b in blocsAchetes) l.Add(new MafiaCleanCity.Shell.BatimentPossedeDto { block_id = b });
+            return l;
+        }
+
+        /// <summary>L'état de donnée du panneau pour le dernier rendu (voir `AchatDuLocal.Etat`).</summary>
+        public AchatDuLocal.Etat EtatDeLAchat => AchatDuLocal.EtatDuPanneau(dernierRendu, PossedesDuPanneau());
+
+        /// <summary>Le geste de l'entrée : ouvre le panneau, ou le referme s'il est ouvert.</summary>
+        public void BasculerAchat()
+        {
+            if (AchatOuvert) FermerAchat(); else OuvrirAchat();
+        }
+
+        public void OuvrirAchat()
+        {
+            if (root == null || dernierRendu == null) return;
+            AchatDuLocal.Etat etat = EtatDeLAchat;
+            if (etat == AchatDuLocal.Etat.Absent) return;   // `purchase_options` non servie : le geste n'est pas offert
+            if (ficheRoot != null && ficheRoot.gameObject.activeSelf) FermerFiche();   // revue ⊥ lot 2 B-2 : l'entrée vit dans la tête, donc cliquable fiche ouverte ; le panneau, dernier frère, la recouvrirait
+            achatType = null; achatBloc = -1;
+            if (etat == AchatDuLocal.Etat.Choix)
+            {
+                achatType = AchatDuLocal.Options(dernierRendu)[0].building_type;       // l'ordre servi
+                achatBloc = AchatDuLocal.BlocsLibres(dernierRendu, PossedesDuPanneau())[0];
+            }
+            ConstruireAchat(etat);
+        }
+
+        public void FermerAchat()
+        {
+            if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }   // détaché : pas deux panneaux le temps d'une image
+            achatRoot = null; achatSortie = null; achatCta = null;
+        }
+
+        /// <summary>Un rendu neuf (`ClearContent`) détruit le panneau et l'entrée avec la racine : on oublie leurs références (l'achat en vol, lui, se finit).</summary>
+        private void OublierLAchat()
+        {
+            achatRoot = null; achatSortie = null; achatCta = null; achatEntree = null;
+        }
+
+        public void ChoisirLeType(string typeVise)
+        {
+            if (!AchatOuvert || string.IsNullOrEmpty(typeVise)) return;
+            achatType = typeVise;
+            ConstruireAchat(AchatDuLocal.Etat.Choix);
+        }
+
+        public void ChoisirLaParcelle(int blockId)
+        {
+            if (!AchatOuvert) return;
+            achatBloc = blockId;
+            ConstruireAchat(AchatDuLocal.Etat.Choix);
+        }
+
+        private void ConstruireAchat(AchatDuLocal.Etat etat)
+        {
+            if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }
+            GameObject go = NewUIRendu("AchatDuLocal", root);
+            achatRoot = (RectTransform)go.transform;
+            // comme `ficheRoot` : une feuille ANCRÉE EN BAS qui recouvre la ville, au-dessus du décor et sous le dock ; sa hauteur est celle de son contenu
+            achatRoot.anchorMin = new Vector2(0f, 0f);
+            achatRoot.anchorMax = new Vector2(1f, 0f);
+            achatRoot.pivot = new Vector2(0.5f, 0f);
+            achatRoot.offsetMin = new Vector2(FD(12f), MafiaCleanCity.Shell.ShellChrome.BottomInsetPx + FD(12f));
+            achatRoot.offsetMax = new Vector2(-FD(12f), 0f);
+            Image plaque = go.AddComponent<Image>();
+            plaque.color = DesignTokens.Current.ficheGlassBottom;
+            plaque.raycastTarget = true;   // un toucher sur le panneau n'est pas un toucher du sol
+            VerticalLayoutGroup pile = go.AddComponent<VerticalLayoutGroup>();
+            int marge = FDi(AchatMargeCss);
+            pile.padding = new RectOffset(marge, marge, marge, marge);
+            pile.spacing = FD(AchatEspaceCss);
+            pile.childControlWidth = true; pile.childControlHeight = true;
+            pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
+            go.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            TextMeshProUGUI titre = NouveauTexteDAchat("Titre", go.transform, AchatDuLocal.MotBouton, AchatTailleTitreCss,
+                                                       TextAlignmentOptions.Left, DesignTokens.Current.hudMoneyGold);
+            titre.font = DesignTokens.Current.hudSerifFont;
+            if (etat != AchatDuLocal.Etat.Choix)
+            {
+                // les deux états VIDES (table 63) : dits, jamais un panneau muet
+                string vide = etat == AchatDuLocal.Etat.RienNOuvre ? AchatDuLocal.MotRienNOuvre : AchatDuLocal.MotSansParcelle;
+                NouveauTexteDAchat("Vide", go.transform, vide, AchatTailleCorpsCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCreme);
+                achatRoot.SetAsLastSibling();
+                return;
+            }
+
+            // ── le TYPE, et sa BANDE de prix : seulement ce que `purchase_options` sert ──
+            foreach (PurchaseOptionDto o in AchatDuLocal.Options(dernierRendu))
+            {
+                bool choisi = o.building_type == achatType;
+                string ligne = LibellesBatiment.Type(o.building_type) + " \u00b7 " + AchatDuLocal.MotDeLaBande(o.acquisition_price_band);
+                string typeVise = o.building_type;
+                Button b = NouveauBoutonDAchat(go.transform, "Type_" + typeVise, ligne, AchatTailleCorpsCss, TextAlignmentOptions.MidlineLeft,
+                                               choisi ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, FondDAchat(choisi),
+                                               () => ChoisirLeType(typeVise));
+                AjouterHauteur(b.gameObject, FD(AchatLigneCss));
+            }
+
+            // ── les parcelles LIBRES, par leurs `x,y` (celles du diorama) ──
+            GameObject grille = NewUI("Parcelles", go.transform);
+            GridLayoutGroup g = grille.AddComponent<GridLayoutGroup>();
+            g.cellSize = new Vector2(FD(AchatPuceLargeurCss), FD(AchatPuceHauteurCss));
+            g.spacing = new Vector2(FD(AchatPuceEspaceCss), FD(AchatPuceEspaceCss));
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            g.constraintCount = AchatColonnes;
+            foreach (int blockId in AchatDuLocal.BlocsLibres(dernierRendu, PossedesDuPanneau()))
+            {
+                DistrictInteriorBlockDto bloc = AchatDuLocal.Bloc(dernierRendu, blockId);
+                bool choisie = blockId == achatBloc;
+                int vise = blockId;
+                NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, bloc.x + "," + bloc.y, AchatTailleCorpsCss, TextAlignmentOptions.Center,
+                                    choisie ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, FondDAchat(choisie),
+                                    () => ChoisirLaParcelle(vise));
+            }
+
+            // ── le COÛT, dit AVANT l'appui (argent propre + la décision de structure du jour ; aucun montant) ──
+            TextMeshProUGUI cout = NouveauTexteDAchat("Cout", go.transform, AchatDuLocal.MotCout, AchatTaillePetiteCss,
+                                                      TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCremeSecondary);
+            cout.textWrappingMode = TextWrappingModes.Normal;
+
+            // ── l'ACTION : le seul bouton d'or du panneau ; estompé tant que le jeton de structure est épuisé (le back arbitre sinon, par son refus) ──
+            achatCta = NouveauBoutonDAchat(go.transform, "Btn_AcheterLeLocal", AchatDuLocal.MotBouton, AchatTailleCorpsCss,
+                                           TextAlignmentOptions.Center, DesignTokens.Current.ficheCtaOrEncre, DesignTokens.Current.ficheCtaOrBas, AcheterLeLocalChoisi);
+            achatCta.GetComponentInChildren<TextMeshProUGUI>().fontStyle = FontStyles.Bold;
+            AjouterHauteur(achatCta.gameObject, FD(AchatBoutonCss));
+            PoserAction(achatCta.gameObject, AchatDuLocal.JetonDisponible && achatBloc >= 0 && !achatEnCours);
+
+            achatSortie = NouveauTexteDAchat("Sortie", go.transform, string.Empty, AchatTaillePetiteCss, TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCremeSecondary);
+            achatSortie.textWrappingMode = TextWrappingModes.Normal;
+            achatRoot.SetAsLastSibling();
+        }
+
+        /// <summary>L'achat : le type et la parcelle CHOISIS, par le contrat du shell (ou la couture de test). Un achat à la fois ; sans acheteur, la phrase d'échec.</summary>
+        public void AcheterLeLocalChoisi()
+        {
+            if (achatEnCours || achatBloc < 0 || string.IsNullOrEmpty(achatType) || !AchatDuLocal.JetonDisponible) return;
+            var acheteur = AcheteurPourTest ?? MafiaCleanCity.Shell.AcheteurDeLocalLocator.Find();
+            if (acheteur == null)
+            {
+                if (achatSortie != null) achatSortie.text = AchatDuLocal.MotEchec;
+                return;
+            }
+            achatEnCours = true;
+            AchatTentatives++;
+            int bloc = achatBloc;
+            acheteur.AcheterLocal(bloc, achatType, resultat => QuandLAchatRepond(bloc, resultat));
+        }
+
+        private void QuandLAchatRepond(int bloc, MafiaCleanCity.Shell.ResultatDAchat resultat)
+        {
+            achatEnCours = false;
+            if (this == null) return;
+            DernierAchat = resultat;
+            if (resultat != null && resultat.Reussi)
+            {
+                // la décision de structure du jour est prise : le client sait qu'il en a PRIS une, pas s'il en reste (TD-1080 — jamais un cap fabriqué)
+                MafiaCleanCity.Shell.JetonDeStructure.DepenseLocalement();
+                blocsAchetes.Add(bloc);
+                achatBloc = -1;
+                if (AchatOuvert) ConstruireAchat(AchatDuLocal.Etat.Choix);   // revue ⊥ lot 2 M-3 : la puce du bloc acheté disparaît (BlocsLibres le soustrait) ; CTA estompé car achatBloc = −1
+                if (achatSortie != null) achatSortie.text = AchatDuLocal.MotSucces;
+                if (achatCta != null) PoserAction(achatCta.gameObject, false);
+                StartCoroutine(RelireEtOuvrir(resultat.BuildingId));
+            }
+            else
+            {
+                // la phrase SERVIE du refus (plafond de structure, fonds) ; sinon la nôtre — jamais le message de développeur
+                if (achatSortie != null) achatSortie.text = AchatDuLocal.PhraseDeRefus(resultat);
+                if (achatCta != null) PoserAction(achatCta.gameObject, AchatDuLocal.JetonDisponible);
+            }
+        }
+
+        /// <summary>Le contrat ne rend que l'id du bâtiment acheté : l'intérieur est RELU (la route existante), rendu de nouveau, puis la fiche s'ouvre sur lui.
+        /// Relecture impossible ou bâtiment absent ⇒ le panneau reste, avec sa phrase de succès : jamais une fiche bâtie sur des bandes inventées.</summary>
+        private IEnumerator RelireEtOuvrir(string buildingId)
+        {
+            int quartier = dernierRendu != null ? dernierRendu.district_id : 0;
+            DistrictInteriorDto frais = null;
+            if (RelecturePourTest != null) frais = RelecturePourTest(quartier);
+            else if (!string.IsNullOrEmpty(sessionBearer) && quartier > 0 && projections != null)
+                yield return projections.Interior(quartier, sessionBearer, d => frais = d, _ => { });
+            if (this == null || frais == null || string.IsNullOrEmpty(buildingId) || frais.buildings == null) yield break;
+            DistrictInteriorBuildingDto achete = null;
+            foreach (DistrictInteriorBuildingDto b in frais.buildings) if (b != null && b.building == buildingId) { achete = b; break; }
+            if (achete == null) yield break;
+            LastFetch = frais;
+            Render(frais);            // le panneau, détruit avec le décor, laisse la place à la fiche
+            OuvrirFiche(achete);
+            if (ficheSortie != null) ficheSortie.text = AchatDuLocal.MotSucces;
         }
 
         /// <summary>Action réelle du CTA canonique « COLLECTER ». La jointure ne repose sur aucun
