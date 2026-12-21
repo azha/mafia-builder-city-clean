@@ -698,8 +698,9 @@ namespace MafiaCleanCity.Operational
             TrackText(libelle.text);
         }
 
-        /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 5 (≈ 18 px sur 1080) ; sous ce corps, l'élision prend le relais.</summary>
-        private const float CssLigneRivalMin = 5f;
+        /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 4,2 (≈ 15 px sur 1080) ; sous ce corps, l'élision prend le relais. MESURÉ au rejeu du 21/12 : la plus longue ligne servie
+        /// (« ils partent en morceaux · rien ne bouge », 542 px à 6,4) ne tient dans les ~397 px d'`Identite` qu'à ≈ 4,5 css — le plancher de 5 l'élidait (« …rien ne b… »). TD-1407 : corps petit, l'atelier doit donner un emplacement/des mots plus courts.</summary>
+        private const float CssLigneRivalMin = 4.2f;
 
         private bool aAjusterLesRivaux;
 
