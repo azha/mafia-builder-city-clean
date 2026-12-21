@@ -165,7 +165,7 @@ namespace MafiaCleanCity.Operational
             //    ⇒ Et ça violait le ruling user sur le vide — « ça plafonne et ça BLOQUE, rien
             //      n'est perdu » : quatre fois « serveur », plus « panne » et « capacité ».
             //      *L'écran ne plafonnait pas, il s'excusait.*
-            sousTitre.text = cartes.Length == 0 ? Lib("rien à l'horizon") : Lib("ce qui manque encore");
+            sousTitre.text = cartes.Length == 0 ? Lib("rien à l'horizon") : Lib("ce qui s’ouvre, et à quel prix");
             MajCompteur(0, aPortee, cartes.Length, Lib("À PORTÉE"));
             MajCompteur(1, prises, -1, Lib("DÉJÀ PRISES"));
             MajCompteur(2, reculees, -1, Lib("ONT RECULÉ"));
