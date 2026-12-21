@@ -414,7 +414,9 @@ namespace MafiaCleanCity.Operational.Tests
                 var prendre = (RectTransform)Bouton(corps, "Prendre").transform;
                 var plusTard = (RectTransform)Bouton(corps, "PlusTard").transform;
                 float basCorps = Bas((RectTransform)corps);
-                Assert.Greater(basCorps, 0f, "précondition : `Corps` est mesuré au-dessus du bas de l'écran (le chrome lui prend sa part)");
+                // le canvas monde est centré à l'origine : son bas est à y = −H/2 ; `Corps` le quitte de la marge (13 px CSS) + l'inset bas publié
+                float basAttendu = -H / 2f + 245f + EchelleMaquette.Px(13f, racine, EchelleMaquette.LargeurEcransBrennar);
+                Assert.AreEqual(basAttendu, basCorps, 2f, "précondition : le bas de `Corps` est mesuré là où le chrome le laisse (bas du canvas + inset + marge)");
                 Assert.GreaterOrEqual(Bas(plusTard), basCorps - 0.5f,
                     "« Plus tard » finit " + (basCorps - Bas(plusTard)).ToString("0") + " px SOUS le bas de `Corps` : il passe derrière la barre d'onglets");
                 Assert.GreaterOrEqual(prendre.rect.height, LayoutUtility.GetPreferredHeight(prendre) - 0.5f,

@@ -399,6 +399,7 @@ namespace MafiaCleanCity.Operational
             RendreEnCours(DernierChargementEngagements?.engagements);
             RendreCoup(DernierChargementEngagements?.engagements);
             RendreTable(DernierChargementEngagements?.engagements, DernierChargementEngagements == null);
+            if (aAjusterLesRivaux) { aAjusterLesRivaux = false; StartCoroutine(AjusterLesLignesRival()); }
             RendrePied();
             RendreMessageErreur();
         }
@@ -700,6 +701,44 @@ namespace MafiaCleanCity.Operational
         /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 5 (≈ 18 px sur 1080) ; sous ce corps, l'élision prend le relais.</summary>
         private const float CssLigneRivalMin = 5f;
 
+        private bool aAjusterLesRivaux;
+
+        /// <summary>Corps de la ligne rival dans la maquette (le même que le sous-titre).</summary>
+        private const float CssLigneRival = 6.4f;
+
+        /// <summary>UNE taille pour les lignes rival des rangées : la plus grande (≤ le corps de la maquette) qui laisse tenir la plus longue ligne dans la largeur d'`Identite`
+        /// de SA rangée (jusqu'au compte de droite, sans le pousser), sous le plancher `CssLigneRivalMin`. Mesuré APRÈS la mise en page (largeurs résolues), sur le texte rendu.</summary>
+        private IEnumerator AjusterLesLignesRival()
+        {
+            for (int passe = 0; passe < 2; passe++)   // deux images : la seconde rattrape une largeur encore non résolue à la première
+            {
+                yield return null;
+                if (this == null || tableRoot == null) yield break;
+                AjusterUneFoisLesLignesRival();
+            }
+        }
+
+        private void AjusterUneFoisLesLignesRival()
+        {
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)tableRoot);
+            float corps = Px(CssLigneRival), echelle = 1f;
+            var lignes = new List<TextMeshProUGUI>();
+            foreach (Transform famille in tableRoot)
+            {
+                Transform rivalTf = famille.Find("Identite/Rival");
+                if (rivalTf == null) continue;
+                TextMeshProUGUI rival = rivalTf.GetComponent<TextMeshProUGUI>();
+                rival.fontSize = corps;
+                float naturelle = rival.GetPreferredValues(rival.text).x;
+                float dispo = ((RectTransform)famille.Find("Identite")).rect.width;
+                if (naturelle > 0f && dispo > 0f) echelle = Mathf.Min(echelle, dispo * 0.97f / naturelle);
+                lignes.Add(rival);
+            }
+            float taille = Mathf.Clamp(corps * echelle, Px(CssLigneRivalMin), corps);
+            foreach (TextMeshProUGUI rival in lignes) rival.fontSize = taille;
+        }
+
         /// <summary>§1/§2 — La table des 4 familles (cadres 59-61) : le domaine clos de `target_rival_key`
         /// (`ConflitResolvers.DomaineFamilles`), chacune avec le compte de ses envois rentrés (`CompterRentres`, jamais
         /// fabriqué : `GET /v1/me/engagements`). Les familles restent PÂLES : aucune route ne dit ce qu'elles préparent ni ce
@@ -787,17 +826,16 @@ namespace MafiaCleanCity.Operational
                 string ligneRival = ConflitResolvers.LigneRival(ConflitResolvers.RangeeRival(DernierChargementRivaux, cle));
                 if (!string.IsNullOrEmpty(ligneRival))
                 {
-                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, 6.4f, CouleurLocale("#6f6350"), false);
+                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, CssLigneRival, CouleurLocale("#6f6350"), false);
                     // UNE ligne, jamais deux (la maquette en a une : cadres 59-66). Sans ça, sa largeur NATURELLE gonflait la préférée d'`Identite` : la somme des
                     // préférées (écu + identité + compte) dépassait la rangée et le groupe horizontal rognait LES DEUX colonnes — le compte de droite passait à
                     // 2 lignes (« on n'a jamais croisé leur / route »). La préférée de cette ligne est 0 (elle ne réclame rien ; `Identite` est flexible et prend
-                    // ce que l'écu et le compte laissent), puis elle se RÉDUIT jusqu'au plancher pour tenir dans cette largeur, et élide en dernier recours.
+                    // ce que l'écu et le compte laissent). Sa TAILLE est posée après la mise en page (`AjusterLesLignesRival`) : UNE pour les 4 rangées, sans auto-taille
+                    // TMP (mesuré au rejeu du 21/12 : une taille par rangée, et la plus longue élidée avec ~120 px inutilisés) ; l'élision reste le dernier recours.
                     rival.enableWordWrapping = false;
                     rival.overflowMode = TextOverflowModes.Ellipsis;
-                    rival.enableAutoSizing = true;
-                    rival.fontSizeMax = rival.fontSize;
-                    rival.fontSizeMin = Px(CssLigneRivalMin);
                     AddLayoutElement(rival.gameObject, minWidth: 0f, preferredWidth: 0f);
+                    aAjusterLesRivaux = true;
                     TrackText(rival.text);
                 }
 
