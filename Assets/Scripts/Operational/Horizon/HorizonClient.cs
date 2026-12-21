@@ -15,6 +15,12 @@ namespace MafiaCleanCity.Operational
     // POST /v1/meta/horizon-feed/:cardId/dismiss
     public class HorizonClient
     {
+        /// <summary>Garde de classe des refus (f2 2026-09-26) — la phrase SERVIE du DERNIER refus des gestes de ce client (clé + payload_vars
+        /// résolues, `RefusServi`), posée après CHAQUE geste (adopt, defer) : null sur un 2xx, ou quand le corps ne porte pas de clé servie
+        /// (clé générique `error.resource.` / `error.validation.` : `RefusServi.Phrase` rend null — l'écran a alors son repli de clé d'écran).
+        /// ⛔ C'est la SEULE phrase de refus qu'un écran montre au joueur (sinon la sienne) ; le `message` d'onErr est TECHNIQUE.</summary>
+        public string DernierePhraseDeRefus { get; private set; }
+
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
         public int TimeoutSeconds = MafiaCleanCity.ClientHttp.DelaiParDefautS;
 
@@ -64,6 +70,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 yield return req.SendWebRequest();
+                DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     PostMetaHorizonAdoptResponseDto dto =
@@ -99,6 +106,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 yield return req.SendWebRequest();
+                DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     PostMetaHorizonFeedDeferResponseDto dto =

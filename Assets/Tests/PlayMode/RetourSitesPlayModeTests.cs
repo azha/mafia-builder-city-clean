@@ -163,7 +163,7 @@ namespace MafiaCleanCity.Tests
         }
 
         [Test]
-        public void Inventaire_ArbreReel_75Sites_ChacunUnMembre_EtUniqueParMembreEtLigne()
+        public void Inventaire_ArbreReel_76Sites_ChacunUnMembre_EtUniqueParMembreEtLigne()
         {
             List<SiteInventorie> inv = RetourSites.Inventaire();
             // ÉPINGLE D'INVENTAIRE : 69 (design §1, bijection E-R5) + 4 le 12/11 (intégration CLIENT-1, oui f2) — quatre `Button` nés hors guichet dans les lots ㉚ et ㉑,
@@ -172,7 +172,8 @@ namespace MafiaCleanCity.Tests
             // + 1 le 21/12 (gate client) : ForensicScreenController.cs:ConstruireLigneActeur (le geste .rg du ㊴, ff217ba0) — son Button posé en direct rougissait GS1, il passe par `Retour.NouveauBouton` (commit 8c6a57ca) ⇒ un site de plus à l'inventaire.
             // + 1 le 21/12 (lot 2 « acheter le local de son choix ») : DistrictInteriorScreenController.cs:NouveauBoutonDAchat — l'entrée du geste, les lignes de type, les puces de parcelle et l'action du panneau d'achat passent TOUS par ce
             // seul helper (un site, `Retour.NouveauBouton`), jamais par un `Button` posé en direct (GS1).
-            Assert.AreEqual(75, inv.Count, "N = 75 sites (69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12) : " + string.Join(" ; ", inv));
+            // + 1 le 21/12 (lot 3 ㊱ « La prendre » / « Plus tard ») : HorizonScreenController.cs:NouveauBoutonDuPied — les DEUX boutons du pied naissent de ce seul helper (un site), jamais par un `Button` posé en direct (GS1).
+            Assert.AreEqual(76, inv.Count, "N = 76 sites (69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12, + 1 du pied de ㊱ le 21/12) : " + string.Join(" ; ", inv));
             var sansMembre = inv.FindAll(s => string.IsNullOrEmpty(s.Membre));
             Assert.IsEmpty(sansMembre, "un site sans membre ne se résoudra jamais : " + string.Join(" ; ", sansMembre));
             foreach (SiteInventorie s in inv)

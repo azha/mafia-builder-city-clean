@@ -171,6 +171,7 @@ namespace MafiaCleanCity.Operational
             MajCompteur(2, reculees, -1, Lib("ONT RECULÉ"));
 
             RendreCartes(cartes);
+            RendrePied(cartes);
             // ⛔ J'AVAIS VERROUILLÉ L'ÉCHELLE SUR `cartes.Length > 0`, ET DEUX GARDES ONT EU RAISON
             //    DE ROUGIR : `ScreenC6S3_LEchelle_MarqueLeCourant_EtGriseLesFranchis` (« 4 barreaux
             //    attendus, vus : [] ») et `ScreenC6S3_CranInconnu_SeMontreTelQuel`. L'échelle doit
@@ -443,6 +444,7 @@ namespace MafiaCleanCity.Operational
             // horizon périmé sous un message d'erreur — le joueur lirait des capacités qui ne
             // sont peut-être plus là. ㊲ a payé exactement ce défaut sur sa liste de règles.
             RendreCartes(new HorizonCardDto[0]);
+            RendrePied(new HorizonCardDto[0]);
             Cartes = new HorizonCardDto[0];
             // ⚠️ Le chemin d'ERREUR n'a pas de cadre ratifié — la maquette n'en dessine pas. On
             //    dit donc l'ÉTAT, pas le diagnostic : « CE QUE LE SERVEUR NE DIT PAS » était de la
@@ -463,6 +465,145 @@ namespace MafiaCleanCity.Operational
                 "L'horizon n'a pas répondu",
                 "on préfère ne rien montrer qu'un horizon périmé — ce qui était à "
                 + "portée il y a une minute ne l'est peut-être plus.");
+        }
+
+        // ═══ Le pied et les deux gestes — « La prendre » / « Plus tard » (㊱, `.hrz6 .pied`) ═══════════════════════════════════
+
+        /// <summary>La phrase du DERNIER refus d'un geste (servie par `HorizonClient.DernierePhraseDeRefus`, sinon le repli d'écran) — crochet de test.
+        /// ⛔ C'est elle qui se montre au joueur, jamais `DerniereErreur` (chaîne technique) : patron `LoiScreenController`.</summary>
+        public string PhraseDuRefus { get; private set; }
+
+        private Transform corpsRoot;
+        private GameObject piedRoot;
+        private TextMeshProUGUI messageDuPied;
+
+        /// <summary>Une carte `adopted` ou `dismissed` n'offre plus de geste.</summary>
+        private static bool EstTerminale(HorizonCardDto c) => c.view_status == "adopted" || c.view_status == "dismissed";
+
+        /// <summary>La carte que le pied sert : la première non terminale du flux (le catalogue n'en surface qu'une à la fois, TD-408). PÉREMPTION : dès que le flux peut servir plusieurs cartes à la fois, viser la première ABORDABLE, pas la première non terminale (TD-1394).</summary>
+        private static HorizonCardDto CarteDuPied(HorizonCardDto[] cartes)
+        {
+            foreach (HorizonCardDto c in cartes)
+                if (c != null && !EstTerminale(c)) return c;
+            return null;
+        }
+
+        /// <summary>Le pied : ENFANT DE `Corps` (jamais frère), sous la liste et APRÈS le panneau (dernier enfant, maquette `.hrz6`), hors des cartes — deux boutons, « La prendre »
+        /// (primaire, `.cta6`) et « Plus tard » (secondaire, en texte, dessous). Construit SEULEMENT si une carte non terminale est rendue : 0 carte ⇒ 0 bouton.
+        /// ⛔ Éteint par `PiedDEcran` (fond, cerne, libellé) ET par `interactable` : `Transition.None` du guichet fait qu'`interactable` seul n'éteint RIEN à l'écran.
+        /// ⛔ Aucun `Filets.Poser` ici (recette `Cta6Eteint` absente : TD-1339) ; aucun objet du pied ne se nomme `Carte_*` (le compte des cartes filtre sur ce préfixe).</summary>
+        private void RendrePied(HorizonCardDto[] cartes)
+        {
+            if (piedRoot != null) { piedRoot.SetActive(false); UnityEngine.Object.Destroy(piedRoot); piedRoot = null; }
+            messageDuPied = null;
+            HorizonCardDto cible = CarteDuPied(cartes);
+            if (cible == null) return;
+
+            GameObject pied = NouveauUI("Pied", corpsRoot);
+            piedRoot = pied;
+            pied.transform.SetAsLastSibling();   // maquette `.hrz6` : le pied est TOUJOURS le dernier enfant (après le panneau), comme ㊳
+            VerticalLayoutGroup v = pied.AddComponent<VerticalLayoutGroup>();
+            v.spacing = Px(4f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            pied.AddComponent<LayoutElement>().flexibleHeight = 0f;
+
+            string id = cible.card_id;
+            bool affordable = cible.affordable;
+            Button prendre = NouveauBoutonDuPied(pied.transform, "Prendre", Lib("La prendre"), 8.5f, Color.white, Color.white,
+                                                 () => Prendre(id), out TextMeshProUGUI libellePrendre);
+            prendre.interactable = affordable;
+            PiedDEcran.StylerLeBouton(prendre.gameObject, libellePrendre, PiedDEcran.Forme.Cta6, affordable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint);
+
+            Color invisible = Color.white; invisible.a = 0f;
+            NouveauBoutonDuPied(pied.transform, "PlusTard", Lib("Plus tard"), 8f, TexteFaible, invisible,
+                                () => PlusTard(id), out TextMeshProUGUI _);
+
+            messageDuPied = NouveauTexte(pied.transform, "Message", "", 8f, AccentRecule);
+            messageDuPied.alignment = TextAlignmentOptions.Center;
+            messageDuPied.gameObject.SetActive(false);
+        }
+
+        /// <summary>LE SEUL point de naissance d'un bouton du pied : les deux gestes ne diffèrent que par leur libellé, leur encre et leur action.
+        /// Le `targetGraphic` est la zone du bouton (dans son sous-arbre) ; le libellé est un enfant.</summary>
+        private Button NouveauBoutonDuPied(Transform parent, string nom, string libelle, float corpsCss, Color encre, Color fond,
+                                           UnityEngine.Events.UnityAction geste, out TextMeshProUGUI texte)
+        {
+            GameObject go = NouveauUI(nom, parent);
+            Image zone = AjouterImage(go);
+            zone.color = fond;
+            zone.raycastTarget = true;
+            Button b = Retour.NouveauBouton(go, zone);
+            b.targetGraphic = zone;
+            b.onClick.AddListener(geste);
+            HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(PxI(8f), PxI(8f), PxI(7f), PxI(7f));
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            go.AddComponent<LayoutElement>().flexibleHeight = 0f;
+            texte = NouveauTexte(go.transform, "Libelle", libelle, corpsCss, encre);
+            texte.fontStyle = TMPro.FontStyles.Bold;
+            texte.characterSpacing = 11f;   // `.cta6` letter-spacing .11em
+            texte.alignment = TextAlignmentOptions.Center;
+            texte.enableWordWrapping = false;
+            return b;
+        }
+
+        /// <summary>La phrase du refus, dans le pied (vide si pas de refus, ou pas de pied).</summary>
+        private void RendreMessageErreur()
+        {
+            if (messageDuPied == null) return;
+            messageDuPied.text = PhraseDuRefus ?? "";
+            messageDuPied.gameObject.SetActive(!string.IsNullOrEmpty(PhraseDuRefus));
+        }
+
+        public void Prendre(string cardId) => StartCoroutine(PrendreCoroutine(cardId));
+        /// <summary>Crochet de test : awaitable, contrairement à `Prendre()`. Il ATTEND — jamais le déclencheur du câblage (c'est le bouton).</summary>
+        public IEnumerator PrendreEtRecharger(string cardId) => PrendreCoroutine(cardId);
+
+        public void PlusTard(string cardId) => StartCoroutine(PlusTardCoroutine(cardId));
+        /// <summary>Crochet de test : awaitable, contrairement à `PlusTard()`.</summary>
+        public IEnumerator PlusTardEtRecharger(string cardId) => PlusTardCoroutine(cardId);
+
+        // ⛔ L'écran RECHARGE après un geste réussi (`yield return Charger()`, JAMAIS `StartCoroutine(Charger())` : deux chargements concurrents
+        // sont interdits, HorizonAuMontage) — il ne patche pas son état local depuis la réponse (DTO vides à dessein).
+        // ⛔ LE REPLI N'EST PAS OPTIONNEL : `DernierePhraseDeRefus` est null sur une clé d'erreur GÉNÉRIQUE (4 des 6 codes d'adopt, 2 sur 2 pour defer) —
+        // sans lui le geste refusé serait muet.
+        private IEnumerator PrendreCoroutine(string cardId)
+        {
+            EnsureInitialized();
+            DerniereErreur = null; PhraseDuRefus = null; DernierCodeErreur = 0;
+            bool echec = false;
+            yield return client.PostMetaHorizonAdopt(token, new PostMetaHorizonAdoptBody { card_id = cardId }, _ => { },
+                (code, msg) => { echec = true; DernierCodeErreur = code; DerniereErreur = msg; });
+            if (this == null) yield break;
+            if (echec)
+            {
+                PhraseDuRefus = client.DernierePhraseDeRefus
+                    ?? MafiaCleanCity.I18n.Libelle.Gabarit("horizon.refus.la_carte_n_a_pas_ete_prise_reessayez", "La carte n’a pas été prise. Réessayez.");
+                RendreMessageErreur();
+                yield break;
+            }
+            yield return Charger();
+        }
+
+        private IEnumerator PlusTardCoroutine(string cardId)
+        {
+            EnsureInitialized();
+            DerniereErreur = null; PhraseDuRefus = null; DernierCodeErreur = 0;
+            bool echec = false;
+            yield return client.PostMetaHorizonFeedDefer(token, cardId, new PostMetaHorizonFeedDeferBody(), _ => { },
+                (code, msg) => { echec = true; DernierCodeErreur = code; DerniereErreur = msg; });
+            if (this == null) yield break;
+            if (echec)
+            {
+                PhraseDuRefus = client.DernierePhraseDeRefus
+                    ?? MafiaCleanCity.I18n.Libelle.Gabarit("horizon.refus.impossible_de_la_mettre_de_cote_pour_l_instant", "Impossible de la mettre de côté pour l’instant.");
+                RendreMessageErreur();
+                yield break;
+            }
+            yield return Charger();
         }
 
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════
@@ -587,6 +728,7 @@ namespace MafiaCleanCity.Operational
             Canvas.ForceUpdateCanvases();
 
             GameObject corps = NouveauUI("Corps", racine.transform);
+            corpsRoot = corps.transform;
             RectTransform crt = (RectTransform)corps.transform;
             crt.anchorMin = new Vector2(0f, 0f); crt.anchorMax = new Vector2(1f, 1f);
             // ⛔ LE CHROME MANGE SA PART, EN HAUT ET EN BAS. ㊱ est un écran PLEIN : contrairement

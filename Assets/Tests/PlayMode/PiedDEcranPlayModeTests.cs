@@ -93,6 +93,10 @@ namespace MafiaCleanCity.CityMap.Tests
             StringAssert.Contains("PiedDEcran.StylerLeBouton(bouton, lib, PiedDEcran.Forme.Cta6, PiedDEcran.Etat.Eteint)", journal, "㊳ : le pied `.cta6` ÉTEINT (aucune route « assister » : TD-848)");
             StringAssert.Contains("b.interactable = false;", journal, "㊳ : le bouton éteint n'est pas cliquable — il ne ment pas");
             StringAssert.Contains("PiedDEcran.Legende(", distrib, "㉘ : la légende est DANS le bouton, à droite (`.geste small`)");
+            // ㊱ (lot 3, 21/12) : le pied « La prendre » est éteint par PiedDEcran (fond, cerne, libellé) ET par `interactable` — `Retour.NouveauBouton` pose Transition.None, `interactable` seul n'éteint RIEN à l'écran
+            string horizon = File.ReadAllText(Path.Combine(racine, "Horizon", "HorizonScreenController.cs"));
+            StringAssert.Contains("PiedDEcran.StylerLeBouton(prendre.gameObject, libellePrendre, PiedDEcran.Forme.Cta6, affordable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint)", horizon, "㊱ : le pied `.cta6`, allumé ou ÉTEINT selon `affordable`");
+            StringAssert.Contains("prendre.interactable = affordable;", horizon, "㊱ : la carte non abordable n'est pas cliquable — l'un peint, l'autre bloque le toucher");
         }
 
         [Test]
