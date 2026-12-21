@@ -678,7 +678,14 @@ namespace MafiaCleanCity.Shell.Tests
         // le dernier cran d'une piste en accentDanger (`auBout`, cadre 132), l'humeur d'un acteur (`nervous` → accentWarning, `gone` → accentDanger)
         // et la gravité (`Criant`/`Franchi`). Sémantique de gravité, pas de bucket de chaleur. Mesuré par comptage d'occurrences : 2 à
         // da91e55a~1, 6 à da91e55a et à la tête ; total de l'arbre 42.
-        private const int ExpectedSeverityTokenTotal = 42;
+        // RE-AMENDÉ NOMMÉMENT 42 → 44 (2026-12-21, gate 12-21, CLIENT-1) : `Operational/Forensic/ForensicScreenController.cs` (déjà sur l'allowlist, l'ENSEMBLE
+        // ne change pas) passe de 6 à 8 accès, les DEUX ajoutés par ff217ba0 (㊴, l'achat d'un renseignement — site « refus » d'`Acheter`) : `:218`, le refus
+        // de paiement (`PAYMENT_REQUIRED` / 402, « vous n'avez pas de quoi le payer ») en `accentDanger`, et `:225`, « personne n'a rien à dire sur lui »
+        // (`RESOURCE_NOT_FOUND` / 404) en `accentWarning`. Sémantique de gravité d'un refus (danger / avertissement), pas une correspondance de bucket de chaleur
+        // (motif 2 : aucun littéral de bucket ajouté, le total F2_BucketLiteralOccurrences reste 19). Aucun passage par `HeatBucketResolver.SeverityColor` : ce
+        // résolveur dit la gravité d'une CHALEUR (`Severity` ← bande), un refus d'achat n'en est pas une. Mesuré par comptage d'occurrences (la méthode de ce test) :
+        // 6 à ff217ba0~1 et 8 à ff217ba0 pour ce fichier ; total de l'arbre 44.
+        private const int ExpectedSeverityTokenTotal = 44;
 
         // ── motif 2 — littéraux de bucket (ferme l'angle mort du motif 1, IMPORTANT-2) ──────
         private static readonly string[] BucketLiterals = { "\"COLD\"", "\"WARM\"", "\"HOT\"", "\"BURNING\"" };
