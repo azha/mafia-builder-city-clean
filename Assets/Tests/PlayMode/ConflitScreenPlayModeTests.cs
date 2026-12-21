@@ -1101,6 +1101,180 @@ namespace MafiaCleanCity.Operational.Tests
                 "{\"payload\":{\"data\":{\"engagement_id\":\"7c1e0a52-0000-4000-8000-000000000004\"}}}").payload.data;
             Assert.AreEqual("7c1e0a52-0000-4000-8000-000000000004", r.engagement_id);
         }
+
+        // ═══ L1 « voir ses rivaux » — `GET /v1/me/rivals` (lot 5, 21/12) ════════════════════════════════════════════════
+        //
+        // Corps FABRIQUÉS à la forme du back (`rivals.controller.ts`, V15 relu le 21/12) : `{rivals: RivalRowView[4]}`, 6 clés par rangée.
+        // Le rendu se mesure sur le TEXTE du TMP monté (`TexteDe`), jamais sur les paramètres : un DTO bien rempli ne prouve pas
+        // que la ligne arrive à l'écran.
+
+        private const string CorpsRivaux =
+            "{\"payload\":{\"data\":{\"rivals\":[" +
+            "{\"rival_key\":\"coil\",\"behavioral_indicator\":\"coordinated\",\"regime_pressure_band\":\"mounting\"," +
+            "\"saturation_band\":\"trained\",\"route_integrity_band\":\"fractured\"," +
+            "\"trophic_suppression\":{\"suppressed_rival_key\":\"tarcum\",\"indicator\":\"suppressing\"}}," +
+            "{\"rival_key\":\"tarcum\",\"behavioral_indicator\":\"holding_reserve\",\"regime_pressure_band\":\"silent\"," +
+            "\"saturation_band\":\"silent\",\"route_integrity_band\":null,\"trophic_suppression\":null}," +
+            "{\"rival_key\":\"iron_throat\",\"behavioral_indicator\":\"supply_lines_thin\",\"regime_pressure_band\":\"crushing\"," +
+            "\"saturation_band\":\"suppressed\",\"route_integrity_band\":null,\"trophic_suppression\":null}," +
+            "{\"rival_key\":\"saltline\",\"behavioral_indicator\":\"scattered\",\"regime_pressure_band\":\"silent\"," +
+            "\"saturation_band\":\"silent\",\"route_integrity_band\":null,\"trophic_suppression\":null}]}}}";
+
+        private static GetRivauxResponseDto Rivaux(string corps = null) =>
+            JsonUtility.FromJson<GetRivauxEnvelope>(corps ?? CorpsRivaux).payload.data;
+
+        private static RivalRowDto Rangee(string cle, string indicateur, string bande) =>
+            new RivalRowDto { rival_key = cle, behavioral_indicator = indicateur, regime_pressure_band = bande,
+                              saturation_band = "trained", route_integrity_band = "fractured",
+                              trophic_suppression = new TrophicSuppressionDto { suppressed_rival_key = "tarcum", indicator = "suppressing" } };
+
+        private static string Attendu(string role, string valeur, string repli) =>
+            ValeurAttendue.Cle("conflit.rival." + role + "." + valeur, repli);
+
+        /// <summary>GARDE STRUCTURELLE du DTO : EXACTEMENT les 6 clés servies sont déclarées (sans la déclaration, JsonUtility les jette en
+        /// silence — forme G), et le corps fabriqué arrive champ par champ. Contrôle négatif : une clé mal nommée reste vide.</summary>
+        [Test]
+        public void EcranConflitRivaux_LeDtoPorteLesSixClesServies_EtLeCorpsArrive()
+        {
+            var champs = new List<string>();
+            foreach (System.Reflection.FieldInfo f in typeof(RivalRowDto).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                champs.Add(f.Name);
+            CollectionAssert.AreEquivalent(
+                new[] { "rival_key", "behavioral_indicator", "regime_pressure_band", "saturation_band", "route_integrity_band", "trophic_suppression" },
+                champs, "RivalRowDto doit déclarer EXACTEMENT les 6 clés servies (spec rivaux-l1-voir §1)");
+            var trophic = new List<string>();
+            foreach (System.Reflection.FieldInfo f in typeof(TrophicSuppressionDto).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+                trophic.Add(f.Name);
+            CollectionAssert.AreEquivalent(new[] { "suppressed_rival_key", "indicator" }, trophic);
+
+            GetRivauxResponseDto r = Rivaux();
+            Assert.AreEqual(4, r.rivals.Length, "D1 : EXACTEMENT 4 rangées");
+            RivalRowDto coil = r.rivals[0];
+            Assert.AreEqual("coil", coil.rival_key);
+            Assert.AreEqual("coordinated", coil.behavioral_indicator);
+            Assert.AreEqual("mounting", coil.regime_pressure_band);
+            Assert.AreEqual("trained", coil.saturation_band);
+            Assert.AreEqual("fractured", coil.route_integrity_band);
+            Assert.AreEqual("tarcum", coil.trophic_suppression.suppressed_rival_key);
+            Assert.AreEqual("suppressing", coil.trophic_suppression.indicator);
+            Assert.AreEqual("", r.rivals[1].route_integrity_band ?? "", "route_integrity_band null (hors Coil) se lit chaîne vide");
+            Assert.AreEqual("", r.rivals[1].trophic_suppression?.indicator ?? "", "trophic_suppression null se lit instance vide");
+
+            // Contrôle négatif : une clé servie sous un autre nom n'arrive pas — l'égalité ci-dessus mesure bien la déclaration.
+            RivalRowDto mal = Rivaux(CorpsRivaux.Replace("\"behavioral_indicator\"", "\"indicator\"")).rivals[0];
+            Assert.AreEqual("", mal.behavioral_indicator ?? "");
+        }
+
+        /// <summary>L'EFFET, lu sur le TMP monté : « indicateur · tension » sous le sous-titre de chaque famille, APRÈS lui (ordre de
+        /// fratrie : Nom, SousTitre, Rival), le NOM inchangé, et RIEN des trois bandes dont les mots sont différés.</summary>
+        [UnityTest]
+        public IEnumerator EcranConflitRivaux_LaLigneRival_SousLeSousTitre_NomIntact()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto { engagements = new EngagementDto[0] },
+                Rivaux());
+            yield return null;
+
+            string sep = ConflitResolvers.SeparateurRival;
+            Assert.AreEqual(Attendu("indicateur", "coordinated", "ils marchent au pas") + sep + Attendu("tension", "mounting", "ça monte"),
+                            TexteDe(ecran, "Famille_coil", "Rival"));
+            Assert.AreEqual(Attendu("indicateur", "holding_reserve", "ils gardent leurs forces") + sep + Attendu("tension", "silent", "rien ne bouge"),
+                            TexteDe(ecran, "Famille_tarcum", "Rival"));
+            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "ils tirent sur la corde") + sep + Attendu("tension", "crushing", "ça déborde"),
+                            TexteDe(ecran, "Famille_iron_throat", "Rival"));
+            Assert.AreEqual(Attendu("indicateur", "scattered", "ils partent en morceaux") + sep + Attendu("tension", "silent", "rien ne bouge"),
+                            TexteDe(ecran, "Famille_saltline", "Rival"));
+            CollectionAssert.Contains(ecran.RenderedTexts, ConflitResolvers.LigneRival(Rivaux().rivals[0]), "la ligne est suivie dans RenderedTexts");
+
+            // La CLÉ, pas seulement le mot : `Attendu` retombe sur le même repli que `ParValeur`, donc un rôle mal écrit (`rival.indic`) laisserait
+            // le texte juste. Chaque clé demandée est soit SERVIE, soit comptée en repli SOUS SON NOM exact (revue ⊥ lot 5, IMPORTANT 2).
+            foreach (string cle in new[] {
+                "conflit.rival.indicateur.coordinated", "conflit.rival.indicateur.holding_reserve",
+                "conflit.rival.indicateur.supply_lines_thin", "conflit.rival.indicateur.scattered",
+                "conflit.rival.tension.mounting", "conflit.rival.tension.silent", "conflit.rival.tension.crushing" })
+                Assert.IsTrue(MafiaCleanCity.I18n.Libelle.EstServie(cle) || System.Linq.Enumerable.Contains(MafiaCleanCity.I18n.Libelle.ClesEnRepli, cle),
+                    cle + " : ni servie ni comptée en repli sous ce nom — le rôle ou la valeur de la clé dérivée est faux");
+
+            // Fratrie et nom : la ligne rival est le dernier enfant de `Identite`, APRÈS `SousTitre` ; rien n'est déplacé, le nom reste `NomFamille`.
+            foreach (string cle in ConflitResolvers.DomaineFamilles)
+            {
+                Transform identite = RacineEcran().transform.Find("Corps/Contenu/Table/Famille_" + cle + "/Identite");
+                Assert.IsNotNull(identite, cle + " : Identite introuvable");
+                Assert.AreEqual(3, identite.childCount, cle + " : Nom, SousTitre, Rival");
+                Assert.AreEqual("Nom", identite.GetChild(0).name);
+                Assert.AreEqual("SousTitre", identite.GetChild(1).name);
+                Assert.AreEqual("Rival", identite.GetChild(2).name);
+                Assert.AreEqual(ConflitResolvers.NomFamille(cle), identite.GetChild(0).GetComponent<TextMeshProUGUI>().text, cle + " : le nom ne bouge pas (D4)");
+                var tmp = identite.GetChild(2).GetComponent<TextMeshProUGUI>();
+                Assert.IsTrue(tmp.gameObject.activeInHierarchy && tmp.color.a > 0f, cle + " : la ligne rival est montée et visible");
+            }
+
+            // Les mots différés (saturation, route, trophique) ne se rendent PAS : ni la valeur servie, ni un mot déduit.
+            foreach (string t in ecran.RenderedTexts)
+                foreach (string brut in new[] { "trained", "fractured", "suppressing", "suppressed", "saturation", "trophic" })
+                    StringAssert.DoesNotContain(brut, t, "une bande dont le mot est différé ne s'affiche pas");
+        }
+
+        /// <summary>Silence honnête : route muette (rivaux null) ⇒ AUCUNE ligne rival, sur les 4 familles, et le reste de la table est
+        /// rendu comme avant (le sous-titre est là). Rangée absente, valeurs vides, slug hors domaine ⇒ rien, jamais la valeur machine.</summary>
+        [UnityTest]
+        public IEnumerator EcranConflitRivaux_RouteMuetteOuRangeeSansMot_AucuneLigne()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto { engagements = new EngagementDto[0] });   // rivaux : omis ⇒ null
+            yield return null;
+            foreach (string cle in ConflitResolvers.DomaineFamilles)
+            {
+                Assert.IsNull(TexteDe(ecran, "Famille_" + cle, "Rival"), cle + " : route muette ⇒ aucune ligne rival");
+                Assert.IsNotNull(TexteDe(ecran, "Famille_" + cle, "SousTitre"), cle + " : le reste de la table est rendu");
+                Assert.AreEqual(2, RacineEcran().transform.Find("Corps/Contenu/Table/Famille_" + cle + "/Identite").childCount, cle + " : Nom + SousTitre seuls");
+            }
+            foreach (string t in ecran.RenderedTexts) StringAssert.DoesNotContain("ils marchent", t);
+
+            // Des rangées partielles : coil valeurs vides, tarcum slug machine, iron_throat sans rangée, saltline tension seule.
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto { engagements = new EngagementDto[0] },
+                new GetRivauxResponseDto
+                {
+                    rivals = new[]
+                    {
+                        Rangee("coil", "", ""),
+                        Rangee("tarcum", "unknown_pas_vu", "unknown_pas_vue"),
+                        Rangee("saltline", "", "mounting"),
+                        null,
+                    },
+                });
+            yield return null;
+            Assert.IsNull(TexteDe(ecran, "Famille_coil", "Rival"), "valeurs vides ⇒ rien");
+            Assert.IsNull(TexteDe(ecran, "Famille_tarcum", "Rival"), "slug hors domaine ⇒ rien, jamais la valeur machine");
+            Assert.IsNull(TexteDe(ecran, "Famille_iron_throat", "Rival"), "rangée absente ⇒ rien");
+            Assert.AreEqual(Attendu("tension", "mounting", "ça monte"), TexteDe(ecran, "Famille_saltline", "Rival"), "un seul mot résolu ⇒ ce mot, sans séparateur");
+            foreach (string t in ecran.RenderedTexts) StringAssert.DoesNotContain("unknown_", t);
+        }
+
+        [Test]
+        public void EcranConflitRivaux_Resolveurs_CouvrentLesDomainesAvecLesMotsDeLaSpec()
+        {
+            Assert.AreEqual(Attendu("indicateur", "coordinated", "ils marchent au pas"), ConflitResolvers.IndicateurRival("coordinated"));
+            Assert.AreEqual(Attendu("indicateur", "holding_reserve", "ils gardent leurs forces"), ConflitResolvers.IndicateurRival("holding_reserve"));
+            Assert.AreEqual(Attendu("indicateur", "pressed", "ça les serre"), ConflitResolvers.IndicateurRival("pressed"));
+            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "ils tirent sur la corde"), ConflitResolvers.IndicateurRival("supply_lines_thin"));
+            Assert.AreEqual(Attendu("indicateur", "scattered", "ils partent en morceaux"), ConflitResolvers.IndicateurRival("scattered"));
+            Assert.AreEqual(Attendu("tension", "silent", "rien ne bouge"), ConflitResolvers.TensionRival("silent"));
+            Assert.AreEqual(Attendu("tension", "mounting", "ça monte"), ConflitResolvers.TensionRival("mounting"));
+            Assert.AreEqual(Attendu("tension", "crushing", "ça déborde"), ConflitResolvers.TensionRival("crushing"));
+            Assert.IsTrue(string.IsNullOrEmpty(ConflitResolvers.IndicateurRival("unknown_x")));
+            Assert.IsTrue(string.IsNullOrEmpty(ConflitResolvers.TensionRival(null)));
+            Assert.IsNull(ConflitResolvers.LigneRival(null));
+            Assert.IsNull(ConflitResolvers.RangeeRival(null, "coil"));
+            Assert.IsNull(ConflitResolvers.RangeeRival(new GetRivauxResponseDto { rivals = null }, "coil"));
+            Assert.AreEqual("tarcum", ConflitResolvers.RangeeRival(Rivaux(), "tarcum").rival_key);
+        }
     }
     /// <summary>㉙ DE BOUT EN BOUT sur la pile (L8, 23/09) — catégorie À PART (`ConflitReel`, pas un préfixe d'`EcranConflit` :
     /// le filtre d'Unity prend par préfixe), pour le lancer seul. Un compte NEUF (jamais un compte gelé) :

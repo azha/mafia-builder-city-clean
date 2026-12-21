@@ -70,6 +70,44 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class GetEngagementsPayload { public GetEngagementsResponseDto data; }
     [Serializable] public class GetEngagementsEnvelope { public GetEngagementsPayload payload; }
 
+    /// <summary>`GET /v1/me/rivals` — `{rivals: RivalRowView[4]}` (back `rivals.controller.ts`, lu le 2026-12-21, V15 ; spec
+    /// `2026-11-12-rivaux-l1-voir.md` §1) : EXACTEMENT 4 rangées, dans l'ordre de l'enum `rival_key`, quoi qu'il y ait en base.
+    /// R2.2 : `rivals` est une PROJECTION P5 (liste de bandes), jamais réduite à un scalaire.</summary>
+    [Serializable]
+    public class GetRivauxResponseDto
+    {
+        public RivalRowDto[] rivals;
+    }
+
+    /// <summary>Une rangée de `GET /v1/me/rivals` — EXACTEMENT 6 clés (forme G : chaque clé servie est DÉCLARÉE, une clé non
+    /// déclarée serait jetée en silence par JsonUtility). Le NOM n'est PAS servi (D4) : il reste `ConflitResolvers.NomFamille`.
+    ///   · `rival_key` : coil · tarcum · iron_throat · saltline ;
+    ///   · `behavioral_indicator` : SLUG (D3) — coordinated · holding_reserve · pressed · supply_lines_thin · scattered
+    ///     (ou `unknown_<v>` hors domaine : jamais rendu) ;
+    ///   · `regime_pressure_band` : silent · mounting · crushing ;
+    ///   · `saturation_band` : silent · trained · suppressed — DÉCLARÉE, NON AFFICHÉE (mots différés, spec §6) ;
+    ///   · `route_integrity_band` : fractured · sparse · intact · dense, `null` hors Coil — DÉCLARÉE, NON AFFICHÉE (idem) ;
+    ///   · `trophic_suppression` : `{suppressed_rival_key, indicator}` | null — DÉCLARÉE, NON AFFICHÉE (idem).
+    /// ⚠️ JsonUtility rend `""` pour une chaîne `null` servie, et une INSTANCE VIDE pour un objet `null` : l'absence se lit
+    /// chaîne vide (`route_integrity_band`, `trophic_suppression.indicator`).</summary>
+    [Serializable]
+    public class RivalRowDto
+    {
+        public string rival_key;
+        public string behavioral_indicator;
+        public string regime_pressure_band;
+        public string saturation_band;
+        public string route_integrity_band;
+        public TrophicSuppressionDto trophic_suppression;
+    }
+
+    /// <summary>`trophic_suppression` — `indicator` ∈ suppressing · freed · restoring (3 valeurs servies ; `none` n'est jamais servi :
+    /// l'objet entier vaut alors `null`, spec §1).</summary>
+    [Serializable] public class TrophicSuppressionDto { public string suppressed_rival_key; public string indicator; }
+
+    [Serializable] public class GetRivauxPayload { public GetRivauxResponseDto data; }
+    [Serializable] public class GetRivauxEnvelope { public GetRivauxPayload payload; }
+
     /// <summary>`POST /v1/me/engagements` — réponse `{ engagement_id }` (back `engagements.controller.ts:124`, `:215`).
     /// Erreurs, lues au même endroit : 409 `MUSCLE_LIEUTENANT_REQUIRED` (le lieutenant n'est pas un gros bras) ;
     /// 404 (lieutenant qui n'est pas au joueur, famille hors domaine, famille sans état) ; 422 (corps invalide).</summary>

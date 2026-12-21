@@ -11,6 +11,7 @@ namespace MafiaCleanCity.Operational
     // enveloppe/payload/data + Idempotency-Key sur les mutations, patron
     // `DailyReviewClient`/`ReputationClient` (㊲, la référence à deux juges). Routes couvertes :
     // GET /v1/me/engagements                (aucun paramètre)
+    // GET /v1/me/rivals                      (aucun paramètre — L1 « voir ses rivaux » : `{rivals: [4 rangées]}`, 6 clés chacune)
     // GET /v1/lieutenants                    (aucun paramètre — pas dans le brief, ajoutée : SEULE
     //                                          route qui porte `archetype`, voir ConflitScreenController)
     // POST /v1/me/engagements                {lieutenant_id, target_rival_key, target_holding_id?} ⇒ {engagement_id}
@@ -44,6 +45,29 @@ namespace MafiaCleanCity.Operational
                 }
                 else onErr?.Invoke(req.responseCode,
                                    $"GET /v1/me/engagements a échoué ({req.responseCode}) {req.error}");
+            }
+        }
+
+        /// <summary>`GET /v1/me/rivals` — `{rivals: RivalRowView[4]}` (6 clés par rangée, voir `RivalRowDto` ; back `rivals.controller.ts`, lu
+        /// le 2026-12-21, V15). Aucun paramètre : `playerId` vient du jeton.</summary>
+        public IEnumerator GetRivaux(string bearer,
+                                     Action<GetRivauxResponseDto> onOk, Action<long, string> onErr)
+        {
+            using (UnityWebRequest req = UnityWebRequest.Get(BaseUrl.TrimEnd('/') + "/v1/me/rivals"))
+            {
+                MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
+                MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
+                yield return req.SendWebRequest();
+                DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    GetRivauxResponseDto dto =
+                        JsonUtility.FromJson<GetRivauxEnvelope>(req.downloadHandler.text)?.payload?.data;
+                    if (dto == null) { onErr?.Invoke(0, "corps vide (GetRivaux)"); yield break; }
+                    onOk?.Invoke(dto);
+                }
+                else onErr?.Invoke(req.responseCode,
+                                   $"GET /v1/me/rivals a échoué ({req.responseCode}) {req.error}");
             }
         }
 

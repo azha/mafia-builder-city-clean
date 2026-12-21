@@ -76,6 +76,12 @@ namespace MafiaCleanCity.Operational
         // ---- crochets de test ---------------------------------------------------------------
         public GetEngagementsResponseDto DernierChargementEngagements { get; private set; }
         public GetLieutenantsResponseDto DernierChargementLieutenants { get; private set; }
+        /// <summary>`GET /v1/me/rivals` (L1 « voir ses rivaux ») — null tant que la route n'a pas répondu, ou quand elle a échoué (la table rend alors
+        /// les familles SANS la ligne rival : jamais une erreur d'écran, jamais une valeur fabriquée).</summary>
+        public GetRivauxResponseDto DernierChargementRivaux { get; private set; }
+        /// <summary>Le message TECHNIQUE du dernier échec de `GET /v1/me/rivals` — crochet de test, JAMAIS affiché (et distinct de `DerniereErreur`,
+        /// que `RendreMessageErreur` montre).</summary>
+        public string DerniereErreurRivaux { get; private set; }
         public string DerniereErreur { get; private set; }
         public long DernierCodeErreur { get; private set; }
         public bool DernierEnvoiOk { get; private set; }
@@ -276,6 +282,11 @@ namespace MafiaCleanCity.Operational
             yield return RechargerEngagements();
             if (renduExpliciteDemande) yield break;   // un test a rendu pendant l'attente : on n'écrase pas
 
+            // `GET /v1/me/rivals` (L1) : DÉCORATIF pour l'écran, donc non bloquant — un échec laisse la table sans la ligne rival
+            // (ni `DerniereErreur`, ni phrase d'écran : `DerniereErreurRivaux` ne sert qu'aux tests).
+            yield return RechargerRivaux();
+            if (renduExpliciteDemande) yield break;   // un test a rendu pendant l'attente : on n'écrase pas
+
             // La frame de création rend des rects non résolus : on attend le layout AVANT de
             // rendre quoi que ce soit qui lise une géométrie.
             yield return null;
@@ -292,10 +303,21 @@ namespace MafiaCleanCity.Operational
             yield return null;
         }
 
+        private IEnumerator RechargerRivaux()
+        {
+            DernierChargementRivaux = null;
+            DerniereErreurRivaux = null;
+            yield return client.GetRivaux(token,
+                dto => DernierChargementRivaux = dto,
+                (code, msg) => DerniereErreurRivaux = $"rivaux : {code} {msg}");
+        }
+
         /// <summary>Rend un corps FABRIQUÉ, sans réseau — réservé aux tests (patron ㉛/㉘/㊲,
         /// `RendrePourTest`). Ne prouve jamais que le back émet ces corps, seulement ce que
         /// l'écran EN FAIT.</summary>
-        public void RendrePourTest(GetLieutenantsResponseDto lieutenants, GetEngagementsResponseDto engagements)
+        /// <para>`rivaux` : le corps de `GET /v1/me/rivals` (L1) — OPTIONNEL, null ⇒ aucune ligne rival (la route n'a pas répondu).</para>
+        public void RendrePourTest(GetLieutenantsResponseDto lieutenants, GetEngagementsResponseDto engagements,
+                                   GetRivauxResponseDto rivaux = null)
         {
             // ⛔ Arrêter ce qui est DÉJÀ parti, en plus d'interdire un départ — voir `coroutineChargement`.
             renduExpliciteDemande = true;
@@ -309,6 +331,7 @@ namespace MafiaCleanCity.Operational
             EnsureInitialized();
             DernierChargementLieutenants = lieutenants;
             DernierChargementEngagements = engagements;
+            DernierChargementRivaux = rivaux;
             AppliquerEtat();
         }
 
@@ -755,6 +778,15 @@ namespace MafiaCleanCity.Operational
                 TextMeshProUGUI sousTitre = NouveauTexteFiche(identite.transform, "SousTitre",
                     ConflitResolvers.SousTitreFamille(cle), 6.4f, CouleurLocale("#6f6350"), false);
                 TrackText(sousTitre.text);
+
+                // L1 « voir ses rivaux » : l'indicateur de comportement + la tension de régime, UNE ligne pâle sous le sous-titre (clés servies
+                // `conflit.rival.*`). Rangée absente ou valeurs vides ⇒ RIEN (jamais un mot deviné). ⛔ Le NOM reste `NomFamille` (D4).
+                string ligneRival = ConflitResolvers.LigneRival(ConflitResolvers.RangeeRival(DernierChargementRivaux, cle));
+                if (!string.IsNullOrEmpty(ligneRival))
+                {
+                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, 6.4f, CouleurLocale("#6f6350"), false);
+                    TrackText(rival.text);
+                }
 
                 // Compte indisponible : AUCUNE ligne de compte — la phrase d'erreur au-dessus le dit, un compte à zéro mentirait.
                 if (indisponible) continue;
@@ -1484,6 +1516,65 @@ namespace MafiaCleanCity.Operational
         /// VALEUR servie, repli VIDE (jamais une lettre déduite du nom) ; hors domaine, vide sans rien demander.
         public static string InitialeFamille(string cle) =>
             System.Array.IndexOf(DomaineFamilles, cle) < 0 ? string.Empty : MafiaCleanCity.I18n.Libelle.ParValeur("conflit", "initiale", cle, "");
+
+        /// <summary>Séparateur de la ligne rival : « indicateur · tension » — choix de mise en page du lot client (spec `rivaux-l1-voir` §6 l. 452 : « décision de mise en page du lot client »), idiome « · » déjà celui de l'écran.</summary>
+        public const string SeparateurRival = " · ";
+
+        /// <summary>La rangée de `GET /v1/me/rivals` de cette famille (`rival_key == cle`), ou null (route muette, corps vide, famille absente).
+        /// Jamais fabriquée.</summary>
+        public static RivalRowDto RangeeRival(GetRivauxResponseDto rivaux, string cle)
+        {
+            if (rivaux?.rivals == null || string.IsNullOrEmpty(cle)) return null;
+            foreach (RivalRowDto r in rivaux.rivals) if (r != null && r.rival_key == cle) return r;
+            return null;
+        }
+
+        /// <summary>`behavioral_indicator` (SLUG servi, D3) → le mot de la famille — clé `conflit.rival.indicateur.<slug>` (forme `ParValeur`, servie
+        /// depuis le back 11b84b7f) ; repli = le FR de la spec §6. Un slug hors des 5 (`unknown_<v>`) ⇒ repli VIDE : jamais la valeur machine.</summary>
+        public static string IndicateurRival(string slug)
+        {
+            string repli;
+            switch (slug)
+            {
+                case "coordinated": repli = "ils marchent au pas"; break;
+                case "holding_reserve": repli = "ils gardent leurs forces"; break;
+                case "pressed": repli = "ça les serre"; break;
+                case "supply_lines_thin": repli = "ils tirent sur la corde"; break;
+                case "scattered": repli = "ils partent en morceaux"; break;
+                default: repli = string.Empty; break;
+            }
+            return MafiaCleanCity.I18n.Libelle.ParValeur("conflit", "rival.indicateur", slug, repli);
+        }
+
+        /// <summary>`regime_pressure_band` (`silent` · `mounting` · `crushing`) → le mot de la tension — clé `conflit.rival.tension.<bande>` ;
+        /// repli = le FR de la spec §6. Hors des 3 ⇒ repli VIDE.</summary>
+        public static string TensionRival(string bande)
+        {
+            string repli;
+            switch (bande)
+            {
+                case "silent": repli = "rien ne bouge"; break;
+                case "mounting": repli = "ça monte"; break;
+                case "crushing": repli = "ça déborde"; break;
+                default: repli = string.Empty; break;
+            }
+            return MafiaCleanCity.I18n.Libelle.ParValeur("conflit", "rival.tension", bande, repli);
+        }
+
+        /// <summary>La ligne rival d'une famille : « indicateur · tension », ou null quand la rangée manque ou que rien ne se résout (silence
+        /// honnête). Un seul des deux mots résolu ⇒ ce mot seul, sans séparateur. ⛔ `saturation_band`, `route_integrity_band` et
+        /// `trophic_suppression` ne sont PAS rendus : leurs mots sont différés (spec §6).</summary>
+        public static string LigneRival(RivalRowDto rangee)
+        {
+            if (rangee == null) return null;
+            string indicateur = IndicateurRival(rangee.behavioral_indicator);
+            string tension = TensionRival(rangee.regime_pressure_band);
+            bool a = !string.IsNullOrEmpty(indicateur), b = !string.IsNullOrEmpty(tension);
+            if (a && b) return indicateur + SeparateurRival + tension;
+            if (a) return indicateur;
+            if (b) return tension;
+            return null;
+        }
 
         /// <summary>Le sous-titre de chaque famille — maquette ratifiée (cadres 59-61), clés servies `conflit.bloc.*` (balayage 34 de
         /// l'atelier : classe « servi »). Hors des 4 ⇒ « type inconnu », comme `NomFamille`.</summary>
