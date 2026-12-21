@@ -18,3 +18,7 @@ filiere.bloc.la_filiere_s_ecarte_de_son_profil	La filière s’écarte de son pr
 filiere.bloc.on_vous_dit_oui_ou_non_jamais_de_combien_ni_pourquoi_c_est_le_seul_signal_d_alerte_de_la_filiere_et_il_ne_se_mesure_pas	on vous dit oui ou non : jamais de combien, ni pourquoi. C’est le seul signal d’alerte de la filière — et il ne se mesure pas.	you’re told yes or no: never how much, never why. It’s the pipeline’s only warning signal — and it can’t be measured.	㊵ Filière — état « écart actif » (un nœud s’écarte de son profil)
 filiere.bloc.un_seul_voyant	un seul voyant	a single indicator	㊵ Filière — état « écart actif » (un nœud s’écarte de son profil)
 filiere.sous_titre.la_filiere_s_ecarte_de_son_profil	la filière s’écarte de son profil	the pipeline is deviating from its profile	㊵ Filière — état « écart actif » (un nœud s’écarte de son profil)
+horizon.bloc.neuf	neuf	new	㊱ étiquette d’état d’une carte (EN proposé 22/12, non ratifié)
+horizon.bloc.vu	vu	seen	㊱ étiquette d’état d’une carte (EN proposé 22/12, non ratifié)
+horizon.bloc.mis_de_cote	mis de côté	set aside	㊱ étiquette d’état d’une carte (EN proposé 22/12, non ratifié)
+horizon.bloc.pris	pris	taken	㊱ étiquette d’état d’une carte (EN proposé 22/12, non ratifié)

@@ -257,6 +257,8 @@ namespace MafiaCleanCity.Operational
             //    ⇒ *Deux écrans voisins ont fourni le vocabulaire ; personne n'a vérifié qu'il
             //      appartenait à celui-ci.* Les deux phrases ci-dessous sont, elles, dans le cadre
             //      #117 : 1 occurrence chacune dans le générateur ET dans le HTML ratifié.
+            // Vide : le message et l'échelle sont CENTRÉS dans la boîte (`.rien`) ; avec des cartes, la pile part du haut.
+            listeRoot.GetComponent<VerticalLayoutGroup>().childAlignment = cartes.Length == 0 ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
             if (cartes.Length == 0)
             {
                 GameObject vide = NouveauUI("MessageVide", listeRoot);
@@ -265,10 +267,14 @@ namespace MafiaCleanCity.Operational
                 pv.spacing = Px(4f);
                 pv.childControlWidth = true; pv.childControlHeight = true;
                 pv.childForceExpandWidth = true; pv.childForceExpandHeight = false;
-                var t1 = NouveauTexte(vide.transform, "Ligne1", Lib("Rien ne s'ouvre pour l'instant."), 11f, TexteFaible);
-                t1.alignment = TMPro.TextAlignmentOptions.Center;
-                var t2 = NouveauTexte(vide.transform, "Ligne2", Lib("L'horizon se remplit en jouant."), 11f, TexteFaible);
-                t2.alignment = TMPro.TextAlignmentOptions.Center;
+                // `.rien` : italique sérif 8 px, #7a838d, centré dans la boîte.
+                foreach ((string nom, string phrase) in new[] { ("Ligne1", Lib("Rien ne s'ouvre pour l'instant.")), ("Ligne2", Lib("L'horizon se remplit en jouant.")) })
+                {
+                    TextMeshProUGUI ligne = NouveauTexte(vide.transform, nom, phrase, 8f, EncreEteinte);
+                    ligne.font = DesignTokens.Current.hudSerifFont;
+                    ligne.fontStyle = TMPro.FontStyles.Italic;
+                    ligne.alignment = TMPro.TextAlignmentOptions.Center;
+                }
                 return;
             }
 
@@ -283,7 +289,7 @@ namespace MafiaCleanCity.Operational
                             c.predicate_regressed ? DecorsDeScene.Etats.Horizon.Recule : DecorsDeScene.Etats.Horizon.Carte);
 
                 VerticalLayoutGroup v = carte.AddComponent<VerticalLayoutGroup>();
-                v.padding = new RectOffset(PxI(12f), PxI(12f), PxI(10f), PxI(10f));
+                v.padding = new RectOffset(PxI(9f), PxI(9f), PxI(6f), PxI(7f));   // `.ct`
                 v.spacing = Px(3f);
                 v.childControlWidth = true; v.childControlHeight = true;
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
@@ -291,11 +297,13 @@ namespace MafiaCleanCity.Operational
                 // LOT HORIZON (21/12) : le titre, la description et les conditions viennent de leur clé SERVIE. Clé non servie ⇒ jamais la
                 // clé nue : le titre se replie sur un mot déjà servi (« L'horizon »), la description et la condition sont ABSENTES, et la ligne
                 // « Cle » (`capability_key`) n'existe plus.
-                TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre", NomServi(c) ?? Lib("L'horizon"), 13f, TexteFort);
+                TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre", NomServi(c) ?? Lib("L'horizon"), 9.4f, TexteFort);   // `.tt6 b`
                 titre.fontStyle = TMPro.FontStyles.Bold;
+                titre.font = DesignTokens.Current.hudSerifFont;
+                PoserLEtiquette(carte.transform, titre, c.view_status);
 
                 string desc = DescServie(c);
-                if (desc != null) NouveauTexte(carte.transform, "Desc", desc, 9.5f, TexteFaible);
+                if (desc != null) NouveauTexte(carte.transform, "Desc", desc, 6.3f, TexteFaible);   // `.cnd6 span`
 
                 foreach (HorizonPredicateDto pr in c.visible_predicates ?? new HorizonPredicateDto[0])
                 {
@@ -304,17 +312,43 @@ namespace MafiaCleanCity.Operational
                     // Le préfixe porte l'information, pas seulement la couleur (a11y F2) : une
                     // condition qui a reculé se lit aussi sans distinguer les teintes.
                     string puce = c.predicate_regressed ? "×  " : "·  ";
-                    NouveauTexte(carte.transform, "Pred", puce + phrase, 9.5f,
+                    NouveauTexte(carte.transform, "Pred", puce + phrase, 6.3f,
                         c.predicate_regressed ? AccentRecule : TexteFaible);
                 }
 
                 if (c.predicate_regressed)
                 {
                     TextMeshProUGUI perte = NouveauTexte(carte.transform, "Perte",
-                        Lib("C'était à portée. Ça s'est éloigné."), 10f, AccentRecule);
+                        Lib("C'était à portée. Ça s'est éloigné."), 6.2f, AccentRecule);   // `.recul`
                     perte.fontStyle = TMPro.FontStyles.Bold;
                 }
             }
+        }
+
+        /// <summary>`.etiq` : l'état de la carte, en haut à droite (`neuf` / `vu` / `mis de côté` / `pris`, couleurs de la maquette). Le titre lui laisse sa colonne.
+        /// Un état inconnu ne montre rien : jamais la valeur de domaine à l'écran.</summary>
+        private void PoserLEtiquette(Transform carte, TextMeshProUGUI titre, string etat)
+        {
+            string mot; Color encre;
+            switch (etat)
+            {
+                case "unseen":   mot = Lib("neuf");        encre = EncreNeuve;   break;
+                case "seen":     mot = Lib("vu");          encre = DesignTokens.Current.onSurfaceSecondary; break;
+                case "deferred": mot = Lib("mis de côté"); encre = TexteFaible;  break;
+                case "adopted":  mot = Lib("pris");        encre = DesignTokens.Current.accentCalm; break;
+                default: return;
+            }
+            TextMeshProUGUI t = NouveauTexte(carte, "Etiquette", mot.ToUpperInvariant(), 5.6f, encre);
+            t.fontStyle = TMPro.FontStyles.Bold;
+            t.characterSpacing = 13f;
+            t.alignment = TextAlignmentOptions.TopRight;
+            t.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Vector2 taille = t.GetPreferredValues(t.text);
+            var rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+            rt.sizeDelta = new Vector2(Mathf.Ceil(taille.x) + 1f, Mathf.Ceil(taille.y) + 1f);
+            rt.anchoredPosition = new Vector2(-PxI(9f), -PxI(6f));
+            titre.margin = new Vector4(0f, 0f, rt.sizeDelta.x + Px(7f), 0f);
         }
 
         /// <summary>Le bloc de progression, sous les cartes — le contexte qui manquait à ㊱.
@@ -366,7 +400,7 @@ namespace MafiaCleanCity.Operational
                 // règle que les puces « × » et « · » des conditions ci-dessus.
                 string marque = franchi ? "✓  " : courant ? "▸  " : "·  ";
 
-                string libelle = Lib("Palier ") + barreau;
+                string libelle = Lib("Palier") + " " + barreau;   // le repli servi « Palier » perd l'espace du littéral
                 if (leSuivant && prog.tier_label_i18n != null
                     && !string.IsNullOrEmpty(prog.tier_label_i18n.key))
                 {
@@ -715,6 +749,9 @@ namespace MafiaCleanCity.Operational
         private static Color AccentRecule => HeatBucketResolver.SeverityColor(HeatBucketResolver.Severity.Severe);
         private static Color TexteFort   => DesignTokens.Current.hudCreme;
         private static Color TexteFaible => DesignTokens.Current.hudCremeSecondary;
+        /// <summary>`.rien` (#7a838d) et `.etiq` neuf (#ffd23f, posé en ligne dans la maquette — pas le jeton du CTA).</summary>
+        private static readonly Color32 EncreEteinte = new Color32(0x7A, 0x83, 0x8D, 0xFF);
+        private static readonly Color32 EncreNeuve = new Color32(0xFF, 0xD2, 0x3F, 0xFF);
 
         private RectTransform listeRoot;
         private LayoutElement listeLayout;
@@ -902,6 +939,7 @@ namespace MafiaCleanCity.Operational
             // se recouvraient à 1080×1920, description sur condition. Garde : HorizonMots M5.
             inner.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             go.AddComponent<RectMask2D>();
+            go.AddComponent<PlancherDeLaFenetre>().contenu = inner.AddComponent<LayoutElement>();
             MafiaCleanCity.Shell.ListeDefilante.Equiper((RectTransform)go.transform, listeRoot, DesignTokens.Current.surfaceBase);
         }
 
@@ -924,7 +962,7 @@ namespace MafiaCleanCity.Operational
             pannSurTitre = NouveauTexte(go.transform, "SurTitre", "", 5.6f, TexteFaible);
             pannSurTitre.characterSpacing = 19f;
             pannSurTitre.fontStyle = TMPro.FontStyles.Bold;
-            pannTitre = NouveauTexte(go.transform, "Titre", "", 13f, DesignTokens.Current.hudMoneyGold);
+            pannTitre = NouveauTexte(go.transform, "Titre", "", 13f, TexteFort);   // `.pann b` : #eae0c8
             pannTitre.fontStyle = TMPro.FontStyles.Bold;
             pannTitre.font = DesignTokens.Current.hudSerifFont;
             pannTexte = NouveauTexte(go.transform, "Texte", "", 8f, TexteFaible);
@@ -1034,6 +1072,18 @@ namespace MafiaCleanCity.Operational
                 default: throw new System.ArgumentOutOfRangeException(nameof(etat), etat,
                     "HorizonResolvers.CouleurPour : membre de EtatDomaine non résolu.");
             }
+        }
+    }
+
+    /// <summary>Tient la hauteur minimale du contenu défilant égale à sa fenêtre : sans quoi un contenu court ne peut pas se centrer dedans.</summary>
+    internal sealed class PlancherDeLaFenetre : MonoBehaviour
+    {
+        public LayoutElement contenu;
+        private void OnRectTransformDimensionsChange() => Poser();
+        private void Start() => Poser();
+        private void Poser()
+        {
+            if (contenu != null) contenu.minHeight = ((RectTransform)transform).rect.height;
         }
     }
 }
