@@ -109,6 +109,12 @@ namespace MafiaCleanCity.Operational.Tests
             // Écran Loi (LoiResolvers.TexteBoutonRetainer) : « LIBÉRER », bouton d'un avocat sous rétention — AFFICHÉ, ni servi ni en dette (trouvé par la garde de population, B1). Mot RATIFIÉ par f2 le 12/11 : FR = le littéral du code à l'octet,
             // EN « RELEASE » (symétrique de « PUT ON RETAINER » / « METTRE SOUS RÉTENTION », majuscules) ; versé au lot de mots du back. DetteDatee, levée au service sur la pile.
             "loi.bouton.liberer",
+            // ㊱ HORIZON (CLIENT-1, 21/12, contrat LOT-HORIZON §2, clé FIXÉE) : la phrase de l'état vide (D1 du juge données) passe par sa clé ; BACK-1 la sert dans le lot de mots de l'horizon.
+            // Non servie au SHA du client ⇒ DetteDatee ; la règle (2) la réclamera le jour où la pile la sert. Les trois autres phrases du contrat (titre du bloc, deux gestes) ne sont rendues qu'avec des cartes (écran non monté ici) — AFFICHABLES, non servies à 11b84b7f : trouvées HORS de la dette par la garde de population, versées ici.
+            "horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions",
+            "horizon.bloc.ce_qui_s_ouvre_et_pourquoi",
+            "horizon.geste.prendre_une_carte_engage_votre_decision_de_structure_du_jour",
+            "horizon.geste.mise_de_cote_elle_revient_demain",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
         };

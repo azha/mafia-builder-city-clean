@@ -187,26 +187,56 @@ namespace MafiaCleanCity.Operational
             //    d'en-tête (voir `RendreEchelle`) ; le mécanisme, lui, est intact.
             RendreEchelle(DerniereProgression);
 
-            // ⛔ LE PANNEAU DIT LE TROU, il ne le masque pas — et c'est la maquette qui l'exige :
-            // son cadre ratifié affiche l'écran « tel qu'il s'afficherait aujourd'hui », clés
-            // techniques en titre. Le serveur ne rend que des CLÉS de traduction, et le
-            // dictionnaire du jeu ne contient aujourd'hui que des messages d'erreur.
-            // ★ C'est la même règle que sur ㊲ : afficher un nom inventé serait plus joli et
-            //   faux. Ici le dessin lui-même a tranché en faveur du vrai.
-            // ⛔ L'ÉTAT VIDE PARLE DÉSORMAIS AU JOUEUR, avec les mots du cadre #117 — repris
-            //    VERBATIM de la maquette, pas reformulés. L'état NON VIDE garde son constat sur les
-            //    clés de traduction : c'est un trou réel du back, il ne s'invente pas de noms.
+            // ⛔ LE PANNEAU (lot HORIZON, contrat §2, 21/12) : plus aucun littéral du client — chaque phrase passe par sa clé FIXÉE
+            //    (`horizon.bloc.*`, `horizon.geste.*`), repli FR = la valeur du contrat, comptée par `Libelle.Gabarit`.
+            //    Cartes présentes : le titre dit ce que le bloc est, les phrases disent ce que chaque geste ENGAGE (coût de « La prendre »,
+            //    retour de « Plus tard ») — et seulement les gestes que le pied OFFRE (aucune carte à prendre ⇒ aucune phrase de geste).
             if (cartes.Length == 0)
                 MajPanneau(Lib("pourquoi c'est vide"),
                     Lib("Les cartes viennent du monde, pas du menu"),
-                    "une possibilité apparaît quand ce que vous faites remplit ses conditions. "
-                    + "Rien ici ne s'achète directement.");
+                    PhraseDeLEtatVide());
             else
-                MajPanneau(Lib("CE QU'ON SAIT VRAIMENT"),
-                    Lib("Aucune de ces cartes n'a encore de nom"),
-                    "personne n'a encore mis de mot sur ces cartes : leur titre est un numéro "
-                    + "d'ordre. Ce qui s'ouvre se lit à ses conditions et à son prix.");
+                MajPanneau("", PhraseDuBlocDesCartes(), PhrasesDesGestes(CarteDuPied(cartes)));
         }
+
+        // Les quatre phrases d'écran du contrat HORIZON §2 — clés FIXÉES, EN + FR, apostrophe U+2019.
+        // ⚠️ Les clés sont écrites EN LITTÉRAL à chaque appel : la garde de population (`Tools/garde-population-cles.py`) ne voit que le 1er argument littéral de `Libelle.Gabarit`.
+
+        private static string PhraseDuBlocDesCartes() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("horizon.bloc.ce_qui_s_ouvre_et_pourquoi", "Ce qui s’ouvre, et pourquoi");
+
+        /// <summary>D1 (juge données 21/12) : l'état vide dit POURQUOI il est vide, par sa clé.</summary>
+        private static string PhraseDeLEtatVide() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions",
+                "Une possibilité apparaît quand ce que vous faites remplit ses conditions. Rien ici ne s’achète directement.");
+
+        /// <summary>Ce que les deux gestes du pied engagent. Pas de carte à prendre ⇒ "" ; carte déjà reportée ⇒ « Plus tard » n'est plus
+        /// offert, sa phrase non plus.</summary>
+        private static string PhrasesDesGestes(HorizonCardDto cible)
+        {
+            if (cible == null) return "";
+            string prendre = MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.prendre_une_carte_engage_votre_decision_de_structure_du_jour",
+                "Prendre une carte engage votre décision de structure du jour.");
+            if (cible.view_status == "deferred") return prendre;
+            return prendre + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.mise_de_cote_elle_revient_demain", "Mise de côté, elle revient demain.");
+        }
+
+        /// <summary>Un texte SERVI pour une clé SERVIE (`….key`) : la valeur du catalogue, ou `null`. Jamais la clé nue (`Traduire` rend la
+        /// clé quand elle manque — ici c'est un manque, pas un texte). Les trois appelants passent leur référence en ligne : la garde de
+        /// classe `I18nHorsLibelle` exige une référence servie, jamais une variable locale.</summary>
+        private static string NomServi(HorizonCardDto c) =>
+            c != null && MafiaCleanCity.I18n.I18nCatalog.Connait(c.name_i18n_key)
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.name_i18n_key)) : null;
+
+        private static string DescServie(HorizonCardDto c) =>
+            c != null && MafiaCleanCity.I18n.I18nCatalog.Connait(c.desc_i18n_key)
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.desc_i18n_key)) : null;
+
+        private static string PredicatServi(HorizonPredicateDto pr) =>
+            pr != null && MafiaCleanCity.I18n.I18nCatalog.Connait(pr.desc_i18n_key)
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(pr.desc_i18n_key)) : null;
+
+        private static string NonVide(string t) => string.IsNullOrWhiteSpace(t) ? null : t;
 
         /// <summary>Les cartes du flux. Chacune porte son titre (une CLÉ), son statut, ses conditions (son coût n'est PAS
         /// affiché : aucun nom de fiction pour la grandeur débitée, décision f2 08/10) — et, si elle a reculé, son cadre rouge et sa phrase.
@@ -257,21 +287,23 @@ namespace MafiaCleanCity.Operational
                 v.childControlWidth = true; v.childControlHeight = true;
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
-                // Le titre EST la clé : c'est ce que la maquette ratifiée montre.
-                TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre",
-                    c.name_i18n_key ?? c.capability_key ?? "(sans clé)", 13f, TexteFort);
+                // LOT HORIZON (21/12) : le titre, la description et les conditions viennent de leur clé SERVIE. Clé non servie ⇒ jamais la
+                // clé nue : le titre se replie sur un mot déjà servi (« L'horizon »), la description et la condition sont ABSENTES, et la ligne
+                // « Cle » (`capability_key`) n'existe plus.
+                TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre", NomServi(c) ?? Lib("L'horizon"), 13f, TexteFort);
                 titre.fontStyle = TMPro.FontStyles.Bold;
 
-                NouveauTexte(carte.transform, "Cle", c.capability_key ?? "", 8.5f, TexteFaible);
+                string desc = DescServie(c);
+                if (desc != null) NouveauTexte(carte.transform, "Desc", desc, 9.5f, TexteFaible);
 
                 foreach (HorizonPredicateDto pr in c.visible_predicates ?? new HorizonPredicateDto[0])
                 {
-                    if (pr == null) continue;
+                    string phrase = PredicatServi(pr);
+                    if (phrase == null) continue;
                     // Le préfixe porte l'information, pas seulement la couleur (a11y F2) : une
                     // condition qui a reculé se lit aussi sans distinguer les teintes.
                     string puce = c.predicate_regressed ? "×  " : "·  ";
-                    NouveauTexte(carte.transform, "Pred",
-                        puce + (pr.desc_i18n_key ?? pr.predicate_type ?? ""), 9.5f,
+                    NouveauTexte(carte.transform, "Pred", puce + phrase, 9.5f,
                         c.predicate_regressed ? AccentRecule : TexteFaible);
                 }
 
@@ -725,6 +757,9 @@ namespace MafiaCleanCity.Operational
         {
             if (pannSurTitre == null) return;
             pannSurTitre.text = surTitre; pannTitre.text = titre; pannTexte.text = texte;
+            // Un champ vide ne tient pas de place (un TMP vide garde sa hauteur de ligne) : ni sur-titre, ni texte fantôme.
+            pannSurTitre.gameObject.SetActive(!string.IsNullOrEmpty(surTitre));
+            pannTexte.gameObject.SetActive(!string.IsNullOrEmpty(texte));
         }
 
         private void BuildLayout()
@@ -867,7 +902,10 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Panneau", parent);
             AjouterFond(go, ReputationResolvers.Panneau);
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.Horizon.Pann);   // `.pann` : 1 px #2a3648 mesuré
-            AjouterLayout(go, Px(CssHautPann));
+            // ㊱-1 (TD-1406) : la hauteur SUIT LE CONTENU, `CssHautPann` n'est plus que son plancher. Fixe (min = preferred), un titre qui
+            // passe à 2 lignes écrasait ses voisins à leur minimum (un TMP a un minimum de 0) et recouvrait son paragraphe à 1080×1920.
+            LayoutElement hauteurPann = go.AddComponent<LayoutElement>();
+            hauteurPann.minHeight = Px(CssHautPann); hauteurPann.preferredHeight = -1f; hauteurPann.flexibleHeight = 0f;
 
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxI(10f), PxI(10f), PxI(8f), PxI(9f));
@@ -927,12 +965,11 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Item 0.6 — un littéral STATIQUE de ㊱ passe par `horizon.bloc.<slug>`,
         /// repli sur le littéral.
-        /// ⛔ N'Y PASSENT PAS : `c.capability_key` (une CLÉ SERVEUR, déjà affichée telle quelle et
-        /// à dessein — c'est le propos de cet écran), ni les phrases du panneau qui varient avec
-        /// le nombre de cartes, ni `view_status` / `predicate_type` (valeurs de domaine).
-        /// ★ Sur cet écran, afficher une clé nue N'EST PAS un défaut : c'est ce qu'il montre
-        ///   exprès — « le serveur ne rend que des clés de traduction ». La conversion ne doit
-        ///   surtout pas « réparer » ça.</summary>
+        /// ⛔ N'Y PASSENT PAS : les phrases du panneau (clés FIXÉES du contrat HORIZON, par `Libelle.Gabarit`), les textes d'une carte
+        /// (clés SERVIES par le back : `name_i18n_key`, `desc_i18n_key`, `desc_i18n_key` d'un prédicat), ni `view_status` /
+        /// `predicate_type` (valeurs de domaine).
+        /// ★ Une clé serveur NON servie ne s'affiche JAMAIS à l'écran (lot HORIZON, 21/12) : `capability_key` n'est plus rendue, et
+        ///   le titre se replie sur un mot déjà servi. C'est l'inverse de la règle d'avant, et c'est voulu : les mots existent désormais.</summary>
         private static string Lib(string litteral) =>
             MafiaCleanCity.I18n.Libelle.De("horizon", "bloc", litteral);
 
