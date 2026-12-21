@@ -1217,6 +1217,50 @@ namespace MafiaCleanCity.Operational.Tests
                     StringAssert.DoesNotContain(brut, t, "une bande dont le mot est différé ne s'affiche pas");
         }
 
+        /// <summary>㉙-1 (juge visuel du 21/12) : la ligne rival tient sur UNE ligne, et le compte de droite (« Visites ») aussi — LU sur le rendu (`textInfo.lineCount`
+        /// après la mise en page), jamais sur un réglage. La maquette (cadres 59-66) a UNE ligne à droite sur les 4 cartes ; ce sont les deux familles aux lignes rival
+        /// les plus longues (tarcum, saltline) qui gonflaient la préférée d'`Identite` et faisaient rogner le compte à 2 lignes. Les mots servis sont intacts (rien d'élidé).
+        /// Contrôle positif de l'instrument : le même texte, dans une boîte étroite qui ENVELOPPE, se lit sur ≥ 2 lignes.</summary>
+        [UnityTest]
+        public IEnumerator EcranConflitRivaux_LaLigneRivalEtLeCompteDeDroite_TiennentChacunSurUneLigne()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto { engagements = new EngagementDto[0] },
+                Rivaux());
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)RacineEcran().transform);
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+
+            foreach (string cle in ConflitResolvers.DomaineFamilles)
+            {
+                Transform famille = RacineEcran().transform.Find("Corps/Contenu/Table/Famille_" + cle);
+                Assert.IsNotNull(famille, cle + " : rangée introuvable");
+                TextMeshProUGUI rival = famille.Find("Identite/Rival").GetComponent<TextMeshProUGUI>();
+                TextMeshProUGUI visites = famille.Find("Compte/Visites").GetComponent<TextMeshProUGUI>();
+                rival.ForceMeshUpdate();
+                visites.ForceMeshUpdate();
+                Assert.AreEqual(1, rival.textInfo.lineCount, cle + " : la ligne rival « " + rival.text + " » doit tenir sur UNE ligne");
+                Assert.IsFalse(rival.isTextTruncated, cle + " : la ligne rival tient en entier — réduite, pas élidée (« " + rival.text + " »)");
+                Assert.AreEqual(1, visites.textInfo.lineCount, cle + " : le compte de droite (« " + visites.text + " ») reste sur UNE ligne, comme en maquette");
+            }
+
+            var controle = new GameObject("ControleLignes", typeof(RectTransform));
+            controle.transform.SetParent(RacineEcran().transform, false);
+            ((RectTransform)controle.transform).sizeDelta = new Vector2(80f, 400f);
+            TextMeshProUGUI tmp = controle.AddComponent<TextMeshProUGUI>();
+            tmp.font = MafiaCleanCity.Theme.DesignTokens.Current.primaryFont;
+            tmp.fontSize = 20f;
+            tmp.enableWordWrapping = true;
+            tmp.text = ConflitResolvers.LigneRival(Rivaux().rivals[1]);
+            tmp.ForceMeshUpdate();
+            Assert.GreaterOrEqual(tmp.textInfo.lineCount, 2, "contrôle positif : l'instrument sait compter une ligne qui enveloppe");
+            Object.Destroy(controle);
+        }
+
         /// <summary>Silence honnête : route muette (rivaux null) ⇒ AUCUNE ligne rival, sur les 4 familles, et le reste de la table est
         /// rendu comme avant (le sous-titre est là). Rangée absente, valeurs vides, slug hors domaine ⇒ rien, jamais la valeur machine.</summary>
         [UnityTest]

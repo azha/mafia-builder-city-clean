@@ -161,6 +161,20 @@ namespace MafiaCleanCity.Operational.Tests
 
         [UnityTest]
         [Category("ScreenC6")]
+        public IEnumerator ScreenC6G9_CarteDejaReportee_SeulLaPrendreRestera_PlusTardDisparait()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(Flux(Carte("c-1", statut: "deferred")));
+            yield return null; yield return null;
+            Transform corps = Corps();
+            Assert.AreEqual(1, CartesDans(corps), "anti-vacuité : la carte reportée reste affichée");
+            Assert.AreEqual(1, BoutonsDans(corps).Length, "carte `deferred` ⇒ UN seul geste : " + string.Join(", ", BoutonsDans(corps).Select(b => b.name)));
+            Assert.AreEqual("La prendre", LibelleDe(Bouton(corps, "Prendre")));
+            Assert.IsNull(BoutonsDans(corps).FirstOrDefault(b => b.name == "PlusTard"), "« Plus tard » sur une carte déjà reportée est un geste sans effet (409 au 2ᵉ appui)");
+        }
+
+        [UnityTest]
+        [Category("ScreenC6")]
         public IEnumerator ScreenC6G1_UneCarte_DeuxBoutonsDansCorps_PiedEnfantDeCorps_LibellesServis()
         {
             HorizonScreenController ecran = Monter();
@@ -356,6 +370,73 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.AreEqual("Phrase servie par le back.", ecran.PhraseDuRefus, "une phrase SERVIE l'emporte sur le repli d'écran : `HorizonClient.DernierePhraseDeRefus` est lue");
             }
             finally { if (es != null) Object.DestroyImmediate(es); }
+        }
+
+        // ═══ 4. LA PLACE : le pied ne s'écrase pas, la liste lui cède la sienne ═══════════════════════════════════
+
+        private static float Bas(RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            return c[0].y;
+        }
+
+        /// <summary>㊱-2 (juge visuel du 21/12) : à 1080×1920 « La prendre » ne faisait que 50 px (86 à 2400) et « Plus tard » tombait SOUS le bas de `Corps`, à 1 px de la pastille d'onglet —
+        /// la somme des minima de `Corps` dépassait sa hauteur, et le pied, seul à pouvoir céder (un TMP a un minimum de 0), était écrasé. Mesuré sur le RECTANGLE MONTÉ, dans un canvas monde de
+        /// 1080×1920 (1 u = 1 px) avec le chrome de J03 (inset bas ≈ 245 px : bas de `Corps` ≈ 1628) : le bas de « Plus tard » est DANS `Corps`, et « La prendre » a sa hauteur naturelle.
+        /// Contrôle : la même mesure sans pied laisse à la liste son plancher d'avant (120 px CSS).</summary>
+        [UnityTest]
+        [Category("ScreenC6")]
+        public IEnumerator ScreenC6G8_A1080x1920_LePiedTientDansCorps_SansEtreEcrase()
+        {
+            const int L = 1080, H = 1920;
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var cvGo = new GameObject("CanvasDeMesure1920", typeof(RectTransform), typeof(Canvas));
+            try
+            {
+                cvGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var cvRt = (RectTransform)cvGo.transform;
+                cvRt.sizeDelta = new Vector2(L, H);
+                cvRt.position = Vector3.zero;
+                ShellChrome.PublierInsets(0f, 245f);   // lu à la construction : AVANT le montage
+
+                hote = new GameObject("HorizonScreen", typeof(RectTransform));
+                hote.transform.SetParent(cvGo.transform, false);   // `CanvasRacine.Resoudre` prend le canvas racine du PARENT de l'hôte
+                HorizonScreenController ecran = hote.AddComponent<HorizonScreenController>();
+                ecran.RendrePourTest(Flux(Carte("c-1")));
+                yield return null; yield return null;
+                Canvas.ForceUpdateCanvases();
+                Transform corps = Corps();
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)corps);
+
+                var racine = (RectTransform)GameObject.Find("HorizonRoot").transform;
+                Assert.AreEqual(L, racine.rect.width, 1f, "précondition : la racine de l'écran fait 1080 u de large (1 u = 1 px)");
+                var prendre = (RectTransform)Bouton(corps, "Prendre").transform;
+                var plusTard = (RectTransform)Bouton(corps, "PlusTard").transform;
+                float basCorps = Bas((RectTransform)corps);
+                Assert.Greater(basCorps, 0f, "précondition : `Corps` est mesuré au-dessus du bas de l'écran (le chrome lui prend sa part)");
+                Assert.GreaterOrEqual(Bas(plusTard), basCorps - 0.5f,
+                    "« Plus tard » finit " + (basCorps - Bas(plusTard)).ToString("0") + " px SOUS le bas de `Corps` : il passe derrière la barre d'onglets");
+                Assert.GreaterOrEqual(prendre.rect.height, LayoutUtility.GetPreferredHeight(prendre) - 0.5f,
+                    "« La prendre » (" + prendre.rect.height.ToString("0") + " px) est écrasé sous sa hauteur naturelle (" + LayoutUtility.GetPreferredHeight(prendre).ToString("0") + " px)");
+                Assert.GreaterOrEqual(plusTard.rect.height, LayoutUtility.GetPreferredHeight(plusTard) - 0.5f, "« Plus tard » est écrasé sous sa hauteur naturelle");
+
+                // sans pied, la liste garde son plancher d'avant : l'écran sans pied est INCHANGÉ
+                float css = EchelleMaquette.Px(1f, racine, EchelleMaquette.LargeurEcransBrennar);
+                Transform liste = corps.Find("Liste");
+                Assert.IsNotNull(liste, "`Liste` introuvable");
+                ecran.RendrePourTest(Flux());
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)corps);
+                Assert.AreEqual(0, BoutonsDans(corps).Length, "précondition : 0 carte ⇒ pas de pied");
+                Assert.AreEqual(120f * css, LayoutUtility.GetMinHeight((RectTransform)liste), 0.5f, "sans pied, la liste garde son plancher de 120 px CSS");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (cvGo != null) Object.DestroyImmediate(cvGo);
+            }
         }
     }
 }

@@ -697,6 +697,9 @@ namespace MafiaCleanCity.Operational
             TrackText(libelle.text);
         }
 
+        /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 5 (≈ 18 px sur 1080) ; sous ce corps, l'élision prend le relais.</summary>
+        private const float CssLigneRivalMin = 5f;
+
         /// <summary>§1/§2 — La table des 4 familles (cadres 59-61) : le domaine clos de `target_rival_key`
         /// (`ConflitResolvers.DomaineFamilles`), chacune avec le compte de ses envois rentrés (`CompterRentres`, jamais
         /// fabriqué : `GET /v1/me/engagements`). Les familles restent PÂLES : aucune route ne dit ce qu'elles préparent ni ce
@@ -785,6 +788,16 @@ namespace MafiaCleanCity.Operational
                 if (!string.IsNullOrEmpty(ligneRival))
                 {
                     TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, 6.4f, CouleurLocale("#6f6350"), false);
+                    // UNE ligne, jamais deux (la maquette en a une : cadres 59-66). Sans ça, sa largeur NATURELLE gonflait la préférée d'`Identite` : la somme des
+                    // préférées (écu + identité + compte) dépassait la rangée et le groupe horizontal rognait LES DEUX colonnes — le compte de droite passait à
+                    // 2 lignes (« on n'a jamais croisé leur / route »). La préférée de cette ligne est 0 (elle ne réclame rien ; `Identite` est flexible et prend
+                    // ce que l'écu et le compte laissent), puis elle se RÉDUIT jusqu'au plancher pour tenir dans cette largeur, et élide en dernier recours.
+                    rival.enableWordWrapping = false;
+                    rival.overflowMode = TextOverflowModes.Ellipsis;
+                    rival.enableAutoSizing = true;
+                    rival.fontSizeMax = rival.fontSize;
+                    rival.fontSizeMin = Px(CssLigneRivalMin);
+                    AddLayoutElement(rival.gameObject, minWidth: 0f, preferredWidth: 0f);
                     TrackText(rival.text);
                 }
 

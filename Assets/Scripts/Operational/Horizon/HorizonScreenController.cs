@@ -497,6 +497,7 @@ namespace MafiaCleanCity.Operational
             if (piedRoot != null) { piedRoot.SetActive(false); UnityEngine.Object.Destroy(piedRoot); piedRoot = null; }
             messageDuPied = null;
             HorizonCardDto cible = CarteDuPied(cartes);
+            AjusterLaListe(cible != null);
             if (cible == null) return;
 
             GameObject pied = NouveauUI("Pied", corpsRoot);
@@ -515,13 +516,26 @@ namespace MafiaCleanCity.Operational
             prendre.interactable = affordable;
             PiedDEcran.StylerLeBouton(prendre.gameObject, libellePrendre, PiedDEcran.Forme.Cta6, affordable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint);
 
-            Color invisible = Color.white; invisible.a = 0f;
-            NouveauBoutonDuPied(pied.transform, "PlusTard", Lib("Plus tard"), 8f, TexteFaible, invisible,
-                                () => PlusTard(id), out TextMeshProUGUI _);
+            // ⛔ « Plus tard » sur une carte DÉJÀ reportée (`deferred`, non terminale côté back) serait un geste sans effet : le flux recharge, la même carte revient, et le 2ᵉ appui est
+            // refusé (409 RESOURCE_STATE_CONFLICT, clé générique). Juge données 21/12 (D3 = TD-1396) : une carte reportée n'offre plus que « La prendre » — le report SE VOIT.
+            if (cible.view_status != "deferred")
+            {
+                Color invisible = Color.white; invisible.a = 0f;
+                NouveauBoutonDuPied(pied.transform, "PlusTard", Lib("Plus tard"), 8f, TexteFaible, invisible,
+                                    () => PlusTard(id), out TextMeshProUGUI _);
+            }
 
             messageDuPied = NouveauTexte(pied.transform, "Message", "", 8f, AccentRecule);
             messageDuPied.alignment = TextAlignmentOptions.Center;
             messageDuPied.gameObject.SetActive(false);
+        }
+
+        /// <summary>Le pied prend sa place SUR LA LISTE, le seul bloc élastique de `Corps` (enseigne, compteurs et panneau ont une hauteur fixe). Sans ça, à 1080×1920 la somme des
+        /// minima dépassait `Corps` : le pied, seul à pouvoir céder, était écrasé à ses minima (« La prendre » à 50 px au lieu de 86, ses deux gestes sous le bas de `Corps`, « Plus
+        /// tard » à 1 px de la pastille d'onglet). Pied présent ⇒ plancher de la liste abaissé (`CssListeMinAvecPied`) ; sans pied, l'écran est INCHANGÉ (`CssListeMin`).</summary>
+        private void AjusterLaListe(bool avecPied)
+        {
+            if (listeLayout != null) listeLayout.minHeight = Px(avecPied ? CssListeMinAvecPied : CssListeMin);
         }
 
         /// <summary>LE SEUL point de naissance d'un bouton du pied : les deux gestes ne diffèrent que par leur libellé, leur encre et leur action.
@@ -541,12 +555,16 @@ namespace MafiaCleanCity.Operational
             h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
-            go.AddComponent<LayoutElement>().flexibleHeight = 0f;
+            LayoutElement le = go.AddComponent<LayoutElement>();
+            le.flexibleHeight = 0f;
             texte = NouveauTexte(go.transform, "Libelle", libelle, corpsCss, encre);
             texte.fontStyle = TMPro.FontStyles.Bold;
             texte.characterSpacing = 11f;   // `.cta6` letter-spacing .11em
             texte.alignment = TextAlignmentOptions.Center;
             texte.enableWordWrapping = false;
+            // Un geste ne s'ÉCRASE pas : son minimum est sa hauteur naturelle (le texte d'une ligne + les deux marges). Un TMP a un minimum de 0 : sans ça, `Corps` comprime le
+            // pied jusqu'à ses marges seules quand la place manque.
+            le.minHeight = texte.GetPreferredValues(libelle).y + 2f * PxI(7f);
             return b;
         }
 
@@ -617,6 +635,8 @@ namespace MafiaCleanCity.Operational
         private const float CssHautEnseigne  = 51f;   // H_FIXE['enseigne']
         private const float CssHautCompteurs = 42f;   // H_FIXE['compteurs']
         private const float CssHautPann      = 70f;   // H_FIXE['pann']
+        private const float CssListeMin      = 120f;  // plancher de la Liste (le SEUL bloc élastique) sans pied
+        private const float CssListeMinAvecPied = 40f; // … avec le pied : il cède la place des deux gestes (voir `AjusterLaListe`)
         private const float CssTitreCorps    = 17f;
         private const float CssSousTitre     = 6.4f;
         private const float CssCompteurNb    = 14f;
@@ -664,6 +684,7 @@ namespace MafiaCleanCity.Operational
         private static Color TexteFaible => DesignTokens.Current.hudCremeSecondary;
 
         private RectTransform listeRoot;
+        private LayoutElement listeLayout;
         private TextMeshProUGUI sousTitre;
         private readonly TextMeshProUGUI[] compteurNb = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] compteurLib = new TextMeshProUGUI[3];
@@ -827,7 +848,8 @@ namespace MafiaCleanCity.Operational
             AjouterFond(go, DesignTokens.Current.surfaceBase);
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.Horizon.Elast);   // `.elast` : 1 px #2a3648 mesuré
             LayoutElement le = go.AddComponent<LayoutElement>();
-            le.minHeight = Px(120f); le.flexibleHeight = 1f;
+            le.minHeight = Px(CssListeMin); le.flexibleHeight = 1f;
+            listeLayout = le;
 
             GameObject inner = NouveauUI("Cartes", go.transform);
             listeRoot = (RectTransform)inner.transform;

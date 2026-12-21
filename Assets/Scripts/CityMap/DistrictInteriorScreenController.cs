@@ -2708,8 +2708,6 @@ namespace MafiaCleanCity.CityMap
         private const float AchatPuceLargeurCss = 64f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
         private const float AchatTailleTitreCss = 14f, AchatTailleCorpsCss = 12f, AchatTaillePetiteCss = 10f;
         private const int AchatColonnes = 5;
-        /// <summary>Opacité du fond d'une ligne ou d'une puce, au repos et choisie (une valeur d'alpha uGUI, pas une opacité CSS : le client compose en linéaire).</summary>
-        private const float AchatFondAuRepos = 0.10f, AchatFondChoisi = 0.24f;
 
         private DistrictInteriorDto dernierRendu;
         private RectTransform achatRoot;
@@ -2758,14 +2756,16 @@ namespace MafiaCleanCity.CityMap
         }
 
         /// <summary>Un bouton du panneau : une zone qui peint (`fond`) et son texte ; créé par le guichet unique `Retour.NouveauBouton` (UN seul site pour
-        /// l'entrée, les lignes, les puces et l'action — le retour d'appui est celui du client).</summary>
+        /// l'entrée, les lignes, les puces et l'action — le retour d'appui est celui du client). `etat` (lignes et puces) : le fond ET le bord posés ENSEMBLE par
+        /// `Filets.Etat`, des aplats OPAQUES — jamais un voile crème à faible alpha (composé en LINÉAIRE, α 0,24 rendait (124,118,106) : 2,86:1 sous l'or).</summary>
         private Button NouveauBoutonDAchat(Transform parent, string nom, string valeur, float tailleCss, TextAlignmentOptions alignement, Color encre, Color fond,
-                                           UnityEngine.Events.UnityAction action)
+                                           UnityEngine.Events.UnityAction action, EtatDeBloc etat = null)
         {
             GameObject go = NewUIRendu(nom, parent);
             Image zone = go.AddComponent<Image>();
             zone.color = fond;
             zone.raycastTarget = true;
+            if (etat != null) Filets.Etat((RectTransform)go.transform, zone, etat);
             TextMeshProUGUI t = NouveauTexteDAchat("Texte", go.transform, valeur, tailleCss, alignement, encre);
             Stretch((RectTransform)t.transform, new Vector2(FD(8f), 0f), new Vector2(-FD(8f), 0f));
             Button b = Retour.NouveauBouton(go, zone);
@@ -2774,12 +2774,9 @@ namespace MafiaCleanCity.CityMap
             return b;
         }
 
-        private Color FondDAchat(bool choisi)
-        {
-            Color c = DesignTokens.Current.hudCreme;
-            c.a = choisi ? AchatFondChoisi : AchatFondAuRepos;
-            return c;
-        }
+        /// <summary>L'ÉTAT d'une ligne ou d'une puce — REUSE des recettes mesurées de la carte de choix de ㉛ (`.pl-choix`, cadre 68, `Etats.Loi`) : au repos le neutre
+        /// (fond `#1e242b`, bord `#303a44`), CHOISI le teint or (fond `#2e2114`, bord `#8a6a22`). Encre : or sur le fond choisi (9,9:1), crème sur le neutre (≥ 12:1).</summary>
+        private static EtatDeBloc EtatDAchat(bool choisi) => choisi ? DecorsDeScene.Etats.Loi.Risque : DecorsDeScene.Etats.Loi.Neutre;
 
         /// <summary>L'ENTRÉE : sous le titre du district (enfant du titre — la racine garde ses cinq nœuds nommés). Un seul `Button`, un seul `onClick`.</summary>
         private void ConstruireEntreeAchat(Transform titre)
@@ -2869,7 +2866,12 @@ namespace MafiaCleanCity.CityMap
             achatRoot.offsetMin = new Vector2(FD(12f), MafiaCleanCity.Shell.ShellChrome.BottomInsetPx + FD(12f));
             achatRoot.offsetMax = new Vector2(-FD(12f), 0f);
             Image plaque = go.AddComponent<Image>();
-            plaque.color = DesignTokens.Current.ficheGlassBottom;
+            // OPAQUE : la teinte de la plaque de la fiche (`ficheGlassBottom`, rgba(8,13,23,.965)) mais α = 1. En LINÉAIRE, α 0,965 laisse passer 3,5 % de ce qui est dessous : un
+            // libellé de la ville (238) y reste lu à (50,52,56) sur (8,13,23) — le fantôme mesuré par le juge (52,52,55). La fiche, elle, garde son verre fumé (ajusté à .995,
+            // résidu ≈ 11/255) : ici le panneau recouvre un décor de libellés, et la seule valeur qui ne laisse RIEN est 1.
+            Color plaqueOpaque = DesignTokens.Current.ficheGlassBottom;
+            plaqueOpaque.a = 1f;
+            plaque.color = plaqueOpaque;
             plaque.raycastTarget = true;   // un toucher sur le panneau n'est pas un toucher du sol
             VerticalLayoutGroup pile = go.AddComponent<VerticalLayoutGroup>();
             int marge = FDi(AchatMargeCss);
@@ -2898,12 +2900,14 @@ namespace MafiaCleanCity.CityMap
                 string ligne = LibellesBatiment.Type(o.building_type) + " \u00b7 " + AchatDuLocal.MotDeLaBande(o.acquisition_price_band);
                 string typeVise = o.building_type;
                 Button b = NouveauBoutonDAchat(go.transform, "Type_" + typeVise, ligne, AchatTailleCorpsCss, TextAlignmentOptions.MidlineLeft,
-                                               choisi ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, FondDAchat(choisi),
-                                               () => ChoisirLeType(typeVise));
+                                               choisi ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
+                                               () => ChoisirLeType(typeVise), EtatDAchat(choisi));
+                b.GetComponentInChildren<TextMeshProUGUI>().font = DesignTokens.Current.hudSerifFont;   // le titre d'une carte de choix est en serif (㉛)
                 AjouterHauteur(b.gameObject, FD(AchatLigneCss));
             }
 
-            // ── les parcelles LIBRES, par leurs `x,y` (celles du diorama) ──
+            // ── les parcelles LIBRES, par leurs `x,y` (celles du diorama) — nommées par le mot que l'écran donne déjà à un bloc non bâti (`TypeLabel`, servi) ──
+            NouveauTexteDAchat("LibelleParcelles", go.transform, TypeLabel(null), AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
             GameObject grille = NewUI("Parcelles", go.transform);
             GridLayoutGroup g = grille.AddComponent<GridLayoutGroup>();
             g.cellSize = new Vector2(FD(AchatPuceLargeurCss), FD(AchatPuceHauteurCss));
@@ -2916,8 +2920,8 @@ namespace MafiaCleanCity.CityMap
                 bool choisie = blockId == achatBloc;
                 int vise = blockId;
                 NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, bloc.x + "," + bloc.y, AchatTailleCorpsCss, TextAlignmentOptions.Center,
-                                    choisie ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, FondDAchat(choisie),
-                                    () => ChoisirLaParcelle(vise));
+                                    choisie ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
+                                    () => ChoisirLaParcelle(vise), EtatDAchat(choisie));
             }
 
             // ── le COÛT, dit AVANT l'appui (argent propre + la décision de structure du jour ; aucun montant) ──

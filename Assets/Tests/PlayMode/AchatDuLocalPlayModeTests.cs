@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
@@ -80,10 +82,11 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
-        private DistrictInteriorScreenController Monter(DistrictInteriorDto dto)
+        private DistrictInteriorScreenController Monter(DistrictInteriorDto dto, Transform sous = null)
         {
             var hote = new GameObject("AchatHote", typeof(RectTransform));
             montes.Add(hote);
+            if (sous != null) hote.transform.SetParent(sous, false);   // `CanvasRacine.Resoudre` prend le canvas racine du PARENT de l'hôte
             var ecran = hote.AddComponent<DistrictInteriorScreenController>();
             ecran.Render(dto);
             if (ecran.ScreenRoot != null) montes.Add(ecran.ScreenRoot.gameObject);
@@ -446,6 +449,128 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreNotEqual("HUGE", AchatDuLocal.MotDeLaBande("HUGE"), "hors domaine : le mot de la famille, jamais la valeur brute");
             Assert.AreNotEqual("NONE", AchatDuLocal.MotDeLaBande("NONE"), "NONE n'est pas dans le domaine de l'achat (MINOR | MODERATE | MAJOR)");
             Assert.AreEqual("—", AchatDuLocal.MotDeLaBande(null), "aucune bande servie : le tiret de la famille");
+        }
+
+        // ───────────────────────────── R : le RENDU du panneau (pixels) ─────────────────────────────
+        // Juge visuel du 21/12 : ①-4 (un libellé de la ville se lisait À TRAVERS le panneau), ①-5 (lignes = barres grises sans bord), ①-6 (la ligne choisie à 2,86:1).
+        // Une garde sur les PARAMÈTRES (α de la plaque, α du fond) ne prouve rien — Unity compose en LINÉAIRE : α 0,965 laisse passer (50,52,56) d'un blanc de 238, α 0,24 de crème
+        // rend 2,86:1 sous l'or. On RENDRE le panneau (canvas monde 1080×2400, caméra ortho 1 u = 1 px) et on lit les pixels.
+
+        private static float LuminanceWcag(Color32 c)
+        {
+            float Lin(int u) { float v = u / 255f; return v <= 0.04045f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f); }
+            return 0.2126f * Lin(c.r) + 0.7152f * Lin(c.g) + 0.0722f * Lin(c.b);
+        }
+
+        private static float Contraste(Color32 a, Color32 b)
+        {
+            float la = LuminanceWcag(a), lb = LuminanceWcag(b);
+            return (Mathf.Max(la, lb) + 0.05f) / (Mathf.Min(la, lb) + 0.05f);
+        }
+
+        /// <summary>Le rect monde → pixels de la cible (la caméra de mesure : 1 unité de canvas = 1 px, origine en bas à gauche).</summary>
+        private static RectInt EnPixels(Camera cam, RectTransform rt)
+        {
+            var coins = new Vector3[4];
+            rt.GetWorldCorners(coins);
+            Vector3 a = cam.WorldToScreenPoint(coins[0]), b = cam.WorldToScreenPoint(coins[2]);
+            int x0 = Mathf.RoundToInt(Mathf.Min(a.x, b.x)), y0 = Mathf.RoundToInt(Mathf.Min(a.y, b.y));
+            return new RectInt(x0, y0, Mathf.RoundToInt(Mathf.Abs(b.x - a.x)), Mathf.RoundToInt(Mathf.Abs(b.y - a.y)));
+        }
+
+        [UnityTest]
+        public IEnumerator R1_LePanneauRendu_EstOpaque_SesLignesOntUnBord_EtLaChoisieEstLisible()
+        {
+            const int L = 1080, H = 2400;
+            var cvGo = new GameObject("CanvasDeMesure", typeof(RectTransform), typeof(Canvas));
+            montes.Add(cvGo);
+            Canvas canvas = cvGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var cvRt = (RectTransform)cvGo.transform;
+            cvRt.sizeDelta = new Vector2(L, H);
+            cvRt.position = Vector3.zero;
+            var camGo = new GameObject("CamMesure", typeof(Camera));
+            montes.Add(camGo);
+            Camera cam = camGo.GetComponent<Camera>();
+            cam.orthographic = true; cam.orthographicSize = H / 2f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 100f;
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
+            cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+            var rt = new RenderTexture(L, H, 24, RenderTextureFormat.ARGB32);
+            cam.targetTexture = rt;
+            canvas.worldCamera = cam;
+
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE"), Option("stash", "MINOR") }), cvGo.transform);
+            Ouvrir(e);
+            // la SONDE : un aplat BLANC posé JUSTE sous le panneau (frère juste avant lui : ni le fond ni le sol de la ville ne la recouvrent) — tout ce qui se lit à travers la plaque, on le voit
+            Transform panneau = e.ScreenRoot.Find("AchatDuLocal");
+            var sonde = new GameObject("SondeBlanche", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            sonde.transform.SetParent(e.ScreenRoot, false);
+            sonde.transform.SetSiblingIndex(panneau.GetSiblingIndex());
+            var sRt = (RectTransform)sonde.transform;
+            sRt.anchorMin = Vector2.zero; sRt.anchorMax = Vector2.one; sRt.offsetMin = sRt.offsetMax = Vector2.zero;
+            sonde.GetComponent<Image>().color = Color.white;
+            sonde.GetComponent<Image>().raycastTarget = false;
+
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)e.ScreenRoot);
+            Canvas.ForceUpdateCanvases();
+            yield return null; yield return null;
+            cam.Render();
+            RenderTexture avant = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(L, H, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, L, H), 0, 0);
+            tex.Apply();
+            RenderTexture.active = avant;
+            Color32[] px = tex.GetPixels32();
+            Object.DestroyImmediate(tex);
+            Color32 Pixel(int x, int y) => px[Mathf.Clamp(y, 0, H - 1) * L + Mathf.Clamp(x, 0, L - 1)];
+
+            // ── ①-4 : rien ne se lit À TRAVERS la plaque. Bande de marge basse du panneau (aucune encre dessus), sur une sonde blanche.
+            RectInt plaque = EnPixels(cam, (RectTransform)e.ScreenRoot.Find("AchatDuLocal"));
+            Assert.Greater(plaque.width, L / 2, "précondition : le panneau est mesuré (large)");
+            Color32 dessus = Pixel(plaque.xMin + plaque.width / 2, plaque.yMax + 40);
+            Assert.GreaterOrEqual(Mathf.Min(dessus.r, Mathf.Min(dessus.g, dessus.b)), 240, "contrôle positif : au-dessus du panneau, la sonde BLANCHE se rend blanche (l'instrument voit ce qu'il y a dessous)");
+            int traversants = 0, total = 0;
+            for (int y = plaque.yMin + 6; y < plaque.yMin + 30; y++)
+                for (int x = plaque.xMin + 30; x < plaque.xMax - 30; x++)
+                {
+                    total++;
+                    Color32 c = Pixel(x, y);
+                    if (Mathf.Max(c.r, Mathf.Max(c.g, c.b)) > 30) traversants++;   // la plaque est (8,13,23) ; à α 0,965 le blanc dessous remonte à (50,52,56)
+                }
+            Assert.Greater(total, 1000, "anti-vacuité : la bande mesurée est assez large");
+            Assert.AreEqual(0, traversants, "des pixels de la plaque laissent passer ce qui est dessous (" + traversants + " / " + total + ")");
+
+            // ── ①-5 / ①-6 : chaque ligne de type a un BORD, et son encre est lisible (≥ 4,5:1) — la choisie comme celle au repos.
+            foreach (string nom in new[] { "Type_lab", "Type_stash" })
+            {
+                var ligne = (RectTransform)Bouton(e, nom).transform;
+                RectInt r = EnPixels(cam, ligne);
+                var compte = new Dictionary<Color32, int>();
+                for (int y = r.yMin + 8; y < r.yMax - 8; y++)
+                    for (int x = r.xMin + 8; x < r.xMax - 8; x++)
+                    {
+                        Color32 c = Pixel(x, y);
+                        compte.TryGetValue(c, out int n); compte[c] = n + 1;
+                    }
+                Color32 fond = compte.OrderByDescending(k => k.Value).First().Key;
+                Color32 encre = fond; float meilleur = 0f;
+                foreach (Color32 c in compte.Keys) { float k = Contraste(c, fond); if (k > meilleur) { meilleur = k; encre = c; } }
+                Assert.GreaterOrEqual(Contraste(encre, fond), 4.5f, nom + " : l'encre " + encre + " sur " + fond + " = " + Contraste(encre, fond).ToString("0.00") + ":1, sous le plancher 4,5:1");
+                float plusLoin = 0f; Color32 bord = fond;
+                for (int x = r.xMin; x <= r.xMin + 6; x++)   // le bord fait 1 px CSS (≈ 3,6 px) : on balaie ses premiers pixels, pas un seul
+                {
+                    Color32 c = Pixel(x, r.yMin + r.height / 2);
+                    float d = Filets.Distance255(new Color(c.r / 255f, c.g / 255f, c.b / 255f), new Color(fond.r / 255f, fond.g / 255f, fond.b / 255f));
+                    if (d > plusLoin) { plusLoin = d; bord = c; }
+                }
+                Assert.Greater(plusLoin, 8f, nom + " : un BORD se voit autour de la ligne (le plus écarté du fond " + fond + " : " + bord + ")");
+            }
+            cam.targetTexture = null;
+            rt.Release();
+            Object.DestroyImmediate(rt);
         }
     }
 }
