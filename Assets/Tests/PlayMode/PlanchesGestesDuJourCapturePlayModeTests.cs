@@ -330,7 +330,7 @@ namespace MafiaCleanCity.Capture.Tests
             }
 
             yield return Planche("J03", "HorizonPied", null, true, "㊱ L'horizon — le pied");
-            Noter("J03", "㊱ L'horizon — le pied", Fabrique + $"HorizonScreenController · flux FABRIQUÉ d'UNE carte (clés capability.recruit_scout[.name] NON servies : le titre EST la clé, comme l'écran la montre), abordable, `seen`, sans condition · "
+            Noter("J03", "㊱ L'horizon — le pied", Fabrique + $"HorizonScreenController · flux FABRIQUÉ d'UNE carte (clés capability.recruit_scout[.name] NON servies : depuis le lot HORIZON du 21/12 le titre se replie sur « L'horizon » et ne montre plus la clé), abordable, `seen`, sans condition · "
                   + $"gestes « {prendre.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {prendre.interactable}) et « {plusTard.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {plusTard.interactable}) dans `Corps/Pied` · aucun geste touché (aucun POST)", RefHorizon);
         }
 

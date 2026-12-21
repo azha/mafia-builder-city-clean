@@ -194,7 +194,16 @@ namespace MafiaCleanCity.Operational.Tests
         /// <summary>Un titre de panneau SERVI, assez long pour passer à plusieurs lignes à 1080 de large.</summary>
         private const string TitreLong = "Ce qui s’ouvre, et pourquoi — ce que vos consignes aux lieutenants rendent possible dès demain matin, carte après carte";
 
-        private sealed class MesureDuPanneau { public float Recouvrement; public float DepassePied; public float LignesTitre; }
+        /// <summary>Le rectangle MONDE de l'encre rendue (ses glyphes), pas du rect du texte.</summary>
+        private static Rect EncreDe(TextMeshProUGUI t)
+        {
+            t.ForceMeshUpdate();
+            Bounds b = t.textBounds;
+            Vector3 a = t.rectTransform.TransformPoint(b.min), z = t.rectTransform.TransformPoint(b.max);
+            return Rect.MinMaxRect(Mathf.Min(a.x, z.x), Mathf.Min(a.y, z.y), Mathf.Max(a.x, z.x), Mathf.Max(a.y, z.y));
+        }
+
+        private sealed class MesureDuPanneau { public float Recouvrement; public float PanneauEcrase; public float PiedEcrase; public float LignesTitre; }
 
         /// <summary>Monte l'écran dans un canvas MONDE L×H (1 u = 1 px) sous le chrome de J03 (inset bas 245) ; mesure sur le RECTANGLE MONTÉ.
         /// `figee` = CONTRÔLE : la hauteur du panneau est refigée à son ancien plancher (min = preferred), l'état d'avant le correctif.</summary>
@@ -226,16 +235,22 @@ namespace MafiaCleanCity.Operational.Tests
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)corps);
                 Canvas.ForceUpdateCanvases();
 
-                var titre = (RectTransform)corps.Find("Panneau/Titre");
-                var texte = (RectTransform)corps.Find("Panneau/Texte");
-                var c = new Vector3[4];
-                titre.GetWorldCorners(c); float basTitre = c[0].y;
-                texte.GetWorldCorners(c); float hautTexte = c[1].y;
-                sortie.Recouvrement = basTitre - hautTexte < 0f ? hautTexte - basTitre : 0f;   // > 0 ⇒ le titre descend dans le paragraphe
-                sortie.LignesTitre = corps.Find("Panneau/Titre").GetComponent<TextMeshProUGUI>().textInfo.lineCount;
-                corps.GetComponent<RectTransform>().GetWorldCorners(c); float basCorps = c[0].y;
-                ((RectTransform)corps.Find("Pied/PlusTard")).GetWorldCorners(c);
-                sortie.DepassePied = basCorps - c[0].y > 0.5f ? basCorps - c[0].y : 0f;
+                // ⛔ L'ENCRE, PAS LES RECTS : deux frères d'un `VerticalLayoutGroup` ne se chevauchent JAMAIS (positions cumulatives, le manque de place
+                // réduit la TAILLE) — le recouvrement de TD-1406 est un débordement d'encre (TMP en Overflow). Instrument : `ExceptionsNonRecouvrement`.
+                TextMeshProUGUI titre = corps.Find("Panneau/Titre").GetComponent<TextMeshProUGUI>();
+                TextMeshProUGUI texte = corps.Find("Panneau/Texte").GetComponent<TextMeshProUGUI>();
+                float basEncreTitre = EncreDe(titre).yMin, hautEncreTexte = EncreDe(texte).yMax;
+                sortie.Recouvrement = hautEncreTexte > basEncreTitre ? hautEncreTexte - basEncreTitre : 0f;   // > 0 ⇒ l'encre du titre descend dans celle du paragraphe
+                sortie.LignesTitre = titre.textInfo.lineCount;
+                // la condition de la correction : le panneau a SA hauteur naturelle (le déficit contre Σpref est pris sur lui seul : seul `pref > min` de `Corps`)
+                var pann = (RectTransform)corps.Find("Panneau");
+                float manque = LayoutUtility.GetPreferredHeight(pann) - pann.rect.height;
+                sortie.PanneauEcrase = manque > 0.5f ? manque : 0f;
+                // …et le pied garde les siennes (volet « non-écrasement » de G8)
+                var prendre = (RectTransform)corps.Find("Pied/Prendre");
+                var plusTard = (RectTransform)corps.Find("Pied/PlusTard");
+                float m1 = LayoutUtility.GetPreferredHeight(prendre) - prendre.rect.height, m2 = LayoutUtility.GetPreferredHeight(plusTard) - plusTard.rect.height;
+                sortie.PiedEcrase = Mathf.Max(0f, Mathf.Max(m1, m2) > 0.5f ? Mathf.Max(m1, m2) : 0f);
             }
             finally
             {
@@ -253,7 +268,8 @@ namespace MafiaCleanCity.Operational.Tests
                 yield return Mesurer(1080, H, false, m);
                 Assert.Greater(m.LignesTitre, 1f, $"précondition ({H}) : le titre servi passe sur plusieurs lignes (sinon la garde ne mesure rien)");
                 Assert.LessOrEqual(m.Recouvrement, 0.5f, $"1080×{H} : le titre du panneau descend de {m.Recouvrement:0.0} px dans son paragraphe");
-                Assert.AreEqual(0f, m.DepassePied, 0.5f, $"1080×{H} : « Plus tard » finit {m.DepassePied:0} px sous le bas de `Corps`");
+                Assert.AreEqual(0f, m.PanneauEcrase, 0.5f, $"1080×{H} : le panneau est écrasé de {m.PanneauEcrase:0} px sous sa hauteur naturelle (Σ des préférées de `Corps` > sa hauteur)");
+                Assert.AreEqual(0f, m.PiedEcrase, 0.5f, $"1080×{H} : un geste du pied est écrasé de {m.PiedEcrase:0} px sous sa hauteur naturelle");
                 if (hote != null) { Object.DestroyImmediate(hote); hote = null; }
                 GameObject r = GameObject.Find("HorizonRoot"); if (r != null) Object.DestroyImmediate(r);
             }

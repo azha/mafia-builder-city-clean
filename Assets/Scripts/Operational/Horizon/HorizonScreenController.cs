@@ -187,7 +187,7 @@ namespace MafiaCleanCity.Operational
             //    d'en-tête (voir `RendreEchelle`) ; le mécanisme, lui, est intact.
             RendreEchelle(DerniereProgression);
 
-            // ⛔ LE PANNEAU (lot HORIZON, contrat §2, 21/12) : plus aucun littéral du client — chaque phrase passe par sa clé FIXÉE
+            // ⛔ LE PANNEAU (lot HORIZON, contrat §2, 21/12) : plus aucun littéral nu dans le panneau des cartes ni dans l'état vide (le chemin d'erreur `RendreEtatIndisponible` garde les siens, TD-1411) — chaque phrase passe par sa clé FIXÉE
             //    (`horizon.bloc.*`, `horizon.geste.*`), repli FR = la valeur du contrat, comptée par `Libelle.Gabarit`.
             //    Cartes présentes : le titre dit ce que le bloc est, les phrases disent ce que chaque geste ENGAGE (coût de « La prendre »,
             //    retour de « Plus tard ») — et seulement les gestes que le pied OFFRE (aucune carte à prendre ⇒ aucune phrase de geste).
@@ -226,17 +226,18 @@ namespace MafiaCleanCity.Operational
         /// classe `I18nHorsLibelle` exige une référence servie, jamais une variable locale.</summary>
         private static string NomServi(HorizonCardDto c) =>
             c != null && MafiaCleanCity.I18n.I18nCatalog.Connait(c.name_i18n_key)
-                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.name_i18n_key)) : null;
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.name_i18n_key), c.name_i18n_key) : null;
 
         private static string DescServie(HorizonCardDto c) =>
             c != null && MafiaCleanCity.I18n.I18nCatalog.Connait(c.desc_i18n_key)
-                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.desc_i18n_key)) : null;
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(c.desc_i18n_key), c.desc_i18n_key) : null;
 
         private static string PredicatServi(HorizonPredicateDto pr) =>
             pr != null && MafiaCleanCity.I18n.I18nCatalog.Connait(pr.desc_i18n_key)
-                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(pr.desc_i18n_key)) : null;
+                ? NonVide(MafiaCleanCity.I18n.I18nCatalog.Traduire(pr.desc_i18n_key), pr.desc_i18n_key) : null;
 
-        private static string NonVide(string t) => string.IsNullOrWhiteSpace(t) ? null : t;
+        /// <summary>Un texte vide, ou égal à SA CLÉ (`Traduire` rend la clé quand la valeur du catalogue est null), n'est pas un texte servi.</summary>
+        private static string NonVide(string t, string cle) => string.IsNullOrWhiteSpace(t) || t == cle ? null : t;
 
         /// <summary>Les cartes du flux. Chacune porte son titre (une CLÉ), son statut, ses conditions (son coût n'est PAS
         /// affiché : aucun nom de fiction pour la grandeur débitée, décision f2 08/10) — et, si elle a reculé, son cadre rouge et sa phrase.
