@@ -38,6 +38,8 @@ namespace MafiaCleanCity.CityMap.Tests
             // que la clé `forensic.statut.<valeur>` / `forensic.acteur.<type>` (servie FR+EN) n'est pas chargée — dans Libelle, pas hors.
             { "ForensicScreenController.cs::RepliDuStatut", "repli de ParValeur sur `forensic.statut.<valeur servie>` — dans Libelle, pas hors" },
             { "ForensicScreenController.cs::RepliDuType", "repli de ParValeur sur `forensic.acteur.<type servi>` — dans Libelle, pas hors" },
+            // ㊴ LE PRIX DU RENSEIGNEMENT : `LocaleDArgent` rend un CODE DE LANGUE (« en » / « fr »), l'argument `locale` de `Argent.DepuisCentimes` — jamais un mot affiché.
+            { "ForensicScreenController.cs::LocaleDArgent", "code de langue passé à `Argent.DepuisCentimes` (« en » / « fr »), pas un texte affiché" },
             { "SettingsScreenController.cs::*", "endonymes « Français » / « English » (décision f2 du 23/09)" },
         };
 
