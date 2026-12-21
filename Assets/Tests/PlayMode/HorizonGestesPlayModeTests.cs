@@ -35,12 +35,15 @@ namespace MafiaCleanCity.Operational.Tests
         private readonly List<string> recues = new List<string>();
         private int statutAdopt = 200, statutDefer = 200;
         private string corpsRefus = "";
+        private const string FluxVide = "{\"payload\":{\"data\":{\"cards\":[]}}}";
+        private string corpsFlux = FluxVide;          // ce que `GET /v1/meta/horizon-feed` SERT
+        private string corpsFluxApresDefer = null;    // si non nul : ce que le flux sert APRÈS un report réussi (la carte reportée QUITTE le flux, contrat HORIZON §3)
 
         [SetUp]
         public void SetUp()
         {
             I18nCatalog.Oublier();   // le repli d'écran est la valeur lue : aucun bundle résiduel d'un test voisin
-            statutAdopt = 200; statutDefer = 200; corpsRefus = "";
+            statutAdopt = 200; statutDefer = 200; corpsRefus = ""; corpsFlux = FluxVide; corpsFluxApresDefer = null;
             lock (recues) recues.Clear();
         }
 
@@ -86,8 +89,8 @@ namespace MafiaCleanCity.Operational.Tests
                 int statut = 503;   // la progression (seconde route du chargement) : son échec est non fatal, c'est le contrat
                 string reponse = "";
                 if (ctx.Request.HttpMethod == "POST" && route == "/v1/meta/horizon/adopt") { statut = statutAdopt; reponse = statut == 200 ? "{\"payload\":{\"data\":{}}}" : corpsRefus; }
-                else if (ctx.Request.HttpMethod == "POST" && route.StartsWith("/v1/meta/horizon-feed/") && route.EndsWith("/defer")) { statut = statutDefer; reponse = statut == 200 ? "{\"payload\":{\"data\":{}}}" : corpsRefus; }
-                else if (ctx.Request.HttpMethod == "GET" && route == "/v1/meta/horizon-feed") { statut = 200; reponse = "{\"payload\":{\"data\":{\"cards\":[]}}}"; }
+                else if (ctx.Request.HttpMethod == "POST" && route.StartsWith("/v1/meta/horizon-feed/") && route.EndsWith("/defer")) { statut = statutDefer; reponse = statut == 200 ? "{\"payload\":{\"data\":{}}}" : corpsRefus; if (statut == 200 && corpsFluxApresDefer != null) corpsFlux = corpsFluxApresDefer; }
+                else if (ctx.Request.HttpMethod == "GET" && route == "/v1/meta/horizon-feed") { statut = 200; reponse = corpsFlux; }
                 byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse);
                 ctx.Response.StatusCode = statut;
                 ctx.Response.ContentType = "application/json";
@@ -313,6 +316,41 @@ namespace MafiaCleanCity.Operational.Tests
                 List<string> r = Recues();
                 Assert.IsTrue(r.Any(x => x.StartsWith("POST /v1/meta/horizon-feed/c-1/defer ")), "le report part avec l'identifiant de la carte, dans l'URL : " + string.Join(" | ", r));
                 Assert.IsFalse(r.Any(x => x.Contains("/horizon/adopt")), "« Plus tard » n'adopte rien");
+            }
+            finally { if (es != null) Object.DestroyImmediate(es); }
+        }
+
+        /// <summary>LOT HORIZON — « Plus tard » SUR RÉPONSE SERVIE : le flux sert la carte, le report réussit, le flux relu ne la porte plus (contrat §3 : la carte
+        /// reportée QUITTE `GET /v1/meta/horizon-feed`). Mesuré sur l'ARBRE : une carte dessinée avant, aucune après, l'état vide à sa place. Le corps est CELUI QUE L'ÉCRAN
+        /// REÇOIT par le réseau (`Charger()`), pas un `RendrePourTest`. ⚠️ Prouve ce que l'écran fait de la réponse, pas que le back la sert (parcours E2E : le gate de f2).</summary>
+        [UnityTest, Timeout(60000)]
+        [Category("ScreenC6")]
+        public IEnumerator ScreenC6G10_PlusTard_RechargeLeFlux_LaCarteReportee_N_YEstPlus()
+        {
+            DemarrerLeBack();
+            corpsFlux = "{\"payload\":{\"data\":{\"cards\":[{\"card_id\":\"c-1\",\"capability_key\":\"capability.vocab_tier_3\",\"name_i18n_key\":\"capability.vocab_tier_3.name\",\"desc_i18n_key\":\"capability.vocab_tier_3.desc\",\"view_status\":\"seen\",\"adoption_cost\":3,\"affordable\":true,\"predicate_regressed\":false,\"visible_predicates\":[]}]}}}";
+            corpsFluxApresDefer = FluxVide;
+            HorizonScreenController ecran = Monter();
+            ecran.SetToken("jeton-de-test");
+            yield return null;
+            yield return ecran.Charger();
+            yield return null; yield return null;
+            Transform corps = Corps();
+            Assert.AreEqual(1, CartesDans(corps), "anti-vacuité : la carte SERVIE est dessinée avant le geste (corps reçu par le réseau)");
+            Assert.IsNotNull(ecran.DernierChargement, "un corps a été reçu");
+
+            GameObject es = EventSystem.current == null ? new GameObject("fil_es", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule)) : null;
+            try
+            {
+                int avant = ecran.ChargementsLances;
+                Assert.IsTrue(ProductionClickSupport.Click(Bouton(corps, "PlusTard")), "le clic atteint un gestionnaire");
+                yield return Jusque(() => ecran.ChargementsLances == avant + 1 && CartesDans(Corps()) == 0);
+                Assert.AreEqual(avant + 1, ecran.ChargementsLances, "le report RECHARGE le flux");
+                Assert.AreEqual(0, CartesDans(Corps()), "la carte reportée n'est plus dans le flux relu : elle n'est plus dessinée");
+                Assert.IsNotNull(Corps().GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "MessageVide"), "l'écran retombe sur son état vide");
+                Assert.AreEqual(0, BoutonsDans(Corps()).Length, "plus de carte ⇒ plus de pied");
+                List<string> r = Recues();
+                Assert.IsTrue(r.Count(x => x.StartsWith("GET /v1/meta/horizon-feed ")) >= 2, "le flux a été lu AVANT et APRÈS le report : " + string.Join(" | ", r));
             }
             finally { if (es != null) Object.DestroyImmediate(es); }
         }
