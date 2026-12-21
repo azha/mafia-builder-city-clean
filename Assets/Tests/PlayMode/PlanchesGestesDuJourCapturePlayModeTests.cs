@@ -129,6 +129,7 @@ namespace MafiaCleanCity.Capture.Tests
             yield return EtatAchatDuLocal();
             yield return EtatRivaux();
             yield return EtatHorizon();
+            yield return EtatHorizonVide();
             yield return EtatFiliere();
             Assert.IsEmpty(trous, "liste(s) qui débordent à la résolution de capture sans que le défilement atteigne leur bout (contenu INATTEIGNABLE) :\n" + string.Join("\n", trous));
             Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) ou hors cadre — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
@@ -309,8 +310,9 @@ namespace MafiaCleanCity.Capture.Tests
                 {
                     new HorizonCardDto
                     {
-                        card_id = "carte-fabriquee", capability_key = "capability.recruit_scout", name_i18n_key = "capability.recruit_scout.name",
-                        view_status = "seen", adoption_cost = 3, affordable = true, predicate_regressed = false, visible_predicates = new HorizonPredicateDto[0],
+                        card_id = "carte-fabriquee", capability_key = "capability.vocab_tier_3", name_i18n_key = "capability.vocab_tier_3.name",
+                        desc_i18n_key = "capability.vocab_tier_3.desc", view_status = "seen", adoption_cost = 3, affordable = true, predicate_regressed = false,
+                        visible_predicates = new[] { new HorizonPredicateDto { predicate_type = "EXCEPTIONS_HANDLED_MIN", desc_i18n_key = "capability.vocab_tier_3.predicate.exceptions_handled_min" } },
                     },
                 },
             });
@@ -329,9 +331,44 @@ namespace MafiaCleanCity.Capture.Tests
                 yield break;
             }
 
+            // le discriminant : les mots viennent du bundle SERVI au compte neuf — jamais d'un dictionnaire posé par le test
+            var textes = corps.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text ?? "").ToList();
+            var manquants = new[] { "capability.vocab_tier_3.name", "capability.vocab_tier_3.desc", "capability.vocab_tier_3.predicate.exceptions_handled_min" }
+                .Where(k => !MafiaCleanCity.I18n.I18nCatalog.Connait(k) || !textes.Any(t => t.Contains(MafiaCleanCity.I18n.I18nCatalog.Traduire(k)))).ToList();
+            if (manquants.Count > 0 || textes.Any(t => t.Contains("capability.")))
+            {
+                Noter("J03", "㊱ L'horizon — le pied", $"ÉCHEC : mots non rendus depuis le bundle ({string.Join(", ", manquants)}) · textes : {string.Join(" | ", textes)}", RefHorizon);
+                yield break;
+            }
+
             yield return Planche("J03", "HorizonPied", null, true, "㊱ L'horizon — le pied");
-            Noter("J03", "㊱ L'horizon — le pied", Fabrique + $"HorizonScreenController · flux FABRIQUÉ d'UNE carte (clés capability.recruit_scout[.name] NON servies : depuis le lot HORIZON du 21/12 le titre se replie sur « L'horizon » et ne montre plus la clé), abordable, `seen`, sans condition · "
+            Noter("J03", "㊱ L'horizon — le pied", Fabrique + $"HorizonScreenController · flux FABRIQUÉ d'UNE carte (clés RÉELLES de capability.vocab_tier_3 : nom, description, une condition, résolues par le bundle SERVI), abordable, `seen` · textes rendus : {string.Join(" | ", textes.Where(t => t.Length > 0))} · "
                   + $"gestes « {prendre.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {prendre.interactable}) et « {plusTard.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {plusTard.interactable}) dans `Corps/Pied` · aucun geste touché (aucun POST)", RefHorizon);
+        }
+
+        /// <summary>J05 — l'état vide, SERVI : le flux d'un compte neuf (`GET /v1/meta/horizon-feed`, aucune carte), rien de fabriqué.</summary>
+        private IEnumerator EtatHorizonVide()
+        {
+            yield return RamenerALaCarte();
+            shell.MonterLocataireEnSurimpression<HorizonScreenController>();
+            const string cle = "horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions";
+            Transform corps = null;
+            bool Pret()
+            {
+                Transform racine = Descendant(shell.ContentSlot, "HorizonRoot");
+                corps = racine != null ? racine.Find("Corps") : null;
+                return corps != null && MafiaCleanCity.I18n.I18nCatalog.Connait(cle)
+                       && corps.GetComponentsInChildren<TextMeshProUGUI>(true).Any(t => (t.text ?? "").Contains(MafiaCleanCity.I18n.I18nCatalog.Traduire(cle)));
+            }
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (!Pret() && Time.realtimeSinceStartup < fin) yield return null;
+            if (!Pret()) { Noter("J05", "㊱ L'horizon — vide", "ÉCHEC : la phrase servie de l'état vide n'est pas rendue en 20 s", RefHorizon); yield break; }
+            yield return Frames(10);
+            EffacerLesToasts();
+            yield return null;
+            yield return Planche("J05", "HorizonVide", null, true, "㊱ L'horizon — vide");
+            Noter("J05", "㊱ L'horizon — vide", "état SERVI (compte neuf, flux réel, rien de fabriqué) · textes rendus : "
+                  + string.Join(" | ", corps.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).Where(t => !string.IsNullOrEmpty(t))), RefHorizon);
         }
 
         // ═══ ㊵ LA FILIÈRE — J04a (la feuille ouverte) · J04b (une rangée choisie) ═════════════════════════════════════════════════════════════════════
