@@ -40,6 +40,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private Coroutine relectureALEcheance;
         private bool enArrierePlan, planEnCours;
         private string decisionAConfirmer;  // PROMOTE_TO_DEFAULT | REVOKE touché sous un cycle engagé, en attente de confirmation
+        private string confirmationDe;      // le lieutenant ouvert à ce toucher : la confirmation ne vaut que pour lui
 
         private RectTransform plansSection, plansRows;
         private TextMeshProUGUI plansTitre, avertissementCycle;
@@ -161,33 +162,34 @@ namespace MafiaCleanCity.Operational.Lieutenant
             EnsureInitialized();
             string ordreId = TimelineCourante?.current_standing_order_id;
             if (!IsAuthenticated || planEnCours || string.IsNullOrEmpty(ordreId)) yield break;
-            bool ok = false;
-            yield return CreerLePlan(ordreId, () => ok = true);
-            if (Destroyed || !ok) yield break;
-            SetOutcome(Libelle.De("famille", "ecran", "Décision appliquée ✓"), AccentMild);
+            yield return CreerLePlan(ordreId, apresSignature: false);
         }
 
         /// <summary>Crée le plan, relit l'écran, et dit le refus s'il y en a un. Le mot du refus se choisit APRÈS la relecture : les deux 409
-        /// (ordre échu, cycle déjà engagé) portent le même code, et c'est la fraîcheur servie de l'ordre qui les sépare.</summary>
-        private IEnumerator CreerLePlan(string ordreId, Action reussi)
+        /// (ordre échu, cycle déjà engagé) portent le même code, et c'est la fraîcheur servie de l'ordre qui les sépare.
+        /// `apresSignature` : l'ordre vient d'être signé ; un plan refusé ne l'annule pas, le bilan dit donc l'ordre, et le refus s'ajoute.</summary>
+        private IEnumerator CreerLePlan(string ordreId, bool apresSignature)
         {
             string id = LastRecruitedId;
             planEnCours = true;
-            bool ok = false; long code = 0; string servie = null;
-            yield return planClient.CreerPlan(ordreId, FenetreEngagee, RegleEngagee, Token, _ => ok = true, (c, m) =>
+            try   // tenu jusqu'à la fin de la relecture : le bouton est encore armé tant que la timeline n'est pas relue
             {
-                code = c;
-                servie = planClient.DernierePhraseDeRefus;
-                Debug.LogWarning($"[Lieutenant] création de plan refusée ({c}) : {m}");
-            });
-            planEnCours = false;
-            if (Destroyed || id != LastRecruitedId) yield break;
-            DernierRefusDePlan = null;
-            if (decisionsRefusText != null) decisionsRefusText.text = "";
-            yield return RefreshBands();
-            if (Destroyed || id != LastRecruitedId) yield break;
-            if (ok) reussi?.Invoke();
-            else DireLeRefus(servie, MotDuRefusDePlan(code, CurrentBands?.standing_order?.freshness));
+                bool ok = false; long code = 0; string servie = null;
+                yield return planClient.CreerPlan(ordreId, FenetreEngagee, RegleEngagee, Token, _ => ok = true, (c, m) =>
+                {
+                    code = c;
+                    servie = planClient.DernierePhraseDeRefus;
+                    Debug.LogWarning($"[Lieutenant] création de plan refusée ({c}) : {m}");
+                });
+                if (Destroyed || id != LastRecruitedId) yield break;
+                DernierRefusDePlan = null;
+                if (decisionsRefusText != null) decisionsRefusText.text = "";
+                yield return RefreshBands();
+                if (Destroyed || id != LastRecruitedId) yield break;
+                if (!ok) DireLeRefus(servie, MotDuRefusDePlan(code, CurrentBands?.standing_order?.freshness));
+                if (ok || apresSignature) SetOutcome(Libelle.De("famille", "ecran", "Décision appliquée ✓"), AccentMild);
+            }
+            finally { planEnCours = false; }
         }
 
         /// <summary>Pure. Le mot de l'écran pour un plan refusé, quand le back ne sert pas de phrase.</summary>
@@ -238,13 +240,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public void ToucherDecisionQuiTueLOrdre(string kind)
         {
             if (!AvertissementCycleVisible) { StartCoroutine(DecideOrdre(kind)); return; }
-            decisionAConfirmer = decisionAConfirmer == kind ? null : kind;
+            decisionAConfirmer = decisionAConfirmer == kind && confirmationDe == LastRecruitedId ? null : kind;
+            confirmationDe = LastRecruitedId;
             RenderPlans();
         }
 
         private void ConfirmerInterruption()
         {
-            string kind = decisionAConfirmer;
+            string kind = confirmationDe == LastRecruitedId ? decisionAConfirmer : null;   // un autre lieutenant a pu être ouvert depuis
             decisionAConfirmer = null;
             RenderPlans();
             if (!string.IsNullOrEmpty(kind)) StartCoroutine(DecideOrdre(kind));
@@ -322,7 +325,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // Un plan actif dont l'horloge ne dit pas l'état : prévenir à tort coûte un mot, se taire à tort coûte un cycle.
             bool prevenir = etat == EtatDePlan.CycleAVenir || (etat == EtatDePlan.CycleEnjambe && !minuteDeJeu.HasValue);
             avertissementCycle.gameObject.SetActive(prevenir);
-            if (!prevenir) decisionAConfirmer = null;
+            if (!prevenir || confirmationDe != LastRecruitedId) decisionAConfirmer = null;
             confirmerInterruptionButton.gameObject.SetActive(decisionAConfirmer != null);
 
             for (int i = plansRows.childCount - 1; i >= 0; i--)
@@ -337,7 +340,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             ExecutionPlanProjection[] plans = (t.plans ?? Array.Empty<ExecutionPlanProjection>()).Where(p => p != null).Reverse().ToArray();
             plansTitre.gameObject.SetActive(plans.Length > 0);
             foreach (ExecutionPlanProjection p in plans)   // le plus récent d'abord
-                AddStatusRow("plan", PlanStatusLabel(p.plan_status),
+                AddStatusRow("plan_" + p.plan_id, PlanStatusLabel(p.plan_status),
                     string.Join(" · ", (p.slots ?? Array.Empty<ExecutionCycleSlotProjection>()).Where(s => s != null).Select(s => SlotStatusLabel(s.slot_status))),
                     p.plan_status == "ACTIVE" || p.plan_status == "COMPLETED" ? AccentMild : AccentModerate, parent: plansRows);
         }

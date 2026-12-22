@@ -113,6 +113,22 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(ctl.AvertissementCycleVisible, "aucun plan actif : rien à annoncer, même sans horloge");
         }
 
+        // Revue ⊥ r1 : la confirmation touchée sur un lieutenant ne doit jamais retirer l'ordre d'un AUTRE.
+        [Test]
+        public void P2bis_LaConfirmationNeSuitPasUnAutreLieutenant()
+        {
+            var ctl = Monter();
+            ctl.OpenLieutenant("lt-a");   // non authentifié : rien ne part
+            ctl.RendreBandesPourTest(Bandes("FRESH"));
+            ctl.RendreTimelinePourTest(Timeline(Ordre, "LOW", Plan("ACTIVE")), 100);
+            ctl.ToucherDecisionQuiTueLOrdre("REVOKE");
+            Assert.IsTrue(ctl.ConfirmerInterruptionButton.gameObject.activeSelf, "contrôle : la confirmation est ouverte sur lt-a");
+            ctl.OpenLieutenant("lt-b");
+            ctl.RendreTimelinePourTest(Timeline(Ordre, "LOW", Plan("ACTIVE")), 100);
+            Assert.IsTrue(ctl.AvertissementCycleVisible, "contrôle : lt-b a aussi un cycle engagé");
+            Assert.IsFalse(ctl.ConfirmerInterruptionButton.gameObject.activeSelf, "rien n'a été touché sur lt-b : rien à confirmer");
+        }
+
         // ═══ P3 — le palier et la pile ════════════════════════════════════════════════════════════════════════════════
 
         [Test]

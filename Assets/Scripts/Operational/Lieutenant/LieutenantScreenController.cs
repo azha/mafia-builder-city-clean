@@ -3578,7 +3578,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             ModeOrdre = false;
             MajModeOrdre();
             // Signer engage le premier cycle (TD-1330). Un refus du plan n'annule pas l'ordre : il se dit à part, l'ordre reste signé.
-            if (!string.IsNullOrEmpty(ordreId)) yield return CreerLePlan(ordreId, null);
+            if (!string.IsNullOrEmpty(ordreId)) yield return CreerLePlan(ordreId, apresSignature: true);
             else yield return RefreshBands();   // « Ordre permanent · en cours » vient du GET, jamais d'une supposition
         }
 
