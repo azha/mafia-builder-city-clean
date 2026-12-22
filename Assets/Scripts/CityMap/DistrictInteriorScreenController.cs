@@ -2783,7 +2783,8 @@ namespace MafiaCleanCity.CityMap
         {
             Color invisible = Color.white; invisible.a = 0f;
             Button b = NouveauBoutonDAchat(titre, "Entree_AcheterUnLocal", AchatDuLocal.MotBouton, AchatTailleCorpsCss,
-                                           TextAlignmentOptions.MidlineLeft, DesignTokens.Current.hudCreme, invisible, BasculerAchat);
+                                           TextAlignmentOptions.MidlineLeft, DesignTokens.Current.hudCreme, invisible, BasculerAchat,
+                                           EtatDAchat(false));   // juge ① r12 (22/12) : le mot posé nu sur la 3D se lisait à 2,00:1 — plaque neutre OPAQUE des puces
             achatEntree = b.gameObject;
             RectTransform rt = (RectTransform)achatEntree.transform;
             rt.anchorMin = Vector2.zero;
