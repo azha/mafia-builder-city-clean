@@ -412,6 +412,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNull(TexteSous("Prise", "Libelle"), "« Ce qu’on prend si ça marche » : une note de la table 40, pas un libellé (retiré 24/09)");
             StringAssert.Contains("<color=#8c2f36>", GameObject.Find("PhraseDEnvoi").GetComponent<TextMeshProUGUI>().text,
                 "la famille porte l'accent rouge dans la phrase héros");
+            StringAssert.Contains("<b>Lt. Kest</b>", GameObject.Find("PhraseDEnvoi").GetComponent<TextMeshProUGUI>().text, "l'homme en gras");
+            StringAssert.Contains("<b>leur argent</b>", GameObject.Find("PhraseDEnvoi").GetComponent<TextMeshProUGUI>().text, "l'axe en gras");
             Assert.IsNull(GameObject.Find("Homme_00000000-0000-4000-8000-000000000000"),
                 "une fois l'ordre composé, le cadre nominal montre le plan, pas le formulaire qui l'a produit");
             CollectionAssert.Contains(ecran.RenderedTexts, "La dernière fois là-bas\u00A0: une percée, et la ville a chauffé pas mal.",

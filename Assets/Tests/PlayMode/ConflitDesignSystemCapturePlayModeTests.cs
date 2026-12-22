@@ -70,6 +70,13 @@ namespace MafiaCleanCity.Operational.Tests
 
             ConflitScreenController ecran = shell.MonterLocataireEnSurimpression<ConflitScreenController>();
             Assert.IsNotNull(ecran);
+            // Sans catalogue, l'initiale des écussons est VIDE (repli voulu) : la planche pose les quatre valeurs servies en fr
+            // (`string_table.ts`), sinon le juge voit un écu nu que le jeu connecté ne montre pas (juge r6 B2).
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { ConflitResolvers.CleInitiale("coil"), "C" }, { ConflitResolvers.CleInitiale("tarcum"), "T" },
+                { ConflitResolvers.CleInitiale("iron_throat"), "G" }, { ConflitResolvers.CleInitiale("saltline"), "S" },
+            });
             ecran.RendrePourTest(
                 new GetLieutenantsResponseDto { lieutenants = new[] { LieutenantKest() } },
                 new GetEngagementsResponseDto { engagements = new EngagementDto[0] });
