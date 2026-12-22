@@ -214,7 +214,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(rien.gameObject.activeSelf, "la chaîne vide se DIT, dans sa boîte");
             Assert.IsTrue((rien.fontStyle & TMPro.FontStyles.Italic) != 0, "`.rien` : en italique");
             Assert.AreEqual(TMPro.TextAlignmentOptions.Center, rien.alignment, "`.rien` : centrée");
-            StringAssert.StartsWith("Obtenir une planque", rien.text, "sans planque : le premier maillon à obtenir");
+            StringAssert.StartsWith("Aucune filière montée.", rien.text, "sans planque : cadre 141, aucune filière");
             Assert.IsFalse(r.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("Maillon")),
                 "plus de « maillons » en plaques (patron du cadre 142, une planche d'état de l'atelier)");
         }

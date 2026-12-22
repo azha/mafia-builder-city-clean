@@ -693,10 +693,10 @@ namespace MafiaCleanCity.Operational
         private void RendreAucunNoeud()
         {
             ViderListe();
-            // ㊵ (ruling f2 22/12 17h05) : planque trouvée ⇒ les trois textes du cadre 140, DÉJÀ servis ; sans planque, ceux d'avant.
+            // ㊵ (rulings f2 22/12) : planque trouvée ⇒ les textes du cadre 140 ; sans planque ⇒ ceux du cadre 141. Tous servis.
             sousTitre.text = PlanqueTrouvee
                 ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.vous_n_en_avez_pas_encore", "vous n’en avez pas encore")
-                : Lib("AUCUN NŒUD POUR VOUS");
+                : MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.aucune_filiere", "aucune filière");
             MajCompteur(0, 0, Lib("ÉTAPES"));
             MajCompteur(1, 0, Lib("PROPRES"));
             MajCompteur(2, 0, Lib("ÉCARTS"));
@@ -717,9 +717,7 @@ namespace MafiaCleanCity.Operational
                 DireLaChaineVide(ChargeDePlanque.TientDeQuoiBlanchir(ChargeDeLaPlanque) ? prete : prete + "\n" + entree);
             }
             else
-                DireLaChaineVide(Lib("Obtenir une planque") + "\n"
-                    + Lib("le premier maillon\u00A0: sans elle, rien n'entre dans la filière — et rien ne se "
-                        + "ramasse chez les dealers non plus."));
+                DireLaChaineVide(Lib("Aucune filière montée.") + "\n" + Lib("Une filière se construit étape par étape."));
             // ㊵ A3 : le geste vit au PIED, sous le panneau — le dernier bloc lu (cadres 137, 138, 140).
             if (PlanqueTrouvee && GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque))
                 RendreGesteBlanchir();
@@ -730,10 +728,10 @@ namespace MafiaCleanCity.Operational
                     Lib("la planque vous est donnée\u00A0; le reste se construit. Une première injection ouvre la filière, "
                         + "chaque étape suivante s’accroche à la précédente."));
             else
-                MajPanneau(Lib("CE QUE LA FILIÈRE NE DIT PAS"),
-                    Lib("Vous n'avez encore aucun nœud"),
-                    Lib("ce n'est pas une panne, c'est un état\u00A0: il n'y a rien à montrer tant qu'il n'y a "
-                        + "rien de monté. Il faut une planque pour que la filière commence quelque part."));
+                MajPanneau(Lib("comment ça se monte"),
+                    Lib("Une étape s’accroche à la précédente"),
+                    Lib("chaque étape se pose à partir d’un nœud existant et d’un bâtiment à vous. "
+                        + "La première a besoin d’une injection — donc d’une planque."));
         }
 
         /// <summary>`.rien` : la chaîne vide, dite dans SA boîte — italique sérif, gris éteint, centrée (cadres 140, 141).</summary>
