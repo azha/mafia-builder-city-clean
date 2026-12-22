@@ -197,3 +197,9 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 | TD-1447 | ③ repli en colonnes (ville peinte absente) | la carte de pied n'a plus de croix et ce repli n'a pas de peinture à toucher : elle ne se ferme pas. Chemin atteint seulement si les assets manquent | client, si le repli devient atteignable |
 | TD-1448 | `Capture_Detail_ApresTampon_SousChrome_MUTE` | rouge hors de ③ au 22/12 : 1er run « Titre » illisible (écart 0,12), 2e run carte de démo `exc_demo_one_time` déjà consommée (test à effet, catégorie `MutationDeCarte`) | client : re-jouer sur compte neuf |
 | TD-1482 | ③ noms de bâtiments de la carte de pied (signalé par BACK-1) | **CLOSE côté code 22/12** : mots servis `distribution.bloc.*` au lieu de `district.type_batiment.<énum>` ; NON typechecké, NON rendu | vérifier au rendu |
+
+### 22/12 après-midi — ⑤ juge visuel r3 (`decision-du-jour/r3-2026-12-22/rapport.md`, sur `d4484d8c`) : NON APPROUVÉ, 3 A / 10 B / 12 C
+- Corrigés au commit suivant, vus au rendu (DecisionCarte 39/39), **non re-jugés** : A2 (note d'une tactique retirée), B1 (cachet sur l'intitulé), B6 (« tactique » sous le losange), B7/B8 (ombres de la carte et du tapis), B9 (bordure de carte), B10 (hauteur de la plaque ; la sous-ligne reste sur UNE ligne, la référence en a deux).
+- A1 (« Laisser sur le tapis » absent) : **assumé** — geste mort retiré, f2 08/10 ; le dossier du juge ne le disait pas.
+- A3 (dock visible) : **arbitrage** — sans « Laisser », le dock est la sortie de l'écran avant le geste.
+- TD-1449 : B2-B5 (bandeau opaque et filet or, paraphe sur la somme, losange sous le manomètre, textes du HUD réduits) sont le chrome du shell, communs aux écrans — lot chrome (avec TD-1445).

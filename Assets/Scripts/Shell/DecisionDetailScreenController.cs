@@ -273,6 +273,7 @@ namespace MafiaCleanCity.Shell
             noteZinc.text = structurelle
                 ? "Structurelle — trancher consomme votre décision de la session."
                 : "Tactique — trancher ne touche pas à votre décision structurelle.";
+            noteZinc.gameObject.SetActive(structurelle);   // série 6 cadre 4 : aucune note pour une tactique ; la conséquence d’une structurelle reste dite
 
             RemplirPips(pipsPortee, porteeLibelle, carte.impact_bucket, urgence: false);
             RemplirPips(pipsUrgence, urgenceLibelle, carte.urgency_bucket, urgence: true);
@@ -375,7 +376,7 @@ namespace MafiaCleanCity.Shell
             RefusRendu = client.DernierePhraseDeRefus
                          ?? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.la_decision_n_a_pas_ete_prise", "La décision n\u2019a pas été prise.");
             if (PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = CarteAffichee, CleDeRefus = client.DerniereCleDeRefus, PhraseDeRefus = client.DernierePhraseDeRefus })) yield break;
-            if (noteZinc != null) noteZinc.text = RefusRendu;
+            if (noteZinc != null) { noteZinc.text = RefusRendu; noteZinc.gameObject.SetActive(true); }
         }
 
         /// <summary>Calcule la vue (la file de l'Accueil et le budget : ceux de `session/open`) et la pose. Faux = il n'y a rien à lire (voir `ApresGesteHl.Vue`) : l'appelant garde son comportement d'avant.</summary>
@@ -546,6 +547,15 @@ namespace MafiaCleanCity.Shell
             vlg.childAlignment = TextAnchor.LowerCenter;
             pileDeDecision = pileGo.AddComponent<PileDeDecision>();
             pileDeDecision.Lier(fenetreRt, defileRt, vlg, decor, recepteur, Px(6f));
+            // `.tapis-feutre{box-shadow:0 -10px 30px #000c}` : l'ombre du tapis sur la scène, posée au-dessus de l'arête haute de la pile
+            Color noirBas = Color.black;
+            noirBas.a = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, 0.55f, out _);
+            Image ombreTapis = NouvelleImage("OmbreDuTapis", pile);
+            ombreTapis.sprite = ProceduralUI.VerticalGradient((int)Px(30f), Color.clear, noirBas);
+            ombreTapis.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform otRt = (RectTransform)ombreTapis.transform;
+            otRt.anchorMin = new Vector2(0f, 1f); otRt.anchorMax = Vector2.one; otRt.pivot = new Vector2(0.5f, 0f);
+            otRt.sizeDelta = new Vector2(0f, Px(30f)); otRt.anchoredPosition = Vector2.zero;
             // le fondu de fin de course se fond dans le BAS du feutre : le dernier arrêt du radial du catalogue (jamais une recopie)
             Color fondDuBas = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[2].Couleur.Resoudre();
             fondDuBas.a = 1f;
@@ -568,7 +578,7 @@ namespace MafiaCleanCity.Shell
             HorizontalLayoutGroup th = table.GetComponent<HorizontalLayoutGroup>();
             th.childAlignment = TextAnchor.LowerCenter;
             th.childForceExpandWidth = false;
-            th.padding = new RectOffset(0, 0, (int)Px(4f), 0);
+            th.padding = new RectOffset(0, 0, (int)Px(7f), 0);   // le cachet ne mord pas sur l’intitulé (plus long que « ce soir »)
             // ⛔ un groupe horizontal dans une pile verticale rend son `flexibleHeight` à la pile (la carte, dont le titre est élastique, lui en donnerait un) : 0 l'emporte.
             table.AddComponent<LayoutElement>().flexibleHeight = 0f;
 
@@ -593,13 +603,16 @@ namespace MafiaCleanCity.Shell
             //    RENDU, mesurable seulement contre la référence de cet écran — la mêler ici ferait
             //    bouger deux choses à la fois, et plus rien ne départagerait laquelle a agi.
             // ⑤ F4 : la MATIÈRE crème d'abord (surface pleine), puis le bord d'or-brun et le filet rouge intérieur de la maquette, en enfants hors mise en page
-            fond.sprite = ProceduralUI.RoundedRectMask((int)Px(14f));
+            fond.sprite = ProceduralUI.RoundedRectMask((int)Px(12f));
             fond.color = Color.clear;   // le papier est son enfant `Papier` (dégradé masqué par le rectangle arrondi)
             fond.type = Image.Type.Sliced;
             carteFond = fond;
-            Cerner(carte.transform, "BordCarte", (int)Px(14f), Px(1.5f), Hex("#8a6a2c"), 0f);
-            Cerner(carte.transform, "FiletCarte", (int)Px(11f), Px(1f), FiletDeLaCarte, Px(3f));
+            Cerner(carte.transform, "BordCarte", (int)Px(12f), Px(1f), Hex("#6b4a12"), 0f);   // `border:1px solid #6b4a12`
+            Cerner(carte.transform, "FiletCarte", (int)Px(8f), Px(1f), FiletDeLaCarte, Px(5f));   // `inset 0 0 0 4px` crème puis 5px or : l’anneau crème fait 4 px CSS
             PoserLePapier(carte.transform);
+            // `box-shadow: … 0 20px 36px #00000099, 0 0 40px #f2c96b33` : l'ombre portée puis la lueur or, sous le papier
+            PoserUneOmbreDeCarte(carte.transform, "LueurCarte", OrVif, 0.04f, 30f, 0f);   // `#f2c96b33` au bord d’un flou ≈ 10 % en sRGB, bien moins en linéaire
+            PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", Color.black, 0.6f, 30f, 20f);
             VerticalLayoutGroup cv = carte.GetComponent<VerticalLayoutGroup>();
             cv.padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(10f), (int)Px(12f));
             // ⛔ F13 (a) — LA CARTE EST UN PORTRAIT : `.carte-or{width:176px;min-height:212px}`. Elle prenait toute la largeur que le jeton lui laissait
@@ -610,11 +623,20 @@ namespace MafiaCleanCity.Shell
             carteLe.flexibleWidth = 0f;
             carteLe.minHeight = Px(212f);
 
-            GameObject coin = Bloc("Coin", carte.transform, horizontal: true, espace: Px(4f));
-            coin.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            Texte(coin.transform, "Cachet", "♦", Px(13f), Rouge, DesignTokens.Current.primaryFont);
-            coinLibelle = PetitesCapitales(Texte(coin.transform, "Nature", "tactique", Px(7.5f), Rouge,
-                                DesignTokens.Current.primaryFont));
+            // `.carte-or .coin{position:absolute;left:10px;top:8px;flex-direction:column;align-items:center}` : le losange, le mot DESSOUS, hors du flux
+            GameObject coin = Bloc("Coin", carte.transform, horizontal: false, espace: 0f);
+            coin.AddComponent<LayoutElement>().ignoreLayout = true;
+            coin.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.UpperCenter;
+            coin.GetComponent<VerticalLayoutGroup>().childForceExpandWidth = false;
+            ContentSizeFitter coinFit = coin.AddComponent<ContentSizeFitter>();
+            coinFit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            coinFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            RectTransform coinRt = (RectTransform)coin.transform;
+            coinRt.anchorMin = coinRt.anchorMax = coinRt.pivot = new Vector2(0f, 1f);
+            coinRt.anchoredPosition = new Vector2(Px(10f), -Px(8f));
+            Texte(coin.transform, "Cachet", "♦", Px(15f), Rouge, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            coinLibelle = PetitesCapitales(Texte(coin.transform, "Nature", "tactique", Px(5.5f), Rouge,
+                                DesignTokens.Current.primaryFont, TextAlignmentOptions.Center));
 
             // F13 (e) — `.carte-or .titre{text-align:center;font-weight:700;margin:auto 2px;padding:24px 0 8px}` : en GRAS, centré dans ce que le plancher de la carte laisse (`margin:auto` ⇒
             // la boîte du titre est ÉLASTIQUE, son texte au milieu), jamais collé en haut.
@@ -699,6 +721,7 @@ namespace MafiaCleanCity.Shell
             //    est irréversible ne se déclenche pas d'un doigt distrait. ──────────────────────
             tampon = Bloc("Tampon", pile, horizontal: false, espace: Px(2f));   // `.plaque-laiton small{margin-top:2px}`
             tampon.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            tampon.AddComponent<LayoutElement>().minHeight = Px(70f);   // la plaque de la référence (252 px à ×3,6), sous-ligne sur deux lignes
             tampon.GetComponent<VerticalLayoutGroup>().padding =
                 new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(11f), (int)Px(11f));   // `padding:11px 12px`
             // ⑤ F7 — la `.plaque-laiton` de la série 6 (voir l'en-tête des couleurs) : un rectangle arrondi (rayon 6) qui MASQUE, dedans le dégradé 3 arrêts, au-dessus le bord 1 px POSÉ par `Filets`
@@ -792,7 +815,7 @@ namespace MafiaCleanCity.Shell
             RectTransform rt = (RectTransform)go.transform;
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             Image masque = go.AddComponent<Image>();
-            masque.sprite = ProceduralUI.RoundedRectMask((int)Px(14f));
+            masque.sprite = ProceduralUI.RoundedRectMask((int)Px(12f));
             masque.type = Image.Type.Sliced;
             masque.raycastTarget = false;
             go.AddComponent<Mask>().showMaskGraphic = false;   // seul le canal ALPHA du rectangle sert de stencil
@@ -897,6 +920,33 @@ namespace MafiaCleanCity.Shell
             Color c = Color.black;
             c.a = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, 0.8f, out _);
             return c;
+        }
+
+        /// <summary>`box-shadow` d'une carte arrondie (rayon 12) : une Image 9-slice élargie du flou, décalée vers le bas, sous le papier. Hors mise en page.</summary>
+        private static void PoserUneOmbreDeCarte(Transform carte, string nom, Color teinte, float opacite, float flouCss, float decalageCss)
+        {
+            Color c = teinte;
+            c.a = ProceduralUI.AlphaVoileSurFondQuelconque(teinte, opacite, out _);
+            Image im = NouvelleImage(nom, carte);
+            im.sprite = ProceduralUI.RoundedRectShadow((int)Px(12f), (int)Px(flouCss), c);
+            im.type = Image.Type.Sliced;
+            im.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = (RectTransform)im.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-Px(flouCss), -Px(flouCss) - Px(decalageCss));
+            rt.offsetMax = new Vector2(Px(flouCss), Px(flouCss) - Px(decalageCss));
+            rt.SetAsFirstSibling();
+            if (decalageCss <= 0f) return;
+            // le sprite ne peint RIEN dans sa forme : la forme décalée dépasse sous la carte, on la remplit (sinon un rectangle clair sous la carte)
+            Image plein = NouvelleImage(nom + "Pleine", carte);
+            plein.sprite = ProceduralUI.RoundedRectMask((int)Px(12f));
+            plein.type = Image.Type.Sliced;
+            plein.color = c;
+            plein.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform pr = (RectTransform)plein.transform;
+            pr.anchorMin = Vector2.zero; pr.anchorMax = Vector2.one;
+            pr.offsetMin = new Vector2(0f, -Px(decalageCss)); pr.offsetMax = new Vector2(0f, -Px(decalageCss));
+            pr.SetAsFirstSibling();
         }
 
         /// <summary>`box-shadow: 0 Ypx Bpx #000c` d'un disque de `diametreCss` : une Image carrée de `diametre + 2·flou` posée au centre de `parent`, décalée vers le BAS. Hors mise en page
