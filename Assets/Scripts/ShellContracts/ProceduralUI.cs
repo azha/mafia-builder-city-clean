@@ -1046,10 +1046,11 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>`box-shadow: inset 0 0 flou couleur` d'une boîte carrée, en sprite 9-slice (bord = `flouPx`) : l'alpha est celui du CSS
-        /// (flou gaussien d'écart-type `flou/2`, donc la moitié de l'opacité au bord même), nul au centre. `couleur.a` = l'opacité déclarée.</summary>
-        public static Sprite LueurInterne(int flouPx, Color couleur)
+        /// (flou gaussien d'écart-type `flou/2`, donc la moitié de l'opacité au bord même), nul au centre. `couleur.a` = l'opacité déclarée.
+        /// `fond` connu : l'alpha de CHAQUE texel est traduit pour le mélange linéaire d'Unity (sinon recopié tel quel).</summary>
+        public static Sprite LueurInterne(int flouPx, Color couleur, Color? fond = null)
         {
-            string key = $"lueurinterne:{flouPx}:{ColorKey(couleur)}";
+            string key = $"lueurinterne:{flouPx}:{ColorKey(couleur)}:{(fond.HasValue ? ColorKey(fond.Value) : "-")}";
             if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
 
             int f = Mathf.Max(1, flouPx);
@@ -1064,6 +1065,7 @@ namespace MafiaCleanCity.Shell
                     float dx = Mathf.Min(x + 0.5f, d - x - 0.5f), dy = Mathf.Min(y + 0.5f, d - y - 0.5f);
                     Color c = couleur;
                     c.a *= 1f - Repartition(dx / sigma) * Repartition(dy / sigma);
+                    if (fond.HasValue) c.a = AlphaSrgbVersLineaire(couleur, fond.Value, c.a);
                     pixels[y * d + x] = c;
                 }
             }
@@ -1071,6 +1073,39 @@ namespace MafiaCleanCity.Shell
             tex.Apply(false, false);
             Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(f, f, f, f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>La lueur d'un `text-shadow` sans décalage : un rectangle (l'encre du texte) flouté par une gaussienne d'écart-type `sigmaPx`,
+        /// avec 3σ de marge de chaque côté. `alphaCss` = l'opacité sRGB au cœur d'un grand rectangle, traduite texel par texel sur `fond`.</summary>
+        public static Sprite RectangleFloute(int largeurPx, int hauteurPx, float sigmaPx, Color couleur, Color fond, float alphaCss)
+        {
+            string key = $"rectfloute:{largeurPx}:{hauteurPx}:{sigmaPx:F2}:{ColorKey(couleur)}:{ColorKey(fond)}:{alphaCss:F3}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            float sigma = Mathf.Max(0.5f, sigmaPx);
+            int marge = Mathf.CeilToInt(3f * sigma);
+            int w = largeurPx + 2 * marge, h = hauteurPx + 2 * marge;
+            var tex = NewTexture(w, h);
+            var pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float py = y + 0.5f - marge;
+                float ay = Repartition(py / sigma) - Repartition((py - hauteurPx) / sigma);
+                for (int x = 0; x < w; x++)
+                {
+                    float px = x + 0.5f - marge;
+                    float ax = Repartition(px / sigma) - Repartition((px - largeurPx) / sigma);
+                    Color c = couleur;
+                    c.a = AlphaSrgbVersLineaire(couleur, fond, alphaCss * ax * ay);
+                    pixels[y * w + x] = c;
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             sp.hideFlags = HideFlags.HideAndDontSave;
             cache[key] = sp;
             return sp;

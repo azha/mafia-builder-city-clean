@@ -300,6 +300,108 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
         }
 
+        // ═══ 3. ㊵ juge r-2026-12-22 — lueurs (B1), cerne refermé (B2), police des compteurs (B3) ═══════════════
+
+        /// <summary>État FABRIQUÉ (planque pleine, aucun nœud), rendu en 1080×2400 sous une barre d'onglets PUBLIÉE de 150. Structure d'abord
+        /// (chaque lueur a son `CanvasRenderer` et précède le chiffre dans la fratrie), puis l'EFFET : un pixel à 2 px CSS de l'encre du « 00 »
+        /// s'éclaire avec la lueur et s'éteint sans elle. Contrôle positif : ce même delta doit dépasser 6/255 (une lueur absente ou
+        /// invisible rend 0) ; contrôle négatif : un pixel hors du sprite ne bouge pas entre les deux rendus.</summary>
+        [UnityTest]
+        [Category("ScreenC2")]
+        public IEnumerator ScreenC2P1_LueursDesCompteurs_CerneRefermeAuDessusDesOnglets()
+        {
+            float hautAvant = MafiaCleanCity.Shell.ShellChrome.TopInsetPx, basAvant = MafiaCleanCity.Shell.ShellChrome.BottomInsetPx;
+            MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, 150f);
+            var camGo = new GameObject("CamLueur");
+            var rt = new RenderTexture(1080, 2400, 24);
+            var lu = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            Canvas canvas = null;
+            RenderMode modeAvant = RenderMode.ScreenSpaceOverlay;
+            Camera cameraAvant = null;
+            try
+            {
+                var ecran = MonterEcran();
+                ecran.PoserLaPlanquePourTest("FULL", "facade", "planque");
+                ecran.RendrePourTest(new LaunderingPipelineDto { stages = new LaunderingStageDto[0] });
+                yield return null;
+                Transform racine = RacineEcran().transform;
+                canvas = racine.GetComponentInParent<Canvas>().rootCanvas;
+                modeAvant = canvas.renderMode;
+                cameraAvant = canvas.worldCamera;
+                Camera cam = camGo.AddComponent<Camera>();
+                cam.orthographic = true;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Color.black;
+                cam.targetTexture = rt;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                for (int i = 0; i < 3; i++)
+                {
+                    Transform boite = racine.Find("Compteurs/Compteur" + i);
+                    Transform nombre = boite.Find("Nombre");
+                    foreach (string nom in new[] { FiliereScreenController.NomLueurDeBoite, FiliereScreenController.NomHaloDeChiffre })
+                    {
+                        Transform l = boite.Find(nom);
+                        Assert.IsNotNull(l, $"Compteur{i}/{nom}");
+                        Assert.IsNotNull(l.GetComponent<CanvasRenderer>(), $"Compteur{i}/{nom} : sans CanvasRenderer, rien ne dessine");
+                        Assert.IsNotNull(l.GetComponent<Image>().sprite, $"Compteur{i}/{nom}");
+                        Assert.Less(l.GetSiblingIndex(), nombre.GetSiblingIndex(), $"Compteur{i}/{nom} se dessine SOUS le chiffre");
+                    }
+                    Assert.AreSame(MafiaCleanCity.Theme.DesignTokens.Current.primaryFont, nombre.GetComponent<TMPro.TextMeshProUGUI>().font,
+                        "`.fen b` : DejaVu Sans, pas la serif");
+                }
+
+                // ── B2 : le cerne ferme au-dessus des onglets, sous le dernier bloc du pied ──
+                var decor = racine.Find("Decor").GetComponent<MafiaCleanCity.Shell.DecorPose>();
+                Assert.AreEqual(150f, decor.Cerne.offsetMin.y, 0.5f, "le cerne s'arrête au-dessus de la barre publiée");
+                var coins = new Vector3[4];
+                ((RectTransform)decor.Cerne.Find("Trait")).GetWorldCorners(coins);
+                float basDuTrait = racine.InverseTransformPoint(coins[0]).y;
+                ((RectTransform)racine.Find("Pied/SousBlanchir")).GetWorldCorners(coins);
+                float basDuPied = racine.InverseTransformPoint(coins[0]).y;
+                float neufCss = MafiaCleanCity.Shell.EchelleMaquette.Px(9f, (RectTransform)racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
+                Assert.AreEqual(neufCss, basDuPied - basDuTrait, 3f, "9 px CSS entre le dernier bloc et le cerne");
+
+                // ── B1 : l'EFFET ──
+                var halo = (RectTransform)racine.Find("Compteurs/Compteur0/" + FiliereScreenController.NomHaloDeChiffre);
+                float l43 = halo.rect.width;   // 19 d'encre + 6σ = 43 px CSS
+                Vector3 pres = cam.WorldToScreenPoint(halo.TransformPoint(new Vector3(halo.rect.center.x + l43 * 11.5f / 43f, halo.rect.center.y)));
+                Vector3 loin = cam.WorldToScreenPoint(halo.TransformPoint(new Vector3(halo.rect.center.x + l43 * 29f / 43f, halo.rect.center.y)));
+                float presAvec = Luminance(cam, rt, lu, pres), loinAvec = Luminance(cam, rt, lu, loin);
+                halo.GetComponent<Image>().enabled = false;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                float presSans = Luminance(cam, rt, lu, pres), loinSans = Luminance(cam, rt, lu, loin);
+                Assert.Greater(presAvec - presSans, 6f, $"la lueur ne produit pas de pixels ({presSans} -> {presAvec}, /255)");
+                Assert.AreEqual(loinSans, loinAvec, 1f, "contrôle négatif : hors du sprite, rien ne change");
+            }
+            finally
+            {
+                if (canvas != null) { canvas.renderMode = modeAvant; canvas.worldCamera = cameraAvant; }
+                Object.Destroy(camGo);
+                Object.Destroy(lu);
+                rt.Release();
+                MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
+            }
+        }
+
+        /// <summary>La clarté (moyenne des trois canaux, /255) d'un pixel rendu.</summary>
+        private static float Luminance(Camera cam, RenderTexture rt, Texture2D lu, Vector3 point)
+        {
+            cam.Render();
+            RenderTexture avant = RenderTexture.active;
+            RenderTexture.active = rt;
+            lu.ReadPixels(new Rect(Mathf.Floor(point.x), Mathf.Floor(point.y), 1, 1), 0, 0);
+            lu.Apply();
+            RenderTexture.active = avant;
+            Color c = lu.GetPixel(0, 0);
+            return (c.r + c.g + c.b) / 3f * 255f;
+        }
+
         // MÉTIER ICI — ajouter ici les tests de PARCOURS (signup → session/open → la route) et
         // les tests d'état (AppliquerEtat sur un corps fabriqué via RendrePourTest), patron ㊲
         // §§ 1/3/5 de ReputationScreenPlayModeTests.
