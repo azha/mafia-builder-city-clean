@@ -1,0 +1,25 @@
+========================================================================================
+05b — ENSEIGNE : filet d'or, lignes d'encre, chasse et centrage
+========================================================================================
+OUVERT REF  reference-1080x2102.png              (1080, 2102)  cerne_y=460
+   filet d'or : y_rel 180..186  (épaisseur 7 px)  RGB=(176, 141, 62)
+   titre       y_rel  53..100 (h=48)  x= 332.. 736  chasse= 405  centre= 534.0
+   sous-titre  y_rel 125..149 (h=25)  x= 208.. 864  chasse= 657  centre= 536.0
+   capitale du sous-titre : y_rel 129..146  h=18 px
+   CONTRÔLE NÉGATIF : lignes d'or pleine largeur hors enseigne (y_rel 200..320) : 0 => aucune (ok)
+
+OUVERT J03  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)  cerne_y=529
+   filet d'or : y_rel 180..186  (épaisseur 7 px)  RGB=(176, 141, 61)
+   titre       y_rel  64..110 (h=47)  x= 338.. 742  chasse= 405  centre= 540.0
+   sous-titre  y_rel 129..149 (h=21)  x= 212.. 867  chasse= 656  centre= 539.5
+   capitale du sous-titre : y_rel 129..146  h=18 px
+   CONTRÔLE NÉGATIF : lignes d'or pleine largeur hors enseigne (y_rel 200..320) : 0 => aucune (ok)
+
+OUVERT J05  J05_HorizonVide_ca8b5a874_b64537793c (1080, 2400)  cerne_y=529
+   filet d'or : y_rel 180..186  (épaisseur 7 px)  RGB=(176, 141, 61)
+   titre       y_rel  64..110 (h=47)  x= 338.. 742  chasse= 405  centre= 540.0
+   sous-titre  y_rel 125..146 (h=22)  x= 363.. 715  chasse= 353  centre= 539.0
+   capitale du sous-titre : y_rel 130..146  h=17 px
+   CONTRÔLE NÉGATIF : lignes d'or pleine largeur hors enseigne (y_rel 200..320) : 0 => aucune (ok)
+
+Centre du panneau : réf 539,5 ; captures 539,5.

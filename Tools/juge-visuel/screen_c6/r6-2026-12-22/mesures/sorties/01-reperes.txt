@@ -1,0 +1,28 @@
+========================================================================
+01 — REPÈRES  (cerne d'or #b08d3e du panneau hrz6)
+========================================================================
+  OUVERT reference-1080x2102.png    (1080, 2102)
+    cerne = (21, 460, 1058, 2069)   L=1038 px   H=1610 px
+  OUVERT J03_HorizonPied_ca8b5a874_ (1080, 2400)
+    cerne = (18, 529, 1061, 2208)   L=1044 px   H=1680 px
+  OUVERT J03_HorizonPied_ca8b5a874_ (1080, 1920)
+    cerne = (18, 429, 1061, 1728)   L=1044 px   H=1300 px
+  OUVERT J05_HorizonVide_ca8b5a874_ (1080, 2400)
+    cerne = (18, 529, 1061, 2208)   L=1044 px   H=1680 px
+  OUVERT J05_HorizonVide_ca8b5a874_ (1080, 1920)
+    cerne = (18, 429, 1061, 1728)   L=1044 px   H=1300 px
+
+CONTRÔLE POSITIF — largeur du cerne (échelle attendue 1,00) :
+  reference-1080x2102.png    L=1038   ratio=1.0000   delta=+0 px
+  J03_HorizonPied_ca8b5a874_ L=1044   ratio=1.0058   delta=+6 px
+  J05_HorizonVide_ca8b5a874_ L=1044   ratio=1.0058   delta=+6 px
+
+CONTRÔLE NÉGATIF — hauteur du cerne (DOIT différer 1920 vs 2400) :
+  reference-1080x2102.png    H=1610   delta/réf=+0 px
+  J03_HorizonPied_ca8b5a874_ H=1300   delta/réf=-310 px
+  J05_HorizonVide_ca8b5a874_ H=1300   delta/réf=-310 px
+
+REPÈRE à citer : origine = (x0, y0) du cerne ; unité = px (échelle 1,00).
+  reference-1080x2102.png    origine=(21, 460)  bas=2069
+  J03_HorizonPied_ca8b5a874_ origine=(18, 429)  bas=1728
+  J05_HorizonVide_ca8b5a874_ origine=(18, 429)  bas=1728

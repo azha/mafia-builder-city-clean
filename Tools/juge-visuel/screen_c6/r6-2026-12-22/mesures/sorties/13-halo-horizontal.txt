@@ -1,0 +1,63 @@
+================================================================================================
+13 — HALO : profil HORIZONTAL à mi-hauteur des chiffres (ni libellé, ni décalage E5)
+================================================================================================
+OUVERT REF  reference-1080x2102.png              (1080, 2102)
+OUVERT J03  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)
+
+--- A. à GAUCHE du premier chiffre (levée R/G/B) ---
+  dist.  |  compteur 1 : réf / jeu          |  compteur 3 : réf / jeu
+    2 px | +16/+28/+26      +10/+20/+18      | +16/+28/+26      +14/+27/+25      | 
+    4 px | +15/+25/+24      +9/+17/+16       | +14/+25/+23      +13/+25/+23      | 
+    6 px | +12/+22/+20      +8/+16/+14       | +12/+21/+20      +11/+22/+21      | 
+    8 px | +12/+19/+17      +7/+14/+12       | +11/+18/+18      +10/+20/+18      | 
+   12 px | +8/+14/+12       +5/+10/+9        | +8/+13/+12       +7/+15/+13       | 
+   16 px | +5/+9/+8         +3/+7/+6         | +5/+8/+8         +5/+10/+9        | 
+   20 px | +3/+5/+5         +2/+4/+3         | +3/+5/+4         +3/+6/+5         | 
+   25 px | +1/+2/+2         +0/+1/+1         | +1/+2/+2         +1/+2/+2         | 
+   30 px | +0/+1/+0         +0/+0/+0         | +0/+0/+0         +0/+0/+0         | 
+   40 px | +1/+1/+0         +0/+0/+0         | +1/+1/+0         +0/+0/+0         | 
+
+--- B. à DROITE du dernier glyphe ---
+  dist.  |  compteur 1 : réf / jeu          |  compteur 3 : réf / jeu
+    2 px | +9/+15/+15       +10/+20/+18      | +12/+19/+18      +14/+27/+25      | 
+    4 px | +7/+14/+13       +9/+17/+16       | +10/+16/+16      +13/+25/+23      | 
+    6 px | +7/+12/+11       +8/+16/+14       | +9/+14/+13       +11/+22/+21      | 
+    8 px | +6/+10/+10       +7/+14/+12       | +7/+12/+11       +10/+20/+18      | 
+   12 px | +5/+8/+7         +5/+10/+9        | +5/+8/+7         +7/+15/+13       | 
+   16 px | +3/+5/+5         +3/+7/+6         | +2/+4/+4         +5/+10/+9        | 
+   20 px | +2/+3/+2         +2/+4/+3         | +1/+2/+2         +3/+6/+5         | 
+   25 px | +1/+1/+1         +0/+1/+1         | +0/+1/+0         +1/+2/+2         | 
+   30 px | +0/+0/+0         +0/+0/+0         | +1/+1/+0         +0/+0/+0         | 
+   40 px | +1/+1/+0         +0/+0/+0         | +1/+1/+0         +0/+0/+0         | 
+
+--- C. CONTRÔLE NÉGATIF : au ras du bord intérieur de .fen, loin de tout glyphe ---
+   [REF] f1  x=59 : levée=(5, 9, 8)
+   [J03] f1  x=56 : levée=(4, 7, 6)
+   [REF] f3  x=727 : levée=(5, 9, 8)
+   [J03] f3  x=728 : levée=(4, 7, 6)
+
+--- D. hypothèse « effet sur le BLOC » : levée au centre de .fen à mi-hauteur,
+       et à 25 %% / 75 %% de la largeur, pour le compteur 3 (sans encre à ces x) ---
+   [REF] x=747 (8 % de la fenêtre) : levée=(1, 1, 0)
+   [REF] x=771 (16 % de la fenêtre) : levée=(1, 1, 0)
+   [REF] x=975 (84 % de la fenêtre) : levée=(1, 1, 0)
+   [REF] x=999 (92 % de la fenêtre) : levée=(0, 1, 0)
+   [J03] x=748 (8 % de la fenêtre) : levée=(1, 1, 0)
+   [J03] x=772 (16 % de la fenêtre) : levée=(0, 0, 0)
+   [J03] x=978 (84 % de la fenêtre) : levée=(0, 0, 0)
+   [J03] x=1002 (92 % de la fenêtre) : levée=(1, 1, 0)
+
+--- E. le compteur 2 : « 01 » en réf, « — » en jeu (pas d'homologue de glyphe,
+       mais la FENÊTRE est l'homologue) : étendue de l'encre et du halo ---
+   [REF] seuil>90 : y=None  h=0
+   [REF] seuil>40 : y=None  h=0
+   [REF] seuil>12 : y=(651, 748)  h=98
+   [REF] seuil>90 : x=(504, 562)  l=59  (glyphe x=504..571, l=68)
+   [REF] seuil>40 : x=(504, 563)  l=60  (glyphe x=504..571, l=68)
+   [REF] seuil>12 : x=(492, 578)  l=87  (glyphe x=504..571, l=68)
+   [J03] seuil>90 : y=(796, 802)  h=7
+   [J03] seuil>40 : y=(796, 802)  h=7
+   [J03] seuil>12 : y=(726, 822)  h=97
+   [J03] seuil>90 : x=None  l=0  (glyphe x=518..562, l=45)
+   [J03] seuil>40 : x=None  l=0  (glyphe x=518..562, l=45)
+   [J03] seuil>12 : x=(501, 578)  l=78  (glyphe x=518..562, l=45)

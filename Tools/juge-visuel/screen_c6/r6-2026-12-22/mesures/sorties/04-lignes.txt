@@ -1,0 +1,96 @@
+================================================================================================
+04 — LIGNES D'ENCRE par zone
+================================================================================================
+OUVERT reference-1080x2102.png    (1080, 2102)   cerne=(21, 460)
+  [REF] enseigne           zone=(40, 487, 1040, 640) -> 1 ligne(s)
+        y= 487.. 640  h_encre=154  x=  40..1040  larg=1001  y_rel=  27
+  [REF] compteur 1         zone=(55, 684, 355, 788) -> 2 ligne(s)
+        y= 701.. 741  h_encre= 41  x= 153.. 259  larg= 107  y_rel= 241
+        y= 757.. 774  h_encre= 18  x= 140.. 267  larg= 128  y_rel= 297
+  [REF] compteur 2         zone=(390, 684, 690, 788) -> 2 ligne(s)
+        y= 701.. 739  h_encre= 39  x= 504.. 571  larg=  68  y_rel= 241
+        y= 757.. 778  h_encre= 22  x= 456.. 620  larg= 165  y_rel= 297
+  [REF] compteur 3         zone=(722, 684, 1022, 788) -> 2 ligne(s)
+        y= 701.. 739  h_encre= 39  x= 838.. 905  larg=  68  y_rel= 241
+        y= 760.. 774  h_encre= 15  x= 790.. 953  larg= 164  y_rel= 300
+  [REF] carte 1 (neuf)     zone=(90, 859, 990, 1056) -> 3 ligne(s)
+        y= 880.. 949  h_encre= 70  x= 118.. 958  larg= 841  y_rel= 420
+        y= 972.. 994  h_encre= 23  x= 126.. 587  larg= 462  y_rel= 512
+        y=1009..1027  h_encre= 19  x= 126.. 674  larg= 549  y_rel= 549
+  [REF] carte 2 (vu)       zone=(90, 1083, 990, 1281) -> 3 ligne(s)
+        y=1104..1173  h_encre= 70  x= 118.. 958  larg= 841  y_rel= 644
+        y=1196..1218  h_encre= 23  x= 126.. 512  larg= 387  y_rel= 736
+        y=1233..1251  h_encre= 19  x= 126.. 407  larg= 282  y_rel= 773
+  [REF] CTA                zone=(60, 1905, 1020, 1992) -> 1 ligne(s)
+        y=1935..1963  h_encre= 29  x= 326.. 751  larg= 426  y_rel=1475
+  [REF] note du pied       zone=(60, 2012, 1020, 2045) -> 1 ligne(s)
+        y=2018..2037  h_encre= 20  x= 364.. 716  larg= 353  y_rel=1558
+
+OUVERT J03_HorizonPied_ca8b5a874_ (1080, 2400)   cerne=(18, 529)
+  [J03_2400] enseigne           zone=(40, 557, 1040, 710) -> 1 ligne(s)
+        y= 557.. 710  h_encre=154  x=  40..1040  larg=1001  y_rel=  28
+  [J03_2400] compteur 1         zone=(55, 754, 355, 858) -> 2 ligne(s)
+        y= 776.. 813  h_encre= 38  x= 154.. 253  larg= 100  y_rel= 247
+        y= 825.. 843  h_encre= 19  x= 140.. 266  larg= 127  y_rel= 296
+  [J03_2400] compteur 2         zone=(390, 754, 690, 858) -> 2 ligne(s)
+        y= 774.. 818  h_encre= 45  x= 518.. 561  larg=  44  y_rel= 245
+        y= 825.. 845  h_encre= 21  x= 458.. 621  larg= 164  y_rel= 296
+  [J03_2400] compteur 3         zone=(722, 754, 1022, 858) -> 2 ligne(s)
+        y= 776.. 817  h_encre= 42  x= 843.. 908  larg=  66  y_rel= 247
+        y= 829.. 843  h_encre= 15  x= 794.. 956  larg= 163  y_rel= 300
+  [J03_2400] carte 1 (vu)       zone=(90, 929, 990, 1078) -> 3 ligne(s)
+        y= 949.. 984  h_encre= 36  x= 109.. 970  larg= 862  y_rel= 420
+        y=1000..1021  h_encre= 22  x= 108.. 865  larg= 758  y_rel= 471
+        y=1037..1054  h_encre= 18  x= 110.. 538  larg= 429  y_rel= 508
+  [J03_2400] VIDE de .elast     zone=(90, 1150, 990, 1600) -> 0 ligne(s)
+  [J03_2400] panneau pourquoi   zone=(60, 1699, 1020, 1880) -> 3 ligne(s)
+        y=1730..1775  h_encre= 46  x=  85.. 794  larg= 710  y_rel=1201
+        y=1792..1820  h_encre= 29  x=  60..1020  larg= 961  y_rel=1263
+        y=1825..1847  h_encre= 23  x=  86.. 568  larg= 483  y_rel=1296
+  [J03_2400] CTA                zone=(60, 1925, 1020, 2000) -> 1 ligne(s)
+        y=1950..1979  h_encre= 30  x= 433.. 647  larg= 215  y_rel=1421
+  [J03_2400] second geste       zone=(60, 2040, 1020, 2085) -> 1 ligne(s)
+        y=2051..2072  h_encre= 22  x= 456.. 623  larg= 168  y_rel=1522
+
+OUVERT J05_HorizonVide_ca8b5a874_ (1080, 2400)   cerne=(18, 529)
+  [J05_2400] enseigne           zone=(40, 557, 1040, 710) -> 1 ligne(s)
+        y= 557.. 710  h_encre=154  x=  40..1040  larg=1001  y_rel=  28
+  [J05_2400] compteur 1         zone=(55, 754, 355, 858) -> 2 ligne(s)
+        y= 776.. 813  h_encre= 38  x= 154.. 254  larg= 101  y_rel= 247
+        y= 825.. 843  h_encre= 19  x= 140.. 266  larg= 127  y_rel= 296
+  [J05_2400] etat vide .rien    zone=(90, 900, 990, 1780) -> 2 ligne(s)
+        y=1306..1333  h_encre= 28  x= 317.. 755  larg= 439  y_rel= 777
+        y=1354..1382  h_encre= 29  x= 317.. 755  larg= 439  y_rel= 825
+  [J05_2400] panneau pourquoi   zone=(60, 1792, 1020, 2095) -> 5 ligne(s)
+        y=1854..1871  h_encre= 18  x=  85.. 404  larg= 320  y_rel=1325
+        y=1893..1938  h_encre= 46  x=  60..1020  larg= 961  y_rel=1364
+        y=1948..1984  h_encre= 37  x=  85.. 311  larg= 227  y_rel=1419
+        y=2009..2038  h_encre= 30  x=  60..1020  larg= 961  y_rel=1480
+        y=2044..2066  h_encre= 23  x=  84.. 721  larg= 638  y_rel=1515
+
+OUVERT J03_HorizonPied_ca8b5a874_ (1080, 1920)   cerne=(18, 429)
+  [J03_1920] enseigne           zone=(40, 457, 1040, 610) -> 1 ligne(s)
+        y= 457.. 610  h_encre=154  x=  40..1040  larg=1001  y_rel=  28
+  [J03_1920] carte 1 (vu)       zone=(90, 829, 990, 978) -> 3 ligne(s)
+        y= 849.. 884  h_encre= 36  x= 109.. 970  larg= 862  y_rel= 420
+        y= 899.. 921  h_encre= 23  x= 108.. 865  larg= 758  y_rel= 470
+        y= 937.. 954  h_encre= 18  x= 110.. 538  larg= 429  y_rel= 508
+  [J03_1920] VIDE de .elast     zone=(90, 1000, 990, 1170) -> 0 ligne(s)
+  [J03_1920] CTA                zone=(60, 1445, 1020, 1520) -> 1 ligne(s)
+        y=1470..1499  h_encre= 30  x= 433.. 647  larg= 215  y_rel=1041
+  [J03_1920] second geste       zone=(60, 1560, 1020, 1605) -> 1 ligne(s)
+        y=1571..1592  h_encre= 22  x= 456.. 623  larg= 168  y_rel=1142
+
+OUVERT J05_HorizonVide_ca8b5a874_ (1080, 1920)   cerne=(18, 429)
+  [J05_1920] enseigne           zone=(40, 457, 1040, 610) -> 1 ligne(s)
+        y= 457.. 610  h_encre=154  x=  40..1040  larg=1001  y_rel=  28
+  [J05_1920] etat vide .rien    zone=(90, 800, 990, 1300) -> 2 ligne(s)
+        y=1016..1043  h_encre= 28  x= 317.. 755  larg= 439  y_rel= 587
+        y=1064..1091  h_encre= 28  x= 316.. 755  larg= 440  y_rel= 635
+  [J05_1920] panneau pourquoi   zone=(60, 1312, 1020, 1615) -> 5 ligne(s)
+        y=1374..1391  h_encre= 18  x=  85.. 404  larg= 320  y_rel= 945
+        y=1413..1458  h_encre= 46  x=  60..1020  larg= 961  y_rel= 984
+        y=1468..1504  h_encre= 37  x=  85.. 311  larg= 227  y_rel=1039
+        y=1529..1558  h_encre= 30  x=  60..1020  larg= 961  y_rel=1100
+        y=1564..1586  h_encre= 23  x=  84.. 721  larg= 638  y_rel=1135
+

@@ -1,0 +1,62 @@
+========================================================================================================
+08 — BOÎTES : hauteurs, en px et en % de la hauteur du panneau
+========================================================================================================
+OUVERT REF     reference-1080x2102.png              (1080, 2102)   cerne_y=460  H_panneau=1610
+OUVERT J03_24  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)   cerne_y=529  H_panneau=1680
+OUVERT J03_19  J03_HorizonPied_ca8b5a874_b64537793c (1080, 1920)   cerne_y=429  H_panneau=1300
+OUVERT J05_24  J05_HorizonVide_ca8b5a874_b64537793c (1080, 2400)   cerne_y=529  H_panneau=1680
+OUVERT J05_19  J05_HorizonVide_ca8b5a874_b64537793c (1080, 1920)   cerne_y=429  H_panneau=1300
+
+  [REF   ] H_panneau = 1610 px
+      enseigne         y_rel   21.. 186   h= 166 px    10.3% du panneau   (haut à   1.3%)
+      compteurs .fen   y_rel  219.. 332   h= 114 px     7.1% du panneau   (haut à  13.6%)
+      .elast (liste)   y_rel  365..1409   h=1045 px    64.9% du panneau   (haut à  22.7%)
+      carte 1          y_rel  394.. 604   h= 211 px    13.1% du panneau   (haut à  24.5%)
+      carte 2          y_rel  618.. 827   h= 210 px    13.0% du panneau   (haut à  38.4%)
+      carte 4          y_rel 1132..1340   h= 209 px    13.0% du panneau   (haut à  70.3%)
+      CTA (or)         y_rel 1447..1530   h=  84 px     5.2% du panneau   (haut à  89.9%)
+
+  [J03_24] H_panneau = 1680 px
+      enseigne         y_rel   22.. 186   h= 165 px     9.8% du panneau   (haut à   1.3%)
+      compteurs .fen   y_rel  220.. 333   h= 114 px     6.8% du panneau   (haut à  13.1%)
+      .elast (liste)   y_rel  366..1131   h= 766 px    45.6% du panneau   (haut à  21.8%)
+      carte 1          y_rel  395.. 555   h= 161 px     9.6% du panneau   (haut à  23.5%)
+      .pann            y_rel 1164..1358   h= 195 px    11.6% du panneau   (haut à  69.3%)
+      CTA (or)         y_rel 1391..1475   h=  85 px     5.1% du panneau   (haut à  82.8%)
+
+  [J03_19] H_panneau = 1300 px
+      enseigne         y_rel   21.. 186   h= 166 px    12.8% du panneau   (haut à   1.6%)
+      compteurs .fen   y_rel  219.. 332   h= 114 px     8.8% du panneau   (haut à  16.8%)
+      .elast (liste)   y_rel  366.. 751   h= 386 px    29.7% du panneau   (haut à  28.2%)
+      carte 1          y_rel  395.. 555   h= 161 px    12.4% du panneau   (haut à  30.4%)
+      .pann            y_rel  784.. 978   h= 195 px    15.0% du panneau   (haut à  60.3%)
+      CTA (or)         y_rel 1011..1095   h=  85 px     6.5% du panneau   (haut à  77.8%)
+
+  [J05_24] H_panneau = 1680 px
+      enseigne         y_rel   22.. 186   h= 165 px     9.8% du panneau   (haut à   1.3%)
+      compteurs .fen   y_rel  220.. 333   h= 114 px     6.8% du panneau   (haut à  13.1%)
+      .elast (liste)   y_rel  366..1260   h= 895 px    53.3% du panneau   (haut à  21.8%)
+      .pann            y_rel 1293..1575   h= 283 px    16.8% du panneau   (haut à  77.0%)
+
+  [J05_19] H_panneau = 1300 px
+      enseigne         y_rel   21.. 186   h= 166 px    12.8% du panneau   (haut à   1.6%)
+      compteurs .fen   y_rel  219.. 332   h= 114 px     8.8% du panneau   (haut à  16.8%)
+      .elast (liste)   y_rel  366.. 880   h= 515 px    39.6% du panneau   (haut à  28.2%)
+      .pann            y_rel  913..1195   h= 283 px    21.8% du panneau   (haut à  70.2%)
+
+--- Taux de REMPLISSAGE de la liste .elast (encre des cartes / boîte) ---
+   [REF   ] .elast h=1045 px (64.9% du panneau) ; cartes h= 947 px => rempli à  90.6% ; VIDE =   98 px ( 6.1% du panneau)
+   [J03_24] .elast h= 766 px (45.6% du panneau) ; cartes h= 161 px => rempli à  21.0% ; VIDE =  605 px (36.0% du panneau)
+   [J03_19] .elast h= 386 px (29.7% du panneau) ; cartes h= 161 px => rempli à  41.7% ; VIDE =  225 px (17.3% du panneau)
+
+--- Bornes du CTA (lignes pleine largeur en or) ---
+   [REF   ] or pleine largeur entre y_rel 1320 et 1610 : [(1442, 1444), (1533, 1535)]
+   [J03_24] or pleine largeur entre y_rel 1377 et 1680 : [(1391, 1393), (1474, 1476)]
+   [J03_19] or pleine largeur entre y_rel 1066 et 1300 : [(1094, 1096)]
+
+--- Hauteur d'encre du dénominateur « /n » du compteur 1 (y borné AVANT le libellé) ---
+   [REF   ] encre du « /n » : y=716..741  h=26 px   x=227..258  l=32 px
+   [J03_24] encre du « /n » : y=790..815  h=26 px   x=222..253  l=32 px
+
+CONTRÔLE NÉGATIF — .elast doit DIFFÉRER entre 1920 et 2400 :
+   J03 2400 : 766 px   /   J03 1920 : 386 px   => DISCRIMINE

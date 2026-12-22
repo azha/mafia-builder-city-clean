@@ -1,0 +1,46 @@
+==============================================================================================
+11 — HALO des compteurs : levée à distance fixe de l'encre
+==============================================================================================
+OUVERT REF  reference-1080x2102.png              (1080, 2102)
+OUVERT J03  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)
+
+CONTRÔLE POSITIF — 5e centile de .fen contre le token #0a0e16 = (10,14,22) :
+   [REF] fond=(9, 13, 22)  delta=(-1, -1, 0)  max=1  OK
+   [J03] fond=(13, 14, 23)  delta=(3, 0, 1)  max=3  OK
+
+--- A. levée au-DESSUS du haut des chiffres (colonne au centre d'un chiffre plein) ---
+  dist.  |      compteur 1 (réf / jeu)       |      compteur 3 (réf / jeu)
+    0 px | +49/+85/+82      +99/+173/+169    | +47/+82/+79      +98/+171/+167    | 
+    4 px | +12/+24/+23      +13/+24/+22      | +12/+24/+23      +16/+31/+29      | 
+    8 px | +10/+19/+18      +11/+21/+20      | +10/+19/+18      +15/+28/+26      | 
+   12 px | +9/+16/+16       +9/+18/+17       | +9/+16/+16       +12/+24/+22      | 
+   16 px | +8/+15/+14       +8/+15/+14       | +8/+15/+14       +11/+20/+18      | 
+   20 px | +34/+43/+52      +7/+13/+12       | +34/+43/+52      +9/+17/+16       | 
+   25 px | +13/+13/+12      +29/+39/+51      | +16/+16/+12      +30/+40/+51      | 
+   30 px | +12/+12/+11      +10/+12/+9       | +14/+15/+12      +13/+15/+11      | 
+   35 px | +13/+13/+11      +9/+12/+9        | +16/+15/+12      +13/+14/+10      | 
+
+--- B. levée au-DESSOUS de la ligne de base ---
+  dist.  |      compteur 1 (réf / jeu)       |      compteur 3 (réf / jeu)
+    0 px | +74/+128/+124    +82/+146/+141    | +72/+124/+121    +80/+143/+139    | 
+    4 px | +11/+21/+20      +13/+25/+23      | +11/+20/+19      +17/+32/+30      | 
+    8 px | +9/+15/+15       +11/+22/+20      | +9/+14/+15       +15/+28/+26      | 
+   12 px | +5/+10/+9        +9/+17/+16       | +5/+10/+9        +13/+24/+22      | 
+   16 px | +3/+6/+6         +110/+121/+117   | +3/+6/+6         +11/+20/+18      | 
+   20 px | +0/+3/+3         +6/+12/+10       | +1/+4/+3         +8/+15/+13       | 
+   25 px | +1/+2/+1         +80/+88/+84      | +1/+2/+1         +5/+9/+8         | 
+   30 px | +0/+2/+2         +3/+5/+4         | +0/+2/+2         +3/+6/+6         | 
+
+--- C. FORME du profil (cloche ou disque plat ?) : levée G au centre du chiffre ---
+   [REF] G de y_haut−24 à y_base+25 (pas de 3) : +17 +43 +15 +16 +16 +19 +21 +24 +82 +199 +199 +38 +40 +43 +43 +43 +43 +41 +50 +199 +199 +25 +20 +16 +12 +9 +6 +4 +3 +2
+        crête=+199   nb d'échantillons à ≤2 de la crête = 4 / 30  => cloche
+   [J03] G de y_haut−24 à y_base+25 (pas de 3) : +15 +17 +19 +21 +24 +26 +29 +31 +171 +198 +198 +37 +37 +37 +37 +37 +37 +37 +161 +198 +198 +33 +31 +28 +25 +22 +19 +15 +12
+        crête=+198   nb d'échantillons à ≤2 de la crête = 4 / 29  => cloche
+
+--- D. le « — » de DÉJÀ PRISES (glyphe ASSUMÉ) : son propre halo ---
+   [REF] compteur 2, x=537 : encre (>90) y=(761, 769) ; halo (>12) y=683..769  h=87 px
+   [J03] compteur 2, x=540 : encre (>90) y=(796, 837) ; halo (>12) y=753..838  h=86 px
+
+CONTRÔLE NÉGATIF — marge du panneau, 40 px hors de toute .fen :
+   [REF] x=370 y=734 : (35, 36, 35) (fond .fen=(9, 13, 22)) — hors fenêtre, non comparable mais STABLE
+   [J03] x=369 y=804 : (34, 35, 34) (fond .fen=(13, 14, 23)) — hors fenêtre, non comparable mais STABLE
