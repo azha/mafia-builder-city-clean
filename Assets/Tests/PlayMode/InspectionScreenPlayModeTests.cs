@@ -423,7 +423,10 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     Canvas.ForceUpdateCanvases();
                     support.GetWorldCorners(cs); fiche.GetWorldCorners(cf);
                     Assert.Greater((banc.YDepuisLeBas(cs[1]) - banc.YDepuisLeBas(cs[0])) / hauteur, 0.5f, $"{hauteur} : contrôle positif — sans la hauteur posée, le liège couvre une grande part de la page (mesuré 75 % à 960, 60 % à 1200 : le seuil est une marge sous la mesure, pas la mesure)");
-                    Assert.Greater((banc.YDepuisLeBas(cf[0]) - dock - banc.YDepuisLeBas(cs[0])) / hauteur, 0.27f, $"{hauteur} : contrôle positif — sans la hauteur posée, le bas dépasse la borne de 27 % de liège nu");
+                    // La fiche ne dépend plus de la hauteur du support (papier posé à une hauteur fixe, juge r2 du 22/12) : le contrôle de la mesure du TROU déplace donc la fiche elle-même.
+                    fiche.anchoredPosition += new Vector2(0f, 0.25f * ((RectTransform)banc.Canvas.transform).rect.height);
+                    fiche.GetWorldCorners(cf);
+                    Assert.Greater((banc.YDepuisLeBas(cf[0]) - dock - banc.YDepuisLeBas(cs[0])) / hauteur, 0.27f, $"{hauteur} : contrôle positif — une fiche remontée d’un quart de page dépasse la borne de 27 % de liège nu");
                 }
                 finally
                 {

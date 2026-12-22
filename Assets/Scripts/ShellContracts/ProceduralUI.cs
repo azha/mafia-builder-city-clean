@@ -1178,10 +1178,12 @@ namespace MafiaCleanCity.Shell
         /// On garde l'alpha GRAND et on déplace la COULEUR : convertir l'alpha seul l'écrase sous 3/255 sur une encre claire et un fond sombre, et la lueur sort en paliers (mesuré sur ㊱).</summary>
         private static Color TexelSurFond(Color encre, Color fond, float alphaSrgb)
         {
-            if (alphaSrgb <= 0f) return new Color(fond.r, fond.g, fond.b, 0f);
+            if (alphaSrgb <= 0f) { Color transparent = fond; transparent.a = 0f; return transparent; }
             float a = Mathf.Clamp01(Mathf.Max(AlphaSrgbVersLineaire(encre, fond, alphaSrgb), alphaSrgb));
             Color t = Color.Lerp(fond, encre, alphaSrgb).linear, b = fond.linear;
-            Color c = new Color(Mathf.Clamp01(b.r + (t.r - b.r) / a), Mathf.Clamp01(b.g + (t.g - b.g) / a), Mathf.Clamp01(b.b + (t.b - b.b) / a)).gamma;
+            Color c = b;
+            c.r = Mathf.Clamp01(b.r + (t.r - b.r) / a); c.g = Mathf.Clamp01(b.g + (t.g - b.g) / a); c.b = Mathf.Clamp01(b.b + (t.b - b.b) / a); c.a = 1f;
+            c = c.gamma;
             c.a = a;
             return c;
         }

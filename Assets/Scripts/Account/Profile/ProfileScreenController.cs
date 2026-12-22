@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using MafiaCleanCity.Account.Settings;
 using MafiaCleanCity.Onboarding;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Theme;
@@ -31,8 +30,8 @@ namespace MafiaCleanCity.Account.Profile
     //   rien sur le fil, et le prétendre serait pire que de ne rien masquer. C'est écrit.
     //
     // FORME (juge du 22/12, `compte/r-pixel-2026-12-22`) : la porte `.cofr6` du cadre 95 — cadre riveté, plaque d'identité au cadran, quatre tuiles (argent, Marks, extras, palier),
-    // tiroirs « Le compte » et « Le jeu », la bascule « On vous explique encore » et le levier « Fermer le coffre » en pied (juge r2-pixel du 22/12, A1/A2 : la maquette gagne).
-    // Ces deux gestes vivent AUSSI dans ⑲ LES RÉGLAGES : mêmes routes par les mêmes clients (`TutorialClient` + `BasculeTutoriels`, `SettingsClient.Deconnecter` + `IFermetureDuCoffre`), aucun HTTP neuf.
+    // tiroirs « Le compte » et « Le jeu », la bascule « On vous explique encore » (juge r2-pixel du 22/12, A2). Le levier « Fermer le coffre » reste à ⑲ seul (décision du 23/09 maintenue, f2 22/12 : pas de second chemin vers le signout).
+    // La bascule vit AUSSI dans ⑲ LES RÉGLAGES : même route par le même client (`TutorialClient` + `BasculeTutoriels`), aucun HTTP neuf.
     // Les lignes « mot de passe » et « double authentification » (non dessinées, aucun geste) sont retirées ; « Vos dossiers » reste (seul endroit qui dit que l'achat n'ouvre rien).
     // Ci-dessus, S10-b est DATÉ : la langue se change dans les réglages.
     // ⚠️ MAQUETTE « LE COFFRE » v6 (cadres 45-47) non ratifiée au 2026-09-02.
@@ -59,11 +58,8 @@ namespace MafiaCleanCity.Account.Profile
         public CoffreDonnees Palier { get; private set; }
         /// <summary>L'état des tutoriels, pour la bascule « On vous explique encore » ; null ⇒ pas de rangée (jamais un état inventé).</summary>
         public TutorielData Tutoriels { get; private set; }
-        /// <summary>Gardes : les gestes DEMANDÉS, null / faux avant tout geste.</summary>
+        /// <summary>Gardes : le geste DEMANDÉ, null avant tout geste.</summary>
         public bool? DernierOptOutDemande { get; private set; }
-        public bool DeconnexionDemandee { get; private set; }
-        /// <summary>Vrai après une sortie CONFIRMÉE par le back (`signed_out: true`).</summary>
-        public bool CoffreFerme { get; private set; }
         /// <summary>Le jour de jeu, prêté par le shell (seul lecteur de l'horloge) ; null tant qu'elle n'a pas été lue.</summary>
         public System.Func<int?> JourServi;
 
@@ -88,11 +84,9 @@ namespace MafiaCleanCity.Account.Profile
         // `.tog` et `.lev` (aplats opaques de la feuille).
         private static Color TogFond => DesignTokens.Current.lieutenantMutedDeep;   // `#1a2027`, à moins de 4 du jeton (garde Palette)
         private static readonly Color32 TogRond = new Color32(0x6d, 0x7b, 0x88, 255), TogFondAllume = new Color32(0x4a, 0x3a, 0x14, 255);
-        private static readonly Color32 LevierBord = new Color32(0x5a, 0x4a, 0x2a, 255), LevierSous = new Color32(0x9a, 0x8a, 0x6a, 255);
 
         private ProfileClient client;
         private TutorialClient tutoriels;
-        private SettingsClient reglages;
         private string token;
         private bool initialise;
         private Transform mountParent;
@@ -107,7 +101,6 @@ namespace MafiaCleanCity.Account.Profile
             initialise = true;
             client = new ProfileClient { BaseUrl = baseUrl };
             tutoriels = new TutorialClient { BaseUrl = baseUrl };
-            reglages = new SettingsClient { BaseUrl = baseUrl };
             Construire();
         }
 
@@ -226,13 +219,12 @@ namespace MafiaCleanCity.Account.Profile
             Espace(liste, Px(5f));
             Tiroir(liste, "Dossiers", Lib("Vos dossiers"), Lib("pas encore\u00A0: un second dossier s’achète à la vitrine, mais aucun ne s’ouvre encore ici"), null, TiroirValeur, false);
 
-            // Les rivets PAR-DESSUS la plaque et les tiroirs (les pseudo-éléments positionnés de la feuille), et SOUS le levier (`.leviers` z-index 2).
+            // Les rivets PAR-DESSUS la plaque et les tiroirs (les pseudo-éléments positionnés de la feuille).
             CadreRivete(corps);
-            Levier(corps);
             RendusEffectues++;
         }
 
-        /// <summary>`.tiroirs` (flex:1) : la zone des tiroirs prend ce qui reste entre les tuiles et le levier ; si elle déborde (petit écran), elle défile et le dit.</summary>
+        /// <summary>`.tiroirs` (flex:1) : la zone des tiroirs prend ce qui reste sous les tuiles ; si elle déborde (petit écran), elle défile et le dit.</summary>
         private Transform Tiroirs()
         {
             GameObject vue = new GameObject("Tiroirs", typeof(RectTransform));
@@ -273,54 +265,12 @@ namespace MafiaCleanCity.Account.Profile
             Retour.NouveauBouton(r, r.transform.Find("Fond").GetComponent<Image>()).onClick.AddListener(() => StartCoroutine(DefinirOptOut(BasculeTutoriels.OptOutPour(!allumee))));
         }
 
-        /// <summary>`.leviers .lev` : « FERMER LE COFFRE · cette session seulement », en pied de la porte.</summary>
-        private void Levier(Transform porte)
-        {
-            if (CoffreFerme)
-            {
-                Texte(porte, "CoffreFerme", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Le coffre est fermé."), Px(9f), Creme,
-                      DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-                return;
-            }
-            Espace(porte, Px(8f));
-            GameObject l = Bloc("C_FermerLeCoffre", porte, true, Px(8f));
-            var h = l.GetComponent<HorizontalLayoutGroup>();
-            h.childAlignment = TextAnchor.MiddleLeft;
-            h.childForceExpandWidth = false;
-            h.padding = new RectOffset((int)Px(11f), (int)Px(11f), (int)Px(8f), (int)Px(8f));
-            Peindre(l, ProceduralUI.RoundedRectMask((int)Px(3f)), TuileBas, Image.Type.Sliced);
-            GameObject cerne = Enfant(l.transform, "Bord");
-            Etirer(cerne);
-            Peindre(cerne, ProceduralUI.RoundedRectOutline((int)Px(3f), Px(1f), LevierBord), Color.white, Image.Type.Sliced);
-            TextMeshProUGUI mot = Texte(l.transform, "L", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Fermer le coffre"), Px(9f), Or, DesignTokens.Current.primaryFont);
-            mot.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
-            mot.characterSpacing = 0.6f / 9f * 100f;
-            TextMeshProUGUI sous = Texte(l.transform, "R", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "cette session seulement"), Px(6.5f), LevierSous,
-                                         DesignTokens.Current.primaryFont, TextAlignmentOptions.Right);
-            LayoutElement sl = sous.GetComponent<LayoutElement>();
-            sl.preferredWidth = -1f; sl.flexibleWidth = 0f;
-            l.GetComponent<Image>().raycastTarget = true;
-            Retour.NouveauBouton(l).onClick.AddListener(() => StartCoroutine(FermerLeCoffre()));
-        }
-
         private IEnumerator DefinirOptOut(bool optOut)
         {
             DernierOptOutDemande = optOut;
             if (string.IsNullOrEmpty(token)) yield break;
             yield return tutoriels.DefinirRefus(optOut, token, _ => { }, (c, m) => DerniereErreur = $"tutoriels {c}: {m}");
             yield return Charger(token);   // le serveur seul décide de ce qui a été écrit
-        }
-
-        /// <summary>La même sortie que ⑲ : la session est révoquée par le back, puis le SHELL ferme le coffre.</summary>
-        private IEnumerator FermerLeCoffre()
-        {
-            DeconnexionDemandee = true;
-            if (string.IsNullOrEmpty(token)) yield break;
-            yield return reglages.Deconnecter(token, () => CoffreFerme = true, (c, m) => DerniereErreur = $"sortie {c}: {m}");
-            if (!CoffreFerme) yield break;
-            IFermetureDuCoffre shell = FermetureDuCoffreLocator.Find();
-            if (shell != null) shell.CoffreFerme();
-            else Rendre();
         }
 
         /// <summary>`.cofr6 .rivets` : le cadre de la porte (retrait 6, filet de 2 px, rayon 5) et ses deux rangs de rivets (un point de 4 px tous les 19 px, à 7 px du cadre).</summary>

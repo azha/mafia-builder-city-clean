@@ -522,7 +522,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         private static Color CoqueEncre => Plein(DesignTokens.Current.scrimBackdrop);   // à d < 4 du littéral de la maquette : par le jeton (TD-612)
         private static Color CoqueMarque => Teinte6("#6a7078");
         private static Color CoqueHaut => Teinte6("#3a3f47");     // le dégradé de `.burner`, là où les ombres se posent
-        private static Color CoqueBasse => Teinte6("#1b1e22");
+        private static Color CoqueBasse => Plein(DesignTokens.Current.autonomyBlockBg);   // à d < 4 du littéral de la maquette (#1b1e22) : par le jeton (TD-612)
         private static Color ToucheHaut => Teinte6("#3a3f47");
         private static Color ToucheBas => Plein(DesignTokens.Current.surfaceRow);   // à d < 4 du littéral de la maquette : par le jeton (TD-612)
         private static Color ToucheMot => Teinte6("#8a9099");
