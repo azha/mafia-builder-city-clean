@@ -1149,7 +1149,7 @@ namespace MafiaCleanCity.Operational
             // §5.6 du design : l'en-tête commence SOUS max(barre, bande de scène 21 %), comme le panneau de la maquette.
             DecorDeScene.ReserverLaBande(EnteteDEcran.PoserLaPile(racine, 0, (int)ShellChrome.BottomInsetPx), decor, 0f);
             var (titreDuBandeau, sousTitreDuBandeau) = EnteteDEcran.Construire(racine.transform, EnteteDEcran.Distribution, Px,
-                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, DesignTokens.Current.onSurfaceSecondary, 7f);
+                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, EnteteDEcran.SousTitreDistribution, 7f);
             GameObject corpsGo = NouveauUI("Corps", racine.transform);
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
             corpsLe.flexibleHeight = 1f; corpsLe.minHeight = 0f;

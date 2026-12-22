@@ -607,10 +607,15 @@ namespace MafiaCleanCity.Operational
                     replique = Libelle.De("appro", "bloc", "Votre lieutenant\u00A0: «\u00A0On en a besoin, et il n\u2019y en a plus.\u00A0»");   // repli = valeur FR servie, à l'octet (@70ea6e07) ; slug inchangé
                 if (replique != null)
                 {
-                    TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique", replique, 9.5f, DesignTokens.Current.onSurfaceSecondary, false);
-                    q.fontStyle = FontStyles.Italic;
+                    // `.appr6 .dit` : serif italique #cdd6e0, 8,6 CSS ; le nom (`.dit b`) droit, gras, #eef3f9
+                    int guillemet = replique.IndexOf('«');
+                    string affiche = guillemet > 0
+                        ? "<b><color=#EEF3F9>" + replique.Substring(0, guillemet).TrimEnd(' ', '\u00A0') + "</color></b> <i>" + replique.Substring(guillemet) + "</i>"
+                        : "<i>" + replique + "</i>";
+                    TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique", affiche, 8.6f, new Color32(0xcd, 0xd6, 0xe0, 255), false);
+                    q.font = DesignTokens.Current.hudSerifFont;
                     q.enableWordWrapping = true;
-                    TrackText(q.text);
+                    TrackText(replique);
                 }
             }
 
@@ -1207,7 +1212,7 @@ namespace MafiaCleanCity.Operational
             // §5.6 du design : l'en-tête commence SOUS max(barre, bande de scène 21 %), comme `.appr6` sous la scène de la maquette.
             DecorDeScene.ReserverLaBande(EnteteDEcran.PoserLaPile(racine, 0, (int)ShellChrome.BottomInsetPx), decor, 0f);
             var (titreDuBandeau, sousTitreDuBandeau) = EnteteDEcran.Construire(racine.transform, EnteteDEcran.Appro, Px,
-                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, DesignTokens.Current.onSurfaceSecondary, 7f);
+                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, EnteteDEcran.SousTitreAppro, 7f);
             GameObject corpsGo = NouveauUI("Corps", racine.transform);
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
             corpsLe.flexibleHeight = 1f; corpsLe.minHeight = 0f;
