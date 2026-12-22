@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.CityMap;
 using MafiaCleanCity.I18n;
+using MafiaCleanCity.Operational.Tests;   // AdresseDuBackPlayModeTests.Racines
 
 namespace MafiaCleanCity.Shell.Tests
 {
