@@ -1467,7 +1467,7 @@ namespace MafiaCleanCity.CityMap
                 if (typesParDistrict.TryGetValue(cell.Model.id, out List<string> types))
                     foreach (string type in types.Distinct())
                     {
-                        string mot = MotsDuPanneau.Mot("district", "type_batiment", type);   // `district.type_batiment.<type>`, servie ; sans mot, le type se tait
+                        string mot = MotDuBatiment(type);   // sans mot, le type se tait
                         if (!string.IsNullOrEmpty(mot)) noms.Add(mot);
                     }
                 if (!string.IsNullOrEmpty(nombre))
@@ -1524,6 +1524,28 @@ namespace MafiaCleanCity.CityMap
             t.overflowMode = TextOverflowModes.Truncate;
             t.raycastTarget = false;
             return t;
+        }
+
+        /// <summary>« le labo » : le type de bâtiment par les mots DÉJÀ SERVIS `distribution.bloc.*` (TD-1482 — `district.type_batiment.&lt;énum&gt;` ne
+        /// tombe sur aucune clé servie). Même table que l'écran Distribution, que cette assembly ne peut pas référencer.</summary>
+        private static string MotDuBatiment(string type)
+        {
+            switch (type)
+            {
+                case "distribution_hub": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "le relais");
+                case "specialized_lab": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "le labo spécialisé");
+                case "lab": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "le labo");
+                case "refinery": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "la raffinerie");
+                case "money_holding": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "la banque");
+                case "stash": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "la réserve");
+                case "front_shop": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "le commerce-écran");
+                case "dealer_spot_front": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "le coin de vente");
+                case "cash_safehouse": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "la planque");
+                case "grow_house": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "la serre");
+                case "press_house": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "l’imprimerie");
+                case "office": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "l’agence");
+                default: return null;
+            }
         }
 
         /// <summary>Un toucher sur la ville hors de tout quartier (un marqueur, bouton, intercepte le sien avant).</summary>

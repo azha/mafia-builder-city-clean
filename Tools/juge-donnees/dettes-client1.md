@@ -194,3 +194,4 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 | TD-1444 | ③ bande grise sous le bandeau (juge r5, B8) | probablement CET écran : fond `mapRootBg` de `CityMapRoot` vu entre le bas de la barre et `TopInsetPx` (débord du manomètre), à confirmer au rendu | client : étendre la zone peinte jusqu'au bas de la barre |
 | TD-1445 | filet or et fragment gris à gauche de l'argent (juge r5, B8/B9) | chrome du shell, partagé entre écrans | lot chrome |
 | TD-1446 | ③ nappe « chez vous » (B7) | taille et opacité de `SolMien` posées sans mesure de pixels | au rendu : mesurer au point du juge (R−B) |
+| TD-1482 | ③ noms de bâtiments de la carte de pied (signalé par BACK-1) | **CLOSE côté code 22/12** : mots servis `distribution.bloc.*` au lieu de `district.type_batiment.<énum>` ; NON typechecké, NON rendu | vérifier au rendu |
