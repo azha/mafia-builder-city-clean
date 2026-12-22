@@ -1494,6 +1494,30 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreNotEqual("inconnue", inconnu);
         }
 
+        /// <summary>TD-1514 — le refus d'argent du back neuf (409 INSUFFICIENT_FUNDS) dit le même mot 9 que le 402 : jamais la phrase de panne.</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG5b_LeRefusDArgent409_DitLeMot9_PasLaPanne()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            try
+            {
+                using (new FilEventSystem())
+                {
+                    ForensicScreenController ecran = MonterEcran();
+                    yield return null;
+                    yield return MonterActeurs(ecran, 800000L);
+                    ecran.ClientPourTest.ReponseDAchatPourTest = () => (409L, CorpsRefus("INSUFFICIENT_FUNDS", "error.funds.insufficient"));
+                    ProductionClickSupport.Click(GesteDe(0));
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual("INSUFFICIENT_FUNDS", ecran.DernierCodeDeRefus);
+                    Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "vous n’avez pas de quoi le payer"), ecran.PhraseDeRefus, "409 ⇒ le mot 9");
+                    Assert.AreEqual(3, ecran.GestesAllumes, "409 : les 3 gestes se RALLUMENT");
+                }
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+        }
+
         /// <summary>G5 — le refus DISCRIMINÉ, sous la fixture, le compte d'allumés asserté APRÈS CHAQUE branche (c'est la garde de M1 : sans
         /// `Rendre()` dans les branches terminales, le vol aurait éteint les 3 et rien ne les rallumerait). 402 sans clé servie ⇒ le mot 9, jamais
         /// vide ni le message de dev, 3 allumés ; un SECOND 402 sur la même ligne repart (+1) — « rallumé » et non « allumé à l'écran mais mort au
