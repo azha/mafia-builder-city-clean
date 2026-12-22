@@ -160,10 +160,13 @@ namespace MafiaCleanCity.Operational.Tests
 
             // ② lot 2 : UN geste selon l'état du pupitre. Le sélecteur « Passes » n'est posé que pour « Allumer » (feu éteint, étagère
             // non vide) — le lot semé a déjà cuit, son état réel décide ; plus de « PASSES DE RAFFINAGE » en toutes circonstances.
-            var geste = BuildingCardController.GesteSelonLEtat(controller.CurrentLab?.cook_stage_band, controller.CurrentPrecursors?.stock_band);
+            string feu = controller.CurrentLab?.cook_stage_band, etagere = controller.CurrentPrecursors?.stock_band, produit = storage.product_band;
+            bool delegue = BuildingCardController.ApprovisionnementDelegue(controller.CurrentTaskCategories);
+            var geste = BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue);
+            var second = BuildingCardController.SecondGeste(feu, etagere, produit, delegue);
             Assert.AreEqual(geste, controller.GesteDuPupitreAffiche, "le geste posé est celui que l'état servi appelle");
-            Assert.AreEqual(geste == BuildingCardController.GesteDuPupitre.Allumer, texts.Any(t => t == "Passes"),
-                "« Passes » exactement quand le geste est « Allumer »");
+            Assert.AreEqual(geste == BuildingCardController.GesteDuPupitre.Allumer || second == BuildingCardController.GesteDuPupitre.Allumer, texts.Any(t => t == "Passes"),
+                "« Passes » exactement quand un des deux gestes est « Allumer »");
 
             // R2.2: no raw scalar leaks client-side (no purity_score / cents / multiplier / ticks).
             AssertNoRawScalar(texts);

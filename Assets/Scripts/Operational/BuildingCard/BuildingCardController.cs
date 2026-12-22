@@ -71,6 +71,8 @@ namespace MafiaCleanCity.Operational
         public LabCookDto CurrentLab { get; private set; }
         /// <summary>② lot 2 — le geste que le pupitre a posé au dernier rendu (`Aucun` hors pupitre).</summary>
         public GesteDuPupitre GesteDuPupitreAffiche { get; private set; }
+        /// <summary>Le second geste posé au dernier rendu : la cuisson suivante, tant que les caisses de la précédente sont pleines.</summary>
+        public GesteDuPupitre SecondGesteAffiche { get; private set; }
         /// <summary>Le stock de précurseur du bâtiment (GET /v1/operational/precursors?building_id — le DTO de la chaîne d'appro,
         /// RÉUTILISÉ). Null hors pupitre, ou sur erreur : pas de ligne « l'étagère ».</summary>
         public GetOperationalPrecursorsResponseDto CurrentPrecursors { get; private set; }
@@ -436,14 +438,14 @@ namespace MafiaCleanCity.Operational
         public IEnumerator OrderPrecursor(string precursorType, int quantityUnits = 10)
         {
             if (string.IsNullOrEmpty(precursorType)) yield break;
-            yield return RunAction(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
+            yield return GesteDuPupitrePuisRelecture(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
                 "Précurseur commandé", "Impossible de commander");
         }
 
         /// <summary>Lab action: start a Brindle cook.</summary>
         public IEnumerator StartCook()
         {
-            yield return RunAction(c => client.StartCook(buildingId, Token, c),
+            yield return GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, Token, c),
                 "Cuisson lancée", "Impossible de lancer la cuisson");
         }
 
@@ -544,7 +546,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
         public IEnumerator StartCookAsh()
         {
-            yield return RunAction(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
+            yield return GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
                 "Cuisson d'ash lancée", "Impossible de lancer la cuisson");
         }
 
@@ -751,8 +753,33 @@ namespace MafiaCleanCity.Operational
             if (Destroyed) yield break;
 
             string line = LigneDAction(outcome, okPrefix, errPrefix);
+            dernierePhraseDAction = line;
             if (actionStatusText != null) actionStatusText.text = line;
             TrackText(actionStatusText, line);
+        }
+
+        private string dernierePhraseDAction;
+        private bool gesteDuPupitreEnVol;
+
+        /// <summary>Un geste du pupitre (cuire, commander), puis la fiche RELUE — réussi ou refusé : un 409 « déjà en cours » dit que
+        /// l'écran était périmé. La relecture recrée la ligne de statut vide : la phrase de l'action y est reposée. Un second toucher
+        /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).</summary>
+        private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
+            string okPrefix, string errPrefix)
+        {
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return RunAction(call, okPrefix, errPrefix);
+                if (Destroyed) yield break;
+                string phrase = dernierePhraseDAction;
+                yield return LoadBuilding(buildingId);
+                if (Destroyed || actionStatusText == null) yield break;
+                actionStatusText.text = phrase;
+                TrackText(actionStatusText, phrase);
+            }
+            finally { gesteDuPupitreEnVol = false; }
         }
 
         // --------------------------------------------------------------- render
@@ -822,8 +849,10 @@ namespace MafiaCleanCity.Operational
             {
                 Transform parentPupitre = pupitreActif ? AddPupitreLaboratoire() : statusRows;
                 if (CurrentLab != null)
-                    AddEchelle("le_feu", "le feu", CransDuFeu(CurrentLab.cook_stage_band), CransFeu,
-                        CookStageLabel(CurrentLab.cook_stage_band), CookStageAccent(CurrentLab.cook_stage_band), parentPupitre);
+                {
+                    string feu = FeuAffiche(CurrentLab.cook_stage_band, CurrentStorage?.product_band);
+                    AddEchelle("le_feu", "le feu", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
+                }
                 if (CurrentPrecursors != null)
                     AddEchelle("l_etagere", "l’étagère", CransDuStock(CurrentPrecursors.stock_band), CransStock,
                         StockLabel(CurrentPrecursors.stock_band), EtagereAccent(CurrentPrecursors.stock_band), parentPupitre);
@@ -1066,6 +1095,7 @@ namespace MafiaCleanCity.Operational
             RepairButtonShown = false;
             RepairButtonAffordable = false;
             GesteDuPupitreAffiche = GesteDuPupitre.Aucun;   // ② lot 2 : posé seulement par le pupitre (lab, specialized_lab)
+            SecondGesteAffiche = GesteDuPupitre.Aucun;
             // Phase-3 vector #3: reset the grow_house affordance flags (set only in the grow_house case below).
             PlantSelectorShown = false;
             TendButtonShown = false;
@@ -1642,28 +1672,42 @@ namespace MafiaCleanCity.Operational
         private static Color CaissesAccent(string b) =>
             b == "LOW" || b == "MEDIUM" || b == "HIGH" ? AccentMild : DesignTokens.Current.onSurfaceMuted;
 
+        /// <summary>Le feu que l'échelle montre. `cook_stage_band` est la bande de la DERNIÈRE cuisson : elle reste DONE jusqu'à la
+        /// suivante. Caisses vides, il n'y a plus rien de prêt : le feu se lit éteint. Produit non lu ⇒ la bande servie.</summary>
+        public static string FeuAffiche(string cookStageBand, string productBand) =>
+            cookStageBand == "DONE" && productBand == "NONE" ? "IDLE" : cookStageBand;
+
         // ----- ② lot 2 (2026-09-23) : UN geste selon l'état du pupitre (écart ② `c4520078`, cadres 39, 40, 41, 43) -----
         public enum GesteDuPupitre { Aucun, Commander, Allumer, EnCuisson, FaireSortir, ApprovisionnementDelegue }
 
-        /// <summary>Le geste que l'état appelle — un seul à la fois. La cuisson prime : une cuve qui tourne n'appelle ni commande ni
+        /// <summary>Le geste que l'état appelle — le premier ; `SecondGeste` dit s'il en porte un autre. La cuisson prime : une cuve qui tourne n'appelle ni commande ni
         /// allumage (le 409 « une cuve à la fois » est DIT avant, pas codé). À IDLE, l'étagère décide : vide ⇒ commander, sinon allumer.
         /// ⚠️ Étagère non lue (route en erreur) à IDLE ⇒ « Allumer » : le serveur tranche (422 sans précurseur), le client ne devine pas
         /// un vide. Cuisson non lue ou hors domaine ⇒ AUCUN geste : on ne propose pas d'agir sur un état qu'on ne connaît pas.
         /// ② lot 3 : `approvisionnementDelegue` — la charge SUPPLY_SOURCING n'est plus tenue par le joueur ; la commande lui est alors
         /// refusée (`assertNotDelegated(SUPPLY_SOURCING)`, precursors.controller.ts:73) : le geste « Commander » devient l'état délégué
-        /// (cadre 44). Les autres gestes ne dépendent pas de cette charge : allumer ou sortir restent au joueur.</summary>
-        public static GesteDuPupitre GesteSelonLEtat(string cookStageBand, string stockBand, bool approvisionnementDelegue = false)
+        /// (cadre 44). Les autres gestes ne dépendent pas de cette charge : allumer ou sortir restent au joueur.
+        /// ⚠️ DONE ne cesse que par une NOUVELLE cuisson : caisses vides, le labo est au repos et l'étagère décide, comme à IDLE.</summary>
+        public static GesteDuPupitre GesteSelonLEtat(string cookStageBand, string stockBand, string productBand, bool approvisionnementDelegue)
         {
             switch (cookStageBand)
             {
                 case "EARLY": case "MID": case "LATE": return GesteDuPupitre.EnCuisson;
-                case "DONE": return GesteDuPupitre.FaireSortir;
-                case "IDLE":
-                    if (stockBand != "NONE") return GesteDuPupitre.Allumer;
-                    return approvisionnementDelegue ? GesteDuPupitre.ApprovisionnementDelegue : GesteDuPupitre.Commander;
+                case "DONE" when productBand != "NONE": return GesteDuPupitre.FaireSortir;
+                case "DONE": case "IDLE": return GesteAuRepos(stockBand, approvisionnementDelegue);
                 default: return GesteDuPupitre.Aucun;
             }
         }
+
+        /// <summary>Le second geste : une cuisson prête dont les caisses ne sont pas vides laisse aussi relancer la suivante. Attendre
+        /// des caisses vides ne suffit pas — aucun écran n'expédie depuis le labo, elles peuvent ne jamais se vider. Écart déclaré au
+        /// cadre 43 (un seul geste), accepté par f2 le 22/12.</summary>
+        public static GesteDuPupitre SecondGeste(string cookStageBand, string stockBand, string productBand, bool approvisionnementDelegue) =>
+            cookStageBand == "DONE" && productBand != "NONE" ? GesteAuRepos(stockBand, approvisionnementDelegue) : GesteDuPupitre.Aucun;
+
+        private static GesteDuPupitre GesteAuRepos(string stockBand, bool approvisionnementDelegue) =>
+            stockBand != "NONE" ? GesteDuPupitre.Allumer
+            : approvisionnementDelegue ? GesteDuPupitre.ApprovisionnementDelegue : GesteDuPupitre.Commander;
 
         /// <summary>② bulle — le lieutenant de CE bâtiment : le premier de ses `lieutenant_ids`, dans l'ordre servi, présent au roster.
         /// Un id sans ligne au roster est sauté (jamais un UUID à l'écran) ; aucun ⇒ null.</summary>
@@ -2504,8 +2548,8 @@ namespace MafiaCleanCity.Operational
         ///              verre », Ash seulement : la phrase nomme SON précurseur) (cadre 40) ;
         ///   EnCuisson  AUCUN bouton : « Rien à faire ici. », « Repassez quand ce sera tiré », et la réplique « Ça monte… — et ne me lancez
         ///              pas une deuxième cuve… » : le refus 409 DIT avant, pas un bouton qui échoue (cadre 41) ;
-        ///   FaireSortir « Faire sortir la marchandise » GRISÉ + « vers les coursiers » + la réplique « C'est tiré… » (cadre 43) — le geste
-        ///              attend sa destination et sa quantité (manque du back n°5) : dessiné, pas vivant.
+        ///   FaireSortir « Faire sortir la marchandise » (⇒ ㉘) + « vers les coursiers » + la réplique « C'est tiré… » (cadre 43), puis le
+        ///              SECOND geste (`SecondGeste`) : rallumer ou commander, sans réplique.
         /// Les répliques passent par la BULLE du lieutenant (B1, `AddReplique`) : l'archétype servi en tête, SANS article (D13) et sans
         /// nom (les noms attendent la décision de l'user) ; sans lieutenant, aucune réplique. La réplique du cadre 39 (« Nestor : … »,
         /// appro.bloc.nestor_…) attend la décision de l'user sur Nestor.</summary>
@@ -2514,9 +2558,16 @@ namespace MafiaCleanCity.Operational
             bool ash = card.operational_type == "specialized_lab";
             locuteurPose = false;
             bulleLieutenant = null;
-            GesteDuPupitre geste = GesteSelonLEtat(CurrentLab?.cook_stage_band, CurrentPrecursors?.stock_band,
-                ApprovisionnementDelegue(CurrentTaskCategories));
-            GesteDuPupitreAffiche = geste;
+            string feu = CurrentLab?.cook_stage_band, etagere = CurrentPrecursors?.stock_band, produit = CurrentStorage?.product_band;
+            bool delegue = ApprovisionnementDelegue(CurrentTaskCategories);
+            GesteDuPupitreAffiche = GesteSelonLEtat(feu, etagere, produit, delegue);
+            SecondGesteAffiche = SecondGeste(feu, etagere, produit, delegue);
+            PoserLeGeste(GesteDuPupitreAffiche, ash, avecReplique: true);
+            PoserLeGeste(SecondGesteAffiche, ash, avecReplique: false);   // une seule voix par état : celle du premier geste
+        }
+
+        private void PoserLeGeste(GesteDuPupitre geste, bool ash, bool avecReplique)
+        {
             switch (geste)
             {
                 case GesteDuPupitre.Commander:
@@ -2529,7 +2580,7 @@ namespace MafiaCleanCity.Operational
                 case GesteDuPupitre.ApprovisionnementDelegue:
                     // ② lot 3 (cadre 44) : AUCUN bouton — la commande est au lieutenant ; le joueur sait où reprendre la main. La ligne
                     // « l'approvisionnement · J11 » de la maquette attend la bulle du lieutenant (et « J11 » n'est porté par aucun champ).
-                    AddReplique(Cle("replique",
+                    if (avecReplique) AddReplique(Cle("replique",
                         "«\u00A0L’approvisionnement, c’est moi maintenant — vous me l’avez confié. Je commande quand il faut.\u00A0»"));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Vous ne passez plus les commandes vous-même."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Reprendre la main se fait depuis la Famille, pas depuis le labo."));
@@ -2537,7 +2588,7 @@ namespace MafiaCleanCity.Operational
                 case GesteDuPupitre.Allumer:
                     if (ash)
                     {
-                        AddReplique(Cle("replique", "«\u00A0L’étagère est refaite. Dites-moi combien de passes, et j’allume.\u00A0»"));
+                        if (avecReplique) AddReplique(Cle("replique", "«\u00A0L’étagère est refaite. Dites-moi combien de passes, et j’allume.\u00A0»"));
                         AddRefiningPassesSelector(actionBar);
                     }
                     AddActionButton(actionBar, "allumer_le_feu", Cle("action", "Allumer le feu"),
