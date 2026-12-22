@@ -1226,15 +1226,16 @@ namespace MafiaCleanCity.Operational
 
             // A1 (juge ㉚ r-22/12) : à 1080×1920 le bon et l'en-tête de la chaîne prenaient toute la hauteur — 51 px restaient à la fenêtre, aucune
             // carte n'était atteignable. Le corps DÉFILE alors (la chaîne garde une fenêtre d'au moins `FenetreChaineMinCss`) ; quand tout
-            // tient, son contenu a la hauteur du corps et rien ne bouge (`LateUpdate`).
+            // tient, son contenu a la hauteur du corps et rien ne bouge (`CorpsAuMoinsPlein`).
             corpsLe.preferredHeight = 0f;
             corpsGo.AddComponent<RectMask2D>();
-            corpsRect = (RectTransform)corpsGo.transform;
+            CorpsAuMoinsPlein corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
             GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
-            contenuCorps = (RectTransform)contenuGo.transform;
+            var contenuCorps = (RectTransform)contenuGo.transform;
+            corps.Contenu = contenuCorps;
             contenuCorps.anchorMin = new Vector2(0f, 1f); contenuCorps.anchorMax = Vector2.one; contenuCorps.pivot = new Vector2(0.5f, 1f);
             contenuCorps.offsetMin = Vector2.zero; contenuCorps.offsetMax = Vector2.zero;
-            ListeDefilante.Equiper(corpsRect, contenuCorps, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
+            ListeDefilante.Equiper((RectTransform)corpsGo.transform, contenuCorps, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
 
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
             pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));
@@ -1289,18 +1290,9 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform ficheRoot, chaineRoot, piedRoot;
-        private RectTransform corpsRect, contenuCorps;
         /// <summary>La hauteur minimale (px CSS) de la fenêtre de la chaîne : son titron et une carte entière, avec la suite qui s'annonce.</summary>
         private const float FenetreChaineMinCss = 80f;
 
-        /// <summary>Le contenu du corps a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste) ou celle qu'il demande
-        /// (le corps défile).</summary>
-        private void LateUpdate()
-        {
-            if (contenuCorps == null) return;
-            float h = Mathf.Max(corpsRect.rect.height, LayoutUtility.GetPreferredHeight(contenuCorps));
-            if (Mathf.Abs(contenuCorps.rect.height - h) > 0.5f) contenuCorps.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
-        }
         private TextMeshProUGUI titreTexte, sousTitreTexte, boutonCommanderTexte;
         private Button boutonCommander;
 
@@ -1446,6 +1438,23 @@ namespace MafiaCleanCity.Operational
             rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(marge, marge);
             rt.offsetMax = new Vector2(-marge, -marge);
+        }
+    }
+
+    /// <summary>Le contenu du corps de ㉚ a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste) ou celle qu'il
+    /// demande (le corps défile). Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte
+    /// jusqu'ici), sans `LateUpdate` (G10, liste fermée).</summary>
+    public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
+    {
+        public RectTransform Contenu;
+
+        public void SetLayoutHorizontal() { }
+
+        public void SetLayoutVertical()
+        {
+            if (Contenu == null) return;
+            float h = Mathf.Max(((RectTransform)transform).rect.height, LayoutUtility.GetPreferredHeight(Contenu));
+            Contenu.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
         }
     }
 

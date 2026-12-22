@@ -12,6 +12,13 @@ namespace MafiaCleanCity.Operational
     /// 3ᵉ fenêtre (la bascule, `.fen.porte`) ; Vide = l'état « rien à votre nom », sans bascule (décision f2 du 08/10).</summary>
     public enum VueDossier { Pistes, Acteurs, Vide }
 
+    /// <summary>Rappelle quand le RectTransform de son objet change de taille.</summary>
+    public sealed class RappelAuRedimensionnement : MonoBehaviour
+    {
+        public System.Action Quand;
+        private void OnRectTransformDimensionsChange() => Quand?.Invoke();
+    }
+
     /// <summary>screen_b7 « Forensic » ㊴ — LE DOSSIER, d'après les cadres 150 (les pistes), 151 (les acteurs) et 135 (l'état vide) de la
     /// maquette, DESIGN `Tools/ecran-39-elements-absents/DESIGN.md` (v5.2, revue ⊥ APPROVED).
     ///
@@ -297,12 +304,6 @@ namespace MafiaCleanCity.Operational
             if (!Resserre) return;
             Appliquer(Serree);
             LayoutRebuilder.ForceRebuildLayoutImmediate(racinePleinEcran);
-        }
-
-        /// <summary>Un changement de résolution après le rendu redécide.</summary>
-        private void LateUpdate()
-        {
-            if (racinePleinEcran != null && racinePleinEcran.rect.size != tailleAjustee) Ajuster();
         }
 
         private void Appliquer(Aeration a)
@@ -686,6 +687,11 @@ namespace MafiaCleanCity.Operational
 
             // ⛔ LE CHROME MANGE SA PART, EN BAS ; en haut, la pile commence SOUS max(barre, bande de scène 21 %) (§5.6 du design décor).
             Appliquer(Maquette);
+            // Un changement de résolution après le rendu redécide — au redimensionnement de la racine, pas à chaque image (G10).
+            racine.AddComponent<RappelAuRedimensionnement>().Quand = () =>
+            {
+                if (tailleAjustee != default && racinePleinEcran.rect.size != tailleAjustee) Ajuster();
+            };
         }
 
         private void ConstruireEnseigne(Transform parent)
