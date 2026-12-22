@@ -6,7 +6,7 @@ Un juge à contexte vierge part d'ici. `dossier` est sous `Tools/juge-visuel/` ;
 
 ⚠️ Ces corps ont été pris sur un back **daté** — la provenance voyage avec chaque fichier (`back_main`, image, date, compte). Ne pas se demander « sont-ils à jour ? » de mémoire : `python3 verifier-fraicheur-corps.py` compare le SHA que les corps déclarent à `main` du back aujourd'hui, et ne signale que les corps dont une source touchée peut changer la réponse. Il ne rejoue rien (la pile dev est requise pour ça, donc jamais pendant un gate).
 
-**22/12 (CLIENT-2)** — références ⑯ (série 4, cadre 0) ㉘ (54) ㉙ (59, 64) ㉚ (48) ㊲ (120, 121, 144) ㊳ (145) ㊴ (131, 143) ㊵ (137) RE-RENDUES @atelier c4612ce (`rendre-tel.py`, index 0-based, ×3,6) ; ㉟ (107, 109, 171) et ㊳ (125, 155, 170) re-rendues à l'identique (0 % d'écart).
+**22/12 (CLIENT-2)** — références ⑯ (série 4, cadre 0) ㉘ (54) ㉙ (59, 64) ㉚ (48) ㊲ (120, 121, 144) ㊳ (145) ㊴ (131, 143) ㊵ (137), ⑨ (14) ⑩ (15) (série 4) RE-RENDUES @atelier c4612ce (`rendre-tel.py`, index 0-based, ×3,6) ; ㉟ (107, 109, 171) et ㊳ (125, 155, 170) re-rendues à l'identique (0 % d'écart).
 
 | sym | écran (front.md) | contrôleur | dossier | cadres | référence | planche en jeu | état front.md | confiance | corps |
 |---|---|---|---|---|---|---|---|---|---|
