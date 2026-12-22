@@ -217,3 +217,4 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 - ① `ecran-principal/r13-2026-12-22/rapport.md` : NON APPROUVÉ 1 A / 4 B / 3 C. A1 (pastilles sur les libellés) et B4 (« Acheter un local ») corrigés, 331/331, non re-jugés (13ᵉ tour).
 - TD-1452 (B1/B2, 1080×2400) : fond 1080×1920 en pixels natifs complété d'aplats. Option 1 : agrandir ~1,25 (recadre ~10 % par côté, moins net ; touche pp-F1/F2, nav-F4, probablement NavD12) ; option 2 : fond plus haut de l'atelier.
 - TD-1453 (B3 volumes gris sans texture en haut de scène ; contraste des libellés 3,74 sur toit clair) : non traité.
+- TD-1454 (⑱ `plus/r2-2026-12-22/rapport.md`, NON APPROUVÉ 10 A / 3 B / 6 C) : la maquette montre 9 objets en 3 sections (papiers crème, lampe, plaque, sous-main, pictos, sous-titres), le jeu 21 boutons en 5 sections. Reconstruction d'écran + correspondance des destinations = décision produit.
