@@ -1045,6 +1045,40 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>`box-shadow: inset 0 0 flou couleur` d'une boîte carrée, en sprite 9-slice (bord = `flouPx`) : l'alpha est celui du CSS
+        /// (flou gaussien d'écart-type `flou/2`, donc la moitié de l'opacité au bord même), nul au centre. `couleur.a` = l'opacité déclarée.</summary>
+        public static Sprite LueurInterne(int flouPx, Color couleur)
+        {
+            string key = $"lueurinterne:{flouPx}:{ColorKey(couleur)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int f = Mathf.Max(1, flouPx);
+            int d = f * 2 + 2;
+            float sigma = f * 0.5f;
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            for (int y = 0; y < d; y++)
+            {
+                for (int x = 0; x < d; x++)
+                {
+                    float dx = Mathf.Min(x + 0.5f, d - x - 0.5f), dy = Mathf.Min(y + 0.5f, d - y - 0.5f);
+                    Color c = couleur;
+                    c.a *= 1f - Repartition(dx / sigma) * Repartition(dy / sigma);
+                    pixels[y * d + x] = c;
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(f, f, f, f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>La fonction de répartition de la loi normale (approximation logistique, à 0,01 près).</summary>
+        private static float Repartition(float z) => 1f / (1f + Mathf.Exp(-1.702f * z));
+
         /// <summary>L'OMBRE PORTÉE d'un rectangle arrondi — `box-shadow: 0 Ypx Bpx couleur`.
         ///
         /// uGUI n'a pas de `box-shadow` : il faut la peindre. Le sprite est découpable en 9-slice

@@ -521,6 +521,38 @@ namespace MafiaCleanCity.Operational.Tests
             }
         }
 
+        // ═══ ㊳ r-2026-12-22 — enseigne grasse, compteurs égaux à halo, CTA à fleur de la colonne : lus sur les rects RENDUS ═══
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator R22_EnseigneGrasse_CompteursEgaux_CtaAFleurDeLaColonne()
+        {
+            JournalScreenController ecran = MonterEcran();
+            ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = new NewsBeatDto[0] });
+            yield return MettreEnPage();
+            Transform racine = RacineEcran().transform;
+
+            var titre = Trouver(Trouver(racine, "Enseigne"), "Titre").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsTrue((titre.fontStyle & TMPro.FontStyles.Bold) != 0, "B1 : le titre est gras");
+            Assert.AreEqual(20f, titre.characterSpacing, "B1 : `letter-spacing:.2em`");
+
+            Rect r0 = Monde((RectTransform)Trouver(racine, "Compteur0"));
+            float largeur1 = Monde((RectTransform)Trouver(racine, "Compteur1")).width;
+            float largeur2 = Monde((RectTransform)Trouver(racine, "Compteur2")).width;
+            Assert.Greater(r0.width, 1f, "anti-vacuité : la boîte a une largeur");
+            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « DANS LA RUE » n'élargit pas sa boîte");
+            Assert.AreEqual(r0.width, largeur2, 1f, "B5 : trois boîtes égales");
+
+            var nombre = Trouver(Trouver(racine, "Compteur0"), "Nombre").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsTrue((nombre.fontStyle & TMPro.FontStyles.Bold) != 0, "B3 : le chiffre est gras");
+            Assert.IsTrue(nombre.fontSharedMaterial.IsKeywordEnabled(TMPro.ShaderUtilities.Keyword_Underlay), "B4 : le chiffre porte son halo");
+            Assert.IsNotNull(Trouver(Trouver(racine, "Compteur0"), "Lueur").GetComponent<CanvasRenderer>(), "C8 : sans CanvasRenderer, rien ne dessine");
+
+            Rect cta = Monde((RectTransform)Trouver(racine, "BoutonAssister"));
+            Rect enseigne = Monde((RectTransform)Trouver(racine, "Enseigne"));
+            Assert.AreEqual(enseigne.xMin, cta.xMin, 1f, "B6 : le CTA commence avec la colonne");
+            Assert.AreEqual(enseigne.xMax, cta.xMax, 1f, "B6 : …et finit avec elle");
+        }
+
         [Test]
         [Category("ScreenC1")]
         public void C2_NomDuQuartier_SlugNomDeCodeEtTexteLibre()
