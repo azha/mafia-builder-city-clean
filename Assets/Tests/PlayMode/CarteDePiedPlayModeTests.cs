@@ -10,7 +10,7 @@ using MafiaCleanCity.I18n;
 namespace MafiaCleanCity.Shell.Tests
 {
     /// <summary>③ la carte de pied (cadres 23/24) et l'approche « chez vous » — gardes STRUCTURELLES, hors réseau.</summary>
-    [Category("CartePied")]
+    [Category("CartePresence")]   // catégorie déjà inscrite à MafiaCI : ces gardes partent avec la présence
     public class CarteDePiedPlayModeTests
     {
         private GameObject hote;

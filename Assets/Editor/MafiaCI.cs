@@ -304,7 +304,7 @@ public static class MafiaCI
         // (CartePanneau P4, attendu écrit à la main) corrigé en 27effcba et vert au run 2 (par noms, 35/35). Aucune relation de préfixe
         // (compteur : RÉELLEMENT prises = PORTÉES = les 5). Hors paire, aucune capture : PARTIE 1. Validé par l'orchestrateur.
         "RetourSerie6",    // 10 — revenir en série 6 : retour du système, onglet actif, G1/G2/G3/G5, F1 (fusion B4)
-        "CartePresence",   //  4 — ③ la présence du joueur (D21, table 58)
+        "CartePresence",   //  4 + 2 — ③ la présence du joueur (D21, table 58) ; la carte de pied et l’approche (CarteDePied, 22/12)
         "CartePanneau",    //  4 — ③ le panneau d'un district par valeur (table 68 + addendum)
         "ChainesDev",      //  4 — aucune chaîne de développeur à l'écran (crochets, noms de type) ; table 66 des diagnostics
         "EtatsVides",      //  2 — table 63 v2 (① BLANCHIR, planque vide)
