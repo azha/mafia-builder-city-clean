@@ -632,7 +632,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Une", listeRoot);
             AjouterFond(go, FondBloc);
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.Journal.Evt);   // `.une` : même recette que `.evt` (1 px #2a3648)
-            PileDeCarte(go, new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(8f), (int)Px(9f)));
+            PileDeCarte(go, new RectOffset((int)Px(9f) + PxTrait(1f), (int)Px(9f) + PxTrait(1f), (int)Px(8f) + PxTrait(1f), (int)Px(9f) + PxTrait(1f)));   // + le bord CSS de 1 px
 
             if (!string.IsNullOrEmpty(journal) || !string.IsNullOrEmpty(quand))
             {

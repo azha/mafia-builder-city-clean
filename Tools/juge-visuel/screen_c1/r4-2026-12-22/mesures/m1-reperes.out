@@ -1,0 +1,45 @@
+== m1 : reperes du panneau ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   cerne   : x 21..1058 (larg 1037, centre 539.5) | y 457..2071 (haut 1614)
+   reglet  : y 640..646  => bandeau-titre = 183 px sous le cerne haut
+   CTA     : y 1902..1995  => hauteur du bouton = 93 px ; pied = 76 px sous le CTA
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   cerne   : x 18..1061 (larg 1043, centre 539.5) | y 526..2128 (haut 1602)
+   reglet  : y 710..716  => bandeau-titre = 184 px sous le cerne haut
+   CTA     : y 1964..2056  => hauteur du bouton = 92 px ; pied = 72 px sous le CTA
+  ouvert CAP090   passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x2400.png         (1080, 2400)
+   cerne   : x 18..1061 (larg 1043, centre 539.5) | y 526..2128 (haut 1602)
+   reglet  : y 710..716  => bandeau-titre = 184 px sous le cerne haut
+   CTA     : y 1964..2056  => hauteur du bouton = 92 px ; pied = 72 px sous le CTA
+  ouvert CAP130   passe-complete-2026-12-22/130-e01-journal-nominal-1080x2400.png          (1080, 2400)
+   cerne   : x 18..1061 (larg 1043, centre 539.5) | y 526..2128 (haut 1602)
+   reglet  : y 710..716  => bandeau-titre = 184 px sous le cerne haut
+   CTA     : y 1964..2056  => hauteur du bouton = 92 px ; pied = 72 px sous le CTA
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   cerne   : x 18..1061 (larg 1043, centre 539.5) | y 526..2377 (haut 1851)
+   reglet  : y 602..609  => bandeau-titre = 76 px sous le cerne haut
+   CTA     : y 2307..2352  => hauteur du bouton = 45 px ; pied = 25 px sous le CTA
+  ouvert CAP013b  passe-complete-2026-12-22/013-screen-c1-1080x1920.png                    (1080, 1920)
+   cerne   : x 18..1061 (larg 1043, centre 539.5) | y 426..1897 (haut 1471)
+   reglet  : y 502..508  => bandeau-titre = 76 px sous le cerne haut
+   CTA     : y 1827..1872  => hauteur du bouton = 45 px ; pied = 25 px sous le CTA
+
+== controle POSITIF (grandeurs connues egales) ==
+  CAP073   largeur panneau 1043 vs ref 1037 (delta +6 px, +0.58 % de la ref) ; centre x 539.5 vs 539.5
+  CAP090   largeur panneau 1043 vs ref 1037 (delta +6 px, +0.58 % de la ref) ; centre x 539.5 vs 539.5
+  CAP130   largeur panneau 1043 vs ref 1037 (delta +6 px, +0.58 % de la ref) ; centre x 539.5 vs 539.5
+  CAP013a  largeur panneau 1043 vs ref 1037 (delta +6 px, +0.58 % de la ref) ; centre x 539.5 vs 539.5
+  CAP013b  largeur panneau 1043 vs ref 1037 (delta +6 px, +0.58 % de la ref) ; centre x 539.5 vs 539.5
+
+== temps 3 : bandeau-titre et CTA, en px, cerne haut = origine ==
+  image    bandeau      CTA haut     CTA bas     
+  REF125   183          1445         1538        
+  CAP073   184          1438         1530        
+  CAP090   184          1438         1530        
+  CAP130   184          1438         1530        
+  CAP013a  76           1781         1826        
+  CAP013b  76           1401         1446        
+
+== controle NEGATIF : l'instrument doit DISCRIMINER ==
+  bandeau REF=183  CAP073=184 (delta +1)  CAP013a=76 (delta -107)
+  => l'instrument rend 0 sur la paire attendue egale et -107 sur la paire attendue differente.

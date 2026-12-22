@@ -1,0 +1,47 @@
+== m6 : couche globale ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   PANNEAU (21, 457, 1058, 2071) (1038 x 1615) — palette dominante :
+      (17, 24, 35)     25.22 %
+      (22, 28, 33)     16.66 %
+      (13, 16, 20)     15.29 %
+      (9, 12, 15)      13.39 %
+      (16, 21, 28)      9.86 %
+      (90, 88, 74)      8.57 %
+      fond dominant (17, 24, 35) | luminance moyenne 0.0294 | densite d'encre 12.65 %
+   DECOR   (0, 220, 1080, 450) : niveau moyen 13.84/255 | ecart-type INTRA-ligne moyen 4.97 | min..max des lignes 11.75..31.43
+
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   PANNEAU (18, 526, 1061, 2128) (1044 x 1603) — palette dominante :
+      (13, 22, 34)     29.13 %
+      (13, 19, 28)     17.13 %
+      (21, 27, 35)     15.74 %
+      (10, 13, 19)     13.42 %
+      (107, 103, 85)   10.36 %
+      (20, 22, 28)      9.00 %
+      fond dominant (13, 22, 34) | luminance moyenne 0.0413 | densite d'encre 17.64 %
+   DECOR   (0, 290, 1080, 520) : niveau moyen 11.21/255 | ecart-type INTRA-ligne moyen 2.38 | min..max des lignes 7.97..37.43
+
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   PANNEAU (18, 526, 1061, 2377) (1044 x 1852) — palette dominante :
+      (13, 22, 34)     39.01 %
+      (20, 27, 36)     15.71 %
+      (10, 16, 25)     15.61 %
+      (112, 108, 91)   12.27 %
+      (13, 22, 33)      5.74 %
+      (18, 22, 30)      4.64 %
+      fond dominant (13, 22, 34) | luminance moyenne 0.0481 | densite d'encre 19.25 %
+   DECOR   (0, 290, 1080, 520) : niveau moyen 11.21/255 | ecart-type INTRA-ligne moyen 2.39 | min..max des lignes 7.97..37.40
+
+  ouvert CAP013b  passe-complete-2026-12-22/013-screen-c1-1080x1920.png                    (1080, 1920)
+   PANNEAU (18, 426, 1061, 1897) (1044 x 1472) — palette dominante :
+      (13, 22, 34)     36.93 %
+      (10, 16, 25)     16.88 %
+      (21, 27, 36)     15.52 %
+      (112, 107, 91)   11.88 %
+      (13, 22, 33)      6.17 %
+      (19, 22, 29)      5.76 %
+      fond dominant (13, 22, 34) | luminance moyenne 0.0470 | densite d'encre 18.85 %
+   DECOR   (0, 190, 1080, 420) : niveau moyen 11.81/255 | ecart-type INTRA-ligne moyen 2.24 | min..max des lignes 8.77..37.51
+
+== controle NEGATIF : un aplat rendrait un ecart-type intra-ligne ~ 0 ==
+   (lire la ligne DECOR de chaque image ci-dessus : > 2 niveaux = il y a du dessin)

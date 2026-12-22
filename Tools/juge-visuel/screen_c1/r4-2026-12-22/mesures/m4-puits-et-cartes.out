@@ -1,0 +1,77 @@
+== m4 : puits de liste et carte de une ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   PUITS   x 50..1029 (larg 980) y 825..1869 (haut 1045) | 368..1412 px sous le cerne haut | fond RGB (11, 13, 14)
+   bandes de bord internes y : [(854, 856), (1185, 1187), (1322, 1324), (1427, 1429), (1441, 1443), (1547, 1549)]
+   1re carte : y 854..1187  hauteur 334 px
+   CARTOUCHE y 886..905 (cap 20 px, 429 px sous le cerne) x 119..958 | encre RGB (242, 201, 107)
+   REGLET    y 926..928 (ep 3 px) x 117..962 (larg 846)
+   ligne de titre 1 : y 887..905 (haut 19 px) x 119..958 | encre RGB (242, 201, 107)
+   ligne de titre 2 : y 959..989 (haut 31 px) x 119..929 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 1008..1040 (haut 33 px) x 119..934 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 1122..1135 (haut 14 px) x 139..354 | encre RGB (185, 173, 146)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 49 px
+
+  ouvert REF155   screen_c1/reference-apres-geste-1080x2102.png                            (1080, 2102)
+   PUITS   x 50..1029 (larg 980) y 825..1869 (haut 1045) | 368..1412 px sous le cerne haut | fond RGB (11, 13, 14)
+   bandes de bord internes y : [(854, 856), (1185, 1187), (1322, 1324), (1427, 1429)]
+   1re carte : y 854..1187  hauteur 334 px
+   CARTOUCHE y 886..905 (cap 20 px, 429 px sous le cerne) x 119..958 | encre RGB (242, 201, 107)
+   REGLET    y 926..928 (ep 3 px) x 117..962 (larg 846)
+   ligne de titre 1 : y 887..905 (haut 19 px) x 119..958 | encre RGB (242, 201, 107)
+   ligne de titre 2 : y 959..989 (haut 31 px) x 119..929 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 1008..1040 (haut 33 px) x 119..934 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 1122..1135 (haut 14 px) x 139..354 | encre RGB (185, 173, 146)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 49 px
+
+  ouvert REF170   screen_c1/reference-fraicheurs-1080x2102.png                             (1080, 2102)
+   PUITS   x 50..1029 (larg 980) y 825..1869 (haut 1045) | 368..1412 px sous le cerne haut | fond RGB (11, 13, 14)
+   bandes de bord internes y : [(854, 856), (1185, 1187), (1322, 1324), (1427, 1429), (1441, 1443), (1547, 1549)]
+   1re carte : y 854..1187  hauteur 334 px
+   CARTOUCHE y 886..905 (cap 20 px, 429 px sous le cerne) x 119..958 | encre RGB (242, 201, 107)
+   REGLET    y 926..928 (ep 3 px) x 117..962 (larg 846)
+   ligne de titre 1 : y 887..905 (haut 19 px) x 119..958 | encre RGB (242, 201, 107)
+   ligne de titre 2 : y 959..989 (haut 31 px) x 119..929 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 1008..1040 (haut 33 px) x 119..934 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 1122..1135 (haut 14 px) x 139..354 | encre RGB (185, 173, 146)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 49 px
+
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   PUITS   x 46..1033 (larg 988) y 896..1931 (haut 1036) | 370..1405 px sous le cerne haut | fond RGB (13, 17, 24)
+   bandes de bord internes y : [(924, 926), (1183, 1186), (1201, 1203), (1509, 1512), (1527, 1529), (1787, 1789), (1804, 1807)]
+   1re carte : y 924..1186  hauteur 263 px
+   CARTOUCHE y 958..978 (cap 21 px, 432 px sous le cerne) x 112..967 | encre RGB (242, 201, 106)
+   REGLET    y 998..1000 (ep 3 px) x 111..968 (larg 858)
+   ligne de titre 1 : y 958..978 (haut 21 px) x 112..966 | encre RGB (242, 201, 106)
+   ligne de titre 2 : y 1031..1061 (haut 31 px) x 113..864 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 1064..1066 (haut 3 px) x 477..623 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 1079..1110 (haut 32 px) x 111..641 | encre RGB (234, 224, 200)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 48 px
+
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   PUITS   x 46..1033 (larg 988) y 896..1931 (haut 1036) | 370..1405 px sous le cerne haut | fond RGB (13, 22, 34)
+   bandes de bord internes y : [(1099, 1101), (1117, 1119), (1376, 1379), (1394, 1396), (1654, 1656), (1788, 1790), (1890, 1892)]
+   1re carte : y 1099..1119  hauteur 21 px
+   ligne de titre 1 : y 956..977 (haut 22 px) x 113..934 | encre RGB (234, 224, 200)
+   ligne de titre 2 : y 995..1026 (haut 32 px) x 111..680 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 1033..1034 (haut 2 px) x 111..593 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 1151..1171 (haut 21 px) x 112..967 | encre RGB (242, 201, 106)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 39 px
+
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   PUITS   x 39..1040 (larg 1002) y 680..2289 (haut 1610) | 154..1763 px sous le cerne haut | fond RGB (13, 20, 30)
+   bandes de bord internes y : [(699, 701), (712, 714), (972, 974), (989, 992), (1249, 1251), (1267, 1269), (1526, 1529), (1544, 1546), (1804, 1806), (1821, 1824), (2130, 2132), (2147, 2150)]
+   1re carte : y 699..714  hauteur 16 px
+   CARTOUCHE y 746..767 (cap 22 px, 220 px sous le cerne) x 95..1006 | encre RGB (242, 201, 106)
+   REGLET    y 786..789 (ep 4 px) x 90..1008 (larg 919)
+   ligne de titre 1 : y 747..766 (haut 20 px) x 95..1006 | encre RGB (242, 201, 106)
+   ligne de titre 2 : y 819..850 (haut 32 px) x 90..927 | encre RGB (234, 224, 200)
+   ligne de titre 3 : y 852..854 (haut 3 px) x 437..583 | encre RGB (234, 224, 200)
+   ligne de titre 4 : y 868..874 (haut 7 px) x 90..497 | encre RGB (234, 224, 200)
+   INTERLIGNE du titre serif (sommet a sommet des 2 lignes de corps) = 58 px
+
+== controle POSITIF : encre du cartouche en or ==
+  REF125   RGB (242, 201, 107) (cap 20 px)
+  REF155   RGB (242, 201, 107) (cap 20 px)
+  REF170   RGB (242, 201, 107) (cap 20 px)
+  CAP073   RGB (242, 201, 106) (cap 21 px)
+  CAP013a  RGB (242, 201, 106) (cap 22 px)

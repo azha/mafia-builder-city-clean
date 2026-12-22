@@ -1,0 +1,47 @@
+== m5 : puce d'angle, rangs de rue, CTA, pied ==
+
+--- 1. PUCE D'ANGLE : un cadre gris clair sous le district, dans la carte de une ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   carte y  854..1187 : PUCE D'ANGLE PRESENTE, cadre y 1106..1152 (haut 47) x 117..377 (larg 261)
+  ouvert REF155   screen_c1/reference-apres-geste-1080x2102.png                            (1080, 2102)
+   REF155   carte y  854..1187 : PUCE D'ANGLE PRESENTE, cadre y 1106..1152 (haut 47) x 117..377 (larg 261)
+  ouvert REF170   screen_c1/reference-fraicheurs-1080x2102.png                             (1080, 2102)
+   REF170   carte y  854..1187 : PUCE D'ANGLE PRESENTE, cadre y 1106..1152 (haut 47) x 117..377 (larg 261)
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   carte y  924..1186 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP073   carte y 1201..1512 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP073   carte y 1527..1789 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   CAP131   carte y 1099..1379 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP131   carte y 1394..1656 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   CAP013a  carte y  699.. 974 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP013a  carte y  989..1251 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP013a  carte y 1267..1529 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+   CAP013a  carte y 1544..1806 : AUCUNE puce d'angle (0 cadre etroit 100<larg<500 px)
+
+--- 2. RANGS « dans la rue » : temoin .actif contre .actif ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   rang actif   y 1203..1310 (haut 108 px) | pastille x [(113, 130)] | titre cap 21 px RGB (234, 224, 200) | horodatage cap 14 px, x (848, 962)
+   REF125   rang normal  y 1322..1429 (haut 108 px) | pastille x [(113, 130)] | titre cap 21 px RGB (234, 224, 200) | horodatage cap 14 px, x (848, 962)
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   CAP131   rang actif   y 1671..1776 (haut 106 px) | pastille x [(111, 127)] | titre cap 20 px RGB (234, 224, 200) | horodatage cap 14 px, x (851, 967)
+   CAP131   rang normal  y 1788..1892 (haut 105 px) | pastille x [(111, 127)] | titre cap 20 px RGB (234, 224, 200) | horodatage cap 14 px, x (851, 967)
+
+--- 3. CTA et ligne de pied ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   CTA boite x 50..1029 y 1902..1995 (larg 980, haut 94) | fond RGB (22, 25, 27)
+            libelle y 1935..1957 (cap 23 px) x (326, 748) | encre RGB (242, 201, 107) | contraste libelle/fond 11.22:1
+            pied    y 2020..2041 (cap 22 px) x (104, 974) | encre RGB (138, 151, 148)
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   CTA boite x 46..1033 y 1964..2056 (larg 988, haut 93) | fond RGB (22, 22, 28)
+            libelle y 1999..2021 (cap 23 px) x (325, 750) | encre RGB (242, 201, 106) | contraste libelle/fond 11.44:1
+            pied    y 2079..2100 (cap 22 px) x (104, 975) | encre RGB (132, 143, 138)
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   CAP013a  CTA boite x 46..1033 y 2307..2352 (larg 988, haut 46) | fond RGB (22, 22, 28)
+            libelle y 2324..2334 (cap 11 px) x (433, 645) | encre RGB (242, 201, 106) | contraste libelle/fond 11.44:1
+            pied    y 2365..2372 (cap 8 px) x (322, 757) | encre RGB (138, 149, 141)
+  ouvert CAP013b  passe-complete-2026-12-22/013-screen-c1-1080x1920.png                    (1080, 1920)
+   CAP013b  CTA boite x 46..1033 y 1827..1872 (larg 988, haut 46) | fond RGB (22, 22, 28)
+            libelle y 1844..1854 (cap 11 px) x (433, 645) | encre RGB (242, 201, 106) | contraste libelle/fond 11.44:1
+            pied    y 1885..1892 (cap 8 px) x (322, 757) | encre RGB (138, 149, 141)
