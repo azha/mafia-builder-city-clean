@@ -54,7 +54,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
         public string DerniereErreur { get; private set; }
 
         private GameObject plaque;
-        private TextMeshProUGUI plaqueKicker, plaqueTitre, plaqueCorps;
+        private TextMeshProUGUI plaqueTexte;   // `.plaque-fer-texte` : une accroche grasse EN LIGNE, puis le corps
 
         private const float K = 1280f / 300f;
         private static float Px(float cssPx) => cssPx * K;
@@ -71,25 +71,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
         private static Color Creme  => DesignTokens.Current.hudCreme;              // --creme
         private static Color Creme2 => DesignTokens.Current.hudCremeSecondary;     // --creme-2
         private static Color Or     => DesignTokens.Current.hudMoneyUnderlineGold; // --or
-        private static Color OrVif  => DesignTokens.Current.hudMoneyGold;          // --or-vif
         private static Color Braise => DesignTokens.Current.hudGaugeArcHot;        // --braise
 
-        /// <summary>`--lisere` #2a3648 — la bordure au repos de la maquette, et la SEULE valeur de
-        /// ce fichier qui reste un littéral. ⚠️ CE N'EST PAS UNE RECOPIE PAR PARESSE, et il faut
-        /// dire pourquoi, sinon le prochain balayage la classera avec les quatre qu'on vient de
-        /// retirer :
-        ///   · elle n'existe PAS dans `DesignTokens.asset` — son plus proche voisin,
-        ///     `hudGaugeFaceInner`, est à 6/255 et c'est le fond d'un CADRAN DE MANOMÈTRE ;
-        ///   · elle a DÉJÀ un producteur unique dans ce dépôt, `ReputationResolvers.Lisere`, écrit
-        ///     avec le même raisonnement ;
-        ///   · et il est **hors de portée** : `CoreLoops.asmdef` ne référence pas `Operational`
-        ///     (références mesurées : UnityEngine.UI · Unity.InputSystem · Theme ·
-        ///     Unity.TextMeshPro · ShellContracts · I18n). Ajouter la référence pour une couleur
-        ///     coûterait un couplage d'assemblies ; recopier la valeur en la NOMMANT coûte cette
-        ///     ligne et reste balayable.
-        /// ⇒ Elle remonte au canon avec les trois autres du châssis, quand l'arbitrage DA remonté
-        ///   à l'user le 2026-08-30 sera rendu.</summary>
-        private static Color Lisere => Hex("#2a3648");
         private static readonly Color Eteint = new Color(1f, 1f, 1f, 0.18f);
 
         private static Color Hex(string h)
@@ -104,7 +87,11 @@ namespace MafiaCleanCity.CoreLoops.Compression
         private Transform mountParent;
         private RectTransform lignes;
         private RectTransform jetons;
-        private TextMeshProUGUI pressionTexte;
+        private DecorPose decor;
+        private VerticalLayoutGroup pileRacine;
+        private RectTransform contenu;         // le corps : sa hauteur commande celle de la tôle
+        private bool unAutreApparait;          // `revealed_secondary`, dit par la légende au rendu suivant (cadre 16)
+        private static Sprite ombreCadran;
         private TextMeshProUGUI videTexte;
         // la JAUGE DE TENSION (`.cadran-fer`) : ce que RendreJauge repose à chaque rendu
         private RectTransform aiguille;
@@ -209,24 +196,11 @@ namespace MafiaCleanCity.CoreLoops.Compression
                 UnityEngine.Object.Destroy(jetons.GetChild(i).gameObject);
 
             RendreJauge();
-            pressionTexte.text = Etat == null
-                ? "pression inconnue"
-                : LignePression(Etat.stress_bucket, Etat.week_state);
-            // ⛔ « SEVERE » N'EXISTE PAS DANS CE DOMAINE — je l'avais supposé par analogie avec les
-            // paliers d'autres écrans. `StressBucket` (stress-bucket.ts) vaut
-            // `calm | mounting | crushing | compression_active`, EN MINUSCULES. La comparaison
-            // précédente ne pouvait donc JAMAIS être vraie : la couleur d'alerte était morte, et
-            // rien ne l'aurait signalé — un écran qui n'alerte jamais ressemble à un écran calme.
-            bool tendu = Etat != null
-                      && (Etat.stress_bucket == "crushing" || Etat.stress_bucket == "compression_active");
-            pressionTexte.color = tendu ? Braise : Creme2;
 
             // le budget en JETONS qu'on compte — jamais un nombre noyé dans une phrase
-            if (Tableau != null)
-            {
-                int total = Tableau.decisions_used + Tableau.decisions_remaining;
-                for (int i = 0; i < total; i++) Jeton(i < Tableau.decisions_remaining);
-            }
+            int total = Tableau == null ? 0 : Tableau.decisions_used + Tableau.decisions_remaining;
+            for (int i = 0; i < total; i++) Jeton(i < Tableau.decisions_remaining);
+            jetons.gameObject.SetActive(total > 0);   // vide, le bandeau ajoutait un espacement entre la légende et la plaque
 
             EtatVide = Tableau == null || Tableau.entries == null || Tableau.entries.Length == 0;
             // ⚠️ « au calme » est un ÉTAT de la semaine, pas une erreur — et il faut le distinguer
@@ -237,6 +211,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             videTexte.gameObject.SetActive(EtatVide && panne);
             if (EtatVide && panne) videTexte.text = "Le tableau n'a pas répondu.";
             RendrePlaque(EtatVide && !panne);
+            lignes.gameObject.SetActive(!EtatVide);
             if (EtatVide)
             {
                 RendusEffectues++;
@@ -348,21 +323,12 @@ namespace MafiaCleanCity.CoreLoops.Compression
             if (res != null && res.finalized)
                 DerniereErreur = null;
             if (res != null && res.revealed_secondary)
-                pressionTexte.text = Lib("un autre problème vient d'apparaître");
+                unAutreApparait = true;
             yield return Charger(token);
         }
 
         private static Color TeintePalier(string t) =>
             t == "SEVERE" ? Braise : t == "MODERATE" ? Or : Creme2;
-
-        /// <summary>La ligne de pression (cause 4, ⑭ B3) : « TENSION CALME · AUCUNE SEMAINE » — les deux énumérés (`stress_bucket`, `week_state`) en MOTS FRANÇAIS de l'atelier, par le résolveur
-        /// commun (`MotsDesEnumeres`) ; un mot que l'atelier n'a pas écrit se dit « — », jamais l'anglais dé-sluggé (l'ancien `Lisible()` rendait « Calm · None »). Pure.</summary>
-        public static string LignePression(string stressBucket, string weekState)
-        {
-            string tension = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Tension, stressBucket);
-            string semaine = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Semaine, weekState);
-            return (MafiaCleanCity.I18n.MotsDesEnumeres.NomTension + " " + tension + " · " + semaine).ToUpperInvariant();
-        }
 
         /// <summary>F3 (juge d'ensemble r3, 08/10) : le FILET D'OR pleine largeur qui sépare la scène du corps. Maquette série 6 : `.tole{border-top:4px solid #b08d3e}` (`ecrans-brennar-6.html:286`) — le bord HAUT de la tôle,
         /// 4 px CSS (cadre 18 : 14 lignes d'image, (176,141,62), ≥ 880 px de large). La tôle EST le `Decor/Support` (sous la bande de scène) : le filet est la recette MESURÉE `Filets.Compression.Tole` (jeton `hudHairlineGold`),
@@ -392,10 +358,11 @@ namespace MafiaCleanCity.CoreLoops.Compression
             // LE DÉCOR DE SCÈNE (CLIENT-2, design `Tools/decor-de-scene-2026-10-07/DESIGN.md`) : la scène du district à 0,62, le voile,
             // et la TÔLE (`Points` tous les 26 px CSS sur un 90° #2a2e33 → #23272b → #2a2e33) — DÉCLARÉS au catalogue. Il remplace
             // l'aplat `surfaceBase` ; son `Decor/Capteur` garde le bloqueur de raycast que portait cet aplat.
-            DecorPose decor = DecorDeScene.Poser(transform, DecorsDeScene.Compression);
+            decor = DecorDeScene.Poser(transform, DecorsDeScene.Compression);
 
             // ⚠️ `v` est LA pile de l'écran (le VerticalLayoutGroup du GameObject lui-même) : la jauge de tension (`ConstruireJauge`) en est le premier bloc.
             VerticalLayoutGroup v = gameObject.AddComponent<VerticalLayoutGroup>();
+            pileRacine = v;
             v.padding = new RectOffset((int)Px(10f), (int)Px(10f),
                                        0,   // le haut : sous la bande de scène (ReserverLaBande, juste dessous)
                                        (int)ShellChrome.BottomInsetPx + (int)Px(8f));
@@ -425,6 +392,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup pileCorps = contenuGo.AddComponent<VerticalLayoutGroup>();
             pileCorps.spacing = Px(8f);
+            pileCorps.padding = new RectOffset(0, 0, (int)Px(12f), 0);   // le halo du cadran dépasse de 6 px CSS : sans cette marge la fenêtre le tranche
+            contenu = contenuRt;
             pileCorps.childControlWidth = true; pileCorps.childControlHeight = true;
             pileCorps.childForceExpandWidth = true; pileCorps.childForceExpandHeight = false;
             pileCorps.childAlignment = TextAnchor.UpperCenter;
@@ -435,17 +404,6 @@ namespace MafiaCleanCity.CoreLoops.Compression
             // LA JAUGE DE TENSION (juge visuel r1 du 08/10, F3 : l'élément héros du cadre manquait) — en TÊTE du corps, comme `.cadran-fer`
             // est le premier objet de la tôle de la série 6 (cadres 14-19). Tout le reste de la pile est inchangé.
             ConstruireJauge(pile);
-
-            // ⛔ OR VIF, PAS OR. Mesuré sur `reference-1080x2102.png` : le titre d'état rend
-            //    (242,201,107) = `hudMoneyGold`. Il était posé en `--or` (217,171,78) — le bon
-            //    jeton d'une AUTRE fonction (le soulignement du solde). *Un jeton juste employé
-            //    pour un autre rôle rend un pixel plausible et faux.*
-            TextMeshProUGUI titre = Texte(pile, "Titre", "LA SEMAINE", Px(13f), OrVif,
-                                          DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-            titre.characterSpacing = 18f;
-
-            pressionTexte = Texte(pile, "Pression", "pression inconnue", Px(8.5f), Creme2,
-                                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
 
             // le budget : des jetons qu'on compte, pas un nombre dans une phrase
             GameObject bandeau = Bloc("Budget", pile, true, Px(5f));
@@ -483,6 +441,9 @@ namespace MafiaCleanCity.CoreLoops.Compression
         private const float ArcCentreVueX = 84f, ArcCentreVueY = 92f, ArcRayonVue = 70f, ArcTraitVue = 9f;
         private const float AiguilleLongVue = 52f, AiguilleTraitVue = 2.6f, MoyeuRayonVue = 6f;
         private const float VisCote = 9f, LampeCote = 13f, OngletDebord = 7f /* bottom:-11px du padding-box = 11 − 4 de bordure sous le border-box */;
+        private const float OngletLargeurMin = 78.9f, OngletHauteur = 16.4f;   // la plaque MESURÉE du cadre 18 (284 × 59 px d'image, 3,6 px par px CSS)
+        private const float OmbreDecalage = 10f, OmbreSigma = 12f, OmbreAlpha = 0xdd / 255f;   // `0 10px 24px #000d`
+        private const float LuminositeAuCalme = 0.7f;   // cadre 18 : `filter:brightness(.7)` (le catalogue porte .62, les autres cadres)
         private const float AiguilleCalmCss = -60f, AiguilleMountingCss = 12f, AiguilleCrushingCss = 64f, AiguilleActiveCss = 64f;
         private const float PisteAlpha = 0x1a / 255f, FroidAlpha = 0x77 / 255f, OrAlpha = 0x99 / 255f, ChaudAlpha = 0xcc / 255f;
 
@@ -550,13 +511,17 @@ namespace MafiaCleanCity.CoreLoops.Compression
             }
         }
 
-        /// <summary>La légende sous le cadran (`.lampe-rouge span`, en capitales) : le MOT du cran par le résolveur commun (`MotsDesEnumeres`), et au calme la phrase du cadre 18 — « CALME — VOS AFFAIRES RESPIRENT ».
-        /// Pure. (Les phrases des autres cadres — « SEMAINE ANNONCÉE — MONTANTE », « OUVERTE TOUTE SEULE — ÉCRASANTE »… — dépendent de la SEMAINE, pas du seul cran : la ligne de pression les dit.)</summary>
-        public static string LegendeDeTension(string stressBucket)
+        /// <summary>La légende sous le cadran (`.lampe-rouge span`, en capitales) : le MOT du cran, puis celui de la SEMAINE, par le résolveur commun (`MotsDesEnumeres`) ; au calme sans semaine,
+        /// la phrase du cadre 18 — « CALME — VOS AFFAIRES RESPIRENT ». Elle porte seule l'état de la semaine : la série 6 n'a ni titre ni ligne de pression sous elle. Pure.</summary>
+        public static string LegendeDeTension(string stressBucket, string weekState = null)
         {
             string mot = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Tension, stressBucket);
-            string phrase = stressBucket == "calm" ? Lib("vos affaires respirent") : null;
-            return (phrase == null ? mot : mot + " — " + phrase).ToUpperInvariant();
+            string suite = null;
+            if (stressBucket == "calm" && (string.IsNullOrEmpty(weekState) || weekState == "none"))
+                suite = Lib("vos affaires respirent");
+            else if (!string.IsNullOrEmpty(weekState))
+                suite = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Semaine, weekState);
+            return (suite == null ? mot : mot + " — " + suite).ToUpperInvariant();
         }
 
         private static bool LampeAllumee(string stressBucket) => stressBucket == "crushing" || stressBucket == "compression_active";
@@ -622,6 +587,10 @@ namespace MafiaCleanCity.CoreLoops.Compression
             cl.flexibleWidth = 0f;
             Transform c = cad.transform;
 
+            // l'ombre portée du boîtier, sous tout le reste
+            float m = 3f * OmbreSigma;
+            PoserCss(Peindre(c, "Ombre", OmbreDuCadran(), Color.white).rectTransform, -m, OmbreDecalage - m, CadranL + 2f * m, CadranH + 2f * m);
+
             // le boîtier, de l'extérieur vers l'intérieur : halo brun (+6), halo sombre (+4), bord laiton, face
             FormeUnie(c, "HaloBrun", -6f, -6f, CadranL + 12f, CadranH + 12f, CadranRayonHaut + 6f, CadranRayonBas + 6f, Hex("#4a3a12"));
             // `#1a1d21` est à 2,2/255 du jeton `autonomyBlockBg` (garde TD-612) : la valeur circule, on prend le jeton.
@@ -650,12 +619,14 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
             // l'aiguille : pivot en bas de son rect, posée sur le centre des arcs ; son angle est reposé à chaque rendu
             Vector2 pivot = CentreDesArcsCss;
-            Image ai = Peindre(c, "Aiguille", null, Opaque(Creme));
+            float aiL = Px(AiguilleTraitVue * s), aiH = Px((AiguilleLongVue + AiguilleTraitVue * 0.5f) * s);
+            Image ai = Peindre(c, "Aiguille", ProceduralUI.BoiteArrondieRadiale((int)aiL, (int)aiH, (int)(aiL * 0.5f), 0, 0.5f, 0.5f, 1f, 1f,
+                               new[] { (0f, Color.white), (1f, Color.white) }), Opaque(Creme));   // `stroke-linecap:round`
             aiguille = ai.rectTransform;
             aiguille.anchorMin = aiguille.anchorMax = new Vector2(0f, 1f);
             aiguille.pivot = new Vector2(0.5f, 0f);
             aiguille.anchoredPosition = new Vector2(Px(pivot.x), -Px(pivot.y));
-            aiguille.sizeDelta = new Vector2(Px(AiguilleTraitVue * s), Px((AiguilleLongVue + AiguilleTraitVue * 0.5f) * s));   // + le demi-trait du bout rond
+            aiguille.sizeDelta = new Vector2(aiL, aiH);   // la longueur compte le demi-trait du bout rond
 
             // le moyeu : `circle r=6 fill #b08d3e stroke #6b4a12` (trait de 1 centré sur le rayon ⇒ 13 de diamètre dehors, 11 dedans)
             float dm = (MoyeuRayonVue * 2f + 1f) * s, di = (MoyeuRayonVue * 2f - 1f) * s;
@@ -677,12 +648,15 @@ namespace MafiaCleanCity.CoreLoops.Compression
             TextMeshProUGUI mot = Texte(onglet.transform, "Mot", Lib(MafiaCleanCity.I18n.MotsDesEnumeres.NomTension).ToUpperInvariant(), Px(8f),
                                         Hex("#2b1d0e"), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             mot.characterSpacing = 34f;   // .34em
+            mot.fontStyle = FontStyles.Bold;   // `font-weight:800`
             mot.ForceMeshUpdate();
             LayoutElement ml = mot.GetComponent<LayoutElement>();
             ml.preferredWidth = mot.preferredWidth;
             ml.flexibleWidth = 0f;
-            float lo = mot.preferredWidth + 2f * (int)Px(10f), ho = mot.preferredHeight + 2f * (int)Px(2f);
-            of.sprite = ProceduralUI.VerticalGradient(Mathf.Max(2, (int)ho), Hex("#e8c87a"), laiton);
+            float lo = Mathf.Max(Px(OngletLargeurMin), mot.preferredWidth + 2f * (int)Px(10f)), ho = Px(OngletHauteur);
+            // dégradé VERTICAL à coins de 2 px : un radial de demi-axe horizontal immense, foyer en haut, est un linéaire 180°
+            of.sprite = ProceduralUI.BoiteArrondieRadiale((int)lo, (int)ho, (int)Px(2f), (int)Px(2f), 0.5f, 0f, 1000f, 1f,
+                                                          new[] { (0f, Hex("#e8c87a")), (1f, laiton) });
             RectTransform ort = (RectTransform)onglet.transform;
             ort.anchorMin = ort.anchorMax = new Vector2(0.5f, 0f);
             ort.pivot = new Vector2(0.5f, 0f);
@@ -708,6 +682,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             ll.flexibleWidth = 0f;
             legendeTexte = Texte(leg.transform, "Mot", "", Px(8.5f), LegendeEteinte, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
             legendeTexte.characterSpacing = 22f;   // .22em
+            legendeTexte.fontStyle = FontStyles.Bold;   // `font-weight:800`
             legendeLayout = legendeTexte.GetComponent<LayoutElement>();
             legendeLayout.flexibleWidth = 0f;
         }
@@ -722,10 +697,76 @@ namespace MafiaCleanCity.CoreLoops.Compression
             if (connu) aiguille.localRotation = Quaternion.Euler(0f, 0f, -degres);   // CSS tourne vers la droite ; Unity, positif = vers la gauche
             bool allumee = LampeAllumee(cran);
             lampe.sprite = allumee ? lampeAllumee : lampeEteinte;
-            legendeTexte.text = LegendeDeTension(cran);
+            string semaine = Etat?.week_state;
+            legendeTexte.text = LegendeDeTension(cran, semaine);
+            if (unAutreApparait)
+                legendeTexte.text = (MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Tension, cran)
+                                     + " — " + Lib("un autre problème vient d'apparaître")).ToUpperInvariant();
+            unAutreApparait = false;
+            if (decor.Scene.texture != null)
+            {
+                bool calme = cran == "calm" && (string.IsNullOrEmpty(semaine) || semaine == "none");
+                Color lum = Color.white;
+                lum.r = lum.g = lum.b = calme ? LuminositeAuCalme : decor.Spec.Luminosite;
+                decor.Scene.color = lum;
+            }
             legendeTexte.color = allumee ? LegendeAllumee : LegendeEteinte;
             legendeTexte.ForceMeshUpdate();
             legendeLayout.preferredWidth = legendeTexte.preferredWidth;
+        }
+
+        /// <summary>`box-shadow:0 10px 24px #000d` du boîtier (rayons 100/100/14/14) : distance au contour, flou gaussien (σ = la moitié du flou CSS), un texel par px CSS. L'opacité CSS
+        /// est traduite pour le mélange linéaire (`AlphaVoileSurFondQuelconque`).</summary>
+        private static Sprite OmbreDuCadran()
+        {
+            if (ombreCadran != null) return ombreCadran;
+            float m = 3f * OmbreSigma;
+            int w = Mathf.RoundToInt(CadranL + 2f * m), h = Mathf.RoundToInt(CadranH + 2f * m);
+            var lineaire = new float[256];
+            for (int i = 0; i < lineaire.Length; i++)
+                lineaire[i] = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, i / 255f, out _);
+            var pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float px = x + 0.5f - m, py = h - (y + 0.5f) - m;   // depuis le coin HAUT-gauche de la boîte
+                    // l'arrondi HAUT (100) descend sous la mi-hauteur : on choisit le coin par son rayon, pas par la moitié
+                    float r = py < CadranRayonHaut ? CadranRayonHaut : py > CadranH - CadranRayonBas ? CadranRayonBas : 0f;
+                    float cx = Mathf.Clamp(px, r, CadranL - r);
+                    float cy = py < CadranRayonHaut ? CadranRayonHaut : CadranH - CadranRayonBas;
+                    float d = r > 0f && px != cx ? Vector2.Distance(new Vector2(px, py), new Vector2(cx, cy)) - r
+                                                 : Mathf.Max(Mathf.Max(-px, px - CadranL), Mathf.Max(-py, py - CadranH));
+                    // la répartition gaussienne ½·erfc(d / σ√2), approchée par une logistique (écart < 0,01)
+                    float a = OmbreAlpha / (1f + Mathf.Exp(1.702f * d / OmbreSigma));
+                    Color c = Color.black;
+                    c.a = lineaire[Mathf.Clamp(Mathf.RoundToInt(a * 255f), 0, 255)];
+                    pixels[y * w + x] = c;
+                }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            ombreCadran = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            ombreCadran.hideFlags = HideFlags.HideAndDontSave;
+            return ombreCadran;
+        }
+
+        private void LateUpdate() => AjusterLaTole();
+
+        /// <summary>`.panneau{margin-top:auto}` : la tôle est ancrée en BAS et prend la hauteur de son contenu — la scène garde tout le reste (hôtel et rue au calme). Plafonnée à la fraction du catalogue
+        /// (`Bande`) : au-delà, le corps défile comme avant. La grille de points est décalée d'1 px CSS, la bordure du cadre de la maquette.</summary>
+        private void AjusterLaTole()
+        {
+            if (decor == null || contenu == null) return;
+            float h = ((RectTransform)decor.transform).rect.height, s = decor.Echelle, c = contenu.rect.height;
+            if (h < 1f || s <= 1e-4f || c < 1f) return;
+            // contenu + marge basse de la pile + les 8 px CSS de `ReserverLaBande` ; +2 unités pour les arrondis du retrait
+            float voulue = Mathf.Ceil(c) + pileRacine.padding.bottom + Px(8f) + 2f;
+            decor.FixerLaHauteurDuSupport(Mathf.Min(voulue, h * (1f - decor.Spec.Bande)) / s);
+            if (decor.Support.Find("Points0") is RectTransform points && points.offsetMin.x != s)
+            {
+                points.offsetMin = new Vector2(s, points.offsetMin.y);
+                points.offsetMax = new Vector2(s, points.offsetMax.y);
+            }
         }
 
         /// <summary>⛔⛔ LA PLAQUE DE TENSION — ce que l'écran ne montrait PAS, et pourquoi son
@@ -752,56 +793,55 @@ namespace MafiaCleanCity.CoreLoops.Compression
         /// de ternaires : une correspondance portée par l'ordre d'un tableau ou par un commentaire
         /// n'a aucune forme exécutable à asserter, et un balayage écrit pour la traquer rend zéro
         /// sur le fichier fautif lui-même.</summary>
-        private static (string kicker, string titre, string corps) PlaqueDeTension(string bucket)
+        private static (string accroche, string suite) PlaqueDeTension(string bucket)
         {
             switch (bucket)
             {
                 case "calm":
-                    return ("Où en est la tension",
-                            "Rien ne presse — aucune semaine en vue",
+                    return ("Rien ne presse — aucune semaine en vue.",
                             "La tension monte quand les problèmes s’accumulent sans réponse : "
                           + "montante, puis écrasante — et la semaine s’ouvre.");
                 case "mounting":
-                    return ("Ce qui vient",
-                            "Vos problèmes s’accumulent — tout ce qui traîne va être mis sur la table",
-                            "Une fois ouverte, la semaine ne se referme pas, et vous n’aurez que "
-                          + "quelques décisions.");
+                    return ("Vos problèmes s’accumulent",
+                            "— tout ce qui traîne va être mis sur la table. Une fois ouverte, la semaine ne se "
+                          + "referme pas, et vous n’aurez que quelques décisions.");
                 default:
-                    return ("Où en est la tension", bucket, null);
+                    return (bucket, null);
             }
         }
 
+        /// <summary>`.plaque-fer-texte` (série 6) : `margin:12px 6px 0;padding:10px 12px`, 90° #3a3f47 → #2b2f35, bord 1 px (haut clair) sans rayon, 10 px / 1,35 #d9dde2.</summary>
         private void ConstruirePlaque(Transform parent)
         {
-            plaque = Bloc("Plaque", parent, false, Px(4f));
-            Image fond = plaque.AddComponent<Image>();
-            fond.sprite = ProceduralUI.RoundedRectOutline((int)Px(12f), Px(1f), Lisere);
-            fond.type = Image.Type.Sliced;
+            plaque = Bloc("Plaque", parent, false, 0f);
             plaque.GetComponent<VerticalLayoutGroup>().padding =
-                new RectOffset((int)Px(11f), (int)Px(11f), (int)Px(9f), (int)Px(10f));
+                new RectOffset((int)Px(7f), (int)Px(7f), (int)Px(4f), 0);   // 4 + l'espacement de la pile (8) = `margin-top:12px`
 
-            plaqueKicker = Texte(plaque.transform, "Kicker", "", Px(7.5f), Creme2,
-                                 DesignTokens.Current.primaryFont);
-            plaqueKicker.characterSpacing = 16f;
-            // ⛔ OR VIF, MESURÉ SUR LA RÉFÉRENCE : le titre de plaque rend (242,201,107) =
-            //    `hudMoneyGold`. Il n'existait pas ; la phrase qui en tenait lieu était rendue en
-            //    `--creme-2` (185,173,146), à 0/255 d'un jeton nommé — donc CHOISI, pas dérivé.
-            plaqueTitre = Texte(plaque.transform, "Titre", "", Px(12f), OrVif,
-                                DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Left, true);
-            plaqueCorps = Texte(plaque.transform, "Corps", "", Px(8.5f), Creme2,
+            GameObject fond = Bloc("Fond", plaque.transform, false, 0f);
+            fond.GetComponent<VerticalLayoutGroup>().padding =
+                new RectOffset((int)Px(13f), (int)Px(13f), (int)Px(11f), (int)Px(11f));
+            Filets.Poser((RectTransform)fond.transform, DecorsDeScene.Filets.Compression.PlaqueFerTexte);
+            Image degrade = Peindre(fond.transform, "Degrade", ProceduralUI.DegradeLineaire(90f,
+                new[] { (0f, Hex("#3a3f47")), (1f, Opaque(DesignTokens.Current.surfaceRaised)) }, 265f, 80f), Color.white);
+            degrade.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            degrade.rectTransform.anchorMin = Vector2.zero;
+            degrade.rectTransform.anchorMax = Vector2.one;
+            degrade.rectTransform.offsetMin = degrade.rectTransform.offsetMax = Vector2.zero;
+            degrade.rectTransform.SetAsFirstSibling();   // sous les filets, sous le texte
+
+            plaqueTexte = Texte(fond.transform, "Texte", "", Px(10f), Hex("#d9dde2"),
                                 DesignTokens.Current.primaryFont, TextAlignmentOptions.Left, true);
+            UnityEngine.TextCore.FaceInfo face = plaqueTexte.font.faceInfo;
+            plaqueTexte.lineSpacing = (1.35f - face.lineHeight / face.pointSize) * 100f;   // `line-height:1.35`
         }
 
         private void RendrePlaque(bool visible)
         {
             plaque.SetActive(visible);
             if (!visible) return;
-            (string kicker, string titre, string corps) =
-                PlaqueDeTension(Etat == null ? "calm" : Etat.stress_bucket);
-            plaqueKicker.text = kicker;
-            plaqueTitre.text = titre;
-            plaqueCorps.text = corps ?? string.Empty;
-            plaqueCorps.gameObject.SetActive(corps != null);
+            (string accroche, string suite) = PlaqueDeTension(Etat == null ? "calm" : Etat.stress_bucket);
+            string lead = "<b><color=#" + ColorUtility.ToHtmlStringRGB(Creme) + "><cspace=0.04em>" + accroche + "</cspace></color></b>";
+            plaqueTexte.text = suite == null ? lead : lead + " " + suite;
         }
 
         private static GameObject Bloc(string nom, Transform parent, bool horizontal, float espace)

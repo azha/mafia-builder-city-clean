@@ -158,7 +158,7 @@ namespace MafiaCleanCity.CityMap.Tests
                     string vue = vide ? "vue vide" : "vue calme";
                     Assert.AreEqual(vide, ecran.EtatVide, vue + " : l'état de la vue fabriquée");
 
-                    foreach (string nom in new[] { "ArcFroid", "ArcOr", "ArcChaud", "Piste", "Aiguille", "Moyeu", "MoyeuBord", "Face", "Bord", "Vis1", "Vis2", "Vis3", "Vis4", "Onglet" })
+                    foreach (string nom in new[] { "ArcFroid", "ArcOr", "ArcChaud", "Piste", "Aiguille", "Moyeu", "MoyeuBord", "Face", "Bord", "Vis1", "Vis2", "Vis3", "Vis4", "Onglet", "Ombre" })
                         Assert.IsTrue(Sous("Corps/Contenu/Jauge/Cadran/" + nom).gameObject.activeInHierarchy, $"{vue} : « {nom} » est absent ou éteint");
 
                     // en TÊTE du corps : juste après le décor
@@ -387,7 +387,7 @@ namespace MafiaCleanCity.CityMap.Tests
                         Assert.LessOrEqual(t.preferredHeight, t.rectTransform.rect.height + 1f,
                             $"{cran}/{(vide ? "vide" : "tableau")} : « {t.text} » ({t.name}) est écrasé : il lui faut {t.preferredHeight:0.#}, il a {t.rectTransform.rect.height:0.#}");
                     }
-                    Assert.GreaterOrEqual(vus, 5, "anti-vacuité : le balayage a vu les textes de l'écran (onglet, légende, titre, pression, plaque…)");
+                    Assert.GreaterOrEqual(vus, 3, "anti-vacuité : le balayage a vu les textes de l'écran (onglet, légende, plaque…)");
                 }
             }
         }

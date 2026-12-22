@@ -12,7 +12,7 @@ namespace MafiaCleanCity.CityMap.Tests
     // CAUSE 4 (CLIENT-3, 07/10 : « anglais / texte technique à l'écran » — ⑮ ⑭ ㉔ ⑨ ㉓) : le résolveur commun `MotsDesEnumeres` et sa garde de classe. HORS RÉSEAU.
     //   M1  les mots de l'atelier sortent PAR LA VALEUR SERVIE ; le bundle servi GAGNE ; hors domaine = le mot de la famille (atelier 28), jamais l'enum dé-sluggé ; absent = « — »
     //   M2  les 14 mots que l'atelier avait à écrire sont écrits (MOTS-GENERES 08/10 : ⑮ 5, ⑭ 9) : plus aucun `null` dans les tables, plus un seul manquant
-    //   M3  la ligne de pression de ⑭ : « TENSION CALME · AUCUNE SEMAINE » (le canon), plus « Calm · None » ; la semaine ouverte dit enfin son mot
+    //   M3  la légende de tension de ⑭ : le mot du cran ET celui de la semaine, plus « Calm · None » ; la semaine ouverte dit enfin son mot
     //   M4  GARDE DE CLASSE : plus aucune fonction `Lisible(` (dé-slug) dans les contrôleurs hors l'exception nommée ; plus aucun libellé anglais de la liste noire ; ㉔ en dette DATÉE
     [Category("MotsDesEnumeres")]
     public class MotsDesEnumeresPlayModeTests
@@ -68,12 +68,12 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
-        public void M3_LaLigneDePression_DuCanon()
+        public void M3_LaLegende_DitLeCranEtLaSemaine()
         {
-            Assert.AreEqual("TENSION CALME · AUCUNE SEMAINE", CompressionScreenController.LignePression("calm", "none"));
-            Assert.AreEqual("TENSION MONTANTE · LA SEMAINE S’ANNONCE", CompressionScreenController.LignePression("mounting", "warning"));
-            StringAssert.DoesNotContain("Calm", CompressionScreenController.LignePression("calm", "none"));
-            Assert.AreEqual("TENSION SOUS COMPRESSION · LA SEMAINE EST OUVERTE", CompressionScreenController.LignePression("compression_active", "active"), "les deux mots de l'atelier, jamais « Compression active · Active » ni « — »");
+            Assert.AreEqual("CALME — VOS AFFAIRES RESPIRENT", CompressionScreenController.LegendeDeTension("calm", "none"));
+            Assert.AreEqual("MONTANTE — LA SEMAINE S’ANNONCE", CompressionScreenController.LegendeDeTension("mounting", "warning"));
+            StringAssert.DoesNotContain("NONE", CompressionScreenController.LegendeDeTension("mounting", "none"));
+            Assert.AreEqual("SOUS COMPRESSION — LA SEMAINE EST OUVERTE", CompressionScreenController.LegendeDeTension("compression_active", "active"), "les deux mots de l'atelier, jamais « Compression active · Active » ni « — »");
             CollectionAssert.IsEmpty(MotsDesEnumeres.MotsManquants.ToArray(), "aucun mot ne manque plus");
         }
 
