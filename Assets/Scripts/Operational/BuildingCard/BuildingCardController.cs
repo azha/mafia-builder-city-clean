@@ -350,6 +350,8 @@ namespace MafiaCleanCity.Operational
             // ② (f2 26/09) : une façade lit la planque la plus chargée de SON quartier — le geste « Blanchir » n'existe que si elle
             // tient de quoi blanchir. Pour les autres types, rien n'est lu.
             if (CurrentCard != null && CurrentCard.operational_type == "front_shop") yield return RefreshPlanqueDuQuartier(id);
+            // « Faire sortir » : la destination. Le laboratoire d'Ash n'en a pas (son produit ne se vend pas dans la rue).
+            if (CurrentCard != null && CurrentCard.operational_type == "lab") yield return RefreshCoinDeVente();
             if (Destroyed) yield break;
 
             // Phase-3 vector #3 (grow_house): also fetch the active grow's qualitative projection (grow_stage_band +
@@ -380,9 +382,10 @@ namespace MafiaCleanCity.Operational
         public void RendrePourTest(BuildingCardDto card, StorageDto storage = null, LabCookDto lab = null,
                                    GetOperationalPrecursorsResponseDto precursors = null, GrowSessionDto grow = null,
                                    GetMetaTaskCategoriesResponseDto charges = null, AppointmentDto rendezVous = null,
-                                   LieutenantRowDto lieutenant = null)
+                                   LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null)
         {
             EnsureInitialized();
+            PoserLesCoins(coins);
             CurrentLieutenant = lieutenant;
             CurrentTaskCategories = charges;
             CurrentAppointment = rendezVous;
@@ -453,7 +456,66 @@ namespace MafiaCleanCity.Operational
                 "Argent injecté", "Impossible d'injecter");
         }
 
-        /// <summary>② « Faire sortir la marchandise » ⇒ ㉘ Distribution, en surimpression (IShellNavigator). Compteur : crochet de test.</summary>
+        /// <summary>Ce qu'on sait des coins de vente du joueur. `NonLus` (jamais lus, ou lecture ratée) n'est PAS `Aucun` : le bouton reste
+        /// posé et le toucher relit d'abord.</summary>
+        public enum EtatCoins { NonLus, Aucun, Disponibles }
+        public EtatCoins EtatDesCoins { get; private set; }
+
+        /// <summary>La destination de « Faire sortir » : le premier coin tenu, par `dealer_spot_id`. Non nul seulement si `Disponibles`.</summary>
+        public MafiaCleanCity.Operational.Selling.DealerDto CoinDeVente { get; private set; }
+
+        private void PoserLesCoins(MafiaCleanCity.Operational.Selling.DealerDto[] coins)
+        {
+            CoinDeVente = null;
+            if (coins != null)
+                foreach (var d in coins)
+                    if (d != null && d.activity_band == "WORKING" && !string.IsNullOrEmpty(d.dealer_spot_id)
+                        && (CoinDeVente == null || string.CompareOrdinal(d.dealer_spot_id, CoinDeVente.dealer_spot_id) < 0))
+                        CoinDeVente = d;
+            EtatDesCoins = coins == null ? EtatCoins.NonLus : CoinDeVente == null ? EtatCoins.Aucun : EtatCoins.Disponibles;
+        }
+
+        private IEnumerator RefreshCoinDeVente()
+        {
+            PoserLesCoins(null);
+            MafiaCleanCity.Operational.Selling.DealerDto[] coins = null;
+            yield return new MafiaCleanCity.Operational.Selling.SellingClient { BaseUrl = client.BaseUrl }.ListDealers(Token, d => coins = d, (c, m) => coins = null);
+            PoserLesCoins(coins);
+        }
+
+        /// <summary>② « Faire sortir la marchandise » : du labo au coin de vente, à pied ; le back choisit la quantité. Coins non lus ⇒ relus
+        /// d'abord ; rien ne part sans destination. Même verrou et même relecture que cuire et commander.</summary>
+        public IEnumerator FaireSortirLaMarchandise()
+        {
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                if (EtatDesCoins == EtatCoins.NonLus)
+                {
+                    yield return RefreshCoinDeVente();
+                    if (Destroyed) yield break;
+                    if (EtatDesCoins == EtatCoins.Aucun) { Render(CurrentCard); yield break; }   // la ligne « pas de coin » remplace le bouton
+                    if (EtatDesCoins == EtatCoins.NonLus)
+                    {
+                        PoserLaPhraseDAction(Cle("bloc", "Impossible de joindre vos coins de vente."));
+                        yield break;
+                    }
+                }
+                string coin = CoinDeVente.dealer_spot_id;
+                yield return AgirPuisRelire(c => client.FaireSortir(buildingId, coin, Token, c),
+                    PhraseDeDepart(CoinDeVente.district_name), Cle("bloc", "Impossible de faire sortir"));
+            }
+            finally { gesteDuPupitreEnVol = false; }
+        }
+
+        /// <summary>« Parti pour le coin de vente de {district}. » ; quartier sans nom servi ⇒ la phrase sans nom. Pur.</summary>
+        public static string PhraseDeDepart(string district) => string.IsNullOrWhiteSpace(district)
+            ? Cle("bloc", "Parti pour le coin de vente.")
+            : MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.parti_pour_le_coin_de_vente_de_district",
+                "Parti pour le coin de vente de {district}.", new Dictionary<string, string> { ["district"] = district });
+
+        /// <summary>㉘ Distribution, en surimpression (IShellNavigator). Compteur : crochet de test.</summary>
         public int OuverturesDeLaDistribution { get; private set; }
 
         public void OuvrirLaDistribution()
@@ -747,7 +809,11 @@ namespace MafiaCleanCity.Operational
             // before touching actionStatusText (a destroyed serialized TextMeshProUGUI → NullReferenceException).
             if (Destroyed) yield break;
 
-            string line = LigneDAction(outcome, okPrefix, errPrefix);
+            PoserLaPhraseDAction(LigneDAction(outcome, okPrefix, errPrefix));
+        }
+
+        private void PoserLaPhraseDAction(string line)
+        {
             dernierePhraseDAction = line;
             if (actionStatusText != null) actionStatusText.text = line;
             TrackText(actionStatusText, line);
@@ -759,23 +825,25 @@ namespace MafiaCleanCity.Operational
         /// <summary>Un geste du pupitre (cuire, commander), puis la fiche RELUE — réussi ou refusé : un 409 « déjà en cours » dit que
         /// l'écran était périmé. La relecture recrée la ligne de statut vide : la phrase de l'action y est reposée. Un second toucher
         /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).
-        /// ⚠️ Les trois gestes RENDENT cet itérateur, sans l'imbriquer : le drapeau se lève dans l'appel `StartCoroutine` du toucher.</summary>
+        /// ⚠️ Cuire et commander RENDENT cet itérateur, sans l'imbriquer : le drapeau se lève dans l'appel `StartCoroutine` du toucher.</summary>
         private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
             string okPrefix, string errPrefix)
         {
             if (gesteDuPupitreEnVol) yield break;
             gesteDuPupitreEnVol = true;
-            try
-            {
-                yield return RunAction(call, okPrefix, errPrefix);
-                if (Destroyed) yield break;
-                string phrase = dernierePhraseDAction;
-                yield return LoadBuilding(buildingId);
-                if (Destroyed || actionStatusText == null) yield break;
-                actionStatusText.text = phrase;
-                TrackText(actionStatusText, phrase);
-            }
+            try { yield return AgirPuisRelire(call, okPrefix, errPrefix); }
             finally { gesteDuPupitreEnVol = false; }
+        }
+
+        /// <summary>L'action, la fiche relue, la phrase reposée. ⚠️ L'APPELANT tient le verrou `gesteDuPupitreEnVol`.</summary>
+        private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, string okPrefix, string errPrefix)
+        {
+            yield return RunAction(call, okPrefix, errPrefix);
+            if (Destroyed) yield break;
+            string phrase = dernierePhraseDAction;
+            yield return LoadBuilding(buildingId);
+            if (Destroyed || actionStatusText == null) yield break;
+            PoserLaPhraseDAction(phrase);
         }
 
         // --------------------------------------------------------------- render
@@ -1704,7 +1772,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Le second geste : une cuisson prête dont les caisses ne sont pas vides laisse aussi relancer la suivante. Attendre
-        /// des caisses vides ne suffit pas — aucun écran n'expédie depuis le labo, elles peuvent ne jamais se vider. Écart déclaré au
+        /// des caisses vides ne suffit pas — un envoi n'emporte qu'une charge, et le coin peut être plein. Écart déclaré au
         /// cadre 43 (un seul geste), accepté par f2 le 22/12.</summary>
         public static GesteDuPupitre SecondGeste(string cookStageBand, string stockBand, string productBand, bool approvisionnementDelegue) =>
             cookStageBand == "DONE" && productBand != "NONE" ? GesteAuRepos(stockBand, approvisionnementDelegue) : GesteDuPupitre.Aucun;
@@ -2552,8 +2620,8 @@ namespace MafiaCleanCity.Operational
         ///              verre », Ash seulement : la phrase nomme SON précurseur) (cadre 40) ;
         ///   EnCuisson  AUCUN bouton : « Rien à faire ici. », « Repassez quand ce sera tiré », et la réplique « Ça monte… — et ne me lancez
         ///              pas une deuxième cuve… » : le refus 409 DIT avant, pas un bouton qui échoue (cadre 41) ;
-        ///   FaireSortir « Faire sortir la marchandise » (⇒ ㉘) + « vers les coursiers » + la réplique « C'est tiré… » (cadre 43), puis le
-        ///              SECOND geste (`SecondGeste`) : rallumer ou commander, sans réplique.
+        ///   FaireSortir « Faire sortir la marchandise » + « vers le coin de vente » + la réplique « C'est tiré… » (cadre 43) ; sans coin de
+        ///              vente, ou pour l'Ash, une ligne qui le dit à la place du bouton ; puis le SECOND geste (`SecondGeste`) : rallumer ou commander, sans réplique.
         /// Les répliques passent par la BULLE du lieutenant (B1, `AddReplique`) : l'archétype servi en tête, SANS article (D13) et sans
         /// nom (les noms attendent la décision de l'user) ; sans lieutenant, aucune réplique. La réplique du cadre 39 (« Nestor : … »,
         /// appro.bloc.nestor_…) attend la décision de l'user sur Nestor.</summary>
@@ -2609,10 +2677,17 @@ namespace MafiaCleanCity.Operational
                 {
                     AddReplique(Cle("replique",
                         "«\u00A0C’est tiré. Ça ne peut pas dormir ici — chaque nuit que ça reste, c’est une nuit de trop.\u00A0»"));
-                    // ② (f2 26/09) : le bouton était posé ÉTEINT avec un geste vide. Câblé en NAVIGATION vers ㉘ Distribution — l'écran des
-                    // coursiers, qui porte l'envoi — par le navigateur du shell (même chemin que la Famille vers ㉚).
-                    AddActionButton(actionBar, "faire_sortir_la_marchandise", Cle("action", "Faire sortir la marchandise"), OuvrirLaDistribution);
-                    AddLigneDuGeste("Bloc", Cle("bloc", "vers les coursiers"));
+                    // L'Ash s'arrête ICI : le back l'enverrait au coin, où il ne se vend jamais.
+                    if (ash)
+                        AddLigneDuGeste("Bloc", Cle("bloc", "Ça ne se vend pas dans la rue. On prend rendez-vous."));
+                    else if (EtatDesCoins == EtatCoins.Aucun)
+                        AddLigneDuGeste("Bloc", Cle("bloc", "Vous n’avez pas de coin de vente où l’envoyer."));
+                    else
+                    {
+                        AddActionButton(actionBar, "faire_sortir_la_marchandise", Cle("action", "Faire sortir la marchandise"),
+                            () => StartCoroutine(FaireSortirLaMarchandise()));
+                        AddLigneDuGeste("Bloc", Cle("bloc", "vers le coin de vente"));
+                    }
                     break;
                 }
             }

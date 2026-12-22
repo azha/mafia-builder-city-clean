@@ -23,7 +23,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   G3  « Allumer le feu » : le `lab` Brindle sans passes ; le `specialized_lab` Ash avec sa réplique, « Passes » (4 crans = 0..3,
     //       tranché (e)) et « ça consomme un lot de lys de verre »
     //   G4  en cuisson : AUCUN bouton du pupitre, le refus DIT avant (« Rien à faire ici. », « Repassez quand ce sera tiré »)
-    //   G5  prêt : « Faire sortir la marchandise » MÈNE à ㉘ Distribution (f2 26/09 : plus de bouton éteint), « vers les coursiers »
+    //   G5  prêt : « Faire sortir la marchandise », « vers le coin de vente » (l'envoi lui-même : FaireSortirPlayModeTests)
     //   G6  les passes : crans et compte suivent le réglage ; le compte passe par la clé ICU servie `building.bloc.passes_compte`
     //   G7  chaque état demande EXACTEMENT ses clés servies de la table 37 (aucune clé inventée par le client)
     //   G8  ② lot 3 (cadre 44) : la charge SUPPLY_SOURCING retirée au joueur (DELEGATED ou RETIRED : tout sauf SELF, comme le garde
@@ -212,7 +212,7 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
-        public void G5_Pret_FaireSortir_MeneALaDistribution()
+        public void G5_Pret_FaireSortir_VersLeCoinDeVente()
         {
             var (fiche, r) = Rendre("lab", "DONE", "LOW", "PYRALIN");
             Assert.AreEqual(Geste.FaireSortir, fiche.GesteDuPupitreAffiche);
@@ -220,11 +220,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 "caisses non lues : faire sortir d'abord, et la cuisson suivante reste possible");
             Transform sortir = Boutons(r).First();
             Assert.AreEqual("Faire sortir la marchandise", Texte(sortir));
-            // f2 (26/09) : plus de bouton éteint — le geste MÈNE à ㉘ Distribution, l'écran des coursiers qui porte l'envoi
             Assert.IsTrue(sortir.GetComponent<Button>().interactable, "un geste vivant, jamais un bouton éteint");
-            sortir.GetComponent<Button>().onClick.Invoke();
-            Assert.AreEqual(1, fiche.OuverturesDeLaDistribution, "le toucher ouvre ㉘");
-            CollectionAssert.AreEqual(new[] { "vers les coursiers" }, Lignes(r, "Bloc"));
+            CollectionAssert.AreEqual(new[] { "vers le coin de vente" }, Lignes(r, "Bloc"));
 
             var (aucun, ra) = Rendre("lab", null, "LOW", "PYRALIN");
             Assert.AreEqual(Geste.Aucun, aucun.GesteDuPupitreAffiche);
@@ -263,7 +260,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 [("lab", "MID", "LOW")] = new[] { "building.bloc.rien_a_faire_ici", "building.bloc.repassez_quand_ce_sera_tire", "famille.archetype.cuisinier",
                     "building.replique.ca_monte_comme_il_faut_si_j_ouvre_maintenant_je_perds_tout",
                     "building.replique.et_ne_me_lancez_pas_une_deuxieme_cuve_tant_que_celle_la_tourne" },
-                [("lab", "DONE", "LOW")] = new[] { "building.action.faire_sortir_la_marchandise", "building.action.allumer_le_feu", "building.bloc.vers_les_coursiers", "famille.archetype.cuisinier",
+                [("lab", "DONE", "LOW")] = new[] { "building.action.faire_sortir_la_marchandise", "building.action.allumer_le_feu", "building.bloc.vers_le_coin_de_vente", "famille.archetype.cuisinier",
                     "building.replique.c_est_tire_ca_ne_peut_pas_dormir_ici_chaque_nuit_que_ca_reste_c_est_une_nuit_de_trop" },
             };
             // Le FOND : les clés du reste de la fiche, mesurées sur la MÊME fiche sans cuisson lue (aucun geste), puis retirées ; seule
@@ -324,7 +321,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
             var (_, rd) = Rendre("lab", "DONE", "NONE", "PYRALIN", etatAppro: "DELEGATED", produit: "MEDIUM");
             CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise" }, Noms(rd), "la commande est au lieutenant");
-            CollectionAssert.AreEqual(new[] { "vers les coursiers", "Vous ne passez plus les commandes vous-même.",
+            CollectionAssert.AreEqual(new[] { "vers le coin de vente", "Vous ne passez plus les commandes vous-même.",
                                               "Reprendre la main se fait depuis la Famille, pas depuis le labo." }, Lignes(rd, "Bloc"));
             CollectionAssert.AreEqual(new[] { CestTire }, Lignes(rd, "Replique"), "une seule voix par état : pas la réplique du second geste");
         }
@@ -355,7 +352,7 @@ namespace MafiaCleanCity.CityMap.Tests
         public void G12_Ash_Pret_LesPassesSontOffertes_SansSecondeVoix()
         {
             var (_, r) = Rendre("specialized_lab", "DONE", "LOW", "GLASS_LILY", produit: "MEDIUM");
-            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_allumer_le_feu" }, Noms(r));
+            CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Noms(r), "l'Ash ne sort pas vers la rue");
             Assert.IsNotNull(r.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Row_passes"), "les passes de la cuisson suivante");
             CollectionAssert.AreEqual(new[] { CestTire }, Lignes(r, "Replique"));
         }

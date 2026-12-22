@@ -292,6 +292,16 @@ namespace MafiaCleanCity.Operational
                 done);
         }
 
+        /// <summary>POST /v1/operational/distribution/dispatch SANS quantité ni véhicule : du labo au coin de vente, à pied, le back
+        /// choisit la charge (« faire sortir », 23/12).</summary>
+        public IEnumerator FaireSortir(string fromBuildingId, string toBuildingId, string bearer, Action<ActionOutcome> done)
+        {
+            string body = JsonUtility.ToJson(new FaireSortirRequestDto { from_building_id = fromBuildingId, to_building_id = toBuildingId });
+            return Post(Url("distribution/dispatch"), body, bearer,
+                json => JsonUtility.FromJson<DispatchEnvelope>(json)?.payload?.data?.courier_id,
+                done);
+        }
+
         // ----------------------------------------------------------- money_holding clean-cash vault (Phase-5 vector #5a)
 
         /// <summary>
