@@ -1,0 +1,41 @@
+== m3 — textes ==
+
+-- hauteurs de capitale (capitale isolée) --
+   [ouvert] reference-1080x2102.png                                        (1080, 2102)
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   'L' de « Le … »  (titre)           réf h=32   jeu h=33   delta +1 px (3 %)
+   'O' de « On choisit… »             réf h=19   jeu h=20   delta +1 px (5 %)
+   'L' de « LES QUATRE… »             réf h=17   jeu h=18   delta +1 px (6 %)
+   'T' de « Tarcum »                  réf h=26   jeu h=26   delta +0 px (0 %)
+   'C' de l'écusson c1                réf h=31   jeu h=31   delta +0 px (0 %)
+
+-- lignes de texte : colonne de statut des 4 cartes (x 620..800, hors badge) --
+   c1 (choisie)   réf 1 ligne(s) [(997, 1015, 620, 790)]
+                  jeu 2 ligne(s) [(1055, 1072, 621, 774), (1083, 1098, 718, 773)]
+   c2             réf 1 ligne(s) [(1180, 1201, 656, 799)]
+                  jeu 1 ligne(s) [(1248, 1270, 654, 799)]
+   c3             réf 1 ligne(s) [(1362, 1383, 656, 799)]
+                  jeu 1 ligne(s) [(1428, 1450, 654, 799)]
+   c4             réf 1 ligne(s) [(1545, 1566, 656, 799)]
+                  jeu 1 ligne(s) [(1608, 1630, 654, 799)]
+
+-- badge de la carte choisie --
+   réf boîte (824, 979, 994, 1029)  l=171 h=51
+   jeu boîte (807, 1054, 992, 1101)  l=186 h=48
+   delta largeur +15 px  ; bord gauche du badge -17 px (vers la gauche = moins de place pour le statut)
+
+-- libellé du bouton d'envoi : longueur d'encre --
+   réf [(1975, 2001, 95, 503, 'l=409')]
+   jeu [(2032, 2057, 93, 326, 'l=234')]
+
+-- citation du lieutenant : nombre de lignes --
+   réf 2 ligne(s) [(1826, 1856, 52, 935), (1869, 1893, 50, 201)]
+   jeu 1 ligne(s) [(1930, 1960, 52, 990)]
+
+-- titre de l'écran : longueur d'encre --
+   réf [(479, 520, 51, 506, 'l=456')]
+   jeu [(551, 593, 52, 468, 'l=417')]
+
+-- contrôles --
+   hauteur capitale 'L' de LES QUATRE…            attendu 17                 obtenu 18                 tol 1    -> OK
+   contrôle NÉGATIF largeur d'encre du badge : delta +15 px -> DISCRIMINE

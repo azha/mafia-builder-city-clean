@@ -29,6 +29,7 @@ namespace MafiaCleanCity.Operational.Tests
         {
             host = new GameObject("ConflitHistoryVisualProbe", typeof(RectTransform));
             ConflitScreenController ecran = host.AddComponent<ConflitScreenController>();
+            ChargerLesInitiales();
             ecran.RendrePourTest(
                 new GetLieutenantsResponseDto { lieutenants = new[] { LieutenantKest() } },
                 new GetEngagementsResponseDto
@@ -64,6 +65,7 @@ namespace MafiaCleanCity.Operational.Tests
         {
             host = new GameObject("ConflitCoupVisualProbe", typeof(RectTransform));
             ConflitScreenController ecran = host.AddComponent<ConflitScreenController>();
+            ChargerLesInitiales();
             ecran.RendrePourTest(
                 new GetLieutenantsResponseDto { lieutenants = new[] { LieutenantKest() } },
                 new GetEngagementsResponseDto { engagements = new EngagementDto[0] });
@@ -77,6 +79,7 @@ namespace MafiaCleanCity.Operational.Tests
             GameObject racine = GameObject.Find("ConflitRoot");
             Assert.IsNotNull(racine);
             Assert.IsTrue(ecran.EnvoiPossible);
+            CollectionAssert.IsSubsetOf(new[] { "C", "T", "G", "S" }, ecran.RenderedTexts, "les quatre écus portent leur initiale");
             CollectionAssert.Contains(ecran.RenderedTexts,
                 "On envoie Lt. Kest chez La Coil, sur leurs installations.");
             Assert.IsNotNull(GameObject.Find("OrdreChoisi").transform.Find("Ligne/Avatar/Buste"),
@@ -87,6 +90,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(MafiaCleanCity.Tests.ValeurAttendue.Cle("conflit.bloc.ce_soir", "En cours"), GameObject.Find("CeSoir").GetComponent<TMPro.TextMeshProUGUI>().text);   // table 80
             yield return Capturer(racine, "Assets/Screenshots/conflit_coup_choisi_deterministe.png");
         }
+
+        // Sans catalogue, l'initiale des écussons est VIDE (repli voulu) : la planche montrait des écus nus (juge r8 F5).
+        private static void ChargerLesInitiales() =>
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { ConflitResolvers.CleInitiale("coil"), "C" }, { ConflitResolvers.CleInitiale("tarcum"), "T" },
+                { ConflitResolvers.CleInitiale("iron_throat"), "G" }, { ConflitResolvers.CleInitiale("saltline"), "S" },
+            });
 
         private static IEnumerator Capturer(GameObject racine, string chemin)
         {

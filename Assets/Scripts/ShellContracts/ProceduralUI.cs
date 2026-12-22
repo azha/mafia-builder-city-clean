@@ -1427,11 +1427,13 @@ namespace MafiaCleanCity.Shell
                 for (int x = 0; x < d; x++)
                 {
                     float alpha = 1f;
-                    bool gauche = x < R, droite = x >= d - R, bas = y < R, haut = y >= d - R;
+                    // La zone d'un coin est SON quart, au rayon de CE coin : évaluée sur le plus grand rayon, un coin plus petit
+                    // évidait aussi l'intérieur de son cercle (anneaux détachés et liseré rompu sur l'écu de ㉙, juge r8 F2).
+                    bool gauche = x < tl, droite = x >= d - tr, haut = y >= d - tl;
                     if (gauche && haut) alpha = AlphaDeCoin(x, y, tl, tl, d - tl);
-                    else if (droite && haut) alpha = AlphaDeCoin(x, y, tr, d - tr, d - tr);
-                    else if (droite && bas) alpha = AlphaDeCoin(x, y, br, d - br, br);
-                    else if (gauche && bas) alpha = AlphaDeCoin(x, y, bl, bl, bl);
+                    else if (droite && y >= d - tr) alpha = AlphaDeCoin(x, y, tr, d - tr, d - tr);
+                    else if (x >= d - br && y < br) alpha = AlphaDeCoin(x, y, br, d - br, br);
+                    else if (x < bl && y < bl) alpha = AlphaDeCoin(x, y, bl, bl, bl);
                     Color px = Color.white;
                     px.a = alpha;
                     pixels[y * d + x] = px;
@@ -1447,14 +1449,11 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>L'alpha d'un pixel dans la zone d'influence d'UN coin de rayon `r` dont le centre de courbure est
-        /// en (`ccx`, `ccy`) : la même rampe que `RoundedRectMask(int)` (`(r − dist) + ½`, bornée), et 1 hors du carré
-        /// r×r du coin — un rayon nul ne touche donc à rien.</summary>
+        /// en (`ccx`, `ccy`) : la même rampe que `RoundedRectMask(int)` (`(r − dist) + ½`, bornée). L'appelant ne l'évalue
+        /// que sur le quart r×r de CE coin — un rayon nul ne touche donc à rien.</summary>
         private static float AlphaDeCoin(int x, int y, int r, float ccx, float ccy)
         {
-            if (r <= 0) return 1f;
             float px = x + 0.5f, py = y + 0.5f;
-            bool dansLeCarre = Mathf.Abs(px - ccx) <= r && Mathf.Abs(py - ccy) <= r;
-            if (!dansLeCarre) return 1f;
             float dist = Mathf.Sqrt((px - ccx) * (px - ccx) + (py - ccy) * (py - ccy));
             return Mathf.Clamp01((r - dist) + 0.5f);
         }

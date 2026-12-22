@@ -1,0 +1,36 @@
+== m5 — la planche 122 (capture nommée par le dossier) ==
+
+-- encre dans la zone de corps y 500..2150 (lum > 70) --
+   [ouvert] 122-le-conflit-1080x2400.png                                   (1080, 2400)
+   122 (planche nommée)           0 /  891000 px échantillonnés =  0.000 %   pixel le plus clair : (50.87799999999999, (2, 674, (61, 49, 34)))
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   128 (témoin plein)        131615 /  891000 px échantillonnés = 14.772 %   pixel le plus clair : (236.426, (70, 714, (242, 236, 224)))
+
+-- ossature de 122 : frontières horizontales (médiane de rangée) --
+      y=480  (4, 5, 12)
+      y=504  (31, 21, 15)
+      y=674  (61, 49, 34)
+      y=678  (39, 28, 19)
+      y=936  (35, 26, 18)
+      y=1204  (31, 24, 17)
+      y=1541  (27, 21, 17)
+      y=2004  (23, 18, 18)
+      y=2175  (20, 17, 22)
+      y=2210  (17, 18, 26)
+      y=2249  (13, 19, 29)
+
+-- les parties attendues, une par une (présence d'encre dans leur boîte 128) --
+   titre de l'écran           122 :      0 px clairs   128 :   2945 px clairs   -> ABSENT EN JEU
+   sous-titre                 122 :      0 px clairs   128 :   2488 px clairs   -> ABSENT EN JEU
+   panneau crème (réplique)   122 :      0 px clairs   128 :  94673 px clairs   -> ABSENT EN JEU
+   intitulé de section        122 :      0 px clairs   128 :   2313 px clairs   -> ABSENT EN JEU
+   carte 1 (choisie)          122 :      0 px clairs   128 :   9076 px clairs   -> ABSENT EN JEU
+   carte 2                    122 :      0 px clairs   128 :   3255 px clairs   -> ABSENT EN JEU
+   carte 3                    122 :      0 px clairs   128 :   3783 px clairs   -> ABSENT EN JEU
+   carte 4                    122 :      0 px clairs   128 :   3395 px clairs   -> ABSENT EN JEU
+   citation du lieutenant     122 :      0 px clairs   128 :   3657 px clairs   -> ABSENT EN JEU
+   bouton d'envoi             122 :      0 px clairs   128 :   6030 px clairs   -> ABSENT EN JEU
+
+-- contrôle positif --
+   l'instrument trouve 131615 px clairs sur 128 -> DISCRIMINE
+   et 0 px clairs sur 122.

@@ -789,6 +789,19 @@ namespace MafiaCleanCity.Operational
                 filet.type = Image.Type.Sliced;
                 filet.raycastTarget = false;
                 Etirer((RectTransform)bord.transform);
+                if (choisie)
+                {
+                    // `.fam.visee` : `box-shadow: 0 0 0 1px #8a6a2255`. Posé HORS de la carte et opaque : la couleur est le composé
+                    // sRGB sur le fond du corps (Unity composerait l'alpha en linéaire).
+                    GameObject halo = NouveauUI("Halo", ligne.transform);
+                    halo.AddComponent<LayoutElement>().ignoreLayout = true;
+                    Image frange = AjouterImage(halo);
+                    frange.sprite = ProceduralUI.RoundedRectOutline(Mathf.Max(1, PxTrait(4f)), Mathf.Max(1f, Px(1f)),
+                        CouleurLocale("#453417"));
+                    frange.type = Image.Type.Sliced;
+                    frange.raycastTarget = false;
+                    Etirer((RectTransform)halo.transform, -Px(1f));
+                }
                 // Cadres 59-61 : on choisit la famille DANS la table — seulement s'il y a un gros bras à envoyer.
                 if (muscleLieutenants.Count > 0)
                 {
