@@ -654,9 +654,9 @@ namespace MafiaCleanCity.Operational
                 GameObject buste = NouveauUI("Buste", avatar.transform);
                 Image dessin = AjouterImage(buste);
                 dessin.sprite = silhouette;
-                // Le PNG commun est cuit en beige pour le comptoir (#cfc4a6). Les deux contextes du conflit demandent
-                // une autre encre : gris-bleu dans `.env`, brun sur la fiche papier `.ordre`.
-                dessin.color = clair ? CouleurLocale("#86807b") : CouleurLocale("#b8d1ff");
+                // Aucune teinte : la maquette rend le buste dans le beige du dessin commun (#cfc4a6) dans les DEUX contextes (cadres 59-62 rendus
+                // le 22/12) — ses règles `.av .buste-t{fill:…}` ne traversent pas le `<use>` (f2 22/12 : suivre la référence).
+                dessin.color = Color.white;
                 dessin.preserveAspect = true;
                 dessin.raycastTarget = false;
                 RectTransform brt = (RectTransform)buste.transform;
