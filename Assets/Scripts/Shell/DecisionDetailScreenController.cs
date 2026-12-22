@@ -547,15 +547,30 @@ namespace MafiaCleanCity.Shell
             vlg.childAlignment = TextAnchor.LowerCenter;
             pileDeDecision = pileGo.AddComponent<PileDeDecision>();
             pileDeDecision.Lier(fenetreRt, defileRt, vlg, decor, recepteur, Px(6f));
-            // `.tapis-feutre{box-shadow:0 -10px 30px #000c}` : l'ombre du tapis sur la scène, posée au-dessus de l'arête haute de la pile
-            Color noirBas = Color.black;
-            noirBas.a = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, 0.55f, out _);
+            // `.tapis-feutre{box-shadow:0 -10px 30px #000c;border-top:3px solid #b08d3e;border-radius:26px 26px 0 0}` : l'ombre ÉPOUSE l'arrondi (sinon deux encoches claires
+            // aux coins) et le liseré or suit les arcs, pas seulement l'arête droite.
+            Color noir = Color.black;
+            noir.a = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, 0.55f, out _);
             Image ombreTapis = NouvelleImage("OmbreDuTapis", pile);
-            ombreTapis.sprite = ProceduralUI.VerticalGradient((int)Px(30f), Color.clear, noirBas);
+            ombreTapis.sprite = ProceduralUI.RoundedRectShadow((int)Px(26f), (int)Px(30f), noir);
+            ombreTapis.type = Image.Type.Sliced;
             ombreTapis.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform otRt = (RectTransform)ombreTapis.transform;
-            otRt.anchorMin = new Vector2(0f, 1f); otRt.anchorMax = Vector2.one; otRt.pivot = new Vector2(0.5f, 0f);
-            otRt.sizeDelta = new Vector2(0f, Px(30f)); otRt.anchoredPosition = Vector2.zero;
+            otRt.anchorMin = Vector2.zero; otRt.anchorMax = Vector2.one;
+            otRt.offsetMin = new Vector2(-Px(30f), -Px(30f)); otRt.offsetMax = new Vector2(Px(30f), Px(30f));
+            GameObject arete = new GameObject("AreteDuTapis", typeof(RectTransform));
+            arete.transform.SetParent(pile, false);
+            arete.AddComponent<LayoutElement>().ignoreLayout = true;
+            arete.AddComponent<RectMask2D>();   // ne laisse voir que le haut du contour arrondi
+            RectTransform arRt = (RectTransform)arete.transform;
+            arRt.anchorMin = new Vector2(0f, 1f); arRt.anchorMax = Vector2.one; arRt.pivot = new Vector2(0.5f, 1f);
+            arRt.sizeDelta = new Vector2(0f, Px(24f)); arRt.anchoredPosition = Vector2.zero;
+            Image contour = NouvelleImage("Contour", arete.transform);
+            contour.sprite = ProceduralUI.RoundedRectOutline((int)Px(26f), Px(3f), DesignTokens.Current.hudHairlineGold);
+            contour.type = Image.Type.Sliced;
+            RectTransform coRt = (RectTransform)contour.transform;
+            coRt.anchorMin = new Vector2(0f, 1f); coRt.anchorMax = Vector2.one; coRt.pivot = new Vector2(0.5f, 1f);
+            coRt.sizeDelta = new Vector2(0f, Px(60f)); coRt.anchoredPosition = Vector2.zero;
             // le fondu de fin de course se fond dans le BAS du feutre : le dernier arrêt du radial du catalogue (jamais une recopie)
             Color fondDuBas = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[2].Couleur.Resoudre();
             fondDuBas.a = 1f;
@@ -609,10 +624,12 @@ namespace MafiaCleanCity.Shell
             carteFond = fond;
             Cerner(carte.transform, "BordCarte", (int)Px(12f), Px(1f), Hex("#6b4a12"), 0f);   // `border:1px solid #6b4a12`
             Cerner(carte.transform, "FiletCarte", (int)Px(8f), Px(1f), FiletDeLaCarte, Px(5f));   // `inset 0 0 0 4px` crème puis 5px or : l’anneau crème fait 4 px CSS
+            Cerner(carte.transform, "AnneauCarte", (int)Px(11f), Px(4f), Hex("#fbf3dc"), Px(1f));   // `inset 0 0 0 4px #fbf3dc` : la marge crème, unie jusqu'en bas
             PoserLePapier(carte.transform);
             // `box-shadow: … 0 20px 36px #00000099, 0 0 40px #f2c96b33` : l'ombre portée puis la lueur or, sous le papier
-            PoserUneOmbreDeCarte(carte.transform, "LueurCarte", OrVif, 0.04f, 30f, 0f);   // `#f2c96b33` au bord d’un flou ≈ 10 % en sRGB, bien moins en linéaire
+            // chaque appel se met DESSOUS : l'ombre noire d'abord, la lueur ensuite — en CSS la première ombre listée est au-dessus
             PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", Color.black, 0.6f, 30f, 20f);
+            PoserUneOmbreDeCarte(carte.transform, "LueurCarte", OrVif, 0.012f, 30f, 0f);   // à peine une chaleur : en linéaire l'or sur le feutre virait à l'olive (juge r4 B1)
             VerticalLayoutGroup cv = carte.GetComponent<VerticalLayoutGroup>();
             cv.padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(10f), (int)Px(12f));
             // ⛔ F13 (a) — LA CARTE EST UN PORTRAIT : `.carte-or{width:176px;min-height:212px}`. Elle prenait toute la largeur que le jeton lui laissait
