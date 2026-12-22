@@ -248,7 +248,7 @@ namespace MafiaCleanCity.CityMap
         /// ≈ 0,092, arrondi à **0,09** — dérivé, et à remesurer par la garde d'effet plutôt qu'à
         /// croire sur parole.</summary>
         public static readonly Color ContourNomCouleur = new Color(0x08 / 255f, 0x0d / 255f, 0x14 / 255f, 1f);
-        public const float ContourNomDilatation = 0.6f;    // cerne sombre NET autour du nom (juges r6 B2, r7 B2)
+        public const float ContourNomDilatation = 1f;    // maximum de l’underlay : le cerne restait à 9-29 % de sombre contre 74-98 % (juges r6 B2, r7 B2, r8 B1)
         public bool VillePeinteMontee { get; private set; }
         public Sprite VillePeinteSprite { get; private set; }
         public RectTransform VillePeinteRect => villePeinteRt;
