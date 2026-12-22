@@ -664,9 +664,9 @@ namespace MafiaCleanCity.Operational
         {
             ViderListe();
             sousTitre.text = Lib("LA FILIÈRE N'A PAS RÉPONDU");
-            MajCompteur(0, 0, Lib("ÉTAPES"));
-            MajCompteur(1, 0, Lib("PROPRES"));
-            MajCompteur(2, 0, Lib("ÉCARTS"));
+            MajCompteurInconnu(0, Lib("ÉTAPES"));
+            MajCompteurInconnu(1, Lib("PROPRES"));
+            MajCompteurInconnu(2, Lib("ÉCARTS"));
             MajPanneau(Lib("CE QU'ON SAIT VRAIMENT"), Lib("Pas de réponse"),
                 Lib("on n'a pas eu de réponse. Ce n'est pas « la filière est vide »\u00A0: c'est « on "
                     + "ne sait pas où elle en est »."));
@@ -1206,9 +1206,9 @@ namespace MafiaCleanCity.Operational
         private void RendreEtatInitial()
         {
             sousTitre.text = Lib("EN ATTENTE");
-            MajCompteur(0, 0, Lib("ÉTAPES"));
-            MajCompteur(1, 0, Lib("PROPRES"));
-            MajCompteur(2, 0, Lib("ÉCARTS"));
+            MajCompteurInconnu(0, Lib("ÉTAPES"));
+            MajCompteurInconnu(1, Lib("PROPRES"));
+            MajCompteurInconnu(2, Lib("ÉCARTS"));
             MajPanneau(Lib("CE QU'ON SAIT POUR L'INSTANT"),
                 Lib("La filière n'a pas encore été interrogée"),
                 Lib("ce n'est ni « elle est vide » ni « elle ne répond pas », c'est « pas encore »."));
@@ -1232,6 +1232,14 @@ namespace MafiaCleanCity.Operational
         {
             if (compteurNombre[i] == null) return;
             compteurNombre[i].text = valeur < 100 ? valeur.ToString("00") : valeur.ToString();
+            compteurLibelle[i].text = libelle;
+        }
+
+        /// <summary>Aucune réponse (ou pas encore) : un tiret, pas « 00 » — un zéro affirme « aucun ».</summary>
+        private void MajCompteurInconnu(int i, string libelle)
+        {
+            if (compteurNombre[i] == null) return;
+            compteurNombre[i].text = "—";
             compteurLibelle[i].text = libelle;
         }
 
@@ -1297,11 +1305,13 @@ namespace MafiaCleanCity.Operational
             ve.childControlWidth = true; ve.childControlHeight = true;
             ve.childForceExpandWidth = true; ve.childForceExpandHeight = false;
             TextMeshProUGUI titre = NouveauTexte(ens.transform, "Titre", Lib("La filière"),
-                Px(19f), DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudSerifFont);
+                Px(17f), DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudSerifFont);
+            titre.fontStyle = FontStyles.Bold;
             titre.alignment = TextAlignmentOptions.Center;
             titre.characterSpacing = 14f;
-            sousTitre = NouveauTexte(ens.transform, "SousTitre", "", Px(7.5f),
+            sousTitre = NouveauTexte(ens.transform, "SousTitre", "", Px(6.4f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            sousTitre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .enseigne i` : 700, capitales de STYLE
             sousTitre.alignment = TextAlignmentOptions.Center;
             sousTitre.characterSpacing = 18f;
             // `.enseigne` : plaque 178° translucide, bord 1 px #2a3648, filet BAS 2 px laiton (l'ancien `FiletOr`), liseré blanc —
@@ -1319,7 +1329,7 @@ namespace MafiaCleanCity.Operational
             //   ici je n'en ai pas fait un : les deux écrans dupliquent leurs primitives par
             //   convention du dépôt.
             var leBande = bande.AddComponent<LayoutElement>();
-            leBande.minHeight = Px(44f); leBande.preferredHeight = Px(44f); leBande.flexibleHeight = 0f;
+            leBande.minHeight = Px(32f); leBande.preferredHeight = Px(32f); leBande.flexibleHeight = 0f;
             var hb = bande.AddComponent<HorizontalLayoutGroup>();
             hb.spacing = Px(6f);
             hb.childControlWidth = true; hb.childControlHeight = true;
@@ -1327,24 +1337,25 @@ namespace MafiaCleanCity.Operational
             for (int i = 0; i < 3; i++)
             {
                 GameObject c = NouveauUI("Compteur" + i, bande.transform);
-                AjouterFond(c, DesignTokens.Current.surfaceCard);
+                AjouterFond(c, DesignTokens.Current.hudGaugeFaceOuter);   // `.fen` #0a0e16
                 Filets.Poser((RectTransform)c.transform, DecorsDeScene.Filets.Filiere.Fen);   // `.fen` : 1 px #2a3648 mesuré
                 LayoutElement largeurEgale = c.AddComponent<LayoutElement>();
                 largeurEgale.minWidth = 0f;
                 largeurEgale.preferredWidth = 0f;
                 largeurEgale.flexibleWidth = 1f;
                 var vc = c.AddComponent<VerticalLayoutGroup>();
-                vc.padding = new RectOffset((int)Px(4f), (int)Px(4f), (int)Px(5f), (int)Px(5f));
+                vc.padding = new RectOffset((int)Px(4f), (int)Px(4f), (int)Px(4f), (int)Px(3f));
                 vc.childControlWidth = true; vc.childControlHeight = true;
                 vc.childForceExpandWidth = true; vc.childForceExpandHeight = false;
-                compteurNombre[i] = NouveauTexte(c.transform, "Nombre", "00", Px(15f),
+                compteurNombre[i] = NouveauTexte(c.transform, "Nombre", "00", Px(14f),
                     DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.hudSerifFont);
+                compteurNombre[i].fontStyle = FontStyles.Bold;
                 compteurNombre[i].alignment = TextAlignmentOptions.Center;
-                compteurLibelle[i] = NouveauTexte(c.transform, "Libelle", "", Px(6.5f),
+                compteurLibelle[i] = NouveauTexte(c.transform, "Libelle", "", Px(5.4f),
                     DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
                 compteurLibelle[i].alignment = TextAlignmentOptions.Center;
                 compteurLibelle[i].characterSpacing = 16f;
-                compteurLibelle[i].fontStyle |= FontStyles.UpperCase;   // `.bln6 .fen>span{text-transform:uppercase}` : la valeur servie « propres » est en minuscules
+                compteurLibelle[i].fontStyle |= FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .fen>span{text-transform:uppercase}` : la valeur servie « propres » est en minuscules
             }
 
             // ㊵ A2 du juge groupé du 07/10 — LA BOÎTE DE LA CHAÎNE (`.elast` des cadres 137-141) : tout l'espace que la pile laisse
@@ -1392,20 +1403,22 @@ namespace MafiaCleanCity.Operational
 
             // Le panneau
             GameObject pan = NouveauUI("Panneau", racine.transform);
-            AjouterFond(pan, DesignTokens.Current.surfaceCard);
+            AjouterFond(pan, DesignTokens.Current.lieutenantMedallionOuter);   // `.pann` #111823, par le jeton à 3/255 (comme `.et6`)
             Filets.Poser((RectTransform)pan.transform, DecorsDeScene.Filets.Filiere.Pann);   // `.pann` : 1 px #2a3648 mesuré
             var lep = pan.AddComponent<LayoutElement>();
-            lep.minHeight = Px(92f); lep.preferredHeight = -1f; lep.flexibleHeight = 0f;
+            lep.minHeight = Px(67f); lep.preferredHeight = -1f; lep.flexibleHeight = 0f;
             var vp = pan.AddComponent<VerticalLayoutGroup>();
             vp.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(9f), (int)Px(9f));
             vp.spacing = Px(3f);
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
-            pannSur = NouveauTexte(pan.transform, "SurTitre", "", Px(7.5f),
+            pannSur = NouveauTexte(pan.transform, "SurTitre", "", Px(5.6f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
+            pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .pann i`
             pannTitre = NouveauTexte(pan.transform, "Titre", "", Px(13f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.hudSerifFont);
-            pannTexte = NouveauTexte(pan.transform, "Texte", "", Px(9f),
+            pannTitre.fontStyle = FontStyles.Bold;
+            pannTexte = NouveauTexte(pan.transform, "Texte", "", Px(6.6f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
 
             // ㊵ A3 — LE PIED (`.pied`) : le geste et sa note, DERNIER bloc de la pile, sous le panneau (cadres 137, 138, 140), en nominal
