@@ -251,6 +251,7 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI lib = NouveauTexteFiche(bouton.transform, "Libelle",
                 Libelle.De("loi", "bouton", "LUI TROUVER UN AVOCAT"), 9.5f, DesignTokens.Current.hudMoneyGold, true);
             lib.characterSpacing = 7f;   // `.geste` letter-spacing .7 px sur 9,5 px ≈ .074em
+            lib.lineSpacing = -16f;      // `.pl-geste{font:700 9.5px/1}` : interligne 1, DejaVu en TMP en pose 1,16 (juge C6)
             lib.enableWordWrapping = true;
             AddLayoutElement(lib.gameObject, flexibleWidth: 1);
             TrackText(lib.text);
@@ -458,7 +459,7 @@ namespace MafiaCleanCity.Operational
             // ㉛ B3 : `.pl-rien{margin-top:10px;padding:8px 10px;border-left:2px solid #3b4650;font:6.9px/1.35}` et `b{font-weight:600}` sur « filière »
             GameObject avert = NouveauUI("AvertissementFiliere", recruteRoot);
             VerticalLayoutGroup va = avert.AddComponent<VerticalLayoutGroup>();
-            va.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
+            va.padding = new RectOffset(PxTrait(2f) + PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));   // filet 2 + padding 10 (juge C5)
             va.childControlWidth = true; va.childControlHeight = true;
             va.childForceExpandWidth = true; va.childForceExpandHeight = false;
             AddLayoutElement(avert, flexibleHeight: 0);
@@ -513,7 +514,7 @@ namespace MafiaCleanCity.Operational
             Filets.Etat((RectTransform)carte.transform, fondCarte, EtatDeLaCarte(idStable));
             // `.pl-choix{display:flex;align-items:center;gap:9px;padding:8px 10px}` : le bloc nom + sous-ligne à gauche, la pastille à droite, CENTRÉE
             HorizontalLayoutGroup h = carte.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
+            h.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(9f), PxTrait(9f));   // `.pl-choix` padding 8/10 + border 1 (juge C2)
             h.spacing = Px(9f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -541,7 +542,7 @@ namespace MafiaCleanCity.Operational
             // celles de la recette mesurée (`currentColor` = la couleur du texte).
             GameObject pastille = NouveauUI("Pastille", carte.transform);
             HorizontalLayoutGroup hp = pastille.AddComponent<HorizontalLayoutGroup>();
-            hp.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(3f), PxTrait(3f));
+            hp.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(3f), PxTrait(3f));   // padding 3/5 + trait 1 en largeur (juge C3)
             hp.childControlWidth = true; hp.childControlHeight = true;
             hp.childForceExpandWidth = false; hp.childForceExpandHeight = false;
             AddLayoutElement(pastille, flexibleWidth: 0);
@@ -735,6 +736,10 @@ namespace MafiaCleanCity.Operational
             // C-a + C-b (juge groupé du 07/10, f2) : le BANDEAU DE TITRE de la maquette (`.pl-tete`, `EnteteDEcran`) est le premier élément de la pile, pleine largeur, et NE DÉFILE PAS (`flex:none` : B1, le fragment de titre coupé)
             var (titreDuBandeau, sousTitreDuBandeau) = EnteteDEcran.Construire(racine.transform, EnteteDEcran.Loi, Px,
                 DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, DesignTokens.Current.onSurfaceSecondary, 7f);
+            // `.pl-tete{padding:11px 13px 9px;border-bottom:1px}` + `p{margin-top:4px}` (juge C4) — propre à ㉛, le bandeau partagé n'est pas touché
+            VerticalLayoutGroup plaque = titreDuBandeau.transform.parent.GetComponent<VerticalLayoutGroup>();
+            plaque.padding = new RectOffset(plaque.padding.left, plaque.padding.right, PxTrait(11f), PxTrait(9f) + PxTrait(1f));
+            plaque.spacing = Px(4f);
             GameObject corpsGo = NouveauUI("Corps", racine.transform);
             corpsGo.AddComponent<RectMask2D>();
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
@@ -746,7 +751,7 @@ namespace MafiaCleanCity.Operational
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(10f), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`, + 1 CSS mesuré sur la référence (juge C1)
             pile.spacing = Px(12f);
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
@@ -768,7 +773,7 @@ namespace MafiaCleanCity.Operational
 
             GameObject recruteGo = NouveauUI("Recrutement", contenuGo.transform);
             VerticalLayoutGroup vc2 = recruteGo.AddComponent<VerticalLayoutGroup>();
-            vc2.spacing = Px(6f);
+            vc2.spacing = Px(5f);   // `.pl-choix{margin-bottom:5px}` (juge C2)
             vc2.childControlWidth = true; vc2.childControlHeight = true;
             vc2.childForceExpandWidth = true; vc2.childForceExpandHeight = false;
             AddLayoutElement(recruteGo, flexibleHeight: 0);
