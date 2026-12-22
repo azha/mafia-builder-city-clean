@@ -438,6 +438,56 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             }
         }
 
+        /// <summary>Juge r2 du 22/12 (rangées à leur hauteur de maquette) : « DÉPOSER » peut passer sous la flottaison ; f2 l'accepte À CONDITION qu'il reste atteignable au défilement.
+        /// Registre PLEIN (18 files), écran court 9:16, dock publié : en bas de course, le bouton est entier dans la fenêtre et au-dessus du dock.</summary>
+        [UnityTest]
+        public IEnumerator Deposer_ResteAtteignableAuDefilement_RegistrePlein_EcranCourt()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(960);
+            try
+            {
+                ShellChrome.PublierInsets(0f, 61f * 1280f / 300f);
+                host = new GameObject("InspectionHost", typeof(RectTransform));
+                host.transform.SetParent(banc.Canvas.transform, false);
+                var rt = (RectTransform)host.transform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+                var ecran = host.AddComponent<InspectionScreenController>();
+                ecran.ClientPourTest.ReponsePourTest = id => (200, CorpsFile(id, "EMPTY"));
+                ecran.SetToken("jeton-de-test");
+                yield return AttendreLeRendu(ecran);
+                yield return null; yield return null;
+                Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues, "prémisse : le registre plein");
+
+                var defile = (RectTransform)host.transform.Find("Defile");
+                var bouton = defile.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "Deposer");
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)banc.Canvas.transform);
+                Canvas.ForceUpdateCanvases();
+                var defilement = host.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true);
+                Assert.IsNotNull(defilement, "la page défile");
+                defilement.verticalNormalizedPosition = 1f;
+                Canvas.ForceUpdateCanvases();
+                var avant = new Vector3[4]; bouton.GetWorldCorners(avant);
+                Assert.Less(banc.YDepuisLeBas(avant[0]), 61f * BancVide.W / 300f, "contrôle positif : en haut de course « DÉPOSER » est sous la flottaison — sans défiler, la garde du bas rougirait");
+                defilement.verticalNormalizedPosition = 0f;
+                Canvas.ForceUpdateCanvases();
+
+                var cb = new Vector3[4]; var cv = new Vector3[4];
+                bouton.GetWorldCorners(cb); defile.GetWorldCorners(cv);
+                float bas = banc.YDepuisLeBas(cb[0]), haut = banc.YDepuisLeBas(cb[1]);
+                float dock = 61f * BancVide.W / 300f;
+                Assert.GreaterOrEqual(bas, Mathf.Max(dock, banc.YDepuisLeBas(cv[0])) - 1f, $"en bas de course, le bas de « DÉPOSER » ({bas:0}) est au-dessus du dock ({dock:0}) et dans la fenêtre");
+                Assert.LessOrEqual(haut, banc.YDepuisLeBas(cv[1]) + 1f, "en bas de course, le haut de « DÉPOSER » est dans la fenêtre");
+                Assert.Greater(haut - bas, 20f, "anti-vacuité : le bouton a une hauteur");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
+            }
+        }
+
         // ═══ D3 — le dépôt ══════════════════════════════════════════════════════════════════════
 
         [UnityTest]
