@@ -742,7 +742,7 @@ namespace MafiaCleanCity.Operational
             go.transform.SetAsFirstSibling();
         }
 
-        // Alpha au CENTRE du halo, mesuré sur la référence entre les deux chiffres (#113) : le `99` du CSS est l'opacité de l'encre floutée, pas celle du nuage.
+        // Alpha au CENTRE du halo, estimé sur la référence (#113) puis recoupé par le juge r6 (profil à ≤ 9/255) : le `99` du CSS est l'opacité de l'encre floutée, pas celle du nuage.
         private const float HaloAlphaCentre = 0.18f;
 
         /// <summary>Un calque « Halo » SOUS le chiffre, hors mise en page, qui suit son encre (<see cref="SuiveurDeHalo"/>).</summary>

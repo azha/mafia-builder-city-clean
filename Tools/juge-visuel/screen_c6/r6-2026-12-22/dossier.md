@@ -44,3 +44,7 @@ UNE table : | id | gravité `BLOQUANT`/`MAJEUR`/`MINEUR` | classe A/B ou C | cri
 
 ## Non fourni (ne pas chercher)
 Code du client et tests, notes d'implémentation, rapports et dossiers des juges précédents (`../r1-*` à `../r5-*`, `../dossier.md`).
+
+
+## Note ajoutée APRÈS le jugement (provenance des captures)
+Prises sur l'arbre de travail signé `63197272`, contenu commité sans changement de code en `a8b5a874`, fichiers renommés à la main.
