@@ -1,0 +1,18 @@
+lu cadre-135.png (1080, 2102)
+lu E12_Dossier_Vide_1080x2400.png (1080, 2400)
+lu E12_Dossier_Vide_1080x1920.png (1080, 1920)
+lu cadre-150.png (1080, 2102)
+lu E12_Dossier_Pistes_1080x2400.png (1080, 2400)
+lu E12_Dossier_Pistes_1080x1920.png (1080, 1920)
+lu cadre-151.png (1080, 2102)
+lu E12_Dossier_Acteurs_1080x2400.png (1080, 2400)
+lu E12_Dossier_Acteurs_1080x1920.png (1080, 1920)
+HUD montant ref (50, 77, 219, 41) jeu (40, 64, 152, 34)
+HUD libellé ARGENT ref (46, 42, 142, 21) jeu (44, 27, 107, 19)
+HUD heure (droite) ref (772, 76, 262, 49) jeu (935, 69, 99, 30)
+Vide 2400 panneau central : haut 951 trait latéral x 46 jusqu à y 1813 hauteur 862
+Vide 1920 panneau central : haut 849 trait latéral x 46 jusqu à y 1333 hauteur 484
+Pistes 2400 panneau central : haut 951 trait latéral x 46 jusqu à y 1616 hauteur 665
+Pistes 1920 panneau central : haut 849 trait latéral x 46 jusqu à y 1133 hauteur 284
+Acteurs 2400 panneau central : haut 951 trait latéral x 46 jusqu à y 1700 hauteur 749
+Acteurs 1920 panneau central : haut 849 trait latéral x 46 jusqu à y 1217 hauteur 368
