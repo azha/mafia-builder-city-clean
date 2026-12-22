@@ -678,6 +678,12 @@ namespace MafiaCleanCity.Operational.Tests
                 int ep = MafiaCleanCity.Shell.EchelleMaquette.PxTrait(1f, (RectTransform)banc.Racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
                 int ep2 = MafiaCleanCity.Shell.EchelleMaquette.PxTrait(2f, (RectTransform)banc.Racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
 
+                // le HALO des chiffres (juge visuel r2 22/12, B3) : entre les deux zéros de « franchies », une lumière — ni le fond nu, ni un glyphe
+                RectTransform chiffre = (RectTransform)Sous("Compteurs/Fenetre1/Nombre");
+                Assert.AreEqual("00", Compteur(1), "précondition : deux zéros");
+                Vector2Int entre = banc.Pixel(chiffre, 0.5f, 0.5f), loin = banc.Pixel(chiffre, 0.04f, 0.5f);
+                Assert.That(Ecart(t.GetPixel(entre.x, entre.y), t.GetPixel(loin.x, loin.y)), Is.InRange(20f, 90f), "pas de halo entre les deux zéros (référence : 39/255 au-dessus du fond)");
+
                 // (1) les crans
                 for (int i = 0; i < 3; i++)
                     for (int c = 0; c < 4; c++)
@@ -837,6 +843,13 @@ namespace MafiaCleanCity.Operational.Tests
                             Assert.AreEqual(TMPro.TextAlignmentOptions.Center,
                                 Sous("Elast/Contenu/Acteurs/Acteur0/Renseignement/Libelle").GetComponent<TMPro.TextMeshProUGUI>().alignment);
                         Assert.AreEqual(dock, ecran.Resserre, vue + " : la colonne se resserre sous le dock, et seulement là");
+                        // B1 (juge visuel r2 22/12) : au RENDU, du jour entre le cerne d'or et la plaque de titre (7,5 px CSS dans la maquette)
+                        Texture2D t = banc.Rendre();
+                        Vector2Int haut = banc.Pixel((RectTransform)Sous("Enseigne"), 0.5f, 1f);
+                        int jour = 0;
+                        while (haut.y + jour < BancEcran.H - 1 && Ecart(t.GetPixel(haut.x, haut.y + jour), DesignTokens.Current.hudHairlineGold) > 40f) jour++;
+                        Object.DestroyImmediate(t);
+                        Assert.That(jour, Is.InRange(Mathf.RoundToInt(5f * BancEcran.W / 300f), Mathf.RoundToInt(10f * BancEcran.W / 300f)), vue + " : la plaque colle au cadre (ou le cerne est introuvable)");
                         Assert.LessOrEqual(((RectTransform)Sous("Elast/Contenu")).rect.height, ((RectTransform)Sous("Elast")).rect.height + 1f,
                             vue + " : le contenu dépasse la boîte, il faut défiler");
                     }

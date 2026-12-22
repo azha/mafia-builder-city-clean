@@ -283,10 +283,12 @@ namespace MafiaCleanCity.Operational
             PannHaut = 9f, PannBas = 10f, PannMargeTitre = 5f, PannMargeTexte = 4f, CtaMarge = 9f, PiedEcart = 5f,
         };
 
+        /// <summary>⛔ `MargeHaut` ne se resserre PAS : le cerne est à 5 px CSS sous la bande (`inset:5px`), 6 collait la plaque de titre au trait
+        /// doré (juge visuel r2 22/12, B1). Les 7 px rendus sont repris sur `Ecart` (×4), `MargeBas` et `PannBas` : la boîte élastique garde sa hauteur.</summary>
         private static readonly Aeration Serree = new Aeration
         {
-            MargeHaut = 6f, MargeBas = 6f, Ecart = 5f, EnsHaut = 5f, EnsBas = 6f, EnsEcart = 3f, FenHaut = 3f, FenBas = 3f, FenEcart = 2f,
-            PannHaut = 6f, PannBas = 6f, PannMargeTitre = 3f, PannMargeTexte = 3f, CtaMarge = 6f, PiedEcart = 3f,
+            MargeHaut = 13f, MargeBas = 4f, Ecart = 4f, EnsHaut = 5f, EnsBas = 6f, EnsEcart = 3f, FenHaut = 3f, FenBas = 3f, FenEcart = 2f,
+            PannHaut = 6f, PannBas = 5f, PannMargeTitre = 3f, PannMargeTexte = 3f, CtaMarge = 6f, PiedEcart = 3f,
         };
 
         /// <summary>Vrai quand les cotes de la maquette ne tenaient pas et que la colonne est resserrée.</summary>
@@ -319,6 +321,8 @@ namespace MafiaCleanCity.Operational
                 f.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(a.FenHaut), PxTrait(a.FenBas));
                 f.spacing = Px(a.FenEcart);
             }
+            foreach (Image halo in compteurHalo)   // centré sur le chiffre : premier élément de la fenêtre, sous la marge haute
+                halo.rectTransform.anchoredPosition = new Vector2(0f, -(PxTrait(a.FenHaut) + Px(CssCorpsCompteur / 2f)));
             panneauGroupe.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(a.PannHaut), PxTrait(a.PannBas));
             Interligne(pannTitre, 1.15f, Px(a.PannMargeTitre));
             Interligne(pannTexte, 1.4f, Px(a.PannMargeTexte));
@@ -637,6 +641,7 @@ namespace MafiaCleanCity.Operational
         private TextMeshProUGUI sousTitre;
         private readonly Image[] fenetreFond = new Image[3];
         private readonly TextMeshProUGUI[] compteurNb = new TextMeshProUGUI[3];
+        private readonly Image[] compteurHalo = new Image[3];
         private readonly TextMeshProUGUI[] compteurLib = new TextMeshProUGUI[3];
         private Button fenPorte;
         private TextMeshProUGUI fleche;
@@ -725,7 +730,6 @@ namespace MafiaCleanCity.Operational
         {
             GameObject go = NouveauUI("Compteurs", parent);
             go.AddComponent<LayoutElement>().flexibleHeight = 0f;   // la hauteur SUIT les deux lignes de la plus haute fenêtre
-            TMPro.ShaderUtilities.GetShaderPropertyIDs();   // avant tout `SetFloat` sur l'underlay (patron ㊳)
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.spacing = Px(6f);
             h.childControlWidth = true; h.childControlHeight = true;
@@ -745,12 +749,12 @@ namespace MafiaCleanCity.Operational
                 v.childAlignment = TextAnchor.UpperCenter;
                 PoserLueur(fen.transform);   // avant les textes : sous eux
 
-                compteurNb[i] = NouveauTexte(fen.transform, "Nombre", "—", Px(14f), DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.primaryFont);
+                compteurHalo[i] = ConstruireHalo(fen.transform);   // avant le chiffre : sous lui
+                compteurNb[i] = NouveauTexte(fen.transform, "Nombre", "—", Px(CssCorpsCompteur), DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.primaryFont);
                 compteurNb[i].alignment = TextAlignmentOptions.Center;
                 compteurNb[i].fontStyle = FontStyles.Bold;
                 compteurNb[i].characterSpacing = 6f;
-                UneLigne(compteurNb[i], Px(14f));
-                Halo(compteurNb[i]);
+                UneLigne(compteurNb[i], Px(CssCorpsCompteur));
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "", Px(5.4f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
                 compteurLib[i].alignment = TextAlignmentOptions.Center;
                 compteurLib[i].fontStyle = FontStyles.Bold | FontStyles.UpperCase;
@@ -788,23 +792,62 @@ namespace MafiaCleanCity.Operational
             img.pixelsPerUnitMultiplier = texels / Mathf.Max(1e-3f, Px(1f));   // 1 px CSS du sprite = 1 px CSS à l'écran
         }
 
-        // `text-shadow:0 0 8px #7fd4d999` : un underlay du glyphe, aux valeurs mesurées sur la même règle (㊲, ㊳).
-        private const float HaloOpacite = 0x99 / 255f / 2.13f;
-        private const float HaloDilatation = 0.12f, HaloDouceur = 0.55f;
+        // ── le halo des chiffres ──────────────────────────────────────────────────────────────
+        // `text-shadow:0 0 8px #7fd4d999` : une lumière qui déborde de 14 px CSS autour des chiffres. Un underlay TMP s'arrête à la marge SDF de
+        // l'atlas (~1,4 px CSS : juge visuel r2 22/12, B3, 14/255 entre les deux zéros au lieu de 52,6) ⇒ un sprite SOUS le texte : le rectangle
+        // d'encre flouté d'une gaussienne (sigma = rayon / 2), composé en sRGB comme la maquette puis converti en alpha LINÉAIRE.
+        private const float CssCorpsCompteur = 14f;
+        private const float HaloSigma = 4f, HaloMarge = 12f;          // px CSS : sigma, débord du sprite (3 sigma)
+        private const float HaloOpacite = 0x99 / 255f, HaloCouverture = 0.47f;   // part du rectangle d'encre que les glyphes couvrent
+        private const float HaloHautEncre = 10f;                      // hauteur de capitale d'un corps de 14 px
+        private const int HaloTexels = 2;                             // texels par px CSS
 
-        private static void Halo(TextMeshProUGUI t)
+        private static readonly Dictionary<int, Sprite> halos = new Dictionary<int, Sprite>();
+
+        private static Image ConstruireHalo(Transform fenetre)
         {
-            Material m = t.fontMaterial;   // INSTANCE, jamais le matériau partagé
-            m.EnableKeyword(TMPro.ShaderUtilities.Keyword_Underlay);
-            Color teinte = DesignTokens.Current.hudGaugeArcCold;
-            teinte.a = HaloOpacite;
-            m.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, teinte);
-            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0f);
-            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, 0f);
-            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, HaloDilatation);
-            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, HaloDouceur);
-            t.UpdateMeshPadding();
+            GameObject go = NouveauUI("Halo", fenetre);
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            return AjouterFond(go, Color.white);
         }
+
+        private void PoserHalo(Image halo, float largeurEncreCss)
+        {
+            int largeur = Mathf.Max(8, Mathf.RoundToInt(largeurEncreCss));
+            halo.sprite = SpriteDeHalo(largeur);
+            halo.rectTransform.sizeDelta = new Vector2(Px(largeur + 2f * HaloMarge), Px(HaloHautEncre + 2f * HaloMarge));
+        }
+
+        private static Sprite SpriteDeHalo(int largeurCss)
+        {
+            if (halos.TryGetValue(largeurCss, out Sprite deja) && deja != null && deja.texture != null) return deja;
+            int w = (largeurCss + 2 * (int)HaloMarge) * HaloTexels, h = (int)(HaloHautEncre + 2f * HaloMarge) * HaloTexels;
+            Color fond = FondFenetre, cyan = DesignTokens.Current.hudGaugeArcCold;
+            float lumFond = fond.linear.grayscale, etendue = Mathf.Max(1e-4f, cyan.linear.grayscale - lumFond);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f - w / 2f) / HaloTexels, v = (y + 0.5f - h / 2f) / HaloTexels;
+                    float srgb = HaloOpacite * HaloCouverture * Flou(u, largeurCss / 2f) * Flou(v, HaloHautEncre / 2f);
+                    Color teinte = cyan;
+                    teinte.a = Mathf.Clamp01((Color.Lerp(fond, cyan, srgb).linear.grayscale - lumFond) / etendue);
+                    px[y * w + x] = teinte;
+                }
+            tex.SetPixels32(px); tex.Apply();
+            Sprite s = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), HaloTexels);
+            halos[largeurCss] = s;
+            return s;
+        }
+
+        /// <summary>Un segment `[-demi, demi]` flouté par la gaussienne du halo, lu en `x`.</summary>
+        private static float Flou(float x, float demi) => Phi((x + demi) / HaloSigma) - Phi((x - demi) / HaloSigma);
+
+        /// <summary>Répartition de la loi normale (approximation logistique, erreur &lt; 0,01).</summary>
+        private static float Phi(float z) => 1f / (1f + Mathf.Exp(-1.702f * z));
 
         /// <summary>`bascule` : la flèche de la porte (« › » vers les acteurs, « ‹ » vers les pistes) ; null pour une fenêtre sans porte.</summary>
         private void MajCompteur(int i, int valeur, int total, string libelle, SpecFilet[] recette, string bascule = null)
@@ -818,6 +861,7 @@ namespace MafiaCleanCity.Operational
                     nombre += $"<size=64%><color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.onSurfaceSecondary)}>/{total}</color></size>";
             }
             compteurNb[i].text = nombre;
+            PoserHalo(compteurHalo[i], compteurNb[i].GetPreferredValues(nombre).x / Px(1f));
             compteurLib[i].text = libelle;
             Filets.Poser((RectTransform)fenetreFond[i].transform, recette);
             if (bascule != null) fleche.text = bascule;
@@ -921,6 +965,9 @@ namespace MafiaCleanCity.Operational
             {
                 GameObject u = NouveauUI("Cran" + c, crans.transform);
                 piCran[i, c] = AjouterFond(u, TeinteVide);
+                piCran[i, c].sprite = SpriteDeCran();   // `.crans u{border-radius:1px}`
+                piCran[i, c].type = Image.Type.Sliced;
+                piCran[i, c].pixelsPerUnitMultiplier = CranTexels / Mathf.Max(1e-3f, Px(1f));
                 var ule = u.AddComponent<LayoutElement>();
                 ule.minHeight = ule.preferredHeight = Px(6f); ule.flexibleHeight = 0f;
             }
@@ -932,6 +979,28 @@ namespace MafiaCleanCity.Operational
             piCle[i] = NouveauTexte(pi.transform, "Cle", "", Px(5.2f), EncreEteinte, DesignTokens.Current.primaryFont);
             piCle[i].alignment = TextAlignmentOptions.Top;
             Interligne(piCle[i], 1.2f, Px(3f));
+        }
+
+        private const int CranTexels = 4;   // le rayon (1 px CSS) en texels
+        private static Sprite spriteDeCran;
+
+        private static Sprite SpriteDeCran()
+        {
+            if (spriteDeCran != null && spriteDeCran.texture != null) return spriteDeCran;
+            const int n = 2 * CranTexels + 2;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = Mathf.Max(0f, CranTexels - Mathf.Min(x + 0.5f, n - x - 0.5f));
+                    float dy = Mathf.Max(0f, CranTexels - Mathf.Min(y + 0.5f, n - y - 0.5f));
+                    float a = Mathf.Clamp01(CranTexels + 0.5f - Mathf.Sqrt(dx * dx + dy * dy));
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * a));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            spriteDeCran = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * CranTexels);   // 100 = referencePixelsPerUnit du canvas
+            return spriteDeCran;
         }
 
         private void ConstruirePanneau(Transform parent)

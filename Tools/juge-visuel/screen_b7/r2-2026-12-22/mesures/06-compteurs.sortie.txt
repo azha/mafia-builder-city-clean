@@ -1,0 +1,22 @@
+== REF cadre 131  reference-1080x2102.png  taille=(1080, 2102)
+   fen 1  x=48..360  bord_gauche=(16, 22, 31)  bord_droit=(42, 54, 72)  chiffre=(127, 212, 217) (n=722)  or sur le bord gauche=None
+   fen 2  x=384..696  bord_gauche=(42, 54, 72)  bord_droit=(42, 54, 72)  chiffre=(127, 212, 217) (n=896)  or sur le bord gauche=None
+   fen 3  x=720..1032  bord_gauche=(16, 26, 33)  bord_droit=(16, 22, 30)  chiffre=(127, 212, 217) (n=722)  or sur le bord gauche=None
+
+== CAP Pistes 2400  E12_Dossier_Pistes_1080x2400.png  taille=(1080, 2400)
+   fen 1  x=48..360  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=706)  or sur le bord gauche=None
+   fen 2  x=384..696  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=897)  or sur le bord gauche=None
+   fen 3  x=720..1032  bord_gauche=(176, 141, 61)  bord_droit=(176, 141, 61)  chiffre=(242, 201, 106) (n=719)  or sur le bord gauche=(777, 914, 138)
+
+== CAP Acteurs 2400  E12_Dossier_Acteurs_1080x2400.png  taille=(1080, 2400)
+   fen 1  x=48..360  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=563)  or sur le bord gauche=None
+   fen 2  x=384..696  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=528)  or sur le bord gauche=None
+   fen 3  x=720..1032  bord_gauche=(176, 141, 61)  bord_droit=(176, 141, 61)  chiffre=(242, 201, 106) (n=527)  or sur le bord gauche=(754, 869, 116)
+
+== CAP Vide 2400  E12_Dossier_Vide_1080x2400.png  taille=(1080, 2400)
+   fen 1  x=48..360  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=630)  or sur le bord gauche=None
+   fen 2  x=384..696  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=635)  or sur le bord gauche=None
+   fen 3  x=720..1032  bord_gauche=(42, 53, 73)  bord_droit=(42, 53, 73)  chiffre=(127, 212, 217) (n=638)  or sur le bord gauche=None
+
+Rappel des tokens de la maquette : .fen border #2a3648 (42,54,72) ; .fen b #7fd4d9
+(127,212,217) ; .fen b span #8a979c (138,151,156) ; cerne #b08d3e (176,141,62).

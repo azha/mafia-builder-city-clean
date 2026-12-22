@@ -1,0 +1,24 @@
+### REFERENCE cadre 131 ###
+== reference-1080x2102.png  taille=(1080, 2102)
+  colonne 1  x=[84..372] (23.3..103.3 CSS)
+     bande y=960..1232  h=273 px (75.83 CSS)  mediane=(17, 24, 35)
+     lignes d'encre claire (texte) : [(1034, 1055, 'h=22'), (1063, 1084, 'h=22'), (1108, 1128, 'h=21'), (1140, 1166, 'h=27'), (1181, 1194, 'h=14')]
+  colonne 2  x=[396..684] (110.0..190.0 CSS)
+     bande y=960..1232  h=273 px (75.83 CSS)  mediane=(17, 24, 35)
+     lignes d'encre claire (texte) : [(1006, 1026, 'h=21'), (1034, 1055, 'h=22'), (1063, 1084, 'h=22'), (1107, 1132, 'h=26'), (1148, 1161, 'h=14')]
+  colonne 3  x=[708..996] (196.7..276.7 CSS)
+     bande y=960..1232  h=273 px (75.83 CSS)  mediane=(17, 24, 35)
+     lignes d'encre claire (texte) : [(1063, 1084, 'h=22'), (1107, 1127, 'h=21'), (1149, 1165, 'h=17')]
+
+### CAPTURE Pistes 1080x2400 ###
+== E12_Dossier_Pistes_1080x2400.png  taille=(1080, 2400)
+  colonne 1  x=[80..372] (22.2..103.3 CSS)
+     bande y=1060..1299  h=240 px (66.67 CSS)  mediane=(13, 22, 34)
+     lignes d'encre claire (texte) : [(1220, 1222, 'h=3'), (1250, 1267, 'h=18')]
+  colonne 2  x=[396..686] (110.0..190.6 CSS)
+     bande y=1060..1299  h=240 px (66.67 CSS)  mediane=(13, 22, 34)
+     lignes d'encre claire (texte) : [(1106, 1126, 'h=21'), (1134, 1155, 'h=22'), (1163, 1184, 'h=22'), (1208, 1233, 'h=26'), (1250, 1267, 'h=18')]
+  colonne 3  x=[708..1000] (196.7..277.8 CSS)
+     bande y=1060..1299  h=240 px (66.67 CSS)  mediane=(13, 22, 34)
+     lignes d'encre claire (texte) : [(1163, 1184, 'h=22'), (1208, 1228, 'h=21')]
+
