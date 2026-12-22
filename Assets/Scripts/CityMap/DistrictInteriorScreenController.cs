@@ -461,11 +461,15 @@ namespace MafiaCleanCity.CityMap
             TextMeshProUGUI title = NewText("DistrictTitle", root, libelleDistrict, 20, TextAlignmentOptions.TopLeft);
             title.font = DesignTokens.Current.hudSerifFont;
             title.characterSpacing = DistrictTitleCharacterSpacing;
+            // juge ① r14 B5 : 20 unités de canvas rendaient une capitale de 1,2 % de la largeur ; le bandeau du canon (11,5 px) en fait 2,13 %.
+            title.fontSize = FD(DistrictTitleCorpsCss);
+            title.enableWordWrapping = false;
             RectTransform titleRt = (RectTransform)title.transform;
             titleRt.anchorMin = new Vector2(0f, 1f);
             titleRt.anchorMax = new Vector2(1f, 1f);
             titleRt.pivot = new Vector2(0.5f, 1f);
-            titleRt.sizeDelta = new Vector2(-2f * MafiaCleanCity.Shell.ShellChrome.GutterX, 32);
+            titleRt.sizeDelta = new Vector2(-2f * MafiaCleanCity.Shell.ShellChrome.GutterX,
+                Mathf.Max(32f, title.GetPreferredValues(title.text).y));   // la boîte suit le corps : « Acheter un local » pend sous elle
             titleRt.anchoredPosition = new Vector2(0, -(8f + safeInsetTop));
             // ⛔ `onSurfacePrimary` mesure (224,227,228) — un blanc froid HORS de la palette du
             // HUD, relevé comme tel par un juge visuel ⊥. Tout le chrome de cet écran est en crème.
@@ -708,7 +712,12 @@ namespace MafiaCleanCity.CityMap
                     playerBuildingLocalPositions.Add(
                         cellsRt.anchoredPosition + ((RectTransform)cell.transform).anchoredPosition);
                 }
-                DegagerLesLibelles(cellsRt);
+                // juge ① r14 B4 : un libellé posé sur un toit clair tombait à 3,25:1. Fond sombre discret sous le mot, opacité DÉRIVÉE pour 4,5:1.
+                Color voileMot = DesignTokens.Current.hudBarGlassBottom;
+                voileMot.a = MafiaCleanCity.Shell.ProceduralUI.AlphaPourContrasteGaranti(
+                    DesignTokens.Current.onSurfacePrimary, voileMot, 4.5f, out _, out _);
+                DegagerLesLibelles(cellsRt, new Vector2(FD(LibelleFondMargeXCss), FD(LibelleFondMargeYCss)),
+                    MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(FDi(LibelleFondRayonCss)), voileMot);
 
                 // ⛔⛔ L'INVENTAIRE DE LA HIÉRARCHIE — le seul instrument qui puisse voir ce qu'aucun
                 //    `grep` ne trouvera. Un juge ⊥ a mesuré les badges sur une maille de pas
@@ -1176,7 +1185,10 @@ namespace MafiaCleanCity.CityMap
                     iconRt.pivot = new Vector2(0.5f, 0f);
                     iconRt.sizeDelta = new Vector2(cote, cote);
                     // Au-dessus de l'ancre, à la hauteur d'une bande de libellé ; le libellé, lui, est sous l'ancre (juge ① r13 A1).
-                    iconRt.anchoredPosition = new Vector2(replieX - localPos.x, hauteurLabel);
+                    // … et jamais dans le badge ni dans la rangée de médaillons (agrandis, juge ① r14 B6).
+                    float hautDesPastilles = building.lieutenant_ids != null && building.lieutenant_ids.Length > 0
+                        ? BadgeDiametrePx * 1.75f + MarqueurDiametrePx : BadgeDiametrePx * 0.55f + BadgeDiametrePx;   // haut des médaillons, sinon du badge
+                    iconRt.anchoredPosition = new Vector2(replieX - localPos.x, Mathf.Max(hauteurLabel, hautDesPastilles + LibelleEcartPx));
                 }
             }
 
@@ -1252,16 +1264,19 @@ namespace MafiaCleanCity.CityMap
         // bâtiment. Le diamètre est donc une constante d'INTERFACE, comme une puce de liste.
         // ★ Et il est désormais PLUS GRAND que le médaillon de lieutenant : le juge a relevé la
         // hiérarchie inversée — le marqueur secondaire (24 px) écrasait le primaire (12 à 20).
-        private const float BadgeDiametrePx = 26f;
+        // juge ① r14 B6 (22/12) : à 26 (et 18 pour le médaillon) les glyphes ne se lisaient pas. Le canon n'a pas cette couche : tailles
+        // choisies ≈ 11 et 9,8 px CSS, le badge restant le plus grand des deux.
+        private const float BadgeDiametrePx = 36f;
         private const int BadgeTextureResPx = 64;
 
         // juge ① r13 A1 : aucune pastille sur les lettres. Le libellé naît sous son badge (anneau de sélection compris) ; les parcelles sont assez
         // serrées pour qu'un badge ou un médaillon VOISIN tombe encore dedans ⇒ le libellé, et lui seul, descend jusqu'à être libre (d'un autre
         // libellé aussi). On mesure l'ENCRE, pas la boîte : la boîte a la largeur de la cellule, bien plus large que le mot.
         private const float LibelleEcartPx = 2f;
+        private const float LibelleFondMargeXCss = 4f, LibelleFondMargeYCss = 2f, LibelleFondRayonCss = 4f;   // le fond du mot, px de maquette
         private const float HautDuLibelleY = BadgeDiametrePx * 0.55f - SelectionMargePx * 0.5f - LibelleEcartPx;
 
-        private static void DegagerLesLibelles(RectTransform cellules)
+        private static void DegagerLesLibelles(RectTransform cellules, Vector2 air, Sprite forme, Color voile)
         {
             var pastilles = new List<Rect>();
             var libelles = new List<RectTransform>();
@@ -1282,7 +1297,9 @@ namespace MafiaCleanCity.CityMap
                 Rect boite = RectDans(cellules, libelle);
                 TextMeshProUGUI mot = libelle.GetComponent<TextMeshProUGUI>();
                 Vector2 encre = mot.GetPreferredValues(mot.text);   // centrée dans la boîte, calée en haut
-                Rect r = new Rect(boite.center.x - encre.x * 0.5f, boite.yMax - encre.y, encre.x, encre.y);
+                // l'encombrement est celui du FOND du mot (l'encre et sa marge) : ni pastille ni voisin dessous
+                Vector2 fond = encre + 2f * air;
+                Rect r = new Rect(boite.center.x - fond.x * 0.5f, boite.yMax + air.y - fond.y, fond.x, fond.y);
                 float descente = 0f;
                 // Ne fait que descendre ⇒ termine ; on repart de zéro à chaque pas, une pastille déjà passée pouvant être plus haute que la suivante.
                 for (int i = 0; i < pastilles.Count; i++)
@@ -1294,6 +1311,20 @@ namespace MafiaCleanCity.CityMap
                 }
                 libelle.anchoredPosition -= new Vector2(0f, descente);
                 pastilles.Add(new Rect(r.x, r.y - descente, r.width, r.height));
+
+                // Frère posé AVANT le mot (dessiné dessous) ; le libellé reste enfant direct de la cellule.
+                GameObject go = NewUIRendu("TypeLabelFond", libelle.parent);
+                go.transform.SetSiblingIndex(libelle.GetSiblingIndex());
+                var rt = (RectTransform)go.transform;
+                rt.anchorMin = rt.anchorMax = libelle.anchorMin;
+                rt.pivot = libelle.pivot;
+                rt.sizeDelta = fond;
+                rt.anchoredPosition = libelle.anchoredPosition + new Vector2(0f, air.y);
+                Image img = go.AddComponent<Image>();
+                img.sprite = forme;
+                img.type = Image.Type.Sliced;
+                img.color = voile;
+                img.raycastTarget = false;
             }
         }
 
@@ -1641,13 +1672,13 @@ namespace MafiaCleanCity.CityMap
         private const bool FondPorteDejaLesBatiments = true;
 
         // Le médaillon de lieutenant est SECONDAIRE : il précise une affectation sur un bâtiment
-        // dont la possession est déjà dite par le badge. Il est donc plus PETIT que lui (18 contre
-        // 26) — le juge avait mesuré l'inverse, 24 contre 12 à 20, et un marqueur secondaire plus
+        // dont la possession est déjà dite par le badge. Il est donc plus PETIT que lui (32 contre
+        // 36) — le juge avait mesuré l'inverse, 24 contre 12 à 20, et un marqueur secondaire plus
         // gros que le primaire se lit comme une erreur de hiérarchie. Constante, pour la même
         // raison que le badge : la taille d'une affordance ne dépend pas de celle du bâtiment.
-        private const float MarqueurDiametrePx = 18f;
+        private const float MarqueurDiametrePx = 32f;
         /// <summary>Résolution INTERNE des textures du médaillon — délibérément supérieure au
-        /// diamètre affiché (14 à 26 px). Voir le commentaire au site d'usage : générer à la taille
+        /// diamètre affiché (jusqu'à 36 unités). Voir le commentaire au site d'usage : générer à la taille
         /// affichée rend un blob anguleux, défaut déjà payé par le manomètre du bandeau.</summary>
         private const int MarqueurTextureResPx = 64;
 
@@ -1700,7 +1731,7 @@ namespace MafiaCleanCity.CityMap
             // se touchaient, et avec le badge juste dessous les trois formaient **un seul composant
             // connexe de 927 px** — une silhouette à trois lobes, « la forme la plus voyante de
             // l'écran, et elle ne dit rien ». C'était PIRE qu'avant (6,5 px au verdict précédent).
-            float ecart = MarqueurDiametrePx * 0.70f;
+            float ecart = MarqueurDiametrePx * 0.40f;   // ≈ le même vide qu'à 18 × 0,70
             float rangeeW = n * marqueurW + (n - 1) * ecart;
             // Un bâtiment très peuplé ne doit pas voir sa rangée déborder de sa PROPRE empreinte :
             // on rétrécit plutôt que de sortir. Sans ce garde-fou, le défaut reviendrait à
@@ -1737,9 +1768,8 @@ namespace MafiaCleanCity.CityMap
                 // l'observer — aucun bâtiment de la capture n'a exactement 1 lieutenant) que le cas
                 // à UN médaillon le place pile au-dessus du centre du badge : il faut donc que
                 // l'écart vertical dépasse la somme des rayons.
-                //   badge   : centre à 26×0,55 = 14,3, rayon 13
-                //   médaillon : rayon 9  ⇒ somme des rayons 22
-                //   ici     : centre à 26×1,75 = 45,5 ⇒ écart 31,2, marge 9,2
+                //   badge   : pied à 36×0,55 = 19,8, haut à 55,8
+                //   médaillon : pied à 36×1,75 = 63 ⇒ marge 7,2
                 rt.anchoredPosition = new Vector2(xCentre, BadgeDiametrePx * 1.75f);
                 // ── L'APPARENCE (ruling user « fais mieux », 2026-08-22) ──────────────────────────
                 // C'était un APLAT rectangulaire opaque. Deux d'entre eux, posés sur un bâtiment
@@ -1768,13 +1798,13 @@ namespace MafiaCleanCity.CityMap
                 // silhouette crème ne laisse rien voir — mesuré sur la capture, le médaillon rendait
                 // un halo sans forme. Le signe distinctif est porté par l'ANNEAU laiton, pas par le
                 // fond ; c'est exactement la composition du médaillon du bandeau.
-                // Même retrait que le badge, et pour la même mesure (anneau/fond 2,40:1 la nuit) :
-                // le bord sombre du disque s'interpose entre le laiton et l'art.
+                // Un bord sombre du disque s'interpose entre le laiton et l'art, pour la même mesure que le badge (anneau/fond
+                // 2,40:1 la nuit). Retrait 0,08 (≈ 2,6 unités à 32, contre 2,9 à 0,16 × 18) : le reste va au buste (juge ① r14 B6).
                 GameObject anneauGo = NewUI("Anneau", marker.transform);
                 RectTransform anneauRt2 = (RectTransform)anneauGo.transform;
                 anneauRt2.anchorMin = Vector2.zero; anneauRt2.anchorMax = Vector2.one;
-                anneauRt2.offsetMin = new Vector2(marqueurW * 0.16f, marqueurW * 0.16f);
-                anneauRt2.offsetMax = new Vector2(-marqueurW * 0.16f, -marqueurW * 0.16f);
+                anneauRt2.offsetMin = new Vector2(marqueurW * 0.08f, marqueurW * 0.08f);
+                anneauRt2.offsetMax = new Vector2(-marqueurW * 0.08f, -marqueurW * 0.08f);
                 Image anneau = anneauGo.AddComponent<Image>();
                 anneau.sprite = ProceduralUI.Ring(MarqueurTextureResPx,
                     MarqueurTextureResPx * 0.12f, DesignTokens.Current.hudHairlineGold);
@@ -1792,7 +1822,7 @@ namespace MafiaCleanCity.CityMap
                     RectTransform brt = (RectTransform)busteGo.transform;
                     brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
                     brt.anchoredPosition = Vector2.zero;
-                    brt.sizeDelta = new Vector2(marqueurW * 0.60f, marqueurW * 0.60f);
+                    brt.sizeDelta = new Vector2(marqueurW * 0.66f, marqueurW * 0.66f);
                     Image bi = busteGo.AddComponent<Image>();
                     bi.sprite = buste;
                     // ⚠️ BLANC, PAS UN TOKEN — même règle que LieutenantScreenController.BuildMedaillon :
@@ -3272,6 +3302,8 @@ namespace MafiaCleanCity.CityMap
         // valeurs : un test qui redéclare 0,75 chez lui reste vert le jour où le code passe à 0.
         /// <summary>« titre serif ESPACÉ » — l'interlettrage de l'en-tête de la DA maison.</summary>
         public const float DistrictTitleCharacterSpacing = 6f;
+        /// <summary>Corps du nom du district, en px de maquette : celui de `.bandeau-alerte` au canon.</summary>
+        public const float DistrictTitleCorpsCss = 11.5f;
         /// <summary>Opacité du halo. Ce qui commande la valeur : le glyphe tombe à 2,19:1 contre le
         /// ciel pâle de l'art de jour (mesuré sur la capture de livraison). À 0 l'ombre est ACTIVE
         /// et ne fait rien — premier monde dégénéré.</summary>

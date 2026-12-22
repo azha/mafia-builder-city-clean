@@ -138,6 +138,15 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(l.enableWordWrapping, "« Commerce-écran » ne se coupe pas");
             Assert.GreaterOrEqual(l.rectTransform.sizeDelta.x + 1e-3f, l.GetPreferredValues(l.text).x,
                 "la boîte suit l'encre : rien ne déborde en silence de ce que les gardes géométriques lisent");
+
+            // juge ① r14 B4 : le mot a son fond, dessiné DESSOUS, et ce fond tient 4,5:1 sur le toit mesuré
+            Transform fond = l.transform.parent.Find("TypeLabelFond");
+            Assert.IsNotNull(fond);
+            Assert.Less(fond.GetSiblingIndex(), l.transform.GetSiblingIndex(), "le fond passe sous les lettres");
+            Assert.IsNotNull(fond.GetComponent<CanvasRenderer>());
+            Color voile = fond.GetComponent<Image>().color;
+            var toit = new Color32(163, 111, 104, 255);   // le toit MESURÉ par le juge sous « Coin de vente » (3,25:1 à nu)
+            Assert.GreaterOrEqual(ProceduralUI.ContrasteApresVoile(l.color, voile, toit, voile.a), 4.5f);
         }
 
         [Test]

@@ -1,0 +1,28 @@
+ouvre ecran-canon-propre.png (1176, 2091)
+ouvre captures/district-1080x1920.png (1080, 1920)
+EMPIRE ref cx 23.85% larg 9.44% cap 19px=1.62% centre depuis bas 6.25%W
+EMPIRE jeu cx 24.03% larg 9.54% cap 18px=1.67% centre depuis bas 6.20%W
+EMPIRE couleur encre ref 
+PLUS ref cx 75.89% larg 6.04% cap 19px=1.62% centre depuis bas 6.25%W
+PLUS jeu cx 76.06% larg 6.20% cap 18px=1.67% centre depuis bas 6.20%W
+PLUS couleur encre ref 
+rond centre ref (23, 31, 45) jeu (27, 36, 50)
+pointe laiton ref (176, 141, 62) jeu (176, 141, 61)
+ref bords rond [213, 216, 348, 351] [213, 216, 348, 351] bg hors rond (16, 22, 29)
+jeu bords rond [196, 197, 198, 199] [319, 320, 321, 322] bg hors rond (33, 55, 67)
+fond dock entre ronds : ref (10, 17, 27) jeu (34, 56, 68)
+fond sous libelles : ref (11, 17, 25) jeu (21, 35, 46)
+ profil jeu x=30 y 1500 (85, 136, 158)
+ profil jeu x=30 y 1530 (85, 136, 158)
+ profil jeu x=30 y 1560 (85, 135, 157)
+ profil jeu x=30 y 1590 (85, 135, 158)
+ profil jeu x=30 y 1620 (85, 135, 157)
+ profil jeu x=30 y 1650 (85, 135, 157)
+ profil jeu x=30 y 1680 (82, 132, 153)
+ profil jeu x=30 y 1710 (69, 111, 129)
+ profil jeu x=30 y 1740 (52, 84, 99)
+ profil jeu x=30 y 1770 (24, 39, 50)
+ profil jeu x=30 y 1800 (22, 35, 46)
+ profil jeu x=30 y 1830 (21, 35, 46)
+ profil jeu x=30 y 1860 (21, 35, 46)
+ profil jeu x=30 y 1890 (21, 35, 46)
