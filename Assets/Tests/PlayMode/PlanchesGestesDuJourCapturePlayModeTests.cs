@@ -150,7 +150,7 @@ namespace MafiaCleanCity.Capture.Tests
             for (float fin = Time.realtimeSinceStartup + 30f; Time.realtimeSinceStartup < fin;)
             {
                 carte = shell.ContentSlot.GetComponentInChildren<CityMapController>(false);
-                if (carte != null && carte.IsLoaded && carte.PresenceChargee) break;
+                if (carte != null && carte.IsLoaded && carte.PresenceChargee && carte.HeatLoaded) break;
                 yield return null;
             }
             Assert.IsTrue(carte != null && carte.IsLoaded && carte.PresenceChargee, "③ : carte ou présence non chargée — " + (carte == null ? "carte non montée" : carte.LastError));

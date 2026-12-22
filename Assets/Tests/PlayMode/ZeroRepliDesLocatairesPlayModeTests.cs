@@ -113,6 +113,9 @@ namespace MafiaCleanCity.Operational.Tests
             "horizon.bloc.ce_qui_s_ouvre_et_a_quel_prix", "horizon.bloc.neuf", "horizon.bloc.vu", "horizon.bloc.mis_de_cote", "horizon.bloc.pris",
             // ㊱ l'unité du prix d'une carte (A4, f2 22/12 : le coût servi `adoption_cost` se dessine comme sur la référence) : DetteDatee.
             "horizon.bloc.jeton", "horizon.bloc.jetons",
+            // ③ carte de pied et légende (cadres ③·22/23/24, juge visuel r5 du 22/12) : non servies à 64537793 — DetteDatee, TD-1440.
+            "carte.panneau.chez_vous", "carte.panneau.entrer_district", "carte.panneau.entrer_quartier", "carte.panneau.blocs_n",
+            "carte.panneau.precinct_croyance", "carte.panneau.descente_en_cours", "carte.pied.legende",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
         };

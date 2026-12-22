@@ -183,3 +183,12 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
   - BLOQUANT « Acheter un local » à 2,00:1 : corrigé (443a6848).
   - B ouverts : filet or et anneau du dock à ≈0,49× (composition linéaire) ; badge de district sur son libellé (« Labo » recouvert à 65,5 %) ; marques flottantes menthe/violet/orange hors palette ; barre haute +2,43 % L ; trois marges gauches ; point or du dock absent.
   - C : 4.
+
+### 22/12 — refonte ③ « carte de pied » (écrite pendant le gate E2E : ni typecheckée, ni rendue, ni testée)
+| n° | où | ce qui reste | à faire |
+|---|---|---|---|
+| TD-1440 | ③ carte de pied, légende | 7 clés non servies (`carte.panneau.{chez_vous,entrer_district,entrer_quartier,blocs_n,precinct_croyance,descente_en_cours}`, `carte.pied.legende`), en DetteDatee et au TSV ; la légende n'a AUCUN repli | back : servir FR+EN, puis retirer de DetteDatee |
+| TD-1441 | ③ `CityMapController` | le pincement annoncé par la légende et l'annexe de la maquette n'existe pas : l'approche se fait au toucher de SON quartier (`Approcher` est prêt à être appelé par un geste) | client : lot « pincement », avant que la légende soit servie |
+| TD-1442 | ③ approche « chez vous » | nappe au CONTOUR du quartier et 4 médaillons de bâtiments (+ épingle) du cadre 24 absents : polygones et positions sont des données d'atelier | atelier : livrer contours et positions |
+| TD-1443 | ③ carte de pied | les relevés de la table 68 (tissu, contrôle, exposition, propreté, planques, tampons, inspection, épingles, coins, cohésion, patrouille, rumeur) sont toujours chargés mais plus DESSINÉS : aucun cadre ne les porte | user/atelier : où les montrer, ou cesser de les charger |
+| TD-1444 | ③ bandeau (juge r5, B8/B9) | bande `mapRootBg` entre la barre et `TopInsetPx` (débord du manomètre), filet or, fragment gris à gauche de l'argent : chrome du shell, partagé | lot chrome |

@@ -25,3 +25,11 @@ horizon.bloc.pris	pris	taken	㊱ étiquette d’état d’une carte (EN proposé
 horizon.bloc.ce_qui_s_ouvre_et_a_quel_prix	ce qui s’ouvre, et à quel prix	what’s opening up, and at what price	㊱ sous-titre avec cartes (cadre #113 ; EN proposé 22/12, non ratifié)
 horizon.bloc.jeton	jeton	token	㊱ unité du prix d’une carte, singulier (EN proposé 22/12, non ratifié)
 horizon.bloc.jetons	jetons	tokens	㊱ unité du prix d’une carte (EN proposé 22/12, non ratifié)
+# ③ carte de pied (22/12, TD-1440) — EN proposés, non ratifiés
+carte.panneau.chez_vous	{quartier} — chez vous	{quartier} — your turf	③ quartier du joueur touché, titre
+carte.panneau.entrer_district	dans le district	the district	③ tampon ENTRER, chez vous
+carte.panneau.entrer_quartier	dans le quartier	the quarter	③ tampon ENTRER, autre quartier
+carte.panneau.blocs_n	{n} blocs	{n} blocks	③ phrase de la carte de pied
+carte.panneau.precinct_croyance	précinct {precinct} {croyance}	precinct {precinct} {croyance}	③ phrase de la carte de pied
+carte.panneau.descente_en_cours	descente en cours	raid under way	③ phrase, quartier en descente
+carte.pied.legende	Brennar, la nuit — deux rives, dix-huit quartiers · pincez pour approcher, touchez un quartier	Brennar by night — two banks, eighteen quarters · pinch to get closer, tap a quarter	③ légende de pied (AUCUN repli client : le pincement n’existe pas encore)

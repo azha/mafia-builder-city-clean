@@ -70,19 +70,36 @@ namespace MafiaCleanCity.CityMap
         public void MontrerLePied(bool visible)
         {
             piedMasque = !visible;
+            AppliquerVisibiliteDuPied();
+        }
+
+        // La carte de pied d'un quartier recouvre le pied de la ville (bascule, légende) : ils se masquent tant qu'elle est ouverte, sans écraser le choix du shell.
+        private void AppliquerVisibiliteDuPied()
+        {
+            bool visible = !piedMasque && !(detailPanel != null && detailPanel.activeSelf);
             if (piedRoot != null && piedRoot.activeSelf != visible) piedRoot.SetActive(visible);
+            if (legendeRoot != null && legendeRoot.activeSelf != visible) legendeRoot.SetActive(visible);
         }
         private TMP_FontAsset font;
 
         private GameObject detailPanel;
-        private RectTransform detailContent;
         private TextMeshProUGUI detailTitle;
+        private TextMeshProUGUI detailProse;
+        private TextMeshProUGUI entrerMot;
+        private TextMeshProUGUI entrerOu;
+        private GameObject legendeRoot;
+        private RectTransform approcheRt;
+        private bool descenteEnCours;
+        private readonly Dictionary<int, List<string>> typesParDistrict = new Dictionary<int, List<string>>();
+
+        /// <summary>Vrai quand la carte est approchée sur un quartier du joueur (cadre ③·24, « approcher : chez vous »).</summary>
+        public bool EstApproche { get; private set; }
+        public const float EchelleApproche = 2f;   // cadre 24 : `viewBox="150 260 150 260"` contre `0 0 300 520` au cadre 22
         private Coroutine detailCoroutine;
         private VerticalLayoutGroup rootVlg;
 
-        // §3.2 — « Entrer », un enfant PERSISTANT de detailPanel ("Footer", 3ᵉ enfant — §3.2 : la
-        // destruction de RenderDetail est scopée à detailContent, jamais à detailPanel lui-même,
-        // donc ce bouton SURVIT à tous les rafraîchissements du panneau).
+        // §3.2 — « Entrer », un enfant PERSISTANT de detailPanel (« Footer ») : la carte de pied ne réécrit que ses TEXTES,
+        // ce bouton survit à tous les rafraîchissements.
         private Button enterButton;
 
         // Right padding reserved for the detail panel (380 wide + 16 margin + gap) so the
@@ -146,6 +163,11 @@ namespace MafiaCleanCity.CityMap
         /// l'écart CROÎT avec le contraste — ce qui est exactement notre cas, une teinte claire sur
         /// une nuit bleue).</summary>
         public const float AlphaHaloMax = 0.15f;
+
+        // La nappe « chez vous » (③·22/24) couvre l'AIRE du quartier (≈ 80 × 60 unités de carte, soit ≈ 330 × 250 unités de canvas), pas la ligne du nom.
+        private const float LargeurSolMien = 330f;
+        private const float HauteurSolMien = 250f;
+        private const float AlphaSrgbSolMien = 0.3f;   // `.nappe.warm{opacity:.3}`
 
         /// <summary>Le contour SOMBRE du canon sous les noms de quartier — `stroke:#080d14` et
         /// `stroke-width:2.4` en CSS. La dilatation de l'underlay TMP est normalisée (0..1) et se
@@ -311,7 +333,15 @@ namespace MafiaCleanCity.CityMap
             yield return new MafiaCleanCity.Shell.MesBatimentsClient { BaseUrl = baseUrl }.Lire(Token, b => batiments = b,
                 (code, msg) => Debug.LogWarning($"[CityMap] présence (me/buildings) : {code} {msg}"));
             if (this == null) yield break;
-            if (batiments != null) AppliquerPresence(CompterParDistrict(batiments));
+            if (batiments == null) yield break;
+            typesParDistrict.Clear();
+            foreach (MafiaCleanCity.Shell.BatimentPossedeDto b in batiments)
+            {
+                if (b == null) continue;
+                if (!typesParDistrict.TryGetValue(b.district_id, out List<string> types)) typesParDistrict[b.district_id] = types = new List<string>();
+                types.Add(string.IsNullOrEmpty(b.operational_type) ? b.purchased_type : b.operational_type);
+            }
+            AppliquerPresence(CompterParDistrict(batiments));
         }
 
         /// <summary>Le nombre de bâtiments par `district_id` — une ligne par bâtiment servi, rien d'autre.</summary>
@@ -371,7 +401,8 @@ namespace MafiaCleanCity.CityMap
 
         private void ApplyOverlayVisibility()
         {
-            foreach (DistrictCellView cell in cells) cell.ShowHeat(heatOverlayOn);
+            // Approchée, la carte ne porte pas les pastilles (le cadre 24 n'en a aucune, et elles doubleraient avec l'échelle).
+            foreach (DistrictCellView cell in cells) cell.ShowHeat(heatOverlayOn && !EstApproche);
         }
 
         private void Populate(List<DistrictDto> districts)
@@ -413,6 +444,7 @@ namespace MafiaCleanCity.CityMap
 
         private void ClearCells()
         {
+            Reculer();
             foreach (DistrictCellView c in cells)
             {
                 if (c != null) Destroy(c.gameObject);
@@ -489,14 +521,18 @@ namespace MafiaCleanCity.CityMap
             // 0,546 pour la zone libre à 1080×2400 : ~1,4 % rogné de chaque côté, rien en hauteur).
             // ⚠️ BLANC, pas un token : la couleur est CUITE dans la texture (même règle que les
             // bustes — teinter multiplierait deux couleurs).
-            GameObject peintureGo = NewUI("VillePeinte", zone.transform);
+            zone.AddComponent<RectMask2D>();   // approchée, la peinture déborde de la zone libre : elle ne passe ni sous la barre ni sous le dock
+            approcheRt = (RectTransform)NewUI("Approche", zone.transform).transform;
+            Stretch(approcheRt, Vector2.zero, Vector2.zero);
+            GameObject peintureGo = NewUI("VillePeinte", approcheRt);
             villePeinteRt = (RectTransform)peintureGo.transform;
             Stretch(villePeinteRt, Vector2.zero, Vector2.zero);
             Image img = peintureGo.AddComponent<Image>();
             img.sprite = peinture;
             img.color = Color.white;
             img.preserveAspect = false;
-            img.raycastTarget = false;
+            img.raycastTarget = true;   // toucher la ville hors d'un quartier referme la carte de pied (il n'y a plus de « X »)
+            peintureGo.AddComponent<ToucherPourFermer>().Fermer = HideDetail;
             AspectRatioFitter fit = peintureGo.AddComponent<AspectRatioFitter>();
             fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = peinture.rect.width / peinture.rect.height;
@@ -521,7 +557,24 @@ namespace MafiaCleanCity.CityMap
             hlg.childForceExpandHeight = false;
             BuildToggleButton(pied.transform);
             piedRoot = pied;
-            if (piedMasque) pied.SetActive(false);
+            // La légende du cadre 22 (les deux gestes). Clé NON servie et aucun repli : la place est tenue, rien ne s'affiche tant que le back ne la
+            // sert pas (le pincement qu'elle annonce n'existe pas encore côté client : la dire avant serait mentir).
+            legendeRoot = NewUI("Legende", zone.transform);
+            var legendeRt = (RectTransform)legendeRoot.transform;
+            legendeRt.anchorMin = new Vector2(0f, 0f);
+            legendeRt.anchorMax = new Vector2(1f, 0f);
+            legendeRt.pivot = new Vector2(0.5f, 0f);
+            legendeRt.sizeDelta = new Vector2(-2f * RootPadding, 56f);
+            legendeRt.anchoredPosition = new Vector2(0f, RootPadding + 44f);
+            TextMeshProUGUI legende = NewText("Texte", legendeRoot.transform,
+                MafiaCleanCity.I18n.Libelle.Gabarit("carte.pied.legende", string.Empty) ?? string.Empty, 22, TextAlignmentOptions.Bottom);
+            Stretch((RectTransform)legende.transform, Vector2.zero, Vector2.zero);
+            legende.font = DesignTokens.Current.hudSerifFont;
+            legende.fontStyle = FontStyles.Italic;
+            legende.color = DesignTokens.Current.hudCremeSecondary;
+            legende.textWrappingMode = TextWrappingModes.Normal;
+            legende.overflowMode = TextOverflowModes.Overflow;
+            AppliquerVisibiliteDuPied();
             // ⛔ PLUS DE LÉGENDE À PASTILLES SUR LA VILLE PEINTE (F6). Le juge ⊥ l'a mesurée comme
             // les SEULS aplats saturés de l'écran — (242,189,49), (61,178,86), (209,66,66) — sur un
             // écran dont la palette dominante plafonne à (85,87,77), et texte en blanc PUR
@@ -610,6 +663,8 @@ namespace MafiaCleanCity.CityMap
             GameObject btn = NewUI("HeatToggle", parent);
             Image img = btn.AddComponent<Image>();
             img.color = DesignTokens.Current.mapChipBg;
+            img.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(18);
+            img.type = Image.Type.Sliced;
             Button button = Retour.NouveauBouton(btn);
             button.targetGraphic = img;
             AddLayoutElement(btn, minHeight: 36, flexibleHeight: 0, minWidth: 210, preferredWidth: 210);
@@ -890,10 +945,12 @@ namespace MafiaCleanCity.CityMap
             solGo.transform.SetAsFirstSibling();   // sous le halo et le nom
             var solRt = (RectTransform)solGo.transform;
             solRt.anchorMin = solRt.anchorMax = solRt.pivot = new Vector2(0.5f, 0.5f);
-            solRt.sizeDelta = new Vector2(MarqueurLargeur, MarqueurHauteur * 2f);
+            solRt.sizeDelta = new Vector2(LargeurSolMien, HauteurSolMien);
             Image sol = solGo.AddComponent<Image>();
             sol.sprite = MafiaCleanCity.Shell.ProceduralUI.VoileRadial(128, Color.white, new Vector2(0.5f, 0.5f), 0.5f, 0.5f);
-            Color teinteSol = DesignTokens.Current.hudMoneyGold; teinteSol.a = AlphaHaloMax;   // le plafond du halo : un voile, jamais un aplat
+            // L'opacité du CSS est un mélange sRGB ; Unity compose en linéaire : l'alpha est résolu sur le fond de la carte.
+            Color teinteSol = DesignTokens.Current.hudMoneyGold;
+            teinteSol.a = MafiaCleanCity.Shell.ProceduralUI.AlphaSrgbVersLineaire(teinteSol, DesignTokens.Current.mapRootBg, AlphaSrgbSolMien);
             sol.color = teinteSol;
             sol.raycastTarget = false;
 
@@ -1000,86 +1057,59 @@ namespace MafiaCleanCity.CityMap
 
         // ------------------------------------------------------ detail panel
 
+        /// <summary>La carte de pied d'un quartier (cadres ③·23 et ③·24, `.bande-carte`) : à gauche le nom et une phrase, à droite le tampon ENTRER.
+        /// Les tailles sont posées à l'ouverture (`Habiller`), en px CSS du téléphone de 300 de large.</summary>
         private void BuildDetailPanel(Transform canvasParent)
         {
             detailPanel = NewUI("DetailPanel", canvasParent);
             RectTransform dp = (RectTransform)detailPanel.transform;
-            dp.anchorMin = new Vector2(1f, 0f);
-            dp.anchorMax = new Vector2(1f, 1f);
-            dp.pivot = new Vector2(1f, 1f);
-            // 2026-09-02 — le bas de ce panneau tombait EXACTEMENT sur le bord bas de ContentSlot
-            // (0 px d'écart : anchorMin.y=0, pivot=(1,1), l'ancien `sizeDelta.y=-16` ne mange QUE
-            // l'inset du haut). Sous shell, ContentSlot couvre tout le canvas par conception, donc
-            // le Footer/« Entrer » du panneau passait sous le dock. `sizeDelta.y` mange maintenant
-            // AUSSI `ShellChrome.BottomInsetPx` — `anchoredPosition.y` reste -16 (inset du haut,
-            // hors périmètre de ce correctif) ; vaut 0 hors shell, repli inchangé pour les fixtures.
-            // 2026-09-02 (chantier C) — l'inset du HAUT entre ici aussi : il était déclaré
-            // « hors périmètre » par le correctif de bas, et la capture réelle a montré que le
-            // chrome recouvre le contenu. Les deux insets sont désormais mangés par la hauteur, et
-            // le panneau descend sous la barre au lieu de commencer derrière elle.
-            dp.sizeDelta = new Vector2(380f, -(16f + MafiaCleanCity.Shell.ShellChrome.TopInsetPx
-                                               + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));
-            dp.anchoredPosition = new Vector2(-16f, -(16f + MafiaCleanCity.Shell.ShellChrome.TopInsetPx));
-            // 2026-09-02 — même garde structurelle que CityMapRoot ci-dessus : ce panneau doit
-            // toujours rendre AU-DESSUS de la carte. Aujourd'hui redondant (BuildDetailPanel est
-            // appelé après CityMapRoot dans le même BuildLayout, donc déjà dernier enfant à la
-            // création) — posé explicitement pour ne plus dépendre de cet ordre d'appel.
-            dp.SetAsLastSibling();
+            dp.anchorMin = new Vector2(0f, 0f);
+            dp.anchorMax = new Vector2(1f, 0f);
+            dp.pivot = new Vector2(0.5f, 0f);
+            dp.SetAsLastSibling();   // toujours au-dessus de la carte
 
             Image bg = detailPanel.AddComponent<Image>();
-            bg.color = DesignTokens.Current.mapDialogBg;
+            bg.color = DesignTokens.Current.hudBarGlassTop;
+            bg.type = Image.Type.Sliced;
 
-            VerticalLayoutGroup vlg = detailPanel.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(14, 14, 12, 12);
-            vlg.spacing = 8;
-            vlg.childAlignment = TextAnchor.UpperLeft;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
-
-            GameObject header = NewUI("Header", detailPanel.transform);
-            HorizontalLayoutGroup hlg = header.AddComponent<HorizontalLayoutGroup>();
+            HorizontalLayoutGroup hlg = detailPanel.AddComponent<HorizontalLayoutGroup>();
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = true;
-            hlg.spacing = 8;
-            AddLayoutElement(header, minHeight: 30, flexibleHeight: 0);
+            hlg.childForceExpandHeight = false;
+            ContentSizeFitter fit = detailPanel.AddComponent<ContentSizeFitter>();
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            detailTitle = NewText("Title", header.transform, "", 20, TextAlignmentOptions.Left);
-            detailTitle.fontStyle = FontStyles.Bold;
-            AddLayoutElement(detailTitle.gameObject, flexibleWidth: 1);
-
-            GameObject closeBtn = NewUI("Close", header.transform);
-            Image closeImg = closeBtn.AddComponent<Image>();
-            closeImg.color = DesignTokens.Current.mapCloseButtonBg;
-            Button cb = Retour.NouveauBouton(closeBtn);
-            cb.targetGraphic = closeImg;
-            cb.onClick.AddListener(HideDetail);
-            AddLayoutElement(closeBtn, minHeight: 26, flexibleHeight: 0, minWidth: 30, preferredWidth: 30);
-            TextMeshProUGUI cx = NewText("X", closeBtn.transform, "X", 16, TextAlignmentOptions.Center);
-            Stretch((RectTransform)cx.transform, Vector2.zero, Vector2.zero);
+            GameObject bord = NewUI("Bord", detailPanel.transform);
+            Stretch((RectTransform)bord.transform, Vector2.zero, Vector2.zero);
+            bord.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image bordImg = bord.AddComponent<Image>();
+            bordImg.type = Image.Type.Sliced;
+            bordImg.raycastTarget = false;
 
             GameObject content = NewUI("Content", detailPanel.transform);
             VerticalLayoutGroup cvlg = content.AddComponent<VerticalLayoutGroup>();
-            cvlg.spacing = 4;
             cvlg.childAlignment = TextAnchor.UpperLeft;
             cvlg.childControlWidth = true;
             cvlg.childControlHeight = true;
             cvlg.childForceExpandWidth = true;
             cvlg.childForceExpandHeight = false;
-            AddLayoutElement(content, flexibleHeight: 1);
-            detailContent = (RectTransform)content.transform;
+            AddLayoutElement(content, flexibleWidth: 1, preferredWidth: 0);
 
-            // §3.2 — "Footer", 3ᵉ enfant DIRECT de detailPanel (siblings: Header, Content, Footer).
-            // Construit ICI, UNE fois, jamais recréé par RenderDetail (dont la boucle de
-            // destruction est scopée à detailContent — vérifié dans le corps ci-dessus, :587 avant
-            // ce chunk). Second argument décisif du design : BuildDetail fait ~13 requêtes
-            // séquentielles avant FinishDetail ⇒ un bouton construit dans RenderDetail serait
-            // ABSENT pendant tout le chargement ; construit ici, il existe dès l'ouverture du
-            // panneau (SelectDistrict), avant même la première requête de projection.
+            detailTitle = NewText("Title", content.transform, "", 20, TextAlignmentOptions.TopLeft);
+            detailTitle.font = DesignTokens.Current.hudSerifFont;
+            detailTitle.fontStyle = FontStyles.Bold;
+            detailTitle.color = DesignTokens.Current.hudMoneyGold;
+            detailProse = NewText("Prose", content.transform, "", 14, TextAlignmentOptions.TopLeft);
+            detailProse.color = DesignTokens.Current.hudCremeSecondary;
+            foreach (TextMeshProUGUI t in new[] { detailTitle, detailProse })
+            {
+                t.textWrappingMode = TextWrappingModes.Normal;
+                t.overflowMode = TextOverflowModes.Overflow;
+            }
+
+            // §3.2 — « Footer » / « EnterButton » : construits ICI, une fois ; ils existent dès l'ouverture, avant la première requête.
             GameObject footer = NewUI("Footer", detailPanel.transform);
             HorizontalLayoutGroup fhlg = footer.AddComponent<HorizontalLayoutGroup>();
             fhlg.childAlignment = TextAnchor.MiddleCenter;
@@ -1087,20 +1117,75 @@ namespace MafiaCleanCity.CityMap
             fhlg.childControlHeight = true;
             fhlg.childForceExpandWidth = true;
             fhlg.childForceExpandHeight = true;
-            AddLayoutElement(footer, minHeight: 40, flexibleHeight: 0);
+            AddLayoutElement(footer, flexibleWidth: 0);   // le tampon prend sa largeur ; la phrase prend le reste
 
             GameObject enterGo = NewUI("EnterButton", footer.transform);
+            enterGo.transform.localRotation = Quaternion.Euler(0f, 0f, 3f);   // `.tampon-plan{transform:rotate(-3deg)}` (signe inversé côté Unity)
             Image enterImg = enterGo.AddComponent<Image>();
-            enterImg.color = DesignTokens.Current.mapChipBg; // REUSE — même token que HeatToggle (pas accentGold : allowlist C5F2 fermée)
+            enterImg.type = Image.Type.Sliced;
             enterButton = Retour.NouveauBouton(enterGo);
             enterButton.targetGraphic = enterImg;
             enterButton.interactable = false; // aucun jeton au démarrage (nav-F3)
             enterButton.onClick.AddListener(() => OnEnterDistrict?.Invoke(SelectedDistrictId));
+            VerticalLayoutGroup evlg = enterGo.AddComponent<VerticalLayoutGroup>();
+            evlg.childAlignment = TextAnchor.MiddleCenter;
+            evlg.childControlWidth = true;
+            evlg.childControlHeight = true;
+            evlg.childForceExpandWidth = true;
+            evlg.childForceExpandHeight = false;
 
-            TextMeshProUGUI enterLabel = NewText("Label", enterGo.transform, "Entrer", 16, TextAlignmentOptions.Center);
-            Stretch((RectTransform)enterLabel.transform, Vector2.zero, Vector2.zero);
+            GameObject tampon = NewUI("Cadre", enterGo.transform);
+            Stretch((RectTransform)tampon.transform, Vector2.zero, Vector2.zero);
+            tampon.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image cadre = tampon.AddComponent<Image>();
+            cadre.type = Image.Type.Sliced;
+            cadre.raycastTarget = false;
+
+            entrerMot = NewText("Label", enterGo.transform, Lib("Entrer"), 16, TextAlignmentOptions.Center);
+            entrerMot.font = DesignTokens.Current.hudSerifFont;
+            entrerMot.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            entrerMot.characterSpacing = 20f;   // `letter-spacing:.2em`
+            entrerMot.color = DesignTokens.Current.hudMoneyGold;
+            entrerOu = NewText("Ou", enterGo.transform, "", 12, TextAlignmentOptions.Center);
+            entrerOu.font = DesignTokens.Current.hudSerifFont;
+            entrerOu.color = DesignTokens.Current.hudCremeSecondary;
 
             detailPanel.SetActive(false);
+        }
+
+        /// <summary>Les tailles de la carte de pied, en px CSS (téléphone de 300 px de large) — lues à l'ouverture, quand le layout du parent est connu.</summary>
+        private void Habiller()
+        {
+            var dp = (RectTransform)detailPanel.transform;
+            float largeur = ((RectTransform)dp.parent).rect.width;
+            float k = (largeur > 0f ? largeur : 1280f) / 300f;
+            dp.sizeDelta = new Vector2(-16f * k, dp.sizeDelta.y);                                                   // `left:8px;right:8px`
+            dp.anchoredPosition = new Vector2(0f, MafiaCleanCity.Shell.ShellChrome.BottomInsetPx + 10f * k);        // `bottom:10px`, au-dessus du dock
+
+            Color fond = DesignTokens.Current.hudBarGlassTop;
+            Color dore = DesignTokens.Current.hudMoneyGold;
+            int rayon = Mathf.RoundToInt(12f * k);
+            dp.GetComponent<Image>().sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(rayon);
+            Image bord = dp.Find("Bord").GetComponent<Image>();
+            bord.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectOutline(rayon, k,
+                MafiaCleanCity.Shell.ProceduralUI.CouleurPourMelangeLineaire(dore, fond, 0.4f, out _));            // `#f2c96b66`
+
+            HorizontalLayoutGroup hlg = dp.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(Mathf.RoundToInt(11f * k), Mathf.RoundToInt(11f * k), Mathf.RoundToInt(9f * k), Mathf.RoundToInt(9f * k));
+            hlg.spacing = 10f * k;
+
+            detailTitle.fontSize = 14f * k;
+            detailProse.fontSize = 8.5f * k;
+
+            var enter = (RectTransform)enterButton.transform;
+            enter.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(Mathf.RoundToInt(12f * k), Mathf.RoundToInt(12f * k), Mathf.RoundToInt(7f * k), Mathf.RoundToInt(7f * k));
+            Image enterImg = enter.GetComponent<Image>();
+            enterImg.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(Mathf.RoundToInt(5f * k));
+            enterImg.color = MafiaCleanCity.Shell.ProceduralUI.CouleurPourMelangeLineaire(dore, fond, 0.08f, out _);  // `background:#f2c96b14`
+            Image cadre = enter.Find("Cadre").GetComponent<Image>();
+            cadre.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectOutline(Mathf.RoundToInt(5f * k), 2f * k, dore);
+            entrerMot.fontSize = 12f * k;
+            entrerOu.fontSize = 6.5f * k;
         }
 
         /// <summary>§3.2 — les TROIS points de rafraîchissement de l'interactable de « Entrer »,
@@ -1125,12 +1210,28 @@ namespace MafiaCleanCity.CityMap
         {
             SelectedDistrictId = districtId;
             DetailLoaded = false;
+            CurrentDetail = null;
+            descenteEnCours = false;
             DistrictCellView cell = cells.FirstOrDefault(c => c.Model != null && c.Model.id == districtId);
-            // 2026-09-02 — même repli que la tuile (CityMapEnums.DisplayName) : fiction d'abord,
-            // name_canonical si le back n'en sert pas.
-            if (detailTitle != null) detailTitle.text = cell != null ? CityMapEnums.DisplayName(cell.Model) : $"Quartier {districtId}";
-            if (detailPanel != null) detailPanel.SetActive(true);
+            bool chezVous = cell != null && cell.BatimentsPossedes > 0;
+            if (detailPanel != null)
+            {
+                detailPanel.SetActive(true);
+                Habiller();
+                // 2026-09-02 — même repli que la tuile (CityMapEnums.DisplayName) : fiction d'abord, name_canonical si le back n'en sert pas.
+                string nom = cell != null ? CityMapEnums.DisplayName(cell.Model) : $"Quartier {districtId}";
+                detailTitle.text = chezVous
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.chez_vous", "{quartier} — chez vous", new Dictionary<string, string> { { "quartier", nom } })
+                    : nom;
+                entrerOu.text = chezVous
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.entrer_district", "dans le district")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.entrer_quartier", "dans le quartier");
+                detailProse.text = Prose(cell, null);   // ce que la carte sait déjà : la phrase se complète quand les relevés arrivent
+            }
             ReserveSpaceForPanel(true);
+            AppliquerVisibiliteDuPied();
+            // Toucher CHEZ VOUS approche (cadre 24) ; tout autre quartier garde la ville entière (cadre 23).
+            if (chezVous) Approcher(cell); else Reculer();
             RefreshEnterInteractable(); // §3.2 — 1er point
             if (detailCoroutine != null) StopCoroutine(detailCoroutine);
             detailCoroutine = StartCoroutine(BuildDetail(districtId, cell));
@@ -1141,6 +1242,38 @@ namespace MafiaCleanCity.CityMap
             SelectedDistrictId = -1;
             if (detailPanel != null) detailPanel.SetActive(false);
             ReserveSpaceForPanel(false);
+            AppliquerVisibiliteDuPied();
+            Reculer();
+        }
+
+        /// <summary>Approche la ville peinte sur un quartier (×2), bornée pour que la peinture couvre toujours la zone libre. Indépendant du geste
+        /// qui l'appelle (le toucher aujourd'hui, un pincement demain).</summary>
+        public void Approcher(DistrictCellView cell)
+        {
+            if (approcheRt == null || villePeinteRt == null || cell == null) return;
+            approcheRt.localScale = Vector3.one;
+            approcheRt.anchoredPosition = Vector2.zero;
+            Canvas.ForceUpdateCanvases();
+            Vector2 p = approcheRt.InverseTransformPoint(cell.transform.position);
+            Vector2 debord = Vector2.Max(Vector2.zero, (villePeinteRt.rect.size * EchelleApproche - approcheRt.rect.size) * 0.5f);
+            approcheRt.anchoredPosition = new Vector2(
+                Mathf.Clamp(-p.x * EchelleApproche, -debord.x, debord.x),
+                Mathf.Clamp(-p.y * EchelleApproche, -debord.y, debord.y));
+            approcheRt.localScale = new Vector3(EchelleApproche, EchelleApproche, 1f);
+            EstApproche = true;
+            ApplyOverlayVisibility();
+        }
+
+        public void Reculer()
+        {
+            if (approcheRt != null)
+            {
+                approcheRt.localScale = Vector3.one;
+                approcheRt.anchoredPosition = Vector2.zero;
+            }
+            if (!EstApproche) return;
+            EstApproche = false;
+            ApplyOverlayVisibility();
         }
 
         // Reflow the map to the left of the panel (reassign padding so the layout group
@@ -1182,7 +1315,7 @@ namespace MafiaCleanCity.CityMap
 
         private IEnumerator BuildDetail(int districtId, DistrictCellView cell)
         {
-            var detail = new DistrictDetail { districtId = districtId, title = detailTitle != null ? detailTitle.text : "" };
+            var detail = new DistrictDetail { districtId = districtId, title = cell != null ? CityMapEnums.DisplayName(cell.Model) : $"Quartier {districtId}" };
 
             if (cell != null)
             {
@@ -1212,6 +1345,7 @@ namespace MafiaCleanCity.CityMap
                 detail.rows.Add(ParValeur("carte.panneau.chaleur_quartier", "heat", "bucket", heat.district_bucket, true, CityMapEnums.HeatColorFor(db)));
                 detail.rows.Add(ParValeur("carte.panneau.chaleur_ville", "heat", "bucket", heat.citywide_bucket, true, CityMapEnums.HeatColorFor(cbk)));
                 detail.rows.Add(Rangee("carte.panneau.descente", MotsDuPanneau.Etiquette(heat.escalated ? "carte.panneau.oui" : "carte.panneau.non")));
+                descenteEnCours = heat.escalated;
             }
             else Poser(detail, Manquante("carte.panneau.chaleur_quartier", world.DernierCodeHttp));
 
@@ -1300,32 +1434,54 @@ namespace MafiaCleanCity.CityMap
 
         private void RenderDetail(DistrictDetail detail)
         {
-            if (detailContent == null) return;
-            for (int i = detailContent.childCount - 1; i >= 0; i--) Destroy(detailContent.GetChild(i).gameObject);
+            if (detailProse == null) return;
+            detailProse.text = Prose(cells.FirstOrDefault(c => c.Model != null && c.Model.id == detail.districtId), detail);
+        }
 
-            foreach (DetailRow row in detail.rows)
+        /// <summary>La phrase de la carte de pied (cadres 23/24) : rive · tissu (hors de chez vous) · blocs · chaleur · descente · vos bâtiments ·
+        /// précinct. Un segment dont la donnée manque n'est pas écrit. Les autres relevés de `CurrentDetail.rows` ne sont plus DESSINÉS ici.</summary>
+        private string Prose(DistrictCellView cell, DistrictDetail detail)
+        {
+            var segments = new List<string>();
+            if (cell == null || cell.Model == null) return string.Empty;
+            bool chezVous = cell.BatimentsPossedes > 0;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+            if (cell.Model.bank_side == "north") segments.Add(Lib("Rive nord").ToLower());
+            else if (cell.Model.bank_side == "south") segments.Add(Lib("Rive sud").ToLower());
+            if (!chezVous) segments.Add(TissuDeDistrict.EnLigne(cell.Model.profile));
+            segments.Add(MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.blocs_n", "{n} blocs",
+                new Dictionary<string, string> { { "n", cell.Model.block_count.ToString(inv) } }));
+
+            DetailRow chaleur = detail?.rows.FirstOrDefault(r => r.champ == "carte.panneau.chaleur_quartier" && r.available);
+            if (chaleur != null && !string.IsNullOrEmpty(chaleur.value)) segments.Add(chaleur.value.ToLower());
+            if (detail != null && descenteEnCours)
+                segments.Add(MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.descente_en_cours", "descente en cours"));
+
+            if (chezVous)
             {
-                GameObject rowGo = NewUI("Row", detailContent);
-                HorizontalLayoutGroup hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
-                hlg.spacing = 8;
-                hlg.childAlignment = TextAnchor.MiddleLeft;
-                hlg.childControlWidth = true;
-                hlg.childControlHeight = true;
-                hlg.childForceExpandWidth = false;
-                hlg.childForceExpandHeight = false;
-                AddLayoutElement(rowGo, minHeight: 22, flexibleHeight: 0);
-
-                TextMeshProUGUI l = NewText("Label", rowGo.transform, row.label, 14, TextAlignmentOptions.Left);
-                l.color = DesignTokens.Current.mapLabelMuted;
-                AddLayoutElement(l.gameObject, flexibleWidth: 1);
-
-                TextMeshProUGUI v = NewText("Value", rowGo.transform, row.value, 14, TextAlignmentOptions.Right);
-                v.fontStyle = row.available ? FontStyles.Bold : FontStyles.Italic;
-                v.color = !row.available
-                    ? DesignTokens.Current.mapConditionalGrey
-                    : (row.useAccent ? row.accent : Color.white);
-                AddLayoutElement(v.gameObject, minWidth: 130, flexibleWidth: 0);
+                string creme = ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudCreme);
+                string nombre = LignePresence(cell.BatimentsPossedes);
+                var noms = new List<string>();
+                if (typesParDistrict.TryGetValue(cell.Model.id, out List<string> types))
+                    foreach (string type in types.Distinct())
+                    {
+                        string mot = MotsDuPanneau.Mot("district", "type_batiment", type);   // `district.type_batiment.<type>`, servie ; sans mot, le type se tait
+                        if (!string.IsNullOrEmpty(mot)) noms.Add(mot);
+                    }
+                if (!string.IsNullOrEmpty(nombre))
+                    segments.Add($"<b><color=#{creme}>{nombre}</color></b>" + (noms.Count > 0 ? " : " + string.Join(", ", noms) : string.Empty));
             }
+
+            DetailRow croyance = detail?.rows.FirstOrDefault(r => r.champ == "carte.panneau.ce_qu_ils_croient" && r.available);
+            if (croyance != null && !string.IsNullOrEmpty(croyance.value))
+            {
+                int? servi = cell?.Model?.precinct_id;
+                int precinct = servi ?? CityProjectionsClient.PrecinctForDistrict(cell.Model.id);
+                segments.Add(MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.precinct_croyance", "précinct {precinct} {croyance}",
+                    new Dictionary<string, string> { { "precinct", precinct.ToString(inv) }, { "croyance", croyance.value } }));
+            }
+            return string.Join(" · ", segments.Where(x => !string.IsNullOrEmpty(x)));
         }
 
         // -------------------------------------------------------------- helpers
@@ -1367,6 +1523,13 @@ namespace MafiaCleanCity.CityMap
             t.overflowMode = TextOverflowModes.Truncate;
             t.raycastTarget = false;
             return t;
+        }
+
+        /// <summary>Un toucher sur la ville hors de tout quartier (un marqueur, bouton, intercepte le sien avant).</summary>
+        private sealed class ToucherPourFermer : MonoBehaviour, IPointerClickHandler
+        {
+            public System.Action Fermer;
+            public void OnPointerClick(PointerEventData eventData) => Fermer?.Invoke();
         }
 
         private static void Stretch(RectTransform rt, Vector2 offMin, Vector2 offMax)
