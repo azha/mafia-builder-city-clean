@@ -1,0 +1,54 @@
+==========================================================================================
+1. ENSEIGNE
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+  titre « Le journal »               REF  h= 61 l= 457 fut= 11 aire=  6273
+                                     2400 h= 60 l= 386 fut=  6 aire=  3981
+                                     1920 h= 60 l= 386 fut=  6 aire=  3954
+                                     ->   Dhaut=-1 px (-1.6%)  Dlarg=-71 px (-15.5%)  Dfut=-5 px (-45.5%)  Daire=-36.5%
+
+  sous-titre « CE QUI SE DIT… » [C-NEG] REF  h= 20 l= 472 fut=  5 aire=  2593
+                                     2400 h= 20 l= 363 fut=  3 aire=  1691
+                                     1920 h= 20 l= 363 fut=  3 aire=  1548
+                                     ->   Dhaut=+0 px (+0.0%)  Dlarg=-109 px (-23.1%)  Dfut=-2 px (-40.0%)  Daire=-34.8%
+
+==========================================================================================
+2. COMPTEURS  (3e boite : « 00 » / « EN COURS » — le SEUL homologue exact de valeur)
+  chiffres « 00 » (3e boite)         REF  h= 39 l=  69 fut= 10 aire=  1519
+                                     2400 h= 40 l=  62 fut=  6 aire=   914
+                                     1920 h= 41 l=  62 fut=  6 aire=   928
+                                     ->   Dhaut=+1 px (+2.6%)  Dlarg=-7 px (-10.1%)  Dfut=-4 px (-40.0%)  Daire=-39.8%
+
+  libelle « EN COURS » (3e boite)    REF  h= 15 l= 131 fut=  4 aire=   802
+                                     2400 h= 18 l= 145 fut=  3 aire=   781
+                                     1920 h= 18 l= 145 fut=  3 aire=   744
+                                     ->   Dhaut=+3 px (+20.0%)  Dlarg=+14 px (+10.7%)  Dfut=-1 px (-25.0%)  Daire=-2.6%
+
+==========================================================================================
+3. PIED
+  CTA « Y PRETER ATTENTION » [C-POS] REF  h= 30 l= 424 fut=  7 aire=  4429
+                                     2400 h= 30 l= 427 fut=  7 aire=  4909
+                                     1920 h= 30 l= 427 fut=  7 aire=  4909
+                                     ->   Dhaut=+0 px (+0.0%)  Dlarg=+3 px (+0.7%)  Dfut=+0 px (+0.0%)  Daire=+10.8%
+
+  ligne d'aide « on peut assister… » REF  h= 24 l= 872 fut=  3 aire=  4461
+                                     2400 h= 24 l= 872 fut=  3 aire=  5411
+                                     1920 h= 24 l= 872 fut=  3 aire=  5406
+                                     ->   Dhaut=+0 px (+0.0%)  Dlarg=+0 px (+0.0%)  Dfut=+0 px (+0.0%)  Daire=+21.3%
+
+==========================================================================================
+4. CARTE « A LA UNE » — chaine homologue « LE CLAIRON DE BRENNAR »
+   REF : 1re carte, y 880-925.   2400 : 2e carte (meme journal), y 1000-1045.
+  cartouche « LE CLAIRON DE BRENNAR » REF  h= 21 l= 515 fut=  6 aire=  3897
+                                     2400 h= 20 l= 515 fut=  6 aire=  3735
+                                     ->   Dhaut=-1 px (-4.8%)  Dlarg=+0 px (+0.0%)  Dfut=+0 px (+0.0%)  Daire=-4.2%
+
+==========================================================================================
+5. BREVE « DANS LA RUE » — titre de breve (REF 1re ligne / 2400_bas 2e ligne, toutes deux NON actives)
+   Temoin : la REF a sa 1re breve en .actif ; on compare donc normal <-> normal.
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x2400.png  ->  1080x2400
+  titre de breve (normal)            REF  h= 22 l= 352 fut=  6 aire=  3312
+                                     2400 h= 27 l= 455 fut=  6 aire=  3899
+                                     ->   Dhaut=+5 px (+22.7%)  Dlarg=+103 px (+29.3%)  Dfut=+0 px (+0.0%)  Daire=+17.7%
+

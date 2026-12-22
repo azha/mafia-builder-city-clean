@@ -1,0 +1,32 @@
+ARGENT (étiquette HUD)
+   réf reference-1080x2102.png (1080, 2102) fond L=14  bbox (46, 42, 187, 62)  (l×h (142, 21))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=16  bbox (44, 27, 150, 45)  (l×h (107, 19))
+   Δ largeur -35 px (-24.6 %)   Δ hauteur -2 px (-9.5 %)
+BON DE COMMANDE
+   réf reference-1080x2102.png (1080, 2102) fond L=231  bbox (704, 694, 984, 710)  (l×h (281, 17))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=231  bbox (662, 779, 976, 799)  (l×h (315, 21))
+   Δ largeur +34 px (+12.1 %)   Δ hauteur +4 px (+23.5 %)
+titre « Commander de la… »
+   réf reference-1080x2102.png (1080, 2102) fond L=27  bbox (51, 477, 945, 520)  (l×h (895, 44))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=27  bbox (59, 552, 955, 598)  (l×h (897, 47))
+   Δ largeur +2 px (+0.2 %)   Δ hauteur +3 px (+6.8 %)
+sous-titre « Sans elle… »
+   réf reference-1080x2102.png (1080, 2102) fond L=27  bbox (51, 543, 907, 564)  (l×h (857, 22))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=27  bbox (59, 614, 915, 636)  (l×h (857, 23))
+   Δ largeur +0 px (+0.0 %)   Δ hauteur +1 px (+4.5 %)
+EN COMMANDER (geste)
+   réf reference-1080x2102.png (1080, 2102) fond L=29  bbox (95, 1976, 438, 2001)  (l×h (344, 26))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=28  bbox (88, 2032, 429, 2058)  (l×h (342, 27))
+   Δ largeur -2 px (-0.6 %)   Δ hauteur +1 px (+3.8 %)
+ça part du compte tout de suite
+   réf reference-1080x2102.png (1080, 2102) fond L=29  bbox (617, 1980, 986, 2002)  (l×h (370, 23))
+   jeu E03_Chanedappro_1080x2400.png (1080, 2400) fond L=28  bbox (624, 2035, 993, 2056)  (l×h (370, 22))
+   Δ largeur +0 px (+0.0 %)   Δ hauteur -1 px (-4.3 %)
+« La chaîne » (titre panneau)
+   réf cadre-154.png (1080, 2102) fond L=27  bbox (51, 477, 290, 512)  (l×h (240, 36))
+   jeu E03_Chanedappro_bas_1080x2400.png (1080, 2400) fond L=27  bbox (105, 1316, 344, 1351)  (l×h (240, 36))
+   Δ largeur +0 px (+0.0 %)   Δ hauteur +0 px (+0.0 %)
+sous-titre « Chaque maillon… »
+   réf cadre-154.png (1080, 2102) fond L=27  bbox (51, 543, 799, 566)  (l×h (749, 24))
+   jeu E03_Chanedappro_bas_1080x2400.png (1080, 2400) fond L=27  bbox (105, 1379, 851, 1403)  (l×h (747, 25))
+   Δ largeur -2 px (-0.3 %)   Δ hauteur +1 px (+4.2 %)

@@ -1,0 +1,22 @@
+=== REF48  reference-1080x2102.png  1080x2102
+  ruptures sur la colonne x=20 (moitié basse) : [1780, 1787, 2070, 2073, 2074]
+    y= 1780 (84.68 %)  L  18 ->  54   couleur au-dessus (19, 17, 18)  au-dessous (20, 26, 33)
+    y= 1787 (85.01 %)  L  54 ->  26   couleur au-dessus (19, 17, 18)  au-dessous (20, 26, 33)
+    y= 2070 (98.48 %)  L  24 ->  70   couleur au-dessus (20, 26, 33)  au-dessous (11, 16, 22)
+    y= 2073 (98.62 %)  L  70 ->  58   couleur au-dessus (20, 26, 33)  au-dessous (11, 16, 22)
+    y= 2074 (98.67 %)  L  58 ->  19   couleur au-dessus (20, 26, 33)  au-dessous (11, 16, 22)
+=== CAP2400  E03_Chanedappro_1080x2400.png  1080x2400
+  ruptures sur la colonne x=20 (moitié basse) : [1854, 1861, 2152]
+    y= 1854 (77.25 %)  L  18 ->  53   couleur au-dessus (20, 18, 17)  au-dessous (22, 28, 34)
+    y= 1861 (77.54 %)  L  53 ->  28   couleur au-dessus (20, 18, 17)  au-dessous (22, 28, 34)
+    y= 2152 (89.67 %)  L  28 ->  18   couleur au-dessus (22, 28, 34)  au-dessous (17, 17, 20)
+=== CAP1920  E03_Chanedappro_1080x1920.png  1080x1920
+  ruptures sur la colonne x=20 (moitié basse) : [1375, 1382, 1672]
+    y= 1375 (71.61 %)  L  18 ->  53   couleur au-dessus (21, 19, 16)  au-dessous (22, 28, 34)
+    y= 1382 (71.98 %)  L  53 ->  28   couleur au-dessus (21, 19, 16)  au-dessous (22, 28, 34)
+    y= 1672 (87.08 %)  L  28 ->  18   couleur au-dessus (22, 28, 34)  au-dessous (18, 17, 19)
+
+CONTRÔLE NÉGATIF : deux fenêtres du MÊME aplat doivent donner la même couleur —
+  REF48 bande basse x=20 y=1800 et x=1060 y=1800 :
+    (20, 26, 33) (20, 26, 33)
+  CAP2400 x=20 y=1950 et x=1060 y=1950 : (22, 28, 34) (22, 28, 34)

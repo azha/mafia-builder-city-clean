@@ -1,0 +1,529 @@
+### VALIDATION DE LA RÉFÉRENCE (rendue hors dépôt, comparée octet à octet)
+$ cd Tools/juge-visuel && python3 ../rendre-tel.py ~/project/atelier3d-mafia/ecrans-brennar-6.html 59 <hors-depot>/ref59-rerendu.png 3.6
+rendu : 1368x2394 | attendu : >= 1080x2106 | ✅ non rogné | sortie : 1080x2102  pixels non noirs : 69%
+$ sha256sum ecran_conflit/reference-1080x2102.png <hors-depot>/ref59-rerendu.png
+3f66a7249e393e12dc2cdf01df73ac724b459e7d1175c4b721fe06dbae2e10eb  /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/ecran_conflit/reference-1080x2102.png
+3f66a7249e393e12dc2cdf01df73ac724b459e7d1175c4b721fe06dbae2e10eb  /home/erutheone/.cache/claude-tmp/claude-1000/s/689928088923/scratchpad/conflit-r6/ref59-rerendu.png
+$ git -C ~/project/atelier3d-mafia log -1 --format=%H
+c4612ce2dcaa59bd1fa0a87243be27707bb4f801
+
+########## 01-reperes.py ##########
+=== 01 — repères ===
+  ouvert 1080x2102  reference-1080x2102.png
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920_bas.png
+
+-- contrôle positif : largeurs --
+  ref.W=1080  cap2400.W=1080  cap1920.W=1080  rapport X = 1.000
+-- contrôle négatif : hauteurs --
+  ref.H=2102  cap2400.H=2400  rapport Y = 1.142  ⇒ ordonnées NON comparables en px bruts
+
+-- bords latéraux du contenu (ligne traversant la 2e carte, Tarcum) --
+  ref cadre 59   y= 1190  gauche=3  droite=1076  largeur=1074
+  cap 2400       y= 1235  gauche=46  droite=1033  largeur=988
+  cap 1920       y= 1133  gauche=46  droite=1074  largeur=1029
+
+-- frontières verticales (bande centrale x 500-580) --
+  ref cadre 59: 158 sauts ≥6 — [3, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 62, 73, 136, 138, 139, 140, 141, 142, 143, 146, 147, 148, 149, 154, 156, 163, 165, 166, 174, 176, 181, 183, 185, 187, 189, 191]
+  cap 2400: 117 sauts ≥6 — [17, 18, 19, 20, 21, 25, 26, 28, 29, 31, 88, 136, 137, 138, 160, 161, 162, 163, 166, 167, 168, 173, 174, 175, 189, 192, 194, 195, 200, 201, 202, 204, 504, 604, 605, 612, 617, 618, 711, 715]
+  cap 1920: 116 sauts ≥6 — [17, 18, 19, 20, 21, 25, 26, 28, 29, 31, 88, 136, 137, 138, 160, 161, 162, 163, 166, 167, 168, 173, 174, 175, 189, 192, 194, 195, 200, 201, 202, 204, 403, 503, 504, 506, 509, 511, 517, 610]
+  cap 1920 bas: 115 sauts ≥6 — [17, 18, 19, 20, 21, 25, 26, 28, 29, 31, 88, 136, 137, 138, 160, 161, 162, 163, 166, 167, 168, 173, 174, 175, 189, 192, 194, 195, 200, 201, 202, 204, 403, 404, 469, 475, 476, 477, 478, 483]
+
+########## 02-cartes.py ##########
+=== 02 — cartes de famille ===
+  ouvert 1080x2102  reference-1080x2102.png
+
+-- RÉF cadre 59 --  fond de page (médiane 24x24) = (28, 22, 16)
+   runs détectés : 4  (contrôle négatif : attendu 4)
+   carte 1: y 919..1089  hauteur=171 px  bord droit x=1032  remplissage(700-760)=(46, 33, 20)  
+   carte 2: y 1106..1267  hauteur=162 px  bord droit x=1029  remplissage(700-760)=(36, 28, 20)  gouttière avec la précédente =  16 px
+   carte 3: y 1288..1449  hauteur=162 px  bord droit x=1029  remplissage(700-760)=(36, 28, 20)  gouttière avec la précédente =  20 px
+   carte 4: y 1470..1632  hauteur=163 px  bord droit x=1029  remplissage(700-760)=(36, 28, 20)  gouttière avec la précédente =  20 px
+   gouttières : [16, 20, 20]
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+
+-- CAP 1080x2400 --  fond de page (médiane 24x24) = (30, 22, 16)
+   runs détectés : 4  (contrôle négatif : attendu 4)
+   carte 1: y 970..1136  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(46, 34, 22)  
+   carte 2: y 1151..1317  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  14 px
+   carte 3: y 1332..1499  hauteur=168 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  14 px
+   carte 4: y 1514..1680  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  14 px
+   gouttières : [14, 14, 14]
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920_bas.png
+
+-- CAP 1920 bas --  fond de page (médiane 24x24) = (31, 23, 17)
+   runs détectés : 4  (contrôle négatif : attendu 4)
+   carte 1: y 649..815  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(46, 34, 22)  
+   carte 2: y 831..997  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  15 px
+   carte 3: y 1012..1178  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  14 px
+   carte 4: y 1194..1360  hauteur=167 px  bord droit x=1033  remplissage(700-760)=(34, 28, 22)  gouttière avec la précédente =  15 px
+   gouttières : [15, 14, 15]
+
+########## 03-medaillon.py ##########
+=== 03 — médaillon ===
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF c59  carte1 La Coil
+   boîte du médaillon = (85,950,178,1057)  94x108 px   remplissage de carte=(46, 33, 20)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [80, 84, 86, 88, 90, 92, 92, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 92, 92, 92, 92, 90, 90, 90, 88, 88, 88, 86, 85, 84, 82, 82, 80, 80, 78, 76, 74, 72, 70, 68, 66, 64, 62, 60, 56, 54, 50, 46, 42, 38, 32, 22]
+   largeur pleine=94 px · dernière ligne pleine à 72/108 = 67 % de la hauteur · DERNIÈRE LIGNE = 22 px (23 % de la largeur pleine)
+   remplissage interne=(74, 54, 24)  seuil d'initiale=73  pixels d'INITIALE=406  bbox=(97, 987, 165, 1044)
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF c59  carte2 Tarcum
+   boîte du médaillon = (85,1133,178,1240)  94x108 px   remplissage de carte=(36, 28, 20)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [80, 84, 86, 88, 90, 92, 92, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 92, 92, 92, 90, 90, 90, 90, 88, 88, 86, 86, 84, 84, 82, 82, 80, 80, 78, 76, 74, 72, 70, 68, 66, 64, 62, 60, 56, 54, 50, 46, 42, 38, 30, 20]
+   largeur pleine=94 px · dernière ligne pleine à 72/108 = 67 % de la hauteur · DERNIÈRE LIGNE = 20 px (21 % de la largeur pleine)
+   remplissage interne=(58, 45, 32)  seuil d'initiale=67  pixels d'INITIALE=369  bbox=(97, 1171, 165, 1227)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP2400  carte1 La Coil
+   boîte du médaillon = (78,999,171,1106)  94x108 px   remplissage de carte=(46, 34, 22)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [75, 80, 83, 85, 87, 89, 90, 91, 93, 93, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 93, 92, 91, 89, 87, 86, 84, 81, 77]
+   largeur pleine=94 px · dernière ligne pleine à 98/108 = 91 % de la hauteur · DERNIÈRE LIGNE = 77 px (82 % de la largeur pleine)
+   remplissage interne=(73, 53, 22)  seuil d'initiale=71  pixels d'INITIALE=0  bbox=None
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP2400  carte2 Tarcum
+   boîte du médaillon = (78,1181,171,1288)  94x108 px   remplissage de carte=(34, 28, 22)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [78, 81, 84, 86, 88, 89, 91, 92, 93, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 93, 92, 91, 89, 88, 86, 84, 81, 78, 74]
+   largeur pleine=94 px · dernière ligne pleine à 97/108 = 90 % de la hauteur · DERNIÈRE LIGNE = 74 px (79 % de la largeur pleine)
+   remplissage interne=(59, 46, 34)  seuil d'initiale=68  pixels d'INITIALE=0  bbox=None
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF c59  carte3 Gorge-de-Fer
+   boîte du médaillon = (85,1315,178,1422)  94x108 px   remplissage de carte=(36, 28, 20)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [80, 84, 86, 88, 90, 92, 92, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 92, 92, 92, 90, 90, 90, 90, 88, 88, 86, 86, 84, 84, 82, 82, 80, 80, 78, 76, 74, 72, 70, 68, 66, 64, 62, 60, 56, 54, 50, 46, 42, 38, 30, 20]
+   largeur pleine=94 px · dernière ligne pleine à 72/108 = 67 % de la hauteur · DERNIÈRE LIGNE = 20 px (21 % de la largeur pleine)
+   remplissage interne=(58, 45, 32)  seuil d'initiale=67  pixels d'INITIALE=462  bbox=(97, 1352, 165, 1409)
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF c59  carte4 Saltline
+   boîte du médaillon = (85,1498,178,1605)  94x108 px   remplissage de carte=(36, 28, 20)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [80, 84, 86, 88, 90, 92, 92, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 92, 92, 92, 90, 90, 90, 90, 88, 88, 86, 86, 84, 84, 82, 82, 80, 80, 78, 76, 74, 72, 70, 68, 66, 64, 62, 60, 56, 54, 50, 46, 42, 38, 30, 20]
+   largeur pleine=94 px · dernière ligne pleine à 72/108 = 67 % de la hauteur · DERNIÈRE LIGNE = 20 px (21 % de la largeur pleine)
+   remplissage interne=(58, 45, 32)  seuil d'initiale=67  pixels d'INITIALE=434  bbox=(97, 1535, 165, 1592)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP2400  carte3 Gorge-de-Fer
+   boîte du médaillon = (78,1362,171,1469)  94x108 px   remplissage de carte=(34, 28, 22)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [75, 80, 83, 85, 87, 89, 90, 91, 92, 93, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 93, 92, 91, 90, 89, 87, 85, 83, 80, 75]
+   largeur pleine=94 px · dernière ligne pleine à 97/108 = 90 % de la hauteur · DERNIÈRE LIGNE = 75 px (80 % de la largeur pleine)
+   remplissage interne=(59, 46, 34)  seuil d'initiale=68  pixels d'INITIALE=0  bbox=None
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP2400  carte4 Saltline
+   boîte du médaillon = (78,1543,171,1650)  94x108 px   remplissage de carte=(34, 28, 22)
+   profil de largeur, ligne par ligne (108 lignes) :
+      [74, 78, 81, 84, 86, 88, 89, 91, 92, 93, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 94, 93, 92, 91, 89, 88, 86, 84, 81, 78]
+   largeur pleine=94 px · dernière ligne pleine à 98/108 = 91 % de la hauteur · DERNIÈRE LIGNE = 78 px (83 % de la largeur pleine)
+   remplissage interne=(59, 46, 34)  seuil d'initiale=68  pixels d'INITIALE=0  bbox=None
+
+-- lecture (témoin : carte 2, non sélectionnée des deux côtés) --
+   boîte identique 94x108 px ⇒ la place ne change pas, la silhouette oui.
+   RÉF : pleine largeur jusqu'à 67 % de la hauteur, puis rétrécissement continu
+         jusqu'à 20 px sur la dernière ligne (21 % de la largeur pleine) = une POINTE.
+         (carte 1 : 67 % et 22 px — même silhouette, l'état sélectionné ne la change pas)
+   JEU : pleine largeur jusqu'à 90-91 %, dernière ligne 74-77 px (79-82 %) = un COIN ARRONDI.
+   initiale : encre > 0 sur les QUATRE cartes de la réf, 0 sur les QUATRE du jeu.
+
+########## 04-textes.py ##########
+=== 04 — textes ===
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF titre « Le coup de ce soir »
+   bbox encre totale = (51, 479, 506, 520)   largeur=456 px  hauteur=42 px  n=5196
+   1er glyphe = (51, 480, 79, 511)  hauteur de capitale = 32 px   retrait gauche x=51
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP titre « Le prochain coup »
+   bbox encre totale = (48, 551, 464, 593)   largeur=417 px  hauteur=43 px  n=5866
+   1er glyphe = (48, 552, 75, 584)  hauteur de capitale = 33 px   retrait gauche x=48
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF sous-titre (même chaîne)
+   bbox encre totale = (51, 543, 877, 566)   largeur=827 px  hauteur=24 px  n=4505
+   1er glyphe = (51, 543, 67, 561)  hauteur de capitale = 19 px   retrait gauche x=51
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP sous-titre (même chaîne)
+   bbox encre totale = (47, 598, 874, 622)   largeur=828 px  hauteur=25 px  n=5173
+   1er glyphe = (47, 599, 64, 617)  hauteur de capitale = 19 px   retrait gauche x=47
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF label LES QUATRE FAMILLES
+   bbox encre totale = (52, 874, 685, 895)   largeur=634 px  hauteur=22 px  n=4304
+   1er glyphe = (52, 875, 63, 891)  hauteur de capitale = 17 px   retrait gauche x=52
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP label LES QUATRE FAMILLES
+   bbox encre totale = (49, 925, 706, 952)   largeur=658 px  hauteur=28 px  n=7776
+   1er glyphe = (49, 925, 64, 947)  hauteur de capitale = 23 px   retrait gauche x=49
+
+-- contrôle positif : sous-titre, chaîne identique --
+   réf largeur=827  jeu largeur=828  delta=1 px (+0.1 %)
+   réf x0=51  jeu x0=47  delta retrait=-4 px
+
+-- label de section : largeur ramenée à hauteur de capitale égale --
+   réf : largeur=634 px à hauteur de capitale 17 px
+   jeu : largeur=658 px à hauteur de capitale 23 px  (+35 % de capitale)
+   jeu ramené à 17 px de capitale : 486 px contre 634 px en réf = -23 %
+   (même chaîne, même famille : à capitale égale, une largeur plus COURTE = interlettrage plus serré)
+
+-- rythme titre → sous-titre (bas d'encre du titre → haut d'encre du sous-titre) --
+   réf : 23 px    jeu : 5 px    delta = -18 px
+
+########## 05-rythme.py ##########
+=== 05 — rythme vertical ===
+  ouvert 1080x2102  reference-1080x2102.png
+
+-- RÉF cadre 59 --
+   plaque crème (lignes > 180) : [(643, 706), (725, 756), (775, 840)]
+   plaque : y 643..840  hauteur=198 px   x 50..1029  largeur=980 px
+   contrôle positif — couleur de la plaque (médiane 40x40) = (242, 236, 224)  (n=1600)
+   contrôle négatif — plaques détectées AU-DESSUS (bande de titre brune) : 0 (attendu 0)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+
+-- CAP 1080x2400 --
+   plaque crème (lignes > 180) : [(725, 796), (814, 919)]
+   plaque : y 725..919  hauteur=195 px   x 46..1033  largeur=988 px
+   contrôle positif — couleur de la plaque (médiane 40x40) = (242, 236, 224)  (n=1600)
+   contrôle négatif — plaques détectées AU-DESSUS (bande de titre brune) : 0 (attendu 0)
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+
+-- CAP 1920 arrivée --
+   plaque crème (lignes > 180) : [(624, 695), (713, 818)]
+   plaque : y 624..818  hauteur=195 px   x 46..1033  largeur=988 px
+   contrôle positif — couleur de la plaque (médiane 40x40) = (242, 236, 224)  (n=1600)
+   contrôle négatif — plaques détectées AU-DESSUS (bande de titre brune) : 0 (attendu 0)
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920_bas.png
+
+-- CAP 1920 défilé --
+   plaque crème (lignes > 180) : [(404, 475), (493, 598)]
+   plaque : y 404..598  hauteur=195 px   x 46..1033  largeur=988 px
+   contrôle positif — couleur de la plaque (médiane 40x40) = (242, 236, 224)  (n=1600)
+   contrôle négatif — plaques détectées AU-DESSUS (bande de titre brune) : 0 (attendu 0)
+
+-- écarts de rythme (bas de la plaque crème → repères suivants) --
+   RÉF cadre 59: plaque bas y=840 → label top y=874 : 34 px ; label bas y=895 → carte1 top y=919 : 24 px
+   CAP 1080x2400: plaque bas y=919 → label top y=925 : 6 px ; label bas y=952 → carte1 top y=970 : 18 px
+   CAP 1920 arrivée: plaque bas y=818 → label top y=824 : 6 px ; label bas y=851 → carte1 top y=869 : 18 px
+   CAP 1920 défilé: plaque bas y=598 → label top y=604 : 6 px ; label bas y=631 → carte1 top y=649 : 18 px
+
+-- liseré bas de la bande de titre → haut de la plaque crème --
+   RÉF cadre 59: bas du liseré y=607 → haut de plaque y=643 : 36 px
+   CAP 1080x2400: bas du liseré y=715 → haut de plaque y=725 : 10 px
+
+-- le bandeau du bas est mesuré par 07 (colonne x=20, hors cartes) --
+
+########## 06-plaque-badge-cta.py ##########
+=== 06 — plaque, badge, bandeau bas, CTA ===
+
+-- lignes de texte de la plaque crème --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59: 2 lignes [(699, 727), (749, 775)]
+      ligne 1: y 699..727  h=29  x 242..817  largeur=576  encre=4320  densité=0.259
+      ligne 2: y 749..775  h=27  x 242..662  largeur=421  encre=3952  densité=0.348
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: 2 lignes [(789, 813), (828, 853)]
+      ligne 1: y 789..813  h=25  x 239..965  largeur=727  encre=3652  densité=0.201
+      ligne 2: y 828..853  h=26  x 239..455  largeur=217  encre=1262  densité=0.224
+
+-- graisse : voir 06b (segmentation en mots, chasse + densité) --
+
+-- badge de la carte 1 (réf « CE SOIR » / jeu « EN COURS ») --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59: boîte du badge = (824, 979, 994, 1029)  171x51 px  liseré 3 px  couleur=(138, 106, 34)  encre or=2034
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: boîte du badge = (832, 1029, 1001, 1076)  170x48 px  liseré 3 px  couleur=(138, 106, 34)  encre or=2457
+   (l'encre or diffère parce que le MOT diffère : « CE SOIR » 7 signes / « EN COURS » 8)
+
+-- bouton CTA : boîte par son liseré (colonne x=60) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59: liseré du bouton sur x=60 aux lignes [1938, 1939, 1940, 2040] … [1940, 2040, 2041, 2042]  ⇒ hauteur=105 px ; sur la LIGNE HAUTE y=1938 (dans les arrondis) : x 59..1020 = 962 px — la largeur pleine de la boîte est donnée par 07 (bbox)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: liseré du bouton sur x=60 aux lignes [1992, 1993, 1994, 2094] … [2094, 2095, 2096, 2097]  ⇒ hauteur=106 px ; sur la LIGNE HAUTE y=1992 (dans les arrondis) : x 57..1022 = 966 px — la largeur pleine de la boîte est donnée par 07 (bbox)
+
+########## 06b-graisse-mots.py ##########
+=== 06b — graisse, mot par mot ===
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF  plaque ligne 1  (7 mots détectés, 7 attendus)
+                 On  x 242..289  chasse= 48 px  encre=  362  densité=0.222
+             envoie  x 303..412  chasse=110 px  encre=  805  densité=0.215
+                Lt.  x 427..474  chasse= 48 px  encre=  429  densité=0.263
+               Kest  x 491..574  chasse= 84 px  encre=  935  densité=0.327
+               chez  x 588..663  chasse= 76 px  encre=  568  densité=0.220
+                 La  x 678..721  chasse= 44 px  encre=  415  densité=0.277
+              Coil,  x 736..817  chasse= 82 px  encre=  808  densité=0.290
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP  plaque ligne 1  (9 mots détectés, 9 attendus)
+                 On  x 239..285  chasse= 47 px  encre=  270  densité=0.191
+             envoie  x 300..409  chasse=110 px  encre=  558  densité=0.169
+                Lt.  x 425..465  chasse= 41 px  encre=  210  densité=0.171
+               Kest  x 483..555  chasse= 73 px  encre=  451  densité=0.206
+               chez  x 570..644  chasse= 75 px  encre=  428  densité=0.190
+                 La  x 660..702  chasse= 43 px  encre=  366  densité=0.284
+              Coil,  x 718..798  chasse= 81 px  encre=  653  densité=0.269
+                sur  x 816..868  chasse= 53 px  encre=  281  densité=0.177
+              leurs  x 882..965  chasse= 84 px  encre=  440  densité=0.175
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF  plaque ligne 2  (3 mots détectés, 3 attendus)
+                sur  x 242..296  chasse= 55 px  encre=  381  densité=0.216
+              leurs  x 308..402  chasse= 95 px  encre=  967  densité=0.318
+     installations.  x 417..662  chasse=246 px  encre= 2604  densité=0.331
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP  plaque ligne 2  (1 mots détectés, 1 attendus)
+     installations.  x 239..455  chasse=217 px  encre= 1262  densité=0.188
+
+-- rapport jeu/réf de l'encre, mot à mot (fenêtres de 28 px des deux côtés) --
+  ouvert 1080x2102  reference-1080x2102.png
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+                 On  encre réf=  362  jeu=  270  rapport jeu/réf=0.75   romaine des 2 côtés
+             envoie  encre réf=  805  jeu=  558  rapport jeu/réf=0.69   romaine des 2 côtés
+                Lt.  encre réf=  429  jeu=  210  rapport jeu/réf=0.49   gras réf → romaine jeu
+               Kest  encre réf=  935  jeu=  451  rapport jeu/réf=0.48   gras réf → romaine jeu
+               chez  encre réf=  568  jeu=  428  rapport jeu/réf=0.75   romaine des 2 côtés
+                 La  encre réf=  415  jeu=  366  rapport jeu/réf=0.88   gras des 2 côtés
+              Coil,  encre réf=  802  jeu=  655  rapport jeu/réf=0.82   gras des 2 côtés
+                sur  encre réf=  381  jeu=  281  rapport jeu/réf=0.74   romaine des 2 côtés
+              leurs  encre réf=  967  jeu=  440  rapport jeu/réf=0.46   gras réf → romaine jeu
+     installations.  encre réf= 2604  jeu= 1262  rapport jeu/réf=0.48   gras réf → romaine jeu
+   ⇒ les mots romains des deux côtés tombent vers 0,69-0,75 : c'est le PLANCHER
+     d'anti-crénelage du jeu (encre la plus sombre identique, (42,33,24) vs (42,34,22) ;
+     à seuil 190 les comptes se rejoignent, à seuil 110 ils divergent de 33 %).
+     Les quatre emphases tombent vers 0,45-0,49, soit bien SOUS ce plancher — mais c'est la
+     CHASSE, insensible au plancher, qui tranche B4 ; la densité ne fait que corroborer.
+
+-- plancher d'anti-crénelage, mesuré par balayage de seuil (mot « envoie ») --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF « envoie » : <110:690 <130:770 <150:805 <170:848 <190:898
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP « envoie » : <110:464 <130:505 <150:558 <170:673 <190:820
+
+-- lecture --
+   romaine des 2 côtés : « envoie » 110/110 px · « chez » 76/75 px · « On » 48/47 px   (ÉGAL)
+   gras    des 2 côtés : « La » 44/43 px · « Coil, » 82/81 px                           (ÉGAL)
+   emphases perdues    : « Lt. » 48→41 (−15 %) · « Kest » 84→73 (−13 %)
+                         « leurs » 95→84 (−12 %) · « installations. » 246→217 (−12 %)
+                         rapports d'encre jeu/réf : voir le tableau ci-dessus.
+                         (« leurs » passe de la ligne 2 à la ligne 1 : le retour à la ligne
+                          diffère parce que la chaîne du jeu est plus courte — pas un écart.)
+
+########## 07-bandeau-cta-contraste.py ##########
+=== 07 — bandeau bas, CTA, contrastes, palette ===
+
+-- frontière corps → bandeau du bas (colonne x=20, hors cartes) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59: y=1780   corps au-dessus=(23, 18, 19)   bandeau en dessous=(20, 26, 33)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: y=1895   corps au-dessus=(25, 19, 18)   bandeau en dessous=(22, 28, 34)
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+   CAP 1920: y=1415   corps au-dessus=(18, 16, 14)   bandeau en dessous=(22, 28, 34)
+
+-- bouton CTA --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59: bbox=(50, 1938, 1029, 2042)  980x105 px
+      contrôle positif — liseré or (médiane 20x3)=(90, 74, 42)   remplissage du bouton=(36, 28, 17)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: bbox=(51, 1992, 1028, 2097)  978x106 px
+      contrôle positif — liseré or (médiane 20x3)=(90, 74, 42)   remplissage du bouton=(34, 28, 13)
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+   CAP 1920: bbox=(51, 1512, 1028, 1617)  978x106 px
+      contrôle positif — liseré or (médiane 20x3)=(90, 74, 42)   remplissage du bouton=(34, 28, 13)
+
+-- contrastes (encre la plus sombre/claire vs médiane du fond local) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF titre: encre=(240, 223, 196)  fond=(32, 24, 15)  contraste=13.39:1
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP titre: encre=(240, 223, 196)  fond=(34, 22, 13)  contraste=13.51:1
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF sous-titre: encre=(154, 138, 106)  fond=(32, 24, 15)  contraste=5.19:1
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP sous-titre: encre=(154, 138, 106)  fond=(34, 22, 13)  contraste=5.23:1
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF label 4 familles: encre=(138, 127, 107)  fond=(33, 24, 16)  contraste=4.43:1
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP label 4 familles: encre=(138, 127, 106)  fond=(35, 26, 18)  contraste=4.34:1
+
+-- palette globale (quantification 8 couleurs sur la moitié haute du corps) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF cadre 59 (zone y 430..1640) :
+      (37, 28, 20)   37.8 %
+      (33, 25, 17)   17.2 %
+      (53, 41, 29)   16.0 %
+      (205, 196, 181)   15.3 %
+      (28, 21, 15)   10.1 %
+      (35, 28, 20)    3.6 %
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400 (zone y 505..1700) :
+      (35, 28, 22)   39.4 %
+      (34, 23, 15)   19.9 %
+      (206, 198, 182)   15.9 %
+      (54, 42, 29)   15.0 %
+      (28, 20, 15)    6.5 %
+      (33, 28, 22)    3.2 %
+
+########## 07b-cadran.py ##########
+=== 07b — cadran de chaleur (chrome partagé) ===
+  ouvert 1080x2102  reference-1080x2102.png
+-- RÉF cadre 59
+   runs or sur la colonne x=540 : [(25, 31), (115, 126), (164, 164), (212, 218)]
+   anneau : haut (25, 31), bas (212, 218)  ⇒ DIAMÈTRE VERTICAL = 194 px  centre Y=121.5
+   corde à y=121 : x 443..636 = 194 px   centre X=539.5  (contrôle positif)
+   contrôle négatif — bbox naïve de tout l'or = (443, 25, 636, 218) (194x194)
+   or sous l'anneau (y > 222) : aucun
+   blocs de texte clair (or exclu) dans le cadran : [(136, 165), (174, 190)]
+      y 136..165  hauteur de capitale=30 px  x 490..588  largeur=99 px  ·  bas de l'anneau y=218 ⇒ DANS le cadran
+      y 174..190  hauteur de capitale=17 px  x 469..605  largeur=137 px  ·  bas de l'anneau y=218 ⇒ DANS le cadran
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+-- CAP 1080x2400
+   runs or sur la colonne x=540 : [(18, 22), (118, 130), (197, 201), (215, 231)]
+   anneau : haut (18, 22), bas (197, 201)  ⇒ DIAMÈTRE VERTICAL = 184 px  centre Y=109.5
+   corde à y=109 : x 448..631 = 184 px   centre X=539.5  (contrôle positif)
+   contrôle négatif — bbox naïve de tout l'or = (380, 18, 699, 231) (320x214)
+   or sous l'anneau (y > 205) : [(215, 231)]  ⇒ le losange
+   blocs de texte clair (or exclu) dans le cadran : [(161, 174)]
+      y 161..174  hauteur de capitale=14 px  x 494..586  largeur=93 px  ·  bas de l'anneau y=201 ⇒ DANS le cadran
+
+-- lecture --
+   diamètre de l'anneau : 194 px (réf) → 184 px (jeu) = −10 px (−5,2 %), même centre X.
+   « CHALEUR » est DANS le cadran des deux côtés ; sa hauteur de capitale passe de 17 à 14 px.
+   « Tiède » (bloc serif de 30 px en réf) est absent du jeu : c'est une VALEUR (compte sans
+   session), pas une forme — ASSUMÉ par le dossier.
+   Le losange or sous l'anneau n'existe que dans le jeu (EN TROP).
+
+########## 08-autres-resolutions.py ##########
+=== 08 — autres résolutions ===
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+
+-- CAP 1080x2400 --  frontière du bandeau bas y=1895
+   cartes détectées au-dessus du bandeau : 4  [(970, 1136), (1151, 1317), (1332, 1499), (1514, 1680)]
+      carte 1: y 970..1136  hauteur=167 px entière
+      carte 2: y 1151..1317  hauteur=167 px entière
+      carte 3: y 1332..1499  hauteur=168 px entière
+      carte 4: y 1514..1680  hauteur=167 px entière
+   ⇒ cartes ENTIÈRES : 4 / 4   (tronquées : 0, non rendues : 0)
+   contrôle positif — carte 1 : x 46..1033  largeur=988 px = 91.5 % de l'écran
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+
+-- CAP 1920 (arrivée) --  frontière du bandeau bas y=1415
+   cartes détectées au-dessus du bandeau : 3  [(869, 1035), (1050, 1216), (1232, 1387)]
+      carte 1: y 869..1035  hauteur=167 px entière
+      carte 2: y 1050..1216  hauteur=167 px entière
+      carte 3: y 1232..1387  hauteur=156 px ⚠ TRONQUÉE au pli de défilement
+   ⇒ cartes ENTIÈRES : 2 / 4   (tronquées : 1, non rendues : 1)
+   contrôle positif — carte 1 : x 46..1033  largeur=988 px = 91.5 % de l'écran
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920_bas.png
+
+-- CAP 1920 (défilé) --  frontière du bandeau bas y=1415
+   cartes détectées au-dessus du bandeau : 4  [(649, 815), (831, 997), (1012, 1178), (1194, 1360)]
+      carte 1: y 649..815  hauteur=167 px entière
+      carte 2: y 831..997  hauteur=167 px entière
+      carte 3: y 1012..1178  hauteur=167 px entière
+      carte 4: y 1194..1360  hauteur=167 px entière
+   ⇒ cartes ENTIÈRES : 4 / 4   (tronquées : 0, non rendues : 0)
+   contrôle positif — carte 1 : x 46..1033  largeur=988 px = 91.5 % de l'écran
+
+-- barre d'onglets du bas (présente ? déborde-t-elle ?) --
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: encre de la barre bbox=(208, 2320, 853, 2341)  n=2401  (bas de l'image y=2399)
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+   CAP 1920 (arrivée): encre de la barre bbox=(208, 1840, 853, 1861)  n=2401  (bas de l'image y=1919)
+
+-- indicateur de défilement (colonne de droite x 1070-1079) --
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+   CAP 1920 (arrivée): pixels clairs dans la gouttière droite = 3280
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920_bas.png
+   CAP 1920 (défilé): pixels clairs dans la gouttière droite = 3176
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 1080x2400: pixels clairs dans la gouttière droite = 0
+
+########## 09-source.py ##########
+=== 09 — source de la maquette ===
+  pages HTML de l'atelier : 25
+
+-- occurrences dans TOUTES les pages de l'atelier --
+   'CE SOIR'                                  total= 17   [('ecrans-brennar-6-sans-pastilles.html', 8), ('ecrans-brennar-6.html', 8), ('ecrans-brennar-conflit-proposes-2026-09-24.html', 1)]
+   'EN COURS'                                 total=  2   [('ecrans-brennar-6-sans-pastilles.html', 1), ('ecrans-brennar-6.html', 1)]
+   'Le coup de ce soir'                       total=  9   [('ecrans-brennar-6-sans-pastilles.html', 3), ('ecrans-brennar-6.html', 3), ('ecrans-brennar-conflit-proposes-2026-09-24.html', 2), ('serie6-matieres-sur-la-ville.html', 1)]
+   'Le prochain coup'                         total=  0   []
+   'Je pars ce soir'                          total=  7   [('ecrans-brennar-6-sans-pastilles.html', 3), ('ecrans-brennar-6.html', 3), ('ecrans-brennar-conflit-proposes-2026-09-24.html', 1)]
+   'J’y vais'                                 total=  0   []
+   'L’ENVOYER CE SOIR'                        total=  9   [('ecrans-brennar-6-sans-pastilles.html', 4), ('ecrans-brennar-6.html', 4), ('ecrans-brennar-conflit-proposes-2026-09-24.html', 1)]
+   'ZZZ-chaine-inventee-controle-negatif'     total=  0   []
+
+-- ecrans-brennar-6.html : 177 cadres --
+   étiquette du cadre 59 : 'Le premier coup — on n’a jamais croisé personne — réplique sans orateur (arbitra'
+   étiquette du cadre 64 : 'Ce qu’on ne peut pas faire'
+
+-- dans quel cadre tombe chaque chaîne ? --
+   'CE SOIR'              cadres [54, 59, 60, 61, 65]
+        cadre 54 = 'Envoyer — la ficelle à tendre'
+        cadre 59 = 'Le premier coup — on n’a jamais croisé personne — réplique sans orateu'
+        cadre 60 = 'Le septième coup — la vendetta est visible — réplique sans orateur (ar'
+        cadre 61 = 'Deux choses ne collent pas — état INATTEIGNABLE côté client (décision '
+        cadre 65 = 'v1 — la table du fond'
+   'EN COURS'             cadres [169]
+        cadre 169 = '㉚ Reconstruire une route — après le geste : « En reconstruction »'
+   'Le prochain coup'     cadres []   (nulle part)
+
+-- animation --
+   @keyframes déclarés dans toute la page : 290
+   règles CSS préfixées .cfl6            : 57
+   règles .cfl6 portant « animation »    : 0
+
+-- lecture --
+   « EN COURS » n'est PAS un mot de cet écran : il n'apparaît que dans le cadre 169 (écran ㉚).
+   « Le prochain coup » et « J'y vais » n'existent dans AUCUNE page de l'atelier.
+   La source ne déclare AUCUNE animation sur .cfl6 : le cadre 59 est une image statique.
+   (Rappel du mandat : l'animation est VOULUE sur les écrans neufs — un pixel qui bouge dans
+    le jeu n'est donc pas classé en écart ici.)
+
+########## 10-fiches.py ##########
+=== 10 — fiches complémentaires ===
+
+-- portrait de la plaque (contrôle POSITIF) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF: disque bbox=(89, 679, 211, 800)  123x122 px (⌀ 11.4 % de l'écran)  couleur=(221, 211, 192)  encre=11956
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP: disque bbox=(86, 761, 207, 882)  122x122 px (⌀ 11.3 % de l'écran)  couleur=(221, 211, 192)  encre=11926
+
+-- bande de titre : du haut du brun au liseré bas (contrôle NÉGATIF) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF: bande y 434..603  hauteur=170 px ; liseré bas à y=604 ((61, 48, 36))
+      bloc titre+sous-titre y 479..566 ⇒ vide AU-DESSUS=45 px, vide EN DESSOUS=37 px
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP: bande y 504..710  hauteur=207 px ; liseré bas à y=711 ((61, 49, 34))
+      bloc titre+sous-titre y 551..622 ⇒ vide AU-DESSUS=47 px, vide EN DESSOUS=88 px
+
+-- libellé du CTA et note du geste --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF: libellé or bbox=(96, 1976, 503, 2001)  largeur=408 px (37.8 %)  hauteur de capitale=26 px  encre=4294
+      note « pas de rappel possible » bbox=(727, 1980, 985, 2002)  largeur=259 px  hauteur de capitale=23 px
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP: libellé or bbox=(93, 2030, 317, 2057)  largeur=225 px (20.8 %)  hauteur de capitale=28 px  encre=3004
+      note « pas de rappel possible » bbox=(708, 2034, 987, 2057)  largeur=280 px  hauteur de capitale=24 px
+
+-- réplique du bandeau bas (italique) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF: 2 ligne(s) [(1826, 1856), (1869, 1893)]
+      y 1826..1856  x 52..935  largeur=884 px (81.9 %)
+      y 1869..1893  x 50..201  largeur=152 px (14.1 %)
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP: 1 ligne(s) [(1932, 1962)]
+      y 1932..1962  x 52..990  largeur=939 px (86.9 %)
+
+-- bandes de texte DANS les cartes 1 et 2 (colonne du nom, x 200..790) --
+  ouvert 1080x2102  reference-1080x2102.png
+   RÉF carte 1: 3 bandes [(957, 983), (997, 1021), (1029, 1051)]
+      y 957..983  h=27  x 212..344  largeur=133 px
+      y 997..1021  h=25  x 213..790  largeur=578 px
+      y 1029..1051  h=23  x 213..274  largeur=62 px
+   RÉF carte 2: 1 bandes [(1155, 1219)]
+      y 1155..1219  h=65  x 211..799  largeur=589 px
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP carte 1: 1 bandes [(1025, 1085)]
+      y 1025..1085  h=61  x 206..798  largeur=593 px
+   CAP carte 2: 1 bandes [(1208, 1267)]
+      y 1208..1267  h=60  x 204..797  largeur=594 px
+
+-- barre d'onglets du shell (EN TROP vs le gabarit 9:17,5) --
+  ouvert 1080x2400  planche_le_conflit_design_system_1080x2400.png
+   CAP 2400: libellés d'onglets bbox=(208, 2320, 853, 2341)  largeur=646 px (59.8 %)  bas d'encre y=2341 / bas d'image y=2399 ⇒ marge=58 px, rien de coupé
+  ouvert 1080x1920  planche_le_conflit_design_system_1080x1920.png
+   CAP 1920: libellés d'onglets bbox=(208, 1840, 853, 1861)  largeur=646 px (59.8 %)  bas d'encre y=1861 / bas d'image y=1919 ⇒ marge=58 px, rien de coupé
+

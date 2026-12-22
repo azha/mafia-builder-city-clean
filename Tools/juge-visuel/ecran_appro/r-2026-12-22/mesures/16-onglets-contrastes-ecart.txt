@@ -1,0 +1,24 @@
+A. LE HUD EST-IL PARTAGÉ ? — y 0..230 de ㉚ contre d'autres écrans de la même série
+   E05_Loi_1080x2400.png (1080, 2400)  → 0 px diffèrent de ㉚ sur 248400 (0.00 %)
+   E07_Boutique_1080x2400.png (1080, 2400)  → 0 px diffèrent de ㉚ sur 248400 (0.00 %)
+   E02_Carnet_1080x2400.png (1080, 2400)  → 0 px diffèrent de ㉚ sur 248400 (0.00 %)
+
+B. BARRE D'ONGLETS (jeu) — la maquette la coupe à y 2070-2102 : pas d'homologue
+   image (1080, 2400)  barre : y 2152..2400 (hauteur 249 px)
+   médaillon « EMPIRE » : centre (258, 2253), rayon 62 px (Ø 124 px), fond L=20
+   sauts de luminance > 8/255 dans le disque de rayon 48 px : 0 → AUCUNE icône : un dégradé radial nu
+
+C1. CONTRASTES DES PETITS TEXTES (doctrine : ≥ 4,5:1)
+   « À QUOI ÇA SERT » sur le papier
+      maquette encre (114, 101, 82) fond (239, 231, 214) →  4.62:1
+      jeu      encre (114, 101, 83) fond (239, 231, 214) →  4.61:1
+   « ça part du compte… » sur la bande
+      maquette encre (154, 138, 106) fond (36, 28, 17) →  4.98:1
+      jeu      encre (154, 138, 106) fond (34, 28, 13) →  5.01:1
+   sous-titre d'écran sur la plaque
+      maquette encre (154, 143, 120) fond (30, 27, 22) →  5.37:1
+      jeu      encre (154, 143, 120) fond (28, 28, 22) →  5.36:1
+
+C2. ÉCART « bas du papier du bon → haut du panneau La chaîne » (jeu)
+   1080x1920 (1080, 1920) : bas du papier y=1119, haut de la plaque du panneau y=1163  → écart 44 px
+   1080x2400 bas (1080, 2400) : bas du papier y=1226, haut de la plaque du panneau y=1271  → écart 45 px

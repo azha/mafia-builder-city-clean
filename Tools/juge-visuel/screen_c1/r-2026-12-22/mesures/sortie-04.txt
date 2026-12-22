@@ -1,0 +1,56 @@
+============================================================================================
+A. RYTHME VERTICAL — colonne x=60 (dans la gouttiere gauche du panneau)
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+  REFERENCE  filets OR  : [(452, 454), (640, 646), (1902, 1904), (1993, 1995), (2076, 2078)]
+             bords plaque: [(481, 483), (679, 681), (790, 792), (825, 827), (1867, 1869), (2097, 2097)]
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+  2400       filets OR  : [(522, 524), (716, 723)]
+             bords plaque: [(540, 542), (756, 758), (911, 913), (947, 949), (1860, 1863)]
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+  1920       filets OR  : [(421, 424), (616, 622)]
+             bords plaque: [(440, 442), (656, 658), (811, 813), (846, 849), (1380, 1383)]
+
+  lecture : [cerne haut] [filet de l'enseigne] ... [CTA haut] [CTA bas] [cerne bas]
+
+============================================================================================
+B. LARGEURS — compteurs et CTA (bords verticaux, 3 boites + le CTA)
+  REFERENCE  bords compteurs x=[(50, 52), (359, 361), (384, 386), (693, 695), (718, 720), (1027, 1029)]
+             largeurs des 3 boites = [312, 312, 312]   (REFERENCE attendue : 3 x 312)
+  2400       bords compteurs x=[(46, 49), (333, 336), (358, 361), (705, 708), (730, 733), (1030, 1033)]
+             largeurs des 3 boites = [291, 351, 304]   (REFERENCE attendue : 3 x 312)
+  1920       bords compteurs x=[(46, 49), (333, 336), (358, 361), (705, 708), (730, 733), (1030, 1033)]
+             largeurs des 3 boites = [291, 351, 304]   (REFERENCE attendue : 3 x 312)
+  REFERENCE  CTA : [(50, 1029)]  largeur = [980]
+  2400       CTA : [(93, 986)]  largeur = [894]
+  1920       CTA : [(93, 986)]  largeur = [894]
+
+============================================================================================
+C. ABSENT EN JEU
+  C1. filet laiton BAS qui ferme le cadre (REF y 2076-2078, pleine largeur)
+     REFERENCE  -> [(2076, 2078)]
+     2400       -> AUCUN
+     1920       -> AUCUN
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x2400.png  ->  1080x2400
+     2400_bas   -> AUCUN
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x1920.png  ->  1080x1920
+     1920_bas   -> AUCUN
+  C2. pastille d'ANGLE sous le district d'une carte A LA UNE
+      (REF : texte « ANGLE ACCIDENT » y 1121-1136 ; on compte les lignes d'encre
+       entre le district et le bord bas de la carte, pour chaque carte visible)
+     REFERENCE carte 1    y 1066-1187 : lignes d'encre apres le district -> [(1066, 1081), (1121, 1135)]
+     2400 carte 1         y 1222-1278 : lignes d'encre apres le district -> [(1222, 1277)]
+     2400 carte 2         y 1560-1608 : lignes d'encre apres le district -> [(1560, 1575)]
+     2400 carte 3         y 1830-1858 : lignes d'encre apres le district -> AUCUNE
+     2400_bas carte       y 1195-1251 : lignes d'encre apres le district -> [(1203, 1220)]
+
+============================================================================================
+D. EN TROP EN JEU (absent de la reference)
+  D1. ascenseur de la liste (2400) : x [(996, 999)]  y [(978, 1336)]  teinte (130, 122, 103)
+  D2. filet OR plein travers le HUD, REFERENCE  -> AUCUN
+  D2. filet OR plein travers le HUD, 2400       -> [(141, 142)]
+  D3. losange OR sous le medaillon (2400) : 206 px, bbox (525, 200, 554, 231)
+  D4. barre d'onglets du shell (EMPIRE/FAMILLE/FILIERE/PLUS) : encre dans les medaillons
+     medaillon x~258 : 0 px d'encre (> 55/255) dans 110x100
+     medaillon x~445 : 0 px d'encre (> 55/255) dans 110x100
+     medaillon x~632 : 0 px d'encre (> 55/255) dans 110x100
+     medaillon x~820 : 0 px d'encre (> 55/255) dans 110x100

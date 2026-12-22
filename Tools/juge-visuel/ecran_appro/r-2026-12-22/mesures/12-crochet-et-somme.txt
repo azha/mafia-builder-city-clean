@@ -1,0 +1,8 @@
+=== JEU  E03_Chanedappro_1080x2400.png  (1080, 2400)   fenêtre (0, 55, 300, 110)
+   objet GRIS : 252 px, bbox x 13..75  y 57..72
+   somme DORÉE : 1086 px, bbox x 49..191  y 71..97
+   ⚠ RECOUVREMENT des deux bbox : x 49..75 (27 px), y 71..72 (2 px)
+=== MAQUETTE  reference-1080x2102.png  (1080, 2102)   fenêtre (0, 60, 300, 130)
+   objet GRIS : 2 px, bbox x 105..106  y 62..62
+   somme DORÉE : 2384 px, bbox x 49..268  y 60..117
+   ⚠ RECOUVREMENT des deux bbox : x 105..106 (2 px), y 62..62 (1 px)

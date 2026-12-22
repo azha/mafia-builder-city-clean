@@ -1,0 +1,32 @@
+=== REF48  reference-1080x2102.png  1080x2102
+  papier : y 643..1226  (hauteur 584 px)   x 50..1029  (largeur 980 px)
+  séparateurs pointillés (y) : [749, 817, 885, 953]
+  filet : 143 tirets, période 6 px, largeur 3 px, teinte L=184 sur papier L=231
+  pas entre séparateurs : [68, 68, 68] px
+  haut du papier -> 1er séparateur : 106 px
+  [titre Pyralin     ] y 643..749   encre gauche (91, 684, 231, 718) h=35   encre droite (704, 695, 984, 710) h=16
+  [À QUOI ÇA SERT    ] y 749..817   encre gauche (90, 767, 320, 792) h=26   encre droite (742, 770, 988, 798) h=29
+  [CE QU'IL EN RESTE ] y 817..885   encre gauche (91, 841, 362, 860) h=20   encre droite (536, 839, 989, 867) h=29
+  [LE PRIX           ] y 885..953   encre gauche (92, 909, 195, 925) h=17   encre droite (766, 907, 988, 935) h=29
+=== CAP2400  E03_Chanedappro_1080x2400.png  1080x2400
+  papier : y 737..1226  (hauteur 490 px)   x 57..1022  (largeur 966 px)
+  séparateurs pointillés (y) : [863, 950, 1036, 1123]
+  filet : 125 tirets, période 7 px, largeur 3 px, teinte L=184 sur papier L=231
+  pas entre séparateurs : [87, 86, 87] px
+  haut du papier -> 1er séparateur : 126 px
+  [titre Pyralin     ] y 737..863   encre gauche (106, 783, 308, 833) h=51   encre droite (663, 779, 976, 799) h=21
+  [À QUOI ÇA SERT    ] y 863..950   encre gauche (102, 878, 329, 906) h=29   encre droite (698, 884, 977, 915) h=32
+  [CE QU'IL EN RESTE ] y 950..1036   encre gauche (102, 969, 368, 991) h=23   encre droite (545, 970, 977, 1001) h=32
+  [LE PRIX           ] y 1036..1123   encre gauche (104, 1056, 204, 1074) h=19   encre droite (726, 1057, 976, 1088) h=32
+=== CAP1920  E03_Chanedappro_1080x1920.png  1080x1920
+  papier : y 635..1119  (hauteur 485 px)   x 57..1022  (largeur 966 px)
+  séparateurs pointillés (y) : [760, 845, 930, 1016]
+  filet : 125 tirets, période 7 px, largeur 3 px, teinte L=184 sur papier L=231
+  pas entre séparateurs : [85, 85, 86] px
+  haut du papier -> 1er séparateur : 125 px
+  [titre Pyralin     ] y 635..760   encre gauche (106, 681, 308, 732) h=52   encre droite (663, 677, 976, 697) h=21
+  [À QUOI ÇA SERT    ] y 760..845   encre gauche (102, 775, 329, 803) h=29   encre droite (698, 780, 977, 811) h=32
+  [CE QU'IL EN RESTE ] y 845..930   encre gauche (102, 865, 368, 886) h=22   encre droite (545, 865, 977, 896) h=32
+  [LE PRIX           ] y 930..1016   encre gauche (104, 951, 204, 968) h=18   encre droite (726, 951, 976, 982) h=32
+
+CONTRÔLE POSITIF : largeur du papier — RÉF 980 px attendu, JEU 966 px (Δ 14 px = 1,4 %).
