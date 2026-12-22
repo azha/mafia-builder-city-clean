@@ -171,3 +171,15 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 - TD-1412 s'étend aux lots L1-L4 du même rapport : `deferred_until_game_day` (« revient demain » est en dur, tunable jusqu'à 7), cartes adoptées, `satisfied` par clause, capacité du flux.
 - À porter à l'user : le prix servi vaut 60 à 84 (planche : 3 à 12) et s'affiche sans son référent (`cap` 100).
 
+
+### 22/12 matin — planches neuves ③ ⑤ ① (compte neuf, 2 résolutions), juges neufs (numéros TD à demander : la plage 1412-1419 est prise)
+- ③ `Tools/juge-visuel/carte/r5-2026-12-22/rapport.md` : NON APPROUVÉ, rien corrigé cette nuit.
+  - A : le toucher d'un quartier n'approche pas (zoom 1,0 au lieu de ≈3) ; fiche en colonne droite (30,9 % L × 80 % H) au lieu de la carte de pied (cadre 24) ; légende de pied « pincez pour approcher… » absente (clé NON servie : back).
+  - B : ENTRER gris au lieu du bloc or ; titre 14 px sans « — chez vous » ; 21 bandes clé/valeur au lieu de 4 lignes de prose ; nappe de présence absente ; « X » rouge ; pastilles « Froid » à icône à l'approche ; bouton Chaleur ; filet + bande grise sous le bandeau haut.
+  - Le A1 du r4 (marques de présence absentes) est INFIRMÉ : capture périmée ; « 5 bâtiments » est rendu sur La Lisière.
+  - C : 3.
+- ⑤ `Tools/juge-visuel/decision-du-jour/r2-2026-12-22/rapport.md` : jugé contre la série 4 PÉRIMÉE (erreur du dossier) ⇒ A2, A3, B1 sont des faux (le client suit la série 6, `ecrans-brennar-6.html` cadre 4) ; A1 venait de la carte fabriquée sans options. Re-jugé au tour suivant. INDEX ⑤ à corriger (référence = série 6).
+- ① `Tools/juge-visuel/ecran-principal/r12-2026-12-22/rapport.md` : NON APPROUVÉ.
+  - BLOQUANT « Acheter un local » à 2,00:1 : corrigé (443a6848).
+  - B ouverts : filet or et anneau du dock à ≈0,49× (composition linéaire) ; badge de district sur son libellé (« Labo » recouvert à 65,5 %) ; marques flottantes menthe/violet/orange hors palette ; barre haute +2,43 % L ; trois marges gauches ; point or du dock absent.
+  - C : 4.

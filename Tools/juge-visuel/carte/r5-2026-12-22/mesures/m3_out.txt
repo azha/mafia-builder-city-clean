@@ -1,0 +1,12 @@
+OUVERT cap2400 (1080, 2400)
+OUVERT czcap2400 (1080, 2400)
+OUVERT czref (1080, 2102)
+  CAP carte  'Chaleur : affichee' bbox=(20,2104,205,2138) 185x34px fond(med)=(56, 61, 75) encre(p98.5)=(255, 255, 255) contraste=10.84
+  CZ-CAP bouton 'Entrer' bbox=(760,2130,1052,2160) 292x30px fond(med)=(28, 28, 34) encre(p98.5)=(56, 61, 75) contraste=1.56
+  CZ-REF  CTA 'ENTRER / dans le district' bbox=(655,1862,998,1960) 343x98px fond(med)=(30, 33, 37) encre(p98.5)=(242, 201, 107) contraste=10.27
+  CZ-CAP titre panneau 'La Lisiere' bbox=(757,258,1060,280) 303x22px fond(med)=(21, 22, 28) encre(p98.5)=(255, 255, 255) contraste=18.05
+  CZ-REF titre 'La Lisiere - chez vous' bbox=(78,1700,600,1760) 522x60px fond(med)=(19, 29, 46) encre(p98.5)=(242, 201, 107) contraste=10.74
+  CZ-REF 'La Lisiere' (titre or) hauteur d'encre = 40px (y 1726..1765)
+  CZ-CAP 'La Lisiere' (titre blanc) hauteur d'encre = 14px (y 260..273)
+  CZ-CAP panneau : 21 bandes de texte detectees entre y=285 et y=780
+  CZ-REF carte : 4 bandes de texte (corps) entre y=1790 et y=1990
