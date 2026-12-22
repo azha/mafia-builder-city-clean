@@ -435,19 +435,16 @@ namespace MafiaCleanCity.Operational
         /// <summary>Lab action: order Pyralin precursors (the lab's first step). Genuinely 2xx-able.</summary>
         /// <summary>② lot 2 — commande le précurseur SERVI de ce bâtiment (`CurrentPrecursors.precursor_type`), jamais un type écrit
         /// en dur. Sans précurseur servi, rien ne part.</summary>
-        public IEnumerator OrderPrecursor(string precursorType, int quantityUnits = 10)
-        {
-            if (string.IsNullOrEmpty(precursorType)) yield break;
-            yield return GesteDuPupitrePuisRelecture(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
-                "Précurseur commandé", "Impossible de commander");
-        }
+        public IEnumerator OrderPrecursor(string precursorType, int quantityUnits = 10) =>
+            string.IsNullOrEmpty(precursorType)
+                ? System.Linq.Enumerable.Empty<object>().GetEnumerator()
+                : GesteDuPupitrePuisRelecture(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
+                    "Précurseur commandé", "Impossible de commander");
 
         /// <summary>Lab action: start a Brindle cook.</summary>
-        public IEnumerator StartCook()
-        {
-            yield return GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, Token, c),
+        public IEnumerator StartCook() =>
+            GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, Token, c),
                 "Cuisson lancée", "Impossible de lancer la cuisson");
-        }
 
         /// <summary>Front-shop action: inject dirty cash to launder (front-shop = this building).</summary>
         public IEnumerator Inject(string safehouseId)
@@ -544,11 +541,9 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
-        public IEnumerator StartCookAsh()
-        {
-            yield return GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
+        public IEnumerator StartCookAsh() =>
+            GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
                 "Cuisson d'ash lancée", "Impossible de lancer la cuisson");
-        }
 
         /// <summary>Appointment action: book an Ash appointment at a Glass venue (the ONLY Ash sale path). On success the
         /// appointment id is tracked + its projection refreshed → the appointment panel appears (SCHEDULED).</summary>
@@ -763,7 +758,8 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Un geste du pupitre (cuire, commander), puis la fiche RELUE — réussi ou refusé : un 409 « déjà en cours » dit que
         /// l'écran était périmé. La relecture recrée la ligne de statut vide : la phrase de l'action y est reposée. Un second toucher
-        /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).</summary>
+        /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).
+        /// ⚠️ Les trois gestes RENDENT cet itérateur, sans l'imbriquer : le drapeau se lève dans l'appel `StartCoroutine` du toucher.</summary>
         private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
             string okPrefix, string errPrefix)
         {
@@ -1075,6 +1071,18 @@ namespace MafiaCleanCity.Operational
             typeText.text = "La fiche du bâtiment n'a pas répondu.";
             TrackText(titleText, titleText.text);
             TrackText(typeText, typeText.text);
+            // Une relecture en échec APRÈS un geste : les boutons du rendu précédent agiraient sur un état qu'on ne connaît plus.
+            for (int i = actionBar.childCount - 1; i >= 0; i--)
+                Object.Destroy(actionBar.GetChild(i).gameObject);
+            GesteDuPupitreAffiche = SecondGesteAffiche = GesteDuPupitre.Aucun;
+            AddActionStatus(22);
+        }
+
+        private void AddActionStatus(float minHeight)
+        {
+            actionStatusText = NewText("ActionStatus", actionBar, "", 14, TextAlignmentOptions.Left);
+            actionStatusText.color = DesignTokens.Current.onSurfaceMutedAlt;
+            AddLayoutElement(actionStatusText.gameObject, minHeight: minHeight, flexibleHeight: 0);
         }
 
         // Build the per-type action affordances the M1 loop exposes.
@@ -1112,9 +1120,7 @@ namespace MafiaCleanCity.Operational
             {
                 if (CurrentAppointment.status == "SCHEDULED")
                     AddActionButton(actionBar, "honorer_le_rendez_vous", "Honorer le rendez-vous", () => StartCoroutine(HonorAppointment()));
-                actionStatusText = NewText("ActionStatus", actionBar, "", 14, TextAlignmentOptions.Left);
-                actionStatusText.color = DesignTokens.Current.onSurfaceMutedAlt;
-                AddLayoutElement(actionStatusText.gameObject, minHeight: 10, flexibleHeight: 0);
+                AddActionStatus(10);
                 return;
             }
 
@@ -1317,9 +1323,7 @@ namespace MafiaCleanCity.Operational
             if (!pupitreFocal && typeAOuvrir != null)
                 AddActionButton(actionBar, "ouvrir", "Ouvrir", () => StartCoroutine(Convert(typeAOuvrir)));
 
-            actionStatusText = NewText("ActionStatus", actionBar, "", 14, TextAlignmentOptions.Left);
-            actionStatusText.color = DesignTokens.Current.onSurfaceMutedAlt;
-            AddLayoutElement(actionStatusText.gameObject, minHeight: 22, flexibleHeight: 0);
+            AddActionStatus(22);
         }
 
         // ----------------------------------------------------- band → label/glyph

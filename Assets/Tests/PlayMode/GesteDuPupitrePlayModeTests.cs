@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
@@ -38,6 +40,7 @@ namespace MafiaCleanCity.CityMap.Tests
         [TearDown]
         public void TearDown()
         {
+            LogAssert.ignoreFailingMessages = false;
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             I18nCatalog.Oublier();
@@ -147,6 +150,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual(lettre[geste[c]], BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue), qui);
                 Assert.AreEqual(lettre[second[c]], BuildingCardController.SecondGeste(feu, etagere, produit, delegue), "second · " + qui);
             }
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.GesteSelonLEtat("", "HIGH", "LOW", false), "feu vide : non lu");
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.SecondGeste("", "HIGH", "LOW", false));
             Assert.AreEqual(420, cas, "7 feux × 5 étagères × 6 produits × 2 délégations");
             Assert.AreEqual(42, Table.Select(l => (l.feu, l.produit)).Distinct().Count(), "aucune ligne en double");
         }
@@ -322,6 +327,28 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.AreEqual(new[] { "vers les coursiers", "Vous ne passez plus les commandes vous-même.",
                                               "Reprendre la main se fait depuis la Famille, pas depuis le labo." }, Lignes(rd, "Bloc"));
             CollectionAssert.AreEqual(new[] { CestTire }, Lignes(rd, "Replique"), "une seule voix par état : pas la réplique du second geste");
+        }
+
+        // Revue ⊥ r1 : la commande part ou non, mais la relecture échoue (port fermé) — aucun bouton de l'ancien état ne doit rester.
+        [UnityTest]
+        public IEnumerator G13_RelectureEnEchec_PlusAucunBouton_LaPhraseReste_UnSecondToucherEstIgnore()
+        {
+            LogAssert.ignoreFailingMessages = true;   // « [BuildingCard] load failed » est attendu
+            var (fiche, r) = Rendre("lab", "IDLE", "NONE", "PYRALIN");
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
+            Assert.AreEqual(1, Boutons(r).Length, "contrôle : « Commander » est posé");
+            IEnumerator premier = fiche.OrderPrecursor("PYRALIN"), second = fiche.OrderPrecursor("PYRALIN");
+            Assert.IsTrue(premier.MoveNext(), "le premier toucher part");
+            Assert.IsFalse(second.MoveNext(), "le second, dans la même trame, est ignoré");
+            yield return premier.Current;
+            while (premier.MoveNext()) yield return premier.Current;
+            yield return null;   // l'ancienne barre d'actions est détruite en fin de trame
+            Assert.IsNotNull(fiche.CardError, "contrôle : la relecture a échoué");
+            Assert.IsEmpty(Boutons(r));
+            Assert.AreEqual("Impossible de commander.", r.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
+            IEnumerator apres = fiche.OrderPrecursor("PYRALIN");
+            Assert.IsTrue(apres.MoveNext(), "le verrou est retombé");
+            (apres as System.IDisposable)?.Dispose();
         }
 
         [Test]
