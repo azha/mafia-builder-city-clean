@@ -1540,6 +1540,8 @@ namespace MafiaCleanCity.Operational
                 case "faint":      return MafiaCleanCity.I18n.Libelle.De("forensic", "cran", "des traces");
                 case "visible":    return MafiaCleanCity.I18n.Libelle.De("forensic", "cran", "ça se voit");
                 case "subpoenaed": return MafiaCleanCity.I18n.Libelle.De("forensic", "evenement", "Convocation reçue");
+                // ㊴ (ruling f2 22/12) : le premier cran du train de vie est « discret » (cadre 143). La clé SERVIE continue de gagner.
+                case "quiet":      return MafiaCleanCity.I18n.Libelle.De("forensic", "cran", "discret");
             }
             switch (NiveauDe(bande))
             {

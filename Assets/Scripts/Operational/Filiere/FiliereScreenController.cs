@@ -196,25 +196,6 @@ namespace MafiaCleanCity.Operational
         public static bool GesteBlanchirOffert(string charge, string facadeId, string safehouseId) =>
             ChargeDePlanque.TientDeQuoiBlanchir(charge) && !string.IsNullOrEmpty(facadeId) && !string.IsNullOrEmpty(safehouseId);
 
-        /// <summary>La tête du maillon 1 selon la charge SERVIE (tables 63, 76, 77 — replis à l'octet). EMPTY ou hors domaine ⇒ la phrase
-        /// « est vide » d'avant (ou null sans enseigne : l'appelant garde sa ligne d'entrée) ; LOW…HIGH ⇒ « tient de quoi blanchir » ;
-        /// FULL ⇒ « À blanchir : la planque est pleine. » Pure.</summary>
-        public static string TeteDeLaPlanque(string charge, string enseigne)
-        {
-            int rang = ChargeDePlanque.Rang(charge);
-            if (rang == 4)
-                return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.a_blanchir_la_planque_est_pleine", "\u00C0 blanchir\u00A0: la planque est pleine.");
-            if (rang >= 1)
-                return enseigne != null
-                    ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.votre_planque_enseigne_tient_de_quoi_blanchir",
-                        "Votre planque, {enseigne}, tient de quoi blanchir.", new Dictionary<string, string> { { "enseigne", enseigne } })
-                    : MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.votre_planque_tient_de_quoi_blanchir", "Votre planque tient de quoi blanchir.");
-            return enseigne != null
-                ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.vide.votre_planque_enseigne_est_vide",
-                    "Votre planque, {enseigne}, est vide.", new Dictionary<string, string> { { "enseigne", enseigne } })
-                : null;
-        }
-
         private IEnumerator TrouverLaPlanque()
         {
             PlanqueTrouvee = false; EnseigneDeLaPlanque = null;
@@ -712,7 +693,10 @@ namespace MafiaCleanCity.Operational
         private void RendreAucunNoeud()
         {
             ViderListe();
-            sousTitre.text = Lib("AUCUN NŒUD POUR VOUS");
+            // ㊵ (ruling f2 22/12 17h05) : planque trouvée ⇒ les trois textes du cadre 140, DÉJÀ servis ; sans planque, ceux d'avant.
+            sousTitre.text = PlanqueTrouvee
+                ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.vous_n_en_avez_pas_encore", "vous n’en avez pas encore")
+                : Lib("AUCUN NŒUD POUR VOUS");
             MajCompteur(0, 0, Lib("ÉTAPES"));
             MajCompteur(1, 0, Lib("PROPRES"));
             MajCompteur(2, 0, Lib("ÉCARTS"));
@@ -722,17 +706,16 @@ namespace MafiaCleanCity.Operational
             // client 8979d626, à l'octet) — elle est vide, et comment l'argent y entre ; la phrase « il faut une planque » se tait.
             string entree = MafiaCleanCity.I18n.Libelle.Gabarit("filiere.vide.l_argent_y_entre_quand_vous_ramassez_la_caisse_d_un_dealer",
                 "L’argent y entre quand vous ramassez la caisse d’un dealer.");
-            // ⛔ ㊵ FAUX (relevé f1 §K.5, f2 26/09) : « est vide » s'affichait dès la planque trouvée, SANS lire sa charge — or le kit donne
-            // une amorce (NOMINAL mesuré sur le VPS) et ① propose BLANCHIR. La tête suit désormais `load_bucket` SERVI (TeteDeLaPlanque),
-            // et le geste BLANCHIR est offert quand la planque tient de quoi blanchir (GesteBlanchirOffert).
+            // ⛔ La tête selon la charge (f1 §K.5) est retirée (ruling f2 22/12) : la phrase du cadre 140 ne dit rien de la charge.
             // ㊵ A2 du juge groupé du 07/10 : la chaîne vide garde SA BOÎTE et y centre une phrase en italique (cadres 140, 141) — ce n'est
             // plus une plaque de 72 px, ni deux « maillons » (le patron du cadre 142, une planche d'état de l'atelier, pas un écran joueur).
-            string tete = PlanqueTrouvee ? TeteDeLaPlanque(ChargeDeLaPlanque, EnseigneDeLaPlanque) : null;
-            bool pleineOuChargee = ChargeDePlanque.TientDeQuoiBlanchir(ChargeDeLaPlanque);
-            if (PlanqueTrouvee && tete != null)
-                DireLaChaineVide(pleineOuChargee ? tete : tete + "\n" + entree);
-            else if (PlanqueTrouvee)
-                DireLaChaineVide(entree);   // vide, enseigne non servie : on ne la nomme pas, on n'en invente pas
+            if (PlanqueTrouvee)
+            {
+                // cadre 140 : la phrase ne dit rien de la charge, elle reste vraie vide comme pleine. Sans de quoi blanchir (pas de geste au pied),
+                // on garde en plus comment l'argent entre : la maquette ne dessine pas ce cas.
+                string prete = Lib("Votre planque est prête.") + "\n" + Lib("La filière, elle, reste à monter.");
+                DireLaChaineVide(ChargeDePlanque.TientDeQuoiBlanchir(ChargeDeLaPlanque) ? prete : prete + "\n" + entree);
+            }
             else
                 DireLaChaineVide(Lib("Obtenir une planque") + "\n"
                     + Lib("le premier maillon\u00A0: sans elle, rien n'entre dans la filière — et rien ne se "
@@ -741,14 +724,16 @@ namespace MafiaCleanCity.Operational
             if (PlanqueTrouvee && GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque))
                 RendreGesteBlanchir();
 
-            // Le panneau dit ce que la filière NE dit PAS : sous la planque servie, c'est la phrase de l'ancien second maillon (« on ne vous
-            // dira que si c'est propre… ») — un seul panneau, comme la maquette (cadre 140).
-            MajPanneau(Lib("CE QUE LA FILIÈRE NE DIT PAS"),
-                Lib("Vous n'avez encore aucun nœud"),
-                PlanqueTrouvee
-                ? Lib("on ne vous dira que si c'est propre\u00A0: ni combien, ni depuis quand, ni à quel prix. C'est voulu.")
-                : Lib("ce n'est pas une panne, c'est un état\u00A0: il n'y a rien à montrer tant qu'il n'y a "
-                    + "rien de monté. Il faut une planque pour que la filière commence quelque part."));
+            if (PlanqueTrouvee)
+                MajPanneau(Lib("par où ça commence"),
+                    Lib("Injecter, puis accrocher une étape"),
+                    Lib("la planque vous est donnée\u00A0; le reste se construit. Une première injection ouvre la filière, "
+                        + "chaque étape suivante s’accroche à la précédente."));
+            else
+                MajPanneau(Lib("CE QUE LA FILIÈRE NE DIT PAS"),
+                    Lib("Vous n'avez encore aucun nœud"),
+                    Lib("ce n'est pas une panne, c'est un état\u00A0: il n'y a rien à montrer tant qu'il n'y a "
+                        + "rien de monté. Il faut une planque pour que la filière commence quelque part."));
         }
 
         /// <summary>`.rien` : la chaîne vide, dite dans SA boîte — italique sérif, gris éteint, centrée (cadres 140, 141).</summary>
