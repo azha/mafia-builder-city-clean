@@ -160,6 +160,8 @@ namespace MafiaCleanCity.Operational
         private RectTransform tete;
         private RectTransform zoneCentrale;
         private RectTransform pied;
+        private DecorPose decorPose;
+        private LayoutGroup pileCorps;
         private TextMeshProUGUI titreTete;
         private TextMeshProUGUI sousTitreTete;
         private DelegationClient client;
@@ -234,6 +236,12 @@ namespace MafiaCleanCity.Operational
         private const float InterligneJetonTitre = 1.2f;   // .sv-jeton b{line-height:1.2}
         private const float InterligneDit        = 1.4f;   // .sv-dit{line-height:1.4}
         private const float InterligneNote       = 1.35f;  // .sv-note{line-height:1.35}
+        private const float InterligneTeteSous   = 1.35f;  // .sv-tete p{line-height:1.35}
+        // Le serif italique de TMP chasse 2 à 3 px de plus que celui du navigateur (crénage) : sans ce jeu, « rien » passe à la
+        // ligne suivante alors qu'il tient sur la première de la maquette (juge r-pixel r2, E9).
+        private const float CssDitJeuDroit       = 1.5f;
+        // La paire « L’ » de DejaVu Serif Bold : la maquette la crène (−0,24 em), l'atlas TMP non (juge r-pixel r2, E15).
+        private const string CrenageLApostropheEm = "-0.24em";
         private const float CssGesteSous     = 6.5f;  // .sv-geste small
         private const float CssRienHaut      = 9f;    // .sv-rien{margin-top:9px}
         private const float CssRienPadY      = 8f;    // .sv-rien{padding:8px 10px}
@@ -316,6 +324,25 @@ namespace MafiaCleanCity.Operational
             initialise = true;
             client = new DelegationClient { BaseUrl = baseUrl };
             BuildLayout();
+        }
+
+        // ═══ La bande de scène cède avant que la liste ne soit coupée ═════════════════════════
+
+        private void LateUpdate() => CederLaScene();
+
+        /// <summary>La maquette montre les quatre plaques ENTIÈRES ; sa feuille n'a ni barre d'onglets ni écran plus court que
+        /// 9:19. En 1080×1920 il manque quelques dizaines de pixels à la zone centrale : la bande de SCÈNE (un décor) les rend,
+        /// jamais plus haut que la barre du haut. Si elle ne suffit pas à tout montrer, on garde la mise en page de la maquette et
+        /// la liste défile. Calcul indépendant du retrait courant (aucune oscillation).</summary>
+        private void CederLaScene()
+        {
+            if (pileCorps == null || decorPose == null || zoneCentrale == null) return;
+            float bande = ((RectTransform)decorPose.transform).rect.height * Mathf.Clamp01(decorPose.Bande);
+            float place = Mathf.Max(0f, bande - ShellChrome.TopInsetPx);
+            float vueSansCession = corps.rect.height - tete.rect.height - pied.rect.height - Mathf.Max(ShellChrome.TopInsetPx, bande);
+            float manque = zoneCentrale.rect.height - vueSansCession;
+            float cede = manque > 0f && manque <= place ? Mathf.Ceil(manque) : 0f;
+            DecorDeScene.ReserverLaBande(pileCorps, decorPose, -cede);
         }
 
         // ═══ Chargement ══════════════════════════════════════════════════════════════════════
@@ -428,6 +455,8 @@ namespace MafiaCleanCity.Operational
             // ⛔ ICI, ET NULLE PART AVANT. Placé plus haut, ce compteur dirait « rendu » d'un
             // écran dont les blocs ne sont pas encore construits — et la capture qui l'attend
             // photographierait le chrome du shell sur un cadre vide.
+            Canvas.ForceUpdateCanvases();
+            CederLaScene();   // AVANT le compteur : qui l'attend photographie déjà la bande cédée
             RendusEffectues++;
         }
 
@@ -914,6 +943,8 @@ namespace MafiaCleanCity.Operational
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             // §5.6 du design : la tête commence SOUS max(barre, bande de scène 21 %), comme `.serv6` sous la scène de la maquette.
             DecorDeScene.ReserverLaBande(pile, decor, 0f);
+            decorPose = decor;
+            pileCorps = pile;
 
             tete = ConstruireTete(corpsGo.transform);
             zoneCentrale = ConstruireZoneCentrale(corpsGo.transform);
@@ -930,7 +961,7 @@ namespace MafiaCleanCity.Operational
 
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel),
-                                       PxTrait(CssTetePadHaut), PxTrait(CssTetePadBas));
+                                       PxTrait(CssTetePadHaut), PxTrait(CssTetePadBas + CssFilet));   // + border-bottom
             v.spacing = Px(CssTeteEcart);
             v.childControlWidth = true;  v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
@@ -941,6 +972,9 @@ namespace MafiaCleanCity.Operational
             titreTete.characterSpacing = 2.5f;   // .sv-tete h3{letter-spacing:.3px} sur 12px
             sousTitreTete = NouveauTexte(go.transform, "SousTitre", "", Px(CssTeteSous),
                                          DelegationResolvers.Muet, DesignTokens.Current.primaryFont);
+            Interligne(sousTitreTete, InterligneTeteSous);
+            float demi = DemiInterligne(sousTitreTete, InterligneTeteSous);
+            sousTitreTete.margin = new Vector4(0f, demi, 0f, demi);
             return (RectTransform)go.transform;
         }
 
@@ -989,7 +1023,8 @@ namespace MafiaCleanCity.Operational
             ListeDefilante.Indiquer(sr, DesignTokens.Current.surfaceBase);   // cause 7 (f2) : fondu en fin de course + ascenseur — un ScrollRect sans indice cache du contenu
 
             VerticalLayoutGroup v = contenu.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel), PxTrait(CssBodyPadHaut), 0);
+            v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel), PxTrait(CssBodyPadHaut),
+                                       PxTrait(CssPlaqueBas));   // .sv-plaque{margin-bottom} : la dernière aussi
             v.spacing = Px(CssPlaqueBas);
             v.childAlignment = TextAnchor.UpperCenter;
             v.childControlWidth = true; v.childControlHeight = true;
@@ -1011,7 +1046,8 @@ namespace MafiaCleanCity.Operational
 
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel),
-                                       PxTrait(CssBasPadHaut), PxTrait(CssBasPadBas));
+                                       PxTrait(CssBasPadHaut) + Mathf.FloorToInt(Px(CssFiletEpais)),   // + border-top
+                                       PxTrait(CssBasPadBas));
             v.spacing = Px(CssGesteHaut);
             v.childControlWidth = true;  v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
@@ -1149,9 +1185,10 @@ namespace MafiaCleanCity.Operational
             vq.childControlWidth = true;  vq.childControlHeight = true;
             vq.childForceExpandWidth = true; vq.childForceExpandHeight = false;
             q.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            NouveauTexte(q.transform, "Nom", LibelleDeCharge(r.category_key), Px(CssPlaqueTitre),
-                         DelegationResolvers.TitreVif, DesignTokens.Current.hudSerifFont)
-                .fontStyle = FontStyles.Bold;
+            TextMeshProUGUI nom = NouveauTexte(q.transform, "Nom", LibelleDeCharge(r.category_key), Px(CssPlaqueTitre),
+                                               DelegationResolvers.TitreVif, DesignTokens.Current.hudSerifFont);
+            nom.fontStyle = FontStyles.Bold;
+            nom.textPreprocessor = CrenageDeLApostrophe.Instance;
             NouveauTexte(q.transform, "Sous", DelegationCatalogue.SousTitrePour(r.category_key),
                          Px(CssPlaqueSous), DelegationResolvers.Muet, DesignTokens.Current.primaryFont);
 
@@ -1360,6 +1397,8 @@ namespace MafiaCleanCity.Operational
                 avant + "<b><color=#" + ColorUtility.ToHtmlStringRGB(DelegationResolvers.TitreVif) + ">" + gras + "</color></b>" + apres,
                 Px(CssDit), DelegationResolvers.DitEncre, SerifItalique());
             Interligne(t, InterligneDit);
+            float demi = DemiInterligne(t, InterligneDit);   // la boîte de ligne CSS déborde l'encre en haut et en bas
+            t.margin = new Vector4(0f, demi, -Px(CssDitJeuDroit), demi);
             if (action != null) RendreCliquable(go, action);
         }
 
@@ -1439,6 +1478,22 @@ namespace MafiaCleanCity.Operational
         /// <summary>`line-height` CSS (multiple du corps) → `lineSpacing` TMP (centièmes de corps AJOUTÉS à l'interligne de la police).</summary>
         private static void Interligne(TextMeshProUGUI t, float rapportCss) =>
             t.lineSpacing = (rapportCss - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * 100f;
+
+        /// <summary>La moitié de ce que `line-height` CSS ajoute à la hauteur naturelle de la police : TMP ne la pose ni au-dessus
+        /// de la première ligne ni sous la dernière.</summary>
+        private static float DemiInterligne(TextMeshProUGUI t, float rapportCss) =>
+            Mathf.Max(0f, (rapportCss - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * t.fontSize * 0.5f);
+
+        /// <summary>Resserre « L’ » au rendu seulement : `text` reste le libellé servi, sans balise.</summary>
+        private sealed class CrenageDeLApostrophe : ITextPreprocessor
+        {
+            public static readonly CrenageDeLApostrophe Instance = new CrenageDeLApostrophe();
+
+            public string PreprocessText(string texte) =>
+                texte != null && texte.StartsWith("L’", System.StringComparison.Ordinal)
+                    ? "<cspace=" + CrenageLApostropheEm + ">L</cspace>" + texte.Substring(1)
+                    : texte;
+        }
 
         private static TMP_FontAsset serifItalique;
 
@@ -1538,7 +1593,7 @@ namespace MafiaCleanCity.Operational
             f.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform rt = (RectTransform)f.transform;
             rt.anchorMin = min; rt.anchorMax = max; rt.pivot = pivot;
-            rt.sizeDelta = new Vector2(0f, Px(epaisseurCss));
+            rt.sizeDelta = new Vector2(0f, Mathf.Floor(Px(epaisseurCss)));   // le navigateur arrondit une bordure vers le bas
             rt.anchoredPosition = Vector2.zero;
             AjouterFond(f, couleur);
         }

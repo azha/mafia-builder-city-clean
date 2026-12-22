@@ -521,6 +521,8 @@ namespace MafiaCleanCity.Operational.Autonomy
         private static Color LcdEnvoye => Teinte6("#1c3312");
         private static Color CoqueEncre => Plein(DesignTokens.Current.scrimBackdrop);   // à d < 4 du littéral de la maquette : par le jeton (TD-612)
         private static Color CoqueMarque => Teinte6("#6a7078");
+        private static Color CoqueHaut => Teinte6("#3a3f47");     // le dégradé de `.burner`, là où les ombres se posent
+        private static Color CoqueBasse => Teinte6("#1b1e22");
         private static Color ToucheHaut => Teinte6("#3a3f47");
         private static Color ToucheBas => Plein(DesignTokens.Current.surfaceRow);   // à d < 4 du littéral de la maquette : par le jeton (TD-612)
         private static Color ToucheMot => Teinte6("#8a9099");
@@ -581,38 +583,55 @@ namespace MafiaCleanCity.Operational.Autonomy
             Stretch(racine, new Vector2(0f, bas), new Vector2(0f, -haut));
             Canvas.ForceUpdateCanvases();
             Filets.Poser(racine, DecorsDeScene.Filets.AutonomyInbox.Burner);
-            Colonne(racine.gameObject, 8f, 12f, 12f, 10f, 12f);
+            Colonne(racine.gameObject, 8f, 12f, 12f, 14f, 12f);   // haut : 4 px de bord + 10 de marge
 
             // La coque : BIP (quand un message attend) et la marque.
             GameObject coque = NewUI("Coque", racine);
-            Hauteur(coque, 14f);
-            bip = (RectTransform)NewImage("Bip", coque.transform, LcdVert).transform;
-            bip.anchorMin = bip.anchorMax = bip.pivot = new Vector2(0f, 0.5f);
+            Hauteur(coque, HauteurDeCoqueCss);
+            hauteurDeCoque = coque.GetComponent<LayoutElement>();
+            Image voyant = NewImage("Bip", coque.transform, LcdVert);
+            Arrondir(voyant, 2f);
+            Ombre(voyant.transform, LcdVert, CoqueHaut, 0x88 / 255f, 2f, 10f, 0f);   // la diode éclaire la coque
+            bip = voyant.rectTransform;
+            bip.anchorMin = bip.anchorMax = bip.pivot = new Vector2(0f, 1f);
             bip.anchoredPosition = new Vector2(Px(2f), 0f);
-            bip.sizeDelta = new Vector2(Px(26f), Px(13f));
+            bip.sizeDelta = new Vector2(Px(29.3f), Px(14.8f));
             TextMeshProUGUI bipMot = Texte("Mot", bip, MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Bip"), 7f, CoqueEncre, TextAlignmentOptions.Center, true, false);
             bipMot.characterSpacing = 20f;
             Stretch(bipMot.rectTransform, Vector2.zero, Vector2.zero);
-            TextMeshProUGUI marque = Texte("Marque", coque.transform, "B R E N N A R  ·  G S M", 6f, CoqueMarque, TextAlignmentOptions.MidlineRight, false, false);
+            TextMeshProUGUI marque = Texte("Marque", coque.transform, "B R E N N A R · G S M", 6f, CoqueMarque, TextAlignmentOptions.MidlineRight, false, false);
             marque.characterSpacing = 24f;
-            Stretch(marque.rectTransform, Vector2.zero, new Vector2(-Px(2f), 0f));
+            Stretch(marque.rectTransform, new Vector2(0f, Px(2f)), new Vector2(-Px(2f), 0f));
 
             MonterLEcran();
 
             commandes = (RectTransform)NewUI("Softs", racine).transform;
-            Hauteur(commandes.gameObject, 28f);
+            Hauteur(commandes.gameObject, 26f);
             touches = (RectTransform)NewUI("Clavier", racine).transform;
             Hauteur(touches.gameObject, 4 * HauteurDeToucheCss + 3 * 4f);
         }
 
         private const float HauteurDeToucheCss = 23f;
+        private const float HauteurDeCoqueCss = 16.8f, HauteurDeCoqueSansBipCss = 11.3f;   // la coque se resserre quand BIP est éteint
+        private LayoutElement hauteurDeCoque;
+
+        private void MontrerLeBip(bool allume)
+        {
+            bip.gameObject.SetActive(allume);
+            hauteurDeCoque.minHeight = hauteurDeCoque.preferredHeight = Px(allume ? HauteurDeCoqueCss : HauteurDeCoqueSansBipCss);
+        }
 
         private void MonterLEcran()
         {
-            Image lcd = NewImage("Lcd", racine, Color.white);
-            lcd.sprite = ProceduralUI.VerticalGradient(64, LcdHaut, LcdBas);
+            Image lcd = NewImage("Lcd", racine, LcdBas);
+            Arrondir(lcd, 4f);
             Extensible(lcd.gameObject);
             Filets.Poser(lcd.rectTransform, DecorsDeScene.Filets.AutonomyInbox.Lcd);
+            Ombre(lcd.transform, Color.black, CoqueBasse, 0x88 / 255f, 4f, 4f, 2f);
+            Image teinte = NewImage("Degrade", lcd.transform, Color.white);
+            teinte.sprite = ProceduralUI.VerticalGradient(64, LcdHaut, LcdBas);
+            teinte.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Stretch(teinte.rectTransform, Vector2.one * Px(2f), Vector2.one * -Px(2f));
 
             // Les lignes de balayage (`.scan`) : 1 px sur 3, sous le contenu ; l'alpha CSS est traduit pour le mélange linéaire.
             Image scan = NewImage("Balayage", lcd.transform, Color.white);
@@ -626,15 +645,15 @@ namespace MafiaCleanCity.Operational.Autonomy
 
             GameObject dedans = NewUI("Dedans", lcd.transform);
             Stretch((RectTransform)dedans.transform, Vector2.zero, Vector2.zero);
-            Colonne(dedans, 6f, 11f, 11f, 10f, 10f);
+            Colonne(dedans, 6f, 11f, 11f, 10f, 12f);
 
             tete = (RectTransform)NewUI("Tete", dedans.transform).transform;
-            Hauteur(tete.gameObject, 15f);
+            Hauteur(tete.gameObject, 18.2f);
 
             GameObject cadre = NewUI("Corps", dedans.transform);
             corps = (RectTransform)cadre.transform;
             Extensible(cadre);
-            cadre.AddComponent<RectMask2D>();
+            cadre.AddComponent<RectMask2D>().padding = new Vector4(-Px(8f), 0f, -Px(8f), 0f);   // la lueur d’un message déborde sur les côtés
             GameObject rows = NewUI("RowsArea", cadre.transform);
             rowsArea = (RectTransform)rows.transform;
             VerticalLayoutGroup v = Colonne(rows, 5f, 0f, 0f, 0f, 0f);
@@ -656,7 +675,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             List<MessageRecu> messages = Messages();
             int attente = 0;
             foreach (MessageRecu m in messages) if (!EstDecide(m.Point)) attente++;
-            bip.gameObject.SetActive(vue == VueDuBipeur.Liste && attente > 0);
+            MontrerLeBip(vue == VueDuBipeur.Liste && attente > 0);
 
             bool vide = vue == VueDuBipeur.Liste && messages.Count == 0;
             Cadrer(vide);
@@ -705,7 +724,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             if (rowsArea == null) return;
             ClearRows();
             vue = VueDuBipeur.Liste;
-            bip.gameObject.SetActive(false);
+            MontrerLeBip(false);
             Cadrer(true);
             Entete(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Messages"), false);
             TextMeshProUGUI err = Texte("Error", rowsArea, MafiaCleanCity.I18n.Libelle.De("autonomie", "refus", "La boîte n’a pas répondu."), 9f, LcdVif, TextAlignmentOptions.Center, true, true);
@@ -730,8 +749,8 @@ namespace MafiaCleanCity.Operational.Autonomy
                 string sous = MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Vos lieutenants agissent dans leur marge");
                 TextMeshProUGUI petit = Texte("EmptySous", rowsArea, Lcd(sous), 8f, LcdSourd, TextAlignmentOptions.Center, false, true);
                 petit.characterSpacing = 10f;
-                petit.lineSpacing = 30f;
-                petit.margin = new Vector4(Px(30f), 0f, Px(30f), 0f);
+                petit.margin = new Vector4(Px(53f), 0f, Px(53f), 0f);   // la coupe de la maquette tombe après « agissent »
+                Ligne(petit, 1.6f);
                 Envelopper(petit);
                 TrackText(petit, sous);
                 Commandes(null, null, null, null);
@@ -765,12 +784,14 @@ namespace MafiaCleanCity.Operational.Autonomy
             bool presse = !decide && (m.Rapport.backlog_band == "WARNING" || m.Rapport.backlog_band == "OVERDUE");
             Image fond = Case("Msg_" + m.Rapport.report_id + "_" + m.Point.issue_id, rowsArea, LcdCase,
                 presse || choisie ? DecorsDeScene.Filets.AutonomyInbox.MsgVieux : DecorsDeScene.Filets.AutonomyInbox.Msg);
-            Colonne(fond.gameObject, 2f, 6f, 6f, 5f, 5f);
+            Colonne(fond.gameObject, 2f, 7f, 7f, 6f, 6f);   // marge + 1 px de bord, comme partout ci-dessous
+            if (presse || choisie) Ombre(fond.transform, LcdVert, LcdHaut, 0x44 / 255f, 1f, 8f, 0f);
             AutonomyReportDto r = m.Rapport;
             AutonomyIssueDto i = m.Point;
             Toucher(fond.gameObject, fond, () => OuvrirLeMessage(r, i));
 
             RectTransform haut = Rangee("Haut", fond.transform, 5f);
+            Hauteur(haut.gameObject, 13.95f);
             Enveloppe(haut, decide ? Voilee(LcdVif) : LcdVif);
             TextMeshProUGUI de = Texte("De", haut, Lcd(NomDuLieutenant(r)), 9f, decide ? Voilee(LcdVif) : LcdVif, TextAlignmentOptions.MidlineLeft, true, true);
             de.characterSpacing = 12f;
@@ -781,6 +802,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             string marge = MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Marge épuisée.");
             TextMeshProUGUI dit = Texte("Refus", fond.transform, Lcd(PhraseDuRefusDAgir(i.refused_action) + " " + marge), 8.5f, decide ? Voilee(LcdVert) : LcdVert, TextAlignmentOptions.Left, false, true);
             dit.characterSpacing = 4f;
+            Ligne(dit, 1.4f);
             Envelopper(dit);
             if (decide)
             {
@@ -833,9 +855,10 @@ namespace MafiaCleanCity.Operational.Autonomy
             Image saisieBloc = Case("Saisie", pied, Color.clear, DecorsDeScene.Filets.AutonomyInbox.Saisie);
             HorizontalLayoutGroup h = saisieBloc.gameObject.AddComponent<HorizontalLayoutGroup>();
             Regler(h, 5f, TextAnchor.MiddleCenter);
-            h.padding = new RectOffset(0, 0, PxEntier(5f), PxEntier(5f));
+            h.padding = new RectOffset(0, 0, PxEntier(6f), PxEntier(5f));
+            Hauteur(saisieBloc.gameObject, 29.6f);
             TextMeshProUGUI invite = Texte("Invite", saisieBloc.transform,
-                Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Tapez 1 ou 2")) + (tape.Length == 0 ? string.Empty : "  " + tape), 9f, LcdVif, TextAlignmentOptions.Center, true, true);
+                ChiffresEnGrand(Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Tapez 1 ou 2"))) + (tape.Length == 0 ? string.Empty : "  " + tape), 9f, LcdVif, TextAlignmentOptions.Center, false, true);
             invite.characterSpacing = 12f;
             Image curseur = NewImage("Curseur", saisieBloc.transform, LcdVert);
             Taille(curseur.gameObject, 7f, 11f);
@@ -850,7 +873,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         private void RendreLaMarge(string lieutenantId)
         {
             if (lieutenantId == null || !marges.TryGetValue(lieutenantId, out List<KeyValuePair<string, string>> bandes) || bandes.Count == 0) return;
-            RectTransform rang = Rangee("Marge", rowsArea, 3f);
+            RectTransform rang = Rangee("Marge", rowsArea, 4f);
             TextMeshProUGUI mot = Texte("SaMarge", rang, Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Sa marge")), 6.5f, LcdSourd, TextAlignmentOptions.MidlineLeft, false, true);
             mot.characterSpacing = 10f;
             foreach (KeyValuePair<string, string> b in bandes)
@@ -862,8 +885,9 @@ namespace MafiaCleanCity.Operational.Autonomy
                 Image fond = Case("Bande_" + b.Key, rang, epuisee ? LcdVif : Color.clear, bord);
                 HorizontalLayoutGroup h = fond.gameObject.AddComponent<HorizontalLayoutGroup>();
                 Regler(h, 0f, TextAnchor.MiddleCenter);
-                h.padding = new RectOffset(PxEntier(3f), PxEntier(3f), PxEntier(2f), PxEntier(2f));
-                Texte("Nom", fond.transform, Lcd(CaseDeMarge(b.Key)), 6.5f, epuisee ? LcdCase : pleine ? LcdSourd : LcdVert, TextAlignmentOptions.Center, true, true);
+                h.padding = new RectOffset(PxEntier(5f), PxEntier(5f), PxEntier(2f), PxEntier(2f));
+                TextMeshProUGUI nom = Texte("Nom", fond.transform, Lcd(CaseDeMarge(b.Key)), 6.5f, epuisee ? LcdCase : pleine ? LcdSourd : LcdVert, TextAlignmentOptions.Center, true, true);
+                nom.characterSpacing = 10f;
             }
         }
 
@@ -872,7 +896,8 @@ namespace MafiaCleanCity.Operational.Autonomy
         {
             Image fond = Case("Btn_" + choix, rowsArea, saisie == choix ? LcdEnvoye : LcdCase,
                 saisie == choix ? DecorsDeScene.Filets.AutonomyInbox.D : DecorsDeScene.Filets.AutonomyInbox.Ch);
-            Regler(fond.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 6f, 4f);
+            Regler(fond.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 7f, 5f);
+            fond.gameObject.AddComponent<LayoutElement>().minHeight = Px(25.9f);
             Toucher(fond.gameObject, fond, () => Taper(choix));
             Texte("Chiffre_" + choix, fond.transform, chiffre, 13f, LcdVif, TextAlignmentOptions.MidlineLeft, true, true);
             TextMeshProUGUI label = Texte("LabelKey_" + choix, fond.transform, Lcd(LibelleDOption(option)), 9f, LcdVert, TextAlignmentOptions.MidlineLeft, true, true);
@@ -890,6 +915,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         {
             AutonomyReportDto r = rapportOuvert;
             AutonomyIssueDto i = pointOuvert;
+            rowsArea.GetComponent<VerticalLayoutGroup>().spacing = Px(4f);   // `.menu-lcd`
             Entete(MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.bipeur.options_de", "Options · {qui}",
                 new Dictionary<string, string> { { "qui", MetierDe(i.refused_action) } }), false);
 
@@ -900,9 +926,12 @@ namespace MafiaCleanCity.Operational.Autonomy
             Option("3", MafiaCleanCity.I18n.Libelle.De("famille", "ecran", "Laisser passer celle-ci"),
                 MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "une fois, sans toucher la règle"), DecorsDeScene.Filets.AutonomyInbox.Mi);
 
+            // `.mi.ret` s'écarte de 4 px de plus : une ligne nulle entre deux écarts de 4.
+            Hauteur(NewUI("EcartRetour", rowsArea), 0f);
+
             VueDuBipeur retour = vueAvantOptions == VueDuBipeur.Options ? VueDuBipeur.Liste : vueAvantOptions;
             Image ligne = Case("Retour", rowsArea, Voilee(LcdCase), DecorsDeScene.Filets.AutonomyInbox.MiRet);
-            Regler(ligne.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 6f, 5f);
+            Regler(ligne.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 7f, 6f);
             Toucher(ligne.gameObject, ligne, () => Aller(retour));
             Texte("Chiffre", ligne.transform, "0", 12f, Voilee(LcdVif), TextAlignmentOptions.MidlineLeft, true, true);
             TextMeshProUGUI mot = Texte("Mot", ligne.transform, Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Retour au message")), 9f, Voilee(LcdVert), TextAlignmentOptions.MidlineLeft, true, true);
@@ -928,7 +957,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         private void Option(string chiffre, string quoi, string detail, SpecFilet[] bord)
         {
             Image fond = Case("Option_" + chiffre, rowsArea, saisie == chiffre ? LcdEnvoye : LcdCase, bord);
-            Regler(fond.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 6f, 5f);
+            Regler(fond.gameObject.AddComponent<HorizontalLayoutGroup>(), 7f, TextAnchor.MiddleLeft, 7f, 6f);
             Toucher(fond.gameObject, fond, () => Taper(chiffre));
             Texte("Chiffre", fond.transform, chiffre, 12f, LcdVif, TextAlignmentOptions.MidlineLeft, true, true);
             TextMeshProUGUI mot = Texte("Mot", fond.transform, Lcd(quoi), 9f, LcdVert, TextAlignmentOptions.MidlineLeft, true, true);
@@ -953,7 +982,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             RectTransform rang = Rangee("Envoye", rowsArea, 0f);
             Flexible(NewUI("Vide", rang).gameObject, 56f);
             Image moi = Case("Moi", rang, LcdEnvoye, DecorsDeScene.Filets.AutonomyInbox.BulleLcdMoi);
-            Colonne(moi.gameObject, 2f, 7f, 7f, 5f, 5f);
+            Colonne(moi.gameObject, 2f, 8f, 8f, 6f, 6f);
             Flexible(moi.gameObject, 44f);
             Texte("Quand", moi.transform, Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Envoyé")), 6.5f, LcdSourd, TextAlignmentOptions.Right, false, true);
             string chiffre = choixEnvoye == "B" ? "2" : "1";
@@ -969,7 +998,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             if (suivant.Point != null) avancer = () => OuvrirLeMessage(suivant.Rapport, suivant.Point);
 
             Image indication = Case("Suivant", pied, Color.clear, DecorsDeScene.Filets.AutonomyInbox.Hint);
-            Colonne(indication.gameObject, 0f, 0f, 0f, 4f, 2f);
+            Colonne(indication.gameObject, 0f, 0f, 0f, 5f, 0f);
             Toucher(indication.gameObject, indication, avancer);
             MotDIndication(indication.transform, MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Message suivant ▼"));
             Commandes(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Suivant"), avancer, avancer, () => OuvrirLesOptions(r, i));
@@ -989,26 +1018,29 @@ namespace MafiaCleanCity.Operational.Autonomy
             Image fond = Case("Bandeau", tete, Color.clear, DecorsDeScene.Filets.AutonomyInbox.LcdTete);
             Stretch(fond.rectTransform, Vector2.zero, Vector2.zero);
             for (int k = 0; k < 4; k++)
-                Poser(NewImage("Signal_" + k, fond.transform, k < 2 ? LcdEteint : LcdVert), 0f, k * 3.5f, 4f, 2f, 3f + 2f * k);
-            Poser(NewImage("Batterie", fond.transform, LcdMoyen), 1f, -16f, 4f, 13f, 7f);
-            Poser(NewImage("BatterieCreux", fond.transform, LcdHaut), 1f, -15f, 5f, 11f, 5f);
-            Poser(NewImage("BatterieCharge", fond.transform, LcdVert), 1f, -15f, 5f, 6f, 5f);
-            Poser(NewImage("BatterieBorne", fond.transform, LcdMoyen), 1f, -3f, 5.5f, 2f, 4f);
+                {
+                    float hauteur = 3f + 2f * k;   // une seule base, à 11,1 px : les barres MONTENT
+                    Poser(NewImage("Signal_" + k, fond.transform, k < 2 ? LcdEteint : LcdVert), 0f, k * 3.5f, 11.1f - hauteur, 2f, hauteur);
+                }
+            Poser(NewImage("Batterie", fond.transform, LcdMoyen), 1f, -16f, 3.1f, 13f, 7f);
+            Poser(NewImage("BatterieCreux", fond.transform, LcdHaut), 1f, -15f, 4.1f, 11f, 5f);
+            Poser(NewImage("BatterieCharge", fond.transform, LcdVert), 1f, -15f, 4.1f, 6f, 5f);
+            Poser(NewImage("BatterieBorne", fond.transform, LcdMoyen), 1f, -3f, 4.6f, 2f, 4f);
             TextMeshProUGUI t = Texte("Titre", fond.transform, Lcd(titre), 8.5f, LcdTitre, TextAlignmentOptions.Center, true, true);
             t.characterSpacing = 16f;
-            Stretch(t.rectTransform, new Vector2(Px(18f), Px(3f)), new Vector2(-Px(18f), 0f));
+            Stretch(t.rectTransform, new Vector2(Px(18f), Px(5f)), new Vector2(-Px(18f), 0f));
             if (revient) Toucher(t.gameObject, t, AfficherLaListe);
         }
 
         private void Bulle(string nom, string quand, string dit, string nomDuTexte, Color couleur, SpecFilet[] bord)
         {
             Image fond = Case(nom, rowsArea, couleur, bord);
-            Colonne(fond.gameObject, 2f, 7f, 7f, 5f, 6f);
+            Colonne(fond.gameObject, 2f, bord == DecorsDeScene.Filets.AutonomyInbox.BulleLcdRep ? 11f : 8f, 8f, 6f, 6f);   // `.rep` : bord gauche de 4 px
             TextMeshProUGUI h = Texte("Quand", fond.transform, Lcd(quand), 6.5f, LcdSourd, TextAlignmentOptions.Left, false, true);
             h.characterSpacing = 14f;
             TextMeshProUGUI p = Texte(nomDuTexte, fond.transform, Lcd(dit), 9f, LcdVert, TextAlignmentOptions.Left, false, true);
             p.characterSpacing = 5f;
-            p.lineSpacing = 20f;
+            Ligne(p, 1.45f);
             Envelopper(p);
         }
 
@@ -1025,7 +1057,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         private void Indication(string mots)
         {
             Image fond = Case("Indication", pied, Color.clear, DecorsDeScene.Filets.AutonomyInbox.Hint);
-            Colonne(fond.gameObject, 0f, 0f, 0f, 4f, 2f);
+            Colonne(fond.gameObject, 0f, 0f, 0f, 5f, 0f);
             MotDIndication(fond.transform, mots);
         }
 
@@ -1033,7 +1065,9 @@ namespace MafiaCleanCity.Operational.Autonomy
         private void IndicationDeChoix(int combien, int choisi)
         {
             Image fond = Case("Indication", pied, Color.clear, DecorsDeScene.Filets.AutonomyInbox.Hint);
-            Regler(fond.gameObject.AddComponent<HorizontalLayoutGroup>(), 2f, TextAnchor.MiddleCenter, 0f, 3f);
+            HorizontalLayoutGroup rang = fond.gameObject.AddComponent<HorizontalLayoutGroup>();
+            Regler(rang, 0f, TextAnchor.MiddleCenter);
+            rang.padding.top = PxEntier(5f);
             System.Action monter = null, descendre = null;
             if (combien > 1)   // un seul message : les flèches sont un dessin, pas un bouton sans effet
             {
@@ -1042,13 +1076,17 @@ namespace MafiaCleanCity.Operational.Autonomy
             }
             Fleche("▲", fond.transform, monter);
             Fleche("▼", fond.transform, descendre);
+            Taille(NewUI("Espace", fond.transform), 5.3f, 0f);   // les flèches sont accolées, le mot suit d'une espace
             MotDIndication(fond.transform, MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Choisir · OK lire"));
         }
 
         private void Fleche(string signe, Transform parent, System.Action geste)
         {
             TextMeshProUGUI t = Texte("Fleche_" + signe, parent, signe, 7f, LcdSourd, TextAlignmentOptions.Center, false, true);
-            Taille(t.gameObject, 14f, 14f);
+            t.characterSpacing = 16f;
+            // Le doigt a plus large que le glyphe : chaque flèche s'étend vers son côté libre.
+            bool haute = signe == "▲";
+            t.raycastPadding = new Vector4(haute ? -Px(10f) : 0f, -Px(7f), haute ? 0f : -Px(10f), -Px(7f));
             if (geste != null) Toucher(t.gameObject, t, geste);
         }
 
@@ -1068,6 +1106,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             rond.sprite = ProceduralUI.RadialDisc(PxEntier(26f), OkCentre, OkBord);
             Poser(rond, 0.5f, -13f, 1f, 26f, 26f);
             Filets.Poser(rond.rectTransform, DecorsDeScene.Filets.AutonomyInbox.Ok);
+            Ombre(rond.transform, Color.black, CoqueBasse, 0xaa / 255f, 13f, 3f, 2f);
             TextMeshProUGUI mot = Texte("Mot", rond.transform, MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "OK"), 7f, SoftMot, TextAlignmentOptions.Center, true, false);
             Stretch(mot.rectTransform, Vector2.zero, Vector2.zero);
             if (ok != null) Toucher(rond.gameObject, rond, ok);
@@ -1077,8 +1116,10 @@ namespace MafiaCleanCity.Operational.Autonomy
         private void Soft(string nom, string mot, System.Action geste, float cote)
         {
             float large = string.IsNullOrEmpty(mot) ? 17f : Mathf.Max(30f, 16f + 5.6f * mot.Length);
-            Image fond = Plastique(nom, commandes, SoftHaut, SoftBas, DecorsDeScene.Filets.AutonomyInbox.Span, 3f);
-            Poser(fond, cote, cote > 0.5f ? -large - 4f : 4f, string.IsNullOrEmpty(mot) ? 9f : 5f, large, string.IsNullOrEmpty(mot) ? 9f : 19f);
+            Image fond = Plastique(nom, commandes, SoftHaut, SoftBas, DecorsDeScene.Filets.AutonomyInbox.Span, 3f, 0x22 / 255f);
+            Poser(fond, cote, cote > 0.5f ? -large - 4f : 4f, string.IsNullOrEmpty(mot) ? 9f : 2.6f, large, string.IsNullOrEmpty(mot) ? 9f : 20.8f);
+            Ombre(fond.transform, Color.black, CoqueBasse, 0xaa / 255f, 3f, 3f, 2f);
+            fond.transform.Find("Ombre").SetSiblingIndex(1);   // après les filets, sous le reflet, qui couvre ce qui rentre dans la touche
             if (!string.IsNullOrEmpty(mot))
             {
                 TextMeshProUGUI t = Texte("Mot", fond.transform, mot, 7f, SoftMot, TextAlignmentOptions.Center, true, false);
@@ -1095,13 +1136,14 @@ namespace MafiaCleanCity.Operational.Autonomy
             const float marge = 10f, ecartX = 6f, ecartY = 4f;
             for (int k = 0; k < signes.Length; k++)
             {
-                Image fond = Plastique("Touche_" + signes[k], touches, ToucheHaut, ToucheBas, DecorsDeScene.Filets.AutonomyInbox.I, 4f);
+                Image fond = Plastique("Touche_" + signes[k], touches, ToucheHaut, ToucheBas, DecorsDeScene.Filets.AutonomyInbox.I, 4f, 0x16 / 255f);
                 int col = k % 3, lig = k / 3;
                 RectTransform rt = fond.rectTransform;
+                // Trois colonnes ÉGALES : (large - 2 marges - 2 écarts) / 3, dites en ancres de tiers.
                 rt.anchorMin = new Vector2(col / 3f, 1f);
                 rt.anchorMax = new Vector2((col + 1) / 3f, 1f);
-                float gauche = col == 0 ? marge : ecartX * col / 3f;
-                float droite = col == 2 ? marge : ecartX * (2 - col) / 3f;
+                float gauche = marge - col * (2f * marge - ecartX) / 3f;
+                float droite = 2f * marge * (col + 1) / 3f - marge + ecartX * (2 - col) / 3f;
                 float y = lig * (HauteurDeToucheCss + ecartY);
                 rt.offsetMin = new Vector2(Px(gauche), -Px(y + HauteurDeToucheCss));
                 rt.offsetMax = new Vector2(-Px(droite), -Px(y));
@@ -1178,7 +1220,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         }
 
         /// <summary>Une touche de plastique : coins arrondis, dégradé vertical, bord.</summary>
-        private Image Plastique(string nom, Transform parent, Color haut, Color bas, SpecFilet[] bord, float rayonCss)
+        private Image Plastique(string nom, Transform parent, Color haut, Color bas, SpecFilet[] bord, float rayonCss, float eclat)
         {
             Image img = NewImage(nom, parent, Color.Lerp(haut, bas, 0.5f));
             img.sprite = ProceduralUI.RoundedRectMask(16);
@@ -1187,9 +1229,51 @@ namespace MafiaCleanCity.Operational.Autonomy
             Image reflet = NewImage("Reflet", img.transform, Color.white);
             reflet.sprite = ProceduralUI.VerticalGradient(32, haut, bas);
             Stretch(reflet.rectTransform, Vector2.one * Px(1.2f), Vector2.one * -Px(1.2f));   // à l'intérieur du bord de 1 px, coins sous l'arc
+            // `inset 0 1px 0` : l'arête haute prend la lumière.
+            Color blanc = Color.white;
+            blanc.a = ProceduralUI.AlphaSrgbVersLineaire(Color.white, haut, eclat);
+            RectTransform arete = NewImage("Arete", img.transform, blanc).rectTransform;
+            arete.anchorMin = new Vector2(0f, 1f);
+            arete.anchorMax = Vector2.one;
+            arete.offsetMin = new Vector2(Px(rayonCss), -Px(2f));
+            arete.offsetMax = new Vector2(-Px(rayonCss), -Px(1f));
             Filets.Poser(img.rectTransform, bord);
             return img;
         }
+
+        private void Arrondir(Image img, float rayonCss)
+        {
+            img.sprite = ProceduralUI.RoundedRectMask(16);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 16f / Px(rayonCss);
+        }
+
+        /// <summary>`box-shadow: 0 dy flou` (ombre portée, ou lueur à dy = 0) : peinte HORS de la forme seulement, l'alpha CSS traduit
+        /// pour le mélange linéaire sur `fond`.</summary>
+        private void Ombre(Transform hote, Color teinte, Color fond, float alphaCss, float rayonCss, float flouCss, float dyCss)
+        {
+            teinte.a = ProceduralUI.AlphaSrgbVersLineaire(teinte, fond, alphaCss);
+            Image img = NewImage("Ombre", hote, Color.white);
+            img.sprite = ProceduralUI.RoundedRectShadow(PxEntier(rayonCss), PxEntier(flouCss), teinte);
+            img.type = Image.Type.Sliced;
+            img.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            float f = PxEntier(flouCss), dy = Px(dyCss);
+            Stretch(img.rectTransform, new Vector2(-f, -f - dy), new Vector2(f, f - dy));
+        }
+
+        /// <summary>La boîte de ligne CSS (`line-height` en multiple du corps) : TMP avance de `lineHeight` et ne mesure une ligne seule que
+        /// de la montante à la descendante — l'interligne et les deux demi-marges rendent ce que la maquette réserve.</summary>
+        private static void Ligne(TextMeshProUGUI t, float ratio)
+        {
+            UnityEngine.TextCore.FaceInfo face = t.font.faceInfo;
+            t.lineSpacing = (ratio - face.lineHeight / face.pointSize) * 100f;
+            float demi = Mathf.Max(0f, (ratio - (face.ascentLine - face.descentLine) / face.pointSize) * t.fontSize * 0.5f);
+            t.margin = new Vector4(t.margin.x, demi, t.margin.z, demi);
+        }
+
+        /// <summary>`.saisie b` : les deux chiffres qui disent le geste, 12 px gras dans une ligne de 9.</summary>
+        private static string ChiffresEnGrand(string phrase) =>
+            System.Text.RegularExpressions.Regex.Replace(phrase, "[12]", "<b><size=133%>$0</size></b>");
 
         private TextMeshProUGUI Texte(string nom, Transform parent, string valeur, float css, Color couleur, TextAlignmentOptions ancre, bool gras, bool mono)
         {
@@ -1206,8 +1290,11 @@ namespace MafiaCleanCity.Operational.Autonomy
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Overflow;
             t.raycastTarget = false;
+            if (mono) Ligne(t, LigneCss);
             return t;
         }
+
+        private const float LigneCss = 1.55f;   // `body` de la maquette, hérité par tout l'écran LCD
 
         private static void Envelopper(TextMeshProUGUI t) => t.textWrappingMode = TextWrappingModes.Normal;
 
@@ -1232,7 +1319,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             };
             Image img = NewImage("Enveloppe", parent, Color.white);
             img.sprite = ProceduralUI.Chemin(l, h, traits, 3.5f, couleur);
-            Taille(img.gameObject, 9f, 6.5f);
+            Taille(img.gameObject, 5.4f, 4f);
         }
 
         private RectTransform Rangee(string nom, Transform parent, float ecartCss)

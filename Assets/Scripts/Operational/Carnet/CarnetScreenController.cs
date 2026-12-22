@@ -428,10 +428,7 @@ namespace MafiaCleanCity.Operational
                 // `NAMED_SEQUENCE_UNLOCK_REQUIRED` : rejouer une soirée d'un geste s'ouvre au
                 // palier 2. Masquer la fonction priverait le joueur de la seule chose qui lui
                 // dise qu'elle existe.
-                MajPanneau(Lib("CE QUI S'OUVRIRA PLUS TARD"),
-                    Lib("Rejouer une soirée — verrouillé"),
-                    Lib("une suite d'ordres qu'on met de côté et qu'on relance d'un geste. Cette "
-                        + "façon de faire s'ouvre plus tard — il faut d'abord monter d'un palier."));
+                RendreLeVerrou();
                 return;
             }
 
@@ -441,6 +438,26 @@ namespace MafiaCleanCity.Operational
             // ANNONCÉ, par leur nom — et AUCUNE date (m-91 : « le calendrier ne donne aucune date »).
             RendreCeQuiArrive();
 
+        }
+
+        /// <summary>B7 (juge visuel 22/12, r2) — le verrou à la forme du cadre 88 : titre, explication, puis la citation à barre gauche « ⛔ Vous ne pouvez pas encore… » en gras. La valeur servie longue porte les DEUX phrases du
+        /// cadre (l'explication, puis « Cette façon de faire… ») : elle est posée en deux places, coupée à son premier point, sans un mot changé.</summary>
+        private void RendreLeVerrou()
+        {
+            string servie = Lib("une suite d'ordres qu'on met de côté et qu'on relance d'un geste. Cette "
+                + "façon de faire s'ouvre plus tard — il faut d'abord monter d'un palier.");
+            int point = servie.IndexOf(". ", System.StringComparison.Ordinal);
+            MajPanneau("", Lib("Rejouer une soirée — verrouillé"), point < 0 ? servie : servie.Substring(0, point + 1));
+            if (pannSur == null) return;
+            pannSur.gameObject.SetActive(false);
+            panneau.GetComponent<Image>().color = (Color)EnteteDEcran.Carnet.Plaque;
+            pannTitre.fontSize = Px(EnteteDEcran.TitreCss); pannTitre.fontStyle = EnteteDEcran.TitreStyle; pannTitre.color = EnteteDEcran.TitreEncre;
+            pannTexte.fontSize = Px(7f); pannTexte.color = EncreDuSousTitre;
+            citation.SetActive(true);
+            // `<space>` réserve la place du signe ⛔, DESSINÉ (les DejaVu embarquées n'ont pas U+26D4)
+            citationTexte.text = "<space=1.5em><color=#" + ColorUtility.ToHtmlStringRGB(PiedDEcran.VoixDuLieutenant) + "><b>"
+                + Lib("Vous ne pouvez pas encore mettre une soirée de côté.") + "</b></color>"
+                + (point < 0 ? "" : " " + servie.Substring(point + 2));
         }
 
         private static string NomServi(string slotType) =>
@@ -483,7 +500,10 @@ namespace MafiaCleanCity.Operational
                 ancien.SetParent(null, false);
                 UnityEngine.Object.Destroy(ancien.gameObject);
             }
-            composeurRoot.SetAsLastSibling();   // sous les huit lignes, qui sont recréées à chaque rendu
+            // B1 (juge visuel 22/12, r2) : à l'OUVERTURE d'un carnet vide, l'explication passe SOUS L'EN-TÊTE (à 1920 elle tombait sous le pied) ; ailleurs, sous les huit lignes, qui sont recréées à chaque rendu.
+            Transform entete = composeurRoot.parent.Find("EnteteCarnet");
+            if (Brouillon.Compte == 0 && EtapeDuComposeur == null && !ConfirmationDemandee) composeurRoot.SetSiblingIndex(entete.GetSiblingIndex() + 1);
+            else composeurRoot.SetAsLastSibling();
             composeurRoot.gameObject.SetActive(actif);
             if (!actif) return;
             Transform r = composeurRoot;
@@ -685,6 +705,10 @@ namespace MafiaCleanCity.Operational
         private RectTransform listeRoot;
         private TextMeshProUGUI titreEcran, sousTitre, compte;
         private TextMeshProUGUI pannSur, pannTitre, pannTexte;
+        private GameObject citation;
+        private TextMeshProUGUI citationTexte;
+        /// <summary>`.cn-slot.vide .q` `#a89e88` ; `.cn-rien` : barre `#3b4650`, texte `#8d99a6`.</summary>
+        private static readonly Color EncreDuRien = new Color32(0xa8, 0x9e, 0x88, 255), BarreDeCitation = new Color32(0x3b, 0x46, 0x50, 255), EncreDeCitation = new Color32(0x8d, 0x99, 0xa6, 255);
 
         /// <summary>Item 0.6 — les littéraux STATIQUES passent par `carnet.bloc.<slug>`.
         /// ⚠️ Le repli est FRANÇAIS, pas anglais : `Libelle.De` rend le littéral quand la clé
@@ -712,6 +736,34 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.hudCreme, DesignTokens.Current.hudSerifFont);
             pannTexte = NouveauTexte(go.transform, "Texte", "", Px(8.5f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            // la citation du verrou (`.cn-rien{margin-top:9px;padding:8px 10px;border-left:2px solid;font:6.9px}`)
+            citation = NouveauUI("Citation", go.transform);
+            var vq = citation.AddComponent<VerticalLayoutGroup>();
+            vq.padding = new RectOffset((int)Px(12f), (int)Px(10f), (int)Px(8f), (int)Px(8f));
+            vq.childControlWidth = true; vq.childControlHeight = true;
+            vq.childForceExpandWidth = true; vq.childForceExpandHeight = false;
+            GameObject barre = NouveauUI("Barre", citation.transform);
+            barre.AddComponent<LayoutElement>().ignoreLayout = true;
+            var br = (RectTransform)barre.transform;
+            br.anchorMin = Vector2.zero; br.anchorMax = new Vector2(0f, 1f);
+            br.offsetMin = Vector2.zero; br.offsetMax = new Vector2(Px(2f), 0f);
+            AjouterFond(barre, BarreDeCitation);
+            citationTexte = NouveauTexte(citation.transform, "Phrase", "", Px(6.9f), EncreDeCitation, DesignTokens.Current.primaryFont);
+            // le signe ⛔ : un disque rouge barré de clair, en tête de la première ligne
+            GameObject signe = NouveauUI("Interdit", citation.transform);
+            signe.AddComponent<LayoutElement>().ignoreLayout = true;
+            var sr = (RectTransform)signe.transform;
+            sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(0f, 1f);
+            sr.anchoredPosition = new Vector2(Px(12f), -Px(8f));
+            sr.sizeDelta = new Vector2(Px(8f), Px(8f));
+            Image disque = AjouterFond(signe, DesignTokens.Current.accentDanger);
+            disque.sprite = ProceduralUI.RadialDisc((int)Px(8f), Color.white, Color.white);
+            GameObject trait = NouveauUI("Trait", signe.transform);
+            var tr = (RectTransform)trait.transform;
+            tr.anchorMin = new Vector2(0.2f, 0.4f); tr.anchorMax = new Vector2(0.8f, 0.6f);
+            tr.offsetMin = tr.offsetMax = Vector2.zero;
+            AjouterFond(trait, DesignTokens.Current.hudCreme);
+            citation.SetActive(false);
         }
 
         /// <summary>C8 — les lignes de « Ce qui arrive » : (id, nom servi, en cours ?) — en cours d'abord, puis annoncé. Pure.</summary>
@@ -760,6 +812,12 @@ namespace MafiaCleanCity.Operational
         {
             if (pannSur == null) return;
             panneau.SetActive(true);
+            // le verrou restyle le panneau (cadre 88) : tout autre état repart de la forme de base
+            panneau.GetComponent<Image>().color = DesignTokens.Current.surfaceCard;
+            pannSur.gameObject.SetActive(true);
+            citation.SetActive(false);
+            pannTitre.fontSize = Px(12f); pannTitre.fontStyle = FontStyles.Normal; pannTitre.color = DesignTokens.Current.hudCreme;
+            pannTexte.fontSize = Px(8.5f); pannTexte.color = DesignTokens.Current.hudCremeSecondary;
             pannSur.text = sur; pannTitre.text = titre; pannTexte.text = texte;
         }
 
@@ -833,7 +891,7 @@ namespace MafiaCleanCity.Operational
             if (vide)
             {
                 TextMeshProUGUI rien = NouveauTexte(corps.transform, "Rien", Lib("— rien —"),
-                    Px(8.6f), CouleurEncreFaible, DesignTokens.Current.hudSerifFont);
+                    Px(8.6f), EncreDuRien, DesignTokens.Current.hudSerifFont);
                 // C13 (juge visuel 22/12) : ITALIQUE et CENTRÉ dans sa colonne, comme les cadres 85-87 (le titre d'un créneau REMPLI reste à gauche).
                 rien.fontStyle = FontStyles.Italic;
                 rien.alignment = TextAlignmentOptions.Center;
@@ -937,7 +995,7 @@ namespace MafiaCleanCity.Operational
             // L'enseigne — sombre, comme le reste du châssis
             GameObject ens = NouveauUI("Enseigne", racine.transform);
             var ve = ens.AddComponent<VerticalLayoutGroup>();
-            ve.padding = new RectOffset((int)Px(2f), (int)Px(2f), (int)Px(1f), (int)Px(6f));   // C2 : 45 px du haut du bloc à la capitale du titre
+            ve.padding = new RectOffset((int)Px(1f), (int)Px(2f), (int)Px(1f), (int)Px(10f));   // C2 : 45 px du haut du bloc à la capitale du titre ; C r2 : bandeau de 170 px, titre à x = 50
             ve.spacing = Px(4.5f);   // C3 : 28 px du titre au sous-titre
             ve.childControlWidth = true; ve.childControlHeight = true;
             ve.childForceExpandWidth = true; ve.childForceExpandHeight = false;
@@ -966,7 +1024,7 @@ namespace MafiaCleanCity.Operational
             rtc.pivot = new Vector2(0.5f, 1f);
             rtc.offsetMin = Vector2.zero; rtc.offsetMax = Vector2.zero;
             var vco = contenu.AddComponent<VerticalLayoutGroup>();
-            vco.padding = new RectOffset(0, 0, (int)Px(10f), (int)Px(10f));   // C6 : 36 px du filet de titre à la feuille
+            vco.padding = new RectOffset((int)Px(1f), (int)Px(1f), (int)Px(10f), (int)Px(10f));   // C r2 : la feuille de 980 px (x 50 → 1030)   // C6 : 36 px du filet de titre à la feuille
             vco.spacing = Px(10f);
             vco.childControlWidth = true; vco.childControlHeight = true;
             vco.childForceExpandWidth = true; vco.childForceExpandHeight = false;
@@ -974,7 +1032,9 @@ namespace MafiaCleanCity.Operational
             fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             AjouterFond(carnet, new Color(0f, 0f, 0f, 0f));   // le receveur du geste, avec son CanvasRenderer
             // le fondu « il y a une suite » se fond dans ce qui est sous la fenêtre
-            ListeDefilante.Equiper((RectTransform)carnet.transform, rtc, DesignTokens.Current.surfaceBase);
+            var defile = ListeDefilante.Equiper((RectTransform)carnet.transform, rtc, DesignTokens.Current.surfaceBase);
+            // B6 (juge visuel 22/12, r2) : la maquette ne dessine AUCUN trait sur le bord du papier — le pouce de l'ascenseur ne se peint pas ici, le fondu seul dit la suite.
+            defile.Pouce.GetComponent<Image>().enabled = false;
 
             GameObject feuille = NouveauUI("Feuille", contenu.transform);
             var vf = feuille.AddComponent<VerticalLayoutGroup>();
@@ -1013,7 +1073,7 @@ namespace MafiaCleanCity.Operational
             compte = NouveauTexte(entete.transform, "Compte", "", Px(6.85f),
                 CouleurEncreFaible, DesignTokens.Current.primaryFont);
             compte.alignment = TextAlignmentOptions.Right;
-            compte.characterSpacing = 17f;   // `letter-spacing:1.1px` sur 6,2 px ≈ .18em
+            compte.characterSpacing = 11f;   // C r2 : la chaîne mesurée à 239 px sur la référence (17 la rendait à 260)
             // C11 : le filet sous l'en-tête, sur toute la largeur de la feuille (4 px, `#cbbfa4`)
             GameObject filet = NouveauUI("Filet", entete.transform);
             filet.AddComponent<LayoutElement>().ignoreLayout = true;

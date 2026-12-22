@@ -97,6 +97,12 @@ namespace MafiaCleanCity.Shell
         /// d'un liège nu (juge d'ensemble r2, F1 : 49 % de la hauteur). Posée par l'écran sur son `DecorPose` (`FixerLaHauteurDuSupport`) ; l'état peuplé garde la fraction.</summary>
         public const float HauteurSupportInspectionVideCss = 400f;
 
+        /// <summary>⑮ registre (cadre 32) : le papier commence à 401 px sur 1080 de large, soit 111,4 px CSS du haut, à toute hauteur d'écran (juge r2-pixel 22/12) ; le liège commence
+        /// au même point (aucune bande de liège au-dessus du papier). Posé par l'écran (`FixerLaHauteurDuSupport`).</summary>
+        public const float HautDuRegistreCss = 111.4f;
+        /// <summary>⑰ : marge entre le haut du liège et la pile, pour que le titre soit à ~53 px sous le liseré (cadre 31). Le liège y commence sous max(barre, bande).</summary>
+        public const float MargeDuTitreSousLeLisereCss = 14f;
+
         public static readonly SpecDecor Inspection = District("⑮", "InspectionScreenController", 0.45f, 0.10f, Liege());
         public static readonly SpecDecor Precinct = District("⑰", "PrecinctScreenController", 0.45f, 0.10f, Liege());
 

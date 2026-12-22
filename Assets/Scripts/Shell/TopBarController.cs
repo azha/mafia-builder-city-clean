@@ -364,6 +364,9 @@ namespace MafiaCleanCity.Shell
         /// pour un médaillon de 64, jamais repris à 68).</summary>
         private const float PivotRayonFractionCanon = -0.150f;
         private const float PivotYPx = PivotRayonFractionCanon * ManometreDiameter / 2f;
+        /// <summary>Le mot de chaleur passe SOUS le moyeu de l'aiguille (séries 6 et accueil ; juge r2-pixel ⑮⑰). DÉRIVÉ du
+        /// pivot : à −9 fixe, le haut des capitales (≈ centre + 4,1 à 10 pt) tombait sur le moyeu.</summary>
+        private const float GaugeValueYPx = PivotYPx - NeedleCenterDotDiameterPx / 2f - 0.49f * GaugeValueFontSizePx;
         /// <summary>Les deux libellés de la pastille de notification. PUBLICS et NOMMÉS parce
         /// que TROIS assertions, dans DEUX fichiers de test, les recopiaient en littéral — la même
         /// correspondance en quatre exemplaires. Une traduction en faisait diverger trois.</summary>
@@ -1194,17 +1197,13 @@ namespace MafiaCleanCity.Shell
             moneyValueText = NewText("Value", "—",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f),
                 new Vector2(0f, -14f), new Vector2(MoneyClusterWidth, 22f),
-                // Ratio re-mesuré, et c'est l'écart le plus fort du bandeau : la maquette met le
-                // montant à **21,2 %** de la hauteur de barre (encre y 44..65 sur 104), la capture
-                // était à **34,0 %** (18 px sur 53) — 60 % trop gros. La hiérarchie s'en trouvait
-                // inversée : la maquette est dominée par le montant, la capture l'était par la jauge.
-                // 19 × 21,2/34,0 = 11,8 ⇒ premier essai à 12f. ⚠️ MESURÉ APRÈS COUP : 18,9 %, donc
-                // TROP PETIT — parce que mon 34,0 % de départ était contaminé par le libellé du
-                // bouton « ← Carte », qui partage ces lignes. Fenêtre resserrée sur la seule colonne
-                // ARGENT (x 108..260), puis 12 × 21,2/18,9 = 13,5 ⇒ 13f.
-                13f, TextAlignmentOptions.Left, DesignTokens.Current.hudMoneyGold,
+                // `.aile .val{font-size:17px}` (hud-brennar.html ; `ecrans-brennar-accueil.html` : « le HUD fait foi pour la barre »,
+                // f2 26/09). À 13, les juges r2-pixel mesuraient une encre de 27 px là où la référence série 6 en a 41.
+                17f, TextAlignmentOptions.Left, DesignTokens.Current.hudMoneyGold,
                 parent: clusterGo.transform);
             moneyValueText.font = DesignTokens.Current.hudSerifFont;
+            // `.aile{min-width:96px}` : l'aile s'ÉLARGIT avec un gros solde (jusqu'au médaillon), elle ne passe pas à la ligne.
+            moneyValueText.textWrappingMode = TextWrappingModes.NoWrap;
 
             // ⛔ M2 (2026-09-23, décision de l'orchestrateur sur l'écart ① `e2bd7681`) : PLUS DE SOULIGNEMENT. Il reprenait la
             // géométrie EXACTE de `.ratio` (74 px, l'or, sous le montant) sans porter AUCUNE donnée — le back ne sert ni argent
@@ -1239,12 +1238,11 @@ namespace MafiaCleanCity.Shell
             phaseValueText = NewText("PhaseValue", "—",
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(0f, -14f), new Vector2(ClockClusterWidth, 22f),
-                // Maquette : **19,2 %** (encre y 51..70 sur 104) ; capture : **22,6 %**.
-                // 17 × 19,2/22,6 = 14,4 ⇒ 14f. ★ La maquette fait volontairement la valeur de droite
-                // un peu plus PETITE que celle de gauche (19,2 contre 21,2) : l'argent domine.
-                14f, TextAlignmentOptions.Right, DesignTokens.Current.hudCreme,
+                // `<span id="heure" style="font-size:15px">` (hud-brennar.html) — la valeur de droite reste plus petite que le montant (17).
+                15f, TextAlignmentOptions.Right, DesignTokens.Current.hudCreme,
                 parent: clusterGo.transform);
             phaseValueText.font = DesignTokens.Current.hudSerifFont;
+            phaseValueText.textWrappingMode = TextWrappingModes.NoWrap;
         }
 
         /// <summary>§6.4 (chunk 5) — 3 zones peintes / 4 arrêts d'aiguille. Le manomètre est un
@@ -1606,7 +1604,7 @@ namespace MafiaCleanCity.Shell
             // que `HudPlayModeTests.F2_BucketLiteralOccurrences` compte.
             gaugeValueText = NewText("GaugeValue", HeatBucketResolver.Label(null),
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -9f), new Vector2(faceDiameter - 8f, 13f),
+                new Vector2(0f, GaugeValueYPx), new Vector2(faceDiameter - 8f, GaugeValueFontSizePx),   // à 13, la boîte mordait sur la légende
                 GaugeValueFontSizePx, TextAlignmentOptions.Center, DesignTokens.Current.hudCreme,
                 parent: manoGo.transform);
             gaugeValueText.font = DesignTokens.Current.hudSerifFont;
@@ -1736,7 +1734,9 @@ namespace MafiaCleanCity.Shell
                 go.transform.SetParent(parent, false);
                 var rt = (RectTransform)go.transform;
                 rt.anchorMin = rt.anchorMax = new Vector2(gauche ? 0f : 1f, 0.5f);
-                rt.pivot = new Vector2(gauche ? 0f : 1f, 0.5f);
+                // Pivot à GAUCHE des deux côtés : uGUI retourne autour du PIVOT (le CSS, autour du centre). Pivot à droite,
+                // le miroir partait hors de l'écran et la volute de droite n'a jamais été vue.
+                rt.pivot = new Vector2(0f, 0.5f);
                 rt.sizeDelta = new Vector2(VoluteLargeurCss, VoluteHauteurCss);
                 rt.anchoredPosition = new Vector2(gauche ? VoluteMargeCss : -VoluteMargeCss, 0f);
                 // `scaleX(-1)` du canon — la droite est le MIROIR de la gauche, pas un second tracé.

@@ -1247,7 +1247,8 @@ namespace MafiaCleanCity.Shell
             // deferred to the NEXT frame, so this is always visible in time (design D2).
             tenant.SetMountParent(ContentSlot);
             // ㉒ le jour de la plaque : le shell est le seul lecteur de l'horloge (garde de classe H4) ; il le prête au profil.
-            if (tenant is ProfileScreenController profil) profil.JourServi = () => DerniereHorloge?.GameDay;
+            if (tenant is ProfileScreenController profil) profil.JourServi = () => DerniereHorloge?.GameDay ?? TopBar?.OpenedGameDay;   // tant que l'horloge légère n'a rien lu : le jour que le bandeau affiche
+            if (tenant is InspectionScreenController registre) registre.JourServi = () => DerniereHorloge?.GameDay;   // ⑮ le jour du registre
             // B1 (hud-session-arbitrages-design.md §1.2) — le shell DONNE son jeton, MÊME fenêtre
             // synchrone que `SetMountParent` (vérifiée par le ⊥ : AVANT tout Boot()/SignIn() du
             // locataire, différé d'une frame). Distinction à retenir : cette fenêtre même-frame est
@@ -2043,6 +2044,8 @@ namespace MafiaCleanCity.Shell
             HorizontalLayoutGroup h = geste.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(48, 48, 24, 24);
             h.childControlWidth = true; h.childControlHeight = true;
+            // Sans ces deux faux, le groupe se déclare FLEXIBLE : le bouton prenait tout l'écran et poussait la phrase sous le bandeau.
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             TextMeshProUGUI l = TexteDuCoffre("L", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Rouvrir le coffre"), 36f,
                                               DesignTokens.Current.hudMoneyUnderlineGold, geste.transform);
             l.fontStyle = FontStyles.UpperCase;

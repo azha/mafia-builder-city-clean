@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using MafiaCleanCity.Account.Settings;
+using MafiaCleanCity.Onboarding;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Theme;
 using TMPro;
@@ -29,7 +31,8 @@ namespace MafiaCleanCity.Account.Profile
     //   rien sur le fil, et le prétendre serait pire que de ne rien masquer. C'est écrit.
     //
     // FORME (juge du 22/12, `compte/r-pixel-2026-12-22`) : la porte `.cofr6` du cadre 95 — cadre riveté, plaque d'identité au cadran, quatre tuiles (argent, Marks, extras, palier),
-    // tiroirs « Le compte » et « Le jeu ». La bascule « On vous explique encore » et « Fermer le coffre » du même cadre vivent dans ⑲ LES RÉGLAGES (23/09) : pas de second écrivain ici.
+    // tiroirs « Le compte » et « Le jeu », la bascule « On vous explique encore » et le levier « Fermer le coffre » en pied (juge r2-pixel du 22/12, A1/A2 : la maquette gagne).
+    // Ces deux gestes vivent AUSSI dans ⑲ LES RÉGLAGES : mêmes routes par les mêmes clients (`TutorialClient` + `BasculeTutoriels`, `SettingsClient.Deconnecter` + `IFermetureDuCoffre`), aucun HTTP neuf.
     // Les lignes « mot de passe » et « double authentification » (non dessinées, aucun geste) sont retirées ; « Vos dossiers » reste (seul endroit qui dit que l'achat n'ouvre rien).
     // Ci-dessus, S10-b est DATÉ : la langue se change dans les réglages.
     // ⚠️ MAQUETTE « LE COFFRE » v6 (cadres 45-47) non ratifiée au 2026-09-02.
@@ -54,6 +57,13 @@ namespace MafiaCleanCity.Account.Profile
         public CoffreDonnees Marks { get; private set; }
         public CoffreDonnees Extras { get; private set; }
         public CoffreDonnees Palier { get; private set; }
+        /// <summary>L'état des tutoriels, pour la bascule « On vous explique encore » ; null ⇒ pas de rangée (jamais un état inventé).</summary>
+        public TutorielData Tutoriels { get; private set; }
+        /// <summary>Gardes : les gestes DEMANDÉS, null / faux avant tout geste.</summary>
+        public bool? DernierOptOutDemande { get; private set; }
+        public bool DeconnexionDemandee { get; private set; }
+        /// <summary>Vrai après une sortie CONFIRMÉE par le back (`signed_out: true`).</summary>
+        public bool CoffreFerme { get; private set; }
         /// <summary>Le jour de jeu, prêté par le shell (seul lecteur de l'horloge) ; null tant qu'elle n'a pas été lue.</summary>
         public System.Func<int?> JourServi;
 
@@ -74,9 +84,15 @@ namespace MafiaCleanCity.Account.Profile
         private static readonly Color32 TuileHaut = new Color32(0x3a, 0x2f, 0x1c, 255), TuileBas = new Color32(0x24, 0x1c, 0x11, 255), TuileBord = new Color32(0x6b, 0x4f, 0x14, 255), TuileLegende = new Color32(0xa2, 0x90, 0x6c, 255);
         private static readonly Color32 TiroirHaut = new Color32(0x2b, 0x33, 0x3c, 255), TiroirBas = new Color32(0x20, 0x27, 0x2e, 255), TiroirBord = new Color32(0x41, 0x4d, 0x59, 255);
         private static readonly Color32 PoigneeHaut = new Color32(0x8f, 0x9d, 0xaa, 255), PoigneeBas = new Color32(0x5b, 0x68, 0x73, 255);
-        private static readonly Color32 TiroirTitre = new Color32(0xdb, 0xe3, 0xec, 255), TiroirSous = new Color32(0x7e, 0x8b, 0x98, 255), TiroirValeur = new Color32(0xcf, 0xd6, 0xe2, 255), Verrou = new Color32(0x98, 0x79, 0x87, 255);
+        private static readonly Color32 TiroirTitre = new Color32(0xdb, 0xe3, 0xec, 255), TiroirSous = new Color32(0x7e, 0x8b, 0x98, 255), TiroirValeur = new Color32(0xcf, 0xd6, 0xe2, 255), Verrou = new Color32(0x98, 0x79, 0x79, 255);
+        // `.tog` et `.lev` (aplats opaques de la feuille).
+        private static Color TogFond => DesignTokens.Current.lieutenantMutedDeep;   // `#1a2027`, à moins de 4 du jeton (garde Palette)
+        private static readonly Color32 TogRond = new Color32(0x6d, 0x7b, 0x88, 255), TogFondAllume = new Color32(0x4a, 0x3a, 0x14, 255);
+        private static readonly Color32 LevierBord = new Color32(0x5a, 0x4a, 0x2a, 255), LevierSous = new Color32(0x9a, 0x8a, 0x6a, 255);
 
         private ProfileClient client;
+        private TutorialClient tutoriels;
+        private SettingsClient reglages;
         private string token;
         private bool initialise;
         private Transform mountParent;
@@ -90,6 +106,8 @@ namespace MafiaCleanCity.Account.Profile
             if (initialise) return;
             initialise = true;
             client = new ProfileClient { BaseUrl = baseUrl };
+            tutoriels = new TutorialClient { BaseUrl = baseUrl };
+            reglages = new SettingsClient { BaseUrl = baseUrl };
             Construire();
         }
 
@@ -154,6 +172,7 @@ namespace MafiaCleanCity.Account.Profile
             yield return client.LireMarks(bearer, d => Marks = d, Journal("marks"));
             yield return client.LireExtras(bearer, d => Extras = d, Journal("extras"));
             yield return client.LirePalier(bearer, d => Palier = d, Journal("palier"));
+            yield return tutoriels.LireEtat(bearer, e => Tutoriels = e, Journal("tutoriels"));
             Rendre();
         }
 
@@ -179,29 +198,129 @@ namespace MafiaCleanCity.Account.Profile
                 return;
             }
 
-            CadreRivete(corps);
             Plaque();
             Tuiles();
 
             Espace(corps, Px(11f));
-            Section(Lib("Le compte"), 0f);
+            Transform liste = Tiroirs();
+            Section(liste, Lib("Le compte"), 0f);
             bool adresse = !string.IsNullOrEmpty(Profil.email);
             if (adresse)
-                Tiroir("Adresse", Lib("Une adresse au dossier"), Lib("de quoi vous retrouver si vous perdez la clé"), Masquer(Profil.email), TiroirValeur, false);
+                Tiroir(liste, "Adresse", Lib("Une adresse au dossier"), Lib("de quoi vous retrouver si vous perdez la clé"), Masquer(Profil.email), TiroirValeur, false);
             else
-                Tiroir("Adresse", Lib("Aucune adresse au dossier"), Lib("personne ne peut vous rendre le coffre si vous perdez la clé"), Inconnu, TiroirSous, true);
-            Espace(corps, Px(5f));
+                Tiroir(liste, "Adresse", Lib("Aucune adresse au dossier"), Lib("personne ne peut vous rendre le coffre si vous perdez la clé"), Inconnu, TiroirSous, true);
+            Espace(liste, Px(5f));
             // La bande servie : seuls les deux états DESSINÉS ont un mot ; tout autre (dont UNLOCKED) reste « — ».
             string bande = Palier == null ? null : Palier.progress_to_next;
-            Tiroir("Ensuite", Lib("Ce qui s’ouvre ensuite"), Lib("les mots que la maison vous laissera employer"),
+            Tiroir(liste, "Ensuite", Lib("Ce qui s’ouvre ensuite"), Lib("les mots que la maison vous laissera employer"),
                    bande == "LOCKED" ? Lib("verrouillé") : bande == "IN_PROGRESS" ? Lib("en cours") : Inconnu, bande == "LOCKED" ? Verrou : TiroirValeur, false);
 
-            Section(MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.le_jeu", "Le jeu"), Px(5f));
+            Section(liste, MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.le_jeu", "Le jeu"), Px(5f));
             // La sous-ligne « réglée le jour où vous avez ouvert le compte » est FAUSSE depuis `PATCH /v1/me/settings` (atelier 35, 23/09) : elle ne revient pas.
-            Tiroir("Langue", MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.la_langue_de_la_maison", "La langue de la maison"), null, LangueDuCompte(Profil.locale), TiroirValeur, false);
-            Espace(corps, Px(5f));
-            Tiroir("Dossiers", Lib("Vos dossiers"), Lib("pas encore\u00A0: un second dossier s’achète à la vitrine, mais aucun ne s’ouvre encore ici"), null, TiroirValeur, false);
+            Tiroir(liste, "Langue", MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.la_langue_de_la_maison", "La langue de la maison"), null, LangueDuCompte(Profil.locale), TiroirValeur, false);
+            if (Tutoriels != null)
+            {
+                Espace(liste, Px(5f));
+                Explications(liste, BasculeTutoriels.Allumee(Tutoriels.tutorials_opt_out));
+            }
+            Espace(liste, Px(5f));
+            Tiroir(liste, "Dossiers", Lib("Vos dossiers"), Lib("pas encore\u00A0: un second dossier s’achète à la vitrine, mais aucun ne s’ouvre encore ici"), null, TiroirValeur, false);
+
+            // Les rivets PAR-DESSUS la plaque et les tiroirs (les pseudo-éléments positionnés de la feuille), et SOUS le levier (`.leviers` z-index 2).
+            CadreRivete(corps);
+            Levier(corps);
             RendusEffectues++;
+        }
+
+        /// <summary>`.tiroirs` (flex:1) : la zone des tiroirs prend ce qui reste entre les tuiles et le levier ; si elle déborde (petit écran), elle défile et le dit.</summary>
+        private Transform Tiroirs()
+        {
+            GameObject vue = new GameObject("Tiroirs", typeof(RectTransform));
+            vue.transform.SetParent(corps, false);
+            LayoutElement le = vue.AddComponent<LayoutElement>();
+            le.minHeight = 0f; le.preferredHeight = 0f; le.flexibleHeight = 1f;
+            vue.AddComponent<RectMask2D>();
+            GameObject liste = Bloc("Liste", vue.transform, false, 0f);
+            RectTransform rt = (RectTransform)liste.transform;
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = Vector2.one; rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = Vector2.zero;
+            liste.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            ListeDefilante.Equiper((RectTransform)vue.transform, rt, PlaqueHaut)   // le bas de la porte (#1a2027)
+                          .Pouce.GetComponent<Image>().enabled = false;   // `overflow:hidden` : le fondu seul, aucun ascenseur dessiné
+            return liste.transform;
+        }
+
+        /// <summary>Le quatrième tiroir du cadre 95 : « On vous explique encore » et son interrupteur de laiton (`.tog`) ; la rangée entière est le geste.</summary>
+        private void Explications(Transform liste, bool allumee)
+        {
+            GameObject r = Tiroir(liste, "Explications", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "On vous explique encore"),
+                                  MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "décochez le jour où vous n’avez plus besoin qu’on vous tienne la main"),
+                                  null, TiroirValeur, false);
+            GameObject piste = Fixe(r.transform, "Interrupteur", 30f, 15f);
+            Peindre(piste, ProceduralUI.RoundedRectMask((int)Px(7.5f)), allumee ? (Color)TogFondAllume : TogFond, Image.Type.Sliced);
+            GameObject cerne = Enfant(piste.transform, "Bord");
+            Etirer(cerne);
+            Peindre(cerne, ProceduralUI.RoundedRectOutline((int)Px(7.5f), Px(1f), allumee ? CadranSombre : PlaqueBord), Color.white, Image.Type.Sliced);
+            GameObject rond = Enfant(piste.transform, "Curseur");
+            RectTransform rt = (RectTransform)rond.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(allumee ? 1f : 0f, 0.5f);
+            rt.sizeDelta = new Vector2(Px(11f), Px(11f));
+            rt.anchoredPosition = new Vector2(allumee ? -Px(2.5f) : Px(2.5f), 0f);
+            Peindre(rond, ProceduralUI.RoundedRectMask((int)Px(5.5f)), allumee ? Or : (Color)TogRond, Image.Type.Sliced);
+
+            r.GetComponent<Image>().raycastTarget = true;
+            // la surface d'appui : le fond rendu (l'`Image` de l'hôte n'est qu'un pochoir invisible)
+            Retour.NouveauBouton(r, r.transform.Find("Fond").GetComponent<Image>()).onClick.AddListener(() => StartCoroutine(DefinirOptOut(BasculeTutoriels.OptOutPour(!allumee))));
+        }
+
+        /// <summary>`.leviers .lev` : « FERMER LE COFFRE · cette session seulement », en pied de la porte.</summary>
+        private void Levier(Transform porte)
+        {
+            if (CoffreFerme)
+            {
+                Texte(porte, "CoffreFerme", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Le coffre est fermé."), Px(9f), Creme,
+                      DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
+                return;
+            }
+            Espace(porte, Px(8f));
+            GameObject l = Bloc("C_FermerLeCoffre", porte, true, Px(8f));
+            var h = l.GetComponent<HorizontalLayoutGroup>();
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childForceExpandWidth = false;
+            h.padding = new RectOffset((int)Px(11f), (int)Px(11f), (int)Px(8f), (int)Px(8f));
+            Peindre(l, ProceduralUI.RoundedRectMask((int)Px(3f)), TuileBas, Image.Type.Sliced);
+            GameObject cerne = Enfant(l.transform, "Bord");
+            Etirer(cerne);
+            Peindre(cerne, ProceduralUI.RoundedRectOutline((int)Px(3f), Px(1f), LevierBord), Color.white, Image.Type.Sliced);
+            TextMeshProUGUI mot = Texte(l.transform, "L", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Fermer le coffre"), Px(9f), Or, DesignTokens.Current.primaryFont);
+            mot.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            mot.characterSpacing = 0.6f / 9f * 100f;
+            TextMeshProUGUI sous = Texte(l.transform, "R", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "cette session seulement"), Px(6.5f), LevierSous,
+                                         DesignTokens.Current.primaryFont, TextAlignmentOptions.Right);
+            LayoutElement sl = sous.GetComponent<LayoutElement>();
+            sl.preferredWidth = -1f; sl.flexibleWidth = 0f;
+            l.GetComponent<Image>().raycastTarget = true;
+            Retour.NouveauBouton(l).onClick.AddListener(() => StartCoroutine(FermerLeCoffre()));
+        }
+
+        private IEnumerator DefinirOptOut(bool optOut)
+        {
+            DernierOptOutDemande = optOut;
+            if (string.IsNullOrEmpty(token)) yield break;
+            yield return tutoriels.DefinirRefus(optOut, token, _ => { }, (c, m) => DerniereErreur = $"tutoriels {c}: {m}");
+            yield return Charger(token);   // le serveur seul décide de ce qui a été écrit
+        }
+
+        /// <summary>La même sortie que ⑲ : la session est révoquée par le back, puis le SHELL ferme le coffre.</summary>
+        private IEnumerator FermerLeCoffre()
+        {
+            DeconnexionDemandee = true;
+            if (string.IsNullOrEmpty(token)) yield break;
+            yield return reglages.Deconnecter(token, () => CoffreFerme = true, (c, m) => DerniereErreur = $"sortie {c}: {m}");
+            if (!CoffreFerme) yield break;
+            IFermetureDuCoffre shell = FermetureDuCoffreLocator.Find();
+            if (shell != null) shell.CoffreFerme();
+            else Rendre();
         }
 
         /// <summary>`.cofr6 .rivets` : le cadre de la porte (retrait 6, filet de 2 px, rayon 5) et ses deux rangs de rivets (un point de 4 px tous les 19 px, à 7 px du cadre).</summary>
@@ -280,30 +399,34 @@ namespace MafiaCleanCity.Account.Profile
             LayoutElement le = t.AddComponent<LayoutElement>();
             le.preferredWidth = 0f; le.flexibleWidth = poids;
             Plaquer(t, TuileHaut, TuileBas, TuileBord, 0f);
-            Texte(t.transform, "V", valeur, Px(10.5f), NomEncre, DesignTokens.Current.primaryFont).fontStyle = FontStyles.Bold;
+            TextMeshProUGUI v = Texte(t.transform, "V", valeur, Px(10.5f), NomEncre, DesignTokens.Current.primaryFont);
+            v.fontStyle = FontStyles.Bold;
+            v.GetComponent<LayoutElement>().preferredHeight = Px(10.5f);   // `line-height:1`
             TextMeshProUGUI l = Texte(t.transform, "L", legende, Px(6f), TuileLegende, DesignTokens.Current.primaryFont);
+            l.GetComponent<LayoutElement>().preferredHeight = Px(6f * 1.2f);
             l.fontStyle = FontStyles.Bold;
             l.characterSpacing = 0.8f / 6f * 100f;
         }
 
         /// <summary>`.sec` : l'intertitre lettré en capitales.</summary>
-        private void Section(string titre, float airAvant)
+        private void Section(Transform liste, string titre, float airAvant)
         {
-            Espace(corps, airAvant + Px(5f));
-            TextMeshProUGUI t = Texte(corps, "S_" + titre, titre, Px(6.5f), TiroirSous, DesignTokens.Current.primaryFont);
+            Espace(liste, airAvant + Px(5f));
+            TextMeshProUGUI t = Texte(liste, "S_" + titre, titre, Px(6.5f), TiroirSous, DesignTokens.Current.primaryFont);
             t.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             t.characterSpacing = 1.7f / 6.5f * 100f;
-            Espace(corps, Px(6f));
+            Espace(liste, Px(6f));
         }
 
         /// <summary>`.tir` : un tiroir — sa poignée, le titre et sa sous-ligne, la valeur à DROITE.</summary>
-        private void Tiroir(string nom, string titre, string sous, string valeur, Color couleurValeur, bool absente)
+        private GameObject Tiroir(Transform liste, string nom, string titre, string sous, string valeur, Color couleurValeur, bool absente)
         {
-            GameObject r = Bloc("C_" + nom, corps, true, Px(9f));
+            GameObject r = Bloc("C_" + nom, liste, true, Px(9f));
             var h = r.GetComponent<HorizontalLayoutGroup>();
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childForceExpandWidth = false;
-            h.padding = new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(7f), (int)Px(7f));
+            // `padding:7px 9px` + le filet de 1 px, qui en CSS ajoute à la boîte.
+            h.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(8f), (int)Px(8f));
             Plaquer(r, TiroirHaut, TiroirBas, TiroirBord, 3f);
 
             GameObject poignee = Fixe(r.transform, "Poignee", 15f, 5f);
@@ -322,11 +445,12 @@ namespace MafiaCleanCity.Account.Profile
             if (sous != null)
                 Texte(lab.transform, "N", sous, Px(6.5f), TiroirSous, DesignTokens.Current.primaryFont).enableWordWrapping = true;
 
-            if (valeur == null) return;
+            if (valeur == null) return r;
             TextMeshProUGUI v = Texte(r.transform, "V", valeur, Px(9f), couleurValeur, DesignTokens.Current.primaryFont, TextAlignmentOptions.Right);
             v.fontStyle = absente ? FontStyles.Italic : FontStyles.Bold;
             LayoutElement vl = v.GetComponent<LayoutElement>();
             vl.preferredWidth = -1f; vl.flexibleWidth = 0f;
+            return r;
         }
 
         // ── outillage de mise en page ──
@@ -340,9 +464,28 @@ namespace MafiaCleanCity.Account.Profile
             Etirer(fond);
             Peindre(fond, ProceduralUI.VerticalGradient((int)Px(40f), haut, bas), Color.white, Image.Type.Simple);
             fond.transform.SetAsFirstSibling();
+            if (rayonCss <= 0f) { Cotes(go.transform, bord); return; }
             GameObject filet = Enfant(go.transform, "Bord");
             Etirer(filet);
-            Peindre(filet, ProceduralUI.RoundedRectOutline(Mathf.Max(2, (int)Px(rayonCss)), Px(1f), bord), Color.white, Image.Type.Sliced);
+            Peindre(filet, ProceduralUI.RoundedRectOutline((int)Px(rayonCss), Px(1f), bord), Color.white, Image.Type.Sliced);
+        }
+
+        /// <summary>Le filet de 1 px à angles DROITS, en quatre aplats : un contour 9-slice de rayon 2 sous un trait de 4 unités teintait l'intérieur des tuiles (juge r2-pixel C : la case ARGENT).</summary>
+        private static void Cotes(Transform parent, Color couleur)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                GameObject c = Enfant(parent, "Bord");
+                RectTransform rt = (RectTransform)c.transform;
+                bool horizontal = i < 2;
+                float bout = i % 2;   // 0 : bas / gauche ; 1 : haut / droite
+                rt.anchorMin = horizontal ? new Vector2(0f, bout) : new Vector2(bout, 0f);
+                rt.anchorMax = horizontal ? new Vector2(1f, bout) : new Vector2(bout, 1f);
+                rt.pivot = new Vector2(horizontal ? 0.5f : bout, horizontal ? bout : 0.5f);
+                rt.sizeDelta = horizontal ? new Vector2(0f, Px(1f)) : new Vector2(Px(1f), 0f);
+                rt.anchoredPosition = Vector2.zero;
+                Peindre(c, null, couleur, Image.Type.Simple);
+            }
         }
 
         private static GameObject Enfant(Transform parent, string nom)

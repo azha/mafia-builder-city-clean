@@ -120,6 +120,8 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private CompressionScreenController Monter(Banc banc, string cran, bool vide)
         {
+            // le banc est HORS shell : des insets republiés après le SetUp (275 / 294) seraient capturés par `Construire`
+            ShellChrome.PublierInsets(0f, 0f);
             hote = new GameObject("Compression", typeof(RectTransform));
             hote.transform.SetParent(banc.Racine, false);
             CompressionScreenController ecran = hote.AddComponent<CompressionScreenController>();
@@ -364,6 +366,25 @@ namespace MafiaCleanCity.CityMap.Tests
                         Assert.Less(partOrHorsCadran(y), 0.05f, $"contrôle négatif : la rangée {y} (sous le filet), hors du cadran, n'est pas de l'or (cadran x={cx0}..{cx1}, or total {partOr(y):P1})");
                 }
                 finally { Object.DestroyImmediate(t); }
+            }
+        }
+
+        // ═══ J7 — la phase de la tôle perforée ════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>`background:… 0 0/26px 26px` part du HAUT de la tôle, sous son filet de 4 px : sinon une rangée de trous passe derrière la ligne de lecture.</summary>
+        [UnityTest]
+        public IEnumerator J7_LesTrous_PartentDuHautSousLeFilet()
+        {
+            using (var banc = new Banc())
+            {
+                Monter(banc, "calm", true);
+                yield return Poser();
+                DecorPose decor = Sous("Decor").GetComponent<DecorPose>();
+                RectTransform points = (RectTransform)Sous("Decor/Support/Points0");
+                float s = decor.Echelle;
+                Assert.AreEqual(-4f * s, points.offsetMax.y, 0.01f, "l'origine de la grille est sous le filet");
+                float pas = points.rect.height / (26f * s);
+                Assert.AreEqual(Mathf.Round(pas), pas, 0.01f, "la tuile part du bas du rect : il mesure un nombre entier de pas");
             }
         }
 

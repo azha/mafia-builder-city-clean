@@ -504,7 +504,8 @@ namespace MafiaCleanCity.Economy.Shop
             fond.color = etat == EtatDEtiquette.Magasin ? (Color)MagasinFond : etat == EtatDEtiquette.Hors ? (Color)PapierTerni : (Color)Papier;
             fond.raycastTarget = false;
             HorizontalLayoutGroup h = e.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(2f), (int)Px(2f));
+            // `padding:2px 6px` + le filet de 1 px, qui en CSS ajoute à la boîte.
+            h.padding = new RectOffset((int)Px(7f), (int)Px(7f), (int)Px(3f), (int)Px(3f));
             h.spacing = Px(4f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -520,6 +521,7 @@ namespace MafiaCleanCity.Economy.Shop
                 etat == EtatDEtiquette.Magasin ? 7.5f : 9f,
                 etat == EtatDEtiquette.Magasin ? (Color)MagasinEncre : etat == EtatDEtiquette.Hors ? (Color)EncreTernie : (Color)EncreDuPapier,
                 Sans, true);
+            montant.GetComponent<LayoutElement>().preferredHeight = Px(etat == EtatDEtiquette.Magasin ? 7.5f : 9f);   // `line-height:1`
             if (etat == EtatDEtiquette.Magasin) montant.characterSpacing = 4f;
         }
 
@@ -716,7 +718,7 @@ namespace MafiaCleanCity.Economy.Shop
             liste.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             defil.content = listeRt;
             defil.viewport = (RectTransform)vue.transform;
-            ListeDefilante.Indiquer(defil, VitreBas);
+            ListeDefilante.Indiquer(defil, VitreBas).Pouce.GetComponent<Image>().enabled = false;   // le fondu seul : la maquette ne dessine aucun ascenseur (juge r2-pixel B)
             etageres = listeRt;
 
             // l'état vide, dans la vitre, hors du contenu qui se rebâtit
@@ -745,8 +747,12 @@ namespace MafiaCleanCity.Economy.Shop
                     6.5f, EncreRoleVoix, Sans, false, TextAlignmentOptions.Left);
             role.fontStyle = FontStyles.UpperCase;
             role.characterSpacing = 0.9f / 6.5f * 100f;   // `letter-spacing:.9px` sur 6,5 px
+            Espace(colonne.transform, 0f);   // `.voix p { margin-top:6px }` : deux gouttières de 3 px
             repliqueTexte = Colonne(colonne.transform, "Replique", "", 8.5f, EncreRepliqueVoix, Serif, false, TextAlignmentOptions.Left);
             repliqueTexte.fontStyle = FontStyles.Italic;
+            // `font:italic 8.5px/1.4` : TMP compte l'interligne AJOUTÉ à celui de la police, en centièmes de corps.
+            var face = repliqueTexte.font.faceInfo;
+            repliqueTexte.lineSpacing = (1.4f - face.lineHeight / face.pointSize) * 100f;
 
             // `.mort` : filet gauche rouge de 2 px, retrait de 6 px, encre rosée
             terminalBloc = Bloc("Terminal", colonne.transform, false, 0f);
@@ -765,7 +771,7 @@ namespace MafiaCleanCity.Economy.Shop
         }
 
         /// <summary>`.voix .av` (32 px, rond #241f1c au bord #4a3a2a) et le buste `buste-homburg` (28 px, posé au bas, coupé par le rond). Le sprite est le buste maison du Don, le même tracé que la
-        /// maquette ; sa couleur cuite (#cfc4a6) est teintée vers le `.buste-t` de la vitrine (#b39a6a) — un produit de couleurs reste un produit en linéaire. Sans le sprite, AUCUN rond (jamais un cercle vide).</summary>
+        /// maquette ; sa couleur cuite (#cfc4a6) est celle que la référence rend (juge r2-pixel C) : aucune teinte. Sans le sprite, AUCUN rond (jamais un cercle vide).</summary>
         private static void Portrait(Transform bas)
         {
             Sprite buste = Resources.Load<Sprite>("Lieutenant/ui_element_buste_don");
@@ -792,7 +798,7 @@ namespace MafiaCleanCity.Economy.Shop
             if (b.GetComponent<CanvasRenderer>() == null) b.AddComponent<CanvasRenderer>();
             Image im = b.AddComponent<Image>();
             im.sprite = buste;
-            im.color = new Color(0xb3 / (float)0xcf, 0x9a / (float)0xc4, 0x6a / (float)0xa6, 1f);
+            im.color = Color.white;
             im.preserveAspect = true;
             im.raycastTarget = false;
 

@@ -103,9 +103,10 @@ namespace MafiaCleanCity.Economy.Shop
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.preferredWidth = px(tailleCss); le.preferredHeight = px(tailleCss); le.minWidth = px(tailleCss); le.flexibleWidth = 0f;
             var t = new Toile((RectTransform)go.transform, px(tailleCss) / 16f);
-            t.Ellipse("Piece", 8f, 8f, 7f, 7f, Or, OrSombre);
-            t.Anneau("Bord", 8f, 8f, 7f, 7f, 1.2f, Trait);
-            t.Anneau("Relief", 8f, 8f, 4.4f, 4.4f, 0.9f, TSurOr);
+            // `fill:#d9ab4e` à plat, `stroke:#8a6a22` 1.2 À CHEVAL sur r = 7 (bord extérieur 7,6) ; l'anneau intérieur r = 4.4, trait .9.
+            t.Ellipse("Piece", 8f, 8f, 7f, 7f, Or, Or);
+            t.Anneau("Bord", 8f, 8f, 7.6f, 7.6f, 1.2f, OrSombre);
+            t.Anneau("Relief", 8f, 8f, 4.85f, 4.85f, 0.9f, TSurOr);
             t.Rect("TBarre", 6.2f, 4.95f, 3.6f, 1.3f, Trait);
             t.Rect("TTige", 7.35f, 5.6f, 1.3f, 4.8f, Trait);
             return (RectTransform)go.transform;

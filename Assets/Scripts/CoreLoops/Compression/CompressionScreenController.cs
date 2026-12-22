@@ -91,7 +91,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
         private VerticalLayoutGroup pileRacine;
         private RectTransform contenu;         // le corps : sa hauteur commande celle de la tôle
         private bool unAutreApparait;          // `revealed_secondary`, dit par la légende au rendu suivant (cadre 16)
-        private static Sprite ombreCadran;
+        private RectTransform ombreDeTole;     // `.tole{box-shadow:0 -10px 30px #000d}` : la ville s'éteint au-dessus du filet
         private TextMeshProUGUI videTexte;
         // la JAUGE DE TENSION (`.cadran-fer`) : ce que RendreJauge repose à chaque rendu
         private RectTransform aiguille;
@@ -375,6 +375,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             // §5.6 du design : la pile commence SOUS max(barre, bande de scène 35 %), comme la tôle de la maquette.
             DecorDeScene.ReserverLaBande(v, decor, Px(8f));
             PoserLeFiletDOr(decor);
+            PoserLOmbreDeLaTole();
 
             // ⛔ UN DÉBORDEMENT NE PART PAS EN DETTE (f2, 08/10 ; même classe que ㊴ r1 F1/F2) : la jauge ajoute ~120 px CSS à la pile ; à 1080×1920 elle dépasse la fenêtre d'environ 35 px CSS et le
             // `VerticalLayoutGroup` l'écrasait sous sa hauteur préférée (texte hors de sa boîte). Le CORPS est donc une FENÊTRE défilante (`ListeDefilante` : fondu + ascenseur) sur un CONTENU qui épouse
@@ -443,6 +444,10 @@ namespace MafiaCleanCity.CoreLoops.Compression
         private const float VisCote = 9f, LampeCote = 13f, OngletDebord = 7f /* bottom:-11px du padding-box = 11 − 4 de bordure sous le border-box */;
         private const float OngletLargeurMin = 78.9f, OngletHauteur = 16.4f;   // la plaque MESURÉE du cadre 18 (284 × 59 px d'image, 3,6 px par px CSS)
         private const float OmbreDecalage = 10f, OmbreSigma = 12f, OmbreAlpha = 0xdd / 255f;   // `0 10px 24px #000d`
+        private const float OmbreInterneAlpha = 0xcc / 255f;   // `inset 0 0 24px #000c`
+        private const float VisOmbreDecalage = 1f, VisOmbreSigma = 1f;   // `0 1px 2px #000`
+        private const int TexelsParPxDeVis = 4;
+        private const float ToleOmbreDecalage = 10f, ToleOmbreSigma = 15f, ToleOmbreAlpha = 0xdd / 255f;   // `0 -10px 30px #000d`
         private const float LuminositeAuCalme = 0.7f;   // cadre 18 : `filter:brightness(.7)` (le catalogue porte .62, les autres cadres)
         private const float AiguilleCalmCss = -60f, AiguilleMountingCss = 12f, AiguilleCrushingCss = 64f, AiguilleActiveCss = 64f;
         private const float PisteAlpha = 0x1a / 255f, FroidAlpha = 0x77 / 255f, OrAlpha = 0x99 / 255f, ChaudAlpha = 0xcc / 255f;
@@ -589,7 +594,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
             // l'ombre portée du boîtier, sous tout le reste
             float m = 3f * OmbreSigma;
-            PoserCss(Peindre(c, "Ombre", OmbreDuCadran(), Color.white).rectTransform, -m, OmbreDecalage - m, CadranL + 2f * m, CadranH + 2f * m);
+            PoserCss(Peindre(c, "Ombre", Ombre(CadranL, CadranH, CadranRayonHaut, CadranRayonBas, OmbreSigma, OmbreAlpha, 1, false, FondDeLaTole),
+                             Color.white).rectTransform, -m, OmbreDecalage - m, CadranL + 2f * m, CadranH + 2f * m);
 
             // le boîtier, de l'extérieur vers l'intérieur : halo brun (+6), halo sombre (+4), bord laiton, face
             FormeUnie(c, "HaloBrun", -6f, -6f, CadranL + 12f, CadranH + 12f, CadranRayonHaut + 6f, CadranRayonBas + 6f, Hex("#4a3a12"));
@@ -598,12 +604,22 @@ namespace MafiaCleanCity.CoreLoops.Compression
             FormeUnie(c, "Bord", 0f, 0f, CadranL, CadranH, CadranRayonHaut, CadranRayonBas, laiton);
             Forme(c, "Face", CadranBord, CadranBord, CadranL - 2f * CadranBord, CadranH - 2f * CadranBord,
                   CadranRayonHaut - CadranBord, CadranRayonBas - CadranBord, 0.5f, 1f, 1.2f, 1f, ArretsDuFond());
+            // `inset 0 0 24px #000c` : le creux du dôme, sur la face et SOUS les vis, les arcs et l'aiguille (ordre de peinture CSS)
+            PoserCss(Peindre(c, "OmbreInterne", Ombre(CadranL - 2f * CadranBord, CadranH - 2f * CadranBord, CadranRayonHaut - CadranBord, CadranRayonBas - CadranBord,
+                                                      OmbreSigma, OmbreInterneAlpha, 1, true, FondDuCadran(new Vector2(CadranL * 0.5f, CadranH * 0.5f))), Color.white).rectTransform,
+                     CadranBord, CadranBord, CadranL - 2f * CadranBord, CadranH - 2f * CadranBord);
 
             // les quatre vis (`radial-gradient(circle at 35% 30%, #d9c08a, #6b4a12)`, cercle jusqu'au coin le plus loin : √(.65² + .70²) ≈ .955)
             (float x, float y)[] vis = { (14f, 97f), (177f, 97f), (44f, 28f), (147f, 28f) };
+            const float mv = 3f * VisOmbreSigma;
             for (int i = 0; i < vis.Length; i++)
+            {
+                // `box-shadow:0 1px 2px #000`
+                PoserCss(Peindre(c, "VisOmbre" + (i + 1), Ombre(VisCote, VisCote, VisCote * 0.5f, VisCote * 0.5f, VisOmbreSigma, 1f, TexelsParPxDeVis, false, FondDuCadran(new Vector2(vis[i].x, vis[i].y))),
+                                 Color.white).rectTransform, vis[i].x - mv, vis[i].y + VisOmbreDecalage - mv, VisCote + 2f * mv, VisCote + 2f * mv);
                 Forme(c, "Vis" + (i + 1), vis[i].x, vis[i].y, VisCote, VisCote, VisCote * 0.5f, VisCote * 0.5f,
                       0.35f, 0.30f, 0.955f, 0.955f, new[] { (0f, Hex("#d9c08a")), (1f, Hex("#6b4a12")) });
+            }
 
             // la piste et les trois arcs : l'opacité du CSS est GARDÉE, la couleur est déplacée pour que le mélange linéaire rende le mélange sRGB du navigateur
             Color piste = TeinteSurFond(Color.white, PisteAlpha, FondDuCadran(PointSurLArc(90f)), "piste");
@@ -715,45 +731,93 @@ namespace MafiaCleanCity.CoreLoops.Compression
             legendeLayout.preferredWidth = legendeTexte.preferredWidth;
         }
 
-        /// <summary>`box-shadow:0 10px 24px #000d` du boîtier (rayons 100/100/14/14) : distance au contour, flou gaussien (σ = la moitié du flou CSS), un texel par px CSS. L'opacité CSS
-        /// est traduite pour le mélange linéaire (`AlphaVoileSurFondQuelconque`).</summary>
-        private static Sprite OmbreDuCadran()
+        /// <summary>Le fond sRGB CONNU sous l'ombre du boîtier : la tôle, à mi-chemin des deux arrêts de son dégradé.</summary>
+        private static Color FondDeLaTole => Color.Lerp(Hex("#2a2e33"), Opaque(DesignTokens.Current.surfaceRow), 0.5f);
+        /// <summary>Le fond sRGB moyen de la ville au pied de la scène (`.scene.district` assombrie, sous le voile).</summary>
+        private static Color FondDeLaVille => Hex("#1e2430");
+
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> ombres = new System.Collections.Generic.Dictionary<string, Sprite>();
+
+        /// <summary>La queue d'une gaussienne centrée réduite, P(N &gt; z) (approximation d'Abramowitz et Stegun 26.2.17).</summary>
+        private static float QueueGaussienne(float z)
         {
-            if (ombreCadran != null) return ombreCadran;
-            float m = 3f * OmbreSigma;
-            int w = Mathf.RoundToInt(CadranL + 2f * m), h = Mathf.RoundToInt(CadranH + 2f * m);
-            var lineaire = new float[256];
-            for (int i = 0; i < lineaire.Length; i++)
-                lineaire[i] = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, i / 255f, out _);
-            var pixels = new Color[w * h];
-            for (int y = 0; y < h; y++)
+            float t = 1f / (1f + 0.2316419f * Mathf.Abs(z));
+            float p = 0.39894228f * Mathf.Exp(-0.5f * z * z) * t * (0.31938153f + t * (-0.35656378f + t * (1.7814779f + t * (-1.821256f + t * 1.3302744f))));
+            return z >= 0f ? p : 1f - p;
+        }
+
+        /// <summary>Une `box-shadow` cuite (noire) d'une boîte `l`×`h` px CSS à coins haut/bas : distance au contour, flou gaussien (σ = la moitié du flou CSS), `k` texels par px CSS.
+        /// Portée : la texture déborde de 3σ. `interne` (`inset`) : la texture épouse la boîte et l'ombre vient du bord vers le dedans. L'opacité CSS est traduite pour le mélange linéaire sur `fond`.</summary>
+        private static Sprite Ombre(float l, float h, float rayonHaut, float rayonBas, float sigma, float alpha, int k, bool interne, Color fond)
+        {
+            string cle = $"{l}x{h}:{rayonHaut}:{rayonBas}:{sigma}:{alpha:F3}:{k}:{interne}:{ColorUtility.ToHtmlStringRGB(fond)}";
+            if (ombres.TryGetValue(cle, out Sprite deja) && deja != null) return deja;
+            float m = interne ? 0f : 3f * sigma;
+            int w = Mathf.RoundToInt((l + 2f * m) * k), ht = Mathf.RoundToInt((h + 2f * m) * k);
+            float[] lineaire = OpacitesLineaires(fond);
+            var pixels = new Color[w * ht];
+            for (int y = 0; y < ht; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    float px = x + 0.5f - m, py = h - (y + 0.5f) - m;   // depuis le coin HAUT-gauche de la boîte
-                    // l'arrondi HAUT (100) descend sous la mi-hauteur : on choisit le coin par son rayon, pas par la moitié
-                    float r = py < CadranRayonHaut ? CadranRayonHaut : py > CadranH - CadranRayonBas ? CadranRayonBas : 0f;
-                    float cx = Mathf.Clamp(px, r, CadranL - r);
-                    float cy = py < CadranRayonHaut ? CadranRayonHaut : CadranH - CadranRayonBas;
+                    float px = (x + 0.5f) / k - m, py = (ht - (y + 0.5f)) / k - m;   // depuis le coin HAUT-gauche de la boîte
+                    // l'arrondi HAUT descend sous la mi-hauteur : on choisit le coin par son rayon, pas par la moitié
+                    float r = py < rayonHaut ? rayonHaut : py > h - rayonBas ? rayonBas : 0f;
+                    float cx = Mathf.Clamp(px, r, l - r);
+                    float cy = py < rayonHaut ? rayonHaut : h - rayonBas;
                     float d = r > 0f && px != cx ? Vector2.Distance(new Vector2(px, py), new Vector2(cx, cy)) - r
-                                                 : Mathf.Max(Mathf.Max(-px, px - CadranL), Mathf.Max(-py, py - CadranH));
-                    // la répartition gaussienne ½·erfc(d / σ√2), approchée par une logistique (écart < 0,01)
-                    float a = OmbreAlpha / (1f + Mathf.Exp(1.702f * d / OmbreSigma));
+                                                 : Mathf.Max(Mathf.Max(-px, px - l), Mathf.Max(-py, py - h));
+                    float a = alpha * QueueGaussienne((interne ? -d : d) / sigma);
+                    if (interne) a *= Mathf.Clamp01(0.5f - d * k);
                     Color c = Color.black;
                     c.a = lineaire[Mathf.Clamp(Mathf.RoundToInt(a * 255f), 0, 255)];
                     pixels[y * w + x] = c;
                 }
+            return ombres[cle] = Cuire(w, ht, pixels);
+        }
+
+        private static float[] OpacitesLineaires(Color fond)
+        {
+            var lineaire = new float[256];
+            for (int i = 0; i < lineaire.Length; i++)
+                lineaire[i] = ProceduralUI.AlphaSrgbVersLineaire(Color.black, fond, i / 255f);
+            return lineaire;
+        }
+
+        private static Sprite Cuire(int w, int h, Color[] pixels)
+        {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             tex.SetPixels(pixels);
             tex.Apply(false, false);
-            ombreCadran = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
-            ombreCadran.hideFlags = HideFlags.HideAndDontSave;
-            return ombreCadran;
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            return sp;
+        }
+
+        /// <summary>`.tole{box-shadow:0 -10px 30px #000d}` : la ville s'éteint avant le filet. L'ombre vit sous `Decor`, juste SOUS le Support (dont le `RectMask2D` la couperait) ;
+        /// `AjusterLaTole` la colle à son bord haut. Au-dessus de la tôle seulement, comme une `box-shadow` externe.</summary>
+        private void PoserLOmbreDeLaTole()
+        {
+            const float portee = ToleOmbreDecalage + 3f * ToleOmbreSigma;
+            int n = Mathf.RoundToInt(portee);
+            float[] lineaire = OpacitesLineaires(FondDeLaVille);
+            var pixels = new Color[n];
+            for (int y = 0; y < n; y++)   // y = 0 : le bord haut de la tôle
+            {
+                Color c = Color.black;
+                c.a = lineaire[Mathf.RoundToInt(255f * ToleOmbreAlpha * QueueGaussienne((y + 0.5f - ToleOmbreDecalage) / ToleOmbreSigma))];
+                pixels[y] = c;
+            }
+            ombreDeTole = Peindre(decor.transform, "OmbreTole", Cuire(1, n, pixels), Color.white).rectTransform;
+            ombreDeTole.SetSiblingIndex(decor.Support.GetSiblingIndex());
+            ombreDeTole.pivot = new Vector2(0.5f, 0f);
+            ombreDeTole.sizeDelta = Vector2.zero;   // rien avant que `AjusterLaTole` l'ait posée
         }
 
         private void LateUpdate() => AjusterLaTole();
 
         /// <summary>`.panneau{margin-top:auto}` : la tôle est ancrée en BAS et prend la hauteur de son contenu — la scène garde tout le reste (hôtel et rue au calme). Plafonnée à la fraction du catalogue
-        /// (`Bande`) : au-delà, le corps défile comme avant. La grille de points est décalée d'1 px CSS, la bordure du cadre de la maquette.</summary>
+        /// (`Bande`) : au-delà, le corps défile comme avant. La grille de points est décalée d'1 px CSS, la bordure du cadre de la maquette.
+        /// Sa PHASE verticale part du haut, sous le filet (`background-origin: padding-box`) : une `Image` tuilée part du BAS de son rect, qui est donc un nombre entier de pas sous cette origine.</summary>
         private void AjusterLaTole()
         {
             if (decor == null || contenu == null) return;
@@ -762,11 +826,19 @@ namespace MafiaCleanCity.CoreLoops.Compression
             // contenu + marge basse de la pile + les 8 px CSS de `ReserverLaBande` ; +2 unités pour les arrondis du retrait
             float voulue = Mathf.Ceil(c) + pileRacine.padding.bottom + Px(8f) + 2f;
             decor.FixerLaHauteurDuSupport(Mathf.Min(voulue, h * (1f - decor.Spec.Bande)) / s);
-            if (decor.Support.Find("Points0") is RectTransform points && points.offsetMin.x != s)
+            if (decor.Support.Find("Points0") is RectTransform points)
             {
-                points.offsetMin = new Vector2(s, points.offsetMin.y);
-                points.offsetMax = new Vector2(s, points.offsetMax.y);
+                float bord = DecorsDeScene.Filets.Compression.Tole[0].EpaisseurCss * s, pas = decor.Spec.Support.Couches[0].Pas * s;
+                float sousLeFilet = decor.Support.rect.height - bord;
+                var min = new Vector2(s, sousLeFilet - Mathf.Ceil(sousLeFilet / pas) * pas);   // débord bas : coupé par le masque du Support
+                var max = new Vector2(s, -bord);
+                if (points.offsetMin != min || points.offsetMax != max) { points.offsetMin = min; points.offsetMax = max; }
             }
+            float haut = decor.Support.anchorMax.y;
+            ombreDeTole.anchorMin = new Vector2(0f, haut);
+            ombreDeTole.anchorMax = new Vector2(1f, haut);
+            ombreDeTole.anchoredPosition = new Vector2(0f, decor.Support.offsetMax.y);
+            ombreDeTole.sizeDelta = new Vector2(0f, (ToleOmbreDecalage + 3f * ToleOmbreSigma) * s);
         }
 
         /// <summary>⛔⛔ LA PLAQUE DE TENSION — ce que l'écran ne montrait PAS, et pourquoi son
@@ -833,6 +905,9 @@ namespace MafiaCleanCity.CoreLoops.Compression
                                 DesignTokens.Current.primaryFont, TextAlignmentOptions.Left, true);
             UnityEngine.TextCore.FaceInfo face = plaqueTexte.font.faceInfo;
             plaqueTexte.lineSpacing = (1.35f - face.lineHeight / face.pointSize) * 100f;   // `line-height:1.35`
+            // CSS compte une demi-interligne au-dessus de la première ligne et sous la dernière ; TMP non
+            float demiInterligne = Px(10f) * (1.35f - (face.ascentLine - face.descentLine) / face.pointSize) * 0.5f;
+            plaqueTexte.margin = new Vector4(0f, demiInterligne, 0f, demiInterligne);
         }
 
         private void RendrePlaque(bool visible)

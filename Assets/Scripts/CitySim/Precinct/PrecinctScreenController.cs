@@ -82,6 +82,7 @@ namespace MafiaCleanCity.CitySim.Precinct
         private TextMeshProUGUI videTexte;
         private GameObject videFiche;
         private TextMeshProUGUI sousTitre;
+        private DecorPose decorPose;
 
         private void Awake() => Init();
 
@@ -181,6 +182,17 @@ namespace MafiaCleanCity.CitySim.Precinct
             }
             int precinct = PrecinctDuJoueur.PrecinctServi(districts, quartier);
             if (precinct > 0) precinctId = precinct.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Le liège (et son liseré) commence sous max(barre, bande) comme la pile : sans cela, sur un écran haut, la barre et la bande
+        /// coïncident ou non selon le format et le titre se colle au liseré.</summary>
+        private void LateUpdate()
+        {
+            if (RendusEffectues == 0 || decorPose == null || decorPose.Spec == null) return;
+            float h = ((RectTransform)decorPose.transform).rect.height, e = decorPose.Echelle;
+            if (h < 1f || e <= 1e-4f) return;
+            float haut = Mathf.Max(ShellChrome.TopInsetPx, decorPose.Spec.Bande * h);
+            decorPose.FixerLaHauteurDuSupport((h - haut) / e);
         }
 
         private void Rendre()
@@ -314,7 +326,8 @@ namespace MafiaCleanCity.CitySim.Precinct
             v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.UpperCenter;
             // §5.6 du design : la pile commence SOUS max(barre, bande de scène 10 %), comme le liège de la maquette.
-            DecorDeScene.ReserverLaBande(v, decor, 0f);
+            decorPose = decor;
+            DecorDeScene.ReserverLaBande(v, decor, Px(DecorsDeScene.MargeDuTitreSousLeLisereCss));
 
             // le liseré haut du tableau est posé par `Bords`, au bord du liège
             sousTitre = PapiersDePolice.EnTeteDeLiege(transform, "Entete", "CE QU’ILS SAVENT", "relevé de nos guetteurs", 115f, Px);

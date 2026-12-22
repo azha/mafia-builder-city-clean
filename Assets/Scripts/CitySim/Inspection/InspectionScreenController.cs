@@ -18,7 +18,8 @@ namespace MafiaCleanCity.CitySim.Inspection
     // ÉCRIT DANS SES PROPRES COMMENTAIRES — « the qualitative queue-load band (the only load
     // signal — never the exact length / cap ratio) », « the distribution SHAPE, never raw counts
     // (Inv 4) ». La colonne « N » de la maquette #32 (un compte brut 0..4 par district) n'a donc
-    // aucune source, et le juge l'a classée D7 (conflit de canon) : elle n'est PAS dessinée. On
+    // de source QUE pour la file vide : `queue_load == "EMPTY"` est rendu si et seulement si la file a zéro entrée
+    // (`loadBucket`, `count <= 0`), d'où « 0 ». Les autres rangs restent vides dans cette colonne. On
     // dessine des FORMES — un mot pour la charge, un mot pour le régime, des barres de présence
     // pour les origines — jamais un nombre.
     //
@@ -102,8 +103,10 @@ namespace MafiaCleanCity.CitySim.Inspection
         private static Color PapierDeLaFiche => new Color32(0xe0, 0xd4, 0xb4, 255);
         private static Color EncreDeLaFiche => new Color32(0x2b, 0x26, 0x22, 255);
         private static Color RougeDuTampon => new Color32(0x8a, 0x2a, 0x18, 255);
-        // La hauteur d'un rang (cadre 32 : 57 px à 3,6 px par px CSS) : le PLAFOND ; le rang rend de la hauteur quand la page en manque (`LateUpdate`).
+        // La hauteur d'un rang (cadre 32 : 57 px à 3,6 px par px CSS) et le retrait de son texte (encre à ~16 px du haut de la bande). La page défile quand elle ne tient pas.
         private const float RangCibleCss = 15.8f;
+        private const float RetraitHautDuRangCss = 3.2f;
+        private const float InterligneDuPied = 42f;   // centièmes d'em : 37 px de ligne à ligne (cadre 32)
 
         private static Color Hex(string h)
         {
@@ -126,11 +129,10 @@ namespace MafiaCleanCity.CitySim.Inspection
         private TextMeshProUGUI prixNote;
         private GameObject prixRangee;
         private RectTransform fenetre, contenu;
-        private readonly List<LayoutElement> rangs = new List<LayoutElement>(NombreDeDistricts);
-        private float hauteurDeRang;
-        private bool serre;
-        private VerticalLayoutGroup pileDeLaPage, pileDeLaFiche, pileDuPapier, enTeteDuDepot;
-        private LayoutElement hauteurDuBouton;
+        private TextMeshProUGUI jourDuRegistre;
+        /// <summary>Le jour de jeu, PRÊTÉ par le shell (seul lecteur de l'horloge, garde H4) comme à ㉒ ; null ⇒ pas de date (jamais un jour inventé).
+        /// L'heure « 12H » de la maquette n'est servie nulle part : elle n'est pas posée.</summary>
+        public System.Func<int?> JourServi;
         private TextMeshProUGUI batonTexte;
         private TextMeshProUGUI videTexte;
         private Button deposerBouton;
@@ -262,13 +264,11 @@ namespace MafiaCleanCity.CitySim.Inspection
             for (int i = corps.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(corps.GetChild(i).gameObject);
             LignesRendues = 0;
-            rangs.Clear();
-            hauteurDeRang = Px(RangCibleCss);
-            Serrer(false);
             EtatVide = FilesOuvertes == 0;
             // F1 (juge d'ensemble r2) : l'état vide est une fiche sous un registre court (cadres 33-35) — le liège y est borné en px CSS, la scène reste au-dessus ;
-            // le registre de 18 lignes (cadre 32) garde la fraction du catalogue.
-            decorPose.FixerLaHauteurDuSupport(EtatVide ? DecorsDeScene.HauteurSupportInspectionVideCss : (float?)null);
+            // le registre de 18 lignes (cadre 32) commence à une hauteur fixe en px CSS (`PoserLeSupport`).
+            PoserLeSupport();
+            DaterLeRegistre();
             int n = Districts != null && Districts.Length > 0 ? Districts.Length : NombreDeDistricts;
             sousTitre.text = $"{n} districts";
             videTexte.gameObject.SetActive(EtatVide);
@@ -349,8 +349,7 @@ namespace MafiaCleanCity.CitySim.Inspection
             g.padding = new RectOffset((int)Px(3f), (int)Px(3f), (int)Px(2f), (int)Px(3f));
             foreach (TextMeshProUGUI col in new[] {
                 Colonne(l.transform, "Nom", "DISTRICT", Px(6.6f), EncreFaibleDuRegistre, 0f, Px(82f)),
-                // la colonne « N » de la maquette (un compte par district) n'est servie par aucune route (Inv 4) : sa PLACE reste, vide.
-                Colonne(l.transform, "Compte", "", Px(6.6f), EncreFaibleDuRegistre, 0f, Px(16f)),
+                Colonne(l.transform, "Compte", "N", Px(6.6f), EncreFaibleDuRegistre, 0f, Px(16f)),
                 Colonne(l.transform, "Charge", "CHARGE", Px(6.6f), EncreFaibleDuRegistre, 0f, Px(44f)),
                 Colonne(l.transform, "Regime", "REGIME", Px(6.6f), EncreFaibleDuRegistre, 0f, Px(50f)),
                 Colonne(l.transform, "Origines", "ORIGINES", Px(6.6f), EncreFaibleDuRegistre, 1f, 0f) })
@@ -365,10 +364,8 @@ namespace MafiaCleanCity.CitySim.Inspection
             var g = l.GetComponent<HorizontalOrVerticalLayoutGroup>();
             g.childForceExpandWidth = false;
             g.childForceExpandHeight = true;
-            g.padding = new RectOffset((int)Px(3f), (int)Px(3f), (int)Px(2f), (int)Px(1f));
-            LayoutElement rang = l.AddComponent<LayoutElement>();
-            rang.minHeight = hauteurDeRang;
-            rangs.Add(rang);
+            g.padding = new RectOffset((int)Px(3f), (int)Px(3f), (int)Px(RetraitHautDuRangCss), (int)Px(1f));
+            l.AddComponent<LayoutElement>().minHeight = Px(RangCibleCss);
             bool tendu = f != null && (f.dispatcher_regime == "SURGE" || f.dispatcher_regime == "BACKLOGGED");
             // zébrage : les bandes du papier listing, un rang sur deux (`.lg:nth-child(odd)`), quel que soit son contenu
             if (id % 2 == 1)
@@ -379,7 +376,9 @@ namespace MafiaCleanCity.CitySim.Inspection
             TMP_FontAsset mono = PapiersDePolice.Mono(false);
             Color encre = f == null ? EncreFaibleDuRegistre : EncreDuRegistre;
             TextMeshProUGUI cNom = Colonne(l.transform, "Nom", nom.ToUpperInvariant(), Px(7.2f), encre, 0f, Px(82f));
-            Colonne(l.transform, "Compte", "", Px(7f), encre, 0f, Px(16f));
+            TextMeshProUGUI cCompte = Colonne(l.transform, "Compte", f != null && f.queue_load == "EMPTY" ? "0" : "", Px(7.6f), encre, 0f, Px(16f));
+            cCompte.font = mono;
+            cCompte.alignment = TextAlignmentOptions.TopRight;
             TextMeshProUGUI cCharge = Colonne(l.transform, "Charge", f == null ? "—" : MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.ChargeDeLaFile, f.queue_load), Px(7f),
                     encre, 0f, Px(44f));
             TextMeshProUGUI cRegime = Colonne(l.transform, "Regime", f == null ? "—" : MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Regime, f.dispatcher_regime), Px(7f),
@@ -457,7 +456,6 @@ namespace MafiaCleanCity.CitySim.Inspection
             contenu = (RectTransform)page.transform;
             contenu.anchorMin = new Vector2(0f, 1f); contenu.anchorMax = new Vector2(1f, 1f); contenu.pivot = new Vector2(0.5f, 1f);
             contenu.offsetMin = Vector2.zero; contenu.offsetMax = Vector2.zero;
-            pileDeLaPage = page.GetComponent<VerticalLayoutGroup>();
             page.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(10f), (int)Px(10f), 0, (int)Px(8f));
             page.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             ListeDefilante.Equiper(fenetre, contenu, Hex("#5f4623"));
@@ -474,8 +472,7 @@ namespace MafiaCleanCity.CitySim.Inspection
 
             // le PAPIER : la feuille pleine largeur (déborde des marges de la page), ses rails de perforations, puis en-tête, filet, colonnes, lignes, filet, pied
             GameObject papier = Bloc("Papier", contenu, false, 0f);
-            pileDuPapier = papier.GetComponent<VerticalLayoutGroup>();
-            papier.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(8f), (int)Px(10f));
+            papier.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(9.5f), (int)Px(10f));
             GameObject feuille = new GameObject("Feuille", typeof(RectTransform));
             feuille.transform.SetParent(papier.transform, false);
             feuille.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -483,11 +480,16 @@ namespace MafiaCleanCity.CitySim.Inspection
             fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one; fr.offsetMin = new Vector2(-Px(10f), 0f); fr.offsetMax = new Vector2(Px(10f), 0f);
             Image fi = feuille.AddComponent<Image>(); fi.color = Papier; fi.raycastTarget = false;
             Perforations(feuille.transform, true); Perforations(feuille.transform, false);
-            // `.tete-l`. La date de la maquette (« 12H · JOUR 26 ») n'est pas posée : l'horloge n'a qu'UN lecteur, dans le shell (garde H4).
-            TextMeshProUGUI enteteRegistre = Texte(papier.transform, "EnteteRegistre", "BPD · REGISTRE DE DISPATCH", Px(8.5f), EncreDuRegistre,
+            // `.tete-l` : le titre du registre à gauche, la date à droite (`justify-content:space-between`).
+            GameObject tete = Bloc("Tete", papier.transform, true, 0f);
+            TextMeshProUGUI enteteRegistre = Texte(tete.transform, "EnteteRegistre", "BPD · REGISTRE DE DISPATCH", Px(8.5f), EncreDuRegistre,
                                                    PapiersDePolice.Mono(true), TextAlignmentOptions.Left);
             enteteRegistre.characterSpacing = 14f;
-            enteteRegistre.margin = new Vector4(Px(2f), 0f, Px(2f), Px(5f));
+            enteteRegistre.margin = new Vector4(Px(2f), 0f, 0f, Px(5f));
+            enteteRegistre.GetComponent<LayoutElement>().preferredWidth = -1f;
+            jourDuRegistre = Texte(tete.transform, "Jour", "", Px(8.5f), EncreDuRegistre, PapiersDePolice.Mono(true), TextAlignmentOptions.Right);
+            jourDuRegistre.characterSpacing = 14f;
+            jourDuRegistre.margin = new Vector4(0f, 0f, Px(2f), Px(5f));
             Regle(papier.transform, Px(2f), EncreDuRegistre);
             EnTete(papier.transform);
             Regle(papier.transform, Px(1f), Color.Lerp(Papier, EncreDuRegistre, 0.2f));   // `.cols` : filet fin #1f2a2433
@@ -499,18 +501,17 @@ namespace MafiaCleanCity.CitySim.Inspection
                               PapiersDePolice.Mono(false), TextAlignmentOptions.Center);
             piedTexte.enableWordWrapping = true;
             piedTexte.characterSpacing = 12f;
+            piedTexte.lineSpacing = InterligneDuPied;
             piedTexte.margin = new Vector4(0f, Px(6f), 0f, 0f);
 
             // ── le dépôt (#33) : l'en-tête de scène, puis la fiche punaisée ──
-            enTeteDuDepot = PapiersDePolice.EnTeteDeLiege(contenu, "CoupFourre", "LE COUP FOURRÉ", "on leur donne un os à ronger", 0f, Px)
-                .transform.parent.parent.GetComponent<VerticalLayoutGroup>();
+            PapiersDePolice.EnTeteDeLiege(contenu, "CoupFourre", "LE COUP FOURRÉ", "on leur donne un os à ronger", 0f, Px);
             // F7 (juge d'ensemble r1, 08/10) : le dépôt est UNE FICHE de papier (`.depot`, cadre 33 : fond #e8dcc0 → #d6c8a4, encre #2b2622) punaisée sur le liège — et non du texte clair posé
             // sur le liège (2,6 à 3,1:1, sous le seuil de 4,5). Tout le bloc (titre, SUR / PRIX / EFFET, le tampon DÉPOSER, l'avertissement) vit DANS la fiche.
             GameObject fiche = Bloc("Fiche", contenu, false, Px(6f));
             fiche.AddComponent<Image>().color = PapierDeLaFiche;
             fiche.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(16f), (int)Px(12f));
             PapiersDePolice.Epingler(fiche, 0.5f, Px);
-            pileDeLaFiche = fiche.GetComponent<VerticalLayoutGroup>();
             TextMeshProUGUI depotTitre = Texte(fiche.transform, "DepotTitre", "DÉPOSER UN SIGNALEMENT", Px(10f), EncreDeLaFiche,
                                                PapiersDePolice.Mono(true), TextAlignmentOptions.Center);
             depotTitre.characterSpacing = 20f;
@@ -540,12 +541,13 @@ namespace MafiaCleanCity.CitySim.Inspection
                 Image fim = fgo.AddComponent<Image>();
                 fim.sprite = ProceduralUI.RoundedRectOutline(1, Px(1f), RougeDuTampon);
                 fim.type = Image.Type.Sliced; fim.raycastTarget = false;
+                fim.fillCenter = false;   // sans cela le centre étiré du 9-slice bave le filet sur les côtés de la plaque
             }
             deposerBouton = Retour.NouveauBouton(bGo);
             deposerBouton.targetGraphic = fondBouton;
             deposerBouton.interactable = false;
             deposerBouton.onClick.AddListener(Deposer);
-            hauteurDuBouton = bGo.AddComponent<LayoutElement>();
+            LayoutElement hauteurDuBouton = bGo.AddComponent<LayoutElement>();
             hauteurDuBouton.preferredHeight = Px(34f); hauteurDuBouton.minHeight = Px(34f);
             TextMeshProUGUI libBouton = Texte(bGo.transform, "Lib", "DÉPOSER", Px(12f), RougeDuTampon,
                                               PapiersDePolice.Mono(true), TextAlignmentOptions.Center);
@@ -588,41 +590,30 @@ namespace MafiaCleanCity.CitySim.Inspection
             return valeur;
         }
 
-        /// <summary>Le rang rend de la hauteur quand la page déborde de sa fenêtre, et la reprend (jusqu'au rang de la maquette) quand il en reste.</summary>
-        private void LateUpdate()
+        /// <summary>Le liège suit l'état : borné à 400 px CSS à l'état vide ; sinon il commence avec le papier du registre, à `HautDuRegistreCss` du haut.
+        /// La pile suit (`ReserveDeBande`).</summary>
+        private void PoserLeSupport()
         {
-            if (rangs.Count == 0 || fenetre == null || fenetre.rect.height <= 0f || contenu.rect.height <= 0f) return;
-            float reste = fenetre.rect.height - contenu.rect.height;
-            // Les rangs sont au plus bas et la page déborde encore (18 rangs + la fiche sur un écran 9:16) : les blancs et le tampon se serrent,
-            // UNE fois par rendu, pour que « DÉPOSER » reste au-dessus du dock ; les rangs reprennent ensuite ce qui reste.
-            if (!serre && hauteurDeRang < 0.5f && reste < -1f) { Serrer(true); return; }
-            float h = Mathf.Clamp(hauteurDeRang + reste / rangs.Count, 0f, Px(RangCibleCss));
-            if (Mathf.Abs(h - hauteurDeRang) < 0.5f) return;
-            hauteurDeRang = h;
-            foreach (LayoutElement rang in rangs) if (rang != null) rang.minHeight = h;
+            if (EtatVide) { decorPose.FixerLaHauteurDuSupport(DecorsDeScene.HauteurSupportInspectionVideCss); return; }
+            float h = ((RectTransform)decorPose.transform).rect.height, e = decorPose.Echelle;
+            if (h < 1f || e <= 1e-4f) return;
+            decorPose.FixerLaHauteurDuSupport(h / e - DecorsDeScene.HautDuRegistreCss);
         }
 
-        /// <summary>Les blancs de la maquette (cadres 32, 33), ou serrés.</summary>
-        private void Serrer(bool oui)
+        private void DaterLeRegistre()
         {
-            serre = oui;
-            pileDeLaPage.spacing = Px(oui ? 3f : 7f);
-            pileDeLaPage.padding.bottom = (int)Px(oui ? 2f : 8f);
-            pileDuPapier.padding.top = (int)Px(oui ? 4f : 8f);
-            pileDuPapier.padding.bottom = (int)Px(oui ? 4f : 10f);
-            enTeteDuDepot.padding.top = (int)Px(oui ? 0f : 5f);
-            pileDeLaFiche.spacing = Px(oui ? 3f : 6f);
-            pileDeLaFiche.padding.top = (int)Px(oui ? 14f : 16f);
-            pileDeLaFiche.padding.bottom = (int)Px(oui ? 6f : 12f);
-            hauteurDuBouton.minHeight = hauteurDuBouton.preferredHeight = Px(oui ? 22f : 34f);
-            foreach (LayoutElement rang in rangs)
-            {
-                if (rang == null) continue;
-                RectOffset p = rang.GetComponent<HorizontalLayoutGroup>().padding;
-                p.top = (int)Px(oui ? 0f : 2f);
-                p.bottom = (int)Px(oui ? 0f : 1f);
-            }
-            LayoutRebuilder.MarkLayoutForRebuild(contenu);
+            int? j = JourServi?.Invoke();
+            string date = "";
+            if (j.HasValue) date = $"JOUR {j.Value}";
+            if (jourDuRegistre.text != date) jourDuRegistre.text = date;
+        }
+
+        // le rect n'est résolu qu'après le montage, et l'horloge du shell peut répondre après le rendu
+        private void LateUpdate()
+        {
+            if (RendusEffectues == 0) return;
+            PoserLeSupport();
+            DaterLeRegistre();
         }
 
         /// <summary>Un filet du registre : une barre d'encre pleine largeur de la colonne.</summary>
@@ -745,8 +736,18 @@ namespace MafiaCleanCity.CitySim.Inspection
         public static TMP_FontAsset Mono(bool gras)
         {
             if (gras) return monoGras != null ? monoGras : (monoGras = Charger("Fonts/LiberationMono-Bold", DesignTokens.Current.primaryFont));
-            return mono != null ? mono : (mono = Charger("Fonts/LiberationMono-Regular", DesignTokens.Current.primaryFont));
+            if (mono != null) return mono;
+            mono = Charger("Fonts/LiberationMono-Regular", DesignTokens.Current.primaryFont);
+            // le listing de la maquette est « plein » : le SDF rend le Courier plus maigre et grisé que le navigateur
+            if (mono != DesignTokens.Current.primaryFont) mono.material.SetFloat(ShaderUtilities.ID_FaceDilate, GrasseurDuListing);
+            return mono;
         }
+
+        private const float GrasseurDuListing = 0.1f;
+        /// <summary>`box-shadow: 0 4px 10px #0009` de `.fiche-p` / `.depot`.</summary>
+        private const float ChuteDeLOmbreCss = 4f, FlouDeLOmbreCss = 10f, AlphaDeLOmbre = 0.6f;
+        /// <summary>L'interligne du titre et du sous-titre du liège (centièmes d'em) : 62 px de ligne à ligne pour le titre de ⑰.</summary>
+        private const float InterligneDuTitre = 40f;
 
         public static TMP_FontAsset Italique()
         {
@@ -765,6 +766,43 @@ namespace MafiaCleanCity.CitySim.Inspection
             return police;
         }
 
+        private static Sprite spriteOmbre;
+
+        /// <summary>L'ombre CSS d'un rectangle : la boîte descendue de `chute`, floutée en gaussienne (σ = flou / 2), et DÉCOUPÉE hors de la boîte d'origine
+        /// (une `box-shadow` ne transparaît pas sous son élément). Découpe en 9 : `flou` à gauche et à droite, `flou − chute` en haut, `flou + chute` en bas.</summary>
+        private static Sprite OmbrePortee(int flou, int chute)
+        {
+            if (spriteOmbre != null) return spriteOmbre;
+            int coin = flou, boite = 2 * coin + 2, d = boite + 2 * flou;
+            float sigma = flou * 0.5f;
+            // l'opacité CSS est composée en sRGB, Unity compose en linéaire : traduite une fois par palier
+            const int paliers = 32;
+            var lin = new float[paliers + 1];
+            for (int i = 0; i <= paliers; i++) lin[i] = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, AlphaDeLOmbre * i / paliers, out _);
+            var px = new Color[d * d];
+            float x0 = flou, x1 = flou + boite, y0 = flou + chute, y1 = y0 + boite;   // la boîte, y compté depuis le bas de la texture
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    float cx = x + 0.5f, cy = y + 0.5f;
+                    if (cx > x0 && cx < x1 && cy > y0 && cy < y1) continue;
+                    float couvert = (Repartition((cx - x0) / sigma) - Repartition((cx - x1) / sigma))
+                                  * (Repartition((cy - (y0 - chute)) / sigma) - Repartition((cy - (y1 - chute)) / sigma));
+                    float p = Mathf.Clamp01(couvert) * paliers;
+                    int i = Mathf.Min((int)p, paliers - 1);
+                    px[y * d + x] = new Color(0f, 0f, 0f, Mathf.Lerp(lin[i], lin[i + 1], p - i));
+                }
+            var tex = new Texture2D(d, d, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels(px); tex.Apply(false, true);
+            spriteOmbre = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                                        new Vector4(flou + coin, flou + chute + coin, flou + coin, flou - chute + coin));
+            spriteOmbre.hideFlags = HideFlags.HideAndDontSave;
+            return spriteOmbre;
+        }
+
+        /// <summary>La fonction de répartition de la loi normale (approximation logistique, erreur &lt; 0,01).</summary>
+        private static float Repartition(float z) => 1f / (1f + Mathf.Exp(-1.702f * z));
+
         private static Image Calque(Transform parent, string nom)
         {
             GameObject go = new GameObject(nom, typeof(RectTransform));
@@ -775,20 +813,19 @@ namespace MafiaCleanCity.CitySim.Inspection
             return im;
         }
 
-        /// <summary>Une fiche PUNAISÉE : `transform: rotate(-.5deg)`, `box-shadow: 0 4px 10px #0009` (rendu en halo, sans la chute de 4 px), la punaise rouge au centre du haut.
+        /// <summary>Une fiche PUNAISÉE : `transform: rotate(-.5deg)`, `box-shadow: 0 4px 10px #0009` (ombre PORTÉE vers le bas), la punaise rouge au centre du haut.
         /// À appeler AVANT d'ajouter le contenu (l'ombre, vide sous la fiche, est le premier enfant).</summary>
         public static void Epingler(GameObject fiche, float degres, System.Func<float, float> px)
         {
             fiche.transform.localRotation = Quaternion.Euler(0f, 0f, degres);
             Image ombre = Calque(fiche.transform, "Ombre");
-            int flou = (int)px(10f);
-            var noir = Color.black;
-            noir.a = ProceduralUI.AlphaVoileSurFondQuelconque(Color.black, 0.6f, out _);
-            ombre.sprite = ProceduralUI.RoundedRectShadow(1, flou, noir);
+            int flou = (int)px(FlouDeLOmbreCss), chute = (int)px(ChuteDeLOmbreCss);
+            ombre.sprite = OmbrePortee(flou, chute);
             ombre.type = Image.Type.Sliced;
+            ombre.fillCenter = false;
             RectTransform o = (RectTransform)ombre.transform;
             o.anchorMin = Vector2.zero; o.anchorMax = Vector2.one;
-            o.offsetMin = new Vector2(-flou, -flou); o.offsetMax = new Vector2(flou, flou);
+            o.offsetMin = new Vector2(-flou, -flou - chute); o.offsetMax = new Vector2(flou, flou - chute);
 
             Image punaise = Calque(fiche.transform, "Punaise");
             int d = (int)px(10f);
@@ -827,9 +864,11 @@ namespace MafiaCleanCity.CitySim.Inspection
             TextMeshProUGUI t = Ecrit(rang.transform, "Titre", titre, px(11f), new Color32(0xf3, 0xea, 0xd6, 255), DesignTokens.Current.hudSerifFont);
             t.fontStyle = FontStyles.Bold;
             t.characterSpacing = 22f;
+            t.lineSpacing = InterligneDuTitre;
             if (largeurDuTitreCss > 0f) t.gameObject.AddComponent<LayoutElement>().preferredWidth = px(largeurDuTitreCss);
             else t.enableWordWrapping = false;
             TextMeshProUGUI s = Ecrit(rang.transform, "Sous", sousTitre, px(8f), new Color32(0xe8, 0xd9, 0xbb, 255), Italique());
+            s.lineSpacing = InterligneDuTitre;
             LayoutElement ls = s.gameObject.AddComponent<LayoutElement>();
             ls.preferredWidth = 0f; ls.flexibleWidth = 1f;
             s.alignment = largeurDuTitreCss > 0f ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
