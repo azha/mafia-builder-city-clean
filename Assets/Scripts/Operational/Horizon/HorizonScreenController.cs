@@ -718,6 +718,40 @@ namespace MafiaCleanCity.Operational
             go.transform.SetAsFirstSibling();
         }
 
+        // Alpha au CENTRE du halo, mesuré sur la référence entre les deux chiffres (#113) : le `99` du CSS est l'opacité de l'encre floutée, pas celle du nuage.
+        private const float HaloAlphaCentre = 0.18f;
+
+        /// <summary>Un calque « Halo » SOUS le chiffre, hors mise en page, qui suit son encre (<see cref="SuiveurDeHalo"/>).</summary>
+        private void PoserHaloFlou(Transform hote, TextMeshProUGUI chiffre, float flouCss)
+        {
+            GameObject go = NouveauUI("Halo", hote);
+            Image img = AjouterFond(go, Color.white);
+            Color teinte = ReputationResolvers.Cyan; teinte.a = HaloAlphaCentre;
+            img.sprite = ProceduralUI.HaloEllipse(teinte, ReputationResolvers.Encre);
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            go.transform.SetSiblingIndex(chiffre.transform.GetSiblingIndex());
+            SuiveurDeHalo suiveur = go.AddComponent<SuiveurDeHalo>();
+            suiveur.chiffre = chiffre;
+            suiveur.debord = Px(flouCss);
+        }
+
+        /// <summary>Cale le halo sur l'encre du chiffre : elle n'est connue qu'après la mise en page, et change avec la valeur.</summary>
+        private sealed class SuiveurDeHalo : MonoBehaviour
+        {
+            public TextMeshProUGUI chiffre;
+            public float debord;
+
+            private void LateUpdate()
+            {
+                if (chiffre == null) return;
+                Bounds encre = chiffre.textBounds;
+                if (encre.size.x <= 0f || encre.size.y <= 0f) return;
+                var rt = (RectTransform)transform;
+                rt.position = chiffre.rectTransform.TransformPoint(encre.center);
+                rt.sizeDelta = new Vector2(encre.size.x + 2f * debord, encre.size.y + 2f * debord);
+            }
+        }
+
         private void ConstruireCompteurs(Transform parent)
         {
             GameObject go = NouveauUI("Compteurs", parent);
@@ -749,7 +783,7 @@ namespace MafiaCleanCity.Operational
                                              CssCompteurNb, DesignTokens.Current.hudGaugeArcCold);
                 compteurNb[i].alignment = TextAlignmentOptions.Center;
                 compteurNb[i].fontStyle = TMPro.FontStyles.Bold;
-                ReputationResolvers.PoserHaloDeChiffre(compteurNb[i]);   // `text-shadow: 0 0 8px #7fd4d999`
+                PoserHaloFlou(fen.transform, compteurNb[i], 8f);   // `text-shadow: 0 0 8px #7fd4d999`
 
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "",
                                               CssCompteurLib, DesignTokens.Current.onSurfaceSecondary);   // `.fen>span` : #8a979c

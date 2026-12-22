@@ -71,7 +71,9 @@ Trois nombres, toujours les trois :
 
 | écart | raison mesurée | source |
 |---|---|---|
-| <à remplir> | <…> | <…> |
+| V9 : le panneau « Ce qui s'ouvre, et pourquoi » est présent dans l'état « cartes », absent du cadre #113 | le contrat HORIZON §2 le demande ; l'écart à l'image est voulu | ruling f2, 22/12 03h25 |
+| A4 : ni prix par carte ni « — N jetons » sur le bouton, contre l'image de référence (ancienne) | le back débite des unités de budget de complexité sans nom de fiction (« jetons » était un mot inventé) : aucun coût affiché ; une carte non abordable est éteinte | décision f2 du 08/10, `generateur-horizon.py` |
+| B1 : plus de bloc « Palier 2…5 » | retiré (aucun cadre 113-118 ne le dessine) | TD-1414 |
 
 ## Format du RAPPORT — imposé
 

@@ -296,8 +296,41 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.IsNotNull(lueur.GetComponent<CanvasRenderer>(), $"{fen.name} : sans CanvasRenderer rien ne se dessine");
                 Assert.IsNotNull(lueur.GetComponent<Image>().sprite, $"{fen.name} : lueur sans sprite = aplat blanc");
                 var nombre = fen.Find("Nombre").GetComponent<TMPro.TextMeshProUGUI>();
-                Assert.IsTrue(nombre.fontSharedMaterial.IsKeywordEnabled(TMPro.ShaderUtilities.Keyword_Underlay), $"{fen.name} : chiffre sans halo");
+                Transform halo = fen.Find("Halo");
+                Assert.IsNotNull(halo, $"{fen.name} : chiffre sans halo");
+                Assert.Less(halo.GetSiblingIndex(), nombre.transform.GetSiblingIndex(), $"{fen.name} : le halo recouvrirait le chiffre");
+                Assert.IsNotNull(halo.GetComponent<CanvasRenderer>(), $"{fen.name} : sans CanvasRenderer rien ne se dessine");
+                Assert.Greater(((RectTransform)halo).sizeDelta.y, nombre.textBounds.size.y, $"{fen.name} : le halo ne déborde pas l'encre");
             }
+        }
+
+        /// <summary>Ce que les deux calques COMPOSENT en linéaire sur leur fond : dégradé sans paliers, et l'intensité du CSS au repère.
+        /// Contrôle positif : l'ancienne cuisson (alpha seul converti) montait par marches de 5/255, au-dessus du plafond ci-dessous.</summary>
+        [Test]
+        [Category("ScreenC6")]
+        public void ScreenC6S4_LesLueursComposentSansPaliers()
+        {
+            Color fond = ReputationResolvers.Encre;
+            Color teinte = ReputationResolvers.Cyan; teinte.a = 0x1F / 255f;
+            Texture2D lueur = MafiaCleanCity.Shell.ProceduralUI.LueurInterne(36, teinte, fond).texture;
+            VerifierProfil(lueur, fond, 0, 37, Color.Lerp(fond, teinte, teinte.a * 0.5f), "lueur interne");
+
+            teinte.a = 0.18f;
+            Texture2D halo = MafiaCleanCity.Shell.ProceduralUI.HaloEllipse(teinte, fond).texture;
+            VerifierProfil(halo, fond, 64, 128, Color.Lerp(fond, teinte, teinte.a), "halo");
+        }
+
+        private static void VerifierProfil(Texture2D tex, Color fond, int de, int a, Color attenduAuDepart, string nom)
+        {
+            float Vert(int x)
+            {
+                Color c = tex.GetPixel(x, tex.height / 2);
+                return Color.Lerp(fond.linear, c.linear, c.a).gamma.g * 255f;
+            }
+            Assert.AreEqual(attenduAuDepart.g * 255f, Vert(de), 2f, $"{nom} : intensité au repère");
+            Assert.Greater(Vert(de) - Vert(a - 1), 6f, $"{nom} : aucun relief, rien ne se voit");
+            for (int x = de + 1; x < a; x++)
+                Assert.LessOrEqual(Mathf.Abs(Vert(x) - Vert(x - 1)), 2f, $"{nom} : marche au texel {x}");
         }
 
         // MÉTIER ICI — reste à ajouter les tests de PARCOURS (signup → session/open → la route),

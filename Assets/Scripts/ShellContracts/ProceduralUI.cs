@@ -1046,7 +1046,7 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>`box-shadow: inset 0 0 Bpx couleur` — la couleur est au bord et meurt vers l'intérieur (complément du rectangle flouté, σ = B/2).
-        /// 9-slice de bordure B : une texture pour toutes les tailles. L'alpha est converti pour la composition LINÉAIRE, sur <paramref name="fond"/>.</summary>
+        /// 9-slice de bordure B : une texture pour toutes les tailles. Chaque texel est résolu pour la composition LINÉAIRE sur <paramref name="fond"/> (<see cref="TexelSurFond"/>).</summary>
         public static Sprite LueurInterne(int flouPx, Color teinte, Color fond)
         {
             int f = Mathf.Max(1, flouPx);
@@ -1061,15 +1061,48 @@ namespace MafiaCleanCity.Shell
             var pixels = new Color[d * d];
             for (int y = 0; y < d; y++)
                 for (int x = 0; x < d; x++)
-                {
-                    Color c = teinte;
-                    c.a = AlphaSrgbVersLineaire(teinte, fond, teinte.a * (1f - couverture[x] * couverture[y]));
-                    pixels[y * d + x] = c;
-                }
+                    pixels[y * d + x] = TexelSurFond(teinte, fond, teinte.a * (1f - couverture[x] * couverture[y]));
             tex.SetPixels(pixels);
             tex.Apply(false, false);
             Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(f, f, f, f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>Le texel qui, composé en LINÉAIRE sur <paramref name="fond"/>, rend exactement ce que le navigateur produit en sRGB avec l'alpha <paramref name="alphaSrgb"/>.
+        /// On garde l'alpha GRAND et on déplace la COULEUR : convertir l'alpha seul l'écrase sous 3/255 sur une encre claire et un fond sombre, et la lueur sort en paliers (mesuré sur ㊱).</summary>
+        private static Color TexelSurFond(Color encre, Color fond, float alphaSrgb)
+        {
+            if (alphaSrgb <= 0f) return new Color(fond.r, fond.g, fond.b, 0f);
+            float a = Mathf.Clamp01(Mathf.Max(AlphaSrgbVersLineaire(encre, fond, alphaSrgb), alphaSrgb));
+            Color t = Color.Lerp(fond, encre, alphaSrgb).linear, b = fond.linear;
+            Color c = new Color(Mathf.Clamp01(b.r + (t.r - b.r) / a), Mathf.Clamp01(b.g + (t.g - b.g) / a), Mathf.Clamp01(b.b + (t.b - b.b) / a)).gamma;
+            c.a = a;
+            return c;
+        }
+
+        /// <summary>Halo flou d'un texte court — le `text-shadow: 0 0 Bpx` que l'`Underlay` de TMP ne peut pas rendre au-delà du padding de l'atlas (9/90 em).
+        /// Ellipse à étirer sur l'encre élargie de B : <paramref name="teinte"/>.a au centre, 0 au bord.</summary>
+        public static Sprite HaloEllipse(Color teinte, Color fond)
+        {
+            const int d = 128;
+            string key = $"haloellipse:{ColorKey(teinte)}:{ColorKey(fond)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    float dx = (x + 0.5f) / d * 2f - 1f, dy = (y + 0.5f) / d * 2f - 1f;
+                    float t = Mathf.InverseLerp(0.3f, 1f, Mathf.Sqrt(dx * dx + dy * dy));
+                    pixels[y * d + x] = TexelSurFond(teinte, fond, teinte.a * (1f - t * t * (3f - 2f * t)));
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             sp.hideFlags = HideFlags.HideAndDontSave;
             cache[key] = sp;
             return sp;
