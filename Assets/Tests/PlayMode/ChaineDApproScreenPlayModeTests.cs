@@ -610,21 +610,23 @@ namespace MafiaCleanCity.Operational.Tests
             for (int i = 0; i < trente.Length; i++) trente[i] = Noeud("b-" + i.ToString("00"), "mild");
             ecran.RendrePourTestChaine(new GetSupplyChainGraphResponseDto { nodes = trente, legs = new SupplyChainLegDto[0], routes = new SupplyChainRouteDto[0] });
             for (int f = 0; f < 3; f++) yield return null;
-            var liste = Trouver(RacineEcran().transform, "FenetreChaine").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
+            // juge ㉚ r2 F1 : quand la page défile, c'est ELLE qui porte la liste — un seul défilement, la fenêtre intérieure éteinte et au gabarit de son contenu
+            var liste = Trouver(RacineEcran().transform, "Corps").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
             liste.Rafraichir();
-            Assert.IsTrue(liste.ContenuDepasse, "30 maillons : la liste dépasse sa fenêtre (elle défile)");
-            float contenu30 = liste.Defilement.content.rect.height;
+            Assert.IsTrue(liste.ContenuDepasse, "30 maillons : la page dépasse sa fenêtre (elle défile)");
+            Transform fenetre = Trouver(RacineEcran().transform, "FenetreChaine");
+            Assert.IsTrue(fenetre.GetComponent<DefilementEffacable>().Eteint, "pas de défilement imbriqué");
+            float contenu30 = ((RectTransform)ContenuDeLaChaine()).rect.height;
+            Assert.GreaterOrEqual(((RectTransform)fenetre).rect.height, contenu30 - 1f, "EFFET : la fenêtre ne coupe aucun des 30 maillons");
 
             ecran.RendrePourTestChaine(new GetSupplyChainGraphResponseDto { nodes = new[] { Noeud("b1501", "mild") }, legs = new SupplyChainLegDto[0], routes = new SupplyChainRouteDto[0] },
                 BatimentsDuCadre());
             for (int f = 0; f < 3; f++) yield return null;
-            liste = Trouver(RacineEcran().transform, "FenetreChaine").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
-            liste.Rafraichir();
             // MESURÉ au créneau du 12/11 : en batch l'écran fait 640 × 480 et la fenêtre 75 px de haut — UN maillon (titron 46,8 + maillon 136,2) la dépasse déjà.
             // « Un maillon tient » dépendait donc de la résolution du banc, pas de l'écran : ce test ne l'affirme plus. La branche « ne dépasse pas » d'une
             // `ListeDefilante` réelle est gardée ailleurs (`ListeDefilantePlayModeTests`, liste courte). Revue ⊥ du 12/11 (MAJOR) : comparer `ContenuDepasse` à
             // `Depasse(contenu, vue)` sur les mêmes rects était une tautologie — retirée. Reste le contrôle qui peut rougir : un maillon est bien plus court que trente.
-            float contenu1 = liste.Defilement.content.rect.height;
+            float contenu1 = ((RectTransform)ContenuDeLaChaine()).rect.height;
             Assert.Less(contenu1, contenu30 / 5f, "CONTRÔLE : un maillon (" + contenu1 + ") est bien plus court que trente (" + contenu30 + ")");
         }
 
@@ -651,7 +653,11 @@ namespace MafiaCleanCity.Operational.Tests
 
             Transform racine = Trouver(toile, "ChaineDApproRoot");
             var corps = Trouver(racine, "Corps").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
-            corps.Defilement.verticalNormalizedPosition = 0f;
+            // « atteignable » : on tire la page juste assez pour amener la carte (depuis le juge ㉚ r2 F1 la page est le seul défilement : en bas de course la 1ʳᵉ carte est passée au-dessus)
+            var premiere = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            float aTirer = Mathf.Max(0f, Monde((RectTransform)corps.transform).yMin - Monde(premiere).yMin);
+            Assert.LessOrEqual(aTirer, Mathf.Max(0f, corps.Defilement.content.rect.height - ((RectTransform)corps.transform).rect.height) + 1f, "A1 : la course de la page suffit");
+            corps.Defilement.content.anchoredPosition = new Vector2(0f, aTirer);
             Canvas.ForceUpdateCanvases();
             Rect vueDuCorps = Monde((RectTransform)corps.transform);
             Rect fenetre = Monde((RectTransform)Trouver(racine, "FenetreChaine"));
@@ -668,6 +674,48 @@ namespace MafiaCleanCity.Operational.Tests
             Canvas.ForceUpdateCanvases();
             corps.Rafraichir();
             Assert.IsFalse(corps.ContenuDepasse, "CONTRÔLE : à 1080×2400 tout tient, le corps ne défile pas");
+        }
+
+        /// <summary>G9 (juge ㉚ r2 F1) — EFFET à l'OUVERTURE (sans avoir rien tiré) sur une toile où la première carte passerait de 30 unités sous le bas du corps : elle
+        /// s'ouvre ENTIÈRE, et un seul défilement est actif. La hauteur se CALIBRE sur la toile haute (aucune constante de résolution).</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG9_SurUnEcranCourt_LaPremiereCarteSOuvreEntiere_UnSeulDefilement()
+        {
+            ServirLeNomDesBatiments();
+            hostGo = new GameObject("ToileG9", typeof(Canvas));
+            hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var toile = (RectTransform)hostGo.transform;
+            toile.sizeDelta = new Vector2(1080f, 2600f);
+            var hote = new GameObject("ChaineDApproScreen", typeof(RectTransform));
+            var rt = (RectTransform)hote.transform;
+            rt.SetParent(toile, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var ecran = hote.AddComponent<ChaineDApproScreenController>();
+            ecran.SetMountParent(toile);
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());
+            ecran.RendrePourTest(CorpsFabrique());
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Transform racine = Trouver(toile, "ChaineDApproRoot");
+            var corpsRt = (RectTransform)Trouver(racine, "Corps");
+            var carte = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            float basDeLaCarte = Monde(corpsRt).yMax - Monde(carte).yMin;   // toile 1:1 : unités = pixels
+            // la bande de scène réservée au-dessus de l'en-tête suit la hauteur : le corps ne suit pas la toile 1 pour 1, on converge
+            float cible = basDeLaCarte - 30f, hauteur = 2600f;
+            for (int k = 0; k < 5; k++)
+            {
+                hauteur += cible - corpsRt.rect.height;
+                toile.sizeDelta = new Vector2(1080f, hauteur);
+                for (int f = 0; f < 4; f++) yield return null;
+                Canvas.ForceUpdateCanvases();
+            }
+            Assert.AreEqual(cible, corpsRt.rect.height, 2f, "anti-vacuité : le corps est bien 30 unités trop court pour les blancs nominaux");
+
+            carte = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            Assert.Greater(carte.rect.height, 50f, "anti-vacuité : la carte a une hauteur rendue");
+            Assert.GreaterOrEqual(Monde(carte).yMin, Monde(corpsRt).yMin - 1f, "F1 : la première carte s'ouvre entière (hauteur de toile " + hauteur + ")");
+            Assert.IsTrue(Trouver(racine, "FenetreChaine").GetComponent<DefilementEffacable>().Eteint, "F1 : le seul défilement est celui de la page");
         }
 
         /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le

@@ -1,0 +1,785 @@
+########## 01-reperes.py
+  reference-1080x2102.png : 1080x2102
+[ref48] frontieres (y, L_avant, L_apres) :
+    y=    3   66 ->  14
+    y=  434   11 ->  27
+    y=  490   27 ->  66
+    y=  491   66 -> 126
+    y=  492  126 ->  85
+    y=  493   85 ->  28
+    y=  499   27 ->  33
+    y=  501   35 ->  29
+    y=  509   27 -> 125
+    y=  510  125 -> 194
+    y=  511  194 -> 110
+    y=  512  110 ->  27
+    y=  604   27 ->  53
+    y=  607   53 ->  25
+    y=  643   22 -> 231
+    y=  749  231 -> 184
+    y=  752  184 -> 231
+    y=  817  231 -> 184
+    y=  820  184 -> 231
+    y=  885  231 -> 184
+    y=  888  184 -> 231
+    y=  953  231 -> 184
+    y=  956  184 -> 231
+    y=  984  231 -> 217
+    y=  985  217 -> 229
+    y= 1050  231 ->  93
+    y= 1188   93 -> 231
+    y= 1209  231 -> 192
+    y= 1227  192 ->  15
+    y= 1780   18 ->  52
+    y= 1787   52 ->  25
+    y= 1835   26 ->  35
+    y= 1836   35 ->  25
+    y= 1848   25 ->  35
+    y= 1849   35 ->  27
+    y= 1938   25 ->  75
+    y= 1941   75 ->  29
+    y= 2040   29 ->  75
+    y= 2043   75 ->  25
+    y= 2097   25 ->  66
+    y= 2100   66 ->  15
+    luminance moyenne = 67.95
+
+  E03_Chanedappro_1080x2400.png : 1080x2400
+[cap2400] frontieres (y, L_avant, L_apres) :
+    y=  141   19 -> 139
+    y=  143  139 ->  11
+    y=  504    6 ->  27
+    y=  563   27 -> 146
+    y=  564  146 -> 159
+    y=  565  159 -> 109
+    y=  566  109 ->  27
+    y=  582   27 -> 100
+    y=  583  100 -> 191
+    y=  584  191 -> 181
+    y=  585  181 -> 108
+    y=  586  108 ->  27
+    y=  673   27 ->  54
+    y=  676   54 ->  24
+    y=  713   24 -> 231
+    y= 1110  231 -> 192
+    y= 1128  192 ->  22
+    y= 1327   27 ->  54
+    y= 1330   54 ->  21
+    y= 1420   20 ->  53
+    y= 1423   53 ->  40
+    y= 1424   40 ->  30
+    y= 1538   30 ->  48
+    y= 1542   53 ->  20
+    y= 1556   19 ->  53
+    y= 1559   53 ->  43
+    y= 1560   43 ->  30
+    y= 1674   30 ->  46
+    y= 1675   46 ->  53
+    y= 1678   53 ->  19
+    y= 1692   19 ->  53
+    y= 1695   53 ->  45
+    y= 1696   45 ->  30
+    y= 1854   18 ->  51
+    y= 1861   51 ->  27
+    y= 1920   27 -> 136
+    y= 1921  136 ->  40
+    y= 1922   40 ->  27
+    y= 1994   27 ->  75
+    y= 1997   75 ->  28
+    y= 2095   28 ->  75
+    y= 2098   75 ->  27
+    y= 2152   27 ->  18
+    luminance moyenne = 58.48
+
+  E03_Chanedappro_1080x1920.png : 1080x1920
+[cap1920] frontieres (y, L_avant, L_apres) :
+    y=  141   19 -> 139
+    y=  143  139 ->  11
+    y=  403    6 ->  27
+    y=  462   27 -> 105
+    y=  463  105 -> 170
+    y=  464  170 -> 157
+    y=  465  157 ->  76
+    y=  466   76 ->  27
+    y=  482   27 -> 158
+    y=  483  158 -> 206
+    y=  484  206 -> 161
+    y=  485  161 ->  27
+    y=  572   27 ->  54
+    y=  576   54 ->  24
+    y=  612   24 -> 231
+    y= 1009  231 -> 192
+    y= 1027  192 ->  21
+    y= 1063   21 ->  27
+    y= 1226   27 ->  54
+    y= 1229   54 ->  20
+    y= 1320   19 ->  53
+    y= 1323   53 ->  29
+    y= 1374   14 ->  51
+    y= 1381   51 ->  27
+    y= 1440   27 -> 136
+    y= 1441  136 ->  40
+    y= 1442   40 ->  27
+    y= 1514   27 ->  75
+    y= 1517   75 ->  28
+    y= 1615   28 ->  75
+    y= 1618   75 ->  27
+    y= 1672   27 ->  18
+    luminance moyenne = 64.90
+
+  E03_Chanedappro_bas_1080x2400.png : 1080x2400
+[bas2400] frontieres (y, L_avant, L_apres) :
+    y=  141   19 -> 139
+    y=  143  139 ->  11
+    y=  504    6 ->  27
+    y=  563   27 -> 146
+    y=  564  146 -> 159
+    y=  565  159 -> 109
+    y=  566  109 ->  27
+    y=  582   27 -> 100
+    y=  583  100 -> 191
+    y=  584  191 -> 181
+    y=  585  181 -> 108
+    y=  586  108 ->  27
+    y=  673   27 ->  54
+    y=  676   54 ->  24
+    y=  713   24 -> 231
+    y= 1110  231 -> 192
+    y= 1128  192 ->  22
+    y= 1327   27 ->  54
+    y= 1330   54 ->  30
+    y= 1355   30 ->  45
+    y= 1356   45 ->  53
+    y= 1359   53 ->  21
+    y= 1373   21 ->  53
+    y= 1376   53 ->  46
+    y= 1377   46 ->  30
+    y= 1491   30 ->  43
+    y= 1492   43 ->  53
+    y= 1495   53 ->  20
+    y= 1509   20 ->  53
+    y= 1513   48 ->  30
+    y= 1627   30 ->  40
+    y= 1628   40 ->  53
+    y= 1631   53 ->  19
+    y= 1645   19 ->  53
+    y= 1649   50 ->  30
+    y= 1763   30 ->  38
+    y= 1764   38 ->  53
+    y= 1767   53 ->  18
+    y= 1854   18 ->  51
+    y= 1861   51 ->  27
+    y= 1920   27 -> 136
+    y= 1921  136 ->  40
+    y= 1922   40 ->  27
+    y= 1994   27 ->  75
+    y= 1997   75 ->  28
+    y= 2095   28 ->  75
+    y= 2098   75 ->  27
+    y= 2152   27 ->  18
+    luminance moyenne = 58.74
+
+  E03_Chanedappro_bas_1080x1920.png : 1080x1920
+[bas1920] frontieres (y, L_avant, L_apres) :
+    y=  141   19 -> 139
+    y=  143  139 ->  11
+    y=  403    6 ->  27
+    y=  462   27 -> 105
+    y=  463  105 -> 170
+    y=  464  170 -> 157
+    y=  465  157 ->  76
+    y=  466   76 ->  27
+    y=  482   27 -> 158
+    y=  483  158 -> 206
+    y=  484  206 -> 161
+    y=  485  161 ->  27
+    y=  572   27 ->  54
+    y=  576   54 ->  24
+    y=  612   24 -> 231
+    y= 1009  231 -> 192
+    y= 1027  192 ->  21
+    y= 1063   21 ->  27
+    y= 1226   27 ->  54
+    y= 1229   54 ->  30
+    y= 1342   32 ->  47
+    y= 1345   46 ->  18
+    y= 1360   16 ->  35
+    y= 1363   32 ->  20
+    y= 1374   14 ->  51
+    y= 1381   51 ->  27
+    y= 1440   27 -> 136
+    y= 1441  136 ->  40
+    y= 1442   40 ->  27
+    y= 1514   27 ->  75
+    y= 1517   75 ->  28
+    y= 1615   28 ->  75
+    y= 1618   75 ->  27
+    y= 1672   27 ->  18
+    luminance moyenne = 65.77
+
+## rc=0
+########## 02-bon.py
+=== REF cadre48 : reference-1080x2102.png (1080, 2102) ===
+  papier : y 643..748 (h=106)   x 50..1029 (l=980)
+  marge gauche=50 px, marge droite=50 px
+  papier RGB (médiane 40x20, loin des bords) = (239, 231, 214)
+  coin haut-gauche : 1er x clair, lignes y0..y0+13 = [56, 53, 52, 51, 51, 51, 50, 50, 50, 50, 50, 50, 50, 50]
+  filets / bandes dans le papier (y début..fin, couverture max %) :
+    y 692..710 (h=19) couv_max=25 %
+    y 749..751 (h=3) couv_max=48 %
+    y 772..787 (h=16) couv_max=27 %
+  filets pointillés détectés à y = [749]
+  pointillé y=750 : 151 tirets, tiret médian=3 px, période médiane=6 px
+  encre du pointillé (médiane sur 1 px) = (195, 183, 158)
+
+=== CAPTURE 2400 : E03_Chanedappro_1080x2400.png (1080, 2400) ===
+  papier : y 713..818 (h=106)   x 51..1028 (l=978)
+  marge gauche=51 px, marge droite=51 px
+  papier RGB (médiane 40x20, loin des bords) = (239, 231, 214)
+  coin haut-gauche : 1er x clair, lignes y0..y0+13 = [51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51]
+  filets / bandes dans le papier (y début..fin, couverture max %) :
+    y 764..784 (h=20) couv_max=20 %
+    y 819..821 (h=3) couv_max=46 %
+    y 842..844 (h=3) couv_max=13 %
+    y 848..857 (h=10) couv_max=23 %
+  filets pointillés détectés à y = [819]
+  pointillé y=820 : 134 tirets, tiret médian=3 px, période médiane=7 px
+  encre du pointillé (médiane sur 1 px) = (239, 231, 214)
+
+## rc=0
+########## 03-textes-bon.py
+=== REF cadre48 : reference-1080x2102.png (1080, 2102) ===
+  --- GAUCHE (libellés) ---
+    y 683..711  h= 29  x 91..232 (l=142)  encre=(42, 33, 24)  contraste/papier=12.84:1
+    y 714..718  h=  5  x 118..128 (l= 11)  encre=(42, 33, 24)  contraste/papier=12.84:1
+    y 749..751  h=  3  x 89..538 (l=450)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 772..791  h= 20  x 90..321 (l=232)  encre=(114, 101, 82)  contraste/papier=4.62:1
+    y 817..819  h=  3  x 89..538 (l=450)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 841..860  h= 20  x 91..538 (l=448)  encre=(114, 101, 82)  contraste/papier=4.62:1
+    y 885..887  h=  3  x 89..538 (l=450)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 909..925  h= 17  x 92..196 (l=105)  encre=(114, 101, 82)  contraste/papier=4.62:1
+    y 953..955  h=  3  x 89..538 (l=450)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 977..993  h= 17  x 92..533 (l=442)  encre=(114, 101, 82)  contraste/papier=4.62:1
+    y 1050..1187  h=138  x 89..538 (l=450)  encre=(168, 64, 47)  contraste/papier=4.96:1
+  --- DROITE (valeurs) ---
+    y 694..710  h= 17  x 704..984 (l=281)  encre=(111, 102, 86)  contraste/papier=4.60:1
+    y 749..751  h=  3  x 539..990 (l=452)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 770..798  h= 29  x 741..988 (l=248)  encre=(42, 33, 24)  contraste/papier=12.84:1
+    y 817..819  h=  3  x 539..990 (l=452)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 839..867  h= 29  x 539..989 (l=451)  encre=(168, 64, 47)  contraste/papier=4.96:1
+    y 885..887  h=  3  x 539..990 (l=452)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 907..935  h= 29  x 766..988 (l=223)  encre=(168, 64, 47)  contraste/papier=4.96:1
+    y 953..955  h=  3  x 539..990 (l=452)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 975..1003  h= 29  x 539..988 (l=450)  encre=(168, 64, 47)  contraste/papier=4.96:1
+    y 1050..1187  h=138  x 539..990 (l=452)  encre=(168, 64, 47)  contraste/papier=4.96:1
+
+=== CAPTURE 2400 : E03_Chanedappro_1080x2400.png (1080, 2400) ===
+  --- GAUCHE (libellés) ---
+    y 755..782  h= 28  x 92..232 (l=141)  encre=(34, 22, 0)  contraste/papier=14.43:1
+    y 788..789  h=  2  x 119..127 (l=  9)  encre=(34, 22, 0)  contraste/papier=14.43:1
+    y 819..821  h=  3  x 90..538 (l=449)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 841..858  h= 18  x 91..321 (l=231)  encre=(114, 101, 83)  contraste/papier=4.61:1
+    y 886..889  h=  4  x 90..538 (l=449)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 908..925  h= 18  x 92..363 (l=272)  encre=(114, 101, 83)  contraste/papier=4.61:1
+    y 953..956  h=  4  x 90..538 (l=449)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 976..992  h= 17  x 93..196 (l=104)  encre=(114, 101, 83)  contraste/papier=4.61:1
+    y 1021..1023  h=  3  x 90..538 (l=449)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 1043..1066  h= 24  x 93..538 (l=446)  encre=(34, 22, 0)  contraste/papier=14.43:1
+  --- DROITE (valeurs) ---
+    y 768..784  h= 17  x 707..987 (l=281)  encre=(112, 102, 86)  contraste/papier=4.58:1
+    y 819..821  h=  3  x 543..989 (l=447)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 842..864  h= 23  x 741..987 (l=247)  encre=(34, 22, 0)  contraste/papier=14.43:1
+    y 886..889  h=  4  x 543..989 (l=447)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 909..931  h= 23  x 605..988 (l=384)  encre=(34, 22, 0)  contraste/papier=14.43:1
+    y 953..956  h=  4  x 543..989 (l=447)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 976..999  h= 24  x 765..987 (l=223)  encre=(168, 64, 46)  contraste/papier=4.97:1
+    y 1021..1023  h=  3  x 543..989 (l=447)  encre=(195, 183, 158)  contraste/papier=1.61:1
+    y 1044..1047  h=  4  x 667..925 (l=259)  encre=(34, 22, 0)  contraste/papier=14.43:1
+    y 1049..1066  h= 18  x 539..988 (l=450)  encre=(34, 22, 0)  contraste/papier=14.43:1
+
+## rc=0
+########## 04-chaine.py
+=== MAQUETTE cadre154 : cadre-154.png (1080, 2102) ===
+  fond de page (L médian, colonne x=5..25) = 22
+  cartes détectées (colonne x=200) : 5
+    carte 0: y 692..813 (h=122)  x (0, 1079)  remplissage=(34, 31, 26)  pastille bbox=None
+    carte 1: y 828..930 (h=103)  x (0, 1079)  remplissage=(34, 31, 26)  pastille bbox=None
+    carte 2: y 946..1104 (h=159)  x (0, 1079)  remplissage=(34, 31, 26)  pastille bbox=None
+    carte 3: y 1120..1277 (h=158)  x (0, 1079)  remplissage=(34, 31, 26)  pastille bbox=None
+    carte 4: y 1292..1413 (h=122)  x (0, 1079)  remplissage=(34, 31, 26)  pastille bbox=[85, 1337, 117, 1368] d=33x32
+    pas vertical entre cartes = [136, 118, 174, 172]
+    gouttière entre cartes = [14, 15, 15, 14]
+
+=== CAPTURE 2400 : E03_Chanedappro_1080x2400.png (1080, 2400) ===
+  fond de page (L médian, colonne x=5..25) = 19
+  cartes détectées (colonne x=200) : 3
+    carte 0: y 1420..1541 (h=122)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1465, 118, 1496] d=32x32
+    carte 1: y 1556..1677 (h=122)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1601, 118, 1632] d=32x32
+    carte 2: y 1692..1781 (h=90)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1737, 118, 1768] d=32x32
+    pas vertical entre cartes = [136, 136]
+    gouttière entre cartes = [14, 14]
+
+=== CAPTURE 2400 _bas : E03_Chanedappro_bas_1080x2400.png (1080, 2400) ===
+  fond de page (L médian, colonne x=5..25) = 19
+  cartes détectées (colonne x=200) : 4
+    carte 0: y 1330..1358 (h=29)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=None
+    carte 1: y 1373..1494 (h=122)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1418, 118, 1449] d=32x32
+    carte 2: y 1509..1630 (h=122)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1554, 118, 1585] d=32x32
+    carte 3: y 1645..1766 (h=122)  x (51, 1028)  remplissage=(34, 28, 28)  pastille bbox=[87, 1690, 118, 1721] d=32x32
+    pas vertical entre cartes = [43, 136, 136]
+    gouttière entre cartes = [14, 14, 14]
+
+## rc=0
+########## 05-defilement-et-coupe.py
+=== 2400 : E03_Chanedappro_1080x2400.png (1080, 2400) ===
+  bande basse (voix + geste) : filet haut à y = 1854  (77.2 % de la hauteur)
+  profil d'encre claire (x 150..700) au-dessus de la coupe : AUCUNE encre (la coupe ne tombe pas dans du texte)
+  colonnes claires à droite (barres de défilement) :
+      x=1000 : [(713, 1127)]
+      x=1001 : [(713, 1127)]
+      x=1002 : [(713, 1127)]
+      x=1003 : [(713, 1127)]
+      x=1004 : [(713, 1127)]
+      x=1005 : [(713, 1127)]
+      x=1006 : [(713, 1127)]
+      x=1007 : [(713, 1127)]
+      x=1008 : [(713, 1127)]
+      x=1009 : [(713, 1127)]
+      x=1010 : [(713, 1127)]
+      x=1011 : [(713, 1127)]
+      x=1012 : [(713, 1127)]
+      x=1013 : [(713, 1127)]
+      x=1014 : [(713, 1127)]
+      x=1015 : [(713, 1127)]
+      x=1016 : [(713, 1127)]
+      x=1017 : [(713, 1127)]
+      x=1018 : [(713, 1127)]
+      x=1019 : [(713, 1127)]
+      x=1020 : [(713, 1127), (1337, 1610)]
+      x=1021 : [(713, 1127), (1337, 1610)]
+      x=1022 : [(713, 1127), (1337, 1610)]
+      x=1023 : [(713, 1127), (1337, 1610)]
+      x=1024 : [(713, 1127)]
+      x=1025 : [(713, 1127)]
+      x=1026 : [(713, 1127), (1424, 1536), (1560, 1673), (1696, 1763), (1994, 2097)]
+      x=1027 : [(713, 1127), (1426, 1535), (1562, 1671), (1698, 1763), (1994, 2097)]
+      x=1028 : [(713, 1127), (1428, 1532), (1565, 1668), (1701, 1763), (1994, 2097)]
+
+=== 2400_bas : E03_Chanedappro_bas_1080x2400.png (1080, 2400) ===
+  bande basse (voix + geste) : filet haut à y = 1854  (77.2 % de la hauteur)
+  profil d'encre claire (x 150..700) au-dessus de la coupe : AUCUNE encre (la coupe ne tombe pas dans du texte)
+  colonnes claires à droite (barres de défilement) :
+      x=1000 : [(713, 1127)]
+      x=1001 : [(713, 1127)]
+      x=1002 : [(713, 1127)]
+      x=1003 : [(713, 1127)]
+      x=1004 : [(713, 1127)]
+      x=1005 : [(713, 1127)]
+      x=1006 : [(713, 1127)]
+      x=1007 : [(713, 1127)]
+      x=1008 : [(713, 1127)]
+      x=1009 : [(713, 1127)]
+      x=1010 : [(713, 1127)]
+      x=1011 : [(713, 1127)]
+      x=1012 : [(713, 1127)]
+      x=1013 : [(713, 1127)]
+      x=1014 : [(713, 1127)]
+      x=1015 : [(713, 1127)]
+      x=1016 : [(713, 1127)]
+      x=1017 : [(713, 1127)]
+      x=1018 : [(713, 1127)]
+      x=1019 : [(713, 1127)]
+      x=1020 : [(713, 1127), (1522, 1796)]
+      x=1021 : [(713, 1127), (1522, 1796)]
+      x=1022 : [(713, 1127), (1522, 1796)]
+      x=1023 : [(713, 1127), (1522, 1796)]
+      x=1024 : [(713, 1127)]
+      x=1025 : [(713, 1127)]
+      x=1026 : [(713, 1127), (1377, 1490), (1514, 1626), (1650, 1762), (1994, 2097)]
+      x=1027 : [(713, 1127), (1379, 1488), (1515, 1624), (1651, 1760), (1994, 2097)]
+      x=1028 : [(713, 1127), (1382, 1485), (1518, 1622), (1654, 1758), (1994, 2097)]
+
+=== 1920 : E03_Chanedappro_1080x1920.png (1080, 1920) ===
+  bande basse (voix + geste) : filet haut à y = 1374  (71.6 % de la hauteur)
+  profil d'encre claire (x 150..700) au-dessus de la coupe : 17 lignes encrées, de y=1349 à y=1365
+      [8, 28, 103, 111, 89, 82, 76, 63, 121, 229, 180, 167, 168, 167, 167, 211, 201]
+  => la ligne de texte visible fait 17 px (une ligne de titre de carte COMPLÈTE en fait 29, cf. 2400)
+  colonnes claires à droite (barres de défilement) :
+      x=1000 : [(612, 1026)]
+      x=1001 : [(612, 1026)]
+      x=1002 : [(612, 1026)]
+      x=1003 : [(612, 1026)]
+      x=1004 : [(612, 1026)]
+      x=1005 : [(612, 1026)]
+      x=1006 : [(612, 1026)]
+      x=1007 : [(612, 1026)]
+      x=1008 : [(612, 1026)]
+      x=1009 : [(612, 1026)]
+      x=1010 : [(612, 1026)]
+      x=1011 : [(612, 1026)]
+      x=1012 : [(612, 1026)]
+      x=1013 : [(612, 1026)]
+      x=1014 : [(612, 1026)]
+      x=1015 : [(612, 1026)]
+      x=1016 : [(612, 1026)]
+      x=1017 : [(612, 1026)]
+      x=1018 : [(612, 1026)]
+      x=1019 : [(612, 1026)]
+      x=1020 : [(612, 1026), (1236, 1335)]
+      x=1021 : [(612, 1026), (1236, 1335)]
+      x=1022 : [(612, 1026), (1236, 1335)]
+      x=1023 : [(612, 1026), (1236, 1335)]
+      x=1024 : [(612, 1026)]
+      x=1025 : [(612, 1026)]
+      x=1026 : [(612, 1026), (1514, 1617)]
+      x=1027 : [(612, 1026), (1514, 1617)]
+      x=1028 : [(612, 1026), (1514, 1617)]
+      x=1071 : [(583, 1213)]
+      x=1072 : [(583, 1213)]
+      x=1073 : [(583, 1213)]
+      x=1074 : [(583, 1213)]
+
+=== 1920_bas : E03_Chanedappro_bas_1080x1920.png (1080, 1920) ===
+  bande basse (voix + geste) : filet haut à y = 1374  (71.6 % de la hauteur)
+  profil d'encre claire (x 150..700) au-dessus de la coupe : AUCUNE encre (la coupe ne tombe pas dans du texte)
+  colonnes claires à droite (barres de défilement) :
+      x=1000 : [(612, 1026)]
+      x=1001 : [(612, 1026)]
+      x=1002 : [(612, 1026)]
+      x=1003 : [(612, 1026)]
+      x=1004 : [(612, 1026)]
+      x=1005 : [(612, 1026)]
+      x=1006 : [(612, 1026)]
+      x=1007 : [(612, 1026)]
+      x=1008 : [(612, 1026)]
+      x=1009 : [(612, 1026)]
+      x=1010 : [(612, 1026)]
+      x=1011 : [(612, 1026)]
+      x=1012 : [(612, 1026)]
+      x=1013 : [(612, 1026)]
+      x=1014 : [(612, 1026)]
+      x=1015 : [(612, 1026)]
+      x=1016 : [(612, 1026)]
+      x=1017 : [(612, 1026)]
+      x=1018 : [(612, 1026)]
+      x=1019 : [(612, 1026)]
+      x=1020 : [(612, 1026)]
+      x=1021 : [(612, 1026)]
+      x=1022 : [(612, 1026)]
+      x=1023 : [(612, 1026)]
+      x=1024 : [(612, 1026)]
+      x=1025 : [(612, 1026)]
+      x=1026 : [(612, 1026), (1226, 1333), (1514, 1617)]
+      x=1027 : [(612, 1026), (1226, 1333), (1514, 1617)]
+      x=1028 : [(612, 1026), (1232, 1333), (1514, 1617)]
+      x=1071 : [(583, 1213)]
+      x=1072 : [(583, 1213)]
+      x=1073 : [(583, 1213)]
+      x=1074 : [(583, 1213)]
+
+=== GÉOMÉTRIE DES FENÊTRES (déduite des poignées ci-dessus) ===
+  2400 : poignée de liste 1337..1610 = 274 px ; glissière 1337..1796 = 460 px
+       => contenu de la liste = 460² / 274 = 772 px
+  1920 : poignée de liste 1236..1335 = 100 px ; même contenu (mêmes 5 cartes)
+       => fenêtre = racine(100 × 772) = 278 px, soit 1236..1514
+  1920 : poignée de PAGE 583..1213 = 631 px ; glissière = fenêtre de page 583..1374 = 791 px
+       => contenu de page = 791² / 631 = 992 px, soit 201 px hors fenêtre
+  recoupement : bas de la fenêtre de liste (1514) + marge basse (58 px, mesurée à 2400 :
+                1796 -> 1854) - haut du contenu (583) = 989 px ~ les 992 px ci-dessus.
+## rc=0
+########## 06-pilule-et-coins.py
+=== MAQUETTE cadre154 carte5 : cadre-154.png (1080, 2102) ===
+  pilule (bbox de l'encre verte) = (728, 1326, 994, 1379)  l=267 h=54
+  épaisseur du bord gauche (ligne 1352) = 3 px
+  couleur du bord (médiane 3x8 sur le trait gauche) = (143, 181, 154)
+  coin haut-gauche de la pilule : retrait par ligne = [4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0]  => rayon ~5 px
+  texte « Rien ne bloque » bbox = (751, 1341, 972, 1366)  l=222 h=26
+  encre du texte = (34, 31, 26)
+  padding gauche (bord->texte) = 23 px, droite = 22 px
+  coin haut-gauche de la CARTE : retrait par ligne = [5, 3, 2, 1, 0, -1, -1, -2, -2, -2, -2, -2, -2, -2] => rayon ~7 px
+    ⚠ mesure GROSSIÈRE : elle confond le bord et le remplissage. Le coin de la carte du
+      jeu rend 0 ici alors que son BORD est bien arrondi — c'est son REMPLISSAGE qui est
+      carré. 10-perforation-coins-contrastes.py sépare les deux ; c'est lui qui fait foi.
+
+=== CAPTURE 2400 carte1 : E03_Chanedappro_1080x2400.png (1080, 2400) ===
+  pilule (bbox de l'encre verte) = (724, 1451, 992, 1510)  l=269 h=60
+  épaisseur du bord gauche (ligne 1480) = 4 px
+  couleur du bord (médiane 3x8 sur le trait gauche) = (143, 181, 154)
+  coin haut-gauche de la pilule : retrait par ligne = [5, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0]  => rayon ~4 px
+  texte « Rien ne bloque » bbox = (748, 1470, 969, 1495)  l=222 h=26
+  encre du texte = (34, 28, 28)
+  padding gauche (bord->texte) = 24 px, droite = 23 px
+  coin haut-gauche de la CARTE : retrait par ligne = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1] => rayon ~0 px
+    ⚠ mesure GROSSIÈRE : elle confond le bord et le remplissage. Le coin de la carte du
+      jeu rend 0 ici alors que son BORD est bien arrondi — c'est son REMPLISSAGE qui est
+      carré. 10-perforation-coins-contrastes.py sépare les deux ; c'est lui qui fait foi.
+
+## rc=0
+########## 07-bandes-et-textes.py
+=== BANDEAU DE TITRE ===
+--- REF cadre48    [reference-1080x2102.png (1080, 2102)] bande y 437..601  fond L=27  remplissage RGB=(30, 27, 22)
+     ligne y 477..520 h= 44  x 51..945 (l= 895)  encre=(240, 223, 196)
+     ligne y 543..564 h= 22  x 51..907 (l= 857)  encre=(154, 143, 120)
+--- CAPTURE 2400   [E03_Chanedappro_1080x2400.png (1080, 2400)] bande y 507..670  fond L=27  remplissage RGB=(28, 28, 22)
+     ligne y 549..594 h= 46  x 52..949 (l= 898)  encre=(240, 223, 196)
+     ligne y 615..636 h= 22  x 52..908 (l= 857)  encre=(154, 143, 120)
+--- CAPTURE 1920   [E03_Chanedappro_1080x1920.png (1080, 1920)] bande y 406..569  fond L=27  remplissage RGB=(28, 28, 22)
+     ligne y 449..494 h= 46  x 52..949 (l= 898)  encre=(240, 223, 196)
+     ligne y 514..536 h= 23  x 52..908 (l= 857)  encre=(154, 143, 120)
+
+=== PLAQUE « La chaîne » (jeu) vs BANDEAU du cadre 154 (maquette) ===
+--- MAQUETTE c154  [cadre-154.png (1080, 2102)] bande y 437..601  fond L=27  remplissage RGB=(30, 27, 22)
+     ligne y 477..512 h= 36  x 51..290 (l= 240)  encre=(240, 223, 196)
+     ligne y 543..566 h= 24  x 51..799 (l= 749)  encre=(154, 143, 120)
+--- CAPTURE 2400   [E03_Chanedappro_1080x2400.png (1080, 2400)] bande y 1167..1324  fond L=27  remplissage RGB=(28, 28, 22)
+     ligne y 1209..1244 h= 36  x 99..337 (l= 239)  encre=(240, 223, 196)
+     ligne y 1272..1296 h= 25  x 98..844 (l= 747)  encre=(154, 143, 120)
+--- CAPTURE 1920   [E03_Chanedappro_1080x1920.png (1080, 1920)] bande y 1066..1223  fond L=27  remplissage RGB=(28, 28, 22)
+     ligne y 1108..1143 h= 36  x 99..337 (l= 239)  encre=(240, 223, 196)
+     ligne y 1172..1196 h= 25  x 98..844 (l= 747)  encre=(154, 143, 120)
+
+=== ÉTIQUETTE DE SECTION « LES MAILLONS » ===
+--- MAQUETTE c154  [cadre-154.png (1080, 2102)] bande y 630..680  fond L=25  remplissage RGB=(26, 24, 21)
+     ligne y 644..661 h= 18  x 52..301 (l= 250)  encre=(138, 128, 105)
+--- CAPTURE 2400   [E03_Chanedappro_1080x2400.png (1080, 2400)] bande y 1360..1410  fond L=21  remplissage RGB=(22, 21, 18)
+     ligne y 1371..1389 h= 19  x 52..303 (l= 252)  encre=(138, 128, 105)
+
+=== BANDE BASSE : voix du lieutenant + geste ===
+--- REF cadre48    [reference-1080x2102.png (1080, 2102)] bande y 1790..2095  fond L=25  remplissage RGB=(20, 26, 33)
+     ligne y 1825..1856 h= 32  x 51..972 (l= 922)  encre=(238, 243, 249)
+     ligne y 1876..1893 h= 18  x 52..140 (l=  89)  encre=(205, 214, 224)
+     ligne y 1895..1898 h=  4  x 51..54 (l=   4)  encre=(205, 214, 224)
+     ligne y 1938..2042 h=105  x 50..1029 (l= 980)  encre=(217, 171, 78)
+     ligne y 2088..2094 h=  7  x 40..1039 (l=1000)  encre=(20, 26, 33)
+--- CAPTURE 2400   [E03_Chanedappro_1080x2400.png (1080, 2400)] bande y 1864..2145  fond L=27  remplissage RGB=(22, 28, 34)
+     ligne y 1897..1928 h= 32  x 52..975 (l= 924)  encre=(237, 242, 248)
+     ligne y 1941..1964 h= 24  x 45..140 (l=  96)  encre=(205, 214, 224)
+     ligne y 1994..2097 h=104  x 51..1028 (l= 978)  encre=(217, 171, 77)
+--- CAPTURE 1920   [E03_Chanedappro_1080x1920.png (1080, 1920)] bande y 1384..1665  fond L=27  remplissage RGB=(22, 28, 34)
+     ligne y 1417..1448 h= 32  x 52..975 (l= 924)  encre=(237, 242, 248)
+     ligne y 1461..1484 h= 24  x 45..140 (l=  96)  encre=(205, 214, 224)
+     ligne y 1514..1617 h=104  x 51..1028 (l= 978)  encre=(217, 171, 77)
+## rc=0
+########## 08-hud.py
+images : réf (1080, 2102) · capture (1080, 2400) · témoin de chrome E10 (1080, 2400)
+
+--- 1. le HUD est-il du chrome partagé ? (E03 vs E10, 240 premières lignes) ---
+   bbox des différences = (0, 129, 1080, 240)  (None = images identiques)
+   => au-dessus de y=129 les deux écrans ont le MÊME bandeau, ornements compris.
+
+--- 2. filet horizontal doré ---
+   RÉFÉRENCE  : AUCUN filet entre y=120 et y=170
+   JEU        : [(141, 895, (170, 136, 60)), (142, 899, (170, 136, 60))]
+   E10        : [(141, 895, (170, 136, 60)), (142, 899, (170, 136, 60))]
+   jeu, y=141 : px dorés par tranche de 60 px = [0, 0, 50, 60, 60, 60, 60, 44, 0, 0, 44, 60, 60, 60, 60, 50, 0, 0]
+   => le filet traverse toute la largeur et s'interrompt derrière le médaillon.
+
+--- 3. losange sous le médaillon (runs dorés de la colonne centrale x=540) ---
+   RÉFÉRENCE  : runs y = [(212, 218)]
+   JEU        : runs y = [(198, 200), (215, 231)]
+   => réf : 1 run (le bas de l'anneau). jeu : 2 runs, le second est le losange.
+   jeu, losange : bbox = (508, 195)–(571, 231)  n=335
+
+--- 4. trait parasite à GAUCHE du 1er chiffre de l'argent (x < 46) ---
+   RÉFÉRENCE  : 0 px clair
+   JEU        : 70 px clairs, bbox = (13, 42)–(45, 72)
+   E10        : 70 px clairs, bbox = (13, 42)–(45, 72)
+
+--- 5. anneau de la jauge (ligne qui ne porte pas le filet) ---
+   RÉFÉRENCE  : y=122  x 443..635  Ø = 193 px  centre x = 539.0
+   JEU        : y=110  x 449..630  Ø = 182 px  centre x = 539.5
+
+--- 6. moyeu de l'aiguille et libellé de la jauge ---
+   RÉFÉRENCE  : moyeu doré y 115..126  ·  libellé (lignes à >= 12 px blancs) y 139..164
+                 chevauchement moyeu/libellé = 0 lignes
+   JEU        : moyeu doré y 118..129  ·  libellé (lignes à >= 12 px blancs) y 125..143
+                 chevauchement moyeu/libellé = 1 lignes (125..125)
+## rc=0
+########## 09-couche-globale.py
+=== REF cadre48 : reference-1080x2102.png (1080, 2102)  (bande utile y 434..2102) ===
+  luminance moyenne de la bande utile = 80.89
+  densité d'encre (part des px L>60) = 34.4 %
+  palette (6 couleurs, part de l'aire) :
+      (239, 231, 214)   24.9 %
+      (22, 20, 17)   20.1 %
+      (19, 18, 17)   17.9 %
+      (33, 29, 22)   15.4 %
+      (20, 26, 33)   13.5 %
+      (165, 98, 81)    8.2 %
+  fond de page (colonne x=10..30, hors contenu) à 3 hauteurs :
+      y=600 : (30, 27, 22)
+      y=1268 : (22, 20, 17)
+      y=1935 : (20, 26, 33)
+
+=== MAQ cadre154 : cadre-154.png (1080, 2102)  (bande utile y 434..2102) ===
+  luminance moyenne de la bande utile = 36.14
+  densité d'encre (part des px L>60) = 6.8 %
+  palette (6 couleurs, part de l'aire) :
+      (34, 31, 26)   34.4 %
+      (29, 26, 22)   31.7 %
+      (22, 21, 19)   17.4 %
+      (30, 27, 22)    9.6 %
+      (133, 119, 99)    5.9 %
+      (28, 31, 35)    0.9 %
+  fond de page (colonne x=10..30, hors contenu) à 3 hauteurs :
+      y=600 : (30, 27, 22)
+      y=1268 : (22, 20, 17)
+      y=1935 : (18, 17, 19)
+
+=== CAPTURE 2400 : E03_Chanedappro_1080x2400.png (1080, 2400)  (bande utile y 504..2152) ===
+  luminance moyenne de la bande utile = 77.82
+  densité d'encre (part des px L>60) = 27.3 %
+  palette (6 couleurs, part de l'aire) :
+      (28, 28, 22)   25.5 %
+      (239, 231, 214)   23.2 %
+      (23, 21, 19)   19.0 %
+      (34, 28, 24)   16.8 %
+      (22, 28, 34)   11.9 %
+      (139, 134, 117)    3.5 %
+  fond de page (colonne x=10..30, hors contenu) à 3 hauteurs :
+      y=668 : (28, 28, 24)
+      y=1328 : (22, 21, 19)
+      y=1987 : (22, 28, 34)
+
+=== CAPTURE 1920 : E03_Chanedappro_1080x1920.png (1080, 1920)  (bande utile y 403..1672) ===
+  luminance moyenne de la bande utile = 89.31
+  densité d'encre (part des px L>60) = 33.3 %
+  palette (6 couleurs, part de l'aire) :
+      (239, 231, 214)   29.2 %
+      (28, 28, 22)   27.7 %
+      (23, 21, 19)   16.2 %
+      (22, 28, 34)   15.9 %
+      (34, 28, 13)    7.6 %
+      (143, 132, 113)    3.4 %
+  fond de page (colonne x=10..30, hors contenu) à 3 hauteurs :
+      y=529 : (28, 28, 22)
+      y=1037 : (22, 21, 19)
+      y=1545 : (22, 28, 34)
+
+## rc=0
+########## 10-perforation-coins-contrastes.py
+images : (1080, 2102) (1080, 2102) (1080, 2400)
+
+=== PERFORATION BASSE DU PAPIER ===
+  REF cadre48   : bande de dents y 1209..1226 (h=18), 34 dents, période médiane 29 px, couverture 50 %
+  CAPTURE 2400  : bande de dents y 1110..1127 (h=18), 34 dents, période médiane 29 px, couverture 49 %
+
+=== COINS : premier x du BORD puis du REMPLISSAGE, ligne par ligne ===
+  papier du bon — RÉFÉRENCE (bord = papier, L>=190)
+     y0+ 0  bord x=56   remplissage x=56   (L du fond ici = 24)
+     y0+ 1  bord x=53   remplissage x=53   (L du fond ici = 22)
+     y0+ 2  bord x=52   remplissage x=52   (L du fond ici = 23)
+     y0+ 3  bord x=51   remplissage x=51   (L du fond ici = 22)
+     y0+ 4  bord x=51   remplissage x=51   (L du fond ici = 23)
+     y0+ 5  bord x=51   remplissage x=51   (L du fond ici = 22)
+     y0+ 6  bord x=50   remplissage x=50   (L du fond ici = 23)
+     y0+ 7  bord x=50   remplissage x=50   (L du fond ici = 22)
+     y0+ 8  bord x=50   remplissage x=50   (L du fond ici = 23)
+     y0+ 9  bord x=50   remplissage x=50   (L du fond ici = 22)
+  papier du bon — JEU
+     y0+ 0  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 1  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 2  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 3  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 4  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 5  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 6  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 7  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 8  bord x=51   remplissage x=51   (L du fond ici = 24)
+     y0+ 9  bord x=51   remplissage x=51   (L du fond ici = 24)
+  carte de maillon — MAQUETTE c154 (bord L>=45, remplissage L>=27)
+     y0+ 0  bord x=None   remplissage x=None   (L du fond ici = 20)
+     y0+ 1  bord x=None   remplissage x=None   (L du fond ici = 20)
+     y0+ 2  bord x=59   remplissage x=57   (L du fond ici = 20)
+     y0+ 3  bord x=56   remplissage x=55   (L du fond ici = 20)
+     y0+ 4  bord x=54   remplissage x=54   (L du fond ici = 20)
+     y0+ 5  bord x=53   remplissage x=53   (L du fond ici = 20)
+     y0+ 6  bord x=52   remplissage x=52   (L du fond ici = 20)
+     y0+ 7  bord x=52   remplissage x=51   (L du fond ici = 20)
+     y0+ 8  bord x=51   remplissage x=51   (L du fond ici = 20)
+     y0+ 9  bord x=51   remplissage x=50   (L du fond ici = 20)
+     y0+10  bord x=51   remplissage x=50   (L du fond ici = 20)
+     y0+11  bord x=50   remplissage x=50   (L du fond ici = 20)
+     y0+12  bord x=50   remplissage x=50   (L du fond ici = 20)
+  carte de maillon — JEU
+     y0+ 0  bord x=None   remplissage x=None   (L du fond ici = 20)
+     y0+ 1  bord x=None   remplissage x=None   (L du fond ici = 20)
+     y0+ 2  bord x=59   remplissage x=51   (L du fond ici = 20)
+     y0+ 3  bord x=56   remplissage x=51   (L du fond ici = 20)
+     y0+ 4  bord x=55   remplissage x=51   (L du fond ici = 20)
+     y0+ 5  bord x=54   remplissage x=51   (L du fond ici = 20)
+     y0+ 6  bord x=53   remplissage x=51   (L du fond ici = 20)
+     y0+ 7  bord x=52   remplissage x=51   (L du fond ici = 20)
+     y0+ 8  bord x=52   remplissage x=51   (L du fond ici = 20)
+     y0+ 9  bord x=51   remplissage x=51   (L du fond ici = 20)
+     y0+10  bord x=51   remplissage x=51   (L du fond ici = 20)
+     y0+11  bord x=51   remplissage x=51   (L du fond ici = 20)
+     y0+12  bord x=51   remplissage x=51   (L du fond ici = 20)
+  bouton EN COMMANDER — RÉFÉRENCE (bord doré L>=60)
+     y0+ 0  bord x=None   remplissage x=None   (L du fond ici = 25)
+     y0+ 1  bord x=None   remplissage x=None   (L du fond ici = 25)
+     y0+ 2  bord x=None   remplissage x=None   (L du fond ici = 25)
+     y0+ 3  bord x=59   remplissage x=57   (L du fond ici = 25)
+     y0+ 4  bord x=56   remplissage x=55   (L du fond ici = 25)
+     y0+ 5  bord x=54   remplissage x=54   (L du fond ici = 25)
+     y0+ 6  bord x=53   remplissage x=53   (L du fond ici = 25)
+     y0+ 7  bord x=52   remplissage x=52   (L du fond ici = 25)
+     y0+ 8  bord x=52   remplissage x=51   (L du fond ici = 25)
+     y0+ 9  bord x=51   remplissage x=51   (L du fond ici = 25)
+     y0+10  bord x=51   remplissage x=50   (L du fond ici = 25)
+     y0+11  bord x=50   remplissage x=50   (L du fond ici = 25)
+  bouton EN COMMANDER — JEU
+     y0+ 0  bord x=None   remplissage x=None   (L du fond ici = 27)
+     y0+ 1  bord x=None   remplissage x=None   (L du fond ici = 27)
+     y0+ 2  bord x=None   remplissage x=None   (L du fond ici = 27)
+     y0+ 3  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 4  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 5  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 6  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 7  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 8  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+ 9  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+10  bord x=51   remplissage x=51   (L du fond ici = 27)
+     y0+11  bord x=51   remplissage x=51   (L du fond ici = 27)
+
+=== CONTRASTES (encre mesurée dans une zone qui contient du texte / fond mesuré) ===
+  titre d'écran                  encre=(240, 223, 196)  fond=(28, 28, 22)     contraste=13.09:1
+  sous-titre d'écran             encre=(154, 143, 120)  fond=(28, 28, 22)     contraste=5.36:1
+  « La chaîne » (plaque)         encre=(240, 223, 196)  fond=(28, 28, 22)     contraste=13.09:1
+  sous-titre de la plaque        encre=(154, 143, 120)  fond=(28, 28, 22)     contraste=5.36:1
+  LES MAILLONS                   encre=(138, 128, 105)  fond=(22, 21, 18)     contraste=4.67:1
+  nom du maillon (serif)         encre=(239, 230, 212)  fond=(34, 28, 28)     contraste=13.54:1
+  pilule « Rien ne bloque »      encre=(143, 181, 154)  fond=(34, 28, 28)     contraste=7.39:1
+  voix du lieutenant             encre=(237, 242, 248)  fond=(22, 28, 34)     contraste=15.25:1
+  geste EN COMMANDER             encre=(217, 171, 77)   fond=(34, 28, 13)     contraste=7.97:1
+  libellé du bon (sur papier)    encre=(114, 101, 83)   fond=(239, 231, 214)  contraste=4.61:1
+  valeur noire du bon            encre=(34, 22, 0)      fond=(239, 231, 214)  contraste=14.43:1
+  seuils de doctrine : >= 3:1 (grands textes), >= 4,5:1 (petits textes)
+## rc=0
+########## 11-typo-hud-et-ligne-coupee.py
+images : (1080, 2102) (1080, 2400) (1080, 1920)
+
+=== 1. BANDEAU HAUT — glyphe par glyphe ===
+  argent :
+    RÉFÉRENCE « 24 850 € »   glyphes x = [(50, 74), (82, 111), (129, 156), (165, 189), (198, 224), (240, 268)]
+                             1er glyphe : hauteur 40 px (y 77..116), largeurs = [25, 30, 28, 25, 27, 29]
+    JEU « 10 000 € »         glyphes x = [(49, 61), (69, 86), (99, 116), (122, 139), (145, 162), (172, 191)]
+                             1er glyphe : hauteur 27 px (y 71..97), largeurs = [13, 18, 18, 18, 18, 20]
+  moment du jour :
+    RÉFÉRENCE « Plein jour » 1ʳᵉ capitale : hauteur 39 px (y 78..116), largeur 32 px
+    JEU « Aube »             1ʳᵉ capitale : hauteur 28 px (y 71..98), largeur 29 px
+  étiquettes (interlettrage) :
+    RÉFÉRENCE « JOUR 12 »    glyphes [(880, 886), (897, 914), (925, 939), (951, 965)]  blancs J-O-U-R = [10, 10, 11]
+    JEU « JOUR 1 »           glyphes [(955, 960), (965, 979), (983, 995), (1000, 1012)]  blancs J-O-U-R = [4, 3, 4]
+    RÉFÉRENCE « ARGENT »     largeur totale 141 px, hauteur 20 px
+    JEU « ARGENT »           largeur totale 107 px, hauteur 19 px
+
+=== 2. « le prix monte » — profil d'encre (contrôle positif de la méthode) ===
+  RÉFÉRENCE  : encre de y=907 à y=935 = 29 px ; corps (lignes à > 60 px) = 17 px
+  JEU        : encre de y=976 à y=1004 = 29 px ; corps (lignes à > 60 px) = 16 px
+
+=== 3. 1920 : la 1ʳᵉ ligne de titre de carte est-elle tranchée ? ===
+  2400 — « Clés-Minute Rook — La Lisière, » entière : encre de y=1449 à y=1478 = 30 px  ·  profil = [9, 9, 100, 119, 122, 96, 86, 81, 131, 254, 276, 221, 217, 220, 226, 292, 292, 289, 247, 219, 224, 224, 255, 335, 297, 5, 5, 5, 4, 2]
+  1920 — LA MÊME ligne, même carte, coupée       : encre de y=1349 à y=1365 = 17 px  ·  profil = [8, 28, 103, 111, 89, 82, 76, 63, 121, 229, 180, 167, 168, 167, 167, 211, 201]
+  => à 1920 la ligne est interrompue sans la zone basse des capitales ni les descendantes.
+## rc=0

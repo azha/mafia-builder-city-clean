@@ -699,6 +699,9 @@ namespace MafiaCleanCity.Operational
                 Titron(contenu, "TitronRoutes", Libelle.Gabarit("appro.titre.les_routes", "Les routes"), maillons.Count > 0 || liaisons.Count > 0 ? 9f : 0f);
                 foreach (ChaineDApproGraphe.Route r in routes) ConstruireRoute(contenu, r);
             }
+            // le titron de tête et sa première ligne : ce que `CorpsAuMoinsPlein` garde entier à l'ouverture
+            corps.TitronDeTete = (RectTransform)contenu.GetChild(0);
+            corps.PremiereLigne = (RectTransform)contenu.GetChild(1);
         }
 
         // ── les pièces du cadre 154 (CSS `.appr6 .entete`, `.titron`, `.noeud.gr30-n`, `.gr30-l`, `.etat`, recopié du cadre @4ae50cca) ──
@@ -736,10 +739,18 @@ namespace MafiaCleanCity.Operational
         private void ConstruireEnteteDeChaine()
         {
             GameObject go = NouveauUI("EnteteChaine", chaineRoot);
-            AjouterFond(go, FondEntete);
-            Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.ChaineDAppro.Entete);
+            // F11 (juge ㉚ r2 22/12) : `.entete` est pleine largeur, son texte à la marge de l'écran (x 51, comme « Les maillons »). La plaque déborde donc des 14 px de marge de
+            // la pile (enfant hors mise en page), et le texte ne se retrait plus une seconde fois.
+            GameObject plaque = NouveauUI("Plaque", go.transform);
+            plaque.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rtp = (RectTransform)plaque.transform;
+            Etirer(rtp);
+            rtp.offsetMin = new Vector2(-PxTrait(14f), 0f); rtp.offsetMax = new Vector2(PxTrait(14f), 0f);
+            AjouterFond(plaque, FondEntete);
+            Filets.Poser(rtp, DecorsDeScene.Filets.ChaineDAppro.Entete);
+            corps.Entete = (RectTransform)go.transform;
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(11f), PxTrait(9f));
+            v.padding = new RectOffset(0, 0, PxTrait(11f), PxTrait(9f));
             v.spacing = Px(4f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
@@ -762,6 +773,8 @@ namespace MafiaCleanCity.Operational
             LayoutElement le = fenetre.AddComponent<LayoutElement>();
             le.flexibleHeight = 1f; le.minHeight = Px(FenetreChaineMinCss); le.preferredHeight = 0f;
             fenetre.AddComponent<RectMask2D>();
+            corps.Fenetre = (RectTransform)fenetre.transform;
+            corps.TitronDeTete = null; corps.PremiereLigne = null;
 
             GameObject contenu = NouveauUI("ContenuChaine", fenetre.transform);
             RectTransform rtc = (RectTransform)contenu.transform;
@@ -775,7 +788,9 @@ namespace MafiaCleanCity.Operational
             // Le contenu se dimensionne sur ses enfants : c'est ce qui donne une course au ScrollRect.
             contenu.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
+            fenetre.AddComponent<DefilementEffacable>();   // posé AVANT `Equiper`, qui le reprend comme `ScrollRect`
             ListeDefilante.Equiper((RectTransform)fenetre.transform, rtc, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
+            corps.ContenuFenetre = v;
             return rtc;
         }
 
@@ -800,7 +815,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Etat", parent);
             Filets.Poser((RectTransform)go.transform, FiletEtat(teinte));
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(4f), PxTrait(4f));
+            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(3f), PxTrait(3f));   // F15 : la pilule au cadre (54 px, 60 mesurés)
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             AddLayoutElement(go, flexibleWidth: 0);
@@ -809,11 +824,18 @@ namespace MafiaCleanCity.Operational
             TrackText(t.text);
         }
 
+        /// <summary>F9 : le fond suit l'arrondi de son filet (`border-radius:3px`) — carré, il dépassait aux quatre coins.</summary>
+        private void ArrondirLeFond(Image fond)
+        {
+            fond.sprite = ProceduralUI.RoundedRectMask(Mathf.Max(1, Mathf.RoundToInt(Px(3f))));
+            fond.type = Image.Type.Sliced;
+        }
+
         /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot.</summary>
         private void ConstruireMaillon(Transform parent, ChaineDApproGraphe.Maillon m)
         {
             GameObject go = NouveauUI("Maillon", parent);
-            AjouterFond(go, FondMaillon);
+            ArrondirLeFond(AjouterFond(go, FondMaillon));
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.ChaineDAppro.Noeud);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(7f), PxTrait(7f));   // `.gr30-n{padding:6px 9px}` + 1 de cerne
@@ -871,6 +893,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Liaison", parent);
             if (l.Contournee) go.name = "LiaisonContournee";   // nom d'objet (gardes) — sans ternaire à deux littéraux (garde N3)
             Image fondDeLaLigne = AjouterFond(go, FondLiaison);
+            ArrondirLeFond(fondDeLaLigne);
             Filets.Poser((RectTransform)go.transform, l.Contournee ? FiletLiaisonContournee : FiletLiaison);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(5f), PxTrait(5f));
@@ -939,6 +962,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Route", parent);
             if (r.EnReconstruction) go.name = "RouteEnReconstruction";   // nom d'objet (gardes) — sans ternaire à deux littéraux (garde N3)
             Image fondDeLaLigne = AjouterFond(go, FondLiaison);
+            ArrondirLeFond(fondDeLaLigne);
             Filets.Poser((RectTransform)go.transform, FiletLiaison);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(5f), PxTrait(5f));
@@ -1229,7 +1253,7 @@ namespace MafiaCleanCity.Operational
             // tient, son contenu a la hauteur du corps et rien ne bouge (`CorpsAuMoinsPlein`).
             corpsLe.preferredHeight = 0f;
             corpsGo.AddComponent<RectMask2D>();
-            CorpsAuMoinsPlein corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
+            corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
             GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
             var contenuCorps = (RectTransform)contenuGo.transform;
             corps.Contenu = contenuCorps;
@@ -1243,6 +1267,8 @@ namespace MafiaCleanCity.Operational
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             pile.childAlignment = TextAnchor.UpperCenter;
+            corps.Pile = pile;
+            corps.MargeDeTete = PxTrait(10f); corps.Ecart = Px(10f); corps.MargeDeFenetre = PxTrait(10f); corps.Plancher = PxTrait(3f);
 
             // les marges du cadre 48 (`.entete{padding:11px 13px 9px}` + 1 de cerne de chaque côté et le filet bas) — celles de ㉚ seul
             VerticalLayoutGroup bandeau = titreDuBandeau.transform.parent.GetComponent<VerticalLayoutGroup>();
@@ -1263,6 +1289,7 @@ namespace MafiaCleanCity.Operational
             vf.childForceExpandWidth = true; vf.childForceExpandHeight = false;
             AddLayoutElement(ficheGo, flexibleHeight: 0);
             ficheRoot = ficheGo.transform;
+            corps.Fiche = (RectTransform)ficheGo.transform;
 
             // « La chaîne » (cadre 154) — squelette persistant (§3), contenu rempli par `AppliquerChaine`. Elle prend la hauteur RESTANTE
             // sous le bon (ruling f2 (A), 11/11) : sa fenêtre défile dedans. L'en-tête et la fenêtre se touchent (`.entete` puis `.abody`).
@@ -1290,6 +1317,7 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform ficheRoot, chaineRoot, piedRoot;
+        private CorpsAuMoinsPlein corps;
         /// <summary>La hauteur minimale (px CSS) de la fenêtre de la chaîne : son titron et une carte entière, avec la suite qui s'annonce.</summary>
         private const float FenetreChaineMinCss = 80f;
 
@@ -1310,11 +1338,8 @@ namespace MafiaCleanCity.Operational
         private static Color EncreFaibleDuBon => new Color32(0x72, 0x65, 0x52, 0xFF);
         private static Color EncreDuTitreDuBon => new Color32(0x6F, 0x66, 0x56, 0xFF);
         private static Color PlaqueDuBon => new Color32(0xEF, 0xE7, 0xD6, 0xFF);
-        // ⚠️ ESTIMÉ VISUELLEMENT SUR LA MAQUETTE, NON ÉCHANTILLONNÉ AU PIXEL — aucun outil de
-        // lecture de pixel n'était disponible cette passe. À corriger par une sonde dédiée (patron
-        // `Tools/mesure-geometrie-*.py`) avant tout jugement `juge-visuel`. Voir
-        // implementation-notes.md § Deviations.
-        private static Color EncreSombre => DesignTokens.Current.ficheCtaOrEncre;
+        /// <summary>F10 : l'encre du papier (`.bon` #2a2118) ; `ficheCtaOrEncre` (#241804) est celle de la pilule or.</summary>
+        private static Color EncreSombre => new Color32(0x2a, 0x21, 0x18, 255);
         private static Color Or => DesignTokens.Current.hudMoneyUnderlineGold;
         private static Color RougeMauvais => DesignTokens.Current.accentDanger;
         /// <summary>A2 (juge groupé du 07/10, f2) : le rouge des valeurs SUR LE PAPIER du bon — `.bon .l b.rouge` `#a8402f` (4,96:1 sur le papier) ; `accentDanger` `#ff5a4d` (pensé pour le fond sombre) n'y fait que 2,34:1,
@@ -1441,21 +1466,80 @@ namespace MafiaCleanCity.Operational
         }
     }
 
-    /// <summary>Le contenu du corps de ㉚ a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste) ou celle qu'il
-    /// demande (le corps défile). Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte
-    /// jusqu'ici), sans `LateUpdate` (G10, liste fermée).</summary>
+    /// <summary>Le contenu du corps de ㉚ a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste, sa fenêtre défile) ou celle qu'il
+    /// demande (le corps défile). Quand le corps défile, la fenêtre de la chaîne prend TOUT son contenu et son défilement s'éteint : un seul défilement, jamais deux
+    /// imbriqués (juge ㉚ r2 F1). Et si la première ligne de la chaîne passe de peu sous le bas du corps, les trois blancs qui la précèdent se resserrent pour qu'elle
+    /// s'ouvre entière. Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte jusqu'ici), sans `LateUpdate` (G10, liste
+    /// fermée).</summary>
     public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
     {
-        public RectTransform Contenu;
+        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, PremiereLigne;
+        public VerticalLayoutGroup Pile, ContenuFenetre;
+        /// <summary>Les blancs de la maquette (unités du canvas) et le plancher sous lequel on ne les resserre pas.</summary>
+        public float MargeDeTete, Ecart, MargeDeFenetre, Plancher;
 
         public void SetLayoutHorizontal() { }
 
         public void SetLayoutVertical()
         {
             if (Contenu == null) return;
-            float h = Mathf.Max(((RectTransform)transform).rect.height, LayoutUtility.GetPreferredHeight(Contenu));
+            float vue = ((RectTransform)transform).rect.height;
+            float demande = LayoutUtility.GetPreferredHeight(Contenu);
+            Resserrer(vue);
+            float h = Mathf.Max(vue, demande);
+            if (Fenetre != null && ContenuFenetre != null)
+            {
+                bool leCorpsDefile = demande > vue + 0.5f;
+                if (leCorpsDefile)
+                    h += Mathf.Max(0f, LayoutUtility.GetPreferredHeight((RectTransform)ContenuFenetre.transform) - LayoutUtility.GetPreferredHeight(Fenetre));
+                // jamais `enabled = false` ici : `ScrollRect.OnDisable` pendant la passe de mise en page lève une erreur (`CanvasUpdateRegistry`)
+                DefilementEffacable interieur = Fenetre.GetComponent<DefilementEffacable>();
+                if (interieur != null)
+                {
+                    interieur.Eteint = leCorpsDefile;
+                    if (leCorpsDefile) ((RectTransform)ContenuFenetre.transform).anchoredPosition = Vector2.zero;
+                }
+            }
             Contenu.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
         }
+
+        /// <summary>Calculé depuis les blancs NOMINAUX (jamais depuis ceux déjà posés) : deux passes donnent le même résultat. Rien ne se resserre si la ligne tient, ni
+        /// si le resserrement ne suffirait pas à la faire tenir.</summary>
+        private void Resserrer(float vue)
+        {
+            if (Pile == null || ContenuFenetre == null) return;
+            bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
+            float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
+                        + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
+            float manque = bas - vue;
+            float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
+            float part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            Pile.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeTete, Plancher, part));
+            Pile.spacing = Mathf.Lerp(Ecart, Plancher, part);
+            ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
+        }
+    }
+
+    /// <summary>La fenêtre de la chaîne : un `ScrollRect` qui, ÉTEINT, rend le glissé et la molette à la page qui le porte (un `ScrollRect` sans course les avalerait, et la page
+    /// ne bougerait plus sous le doigt posé sur la chaîne).</summary>
+    public sealed class DefilementEffacable : ScrollRect
+    {
+        public bool Eteint;
+
+        private void Rendre<T>(BaseEventData e, ExecuteEvents.EventFunction<T> geste) where T : IEventSystemHandler
+        {
+            if (transform.parent != null) ExecuteEvents.ExecuteHierarchy(transform.parent.gameObject, e, geste);
+        }
+
+        public override void OnInitializePotentialDrag(PointerEventData e)
+        {
+            if (Eteint) Rendre(e, ExecuteEvents.initializePotentialDrag); else base.OnInitializePotentialDrag(e);
+        }
+
+        public override void OnBeginDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.beginDragHandler); else base.OnBeginDrag(e); }
+        public override void OnDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.dragHandler); else base.OnDrag(e); }
+        public override void OnEndDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.endDragHandler); else base.OnEndDrag(e); }
+        public override void OnScroll(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.scrollHandler); else base.OnScroll(e); }
     }
 
     /// <summary>ecran_appro — les correspondances « valeur du domaine → apparence », chacune en
