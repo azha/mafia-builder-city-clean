@@ -819,7 +819,7 @@ namespace MafiaCleanCity.Operational
 
                 // Sous-titre de la maquette ratifiée (cadres 59-61), clé SERVIE (balayage 34 : classe « servi »).
                 TextMeshProUGUI sousTitre = NouveauTexteFiche(identite.transform, "SousTitre",
-                    ConflitResolvers.SousTitreFamille(cle), 6.4f, CouleurLocale("#6f6350"), false);
+                    ConflitResolvers.SousTitreFamille(cle), 6.4f, CouleurLocale("#908570"), false);
                 TrackText(sousTitre.text);
 
                 // L1 « voir ses rivaux » : l'indicateur de comportement + la tension de régime, UNE ligne pâle sous le sous-titre (clés servies
@@ -827,7 +827,7 @@ namespace MafiaCleanCity.Operational
                 string ligneRival = ConflitResolvers.LigneRival(ConflitResolvers.RangeeRival(DernierChargementRivaux, cle));
                 if (!string.IsNullOrEmpty(ligneRival))
                 {
-                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, CssLigneRival, CouleurLocale("#6f6350"), false);
+                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, CssLigneRival, CouleurLocale("#908570"), false);
                     // UNE ligne, jamais deux (la maquette en a une : cadres 59-66). Sans ça, sa largeur NATURELLE gonflait la préférée d'`Identite` : la somme des
                     // préférées (écu + identité + compte) dépassait la rangée et le groupe horizontal rognait LES DEUX colonnes — le compte de droite passait à
                     // 2 lignes (« on n'a jamais croisé leur / route »). La préférée de cette ligne est 0 (elle ne réclame rien ; `Identite` est flexible et prend
@@ -863,7 +863,7 @@ namespace MafiaCleanCity.Operational
                 TextMeshProUGUI visites = NouveauTexteFiche(bloc.transform, "Visites",
                     n > 0 ? Libelle.Gabarit("conflit.bloc.on_est_alles_chez_eux", "on leur a rendu visite")
                           : Libelle.Gabarit("conflit.bloc.on_ne_les_a_pas_croises", "on n’a jamais croisé leur route"),
-                    6.2f, CouleurLocale("#6f6350"), false);
+                    6.2f, CouleurLocale("#908570"), false);
                 visites.alignment = TextAlignmentOptions.Right;
                 TrackText(visites.text);
 
