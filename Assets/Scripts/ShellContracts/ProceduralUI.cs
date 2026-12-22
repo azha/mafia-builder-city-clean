@@ -1045,6 +1045,44 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>`box-shadow: inset 0 0 Bpx couleur` — la couleur est au bord et meurt vers l'intérieur (complément du rectangle flouté, σ = B/2).
+        /// 9-slice de bordure B : une texture pour toutes les tailles. L'alpha est converti pour la composition LINÉAIRE, sur <paramref name="fond"/>.</summary>
+        public static Sprite LueurInterne(int flouPx, Color teinte, Color fond)
+        {
+            int f = Mathf.Max(1, flouPx);
+            string key = $"lueurinterne:{f}:{ColorKey(teinte)}:{ColorKey(fond)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int d = f * 2 + 2;
+            float sigma = f * 0.5f;
+            var couverture = new float[d];
+            for (int i = 0; i < d; i++) couverture[i] = Repartition(Mathf.Min(i + 0.5f, d - i - 0.5f) / sigma);
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    Color c = teinte;
+                    c.a = AlphaSrgbVersLineaire(teinte, fond, teinte.a * (1f - couverture[x] * couverture[y]));
+                    pixels[y * d + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(f, f, f, f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>Fonction de répartition de la loi normale pour z ≥ 0 (Abramowitz-Stegun 26.2.17, erreur &lt; 1e-7).</summary>
+        private static float Repartition(float z)
+        {
+            float t = 1f / (1f + 0.2316419f * z);
+            float poly = t * (0.319381530f + t * (-0.356563782f + t * (1.781477937f + t * (-1.821255978f + t * 1.330274429f))));
+            return 1f - 0.39894228f * Mathf.Exp(-0.5f * z * z) * poly;
+        }
+
         /// <summary>L'OMBRE PORTÉE d'un rectangle arrondi — `box-shadow: 0 Ypx Bpx couleur`.
         ///
         /// uGUI n'a pas de `box-shadow` : il faut la peindre. Le sprite est découpable en 9-slice

@@ -102,19 +102,6 @@ namespace MafiaCleanCity.Operational
                 dto => DernierChargement = dto,
                 (code, msg) => { DernierCodeErreur = code; DerniereErreur = msg; });
 
-            // ⛔ LE BLOC DE PROGRESSION vient d'une SECONDE route, et son échec est NON FATAL :
-            // ㊱ existait avant elle et doit continuer d'afficher son flux si elle tombe. Une
-            // échelle absente est un manque ; un écran blanc est une panne.
-            // ⚠️ On RÉUTILISE `ProgressionClient`, qui appelait déjà `/v1/progression` pour
-            // l'Accueil et ⑤. J'ai commencé par en écrire un second avant de voir celui-ci :
-            // j'avais cherché la DONNÉE (`tier`) et non la ROUTE. Un producteur qui existe déjà
-            // ne se signale pas par le nom de ce qu'on lui demande.
-            clientProgression = clientProgression
-                ?? new Exceptions.ProgressionClient { BaseUrl = baseUrl };
-            yield return clientProgression.GetProgression(token,
-                dto => DerniereProgression = dto,
-                (code, msg) => { DerniereProgression = null; });
-
             // La frame de création rend des rects non résolus : on attend le layout AVANT de
             // rendre quoi que ce soit qui lise une géométrie.
             yield return null;
@@ -173,21 +160,6 @@ namespace MafiaCleanCity.Operational
 
             RendreCartes(cartes);
             RendrePied(cartes);
-            // ⛔ J'AVAIS VERROUILLÉ L'ÉCHELLE SUR `cartes.Length > 0`, ET DEUX GARDES ONT EU RAISON
-            //    DE ROUGIR : `ScreenC6S3_LEchelle_MarqueLeCourant_EtGriseLesFranchis` (« 4 barreaux
-            //    attendus, vus : [] ») et `ScreenC6S3_CranInconnu_SeMontreTelQuel`. L'échelle doit
-            //    se rendre quel que soit le nombre de cartes — elle porte `progress_to_next`, qui
-            //    existe indépendamment de l'horizon.
-            //    ⇒ **Et le verrou était INUTILE** : le message d'état vide est rendu dans
-            //      `listeRoot`, c'est-à-dire exactement dans les 753 px qui étaient sans encre. Le
-            //      vide se remplit sans qu'on ait à retirer quoi que ce soit.
-            //    ⇒ *J'ai retiré un bloc pour faire de la place à un texte qui allait ailleurs.*
-            // ✅ FERMÉ, ET PAS COMME ANNONCÉ : j'avais écrit « dette de vocabulaire, à trancher
-            //    avec la maquette », en supposant qu'un libellé sans source appelait un
-            //    remplaçant. Il n'en appelait pas — il appelait sa SUPPRESSION. Le bloc n'a plus
-            //    d'en-tête (voir `RendreEchelle`) ; le mécanisme, lui, est intact.
-            RendreEchelle(DerniereProgression);
-
             // ⛔ LE PANNEAU (lot HORIZON, contrat §2, 21/12) : plus aucun littéral nu dans le panneau des cartes ni dans l'état vide (le chemin d'erreur `RendreEtatIndisponible` garde les siens, TD-1411) — chaque phrase passe par sa clé FIXÉE
             //    (`horizon.bloc.*`, `horizon.geste.*`), repli FR = la valeur du contrat, comptée par `Libelle.Gabarit`.
             //    Cartes présentes : le titre dit ce que le bloc est, les phrases disent ce que chaque geste ENGAGE (coût de « La prendre »,
@@ -258,7 +230,7 @@ namespace MafiaCleanCity.Operational
             //    ⇒ *Deux écrans voisins ont fourni le vocabulaire ; personne n'a vérifié qu'il
             //      appartenait à celui-ci.* Les deux phrases ci-dessous sont, elles, dans le cadre
             //      #117 : 1 occurrence chacune dans le générateur ET dans le HTML ratifié.
-            // Vide : le message et l'échelle sont CENTRÉS dans la boîte (`.rien`) ; avec des cartes, la pile part du haut.
+            // Vide : le message est CENTRÉ dans la boîte (`.rien`) ; avec des cartes, la pile part du haut.
             listeRoot.GetComponent<VerticalLayoutGroup>().childAlignment = cartes.Length == 0 ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
             if (cartes.Length == 0)
             {
@@ -317,7 +289,7 @@ namespace MafiaCleanCity.Operational
                     if (phrase == null) continue;
                     // Le back ne projette QUE les conditions TENUES (juge données 22/12, D2) : jamais de « × » ni de teinte d'échec sur elles, même sur une carte qui
                     // a reculé — le recul se dit par le bord et la phrase ci-dessous. La condition perdue demanderait `satisfied` par clause (lot back).
-                    NouveauTexte(carte.transform, "Pred", "·  " + phrase, 6.3f, TexteFaible);
+                    NouveauTexte(carte.transform, "Pred", $"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyUnderlineGold)}>·</color>  {phrase}", 6.3f, TexteFaible);
                 }
 
                 if (c.predicate_regressed)
@@ -355,156 +327,8 @@ namespace MafiaCleanCity.Operational
             titre.margin = new Vector4(0f, 0f, rt.sizeDelta.x + Px(7f), 0f);
         }
 
-        /// <summary>Le bloc de progression, sous les cartes — le contexte qui manquait à ㊱.
-        ///
-        /// ⛔ CE QUE CET ÉCRAN MONTRAIT AVANT : une carte, ou rien, sans jamais dire de QUOI cette
-        /// carte était un barreau. TD-408 demandait « rendre l'écran capable d'afficher deux
-        /// cartes » et les deux gestes prescrits y arrivaient — en FABRIQUANT des cartes fausses
-        /// (adoptables et sans effet). L'échelle donne le contexte sans inventer d'objet : on
-        /// montre les barreaux, pas des capacités qui n'existent pas.
-        ///
-        /// ⚠️ `progress_to_next` n'est PAS un ornement : c'est lui qui sépare « le palier suivant
-        /// est hors de portée » de « il est en cours ». Il passe à `IN_PROGRESS` dès la première
-        /// carte d'exception tranchée — donc cette ligne BOUGE en jeu, et c'est le seul endroit
-        /// de l'écran qui le dise.
-        ///
-        /// ⚠️ Progression absente ⇒ AUCUNE échelle, et le reste de l'écran est intact. C'est le
-        /// contrat non fatal de `Charger()` : une échelle manquante est un manque, un écran blanc
-        /// est une panne.</summary>
-        private void RendreEchelle(Exceptions.ProgressionDto prog)
-        {
-            if (prog == null) return;
-
-            GameObject bloc = NouveauUI("Echelle", listeRoot);
-            bloc.AddComponent<Image>().color = FondCarte;
-            VerticalLayoutGroup v = bloc.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxI(12f), PxI(12f), PxI(10f), PxI(10f));
-            v.spacing = Px(3f);
-            v.childControlWidth = true; v.childControlHeight = true;
-            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-
-            // ⛔ CE BLOC N'A PLUS D'EN-TÊTE, ET C'EST DÉLIBÉRÉ. Il en portait un — un libellé
-            //    en capitales dont le balayage rend **0 occurrence dans TOUT l'atelier** (contrôle
-            //    positif : « palier » seul y apparaît 4 244 fois, donc le motif voit le corpus).
-            //    Le MÉCANISME, lui, a une source : `progress_to_next` est servi par le back et
-            //    deux gardes le protègent. ⇒ *C'est le texte qui était inventé, pas le dispositif.*
-            //    ⚠️ Et on n'en écrit pas un autre : sans texte ratifié, un en-tête de remplacement
-            //      referait exactement la faute qu'on retire. Un bloc sans en-tête se lit ; un
-            //      en-tête inventé se croit. C'est la règle que
-            //      `ScreenC6S3_CranInconnu_SeMontreTelQuel` fait respecter un cran plus bas.
-
-            foreach (int barreau in BarreauxDeLEchelle)
-            {
-                bool franchi  = barreau <  prog.vocabulary_tier;
-                bool courant  = barreau == prog.vocabulary_tier;
-                bool leSuivant = barreau == prog.next_tier;
-
-                // ⚠️ Le préfixe porte l'information, pas seulement la teinte (a11y F2) : un
-                // palier franchi doit se lire aussi sans distinguer les couleurs. C'est la même
-                // règle que les puces « × » et « · » des conditions ci-dessus.
-                string marque = franchi ? "✓  " : courant ? "▸  " : "·  ";
-
-                string libelle = Lib("Palier") + " " + barreau;   // le repli servi « Palier » perd l'espace du littéral
-                if (leSuivant && prog.tier_label_i18n != null
-                    && !string.IsNullOrEmpty(prog.tier_label_i18n.key))
-                {
-                    // ⚠️ Clé PARAMÉTRÉE : paramètres passés TELS QU'ON LES REÇOIT, sous le nom
-                    // que le corps porte. La fiche ② a coûté une demi-journée le même jour pour
-                    // avoir supposé ces noms au lieu de les lire.
-                    var p = new System.Collections.Generic.Dictionary<string, string>();
-                    if (prog.tier_label_i18n.@params != null
-                        && !string.IsNullOrEmpty(prog.tier_label_i18n.@params.tier))
-                        p["tier"] = prog.tier_label_i18n.@params.tier;
-                    if (MafiaCleanCity.I18n.I18nCatalog.Connait(prog.tier_label_i18n.key))
-                        libelle = MafiaCleanCity.I18n.I18nCatalog.Traduire(prog.tier_label_i18n.key, p);
-                }
-
-                TextMeshProUGUI ligne = NouveauTexte(bloc.transform, "Barreau" + barreau,
-                    marque + libelle, 9.5f, franchi ? TexteFaible : TexteFort);
-                if (courant) ligne.fontStyle = TMPro.FontStyles.Bold;
-
-                // ⛔ LA BANDE SE POSE SOUS LE PALIER COURANT, PAS SOUS LE SUIVANT — corrigé le
-                // 2026-09-02 après mesure du back. Son nom (`progress_to_next`) dit le contraire
-                // de ce qu'elle porte : elle décrit le palier DÉJÀ ATTEINT.
-                //     if (tier >= 2)  band = UNLOCKED;   // « the meaningful one landed »
-                //     else if (…)     band = IN_PROGRESS;
-                //     else            band = LOCKED;
-                // Au-delà du palier 1 elle vaut donc `UNLOCKED` POUR TOUJOURS, quoi qu'il arrive.
-                // ★ Je l'avais posée sous le barreau suivant avec le mot « à portée » : l'écran
-                //   promettait une marche proche alors que la bande ne parle pas d'elle. C'est
-                //   exactement le décor que cet écran est censé démonter — et il me l'a fait
-                //   écrire en une ligne.
-                if (courant)
-                    NouveauTexte(bloc.transform, "EtatCourant",
-                        "    " + EtatDuPalierAtteint(prog.progress_to_next), 8.5f, TexteFaible);
-
-                // ⚠️ ET SOUS LE SUIVANT, ON NE PROMET RIEN. Ce qui manque pour l'atteindre est un
-                // PRÉDICAT de capacité (pour 201 : 15 exceptions traitées, mesuré 4) — et cette
-                // grandeur n'est PAS projetée sur la surface joueur aujourd'hui. Dire « à portée »
-                // demanderait une donnée que le back n'émet pas ; dire qu'on ne sait pas demande
-                // zéro lot, et c'est la thèse de l'écran.
-                if (leSuivant)
-                    NouveauTexte(bloc.transform, "EtatSuivant",
-                        "    " + Lib("on ne sait pas encore ce qui manque pour y arriver"),
-                        8.5f, TexteFaible);
-            }
-        }
-
-        /// <summary>La bande `progress_to_next` en clair — pour le palier ATTEINT, malgré son nom.
-        ///
-        /// ⛔ MESURÉ dans `progression.projection.service.ts` : `UNLOCKED` dès le palier 2 et pour
-        /// toujours, `IN_PROGRESS` au palier 1 dès qu'on a enseigné ou traité quelque chose,
-        /// `LOCKED` au palier 1 vierge. Les libellés disent donc ce qui EST DERRIÈRE, jamais ce
-        /// qui vient — c'est ce contresens qui m'a fait écrire « à portée » sous le mauvais
-        /// barreau.
-        /// ⚠️ Un cran INCONNU se montre TEL QUEL : un libellé inventé pour une valeur qu'on ne
-        /// connaît pas ferait croire qu'on l'a comprise, et masquerait justement le cran neuf
-        /// qu'il faudrait traiter.</summary>
-        private static string EtatDuPalierAtteint(string bande)
-        {
-            switch (bande)
-            {
-                case "LOCKED":      return Lib("vous n'avez encore rien engagé");
-                case "IN_PROGRESS": return Lib("vous avez commencé");
-                case "UNLOCKED":    return Lib("ce palier est acquis");
-                default:            return string.IsNullOrEmpty(bande) ? Lib("état inconnu") : bande;
-            }
-        }
-
         /// <summary>Les cartes du dernier chargement — crochet de test.</summary>
         public HorizonCardDto[] Cartes { get; private set; } = new HorizonCardDto[0];
-
-        private Exceptions.ProgressionClient clientProgression;
-
-        /// <summary>La progression du dernier chargement, ou `null` si la route a échoué —
-        /// crochet de test. `null` est un ÉTAT normal ici, pas une anomalie : voir le contrat
-        /// non fatal dans `Charger()`.</summary>
-        public Exceptions.ProgressionDto DerniereProgression { get; private set; }
-
-        /// <summary>Rend un couple FABRIQUÉ (flux + progression), sans réseau — pour éprouver
-        /// l'échelle à des paliers que le compte de démo n'atteint pas.</summary>
-        public void RendrePourTest(GetMetaHorizonFeedResponseDto dto, Exceptions.ProgressionDto prog)
-        {
-            corpsImposeParUnTest = true;
-            EnsureInitialized();
-            DerniereProgression = prog;
-            AppliquerEtat(dto);
-        }
-
-        /// <summary>Les barreaux de l'échelle : les paliers que les 4 capacités VIVANTES exigent.
-        ///
-        /// ⛔ MESURÉ (TD-408) : le catalogue porte 7 entrées — 4 vivantes et 3 réservées. Les
-        /// vivantes forment une échelle de vocabulaire : 201 exige le palier 2 et mène au 3, 202
-        /// exige le 3 → 4, 203 le 4 → 5, 204 le 5 → 6. Les barreaux sont donc 2, 3, 4, 5.
-        /// ★ Un joueur n'étant qu'à UN palier, une seule carte peut être vraie à la fois. Ce
-        ///   n'est pas un défaut du prédicat, c'est LA FORME DE L'OBJET — et c'est pour ça que
-        ///   TD-408 conclut qu'il ne faut RIEN changer aux 4 vivantes ni réveiller les 3
-        ///   réservées (elles n'ont ni prédicat ni effet : elles seraient adoptables et sans
-        ///   effet, ce qui est pire qu'un écran à une carte parce que ça a l'air de marcher).
-        /// ⇒ L'écran ne fabrique donc pas une seconde carte : il montre l'ÉCHELLE dont cette
-        ///   carte est un barreau. Un écran qui montre une carte parce que le système n'en a
-        ///   qu'une est honnête ; c'est le CONTEXTE qui manquait, pas les cartes.</summary>
-        private static readonly int[] BarreauxDeLEchelle = { 2, 3, 4, 5 };
 
         /// <summary>Repli NOMMÉ sur échec réseau — jamais une exception, jamais un écran noir
         /// (patron ㊲ : `Render(null)` a fait planter un autre écran de ce dépôt à la première
@@ -704,9 +528,9 @@ namespace MafiaCleanCity.Operational
         // voisin qui n'a pas la même source serait le défaut ; ici c'est le même fichier.
         private const float CssMargeH        = 13f;
         private const float CssEcartBloc     =  9f;
-        private const float CssHautEnseigne  = 51f;   // H_FIXE['enseigne']
-        private const float CssHautCompteurs = 42f;   // H_FIXE['compteurs']
-        private const float CssHautPann      = 70f;   // H_FIXE['pann']
+        private const float CssHautEnseigne  = 46f;   // 166 px mesurés sur #113 (H_FIXE['enseigne'] = 51 n'est pas ce qui est rendu)
+        private const float CssHautCompteurs = 31.7f; // 114 px mesurés sur #113
+        private const float CssHautPann      = 54f;   // plancher : au-dessus du contenu à deux lignes, le panneau n'a pas de blanc en trop
         private const float CssListeMin      = 120f;  // plancher de la Liste (le SEUL bloc élastique) sans pied
         private const float CssListeMinAvecPied = 40f; // … avec le pied : il cède la place des deux gestes (voir `AjusterLaListe`)
         private const float CssTitreCorps    = 17f;
@@ -792,7 +616,7 @@ namespace MafiaCleanCity.Operational
         {
             if (compteurNb[i] == null) return;
             compteurNb[i].text = valeur < 0 ? "—"
-                : (total >= 0 ? $"{valeur:00}<size=64%>/{total}</size>" : $"{valeur:00}");
+                : (total >= 0 ? $"{valeur:00}<size=64%><color=#{ColorUtility.ToHtmlStringRGB(ReputationResolvers.Muet)}>/{total}</color></size>" : $"{valeur:00}");
             compteurLib[i].text = libelle;
         }
 
@@ -870,7 +694,7 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", Lib("L'horizon"),
                                                  CssTitreCorps, DesignTokens.Current.hudMoneyGold);
             titre.alignment = TextAlignmentOptions.Center;
-            titre.characterSpacing = 20f;
+            titre.characterSpacing = 17f;
             titre.fontStyle = TMPro.FontStyles.Bold;
             titre.font = DesignTokens.Current.hudSerifFont;
 
@@ -878,6 +702,20 @@ namespace MafiaCleanCity.Operational
             sousTitre.alignment = TextAlignmentOptions.Center;
             sousTitre.characterSpacing = 34f;
             sousTitre.fontStyle = TMPro.FontStyles.Bold | TMPro.FontStyles.UpperCase;
+        }
+
+        private static Color LueurCyan { get { Color c = ReputationResolvers.Cyan; c.a = 0x1F / 255f; return c; } }
+
+        /// <summary>`box-shadow: inset 0 0 <paramref name="flouCss"/>px` : un calque « Lueur » plein cadre, hors mise en page, PREMIER enfant (sous le contenu).</summary>
+        private void PoserLueurInterne(Transform hote, float flouCss, Color teinte, Color fond)
+        {
+            GameObject go = NouveauUI("Lueur", hote);
+            Image img = AjouterFond(go, Color.white);
+            img.sprite = ProceduralUI.LueurInterne(Mathf.Max(1, Mathf.RoundToInt(Px(flouCss))), teinte, fond);
+            img.type = Image.Type.Sliced;
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)go.transform);
+            go.transform.SetAsFirstSibling();
         }
 
         private void ConstruireCompteurs(Transform parent)
@@ -905,10 +743,13 @@ namespace MafiaCleanCity.Operational
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
                 v.childAlignment = TextAnchor.MiddleCenter;
 
+                PoserLueurInterne(fen.transform, 10f, LueurCyan, ReputationResolvers.Encre);   // `inset 0 0 10px #7fd4d91f`
+
                 compteurNb[i] = NouveauTexte(fen.transform, "Nombre", "—",
                                              CssCompteurNb, DesignTokens.Current.hudGaugeArcCold);
                 compteurNb[i].alignment = TextAlignmentOptions.Center;
                 compteurNb[i].fontStyle = TMPro.FontStyles.Bold;
+                ReputationResolvers.PoserHaloDeChiffre(compteurNb[i]);   // `text-shadow: 0 0 8px #7fd4d999`
 
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "",
                                               CssCompteurLib, DesignTokens.Current.onSurfaceSecondary);   // `.fen>span` : #8a979c
@@ -928,6 +769,8 @@ namespace MafiaCleanCity.Operational
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.minHeight = Px(CssListeMin); le.flexibleHeight = 1f;
             listeLayout = le;
+
+            PoserLueurInterne(go.transform, 22f, new Color(0f, 0f, 0f, 0x99 / 255f), DesignTokens.Current.surfaceBase);   // `inset 0 0 22px #00000099`
 
             GameObject inner = NouveauUI("Cartes", go.transform);
             listeRoot = (RectTransform)inner.transform;

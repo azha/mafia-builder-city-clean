@@ -98,53 +98,7 @@ namespace MafiaCleanCity.Operational
         private const float CssEcartBloc     = 9f;    // margin-top des blocs successifs
         private const float CssCompteurNombre = 14f;  // .fen b
 
-        /// <summary>Le rayon de flou du halo du chiffre — `text-shadow:0 0 8px` (`chassis6.py:122`).</summary>
-        private const float CssHaloFlou = 8f;
-
-        /// <summary>Son opacité — le `99` de `cyan99`, soit 0x99/255. Lue dans la source, pas
-        /// choisie pour l'effet obtenu.</summary>
-        private const float CssHaloOpacite = 0x99 / 255f;
-
-        /// <summary>⛔⛔⛔ DEUX CORRECTIONS, ET FERMER SUR UNE SEULE LAISSE LE DÉFAUT — ㊲ M1.
-        ///
-        /// Un `text-shadow` de navigateur est un flou GAUSSIEN : il étale l'encre, donc son pic est
-        /// bien plus bas que l'opacité déclarée et sa queue s'éteint vite. `VoileRadial` part au
-        /// contraire à PLEINE opacité au centre et décroît en cosinus jusqu'au bord de sa boîte.
-        /// Recopier `0x99/255` et laisser la queue courir jusqu'au bord reproduit donc **deux**
-        /// écarts, pas un.
-        /// ⇒ MESURÉ par un juge ⊥ en ajustant le même profil des deux côtés
-        ///   (`A·exp(−d/λ)`) : canon **A = 38,0 pts · λ = 8,01 px** ; jeu **A = 81,2 · λ = 12,56**
-        ///   ⇒ **alpha ×2,13 · rayon ×1,57 · lumière totale ×5,2**.
-        /// ⛔ ET IL ÉCRIT POURQUOI UNE SEULE NE SUFFIT PAS : ramener l'alpha seul laisserait un halo
-        ///   **1,57× trop large**, qui porterait encore ≈ +10 pts à d = 20 là où la maquette est
-        ///   à +1 ; ramener le rayon seul laisserait le contraste vers 5,5 pour 8,67 au canon.
-        ///   *Corriger une des deux grandeurs rend une valeur parfaitement plausible et garde le
-        ///   défaut* — c'est la famille « durcir sur une autre grandeur que le monde dégénéré ».
-        ///
-        /// ⚠️ LES DEUX FACTEURS SONT DES CORRECTIONS DÉCLARÉES, PAS DES VALEURS CHOISIES, et ils
-        /// vivent à côté de la constante du canon plutôt qu'à sa place : `CssHaloOpacite` reste ce
-        /// que la source dit, et ce qui la corrige reste lisible comme une correction. Écraser la
-        /// constante aurait effacé la trace de l'écart.
-        /// ⚠️ ET LA CLÔTURE NE SE PROUVE PAS SUR CES DEUX NOMBRES : elle se prouve en RENDANT et en
-        /// comptant — **deux lignes d'encre dans la boîte du compteur** (le canon en a deux, le jeu
-        /// une seule, la lueur soudant le chiffre à son libellé). Un critère sans seuil, qu'aucun
-        /// réglage à l'œil ne satisfait par hasard. *Une garde sur les PARAMÈTRES d'un effet n'est
-        /// pas une garde sur son EFFET* : ce dépôt a déjà livré un halo dont les trois réglages
-        /// étaient valides et qui ne produisait aucun pixel.</summary>
-        /// <summary>Les deux cotes du flou de l'`Underlay`. `dilate` élargit l'encre avant le
-        /// flou, `softness` étale la transition — ensemble elles jouent le rôle du rayon `8px` du
-        /// `text-shadow` canon, à l'échelle de l'atlas de la fonte et non des pixels d'écran.
-        /// ⚠️ ELLES NE SONT PAS DÉRIVABLES DU CANON : TMP floute dans l'espace du champ de distance
-        /// signée, le navigateur en pixels. Aucune conversion exacte n'existe entre les deux, et
-        /// prétendre le contraire serait le genre de dérivation qui a déjà coûté trois tours ici.
-        /// ⇒ Point de départ posé à l'échelle du dépôt (le titre de district emploie le même
-        /// mécanisme), et **le juge tranchera sur le plateau et la vallée en points** — son critère
-        /// corrigé, celui qui ne dépend d'aucun seuil non déclaré.</summary>
-        private const float HaloDilatation = 0.12f;
-        private const float HaloDouceur = 0.55f;
-
-        private const float HaloAmplitudeCorrection = 1f / 2.13f;
-        private const float HaloEtendueCorrection = 1f / 1.57f;
+        // Le halo des chiffres (`text-shadow:0 0 8px`, `chassis6.py:122`) : `ReputationResolvers.PoserHaloDeChiffre`, partagé avec ㊱.
         private const float CssCompteurLib   = 5.4f;  // .fen > span
         private const float CssPortraitLarg  = 118f;  // .prt{width:118px}
 
@@ -1122,34 +1076,12 @@ namespace MafiaCleanCity.Operational
                 //   suivent le texte sans qu'aucune cote ne le dise.
                 // ⚠️ L'ALPHA 0,67 EST BON — le juge l'a certifié (×2,13 → ×0,67, contraste 4,49 →
                 //   11,34 pour 11,03 au canon). Il est repris tel quel ; seul le PORTEUR change.
-                // ⚠️ MATÉRIAU D'INSTANCE, JAMAIS LE PARTAGÉ : `fontMaterial` clone,
-                //   `fontSharedMaterial` contaminerait tous les textes de la même fonte — ce dépôt
-                //   a déjà écrit sur un asset partagé par trois écrans et ne l'a vu qu'à la
-                //   sauvegarde suivante. Et `GetShaderPropertyIDs()` avant tout `SetFloat` : sans
-                //   lui les identifiants peuvent désigner autre chose et l'ombre se pose « en
-                //   silence sur rien ».
-                // ⚠️ CE QUE JE NE PRÉTENDS PAS : que les cotes de flou soient justes. Ce dépôt a
-                //   livré un halo dont les trois paramètres étaient valides et qui ne produisait
-                //   AUCUN pixel — *une garde sur les paramètres d'un effet n'est pas une garde sur
-                //   son effet*. Le juge mesurera le plateau et la vallée EN POINTS, son critère
-                //   corrigé, et c'est lui qui dira si le flou porte.
-                TMPro.ShaderUtilities.GetShaderPropertyIDs();
 
                 compteurNombre[i] = NouveauTexte(fen.transform, "Nombre", "—",
                     CssCompteurNombre, ReputationResolvers.Cyan, DesignTokens.Current.primaryFont,
                 1f);  // interligne maquette — .fen b{font:700 14px/1}
 
-                // Le halo, porté par le glyphe lui-même. Teinte = celle du chiffre (`cyan99` du
-                // canon), alpha = celui que le juge a certifié.
-                Material halo = compteurNombre[i].fontMaterial;   // INSTANCE — voir plus haut
-                halo.EnableKeyword(TMPro.ShaderUtilities.Keyword_Underlay);
-                Color teinteHalo = ReputationResolvers.Cyan;
-                teinteHalo.a = CssHaloOpacite * HaloAmplitudeCorrection;
-                halo.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, teinteHalo);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0f);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, 0f);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, HaloDilatation);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, HaloDouceur);
+                ReputationResolvers.PoserHaloDeChiffre(compteurNombre[i]);
                 compteurNombre[i].fontStyle = TMPro.FontStyles.Bold;   // maquette : le chiffre du compteur (.fen, 700 14px)
                 compteurNombre[i].alignment = TextAlignmentOptions.Center;
 
