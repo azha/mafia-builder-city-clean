@@ -176,14 +176,15 @@ namespace MafiaCleanCity.Capture.Tests
                 decision = shell.ContentSlot.GetComponentInChildren<DecisionDetailScreenController>(true);
                 yield return null;
             }
-            if (decision == null) Noter("K03", "⑤ La décision", "ÉCHEC : ⑤ non monté", "decision-du-jour/reference-1080x2102.png");
+            if (decision == null) Noter("K03", "⑤ La décision", "ÉCHEC : ⑤ non monté", "ecrans-brennar-6.html cadre 4");
             else
             {
                 yield return Frames(10);
-                decision.Afficher(new HlCardDto { card_id = "carte-fabriquee", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "low", structural = false },
+                decision.Afficher(new HlCardDto { card_id = "carte-fabriquee", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "low", structural = false,
+                                                options = new[] { new DecisionOptionDto { label = "hl.option.autonomy_reports.review_now" }, new DecisionOptionDto { label = "hl.option.autonomy_reports.leave_pending" } } },
                                   new StructuralBudgetDto { used = 0, cap_reached = false });
                 yield return Frames(20);
-                Noter("K03", "⑤ La décision", Fabrique + "carte FABRIQUÉE (un compte neuf n'en a pas de servie) : tactique, portée modérée, urgence faible, jeton libre", "decision-du-jour/reference-1080x2102.png");
+                Noter("K03", "⑤ La décision", Fabrique + "carte FABRIQUÉE (un compte neuf n'en a pas de servie) : tactique, portée modérée, urgence faible, jeton libre", "ecrans-brennar-6.html cadre 4");
                 yield return Planche("K03", "Decision", EffacerLesToasts, true, "⑤ La décision");
             }
             yield return RamenerALaCarte();
