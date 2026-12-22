@@ -85,6 +85,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("Vos lieutenants entendent vos consignes jusqu'au bout.", Texte(carte, "Desc"));
             Assert.AreEqual("·  Vos consignes sont au palier trois.", Texte(carte, "Pred"));
             Assert.IsNull(carte.Find("Cle"), "la ligne « Cle » (`capability_key`) a disparu");
+            ecran.RendrePourTest(Flux(Carte("c-2", recule: true)));
+            yield return null; yield return null;
+            Transform reculee = Corps().GetComponentsInChildren<Transform>(true).First(t => t.name == "Carte_c-2");
+            StringAssert.StartsWith("·  ", Texte(reculee, "Pred"), "le back ne sert que les conditions tenues : jamais « × » sur elles");
+            Assert.IsNotNull(reculee.Find("Perte"), "le recul reste dit");
             Assert.IsEmpty(ClesBrutesRendues(GameObject.Find("HorizonRoot")));
         }
 

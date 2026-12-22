@@ -348,6 +348,7 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.AreEqual(avant + 1, ecran.ChargementsLances, "le report RECHARGE le flux");
                 Assert.AreEqual(0, CartesDans(Corps()), "la carte reportée n'est plus dans le flux relu : elle n'est plus dessinée");
                 Assert.IsNotNull(Corps().GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "MessageVide"), "l'écran retombe sur son état vide");
+                Assert.IsTrue(Corps().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.name == "Ligne2" && t.text.Contains("revient demain")), "après « Plus tard », l'écran vide dit que la carte revient — jamais qu'il n'y a rien sans explication");
                 Assert.AreEqual(0, BoutonsDans(Corps()).Length, "plus de carte ⇒ plus de pied");
                 List<string> r = Recues();
                 Assert.IsTrue(r.Count(x => x.StartsWith("GET /v1/meta/horizon-feed ")) >= 2, "le flux a été lu AVANT et APRÈS le report : " + string.Join(" | ", r));

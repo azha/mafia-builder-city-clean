@@ -189,8 +189,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(messageVide, "le message de l'état vide est dessiné alors que des cartes sont servies");
             Assert.IsFalse(string.IsNullOrWhiteSpace(sousTitre),
                 "le sous-titre est vide : `AppliquerEtat` n'a pas tourné, c'est la coquille");
-            Assert.AreEqual(0, compteursVides,
-                $"{compteursVides} compteur(s) encore à « — » : la coquille, pas l'état servi");
+            // UN seul « — » attendu : « déjà prises », que le flux ne sert pas (il ne rend aucune carte prise). Les deux autres à « — » = la coquille.
+            Assert.AreEqual(1, compteursVides,
+                $"{compteursVides} compteur(s) à « — » au lieu du seul « déjà prises » : la coquille, ou un faux « 00 » revenu");
             Assert.AreEqual(4, barreaux, $"l'échelle doit poser ses 4 barreaux (2, 3, 4, 5) — vus : {barreaux}");
 
             yield return CapturerA(1080, 1920, "Assets/Screenshots/screen_c6_1080x1920.png");

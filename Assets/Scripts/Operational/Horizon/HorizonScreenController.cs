@@ -142,12 +142,12 @@ namespace MafiaCleanCity.Operational
                 ? dto.cards : new HorizonCardDto[0];
             Cartes = cartes;
 
-            int aPortee = 0, prises = 0, reculees = 0;
+            int aPortee = 0, reculees = 0;
             foreach (HorizonCardDto c in cartes)
             {
                 if (c == null) continue;
-                if (c.view_status == "adopted") prises++;
-                else if (c.predicate_regressed) reculees++;
+                if (c.view_status == "adopted") continue;
+                if (c.predicate_regressed) reculees++;
                 else if (c.affordable) aPortee++;
             }
 
@@ -167,7 +167,8 @@ namespace MafiaCleanCity.Operational
             //      *L'écran ne plafonnait pas, il s'excusait.*
             sousTitre.text = cartes.Length == 0 ? Lib("rien à l'horizon") : Lib("ce qui s’ouvre, et à quel prix");
             MajCompteur(0, aPortee, cartes.Length, Lib("À PORTÉE"));
-            MajCompteur(1, prises, -1, Lib("DÉJÀ PRISES"));
+            // « Déjà prises » est INCONNU (« — ») : le flux ne sert que les états non terminaux, une carte prise n'y revient jamais — « 00 » serait un faux (juge données 22/12, D1 ; lot back à ouvrir).
+            MajCompteur(1, -1, -1, Lib("DÉJÀ PRISES"));
             MajCompteur(2, reculees, -1, Lib("ONT RECULÉ"));
 
             RendreCartes(cartes);
@@ -268,7 +269,11 @@ namespace MafiaCleanCity.Operational
                 pv.childControlWidth = true; pv.childControlHeight = true;
                 pv.childForceExpandWidth = true; pv.childForceExpandHeight = false;
                 // `.rien` : italique sérif 8 px, #7a838d, centré dans la boîte.
-                foreach ((string nom, string phrase) in new[] { ("Ligne1", Lib("Rien ne s'ouvre pour l'instant.")), ("Ligne2", Lib("L'horizon se remplit en jouant.")) })
+                // Après « Plus tard », la carte sort du flux jusqu'au lendemain : l'écran vide le DIT, au lieu de « se remplit en jouant » (juge données 22/12, D3).
+                string suite = miseDeCote
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.mise_de_cote_elle_revient_demain", "Mise de côté, elle revient demain.")
+                    : Lib("L'horizon se remplit en jouant.");
+                foreach ((string nom, string phrase) in new[] { ("Ligne1", Lib("Rien ne s'ouvre pour l'instant.")), ("Ligne2", suite) })
                 {
                     TextMeshProUGUI ligne = NouveauTexte(vide.transform, nom, phrase, 8f, EncreEteinte);
                     ligne.font = DesignTokens.Current.hudSerifFont;
@@ -300,6 +305,7 @@ namespace MafiaCleanCity.Operational
                 TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre", NomServi(c) ?? Lib("L'horizon"), 9.4f, TexteFort);   // `.tt6 b`
                 titre.fontStyle = TMPro.FontStyles.Bold;
                 titre.font = DesignTokens.Current.hudSerifFont;
+                if (!c.affordable) titre.color = EncreEteinte;   // `.ct.non .tt6 b`
                 PoserLEtiquette(carte.transform, titre, c.view_status);
 
                 string desc = DescServie(c);
@@ -309,11 +315,9 @@ namespace MafiaCleanCity.Operational
                 {
                     string phrase = PredicatServi(pr);
                     if (phrase == null) continue;
-                    // Le préfixe porte l'information, pas seulement la couleur (a11y F2) : une
-                    // condition qui a reculé se lit aussi sans distinguer les teintes.
-                    string puce = c.predicate_regressed ? "×  " : "·  ";
-                    NouveauTexte(carte.transform, "Pred", puce + phrase, 6.3f,
-                        c.predicate_regressed ? AccentRecule : TexteFaible);
+                    // Le back ne projette QUE les conditions TENUES (juge données 22/12, D2) : jamais de « × » ni de teinte d'échec sur elles, même sur une carte qui
+                    // a reculé — le recul se dit par le bord et la phrase ci-dessous. La condition perdue demanderait `satisfied` par clause (lot back).
+                    NouveauTexte(carte.transform, "Pred", "·  " + phrase, 6.3f, TexteFaible);
                 }
 
                 if (c.predicate_regressed)
@@ -688,6 +692,7 @@ namespace MafiaCleanCity.Operational
                 RendreMessageErreur();
                 yield break;
             }
+            miseDeCote = true;
             yield return Charger();
         }
 
@@ -755,6 +760,7 @@ namespace MafiaCleanCity.Operational
         private RectTransform listeRoot;
         private LayoutElement listeLayout;
         private TextMeshProUGUI sousTitre;
+        private bool miseDeCote;   // un « Plus tard » a réussi pendant que cet écran est monté
         private readonly TextMeshProUGUI[] compteurNb = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] compteurLib = new TextMeshProUGUI[3];
         private TextMeshProUGUI pannSurTitre, pannTitre, pannTexte;
