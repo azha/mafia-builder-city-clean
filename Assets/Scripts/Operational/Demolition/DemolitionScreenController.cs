@@ -598,7 +598,7 @@ namespace MafiaCleanCity.Operational
             // au lieu d'être promis.
             string lieu = LieuDuSite(b);
             string type = DemolitionResolvers.NomDeType(b.operational_type);
-            type = char.ToLowerInvariant(type[0]) + type.Substring(1);   // en milieu de ligne (cadre 149 : « · une presse »)
+            if (type.Length > 0) type = char.ToLowerInvariant(type[0]) + type.Substring(1);   // en milieu de ligne (cadre 149 : « · une presse »)
             string sous = (lieu.Length > 0 ? lieu + " · " : "") + type;
             if (fichesParSite.TryGetValue(b.building, out GetFrictionNodesResponseDto fs))
             {
@@ -1342,9 +1342,12 @@ namespace MafiaCleanCity.Operational
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            string nomGras = "";
+            if (!string.IsNullOrEmpty(gras))   // `.dm-dit b{color:#eef3f9}`
+                nomGras = "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.TitreVif) + ">" + gras + "</color></b>";
             TextMeshProUGUI t = NouveauTexte(go.transform, "Texte",
                 (string.IsNullOrEmpty(avant) ? "" : "<i>" + avant + "</i>")
-                + (string.IsNullOrEmpty(gras) ? "" : "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.TitreVif) + ">" + gras + "</color></b>")
+                + nomGras
                 + (string.IsNullOrEmpty(apres) ? "" : "<i>" + apres + "</i>"),
                 Px(CssDit), DemolitionResolvers.DitEncre, DesignTokens.Current.hudSerifFont);
             t.fontStyle = FontStyles.Normal;
