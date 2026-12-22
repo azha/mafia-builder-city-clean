@@ -628,6 +628,48 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Less(contenu1, contenu30 / 5f, "CONTRÔLE : un maillon (" + contenu1 + ") est bien plus court que trente (" + contenu30 + ")");
         }
 
+        /// <summary>A1 (juge ㉚ r-22/12) — garde d'EFFET à la taille d'un 1080×1920 (la zone sous la barre d'onglets, pénurie comprise : le bon le plus
+        /// haut) : la première carte de la chaîne est ATTEIGNABLE en entier, par le défilement du corps. CONTRÔLE : à 1080×2400 le corps ne défile pas.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG8_A1920_LaPremiereCarteDeLaChaine_EstAtteignable()
+        {
+            ServirLeNomDesBatiments();
+            hostGo = new GameObject("ToileA1", typeof(Canvas));
+            hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var toile = (RectTransform)hostGo.transform;
+            toile.sizeDelta = new Vector2(1080f, 1580f);
+            var hote = new GameObject("ChaineDApproScreen", typeof(RectTransform));
+            var rt = (RectTransform)hote.transform;
+            rt.SetParent(toile, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var ecran = hote.AddComponent<ChaineDApproScreenController>();
+            ecran.SetMountParent(toile);
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());   // même frame que le montage : `Start` ne lance aucun chargement
+            ecran.RendrePourTest(CorpsFabrique());
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Transform racine = Trouver(toile, "ChaineDApproRoot");
+            var corps = Trouver(racine, "Corps").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
+            corps.Defilement.verticalNormalizedPosition = 0f;
+            Canvas.ForceUpdateCanvases();
+            Rect vueDuCorps = Monde((RectTransform)corps.transform);
+            Rect fenetre = Monde((RectTransform)Trouver(racine, "FenetreChaine"));
+            Rect carte = Monde((RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0]);
+            Assert.Greater(carte.height, 50f, "anti-vacuité : la carte a une hauteur rendue");
+            foreach (Rect vue in new[] { vueDuCorps, fenetre })
+            {
+                Assert.GreaterOrEqual(carte.yMin, vue.yMin - 1f, "A1 : la première carte tient dans sa fenêtre (bas)");
+                Assert.LessOrEqual(carte.yMax, vue.yMax + 1f, "A1 : la première carte tient dans sa fenêtre (haut)");
+            }
+
+            toile.sizeDelta = new Vector2(1080f, 2150f);
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+            corps.Rafraichir();
+            Assert.IsFalse(corps.ContenuDepasse, "CONTRÔLE : à 1080×2400 tout tient, le corps ne défile pas");
+        }
+
         /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le
         /// rang DERNIER (après `silent` / `fresh`). CONTRÔLE : les valeurs connues gardent leur mot et leur rang.</summary>
         [UnityTest]

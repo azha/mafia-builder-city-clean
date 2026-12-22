@@ -458,17 +458,20 @@ namespace MafiaCleanCity.Operational
             HorizontalLayoutGroup h = entete.AddComponent<HorizontalLayoutGroup>();
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = true; h.childForceExpandHeight = false;
-            AddLayoutElement(entete, preferredHeight: Px(20f));
+            // `.bon h4{margin:0 0 8px;font:700 10px/1.15}` : la ligne, puis sa marge basse ; la mention s'aligne en bas avec le nom (`align-items:baseline`)
+            h.childAlignment = TextAnchor.LowerLeft;
+            h.padding = new RectOffset(0, 0, 0, PxTrait(8f));
+            AddLayoutElement(entete, preferredHeight: Px(11.5f) + PxTrait(8f));
 
             string titrePrecurseur = ChaineDApproResolvers.TitreLisible(dto.precursor_type);
-            TextMeshProUGUI nom = NouveauTexteFiche(entete.transform, "Nom", titrePrecurseur, 15f, EncreSombre, true);
+            TextMeshProUGUI nom = TexteSerif(entete.transform, "Nom", titrePrecurseur, 10f, EncreSombre);
             AddLayoutElement(nom.gameObject, flexibleWidth: 1);
             TrackText(nom.text);
 
             TextMeshProUGUI bon = NouveauTexteFiche(entete.transform, "Bon",
-                Libelle.De("appro", "bloc", "BON DE COMMANDE"), 8f, EncreDuTitreDuBon, false);
+                Libelle.De("appro", "bloc", "BON DE COMMANDE"), 6.2f, EncreDuTitreDuBon, false);
             bon.alignment = TextAlignmentOptions.Right;
-            bon.characterSpacing = 6f;
+            bon.characterSpacing = Espacement(1.1f, 6.2f);
             TrackText(bon.text);
 
             // ⛔ « À QUOI ÇA SERT » — AUCUNE SOURCE DANS LE CORPS (9 clés mesurées, aucune ne
@@ -498,21 +501,24 @@ namespace MafiaCleanCity.Operational
 
             if (dto.scarcity_active)
             {
+                AddLayoutElement(NouveauUI("MargePenurie", ficheRoot), preferredHeight: Px(8f));   // `.penurie{margin-top:8px}`
                 GameObject banniere = NouveauUI("Penurie", ficheRoot);
                 banniere.AddComponent<Image>().color = RougeMauvais;
                 VerticalLayoutGroup v = banniere.AddComponent<VerticalLayoutGroup>();
-                v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
+                v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(5f), PxTrait(5f));
                 v.spacing = Px(2f);
                 v.childControlWidth = true; v.childControlHeight = true;
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
                 AddLayoutElement(banniere, flexibleHeight: 0);
 
                 TextMeshProUGUI ptitre = NouveauTexteFiche(banniere.transform, "Titre",
-                    Libelle.De("appro", "bloc", "Il y a une pénurie en ville"), 11f, Color.white, true);
+                    Libelle.De("appro", "bloc", "Il y a une pénurie en ville"), 7.4f, EncreDeLaPenurie, true);
+                ptitre.characterSpacing = Espacement(0.5f, 7.4f);
                 TrackText(ptitre.text);
                 TextMeshProUGUI psous = NouveauTexteFiche(banniere.transform, "Sous",
                     Libelle.De("appro", "bloc", "Tout le monde en cherche en même temps. Ça se paiera plus cher, et plus tard."),
-                    8.5f, new Color(1f, 1f, 1f, 0.85f), false);
+                    6.4f, EncreDouceDeLaPenurie, false);
+                psous.characterSpacing = Espacement(0.5f, 6.4f);
                 psous.enableWordWrapping = true;
                 TrackText(psous.text);
             }
@@ -527,16 +533,17 @@ namespace MafiaCleanCity.Operational
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = true; h.childForceExpandHeight = false;
             // F9 (juge d'ensemble r1) : `.bon .l{padding:4px 0}` — sans lui le filet pointillé touchait le haut des capitales (3 px au lieu de ~21) ; la hauteur vient du padding + de la ligne de texte
-            h.padding = new RectOffset(0, 0, PxTrait(4f), PxTrait(4f));
+            h.padding = new RectOffset(0, 0, PxTrait(5f), PxTrait(4f));   // 4 px + le pixel du filet (`border-top:1px`)
+            h.spacing = Px(9f);
             AddLayoutElement(ligne, flexibleHeight: 0);
 
             TextMeshProUGUI lib = NouveauTexteFiche(ligne.transform, "Libelle",
-                Libelle.De("appro", "bloc", libelleLitteral), 7.5f, EncreFaibleDuBon, false);
+                Libelle.De("appro", "bloc", libelleLitteral), 6.5f, EncreFaibleDuBon, false);
             AddLayoutElement(lib.gameObject, flexibleWidth: 1);
-            lib.characterSpacing = 3f;
+            lib.characterSpacing = Espacement(0.9f, 6.5f);
             TrackText(lib.text);
 
-            TextMeshProUGUI val = NouveauTexteFiche(ligne.transform, "Valeur", valeur, 9.5f, couleurValeur, true);
+            TextMeshProUGUI val = NouveauTexteFiche(ligne.transform, "Valeur", valeur, 8.4f, couleurValeur, true);
             val.alignment = TextAlignmentOptions.Right;
             TrackText(val.text);
         }
@@ -753,7 +760,7 @@ namespace MafiaCleanCity.Operational
         {
             GameObject fenetre = NouveauUI("FenetreChaine", chaineRoot);
             LayoutElement le = fenetre.AddComponent<LayoutElement>();
-            le.flexibleHeight = 1f; le.minHeight = 0f; le.preferredHeight = 0f;
+            le.flexibleHeight = 1f; le.minHeight = Px(FenetreChaineMinCss); le.preferredHeight = 0f;
             fenetre.AddComponent<RectMask2D>();
 
             GameObject contenu = NouveauUI("ContenuChaine", fenetre.transform);
@@ -793,7 +800,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Etat", parent);
             Filets.Poser((RectTransform)go.transform, FiletEtat(teinte));
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(3f), PxTrait(3f));
+            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(4f), PxTrait(4f));
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             AddLayoutElement(go, flexibleWidth: 0);
@@ -809,7 +816,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(go, FondMaillon);
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.ChaineDAppro.Noeud);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(6f), PxTrait(6f));
+            h.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(7f), PxTrait(7f));   // `.gr30-n{padding:6px 9px}` + 1 de cerne
             h.spacing = Px(9f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -827,7 +834,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(4f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(n, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(n, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);   // A2 : le reste, jamais au détriment de la pastille
             TextMeshProUGUI nom = TexteSerif(n.transform, "Nom", m.Nom, 8.4f, EncreNomMaillon);
             nom.enableWordWrapping = true;
             TrackText(nom.text);
@@ -881,7 +888,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(2f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TextMeshProUGUI origine = NouveauTexteFiche(t.transform, "Origine", l.Origine, 7.4f, EncreNomLiaison, false);
             origine.enableWordWrapping = true;
             TrackText(origine.text);
@@ -897,7 +904,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(fleche.gameObject, flexibleWidth: 0);
             TextMeshProUGUI destination = NouveauTexteFiche(vers.transform, "Destination", l.Destination, 7.4f, EncreNomLiaison, false);
             destination.enableWordWrapping = true;
-            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TrackText(destination.text);
 
             GameObject dr = NouveauUI("Droite", go.transform);
@@ -948,7 +955,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(2f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TextMeshProUGUI origine = NouveauTexteFiche(t.transform, "Origine", r.Origine, 7.4f, EncreNomLiaison, false);
             origine.enableWordWrapping = true;
             TrackText(origine.text);
@@ -964,7 +971,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(fleche.gameObject, flexibleWidth: 0);
             TextMeshProUGUI destination = NouveauTexteFiche(vers.transform, "Destination", r.Destination, 7.4f, EncreNomLiaison, false);
             destination.enableWordWrapping = true;
-            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TrackText(destination.text);
 
             // `.gr30-bandes{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:3px;font:6.6px/1.2}` : UN texte qui revient à la ligne, chaque mot dans sa couleur (la bande de l'échelle du cadre 154 ;
@@ -1217,23 +1224,40 @@ namespace MafiaCleanCity.Operational
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
             corpsLe.flexibleHeight = 1f; corpsLe.minHeight = 0f;
 
-            VerticalLayoutGroup pile = corpsGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(16f), PxTrait(16f), PxTrait(14f), PxTrait(14f));
-            pile.spacing = Px(12f);
+            // A1 (juge ㉚ r-22/12) : à 1080×1920 le bon et l'en-tête de la chaîne prenaient toute la hauteur — 51 px restaient à la fenêtre, aucune
+            // carte n'était atteignable. Le corps DÉFILE alors (la chaîne garde une fenêtre d'au moins `FenetreChaineMinCss`) ; quand tout
+            // tient, son contenu a la hauteur du corps et rien ne bouge (`LateUpdate`).
+            corpsLe.preferredHeight = 0f;
+            corpsGo.AddComponent<RectMask2D>();
+            corpsRect = (RectTransform)corpsGo.transform;
+            GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
+            contenuCorps = (RectTransform)contenuGo.transform;
+            contenuCorps.anchorMin = new Vector2(0f, 1f); contenuCorps.anchorMax = Vector2.one; contenuCorps.pivot = new Vector2(0.5f, 1f);
+            contenuCorps.offsetMin = Vector2.zero; contenuCorps.offsetMax = Vector2.zero;
+            ListeDefilante.Equiper(corpsRect, contenuCorps, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
+
+            VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));
+            pile.spacing = Px(10f);
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             pile.childAlignment = TextAnchor.UpperCenter;
+
+            // les marges du cadre 48 (`.entete{padding:11px 13px 9px}` + 1 de cerne de chaque côté et le filet bas) — celles de ㉚ seul
+            VerticalLayoutGroup bandeau = titreDuBandeau.transform.parent.GetComponent<VerticalLayoutGroup>();
+            bandeau.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(11f), PxTrait(10f));
+            bandeau.spacing = Px(4f);
 
             titreTexte = titreDuBandeau;
             sousTitreTexte = sousTitreDuBandeau;
 
             // La fiche crème « BON DE COMMANDE » — un fond, un layout, contenu rempli par
             // `RendreFiche` (appelée à chaque `AppliquerEtat`).
-            GameObject ficheGo = NouveauUI("Fiche", corpsGo.transform);
+            GameObject ficheGo = NouveauUI("Fiche", contenuGo.transform);
             ficheGo.AddComponent<Image>().color = PlaqueDuBon;
             VerticalLayoutGroup vf = ficheGo.AddComponent<VerticalLayoutGroup>();
-            vf.padding = new RectOffset(PxTrait(12f), PxTrait(12f), PxTrait(10f), PxTrait(10f));
-            vf.spacing = Px(5f);
+            vf.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(10f), PxTrait(11f));   // `.bon{padding:10px 11px 11px}`
+            vf.spacing = 0f;   // les rangs se touchent : filet, 4 px, texte, 4 px
             vf.childControlWidth = true; vf.childControlHeight = true;
             vf.childForceExpandWidth = true; vf.childForceExpandHeight = false;
             AddLayoutElement(ficheGo, flexibleHeight: 0);
@@ -1241,7 +1265,7 @@ namespace MafiaCleanCity.Operational
 
             // « La chaîne » (cadre 154) — squelette persistant (§3), contenu rempli par `AppliquerChaine`. Elle prend la hauteur RESTANTE
             // sous le bon (ruling f2 (A), 11/11) : sa fenêtre défile dedans. L'en-tête et la fenêtre se touchent (`.entete` puis `.abody`).
-            GameObject chaineGo = NouveauUI("Chaine", corpsGo.transform);
+            GameObject chaineGo = NouveauUI("Chaine", contenuGo.transform);
             VerticalLayoutGroup vc = chaineGo.AddComponent<VerticalLayoutGroup>();
             vc.spacing = 0f;
             vc.childControlWidth = true; vc.childControlHeight = true;
@@ -1253,6 +1277,8 @@ namespace MafiaCleanCity.Operational
             // C-c (juge groupé du 07/10, f2 ; A4) : le pied est la BANDE BASSE `.bas` de la maquette — plaque #141a21 pleine largeur + filet haut 2 px, ANCRÉE EN PIED de la pile (le corps, flexible, la pousse en bas) ;
             // il flottait dans la colonne, sous la chaîne, sans plaque ni filet.
             GameObject bande = PiedDEcran.Bande(racine.transform, Px);
+            VerticalLayoutGroup margesDeBande = bande.GetComponent<VerticalLayoutGroup>();   // F14 : le geste à x 50, comme le bon
+            margesDeBande.padding.left = margesDeBande.padding.right = PxTrait(14f);
             GameObject piedGo = NouveauUI("Pied", bande.transform);
             VerticalLayoutGroup vp = piedGo.AddComponent<VerticalLayoutGroup>();
             vp.spacing = Px(8f);
@@ -1263,6 +1289,18 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform ficheRoot, chaineRoot, piedRoot;
+        private RectTransform corpsRect, contenuCorps;
+        /// <summary>La hauteur minimale (px CSS) de la fenêtre de la chaîne : son titron et une carte entière, avec la suite qui s'annonce.</summary>
+        private const float FenetreChaineMinCss = 80f;
+
+        /// <summary>Le contenu du corps a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste) ou celle qu'il demande
+        /// (le corps défile).</summary>
+        private void LateUpdate()
+        {
+            if (contenuCorps == null) return;
+            float h = Mathf.Max(corpsRect.rect.height, LayoutUtility.GetPreferredHeight(contenuCorps));
+            if (Mathf.Abs(contenuCorps.rect.height - h) > 0.5f) contenuCorps.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
+        }
         private TextMeshProUGUI titreTexte, sousTitreTexte, boutonCommanderTexte;
         private Button boutonCommander;
 
@@ -1293,6 +1331,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>`.bon::after` : le créneau de la perforation (#cbbfa4) — à 31/255 du jeton le plus proche (hudCremeSecondary) : une couleur du cadre, pas une recopie.</summary>
         private static Color PerforationDuBon => new Color32(0xcb, 0xbf, 0xa4, 255);
         private static Color VertBon => DesignTokens.Current.accentSuccess;
+        /// <summary>`.appr6 .penurie` : encres `#f6efe2` (titre) et `#f1dcd3` (détail).</summary>
+        private static Color EncreDeLaPenurie => Hex("#f6efe2");
+        private static Color EncreDouceDeLaPenurie => Hex("#f1dcd3");
 
         internal static Color Hex(string h)
         {

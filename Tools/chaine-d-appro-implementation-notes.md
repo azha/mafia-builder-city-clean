@@ -140,3 +140,10 @@ qu'elle diverge, ce fichier devra être corrigé (et potentiellement une 4e cons
   (éditeur non lancé). À invoquer via le skill `juge-visuel` dès qu'une capture réelle existe.
 - Aucun test n'a pu être EXÉCUTÉ (l'éditeur n'a pas tourné) — seule la COMPILATION est prouvée
   cette passe (voir le rapport de session pour la sortie des 4 commandes).
+
+## Deviations — campagne pixel r-22/12 (juge visuel ㉚)
+
+- **A1, le corps défile quand la hauteur manque.** Le ruling f2 (A) (11/11) donne à la chaîne la hauteur restante, sa fenêtre défilant dedans ;
+  à 1080×1920 il restait 51 px. Option conservatrice : même mise en page quand tout tient ; sinon la fenêtre garde 80 px CSS et le corps
+  (bon + chaîne) défile. Conséquence : deux défilements imbriqués à 1920 (la chaîne ne fait pas défiler le corps depuis sa fenêtre).
+  La maquette fait de « La chaîne » un écran à part : arbitrage DA ouvert, non tranché ici.
