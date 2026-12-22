@@ -1,0 +1,16 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+LE THRENNY ref (403, 1127, 671, 1147, 'w', 268, 'h', 20) jeu (418, 1163, 654, 1181, 'w', 236, 'h', 18)
+LE PORT ref (764, 258, 930, 277, 'w', 166, 'h', 19) jeu (776, 274, 930, 291, 'w', 154, 'h', 17)
+avenue or (spine) R (164, 139, 84)
+avenue or (spine) G (136, 119, 80)
+fond carte haut: ref (14, 22, 36)  jeu (12, 13, 28)
+jeu1920 (520, 1484, 665, 1530) fond (15, 15, 30) fantome p97 (185, 173, 146) ecart de luma 148 | creme-2 contre fantome 1.0 contre fond 8.54
+jeu2400 (510, 1970, 665, 2010) fond (13, 13, 28) fantome p97 (185, 173, 146) ecart de luma 150 | creme-2 contre fantome 1.0 contre fond 8.66
+ref (580, 1910, 635, 2040) fond (12, 19, 32) fantome p97 (82, 81, 79) ecart de luma 60 | creme-2 contre fantome 3.57 contre fond 8.37
+pastille Chaleur: largeur/hauteur (13, 2095, 228, 2136, 'w', 215, 'h', 41)

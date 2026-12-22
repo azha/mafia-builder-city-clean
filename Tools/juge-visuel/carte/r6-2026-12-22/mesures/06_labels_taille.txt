@@ -1,0 +1,24 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+LES BASSINS          chasse ref 222 jeu 196 (-12%) | cap mediane ref 17 jeu 13 | composantes 10/10
+QUAI-NORD            chasse ref 193 jeu 179 (-7%) | cap mediane ref 18 jeu 13 | composantes 8/8
+SARNES               chasse ref 131 jeu 121 (-8%) | cap mediane ref 17 jeu 13 | composantes 6/6
+LA COLONNE           chasse ref 221 jeu 192 (-13%) | cap mediane ref 17 jeu 14 | composantes 9/9
+HAUTES-MARCHES       chasse ref 320 jeu 293 (-8%) | cap mediane ref 18 jeu 13 | composantes 13/14
+VERRIER              chasse ref 146 jeu 161 (+10%) | cap mediane ref 17 jeu 13 | composantes 7/9
+SAINT-BRAND          chasse ref 231 jeu 202 (-13%) | cap mediane ref 18 jeu 13 | composantes 10/10
+LES ENTREPÔTS        chasse ref 235 jeu 258 (+10%) | cap mediane ref 18 jeu 13 | composantes 10/12
+DÉPÔT-EST            chasse ref 186 jeu 161 (-13%) | cap mediane ref 18 jeu 13 | composantes 8/8
+LE TREILLIS          chasse ref 213 jeu 196 (-8%) | cap mediane ref 17 jeu 13 | composantes 10/10
+MARNE-BASSE          chasse ref 245 jeu 204 (-17%) | cap mediane ref 17 jeu 13 | composantes 10/10
+LE VERRE             chasse ref 165 jeu 152 (-8%) | cap mediane ref 18 jeu 13 | composantes 7/7
+ORSEL                chasse ref 108 jeu 93 (-14%) | cap mediane ref 17 jeu 14 | composantes 5/5
+PLACE DES COMPTES    chasse ref 369 jeu 329 (-11%) | cap mediane ref 18 jeu 13 | composantes 12/15
+LA CHANCELLERIE      chasse ref 41 jeu 288 (+602%) | cap mediane ref 20 jeu 13 | composantes 2/14
+LES FRICHES          chasse ref 225 jeu 209 (-7%) | cap mediane ref 17 jeu 13 | composantes 10/10
+PONT-GRIS            chasse ref 62 jeu 157 (+153%) | cap mediane ref 17 jeu 14 | composantes 3/8

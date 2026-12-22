@@ -203,3 +203,9 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 - A1 (« Laisser sur le tapis » absent) : **assumé** — geste mort retiré, f2 08/10 ; le dossier du juge ne le disait pas.
 - A3 (dock visible) : **arbitrage** — sans « Laisser », le dock est la sortie de l'écran avant le geste.
 - TD-1449 : B2-B5 (bandeau opaque et filet or, paraphe sur la somme, losange sous le manomètre, textes du HUD réduits) sont le chrome du shell, communs aux écrans — lot chrome (avec TD-1445).
+
+### 22/12 après-midi — ③ juge visuel r6 (`carte/r6-2026-12-22/rapport.md`, sur `d4484d8c`) : NON APPROUVÉ, 3 A / 8 B / 11 C
+- Corrigés au commit suivant, vus au rendu (250/252, 2 rouges de données), **non re-jugés** : A2/B3 (contour or et sol teinté tirés des `path.sol` de la maquette, `Resources/CityMap/contours_districts.json`), A3 (ville entière quand l'écran est plus trapu que la peinture), B1, B2, B4, B5, B6. TD-1442 : contour et nappe faits ; médaillons et épingle restent.
+- A1 (légende) : clé non servie, TD-1440 — place tenue.
+- B7/B8 : chrome du shell, TD-1445/1449.
+- TD-1450 : en 16:9, deux bandes latérales (≈125 px à 1080×1920) autour de la ville tenue entière — arbitrage pris pour garder les 18 quartiers atteignables ; à l'user s'il préfère le rognage et un geste de déplacement.

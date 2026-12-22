@@ -145,9 +145,9 @@ namespace MafiaCleanCity.CityMap
         /// (insensible à l'inclinaison) — **médiane 16 px** sur la maquette contre **10 px** en jeu,
         /// rapport 0,625, avec pour contrôle positif « LE THRENNY », peint dans la texture, qui rend
         /// 18 px des DEUX côtés (×1,000). Le rapport s'applique au corps : 16 ÷ 0,625 = 25,6.</summary>
-        private const int CorpsDuNomUnites = 26;
+        private const int CorpsDuNomUnites = 33;   // capitales 17-18 px à 1080, mesurées sur la référence (juge r6 B1)
         // `.nbq{font-size:4.6px}` contre `.nomq{font-size:6.6px}` : 26 × 4,6 / 6,6 ≈ 18.
-        private const int CorpsDeLaPresenceUnites = 18;
+        private const int CorpsDeLaPresenceUnites = 23;   // même rapport que le nom
 
 
         /// <summary>Le plafond d'opacité du halo d'état de contrôle — DÉRIVÉ, pas choisi.
@@ -167,7 +167,74 @@ namespace MafiaCleanCity.CityMap
         // La nappe « chez vous » (③·22/24) couvre l'AIRE du quartier (≈ 80 × 60 unités de carte, soit ≈ 330 × 250 unités de canvas), pas la ligne du nom.
         private const float LargeurSolMien = 460f;
         private const float HauteurSolMien = 420f;
-        private const float AlphaSrgbSolMien = 0.2f;   // `.q .lueur{fill:#f2c96b;opacity:.2}` ; taille NON mesurée au rendu
+        private const float AlphaSrgbSolMien = 0.19f;  // référence : sol du quartier 70,62,46 sur 28,33,48 (juge r6 B3)
+        private static readonly Color FondDeQuartierPeint = new Color32(28, 33, 48, 255);   // le sol cuit dans la peinture
+        private const string CheminContours = "CityMap/contours_districts";
+        private const float PxParUniteViewBox = 6f, MargeDuContour = 5f;
+
+        [System.Serializable] private class ContourDto { public string nom; public float[] xy; }
+        [System.Serializable] private class ContoursDto { public ContourDto[] contours; }
+        private static Dictionary<string, float[]> contours;
+
+        /// <summary>Le tracé d'un quartier (maquette, `path.sol`) : sa boîte en fractions de la peinture (y monte), et ses points en texels (y descend).</summary>
+        private static bool Contour(string nom, out Rect boite, out List<Vector2> trace, out Vector2Int texels)
+        {
+            boite = default; trace = null; texels = default;
+            if (contours == null)
+            {
+                contours = new Dictionary<string, float[]>();
+                TextAsset t = Resources.Load<TextAsset>(CheminContours);
+                ContoursDto dto = t != null ? JsonUtility.FromJson<ContoursDto>(t.text) : null;
+                if (dto?.contours != null) foreach (ContourDto c in dto.contours) contours[c.nom] = c.xy;
+            }
+            if (nom == null || !contours.TryGetValue(nom.ToUpperInvariant(), out float[] xy)) return false;
+            var p = new List<Vector2>();
+            for (int i = 0; i + 1 < xy.Length; i += 2) p.Add(new Vector2(xy[i] * 300f, xy[i + 1] * 520f));
+            Vector2 min = p[0], max = p[0];
+            foreach (Vector2 v in p) { min = Vector2.Min(min, v); max = Vector2.Max(max, v); }
+            min -= Vector2.one * MargeDuContour; max += Vector2.one * MargeDuContour;
+            boite = Rect.MinMaxRect(min.x / 300f, 1f - max.y / 520f, max.x / 300f, 1f - min.y / 520f);
+            trace = new List<Vector2>();
+            foreach (Vector2 v in p) trace.Add((v - min) * PxParUniteViewBox);
+            texels = new Vector2Int(Mathf.CeilToInt((max.x - min.x) * PxParUniteViewBox), Mathf.CeilToInt((max.y - min.y) * PxParUniteViewBox));
+            return true;
+        }
+
+        private GameObject contourOr;
+
+        /// <summary>Le trait or du quartier approché (cadre 24) : un halo large et léger, puis le trait net.</summary>
+        private void PoserLeContour(DistrictCellView cell)
+        {
+            OterLeContour();
+            if (cell == null || cell.Model == null || !Contour(cell.Model.name_canonical, out Rect boite, out List<Vector2> trace, out Vector2Int texels)) return;
+            trace.Add(trace[0]);
+            var chemins = new List<IList<Vector2>> { trace };
+            contourOr = NewUI("ContourOr", marqueursRt);
+            contourOr.transform.SetSiblingIndex(0);
+            var rt = (RectTransform)contourOr.transform;
+            rt.anchorMin = boite.min; rt.anchorMax = boite.max; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            Color or = DesignTokens.Current.hudMoneyGold;
+            Color halo = or; halo.a = 0.035f;
+            foreach (var (nom, epaisseur, teinte) in new[] { ("Halo", 8f, halo), ("Trait", 2.2f, or) })
+            {
+                GameObject go = NewUI(nom, contourOr.transform);
+                Stretch((RectTransform)go.transform, Vector2.zero, Vector2.zero);
+                Image im = go.AddComponent<Image>();
+                im.sprite = MafiaCleanCity.Shell.ProceduralUI.Chemin(texels.x, texels.y, chemins, epaisseur * PxParUniteViewBox, teinte);
+                im.raycastTarget = false;
+            }
+            // au-dessus des sols, sous les noms : après le dernier sol
+            int dernierSol = 0;
+            foreach (Transform t in marqueursRt) if (t.name == "SolMien") dernierSol = t.GetSiblingIndex() + 1;
+            contourOr.transform.SetSiblingIndex(dernierSol);
+        }
+
+        private void OterLeContour()
+        {
+            if (contourOr == null) return;
+            if (Application.isPlaying) Destroy(contourOr); else DestroyImmediate(contourOr);
+            contourOr = null;
+        }
 
         /// <summary>Le contour SOMBRE du canon sous les noms de quartier — `stroke:#080d14` et
         /// `stroke-width:2.4` en CSS. La dilatation de l'underlay TMP est normalisée (0..1) et se
@@ -175,7 +242,7 @@ namespace MafiaCleanCity.CityMap
         /// ≈ 0,092, arrondi à **0,09** — dérivé, et à remesurer par la garde d'effet plutôt qu'à
         /// croire sur parole.</summary>
         public static readonly Color ContourNomCouleur = new Color(0x08 / 255f, 0x0d / 255f, 0x14 / 255f, 1f);
-        public const float ContourNomDilatation = 0.09f;
+        public const float ContourNomDilatation = 0.2f;    // cerne sombre NET autour du nom (juge r6 B2)
         public bool VillePeinteMontee { get; private set; }
         public Sprite VillePeinteSprite { get; private set; }
         public RectTransform VillePeinteRect => villePeinteRt;
@@ -537,8 +604,8 @@ namespace MafiaCleanCity.CityMap
             img.raycastTarget = true;   // toucher la ville hors d'un quartier referme la carte de pied (il n'y a plus de « X »)
             peintureGo.AddComponent<ToucherPourFermer>().Fermer = HideDetail;
             AspectRatioFitter fit = peintureGo.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fit.aspectRatio = peinture.rect.width / peinture.rect.height;
+            zone.AddComponent<CadrageDeLaVille>().Poser(fit);
 
             GameObject marqueurs = NewUI("Marqueurs", peintureGo.transform);
             marqueursRt = (RectTransform)marqueurs.transform;
@@ -890,6 +957,7 @@ namespace MafiaCleanCity.CityMap
             //   paires de marqueurs — C10, 0 sur 153) au lieu d'être coupé en silence.
             Stretch((RectTransform)label.transform, new Vector2(6, 2), new Vector2(-6, -2));
             label.overflowMode = TextOverflowModes.Overflow;
+            label.enableKerning = false;   // le crénage collait les « SS » espacés (« BA SSE », juge r6 B1)
 
             // ⛔⛔⛔ LE SIGNE ÉTAIT INVERSÉ, ET C'EST LE FINDING LE PLUS COÛTEUX DE CET ÉCRAN.
             // La maquette CREUSE un contour SOMBRE sous le glyphe — `paint-order:stroke;
@@ -948,12 +1016,24 @@ namespace MafiaCleanCity.CityMap
             solGo.transform.SetAsFirstSibling();   // sous le halo et le nom
             var solRt = (RectTransform)solGo.transform;
             solRt.anchorMin = solRt.anchorMax = solRt.pivot = new Vector2(0.5f, 0.5f);
-            solRt.sizeDelta = new Vector2(LargeurSolMien, HauteurSolMien);
             Image sol = solGo.AddComponent<Image>();
-            sol.sprite = MafiaCleanCity.Shell.ProceduralUI.VoileRadial(128, Color.white, new Vector2(0.5f, 0.5f), 0.5f, 0.5f);
+            if (ancre != null && Contour(ancre.nom, out Rect boite, out List<Vector2> trace, out Vector2Int texels))
+            {
+                // le sol du quartier ÉPOUSE son contour : posé sur la peinture (fractions), sous tous les marqueurs ; `DistrictCellView` l'allume
+                solGo.transform.SetParent(parent, false);
+                solGo.transform.SetAsFirstSibling();
+                solRt.anchorMin = boite.min; solRt.anchorMax = boite.max;
+                solRt.offsetMin = Vector2.zero; solRt.offsetMax = Vector2.zero;
+                sol.sprite = MafiaCleanCity.Shell.ProceduralUI.Polygone(texels.x, texels.y, trace, Color.white);
+            }
+            else
+            {
+                solRt.sizeDelta = new Vector2(LargeurSolMien, HauteurSolMien);
+                sol.sprite = MafiaCleanCity.Shell.ProceduralUI.VoileRadial(128, Color.white, new Vector2(0.5f, 0.5f), 0.5f, 0.5f);
+            }
             // L'opacité du CSS est un mélange sRGB ; Unity compose en linéaire : l'alpha est résolu sur le fond de la carte.
             Color teinteSol = DesignTokens.Current.hudMoneyGold;
-            teinteSol.a = MafiaCleanCity.Shell.ProceduralUI.AlphaSrgbVersLineaire(teinteSol, DesignTokens.Current.mapRootBg, AlphaSrgbSolMien);
+            teinteSol.a = MafiaCleanCity.Shell.ProceduralUI.AlphaSrgbVersLineaire(teinteSol, FondDeQuartierPeint, AlphaSrgbSolMien);
             sol.color = teinteSol;
             sol.raycastTarget = false;
 
@@ -1016,7 +1096,8 @@ namespace MafiaCleanCity.CityMap
             // La TEINTE, elle, n'est pas touchée — le contrat « la couleur porte l'état de
             // contrôle » reste vrai canal par canal.
             Color teinte = cell.Background.color;
-            teinte.a = Mathf.Min(teinte.a, AlphaHaloMax);
+            // un quartier LIBRE n'a pas d'état à dire : son voile pâle noyait le cerne du nom (juge r6 B2)
+            teinte.a = Mathf.Min(teinte.a, cell.State == ControlState.Uncontested ? 0.03f : AlphaHaloMax);   // jamais nul : l’état reste porté
             cell.Background.color = teinte;
         }
 
@@ -1072,7 +1153,9 @@ namespace MafiaCleanCity.CityMap
             dp.SetAsLastSibling();   // toujours au-dessus de la carte
 
             Image bg = detailPanel.AddComponent<Image>();
-            bg.color = DesignTokens.Current.hudBarGlassTop;
+            Color fondCarte = DesignTokens.Current.hudBarGlassTop;
+            fondCarte.a = 1f;   // opaque : le verre du bandeau laissait lire les noms de la carte à travers le texte (juge r6 B4)
+            bg.color = fondCarte;
             bg.type = Image.Type.Sliced;
 
             HorizontalLayoutGroup hlg = detailPanel.AddComponent<HorizontalLayoutGroup>();
@@ -1179,6 +1262,8 @@ namespace MafiaCleanCity.CityMap
             hlg.spacing = 10f * k;
 
             detailTitle.fontSize = 14f * k;
+            detailTitle.lineSpacing = 30f;   // pas des deux lignes du titre : 91 px à 1080 (juge r6 B5)
+            detailTitle.transform.parent.GetComponent<VerticalLayoutGroup>().spacing = 5f * k;
             detailProse.fontSize = 8.5f * k;
 
             var enter = (RectTransform)enterButton.transform;
@@ -1189,7 +1274,7 @@ namespace MafiaCleanCity.CityMap
             Image cadre = enter.Find("Cadre").GetComponent<Image>();
             cadre.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectOutline(Mathf.RoundToInt(5f * k), 2f * k, dore);
             entrerMot.fontSize = 12f * k;
-            entrerOu.fontSize = 6.5f * k;
+            entrerOu.fontSize = 9f * k;   // « dans le district » : 248 px de large à 1080 (juge r6 B6)
         }
 
         /// <summary>§3.2 — les TROIS points de rafraîchissement de l'interactable de « Entrer »,
@@ -1265,11 +1350,25 @@ namespace MafiaCleanCity.CityMap
                 Mathf.Clamp(-p.y * EchelleApproche, -debord.y, debord.y));
             approcheRt.localScale = new Vector3(EchelleApproche, EchelleApproche, 1f);
             EstApproche = true;
+            celluleApprochee = cell;
+            tailleApprochee = villePeinteRt.rect.size;
+            PoserLeContour(cell);
             ApplyOverlayVisibility();
+        }
+
+        private DistrictCellView celluleApprochee;
+        private Vector2 tailleApprochee;
+
+        /// <summary>L'approche est un décalage en unités d'écran : si la peinture change de taille (résolution, insets publiés après coup), il est recalculé — sinon on regarde le mauvais quartier.</summary>
+        private void LateUpdate()
+        {
+            if (EstApproche && celluleApprochee != null && villePeinteRt != null && (villePeinteRt.rect.size - tailleApprochee).sqrMagnitude > 1f)
+                Approcher(celluleApprochee);
         }
 
         public void Reculer()
         {
+            OterLeContour();
             if (approcheRt != null)
             {
                 approcheRt.localScale = Vector3.one;

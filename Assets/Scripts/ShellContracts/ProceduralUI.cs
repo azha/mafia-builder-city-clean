@@ -216,6 +216,42 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>Un polygone PLEIN (règle pair-impair), bord adouci sur un pixel. Coordonnées de texture en convention SVG (y descend), comme `Chemin`.</summary>
+        public static Sprite Polygone(int largeurPx, int hauteurPx, IList<Vector2> points, Color couleur)
+        {
+            var cle = new System.Text.StringBuilder($"poly:{largeurPx}:{hauteurPx}:{ColorKey(couleur)}");
+            foreach (Vector2 v in points) cle.Append($":{v.x:F1},{v.y:F1}");
+            string key = cle.ToString();
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int w = Mathf.Max(2, largeurPx), h = Mathf.Max(2, hauteurPx);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[w * h];
+            int n = points.Count;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var p = new Vector2(x + 0.5f, h - 1 - y + 0.5f);
+                    bool dedans = false;
+                    float best = float.MaxValue;
+                    for (int i = 0, j = n - 1; i < n; j = i++)
+                    {
+                        Vector2 a = points[i], b = points[j];
+                        if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) dedans = !dedans;
+                        best = Mathf.Min(best, DistancePointSegment(p, a, b));
+                    }
+                    Color c = couleur;
+                    c.a *= Mathf.Clamp01((dedans ? best : -best) + 0.5f);
+                    pixels[y * w + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
         /// <summary>Échantillonne une cubique de Bézier en `n` segments. Séparé du rasteriseur pour
         /// que chacun se teste seul — et parce qu'un `d` de SVG se traduit en points une fois, pas
         /// à chaque pixel.</summary>

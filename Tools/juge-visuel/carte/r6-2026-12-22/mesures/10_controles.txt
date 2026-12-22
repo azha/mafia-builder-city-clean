@@ -1,0 +1,21 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+tours 22, pixels pales R [0, 0, 0, 84, 63, 80, 79, 118, 59, 103, 0, 0, 24, 21, 0]
+tours 22, pixels pales P [0, 0, 0, 0, 0, 4, 40, 15, 0, 14, 0, 0, 0, 0, 0]
+tours 22, pixels pales G [0, 0, 0, 10, 2, 8, 16, 18, 20, 15, 0, 0, 0, 0, 0]
+R pont 92 haut attendu 1008 mesure 1014 | bas attendu 1255 mesure 1260
+R pont 208 haut attendu 1044 mesure 1049 | bas attendu 1252 mesure 1257
+P pont 92 haut attendu 1008 mesure 1014 | bas attendu 1255 mesure 1260
+P pont 208 haut attendu 1044 mesure 1049 | bas attendu 1252 mesure 1257
+G pont 92 haut attendu 1044 mesure 1044 | bas attendu 1298 mesure 1296
+G pont 208 haut attendu 1080 mesure 1081 | bas attendu 1295 mesure 1294
+S pont 92 haut attendu 808 mesure 808 | bas attendu 1055 mesure 1054
+S pont 208 haut attendu 843 mesure 843 | bas attendu 1052 mesure 1051
+C pont 208 centre x attendu 418.0 mesure 416.5 largeur 32 | bas attendu 419 mesure 419
+Z pont 208 centre x attendu 414.5 mesure 428.0 largeur 31 | bas attendu 438 mesure 438
+Y pont 208 centre x attendu 417.6 mesure None largeur [] | bas attendu 217 mesure []
