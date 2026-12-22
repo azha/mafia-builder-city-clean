@@ -1,0 +1,16 @@
+
+===== REF140 — cadre140-1080x2102.png — 1080x2102 =====
+  panneau entier                      422466 px échantillonnés  luminance moyenne  25.33/255  densité d'encre (L>60)  4.88 %
+      or clair #f2c96b: 0.84%  or #b08d3e: 2.17%  cyan #7fd4d9: 0.47%  crème #eae0c8: 0.57%  gris chaud #b9ad92: 0.09%  gris froid #8a979c: 0.22%
+  panneau SANS l'élastique (haut)      97053 px échantillonnés  luminance moyenne  33.69/255  densité d'encre (L>60)  7.73 %
+      or clair #f2c96b: 1.85%  or #b08d3e: 3.84%  cyan #7fd4d9: 1.49%  crème #eae0c8: 0.01%  gris chaud #b9ad92: 0.05%  gris froid #8a979c: 0.08%
+  panneau SANS l'élastique (bas)      121446 px échantillonnés  luminance moyenne  33.76/255  densité d'encre (L>60)  7.57 %
+      or clair #f2c96b: 1.43%  or #b08d3e: 2.29%  cyan #7fd4d9: 0.45%  crème #eae0c8: 1.97%  gris chaud #b9ad92: 0.31%  gris froid #8a979c: 0.16%
+
+===== CAP2400 — E10_Filire_1080x2400.png — 1080x2400 =====
+  panneau entier                      420732 px échantillonnés  luminance moyenne  24.99/255  densité d'encre (L>60)  5.22 %
+      or clair #f2c96b: 0.74%  or #b08d3e: 2.12%  cyan #7fd4d9: 0.51%  crème #eae0c8: 0.62%  gris chaud #b9ad92: 0.28%  gris froid #8a979c: 0.30%
+  panneau SANS l'élastique (haut)      98136 px échantillonnés  luminance moyenne  33.79/255  densité d'encre (L>60)  8.08 %
+      or clair #f2c96b: 1.90%  or #b08d3e: 3.92%  cyan #7fd4d9: 1.47%  crème #eae0c8: 0.01%  gris chaud #b9ad92: 0.07%  gris froid #8a979c: 0.09%
+  panneau SANS l'élastique (bas)      126324 px échantillonnés  luminance moyenne  34.39/255  densité d'encre (L>60)  9.59 %
+      or clair #f2c96b: 1.03%  or #b08d3e: 3.65%  cyan #7fd4d9: 0.54%  crème #eae0c8: 2.03%  gris chaud #b9ad92: 0.89%  gris froid #8a979c: 0.34%

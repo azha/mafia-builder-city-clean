@@ -1,0 +1,37 @@
+
+===== REF140 — cadre140-1080x2102.png — 1080x2102 =====
+  cerne (21,452)-(1058,2078)
+  cerne (filet gauche)       token #b08d3e  y  400..600  dans cerne                  médiane #b08d3e (176, 141, 62)
+  enseigne fond              token grad     y   45..95   dans enseigne [29..188]     médiane #0c121c (12, 18, 28)
+  fen#1 fond (coin)          token #0a0e16  y  236..262  dans fen [227..338]         médiane #0c131b (12, 19, 27)
+  fen#2 fond (coin)          token #0a0e16  y  236..262  dans fen [227..338]         médiane #0c121a (12, 18, 26)
+  elast fond (bord)          token #0d0f10  y  420..520  dans elast [373..1159]      médiane #0c0e0f (12, 14, 15)
+  elast fond (centre)        token #0d0f10  y  450..520  dans elast [373..1159]      médiane #0d0f10 (13, 15, 16)
+  pann fond (haut droite)    token #111823  y 1209..1239 dans pann [1195..1465]      médiane #0f151f (15, 21, 31)
+  cta6 fond (gauche)         token #16191b  y 1526..1566 dans cta [1500..1592]       médiane #16191b (22, 25, 27)
+  bln6 fond (sous le cta)    token grad     y 1602..1612 dans cerne                  médiane #141c1e (20, 28, 30)
+
+===== CAP2400 — E10_Filire_1080x2400.png — 1080x2400 =====
+  cerne (18,522)-(1061,2133)
+  cerne (filet gauche)       token #b08d3e  y  400..600  dans cerne                  médiane #b08d3e (176, 141, 62)
+  enseigne fond              token grad     y   45..95   dans enseigne [29..188]     médiane #0b111c (11, 17, 28)
+  fen#1 fond (coin)          token #0a0e16  y  237..263  dans fen [228..340]         médiane #0f131b (15, 19, 27)
+  fen#2 fond (coin)          token #0a0e16  y  237..263  dans fen [228..340]         médiane #0f131b (15, 19, 27)
+  elast fond (bord)          token #0d0f10  y  422..522  dans elast [375..1129]      médiane #0d0d0d (13, 13, 13)
+  elast fond (centre)        token #0d0f10  y  452..522  dans elast [375..1129]      médiane #0d0d0d (13, 13, 13)
+  pann fond (haut droite)    token #111823  y 1179..1209 dans pann [1165..1403]      médiane #0d1622 (13, 22, 34)
+  cta6 fond (gauche)         token #16191b  y 1465..1505 dans cta [1439..1531]       médiane #16161c (22, 22, 28)
+  bln6 fond (sous le cta)    token grad     y 1602..1612 dans cerne                  médiane #121a1c (18, 26, 28)
+
+===== COMPARAISON par canal (RÉF - JEU) =====
+  cerne (filet gauche)       réf #b08d3e  jeu #b08d3e  Δ (0, 0, 0)  -> ÉGAL (<=6/255)
+  enseigne fond              réf #0c121c  jeu #0b111c  Δ (-1, -1, 0)  -> ÉGAL (<=6/255)
+  fen#1 fond (coin)          réf #0c131b  jeu #0f131b  Δ (3, 0, 0)  -> ÉGAL (<=6/255)
+  fen#2 fond (coin)          réf #0c121a  jeu #0f131b  Δ (3, 1, 1)  -> ÉGAL (<=6/255)
+  elast fond (bord)          réf #0c0e0f  jeu #0d0d0d  Δ (1, -1, -2)  -> ÉGAL (<=6/255)
+  elast fond (centre)        réf #0d0f10  jeu #0d0d0d  Δ (0, -2, -3)  -> ÉGAL (<=6/255)
+  pann fond (haut droite)    réf #0f151f  jeu #0d1622  Δ (-2, 1, 3)  -> ÉGAL (<=6/255)
+  cta6 fond (gauche)         réf #16191b  jeu #16161c  Δ (0, -3, 1)  -> ÉGAL (<=6/255)
+  bln6 fond (sous le cta)    réf #141c1e  jeu #121a1c  Δ (-2, -2, -2)  -> ÉGAL (<=6/255)
+
+  CONTRÔLE NÉGATIF : fen vs pann dans la MÊME image (réf #0c131b vs #0f151f) — séparés, l'instrument discrimine.

@@ -1,0 +1,36 @@
+
+===== REF — cadre140-1080x2102.png — 1080x2102 =====
+  fenêtre #1 : filet haut dy=227, filets latéraux dx=29..340 (largeur 312 px = 30.06 % de W)
+  dx depuis le filet gauche -> couleur (canal B en gras mental) :
+      0:#111b22    8:#0f181f   16:#0e161e   24:#0d151d
+     32:#0d141c   40:#0d141c   48:#0d141c   56:#0d141c
+     64:#0d141c   72:#0d141c   80:#0d141c   88:#0c131c
+     96:#0d151e  104:#0f1820  112:#111c24  120:#131f28
+    128:#142029  136:#14212a  144:#142129  152:#142029
+    160:#142129  168:#132028  176:#131e26  184:#101b23
+    192:#0e171f  200:#0c141d  208:#0c131c  216:#0d141c
+    224:#0d141c  232:#0d141c  240:#0d141c  248:#0d141c
+    256:#0d141c  264:#0d141c  272:#0d151d  280:#0e161e
+    288:#0f181f  296:#111b22
+  canal B : min 28  max 42  amplitude 14
+  |dB/dx| par pas de 8 px : [3, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2, 2, 4, 4, 1, 1, 1, 0, 0, 1, 2, 3, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 3]
+  plus forte marche : 4/255 au pas 13 (dx≈104 px du filet)
+  CONTRÔLE NÉGATIF .elast (sans halo) canal B : [9, 11, 12, 12, 12, 12, 12, 12] amplitude 3
+
+===== CAP — E10_Filire_1080x2400.png — 1080x2400 =====
+  fenêtre #1 : filet haut dy=228, filets latéraux dx=28..342 (largeur 315 px = 30.17 % de W)
+  dx depuis le filet gauche -> couleur (canal B en gras mental) :
+      0:#131c22    8:#11181e   16:#11181e   24:#11171d
+     32:#11171d   40:#11171d   48:#11171d   56:#11171d
+     64:#11171d   72:#11171d   80:#11171d   88:#11171d
+     96:#11181e  104:#11181f  112:#131c22  120:#142025
+    128:#162328  136:#17262b  144:#18262b  152:#18262b
+    160:#18262b  168:#17252a  176:#162227  184:#141e24
+    192:#131c22  200:#11181e  208:#11171d  216:#11171d
+    224:#11171d  232:#11171d  240:#11171d  248:#11171d
+    256:#11171d  264:#11171d  272:#11171d  280:#11181e
+    288:#11181e  296:#131c22  304:#212125
+  canal B : min 29  max 43  amplitude 14
+  |dB/dx| par pas de 8 px : [4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 3, 3, 3, 3, 0, 0, 0, 1, 3, 3, 2, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 4, 3]
+  plus forte marche : 4/255 au pas 0 (dx≈0 px du filet)
+  CONTRÔLE NÉGATIF .elast (sans halo) canal B : [13, 13, 13, 13, 13, 13, 13, 13] amplitude 0

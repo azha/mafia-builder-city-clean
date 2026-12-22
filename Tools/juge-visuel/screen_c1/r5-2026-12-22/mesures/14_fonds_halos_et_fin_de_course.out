@@ -1,0 +1,39 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+
+== (A) FONDS DU PANNEAU, bandes homologues (offsets depuis le haut du cerne) ==
+  bande                                            REF125          CAP2400  delta
+  cerne -> plaque        (+10..+26)          (22, 27, 35)     (22, 26, 34)  (0, -1, -1)
+  plaque, interieur      (+40..+55)          (12, 18, 28)     (13, 18, 28)  (1, 0, 0)
+  filet -> tuiles        (+200..+218)        (32, 34, 35)     (32, 33, 34)  (0, -1, -1)
+  entre tuile 1 et 2     (+240..+320)        (34, 35, 35)     (35, 34, 34)  (1, -1, -1)
+  tuiles -> liste        (+348..+366)        (35, 36, 34)     (36, 35, 34)  (1, -1, 0)
+  gouttiere gauche liste (+700..+760)        (10, 11, 12)     (13, 13, 13)  (3, 2, 1)
+
+  bas du panneau (origine = bas du cerne : REF 2077, CAP 2133)
+  liste -> CTA   (-32..-16)                  (19, 25, 27)     (17, 24, 27)  (-2, -1, 0)
+  CTA, interieur (-150..-130)                (22, 25, 27)     (22, 22, 28)  (0, -3, 1)
+  CTA -> note    (-74..-62)                  (18, 25, 27)     (17, 24, 27)  (-1, -1, 0)
+  note -> cerne  (-28..-12)                  (19, 25, 27)     (17, 24, 27)  (-2, -1, 0)
+
+== (B) HALO DE TUILE : profil horizontal de la tuile 3 ('00' dans les deux) ==
+  tuile 3 : REF x 718..1029 y 679..792 | CAP x 719..1033 y 750..863
+  profil a mi-hauteur des chiffres, ligne du haut de la tuile + 12 px
+  REF125   y=691 : 722:(18, 28, 36) 748:(14, 21, 29) 774:(13, 20, 28) 800:(13, 20, 28) 826:(14, 22, 31) 852:(19, 30, 40) 878:(19, 31, 39) 904:(18, 29, 36) 930:(12, 19, 28) 956:(13, 20, 28) 982:(13, 20, 28) 1008:(15, 23, 30)
+  CAP2400  y=762 : 723:(22, 30, 38) 749:(18, 24, 32) 775:(18, 23, 31) 801:(18, 23, 31) 827:(18, 23, 31) 853:(18, 23, 31) 879:(18, 23, 31) 905:(18, 23, 31) 931:(18, 23, 31) 957:(18, 23, 31) 983:(18, 23, 31) 1009:(18, 24, 33)
+  profil VERTICAL au centre de la tuile 3, hors chiffres (x = x0+20)
+  REF125   : +4:(17, 27, 34) +16:(14, 22, 30) +28:(12, 18, 26) +40:(11, 17, 25) +52:(11, 17, 25) +64:(11, 17, 25) +76:(11, 17, 25) +88:(12, 19, 27) +100:(14, 23, 30)
+  CAP2400  : +4:(21, 29, 37) +16:(18, 24, 32) +28:(16, 21, 29) +40:(16, 20, 28) +52:(16, 20, 28) +64:(16, 20, 28) +76:(16, 20, 28) +88:(17, 22, 30) +100:(19, 25, 33)
+  CONTROLE NEGATIF tuile vs fond du panneau :
+   REF125  tuile(760,735) (10, 14, 22)  panneau(760,660) (29, 32, 35)
+   CAP2400 tuile(760,806) (14, 15, 24)  panneau(760,731) (30, 31, 34)
+
+== (C) LE VOILE EST-IL ETEINT EN FIN DE COURSE ? ==
+  bord interne bas = 1928 ; cerne dore de la breve a 1890..1892 (36 px du bas)
+   cerne dore de la breve, _bas, y=1891 x 300..900 : (176, 141, 61)
+   meme cerne LOIN du bas (haut de la breve), y=1789 : (176, 141, 61)
+   reference, cerne de la breve, y=1204 : (176, 141, 62)
+   fond sous la breve (x=90) : -4:(13, 13, 13) -12:(13, 13, 13) -20:(13, 13, 13) -28:(13, 13, 13) -36:(176, 141, 61) -44:(13, 22, 34)
+  (si le cerne sort a pleine valeur (176,141,62) a 36 px du bas,
+   le voile est desactive ou tres reduit en fin de course)

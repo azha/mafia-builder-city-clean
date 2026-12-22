@@ -1,0 +1,65 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT REF170    reference-fraicheurs-1080x2102.png   (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+OUVERT CAP1920b  E01_Journal_bas_1080x1920.png        (1080, 1920)
+
+== CONTROLE POSITIF (rappel 01/04) ==
+  filet d'or   REF125 (540,643)= (176, 141, 62)  CAP2400 (540,713)= (176, 141, 61)
+  bord plaque  REF125 (540,483)= (42, 54, 72)  CAP2400 (540,553)= (42, 53, 73)
+
+== 1. TITRE 'Le journal' : bbox d'encre complete (centrage/chasse) ==
+  REF125   bbox=(307, 513, 762, 573)  largeur=456  centre_x=534.5
+  CAP2400  bbox=(313, 585, 768, 644)  largeur=456  centre_x=540.5
+  CAP1920  bbox=(313, 483, 768, 543)  largeur=456  centre_x=540.5
+  (cerne : REF 21..1058 centre 539,5 ; CAP 18..1061 centre 539,5)
+
+== 2. TUILE DE COMPTEUR : etendue verticale + fond PROPRE ==
+  REF125   bords_h a x=60 -> [(679, 681), (790, 792), (825, 827)]
+  CAP2400  bords_h a x=60 -> [(750, 752)]
+  fond tuile1 REF125 (x 60..100, y 686..698) = (14, 22, 30)
+  fond tuile1 CAP2400 (x 60..100, y 757..769) = (18, 24, 32)
+
+== 3. FOND DU CONTENEUR DE LISTE : meme point relatif (gouttiere gauche) ==
+  REF125  (x 62..74, y 1490..1510) = (10, 11, 12)
+  CAP2400 (x 58..70, y 1490..1510) = (13, 13, 13)
+
+== 4. CERNE DORE : couleur au centre exact du trait ==
+  REF125  x=22 (trait 21..23), y 1200..1320 = (176, 141, 62)
+  CAP2400 x=19 (trait 18..21), y 1270..1390 = (176, 141, 62)
+  REF125  haut y=453 (452..454) x 300..800 = (176, 141, 62)
+  CAP2400 haut y=523 (522..525) x 300..800 = (176, 141, 62)
+
+== 5. NOTE DE BAS : mot dore 'assister' vs texte gris, separes ==
+  REF125   dore x(106, 975) med=(242, 201, 107) (n=992)  |  gris med=(138, 151, 156) (n=3706)
+  CAP2400  dore x(199, 300) med=(242, 201, 106) (n=904)  |  gris med=(138, 151, 156) (n=3940)
+
+== 6. POUCE D'ASCENSEUR : bbox, couleur, et absence en reference ==
+  CAP2400   x=1022 pouce y-runs=[(522, 525), (551, 553), (710, 716), (750, 752), (860, 863), (896, 898), (931, 1135), (1929, 1931), (1964, 1967), (2054, 2056), (2130, 2133)]  couleur=(19, 25, 34)
+  CAP2400b  x=1022 pouce y-runs=[(522, 525), (551, 553), (710, 716), (750, 752), (860, 863), (896, 898), (1692, 1896), (1929, 1931), (1964, 1967), (2054, 2056), (2130, 2133)]  couleur=(19, 25, 34)
+  CAP1920   x=1022 pouce y-runs=[(608, 615), (648, 651), (759, 761), (795, 797), (829, 905), (1449, 1451), (1484, 1487), (1574, 1576), (1650, 1653)]  couleur=(14, 19, 30)
+  CAP1920b  x=1022 pouce y-runs=[(608, 615), (648, 651), (759, 761), (795, 797), (1341, 1416), (1449, 1451), (1484, 1487), (1574, 1576), (1650, 1653)]  couleur=(14, 19, 30)
+  REF125    x=1022 -> [(640, 646), (679, 681), (790, 792), (825, 827), (1867, 1869), (1902, 1904), (1993, 1995)]  (attendu : vide — la maquette ne deborde pas)
+  CONTROLE NEGATIF pouce vs fond conteneur CAP2400 : (130, 121, 101) vs (13, 13, 13)
+
+== 7. FERMETURE DE LA CARTE la ou la puce ANGLE manque ==
+  REF125 pastille ANGLE : bords_h a x=130 -> [(1106, 1108), (1150, 1152)]
+  REF125  carte 854..1187 | nom 886..906 | quartier 1066..1085
+  CAP2400 carte 924..1192 | nom 961..982 | quartier 1138..1152
+  REF  pad haut (bord->nom) = 30  pad bas (quartier->bord) = 100
+  CAP  pad haut (bord->nom) = 35  pad bas (quartier->bord) = 38
+
+== 8. DEBORDEMENT : ou la derniere carte est-elle coupee ? ==
+  CAP2400  bords de cartes a x=90 -> [(896, 898), (924, 926), (1190, 1192), (1208, 1210), (1523, 1525), (1541, 1543), (1807, 1809), (1825, 1827), (1929, 1931)]
+  CAP1920  bords de cartes a x=90 -> [(795, 797), (823, 825), (1089, 1091), (1107, 1109), (1449, 1451)]
+  (conteneur : CAP2400 896..1931 ; CAP1920 795..1451)
+
+== 9. 1920 : CTA, note, cerne bas, et le dock ==
+  cerne bas 1650..1653 ; CTA 1484..1576 ; hauteur image 1920
+  note de bas bbox = (104, 1598, 975, 1621)
+  bande sous le cerne (y 1660..1700) mediane = (17, 24, 27)
+
+== 10. 'LA SEMAINE PASSEE' : bbox reelle des fenetres de 04 ==
+  REF170   bbox = (714, 1487, 963, 1504)
+  CAP2400b bbox = (704, 976, 964, 994)

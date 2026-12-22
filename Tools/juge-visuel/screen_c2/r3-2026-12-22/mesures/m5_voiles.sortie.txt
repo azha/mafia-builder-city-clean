@@ -1,0 +1,20 @@
+  ouvre cadre140-1080x2102.png             1080x2102  cerne (21,452)
+  ouvre E10_Filire_1080x2400.png           1080x2400  cerne (18,522)
+
+===== pann  (voile NOIR 18 CSS = 65 px) — profil depuis le FILET DROIT vers l'intérieur =====
+  REF:   6px:#0d131c   16px:#0e141d   26px:#0f151f   36px:#0f151f   46px:#0f1620   56px:#101621   66px:#101621   76px:#101721   86px:#101721
+       canal B du filet vers le centre : [28, 29, 31, 31, 32, 33, 33, 33, 33]  amplitude 5
+  CAP:   6px:#0d1622   16px:#0d1622   26px:#0d1622   36px:#0d1622   46px:#0d1622   56px:#0d1622   66px:#0d1622   76px:#0d1622   86px:#0d1622
+       canal B du filet vers le centre : [34, 34, 34, 34, 34, 34, 34, 34, 34]  amplitude 0
+
+===== elast (voile NOIR 22 CSS = 79 px) — profil depuis le FILET DROIT vers l'intérieur =====
+  REF:   6px:#090a0b   16px:#090b0c   26px:#0a0c0c   36px:#0a0c0d   46px:#0b0d0e   56px:#0b0d0e   66px:#0b0d0e   76px:#0c0d0e   86px:#0c0e0e
+       canal B du filet vers le centre : [11, 12, 12, 13, 14, 14, 14, 14, 14]  amplitude 3
+  CAP:   6px:#0d0d0d   16px:#0d0d0d   26px:#0d0d0d   36px:#0d0d0d   46px:#0d0d0d   56px:#0d0d0d   66px:#0d0d0d   76px:#0d0d0d   86px:#0d0d0d
+       canal B du filet vers le centre : [13, 13, 13, 13, 13, 13, 13, 13, 13]  amplitude 0
+
+===== fen#3 (voile CYAN 10 CSS = 36 px) — profil depuis le FILET DROIT vers l'intérieur =====
+  REF:   6px:#0f181f   16px:#0d141c   26px:#0b1119   36px:#0a0f17   46px:#0a0f17   56px:#0a0f17   66px:#0a0f17   76px:#0a0f17   86px:#0a0f17
+       canal B du filet vers le centre : [31, 28, 25, 23, 23, 23, 23, 23, 23]  amplitude 8
+  CAP:   6px:#11181e   16px:#0f131b   26px:#0f131b   36px:#0f131b   46px:#0f131b   56px:#0f131b   66px:#0f131b   76px:#0f131b   86px:#0f131b
+       canal B du filet vers le centre : [30, 27, 27, 27, 27, 27, 27, 27, 27]  amplitude 3
