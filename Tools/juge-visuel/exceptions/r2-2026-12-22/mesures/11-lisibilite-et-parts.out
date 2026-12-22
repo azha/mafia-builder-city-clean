@@ -1,0 +1,47 @@
+REF : reference-⑨-1080x2102.png taille=(1080, 2102)
+CAP : 066-screen-5-exceptions-1080x2400.png taille=(1080, 2400)
+
+=== CONTROLE POSITIF : contraste du libelle du CTA, memes couleurs des deux cotes ===
+  encre (147,64,44) sur creme (217,204,169) = 4.37:1
+
+=== (a) fond LOCAL sous le nom du premier (bande de 6 px sous le texte) ===
+  REF fond sous le nom, y=1080, x 120..300 :
+     (17, 15, 12)  x180 px  L_rel=0.0049
+  CAP fond sous le nom, y=1432, x 60..370 :
+     (28, 19, 10)  x169 px  L_rel=0.0073
+     (29, 19, 10)  x64 px  L_rel=0.0075
+     (59, 43, 19)  x39 px  L_rel=0.0270
+     (61, 45, 20)  x38 px  L_rel=0.0292
+
+  contraste du creme de nom (217,204,169) sur chacun de ces fonds :
+     REF fond (19,16,11)   : 11.89:1
+     CAP fond de bandeau (33,22,12) : 11.11:1
+     CAP rectangle chaud (119,75,40): 4.66:1
+
+=== (b) part d'aire du creme du CTA ===
+  REF CTA 1003x209 = 209627 px, soit 9.32 % de l'ecran
+  CAP CTA 1009x167 = 168503 px, soit 6.50 % de l'ecran
+
+=== (c) parts verticales des zones (% de la hauteur d'ecran) ===
+  --- REF (H=2094) ---
+     chrome             y     4..  220  h= 216   10.3 %
+     decor photo        y   220..  719  h= 499   23.8 %
+     bandeau sombre     y   720..  922  h= 202    9.6 %
+     rail d'or          y   923..  993  h=  70    3.3 %
+     noms + legendes    y   994.. 1150  h= 156    7.4 %
+     buste + bulle      y  1190.. 1646  h= 456   21.8 %
+     CTA                y  1683.. 1891  h= 208    9.9 %
+     archives           y  1935.. 2053  h= 118    5.6 %
+  --- CAP (H=2400) ---
+     chrome             y     0..    0  h=   0    0.0 %
+     decor photo        y     0.. 1295  h=1295   54.0 %
+     bandeau sombre     y  1296.. 1461  h= 165    6.9 %
+     rail d'or          y  1462.. 1552  h=  90    3.8 %
+     noms + legendes    y  1390.. 1430  h=  40    1.7 %
+     buste + bulle      y  1570.. 1989  h= 419   17.5 %
+     CTA                y  2047.. 2213  h= 166    6.9 %
+     archives           y  2242.. 2363  h= 121    5.0 %
+
+  bloc de contenu (haut de la ligne du soir -> bas des archives) :
+     REF y 661..2053 = 1392 px = 66.5 % de 2094
+     CAP y 1031..2363 = 1332 px = 55.5 % de 2400

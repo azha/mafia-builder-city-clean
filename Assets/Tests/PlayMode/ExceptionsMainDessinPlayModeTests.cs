@@ -87,8 +87,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(medDix, "le médaillon de celui qui parle, sur ⑩");
             Transform rangeeDix = medDix.parent;
             Transform rangeeNeuf = ecran.ParlePourTest.transform;
-            CollectionAssert.AreEqual(new[] { "MedaillonParleur", "QueueBulle", "Bulle" }, Enfants(rangeeDix),
-                "le même arbre que ⑨ : médaillon, queue, bulle");
+            CollectionAssert.AreEqual(new[] { "MedaillonParleur", "Bulle", "QueueBulle" }, Enfants(rangeeDix),
+                "le même arbre que ⑨ : médaillon, bulle, queue (peinte par-dessus son liseré)");
             Assert.AreEqual("Parle", rangeeDix.name);
             Assert.AreEqual("Parle", rangeeNeuf.name);
 

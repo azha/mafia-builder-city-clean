@@ -1,0 +1,158 @@
+REF : reference-⑨-1080x2102.png taille=(1080, 2102)
+CAP : 066-screen-5-exceptions-1080x2400.png taille=(1080, 2400)
+
+=== (a) medaillon 1 de la FILE, sur son lisere d'or ===
+  REF : x 104..359 (l=256) y 780..1009 (h=230) ratio h/l=0.898
+  CAP : x 101..309 (l=209) y 1120..1358 (h=239) ratio h/l=1.144
+
+=== (b) QUEUE de la bulle : x le plus a gauche du navy, ligne par ligne ===
+  REF : bord gauche du corps (max) = x 291
+    y=1480 bord=240 saillie=51 px
+    y=1484 bord=240 saillie=51 px
+    y=1488 bord=240 saillie=51 px
+    y=1492 bord=240 saillie=51 px
+    y=1496 bord=240 saillie=51 px
+    y=1500 bord=240 saillie=51 px
+    y=1504 bord=240 saillie=51 px
+    y=1508 bord=240 saillie=51 px
+    y=1512 bord=240 saillie=51 px
+    y=1516 bord=240 saillie=51 px
+    y=1520 bord=240 saillie=51 px
+    y=1524 bord=240 saillie=51 px
+    y=1528 bord=240 saillie=51 px
+    y=1532 bord=240 saillie=51 px
+    y=1536 bord=291 saillie=0 px
+    y=1540 bord=240 saillie=51 px
+    y=1544 bord=240 saillie=51 px
+    y=1548 bord=291 saillie=0 px
+    y=1552 bord=291 saillie=0 px
+    y=1556 bord=240 saillie=51 px
+    y=1560 bord=240 saillie=51 px
+    y=1564 bord=280 saillie=11 px
+    y=1568 bord=276 saillie=15 px
+    y=1572 bord=240 saillie=51 px
+    y=1576 bord=240 saillie=51 px
+    y=1580 bord=250 saillie=41 px
+    y=1584 bord=260 saillie=31 px
+    y=1588 bord=240 saillie=51 px
+    y=1592 bord=240 saillie=51 px
+    y=1596 bord=243 saillie=48 px
+    y=1600 bord=275 saillie=16 px
+    y=1604 bord=279 saillie=12 px
+    y=1608 bord=240 saillie=51 px
+    y=1612 bord=240 saillie=51 px
+    y=1616 bord=240 saillie=51 px
+  CAP : bord gauche du corps (max) = x 295
+    y=1860 bord=292 saillie=3 px
+    y=1864 bord=292 saillie=3 px
+    y=1868 bord=292 saillie=3 px
+    y=1872 bord=292 saillie=3 px
+    y=1876 bord=292 saillie=3 px
+    y=1880 bord=292 saillie=3 px
+    y=1884 bord=292 saillie=3 px
+    y=1888 bord=292 saillie=3 px
+    y=1892 bord=292 saillie=3 px
+    y=1896 bord=292 saillie=3 px
+    y=1900 bord=292 saillie=3 px
+    y=1904 bord=292 saillie=3 px
+    y=1908 bord=292 saillie=3 px
+    y=1912 bord=292 saillie=3 px
+    y=1916 bord=292 saillie=3 px
+    y=1920 bord=292 saillie=3 px
+    y=1924 bord=292 saillie=3 px
+    y=1928 bord=292 saillie=3 px
+    y=1932 bord=292 saillie=3 px
+    y=1936 bord=292 saillie=3 px
+    y=1940 bord=292 saillie=3 px
+    y=1944 bord=292 saillie=3 px
+    y=1948 bord=292 saillie=3 px
+    y=1952 bord=292 saillie=3 px
+    y=1956 bord=292 saillie=3 px
+    y=1960 bord=292 saillie=3 px
+    y=1964 bord=292 saillie=3 px
+    y=1968 bord=292 saillie=3 px
+    y=1972 bord=292 saillie=3 px
+    y=1976 bord=293 saillie=2 px
+    y=1980 bord=294 saillie=1 px
+    y=1984 bord=295 saillie=0 px
+    y=1988 bord=291 saillie=4 px
+
+=== (c) marqueur ▼ au-dessus du premier (or vif, au-dessus du medaillon) ===
+  REF : x 196..219 (l=24) y 762..785 (h=24) rgb(centre)=(237, 196, 103)
+  CAP : x 142..268 (l=127) y 1111..1154 (h=44) rgb(centre)=(242, 201, 106)
+
+=== (d) trait de gravite sous le medaillon 1 ===
+  REF : ligne la plus 'encree' y=1023 (n=122 px colores)
+    y=1008  rgb(x=200)=(176, 141, 62)
+    y=1009  rgb(x=200)=(176, 141, 62)
+    y=1010  rgb(x=200)=(47, 34, 17)
+    y=1011  rgb(x=200)=(48, 34, 17)
+    y=1012  rgb(x=200)=(48, 34, 17)
+    y=1013  rgb(x=200)=(49, 34, 17)
+    y=1014  rgb(x=200)=(49, 34, 17)
+    y=1015  rgb(x=200)=(50, 35, 17)
+    y=1016  rgb(x=200)=(51, 35, 18)
+    y=1017  rgb(x=200)=(53, 35, 18)
+    y=1018  rgb(x=200)=(54, 35, 18)
+    y=1019  rgb(x=200)=(55, 34, 19)
+    y=1020  rgb(x=200)=(55, 35, 19)
+    y=1021  rgb(x=200)=(107, 57, 35)
+    y=1022  rgb(x=200)=(109, 57, 36)
+    y=1023  rgb(x=200)=(110, 58, 36)
+    y=1024  rgb(x=200)=(112, 58, 36)
+    y=1025  rgb(x=200)=(115, 58, 37)
+    y=1026  rgb(x=200)=(115, 59, 37)
+    y=1027  rgb(x=200)=(117, 59, 38)
+    y=1028  rgb(x=200)=(119, 59, 39)
+    y=1029  rgb(x=200)=(120, 61, 40)
+    y=1030  rgb(x=200)=(122, 61, 41)
+    y=1031  rgb(x=200)=(56, 32, 19)
+    y=1032  rgb(x=200)=(55, 32, 19)
+    y=1033  rgb(x=200)=(54, 31, 19)
+    y=1034  rgb(x=200)=(51, 29, 18)
+    y=1035  rgb(x=200)=(50, 29, 18)
+    y=1036  rgb(x=200)=(47, 27, 18)
+    y=1037  rgb(x=200)=(46, 27, 17)
+    y=1038  rgb(x=200)=(43, 26, 16)
+    y=1039  rgb(x=200)=(41, 26, 15)
+  CAP : ligne la plus 'encree' y=1355 (n=134 px colores)
+    y=1355  rgb(x=200)=(153, 122, 56)
+    y=1356  rgb(x=200)=(176, 141, 62)
+    y=1357  rgb(x=200)=(176, 141, 62)
+    y=1358  rgb(x=200)=(176, 141, 62)
+    y=1359  rgb(x=200)=(36, 24, 13)
+    y=1360  rgb(x=200)=(36, 24, 13)
+    y=1361  rgb(x=200)=(36, 24, 13)
+    y=1362  rgb(x=200)=(36, 24, 13)
+    y=1363  rgb(x=200)=(35, 24, 13)
+    y=1364  rgb(x=200)=(35, 23, 13)
+    y=1365  rgb(x=200)=(35, 23, 13)
+    y=1366  rgb(x=200)=(35, 23, 13)
+    y=1367  rgb(x=200)=(35, 23, 13)
+    y=1368  rgb(x=200)=(35, 23, 13)
+    y=1369  rgb(x=200)=(127, 212, 217)
+    y=1370  rgb(x=200)=(127, 212, 217)
+    y=1371  rgb(x=200)=(127, 212, 217)
+    y=1372  rgb(x=200)=(127, 212, 217)
+    y=1373  rgb(x=200)=(127, 212, 217)
+    y=1374  rgb(x=200)=(127, 212, 217)
+    y=1375  rgb(x=200)=(127, 212, 217)
+    y=1376  rgb(x=200)=(127, 212, 217)
+    y=1377  rgb(x=200)=(127, 212, 217)
+    y=1378  rgb(x=200)=(127, 212, 217)
+    y=1379  rgb(x=200)=(127, 212, 217)
+    y=1380  rgb(x=200)=(34, 22, 12)
+    y=1381  rgb(x=200)=(34, 22, 12)
+    y=1382  rgb(x=200)=(34, 22, 12)
+    y=1383  rgb(x=200)=(34, 22, 12)
+    y=1384  rgb(x=200)=(33, 22, 12)
+    y=1385  rgb(x=200)=(33, 22, 12)
+    y=1386  rgb(x=200)=(33, 22, 12)
+    y=1387  rgb(x=200)=(33, 22, 12)
+    y=1388  rgb(x=200)=(33, 22, 12)
+    y=1389  rgb(x=200)=(33, 22, 12)
+    y=1390  rgb(x=200)=(33, 22, 12)
+    y=1391  rgb(x=200)=(33, 22, 12)
+    y=1392  rgb(x=200)=(33, 22, 12)
+    y=1393  rgb(x=200)=(33, 22, 12)
+    y=1394  rgb(x=200)=(32, 21, 12)

@@ -107,7 +107,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(b.Find("Bord"), "le liseré (M5)");
             Transform queue = rangee.Find("QueueBulle");
             Assert.IsNotNull(queue, "la queue de la bulle (M4)");
-            Assert.AreEqual(b.GetSiblingIndex() - 1, queue.GetSiblingIndex(), "juste avant la bulle, donc dessous");
+            Assert.AreEqual(b.GetSiblingIndex() + 1, queue.GetSiblingIndex(), "juste après la bulle : un `::before` couvre le bord à la jonction");
             Assert.IsTrue(queue.GetComponent<LayoutElement>().ignoreLayout);
 
             TextMeshProUGUI nom = b.Find("QuiNom").GetComponent<TextMeshProUGUI>();
