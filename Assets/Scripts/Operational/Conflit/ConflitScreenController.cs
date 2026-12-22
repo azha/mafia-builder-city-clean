@@ -1149,11 +1149,7 @@ namespace MafiaCleanCity.Operational
             Image image = AjouterFond(fond, CouleurLocale("#141a21"));
             image.raycastTarget = false;
             RectTransform rt = (RectTransform)fond.transform;
-            Etirer(rt);
-            // Le parent suit les gouttières du contenu, mais la bande froide est une rupture de
-            // bord à bord dans la maquette.
-            rt.offsetMin = new Vector2(-PxTrait(13f), 0f);
-            rt.offsetMax = new Vector2(PxTrait(13f), 0f);
+            Etirer(rt);   // le pied est pleine largeur : la bande froide va de bord à bord
             GameObject filet = NouveauUI("Filet", fond.transform);
             Image trait = AjouterFond(filet, CouleurLocale("#2c3640"));
             trait.raycastTarget = false;
@@ -1376,16 +1372,21 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(tableGo, flexibleHeight: 0);
             tableRoot = tableGo.transform;
 
-            // `.cfl6 .bas` suit immédiatement la dernière famille. Elle appartient donc au flux
-            // défilant : sur un écran haut elle ne se détache pas du dossier, et sur un écran court
-            // elle reste atteignable avec le reste du contenu au lieu de masquer Saltline.
-            GameObject piedGo = NouveauUI("Pied", contenuGo.transform);
+            // `.cfl6 .bas` : ÉPINGLÉ au bas de l'écran, au-dessus du dock, HORS du défilement (f2 22/12, défaut A : à 1920 le geste
+            // principal était sous la ligne de flottaison à l'arrivée). La fenêtre défilante s'arrête à son bord haut (`PiedEpingle`).
+            GameObject piedGo = NouveauUI("Pied", racine.transform);
+            RectTransform prt = (RectTransform)piedGo.transform;
+            prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1f, 0f);
+            prt.pivot = new Vector2(0.5f, 0f);
+            prt.anchoredPosition = new Vector2(0f, ShellChrome.BottomInsetPx);
+            prt.sizeDelta = Vector2.zero;
             VerticalLayoutGroup vp = piedGo.AddComponent<VerticalLayoutGroup>();
             vp.spacing = Px(8f);
-            vp.padding = new RectOffset(PxTrait(1f), PxTrait(1f), PxTrait(9f), PxTrait(15f));
+            vp.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(9f), PxTrait(15f));   // gouttière 13 + retrait 1
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
-            AddLayoutElement(piedGo, flexibleHeight: 0);
+            piedGo.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            piedGo.AddComponent<PiedEpingle>().fenetre = corps;
             piedRoot = piedGo.transform;
 
             GameObject erreurGo = NouveauUI("Erreur", contenuGo.transform);
@@ -1397,6 +1398,19 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform tableRoot, piedRoot, erreurRoot, rentreRoot, enCoursRoot, coupRoot;
+
+        /// <summary>Le pied épinglé a une hauteur VARIABLE (réplique, refus, recrutement, vide en erreur) : la fenêtre défilante
+        /// remonte son bord bas à chaque changement, pour que rien ne passe sous le geste.</summary>
+        private sealed class PiedEpingle : UnityEngine.EventSystems.UIBehaviour
+        {
+            public RectTransform fenetre;
+
+            protected override void OnRectTransformDimensionsChange()
+            {
+                if (fenetre == null) return;
+                fenetre.offsetMin = new Vector2(0f, ShellChrome.BottomInsetPx + ((RectTransform)transform).rect.height);
+            }
+        }
 
         /// <summary>Une section verticale vide (hauteur nulle tant qu'elle n'a pas d'enfant).</summary>
         private Transform NouvelleSection(Transform parent, string nom)

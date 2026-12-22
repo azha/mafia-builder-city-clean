@@ -119,7 +119,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(sr.viewport.TryGetComponent<RectMask2D>(out _), "la fenêtre coupe ce qui dépasse (RectMask2D)");
             Assert.IsTrue(sr.content.IsChildOf(sr.viewport), "le contenu est DANS la fenêtre");
 
-            foreach (string section in new[] { "Titre", "SousTitre", "Rentre", "EnCours", "Coup", "Table", "Pied", "Erreur" })
+            foreach (string section in new[] { "Titre", "SousTitre", "Rentre", "EnCours", "Coup", "Table", "Erreur" })
             {
                 Transform t = sr.content.Find(section);
                 Assert.IsTrue(t != null, $"la section {section} n'est pas sous le contenu qui défile");
@@ -130,12 +130,15 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(decor != null, "le décor de scène est posé sous ConflitRoot");
             Assert.Less(decor.GetSiblingIndex(), sr.viewport.GetSiblingIndex(), "le décor est un frère AVANT la fenêtre : dessiné SOUS elle");
             Assert.IsTrue(racine.Find("SceneHaute") == null, "plus de silhouettes procédurales : la scène est celle du décor");
+            // Le PIED est ÉPINGLÉ (f2 22/12) : frère de la fenêtre, jamais dessus — la fenêtre s'arrête à son bord haut.
+            Transform pied = racine.Find("Pied");
+            Assert.IsTrue(pied != null, "le pied est épinglé sous ConflitRoot, hors du défilement");
             var horsFenetre = new List<string>();
             var nonMasquables = new List<string>();
             foreach (Graphic g in racine.GetComponentsInChildren<Graphic>(true))
             {
                 if (g.transform == racine) continue;   // un fond plein écran éventuel
-                if (!g.transform.IsChildOf(sr.viewport) && !g.transform.IsChildOf(decor)) horsFenetre.Add(g.name);
+                if (!g.transform.IsChildOf(sr.viewport) && !g.transform.IsChildOf(decor) && !g.transform.IsChildOf(pied)) horsFenetre.Add(g.name);
                 else if (!(g is MaskableGraphic mg) || !mg.maskable) nonMasquables.Add(g.name);
             }
             Assert.IsEmpty(horsFenetre, "des Graphic hors de la fenêtre dessineraient par-dessus le chrome : " + string.Join(", ", horsFenetre));
@@ -165,16 +168,16 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(contenu, fenetre * 1.5f, $"40 rentrés doivent dépasser la fenêtre (contenu {contenu}, fenêtre {fenetre})");
             Assert.AreEqual(40, CompterNoms(sr.content, "DejaRentre_"), "chaque rentré a sa ligne : rien n'est coupé à la source");
 
-            sr.verticalNormalizedPosition = 0f;   // tout en bas
-            Canvas.ForceUpdateCanvases();
-            yield return null;
-            Transform bouton = sr.content.Find("Pied/LEnvoyerCeSoir");
+            // SANS défiler (à l'arrivée) : le geste est à l'écran, sous la fenêtre et au-dessus du dock.
+            Transform bouton = RacineEcran().transform.Find("Pied/LEnvoyerCeSoir");
             Assert.IsTrue(bouton != null, "le bouton d'envoi existe");
-            Vector3[] coins = new Vector3[4], fen = new Vector3[4];
+            Vector3[] coins = new Vector3[4], fen = new Vector3[4], ecranCoins = new Vector3[4];
             ((RectTransform)bouton).GetWorldCorners(coins);
             sr.viewport.GetWorldCorners(fen);
-            Assert.GreaterOrEqual(coins[0].y, fen[0].y - 1f, "le bouton devient atteignable au bas du défilement");
-            Assert.LessOrEqual(coins[1].y, fen[1].y + 1f, "le bouton reste dans la fenêtre masquée");
+            ((RectTransform)RacineEcran().transform).GetWorldCorners(ecranCoins);
+            Assert.Greater(coins[1].y - coins[0].y, 0f, "bouton de hauteur nulle : la mesure ne vaudrait rien");
+            Assert.GreaterOrEqual(coins[0].y, ecranCoins[0].y - 1f, "le bouton est dans l'écran à l'arrivée");
+            Assert.LessOrEqual(coins[1].y, fen[0].y + 1f, "la fenêtre défilante s'arrête au-dessus du geste : rien ne passe dessous");
         }
 
         private static int CompterNoms(Transform racine, string prefixe)
