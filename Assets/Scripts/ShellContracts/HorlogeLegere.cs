@@ -41,6 +41,8 @@ namespace MafiaCleanCity.Shell
                 ? MinutesParJourDeJeu.Value * SecondesParMinuteDeJeu.Value / 60.0 : (double?)null;
     }
 
+    /// <remarks>Vit dans ShellContracts depuis TD-1330 : ⑧ (assembly Operational, que Shell référence) compare les cycles d'un plan à la minute de jeu
+    /// et ne peut pas voir Shell ; la route reste nommée à UN seul endroit (garde H4).</remarks>
     public static class HorlogeLegere
     {
         public static class Cles
@@ -62,7 +64,7 @@ namespace MafiaCleanCity.Shell
 
         /// <summary>La valeur brute d'une clé dans le corps (n'importe quel niveau d'imbrication : l'enveloppe ne compte pas), ou null si
         /// la clé est ABSENTE. Le littéral JSON `null` est rendu tel quel (« null ») : présent-mais-null ≠ absent.</summary>
-        internal static string Brut(string json, string nom)
+        public static string Brut(string json, string nom)
         {
             if (string.IsNullOrEmpty(json)) return null;
             var m = Cle(nom).Match(json);

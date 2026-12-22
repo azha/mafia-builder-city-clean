@@ -158,6 +158,12 @@ namespace MafiaCleanCity.Operational.Lieutenant
     /// ESCALATE_TO_PLAYER). La durée est FIXE au back (aucun champ). 200 → `{ issued: true, order_id }`.</summary>
     [Serializable] public class StandingOrderIssueRequest { public string rule_source; public string lapse_action; }
 
+    /// <summary>La réponse de l'émission, `lieutenant.controller.ts:592` : `{ issued: true, order_id }`. L'`order_id` est ce que le plan
+    /// d'exécution engage (TD-1330) ; non déclaré, `JsonUtility` le jetait en silence (forme G).</summary>
+    [Serializable] public class StandingOrderIssueResponseDto { public bool issued; public string order_id; }
+    [Serializable] public class StandingOrderIssueEnvelope { public StandingOrderIssuePayload payload; }
+    [Serializable] public class StandingOrderIssuePayload { public StandingOrderIssueResponseDto data; }
+
     /// <summary>`POST /v1/lieutenants/:id/standing-order/decision` — corps `{ kind }` ∈ RENEW | REVOKE | PROMOTE_TO_DEFAULT.</summary>
     [Serializable] public class StandingOrderDecisionRequest { public string kind; }
 

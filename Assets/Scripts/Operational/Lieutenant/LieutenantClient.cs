@@ -234,10 +234,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         }
 
         /// <summary>`POST /v1/lieutenants/:id/standing-order` — SIGNER un ordre permanent : la règle de l'éditeur de ⑧ (sérialisée par
-        /// `RuleModel.SerializeRules`, UNE seule) + la `lapse_action`. 200 → onOk ; non-2xx → onInvalid(code, diagnostics DSL du 422,
+        /// `RuleModel.SerializeRules`, UNE seule) + la `lapse_action`. 200 → onOk(réponse, dont l'`order_id`) ; non-2xx → onInvalid(code, diagnostics DSL du 422,
         /// message) — le MÊME traitement que l'attache d'un script (422 de compilation, 409 un ordre déjà actif, 404 non possédé).</summary>
         public IEnumerator IssueStandingOrder(string lieutenantId, string ruleSource, string lapseAction, string bearer,
-            Action onOk, Action<long, DslDiagnostic[], string> onInvalid)
+            Action<StandingOrderIssueResponseDto> onOk, Action<long, DslDiagnostic[], string> onInvalid)
         {
             string url = Url($"/{lieutenantId}/standing-order");
             string body = JsonUtility.ToJson(new StandingOrderIssueRequest { rule_source = ruleSource ?? string.Empty, lapse_action = lapseAction });
@@ -252,7 +252,15 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 MafiaCleanCity.ClientHttp.Idempotent(req);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
-                if (req.result == UnityWebRequest.Result.Success) onOk?.Invoke();
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    // Un 2xx a ÉMIS l'ordre, même si son corps est illisible : le dire refusé serait faux. `order_id` manque alors, et
+                    // l'écran n'engage pas de cycle (« Engager un cycle » le fera, sur l'ordre que la timeline sert).
+                    StandingOrderIssueResponseDto dto = null;
+                    try { dto = JsonUtility.FromJson<StandingOrderIssueEnvelope>(req.downloadHandler.text)?.payload?.data; }
+                    catch (Exception ex) { Debug.LogWarning("[Lieutenant] réponse d'émission illisible : " + ex.Message); }
+                    onOk?.Invoke(dto ?? new StandingOrderIssueResponseDto { issued = true });
+                }
                 else onInvalid?.Invoke(req.responseCode, ParseDiagnostics(req), ReadableError(req));
             }
         }
@@ -406,7 +414,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // Map a non-2xx into a readable string. We surface the lieutenant error envelope's human `message` (a dev/EN
         // sentence) rather than a raw HTTP code to the player (F2: never a bare 503). The status is passed separately to
         // onErr for the wiring assertion / logs. (T3 will additionally render the 422 `details` DslDiagnostic[] inline.)
-        private static string ReadableError(UnityWebRequest req)
+        internal static string ReadableError(UnityWebRequest req)
         {
             string text = req.downloadHandler != null ? req.downloadHandler.text : null;
             // table 67 (26/09) : la phrase SERVIE du refus d'abord (clé + payload_vars résolues) ; le message de développeur n'est plus

@@ -42,6 +42,7 @@ namespace MafiaCleanCity.Tests
         /// puis s'inscrit si elle est verte (ou sort avec sa raison). Ne fait que rétrécir.</summary>
         internal static readonly HashSet<string> NonInscritesConnues = new HashSet<string>
         {
+            "PlansExecution",   // CLIENT-3, 22/12/2026 (TD-1330) : écrite sans créneau, JAMAIS jouée ; exige un back qui sert `current_standing_order_id` (c8dc0f01).
             // (㉑ EcranMarche : SORTIE de cette dette le 12/11/2026 — jouée seule, 14/14, inscrite au filtre de MafiaCI.)
             // 16 → 1 le 26/09 (créneau CLIENT-1, pile 256de0f8) : les 15 autres lancées et inscrites vertes (EtatDuShell verte après
             // de887d7d). ManometreOracle est SORTIE de la dette le 11/11/2026 (TD-884, CLIENT-2) : réécrite sur RenderTexture + caméra, le
