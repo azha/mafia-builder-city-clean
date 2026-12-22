@@ -300,12 +300,12 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
         {
             var ecran = Monter();
             yield return null; yield return null; yield return null;
-            Transform fiche = ecran.transform.Find("Fiche");
+            Transform fiche = ecran.transform.Find("Defile/Contenu/Fiche");
             Assert.IsNotNull(fiche, "le dépôt est une fiche de papier (`.depot`, cadre 33)");
             Color plaque = fiche.GetComponent<UnityEngine.UI.Image>().color;
             Assert.AreEqual(1f, plaque.a, 0.001f, "la plaque est opaque");
             foreach (string nom in new[] { "DepotTitre", "Cible", "Effet", "Prix", "Deposer", "Avert" })
-                Assert.AreSame(fiche, ecran.transform.Find("Fiche/" + nom)?.parent, nom + " est DANS la fiche (jamais posé directement sur le liège)");
+                Assert.AreSame(fiche, ecran.transform.Find("Defile/Contenu/Fiche/" + nom)?.parent, nom + " est DANS la fiche (jamais posé directement sur le liège)");
             int lus = 0;
             foreach (TMPro.TextMeshProUGUI t in fiche.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
@@ -396,7 +396,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     Assert.IsTrue(ecran.EtatVide, "prémisse : 18 × 404 ⇒ aucune file ouverte, l'état vide");
 
                     var support = (RectTransform)host.transform.Find("Decor/Support");
-                    var fiche = (RectTransform)host.transform.Find("Fiche");
+                    var fiche = (RectTransform)host.transform.Find("Defile/Contenu/Fiche");
                     float pxParCss = BancVide.W / 300f;
                     var cs = new Vector3[4]; var cf = new Vector3[4];
                     support.GetWorldCorners(cs); fiche.GetWorldCorners(cf);

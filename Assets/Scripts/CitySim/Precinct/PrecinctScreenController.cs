@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Theme;
+using MafiaCleanCity.CitySim.Inspection;
 using TMPro;
 
 namespace MafiaCleanCity.CitySim.Precinct
@@ -79,7 +80,8 @@ namespace MafiaCleanCity.CitySim.Precinct
         private Transform mountParent;
         private RectTransform corps;
         private TextMeshProUGUI videTexte;
-        private UnityEngine.UI.Image videIllustration;
+        private GameObject videFiche;
+        private TextMeshProUGUI sousTitre;
 
         private void Awake() => Init();
 
@@ -169,6 +171,14 @@ namespace MafiaCleanCity.CitySim.Precinct
             if (quartier <= 0) yield break;
             System.Collections.Generic.List<MafiaCleanCity.CityMap.DistrictDto> districts = null;
             yield return new MafiaCleanCity.CityMap.WorldApiClient { BaseUrl = baseUrl }.GetDistricts(d => districts = d, e => DerniereErreur = e);
+            // le sous-titre du tableau (cadre 31) : le nombre de commissariats est celui que le monde SERT
+            var commissariats = new System.Collections.Generic.HashSet<int>();
+            if (districts != null) foreach (var d in districts) if (d != null && d.precinct_id > 0) commissariats.Add(d.precinct_id);
+            if (commissariats.Count > 0)
+            {
+                string combien = commissariats.Count == 6 ? "six" : commissariats.Count.ToString();
+                sousTitre.text = $"{combien} commissariats · relevé de nos guetteurs";
+            }
             int precinct = PrecinctDuJoueur.PrecinctServi(districts, quartier);
             if (precinct > 0) precinctId = precinct.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
@@ -180,7 +190,7 @@ namespace MafiaCleanCity.CitySim.Precinct
 
             EtatVide = Croyance == null && Patrouille == null;
             videTexte.gameObject.SetActive(EtatVide);
-            if (videIllustration != null) videIllustration.gameObject.SetActive(EtatVide);
+            videFiche.SetActive(EtatVide);
             if (EtatVide)
             {
                 // table 63 : QUAND la mémoire du commissariat du quartier sur le joueur est vide (les deux lectures 404)
@@ -291,6 +301,7 @@ namespace MafiaCleanCity.CitySim.Precinct
             // district à 0,45, le voile, le LIÈGE (`circle farthest-corner at 30% 20%`) — DÉCLARÉS au catalogue. Il remplace l'aplat
             // `surfaceBase` ; son `Decor/Capteur` garde le bloqueur de raycast que portait cet aplat.
             DecorPose decor = DecorDeScene.Poser(transform, DecorsDeScene.Precinct);
+            PapiersDePolice.Bords(decor);
 
             VerticalLayoutGroup v = gameObject.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset((int)Px(10f), (int)Px(10f),
@@ -303,28 +314,24 @@ namespace MafiaCleanCity.CitySim.Precinct
             v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.UpperCenter;
             // §5.6 du design : la pile commence SOUS max(barre, bande de scène 10 %), comme le liège de la maquette.
-            DecorDeScene.ReserverLaBande(v, decor, Px(8f));
+            DecorDeScene.ReserverLaBande(v, decor, 0f);
 
-            TextMeshProUGUI titre = Texte(transform, "Titre", "LE COMMISSARIAT", Px(13f), Or,
-                                          DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-            titre.characterSpacing = 18f;
+            // le liseré haut du tableau est posé par `Bords`, au bord du liège
+            sousTitre = PapiersDePolice.EnTeteDeLiege(transform, "Entete", "CE QU’ILS SAVENT", "relevé de nos guetteurs", 115f, Px);
 
             GameObject c = Bloc("Corps", transform, false, Px(9f));
             corps = (RectTransform)c.transform;
 
-            videTexte = Texte(transform, "Vide", "", Px(11f), Creme2,
+            // L'état vide se lit sur une FICHE punaisée : le texte clair posé sur le liège faisait 2,5:1.
+            videFiche = Bloc("FicheVide", transform, false, 0f);
+            videFiche.AddComponent<Image>().color = new Color32(0xe0, 0xd4, 0xb4, 255);
+            videFiche.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(20f), (int)Px(14f));
+            PapiersDePolice.Epingler(videFiche, -0.5f, Px);
+            videTexte = Texte(videFiche.transform, "Vide", "", Px(10.5f), new Color32(0x2b, 0x26, 0x22, 255),
                               DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             videTexte.enableWordWrapping = true;
             videTexte.gameObject.SetActive(false);
-
-            // ── L'ILLUSTRATION D'ÉTAT VIDE (⑰ Le commissariat) ──────────────────────────────────
-            // ⛔ Elle ACCOMPAGNE le message, elle ne le remplace pas : le message NOMME,
-            //    l'image lève seulement le doute « vide ou CASSÉ ? ». `null` n'enlève rien.
-            // ⚠️ Sujet « police » ← `Tools/fal/TABLE-SUJET-ECRAN.md` : il couvre ⑮ ET ⑰.
-            //    Mon appariement « évident » n'en voyait qu'un — la moitié du travail avec
-            //    l'apparence de la totalité.
-            videIllustration = MafiaCleanCity.Shell.EtatsVidesIllustres.Monter(transform, "police", Px(120f));
-            if (videIllustration != null) videIllustration.gameObject.SetActive(false);
+            videFiche.SetActive(false);
         }
 
         private static GameObject Bloc(string nom, Transform parent, bool horizontal, float espace)
