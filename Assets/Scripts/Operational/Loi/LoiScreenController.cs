@@ -352,17 +352,13 @@ namespace MafiaCleanCity.Operational
         {
             ViderEnfants(rosterRoot);
 
-            TextMeshProUGUI label = NouveauTexteFiche(rosterRoot, "RosterLabel",
-                Libelle.De("loi", "bloc", "VOS AVOCATS"), 8.5f,
-                DesignTokens.Current.onSurfaceSecondary, false);
-            label.characterSpacing = 4f;
-            TrackText(label.text);
+            TrackText(NouveauTitron(rosterRoot, "RosterLabel", Libelle.De("loi", "bloc", "VOS AVOCATS")).text);
 
             if (roster == null || roster.Length == 0)
             {
                 TextMeshProUGUI vide = NouveauTexteFiche(rosterRoot, "RosterVide",
                     MessageRosterVide, 9f,
-                    DesignTokens.Current.onSurfaceMuted, false);
+                    EncreSourde, false);
                 TrackText(vide.text);
                 return;
             }
@@ -446,11 +442,7 @@ namespace MafiaCleanCity.Operational
         {
             ViderEnfants(recruteRoot);
 
-            TextMeshProUGUI eyebrow = NouveauTexteFiche(recruteRoot, "RecruteLabel",
-                Libelle.De("loi", "bloc", "QUI PEUT VOUS DÉFENDRE"), 8.5f,
-                DesignTokens.Current.onSurfaceSecondary, false);
-            eyebrow.characterSpacing = 4f;
-            TrackText(eyebrow.text);
+            TrackText(NouveauTitron(recruteRoot, "RecruteLabel", Libelle.De("loi", "bloc", "QUI PEUT VOUS DÉFENDRE")).text);
 
             // ㉛ A3 / B2 (juge du 07/10) : la PASTILLE est encadrée (`.tag{border:1px solid currentColor}`) et sa couleur, comme son cadre,
             // vient de la recette mesurée du cadre 68 — « EN PLACE » est le vert #7fc99a (`Tag`), plus le turquoise du jeton de succès.
@@ -474,10 +466,12 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI info = NouveauTexteFiche(avert.transform, "InfoFiliere",
                 MettreEnGras(Libelle.De("loi", "bloc",
                     "La filière fait classer une affaire sans procès — mais elle se sert de gens " +
-                    "qui, un jour, peuvent parler à leur tour."), "filière"),
-                6.9f, DesignTokens.Current.onSurfaceMuted, false);
+                    "qui, un jour, peuvent parler à leur tour."), "filière")
+                    .Replace("<b>", "<color=#" + ColorUtility.ToHtmlStringRGB(EncreDuDit) + "><b>").Replace("</b>", "</b></color>"),   // `.pl-rien b{color:#cdd6e0}`
+                6.9f, EncreSourde, false);
             info.enableWordWrapping = true;
-            TrackText(info.text.Replace("<b>", "").Replace("</b>", ""));   // le corpus scanné reste le texte SERVI, sans balise
+            TrackText(info.text.Replace("<color=#" + ColorUtility.ToHtmlStringRGB(EncreDuDit) + ">", "").Replace("</color>", "")
+                               .Replace("<b>", "").Replace("</b>", ""));   // le corpus scanné reste le texte SERVI, sans balise
         }
 
         /// <summary>Le mot nommé, en gras, dans la phrase SERVIE (sa première occurrence, sans égard à la casse) ; la phrase telle quelle s'il n'y est pas.</summary>
@@ -534,11 +528,12 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(nom, flexibleWidth: 1);
 
             TextMeshProUGUI titre = NouveauTexteFiche(nom.transform, "Titre",
-                Libelle.De("loi", "bloc", titreLitteral), 10f, DesignTokens.Current.onSurfacePrimary, true);
+                Libelle.De("loi", "bloc", titreLitteral), 9f, DesignTokens.Current.onSurfacePrimary, true);
+            titre.font = DesignTokens.Current.hudSerifFont;   // `.n b{font:700 9px 'DejaVu Serif'}`
             TrackText(titre.text);
 
             TextMeshProUGUI sous = NouveauTexteFiche(nom.transform, "SousTitre",
-                Libelle.De("loi", "bloc", sousTitreLitteral), 8f, DesignTokens.Current.onSurfaceMuted, false);
+                Libelle.De("loi", "bloc", sousTitreLitteral), 6.4f, EncreSourde, false);
             sous.enableWordWrapping = true;
             TrackText(sous.text);
 
@@ -575,23 +570,19 @@ namespace MafiaCleanCity.Operational
         {
             ViderEnfants(affairesRoot);
 
-            TextMeshProUGUI label = NouveauTexteFiche(affairesRoot, "AffairesLabel",
-                Libelle.De("loi", "bloc", "AFFAIRES EN COURS"), 8.5f,
-                DesignTokens.Current.onSurfaceSecondary, false);
-            label.characterSpacing = 4f;
-            TrackText(label.text);
+            TrackText(NouveauTitron(affairesRoot, "AffairesLabel", Libelle.De("loi", "bloc", "AFFAIRES EN COURS")).text);
 
             int n = cases?.Length ?? 0;
             if (n == 0)
             {
                 TextMeshProUGUI vide = NouveauTexteFiche(affairesRoot, "AffairesVide",
                     MessageAffairesVide, 9f,
-                    DesignTokens.Current.onSurfaceMuted, false);
+                    EncreSourde, false);
                 TrackText(vide.text);
 
                 TextMeshProUGUI note = NouveauTexteFiche(affairesRoot, "AffairesNote",
                     NoteAffaires, 7.5f,
-                    DesignTokens.Current.onSurfaceMuted, false);
+                    EncreSourde, false);
                 note.enableWordWrapping = true;
                 TrackText(note.text);
                 return;
@@ -755,7 +746,7 @@ namespace MafiaCleanCity.Operational
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(16f), PxTrait(16f), PxTrait(14f), PxTrait(14f));
+            pile.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(10f), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`
             pile.spacing = Px(12f);
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
@@ -803,7 +794,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(basGo, PiedDEcran.PlaqueDuBas);
             VerticalLayoutGroup bas = basGo.AddComponent<VerticalLayoutGroup>();
             bas.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(9f) + PxTrait(2f), PxTrait(15f));
-            bas.spacing = Px(5f);
+            bas.spacing = Px(9f);   // `.pl-geste{margin-top:9px}` sous la voix
             bas.childControlWidth = true; bas.childControlHeight = true;
             bas.childForceExpandWidth = true; bas.childForceExpandHeight = false;
             AddLayoutElement(basGo, flexibleHeight: 0);
@@ -824,6 +815,9 @@ namespace MafiaCleanCity.Operational
         // ═══ Palette — locale, patron ㉘ (aucun token `DesignTokens` dédié n'existe pour ce
         // consommateur précis). ═══════════════════════════════════════════════════════════════
         private static Color VertBon => DesignTokens.Current.accentSuccess;
+        // `.pl-choix .n i`, `.pl-rien` : #8d99a6 · `.pl-titron` : #7e8b98
+        private static Color EncreSourde => new Color32(0x8d, 0x99, 0xa6, 255);
+        private static Color EncreDuTitron => new Color32(0x7e, 0x8b, 0x98, 255);
         private static Color RougeMauvais => DesignTokens.Current.accentDanger;
 
         // ═══ Primitives — dupliquées par convention (aucun fichier du dépôt ne les partage,
@@ -865,6 +859,14 @@ namespace MafiaCleanCity.Operational
             t.color = couleur;
             t.fontStyle = gras ? FontStyles.Bold : FontStyles.Normal;
             t.raycastTarget = false;
+            return t;
+        }
+
+        /// <summary>`.pl-titron{font:600 6.6px/1;letter-spacing:1.5px;color:#7e8b98;text-transform:uppercase}`.</summary>
+        private TextMeshProUGUI NouveauTitron(Transform parent, string nom, string texte)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(parent, nom, texte, 6.6f, EncreDuTitron, true);
+            t.characterSpacing = 23f;   // 1,5 px sur 6,6 px ≈ .23em
             return t;
         }
 
