@@ -57,6 +57,8 @@ namespace MafiaCleanCity.Operational.Selling
         public int PosteTentatives { get; private set; }
         public int AchatTentatives { get; private set; }
         public ActionOutcome DernierGeste { get; private set; }
+        /// <summary>La carte choisie (cadres 108/109, `.dl.pris`), ou null : la fiche et le geste RAMASSER ne naissent que d'elle.</summary>
+        public string DealerChoisi { get; private set; }
 
         private const float K = 1280f / 300f;
         private static float Px(float cssPx) => cssPx * K;
@@ -64,10 +66,10 @@ namespace MafiaCleanCity.Operational.Selling
         private static Color Creme => DesignTokens.Current.hudCreme;
         private static Color Creme2 => DesignTokens.Current.hudCremeSecondary;
         private static Color Or => DesignTokens.Current.hudMoneyUnderlineGold;
-        private static readonly Color Eteint = new Color(1f, 1f, 1f, 0.18f);
         private static Color OrVif => DesignTokens.Current.hudMoneyGold;
         private static Color Danger => DesignTokens.Current.accentDanger;
         private static Color Panneau => DesignTokens.Current.lieutenantMedallionOuter;   // #111823 par le jeton à 3/255 (garde Palette, comme ㊵)
+        private static Color Froid => DesignTokens.Current.onSurfaceSecondary;           // #8a979c : le registre des FAITS (lieu, coin, marge, compteurs)
 
         private static Color Hex(string h)
         {
@@ -89,6 +91,8 @@ namespace MafiaCleanCity.Operational.Selling
         private RectTransform compteurs;
         private UnityEngine.UI.Image videIllustration;
         private TextMeshProUGUI actionTexte;
+        private RectTransform fiche;   // `.pann` de la carte choisie
+        private RectTransform pied;    // `.pied` : le geste de la carte choisie
 
         private void Awake() => Init();
 
@@ -235,9 +239,9 @@ namespace MafiaCleanCity.Operational.Selling
             yield return gestes.PosterUnDealer(pointDeVente.building, pointDeVente.block_id, token, o => resultat = o);
             if (this == null) yield break;
             DernierGeste = resultat;
-            actionTexte.text = BuildingCardController.LigneDAction(resultat,
+            Dire(BuildingCardController.LigneDAction(resultat,
                 MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.un_dealer_tient_ce_point_de_vente", "Un dealer tient ce coin de vente."),
-                MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.le_dealer_n_a_pas_ete_poste", "Le poste n’a pas pu être pourvu"));
+                MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.le_dealer_n_a_pas_ete_poste", "Le poste n’a pas pu être pourvu")));
             if (resultat != null && resultat.Ok) yield return Recharger();
         }
 
@@ -253,7 +257,7 @@ namespace MafiaCleanCity.Operational.Selling
             int bloc = PointsDeVente.BlocLibre(interieur, Possedes);
             if (bloc < 0)
             {
-                actionTexte.text = MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.aucun_bloc_libre_dans_votre_quartier", "Aucun bloc libre dans votre quartier.");
+                Dire(MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.aucun_bloc_libre_dans_votre_quartier", "Aucun bloc libre dans votre quartier."));
                 yield break;
             }
             AchatTentatives++;
@@ -261,9 +265,9 @@ namespace MafiaCleanCity.Operational.Selling
             yield return gestes.AcheterBatiment(bloc, PointsDeVente.TypePointDeVente, token, o => resultat = o);
             if (this == null) yield break;
             DernierGeste = resultat;
-            actionTexte.text = BuildingCardController.LigneDAction(resultat,
+            Dire(BuildingCardController.LigneDAction(resultat,
                 MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.point_de_vente_achete_ouvrez_le_depuis_sa_fiche", "Coin de vente acheté. Reste à l’ouvrir, depuis sa fiche."),
-                MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.l_achat_n_a_pas_abouti", "L’achat n’a pas abouti"));
+                MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.l_achat_n_a_pas_abouti", "L’achat n’a pas abouti")));
             if (resultat != null && resultat.Ok) yield return Recharger();
         }
 
@@ -314,7 +318,7 @@ namespace MafiaCleanCity.Operational.Selling
             {
                 string sansPlanque = MafiaCleanCity.I18n.Libelle.Gabarit("vente.refus.collecte_impossible_aucune_planque", "Collecte impossible\u00a0: vous n\u2019avez aucune planque.");
                 DerniereErreur = sansPlanque;
-                if (actionTexte != null) actionTexte.text = sansPlanque;
+                Dire(sansPlanque);
                 yield break;
             }
 
@@ -337,7 +341,7 @@ namespace MafiaCleanCity.Operational.Selling
                 // n1 : un 409 générique (déjà réessayé) dit la n° 7, la servie est sautée.
                 string phrase = MafiaCleanCity.I18n.CollecteMots.PhraseFinaleDeRefus(client.DernierCodeDeRefus, client.DernierePhraseDeRefus, PrenomDuDealer(dealerId));
                 DerniereErreur = phrase;
-                if (actionTexte != null) actionTexte.text = phrase;
+                Dire(phrase);
                 yield break;
             }
 
@@ -348,17 +352,42 @@ namespace MafiaCleanCity.Operational.Selling
             string phraseDeSucces = MafiaCleanCity.I18n.CollecteMots.PhraseDeSucces(resultat.collected_band, resultat.remaining_band,
                                         resultat.Prenom ?? PrenomDuDealer(dealerId))
                                     ?? MafiaCleanCity.I18n.CollecteMots.PhraseDeSuccesSansBandes();
-            if (actionTexte != null) actionTexte.text = phraseDeSucces;
+            Dire(phraseDeSucces);
 
             yield return client.ListDealers(token, d => Dealers = d,
                 (c, m) => DerniereErreur = $"{c}: {m}");
             Rendre();
         }
 
+        /// <summary>La ligne de retour d'un geste ; vide, elle ne prend AUCUNE place (la maquette n'en dessine pas).</summary>
+        private void Dire(string phrase)
+        {
+            if (actionTexte == null) return;
+            actionTexte.text = phrase;
+            actionTexte.gameObject.SetActive(!string.IsNullOrEmpty(phrase));
+        }
+
+        /// <summary>Détache AVANT de détruire : `Destroy` est différé, et un nœud mourant resté sous l'écran se relit comme un nœud vivant.</summary>
+        private static void Vider(Transform parent)
+        {
+            for (int i = parent.childCount - 1; i >= 0; i--)
+            {
+                Transform e = parent.GetChild(i);
+                e.SetParent(null, false);
+                UnityEngine.Object.Destroy(e.gameObject);
+            }
+        }
+
+        /// <summary>Toucher une carte la choisit (`.dl.pris`) ; la toucher à nouveau la relâche.</summary>
+        public void Choisir(string dealerId)
+        {
+            DealerChoisi = DealerChoisi == dealerId ? null : dealerId;
+            Rendre();
+        }
+
         private void Rendre()
         {
-            for (int i = rangees.childCount - 1; i >= 0; i--)
-                UnityEngine.Object.Destroy(rangees.GetChild(i).gameObject);
+            Vider(rangees);
 
             // ── LES TROIS COMPTEURS (B1) ─────────────────────────────────────────────────
             // Maquette : `03/6 au travail` · `03 caisses pleines` · `01 grillés`.
@@ -377,6 +406,7 @@ namespace MafiaCleanCity.Operational.Selling
             if (PointsDeVente.AucunPointDeVente(Possedes)) RangeeAchat();
             // état vide SANS geste : pas de boîte creuse au-dessus du message
             boite.SetActive(!EtatVide || sansDealer.Count > 0 || PointsDeVente.AucunPointDeVente(Possedes));
+            RendreLeChoix();
             if (EtatVide)
             {
                 videTexte.text = DerniereErreur != null
@@ -391,82 +421,115 @@ namespace MafiaCleanCity.Operational.Selling
             RendusEffectues++;
         }
 
+        /// <summary>La carte, cadres 107-112 et 171 : `.dl{grid-template-columns:19px 1fr auto}` — pastille · nom / « lieu · coin · marge »
+        /// + traits / écoulement · statut / caisse, calés à droite. Le détail et le geste ne sont PAS dans la carte (`RendreLeChoix`).</summary>
         private void Rangee(DealerDto d)
         {
-            GameObject r = Bloc("Dealer_" + d.dealer, rangees, false, Px(4f));
-            r.AddComponent<Image>().color = Panneau;   // `.dl` : fond #111823, bord 1 px #2a3648 (le filet mesuré)
-            Filets.Poser((RectTransform)r.transform, DecorsDeScene.Filets.Selling.Dl);
-            r.GetComponent<VerticalLayoutGroup>().padding =
-                new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(8f), (int)Px(9f));
-
-            GameObject tete = Bloc("Tete", r.transform, true, Px(6f));
-            tete.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            tete.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
+            bool choisie = d.dealer == DealerChoisi;
+            GameObject r = Bloc("Dealer_" + d.dealer, rangees, true, Px(8f));
+            Image fond = r.AddComponent<Image>();
+            fond.color = choisie ? DesignTokens.Current.surfaceCard : Panneau;   // `.dl` / `.dl.pris`
+            Filets.Poser((RectTransform)r.transform, choisie ? DecorsDeScene.Filets.Selling.DlPris : DecorsDeScene.Filets.Selling.Dl);
+            HorizontalLayoutGroup h = r.GetComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(5f), (int)Px(5f));   // bord 1 px + `padding:4px 8px`
+            h.childForceExpandWidth = false;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            Button choix = Retour.NouveauBouton(r);
+            choix.targetGraphic = fond;
+            string id = d.dealer;
+            choix.onClick.AddListener(() => Choisir(id));
 
             // la marchandise en PICTOGRAMME : une forme par substance, pas la couleur seule (`SubstancePictogrammes`, `svg.pas` 19 px CSS)
             GameObject pastille = new GameObject("Substance", typeof(RectTransform));
-            pastille.transform.SetParent(tete.transform, false);
+            pastille.transform.SetParent(r.transform, false);
             Image picto = pastille.AddComponent<Image>();
             picto.sprite = SubstancePictogrammes.Dessin(d.substance, (int)Px(19f));
             picto.raycastTarget = false;
-            LayoutElement pl = pastille.AddComponent<LayoutElement>();
-            pl.preferredWidth = Px(19f); pl.preferredHeight = Px(19f); pl.flexibleWidth = 0f;
-
-            // ㉟ (12/11, atelier cadre 171) : la tête est le PRÉNOM servi (`name_i18n.params.prenom`), SEUL — la substance se lit à la
-            // pastille, teintée comme la maquette. Sans prénom servi (la forme SANS nom existe), la substance garde la tête, comme avant.
-            Texte(tete.transform, "Nom", d.Prenom ?? NomDeSubstance(d.substance), Px(9f), Creme,
-                  DesignTokens.Current.primaryFont).fontStyle = FontStyles.Bold;   // `.dl .qui b` : sans 700 9 px
-            GameObject espace = new GameObject("Espace", typeof(RectTransform));
-            espace.transform.SetParent(tete.transform, false);
-            espace.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            Texte(tete.transform, "Activite", Activite(d.activity_band), Px(7.5f),
-                  TeinteActivite(d.activity_band), DesignTokens.Current.primaryFont);
+            Fixe(pastille, Px(19f), Px(19f));
 
             // « lieu · coin · marge », puis « écoulement · clientèle » : chaque terme absent (null servi, valeur inconnue) est OMIS avec son
             // séparateur ; une ligne sans terme n'est pas créée.
+            GameObject qui = Bloc("Qui", r.transform, false, Px(1.5f));
+            LayoutElement colonne = qui.AddComponent<LayoutElement>();
+            colonne.minWidth = 0f; colonne.preferredWidth = 0f; colonne.flexibleWidth = 1f;
+            // ㉟ (12/11, atelier cadre 171) : la tête est le PRÉNOM servi (`name_i18n.params.prenom`), SEUL — la substance se lit à la
+            // pastille. Sans prénom servi (la forme SANS nom existe), la substance garde la tête, comme avant.
+            Texte(qui.transform, "Nom", d.Prenom ?? NomDeSubstance(d.substance), Px(9f), Creme,
+                  DesignTokens.Current.primaryFont).fontStyle = FontStyles.Bold;   // `.dl .qui b` : sans 700 9 px
+
+            // la marge : quatre traits EN LIGNE après le texte (`.marge`, inline) ; son mot se dit dans la sous-ligne
+            GameObject ligneLieu = Bloc("LigneLieu", qui.transform, true, Px(5f));
+            ligneLieu.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            ligneLieu.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
             string lieu = LigneDuLieu(d);
             if (lieu != null)
-                Texte(r.transform, "Lieu", lieu, Px(7.5f), Creme2, DesignTokens.Current.primaryFont).enableWordWrapping = true;
+                Texte(ligneLieu.transform, "Lieu", lieu, Px(6.4f), Froid, DesignTokens.Current.primaryFont).enableWordWrapping = true;
+            Crans(ligneLieu.transform, "Marge", 4, MargeRang(d.margin_band));
+
             string suite = LigneDeSuite(d);
             if (suite != null)
-                Texte(r.transform, "Suite", suite, Px(7.5f), Creme2, DesignTokens.Current.primaryFont).enableWordWrapping = true;
+                Texte(qui.transform, "Suite", suite, Px(6.4f), Creme2, DesignTokens.Current.primaryFont).enableWordWrapping = true;
 
+            // `.dr` : le statut en capitales et la caisse dessous, calés à DROITE
+            GameObject dr = Bloc("Dr", r.transform, false, Px(3f));
+            VerticalLayoutGroup vd = dr.GetComponent<VerticalLayoutGroup>();
+            vd.childForceExpandWidth = false;
+            vd.childAlignment = TextAnchor.UpperRight;
+            TextMeshProUGUI statut = Texte(dr.transform, "Activite", Activite(d.activity_band), Px(6.2f),
+                  TeinteActivite(d.activity_band), DesignTokens.Current.primaryFont, TextAlignmentOptions.Right);
+            statut.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            statut.characterSpacing = 10f;
             // la caisse : QUATRE crans pour cinq valeurs (NONE n'en allume aucun), jamais une barre continue — maquette et f2 12/11
-            Crans(r.transform, "Caisse", MafiaCleanCity.I18n.Libelle.Gabarit("vente.jauge.caisse", "Caisse"), Caisse(d.cash_band), CransDeCaisse, CaisseRang(d.cash_band));
-            // table 75, B-plafond : au PLAFOND (FULL) le dealer cesse de vendre — la fiche le dit, sous la jauge, dans la même ligne de style
-            // que la raison du bouton éteint
-            if (d.cash_band == "FULL")
-                Texte(r.transform, "Plafond", MafiaCleanCity.I18n.CollecteMots.DitLePlafond(),
-                      Px(6.8f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center).enableWordWrapping = true;
-            // la marge : quatre traits ; son MOT se dit dans la sous-ligne « lieu · coin · marge », comme la maquette (f2 12/11), plus ici
-            Crans(r.transform, "Marge", MafiaCleanCity.I18n.Libelle.Gabarit("vente.jauge.marge", "Marge"), null, 4, MargeRang(d.margin_band));
+            Crans(dr.transform, "Caisse", CransDeCaisse, CaisseRang(d.cash_band));
+        }
 
-            // Le geste réel. Une caisse vide reste visible mais éteinte ; sans planque, la raison
-            // nomme le maillon manquant. Dans les autres états, le bouton appelle le vrai POST.
-            GameObject ramasser = Bloc("Ramasser", r.transform, false, Px(1f));
-            ramasser.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
-            ramasser.GetComponent<VerticalLayoutGroup>().padding =
-                new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(6f), (int)Px(6f));
-            Image rf = ramasser.AddComponent<Image>();
+        /// <summary>Cadres 108/109 : la carte choisie ouvre sa fiche (`.pann`) sous la liste et son geste au pied (`.pied .cta6`).
+        /// Rien que du SERVI : la prose de la maquette n'a pas de clé. Une caisse vide ou l'absence de planque éteignent le geste, et la
+        /// raison se dit.</summary>
+        private void RendreLeChoix()
+        {
+            Vider(fiche);
+            Vider(pied);
+            DealerDto d = null;
+            if (Dealers != null)
+                foreach (DealerDto x in Dealers)
+                    if (x != null && x.dealer == DealerChoisi) d = x;
+            fiche.gameObject.SetActive(d != null);
+            pied.gameObject.SetActive(d != null);
+            if (d == null) return;
+
             bool caisseVide = d.cash_band == "NONE";
-            bool actionPossible = !caisseVide && !string.IsNullOrEmpty(SafehouseId);
-            Color teinteAction = actionPossible ? Or : Eteint;
-            rf.sprite = ProceduralUI.RoundedRectDashedOutline((int)Px(9f), Px(1f), (int)Px(4f), (int)Px(3f), teinteAction);
-            // ⛔⛔ `Tiled`, JAMAIS `Sliced` — UN MOTIF PÉRIODIQUE NE SURVIT PAS À UN ÉTIREMENT.
-            //    Le 9-slice préserve les coins et ÉTIRE la bande centrale de chaque rail. Un trait
-            //    CONTINU y survit (l'étirer rend un trait continu) ; un POINTILLÉ non : la portion
-            //    de motif qui tombe au centre est étirée sur toute la largeur, et si c'est un
-            //    intervalle, on obtient UN LONG TROU.
-            //    ⇒ Mesuré par un juge ⊥ le 2026-09-07 : **trou de 334 px, 36 % de la largeur du
-            //      bouton, dans les rails HAUT ET BAS, x = 629..962** — les deux rails horizontaux
-            //      partagent la même bande centrale étirée, d'où le défaut symétrique.
-            //    ⇒ Et son contrôle interne le prouve : **le cadre de la CARTE est continu 960/960**
-            //      parce qu'il emploie `RoundedRectOutline`, un trait plein. *Ce n'est donc pas le
-            //      rendu du trait, c'est ce qu'on demande à ce sprite-ci.*
-            //    ⇒ `Tiled` RÉPÈTE la bande centrale au lieu de l'étirer : la cadence des tirets est
-            //      préservée quelle que soit la largeur. C'est le précédent maison, déjà employé
-            //      par `LieutenantScreenController:2641,2675` — je ne l'invente pas, je l'adopte.
-            rf.type = Image.Type.Tiled;
+            bool sansPlanque = string.IsNullOrEmpty(SafehouseId);
+            bool actionPossible = !caisseVide && !sansPlanque;
+
+            // cadre 109 (`.pann{border-color:#ff5a4d}`) sans planque, `.pann` sinon
+            Filets.Poser(fiche, sansPlanque ? DecorsDeScene.Filets.Selling.Pann_2 : DecorsDeScene.Filets.Selling.Pann);
+            TextMeshProUGUI entete = Texte(fiche, "Entete", Joindre(d.Prenom ?? NomDeSubstance(d.substance), d.district_name,
+                  MafiaCleanCity.I18n.VenteMots.Coin(d.lek_band)), Px(5.6f), Froid, DesignTokens.Current.primaryFont);
+            entete.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            entete.characterSpacing = 19f;
+            TextMeshProUGUI val = Texte(fiche, "Val", Caisse(d.cash_band), Px(13f), Creme, DesignTokens.Current.hudSerifFont);
+            val.fontStyle = FontStyles.Bold;
+            val.enableWordWrapping = true;
+            // table 75, B-plafond : au PLAFOND (FULL) le dealer cesse de vendre — la fiche le dit
+            if (d.cash_band == "FULL")
+                Texte(fiche, "Plafond", MafiaCleanCity.I18n.CollecteMots.DitLePlafond(),
+                      Px(6.6f), Creme2, DesignTokens.Current.primaryFont).enableWordWrapping = true;
+            if (!actionPossible)
+            {
+                string raison = caisseVide ? MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.caisse_vide", "caisse vide")
+                                           : MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.aucune_planque_disponible", "aucune planque disponible");
+                Texte(fiche, "Raison", raison, Px(6.6f), Creme2, DesignTokens.Current.primaryFont).enableWordWrapping = true;
+            }
+
+            // `.cta6` / `.cta6.eteint` : filet PLEIN, pleine largeur
+            GameObject ramasser = Bloc("Ramasser", pied, false, 0f);
+            ramasser.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            ramasser.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(9f), (int)Px(9f));
+            Image rf = ramasser.AddComponent<Image>();
+            rf.color = actionPossible ? DesignTokens.Current.surfaceCard : Panneau;
+            Filets.Poser((RectTransform)ramasser.transform,
+                         actionPossible ? DecorsDeScene.Filets.Selling.Cta6 : DecorsDeScene.Filets.Selling.Cta6Eteint);
             Button bouton = Retour.NouveauBouton(ramasser);
             bouton.targetGraphic = rf;
             bouton.interactable = actionPossible;
@@ -476,18 +539,20 @@ namespace MafiaCleanCity.Operational.Selling
                 bouton.onClick.AddListener(() => StartCoroutine(Collecter(dealerId)));
             }
             // « Ramasser » : REUSE de la clé servie `accueil.suite.ramasser` (f2 12/11) ; les capitales sont du STYLE
-            TextMeshProUGUI libRamasser = Texte(ramasser.transform, "Lib", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.ramasser", "Ramasser"), Px(9f), teinteAction,
-                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
-            libRamasser.characterSpacing = 14f;
-            libRamasser.fontStyle = FontStyles.UpperCase;
-            if (!actionPossible)
-            {
-                string raison = caisseVide ? MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.caisse_vide", "caisse vide")
-                                           : MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.aucune_planque_disponible", "aucune planque disponible");
-                Texte(ramasser.transform, "Raison", raison,
-                      Px(6.8f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center)
-                    .enableWordWrapping = true;
-            }
+            TextMeshProUGUI lib = Texte(ramasser.transform, "Lib", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.ramasser", "Ramasser"),
+                  Px(8.5f), actionPossible ? OrVif : Hex("#7a838d"), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            lib.characterSpacing = 11f;
+            lib.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+        }
+
+        /// <summary>Une taille imposée : ni le groupe parent ni la place manquante ne la changent.</summary>
+        private static void Fixe(GameObject go, float largeur, float hauteur)
+        {
+            LayoutElement le = go.GetComponent<LayoutElement>();
+            if (le == null) le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = largeur;
+            le.minHeight = le.preferredHeight = hauteur;
+            le.flexibleWidth = 0f;
         }
 
         private const string Separateur = " · ";
@@ -575,13 +640,11 @@ namespace MafiaCleanCity.Operational.Selling
 
         /// <summary>Une jauge à CRANS — un cran par palier servi, allumé ou non. Pas une barre :
         /// la donnée est discrète et une barre continue prétendrait une précision qui n'existe
-        /// pas.</summary>
-        private void Crans(Transform parent, string nom, string libelle, string bande, int total, int allumes)
+        /// pas. Sans libellé ni mot : la maquette n'en écrit pas dans la carte.</summary>
+        private void Crans(Transform parent, string nom, int total, int allumes)
         {
-            GameObject l = Bloc(nom, parent, true, Px(5f));
+            GameObject l = Bloc(nom, parent, true, 0f);
             l.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            l.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
-            Texte(l.transform, "Lib", libelle, Px(7.5f), Creme2, DesignTokens.Current.primaryFont);
             GameObject g = Bloc("Crans", l.transform, true, Px(1.5f));
             g.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
             // barres PLEINES (`.jg i`, `.marge u`) : sprite blanc, la teinte vient de `color` SEULE (teinter un sprite déjà teinté la met au carré).
@@ -597,13 +660,8 @@ namespace MafiaCleanCity.Operational.Selling
                 im.sprite = ProceduralUI.RoundedRectMask((int)Px(1f));
                 im.type = Image.Type.Sliced;
                 im.color = i < allumes ? allume : eteint;
-                LayoutElement le = c.AddComponent<LayoutElement>();
-                le.preferredWidth = Px(caisse ? 9.9f : 3f); le.preferredHeight = Px(caisse ? 5f : 7f); le.flexibleWidth = 0f;
+                Fixe(c, Px(caisse ? 9.9f : 3f), Px(caisse ? 5f : 7f));
             }
-            // ⛔ `bande` est désormais un libellé DÉJÀ RÉSOLU par l'appelant, pas une valeur
-            //    d'enum : `Lisible()` ici rendait « Moderate » et « Standard » au joueur.
-            if (!string.IsNullOrEmpty(bande))
-                Texte(l.transform, "Val", bande, Px(7f), Creme, DesignTokens.Current.primaryFont);
         }
 
         /// <summary>Le barème de la jauge de caisse (f2 12/11, maquette) : UN cran par palier au-dessus de NONE — NONE 0, LOW 1, MODERATE 2,
@@ -677,10 +735,10 @@ namespace MafiaCleanCity.Operational.Selling
             DecorPose decor = DecorDeScene.Poser(transform, DecorsDeScene.Selling);
 
             VerticalLayoutGroup v = gameObject.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset((int)Px(10f), (int)Px(10f),
+            v.padding = new RectOffset((int)Px(13f), (int)Px(13f),   // `.enseigne/.compteurs/.elast{margin:… 13px 0}`
                                        0,   // le haut : sous la bande de scène (ReserverLaBande, juste dessous)
                                        (int)ShellChrome.BottomInsetPx + (int)Px(8f));
-            v.spacing = Px(8f);
+            v.spacing = Px(9f);
             v.childControlWidth = true;
             v.childControlHeight = true;
             v.childForceExpandWidth = true;
@@ -707,7 +765,9 @@ namespace MafiaCleanCity.Operational.Selling
             //   scène), comme `.vnt6 .cerne{inset:5px}` dans la racine du panneau. La garde `ChassisVenteRect` B1 le mesure là.
 
             // L'ENSEIGNE — le titre cesse d'être un texte nu posé sur le vide : il est PORTÉ.
-            GameObject enseigne = Bloc("Enseigne", transform, false, Px(2f));
+            GameObject enseigne = Bloc("Enseigne", transform, false, Px(5f));
+            // `padding:7px 11px 8px` plus les bords (1 px en haut, 2 px de filet en bas) : sans lui le sous-titre s'asseyait sur le filet
+            enseigne.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(8f), (int)Px(10f));
             // `.enseigne` : plaque 178° translucide, bord 1 px #2a3648, filet bas 2 px laiton, liseré blanc — la recette MESURÉE de ㉟,
             // posée par le décor (l'ancien aplat de plaque attendait « quelqu'un qui mesure la conversion » : c'est fait).
             DecorDeScene.HabillerEnseigne((RectTransform)enseigne.transform, DecorsDeScene.Filets.Selling.Enseigne, DecorsDeScene.Selling);
@@ -715,11 +775,15 @@ namespace MafiaCleanCity.Operational.Selling
             TextMeshProUGUI titre = Texte(enseigne.transform, "Titre", MafiaCleanCity.I18n.Libelle.Gabarit("plus.entree.la_vente", "La vente"), Px(17f), OrVif,
                                           DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             titre.fontStyle = FontStyles.Bold;   // `.enseigne b` : 700 17 px, or #f2c96b
-            titre.characterSpacing = 18f;
+            titre.characterSpacing = 20f;   // .2em
+            titre.GetComponent<LayoutElement>().preferredHeight = Px(17f);   // `font:700 17px/1`
             // ⚠️ Le sous-titre vient de la maquette VERBATIM (`.enseigne > i`). Le juge a mesuré
             //    « 0 sous-titre » en jeu — il manquait, il n'était pas mal rendu.
-            Texte(enseigne.transform, "SousTitre", MafiaCleanCity.I18n.Libelle.Gabarit("vente.sous_titre.qui_vend_et_ce_qu_il_y_a_dans_la_caisse", "qui vend, et ce qu’il y a dans la caisse"),
-                  Px(7.5f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center).fontStyle = FontStyles.UpperCase;   // `.enseigne i{text-transform:uppercase}` : les capitales sont du STYLE
+            TextMeshProUGUI sousTitre = Texte(enseigne.transform, "SousTitre", MafiaCleanCity.I18n.Libelle.Gabarit("vente.sous_titre.qui_vend_et_ce_qu_il_y_a_dans_la_caisse", "qui vend, et ce qu’il y a dans la caisse"),
+                  Px(6.4f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            sousTitre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.enseigne i{text-transform:uppercase}` : les capitales sont du STYLE
+            sousTitre.characterSpacing = 34f;                               // .34em
+            sousTitre.GetComponent<LayoutElement>().preferredHeight = Px(6.4f);
 
             // LES COMPTEURS — trois fenêtres, comme la maquette (`.compteurs > .fen` ×3).
             compteurs = (RectTransform)Bloc("Compteurs", transform, true, Px(6f)).transform;
@@ -727,6 +791,7 @@ namespace MafiaCleanCity.Operational.Selling
             actionTexte = Texte(transform, "RetourAction", "", Px(7.5f), Creme2,
                                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             actionTexte.enableWordWrapping = true;
+            actionTexte.gameObject.SetActive(false);
 
             // `.elast` : la boîte de la liste (#0d0f10, 1 px #2a3648, 7/8), élastique. La plaque est un PARENT de `Rangees` : `Rendre`
             // détruit tous les enfants de `rangees`, le filet n'y survivrait pas.
@@ -735,7 +800,7 @@ namespace MafiaCleanCity.Operational.Selling
             Filets.Poser((RectTransform)boite.transform, DecorsDeScene.Filets.Selling.Elast);
             boite.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(7f), (int)Px(7f));
             boite.AddComponent<LayoutElement>().flexibleHeight = 1f;
-            GameObject liste = Bloc("Rangees", boite.transform, false, Px(8f));
+            GameObject liste = Bloc("Rangees", boite.transform, false, Px(3f));   // `.liste{gap:3px}`
             rangees = (RectTransform)liste.transform;
 
             videTexte = Texte(transform, "Vide", "", Px(11f), Creme2,
@@ -750,6 +815,14 @@ namespace MafiaCleanCity.Operational.Selling
             //    n'existait que dans une IMAGE ; mon appariement « évident » en couvrait la moitié.
             videIllustration = MafiaCleanCity.Shell.EtatsVidesIllustres.Monter(transform, "vente", Px(120f));
             if (videIllustration != null) videIllustration.gameObject.SetActive(false);
+
+            // la fiche (`.pann`) et le geste (`.pied`) de la carte choisie, sous la liste élastique
+            fiche = (RectTransform)Bloc("Fiche", transform, false, Px(4f)).transform;
+            fiche.gameObject.AddComponent<Image>().color = Panneau;
+            fiche.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(11f), (int)Px(11f), (int)Px(9f), (int)Px(10f));
+            fiche.gameObject.SetActive(false);
+            pied = (RectTransform)Bloc("Pied", transform, false, 0f).transform;
+            pied.gameObject.SetActive(false);
         }
 
         /// <summary>Un nœud d'interface nu — `Bloc` impose un layout group, ce que le cerne ne veut
@@ -763,7 +836,7 @@ namespace MafiaCleanCity.Operational.Selling
         private void RemplirCompteurs()
         {
             if (compteurs == null) return;
-            for (int i = compteurs.childCount - 1; i >= 0; i--) Destroy(compteurs.GetChild(i).gameObject);
+            Vider(compteurs);
             bool su = Dealers != null;
             int total = su ? Dealers.Length : 0;
             int auTravail = 0, pleines = 0, grilles = 0;
@@ -774,20 +847,34 @@ namespace MafiaCleanCity.Operational.Selling
                     if (d.cash_band == "FULL") pleines++;
                     if (d.activity_band == "COMPROMISED") grilles++;
                 }
-            Fenetre(su ? $"{auTravail:00}/{total}" : "—", MafiaCleanCity.I18n.Libelle.De("vente", "bloc", "au travail"));
+            // le suffixe de fraction est DÉMIS (`.fen b span` : 9 px sur 14, #8a979c, sans chasse)
+            string suffixe = $"<size=64%><color=#{ColorUtility.ToHtmlStringRGB(Froid)}><cspace=0em>/{total}</cspace></color></size>";
+            Fenetre(su ? $"{auTravail:00}{suffixe}" : "—", MafiaCleanCity.I18n.Libelle.De("vente", "bloc", "au travail"));
             Fenetre(su ? $"{pleines:00}" : "—", MafiaCleanCity.I18n.Libelle.Gabarit("vente.compteur.caisses_pleines", "caisses pleines"));
             Fenetre(su ? $"{grilles:00}" : "—", MafiaCleanCity.I18n.Libelle.Gabarit("vente.compteur.grilles", "grillés"));
         }
 
         private void Fenetre(string valeur, string libelle)
         {
-            GameObject f = Bloc("Fen", compteurs, false, Px(1f));
+            GameObject f = Bloc("Fen", compteurs, false, Px(3f));
+            f.AddComponent<Image>().color = DesignTokens.Current.hudGaugeFaceOuter;   // `.fen{background:#0a0e16}` : un aplat
             Filets.Poser((RectTransform)f.transform, DecorsDeScene.Filets.Selling.Fen);   // `.fen` : 1 px #2a3648 mesuré
-            f.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
-            Texte(f.transform, "Val", valeur, Px(12f), DesignTokens.Current.hudGaugeArcCold,
-                  DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-            Texte(f.transform, "Lib", libelle, Px(6.5f), Creme2,
-                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center).fontStyle = FontStyles.UpperCase;   // `.fen>span{text-transform:uppercase}`
+            VerticalLayoutGroup g = f.GetComponent<VerticalLayoutGroup>();
+            g.childAlignment = TextAnchor.MiddleCenter;
+            g.padding = new RectOffset((int)Px(5f), (int)Px(5f), (int)Px(5f), (int)Px(4f));
+            // `.fen{flex:1}` : trois tiers ÉGAUX, quel que soit le contenu
+            LayoutElement tiers = f.AddComponent<LayoutElement>();
+            tiers.minWidth = 0f; tiers.preferredWidth = 0f; tiers.flexibleWidth = 1f;
+            TextMeshProUGUI val = Texte(f.transform, "Val", valeur, Px(14f), DesignTokens.Current.hudGaugeArcCold,
+                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            val.fontStyle = FontStyles.Bold;
+            val.characterSpacing = 6f;
+            val.GetComponent<LayoutElement>().preferredHeight = Px(14f);
+            TextMeshProUGUI lib = Texte(f.transform, "Lib", libelle, Px(5.4f), Froid,
+                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            lib.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.fen>span{text-transform:uppercase}`
+            lib.characterSpacing = 16f;
+            lib.GetComponent<LayoutElement>().preferredHeight = Px(6f);
         }
 
         private static GameObject NewUI(string nom, Transform parent)

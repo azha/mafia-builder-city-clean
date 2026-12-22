@@ -75,12 +75,13 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreNotEqual("NONE", dealerAvant.cash_band,
                 "précondition discriminante : la caisse doit contenir quelque chose avant le clic");
 
+            screen.Choisir(dealerId);   // cadre 108 : on touche la carte, le geste naît au pied
             Button ramasser = screen.GetComponentsInChildren<Button>(true)
                 .FirstOrDefault(b => b.gameObject.name == "Ramasser"
                                   && b.GetComponentInParent<RectTransform>() != null
                                   && b.transform.parent != null
-                                  && b.transform.parent.name == "Dealer_" + dealerId);
-            Assert.IsNotNull(ramasser, "la rangée du dealer porte un vrai Button RAMASSER");
+                                  && b.transform.parent.name == "Pied");
+            Assert.IsNotNull(ramasser, "la carte choisie porte un vrai Button RAMASSER au pied");
             Assert.IsTrue(ramasser.interactable, "RAMASSER est actif quand caisse + planque existent");
 
             int rendusAvant = screen.RendusEffectues;
