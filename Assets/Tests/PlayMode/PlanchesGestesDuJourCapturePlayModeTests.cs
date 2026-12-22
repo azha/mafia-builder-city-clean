@@ -135,6 +135,76 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) ou hors cadre — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
 
+        // ═══ CAMPAGNE PIXEL — ③ la carte (cadres 22 et 24) · ⑤ la décision · ① l'intérieur du quartier du joueur (compte NEUF, données SERVIES sauf ⑤) ═══════════════
+
+        [UnityTest]
+        [Category("ClichePlanchesCarteDistrict")]
+        [Timeout(900000)]
+        public IEnumerator Planches_CarteDistrictDecision_CompteNeuf_DeuxResolutions()
+        {
+            yield return Ouvrir();
+            yield return Signer();
+            yield return RamenerALaCarte();
+
+            CityMapController carte = null;
+            for (float fin = Time.realtimeSinceStartup + 30f; Time.realtimeSinceStartup < fin;)
+            {
+                carte = shell.ContentSlot.GetComponentInChildren<CityMapController>(false);
+                if (carte != null && carte.IsLoaded && carte.PresenceChargee) break;
+                yield return null;
+            }
+            Assert.IsTrue(carte != null && carte.IsLoaded && carte.PresenceChargee, "③ : carte ou présence non chargée — " + (carte == null ? "carte non montée" : carte.LastError));
+            yield return Frames(20);
+            var miens = carte.Cells.Where(c => c.BatimentsPossedes > 0).OrderByDescending(c => c.BatimentsPossedes).ToList();
+            Assert.IsNotEmpty(miens, "③ : le compte neuf n'a de bâtiments dans aucun quartier");
+            int chezMoi = miens[0].Model.id;
+            string presence = string.Join(" · ", miens.Select(c => $"quartier {c.Model.id} : {c.BatimentsPossedes} bâtiment(s), ligne « {CityMapController.LignePresence(c.BatimentsPossedes) ?? "NON SERVIE"} »"));
+            Noter("K01", "③ La carte", "carte et présence SERVIES · " + presence, "carte/reference-1080x2102.png (cadre 22) + reference-presence-1080x2102.png");
+            yield return Planche("K01", "CarteVille", EffacerLesToasts, false, "③ La carte");
+
+            carte.SelectDistrict(chezMoi);
+            for (float fin = Time.realtimeSinceStartup + 20f; !carte.DetailLoaded && Time.realtimeSinceStartup < fin;) yield return null;
+            yield return Frames(20);
+            Noter("K02", "③ La carte — chez vous", carte.DetailLoaded ? $"détail du quartier {chezMoi} SERVI" : $"ÉCHEC : détail du quartier {chezMoi} non chargé", "carte/reference-chez-vous-1080x2102.png (cadre 24)");
+            yield return Planche("K02", "CarteChezVous", EffacerLesToasts, true, "③ La carte — chez vous");
+            carte.HideDetail();
+
+            shell.MonterLocataireEnSurimpression<DecisionDetailScreenController>();
+            DecisionDetailScreenController decision = null;
+            for (float fin = Time.realtimeSinceStartup + 15f; decision == null && Time.realtimeSinceStartup < fin;)
+            {
+                decision = shell.ContentSlot.GetComponentInChildren<DecisionDetailScreenController>(true);
+                yield return null;
+            }
+            if (decision == null) Noter("K03", "⑤ La décision", "ÉCHEC : ⑤ non monté", "decision-du-jour/reference-1080x2102.png");
+            else
+            {
+                yield return Frames(10);
+                decision.Afficher(new HlCardDto { card_id = "carte-fabriquee", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "low", structural = false },
+                                  new StructuralBudgetDto { used = 0, cap_reached = false });
+                yield return Frames(20);
+                Noter("K03", "⑤ La décision", Fabrique + "carte FABRIQUÉE (un compte neuf n'en a pas de servie) : tactique, portée modérée, urgence faible, jeton libre", "decision-du-jour/reference-1080x2102.png");
+                yield return Planche("K03", "Decision", EffacerLesToasts, true, "⑤ La décision");
+            }
+            yield return RamenerALaCarte();
+
+            shell.EnterDistrict(chezMoi);
+            DistrictInteriorScreenController district = null;
+            for (float fin = Time.realtimeSinceStartup + 45f; Time.realtimeSinceStartup < fin;)
+            {
+                district = shell.ContentSlot.GetComponentInChildren<DistrictInteriorScreenController>(false);
+                if (district != null && district.LastFetch != null && district.RenderedBuildingCount > 0) break;
+                yield return null;
+            }
+            Assert.IsTrue(district != null && district.LastFetch != null && district.RenderedBuildingCount > 0, $"① : intérieur du quartier {chezMoi} non rendu");
+            yield return Frames(30);
+            Noter("K04", "① Intérieur de district", $"quartier {chezMoi} SERVI · {district.LastFetch.buildings.Length} bâtiment(s) servi(s), {district.RenderedBuildingCount} rendu(s)", "ecran-principal/ecran-canon-propre.png");
+            yield return Planche("K04", "District", EffacerLesToasts, false, "① Intérieur de district");
+
+            Assert.IsEmpty(trous, "liste(s) qui débordent sans que le défilement atteigne leur bout :\n" + string.Join("\n", trous));
+            Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) :\n" + string.Join("\n", echecsNotes));
+        }
+
         // ═══ ① L'ACHAT DU LOCAL — J01a (l'entrée) · J01b (le panneau ouvert) ═══════════════════════════════════════════════════════════════════════════
 
         private const string RefAchat = "① Intérieur de district : hud-brennar.html, `screen_1_district_sous_chrome_1080x2400.png` (INDEX.md ①, « hors canon ») — aucun cadre nommé pour l'entrée ni le panneau d'achat du local (lot 2, page-codeur 2026-11-13-achat-local-choix)";
