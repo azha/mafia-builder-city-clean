@@ -1,0 +1,26 @@
+  [REF140] ref-140-1080.png  1080x2102
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+
+== 1. bords verticaux des trois fenêtres de compteur ==
+  CONTRÔLE DU REPÈRE EN X : la référence est rendue dans un `.tel` BORDÉ de 1 px, donc
+  son écran fait 298 px CSS et non 300. x_cap = (x_ref − 3,6) × 1.00671.
+  REF140  x : [50, 359, 384, 693, 718, 1027]
+  CAP2400 x : [46, 358, 383, 694, 719, 1030]
+  REF projetée dans le repère de la capture : ['46.7', '357.8', '383.0', '694.0', '719.2', '1030.3']
+  Δ résiduel (px) : ['-0.7', '+0.2', '+0.0', '-0.0', '-0.2', '-0.3']  max 0.7 px = 0.20 px CSS
+  (sans la transformation, l'écart dériverait linéairement de -4 à +3 px)
+
+== 2. espace avant le « ; » dans la 1re ligne de .pann small (capture) ==
+  nombre de taches : 59
+  5 plus grands écarts (px, x de fin de la tache de gauche) : [(10, 731), (11, 104), (11, 675), (11, 845), (12, 423)]
+  écart médian (= espace-mot) : 3 px
+
+== 3. médaillons du dock : portent-ils un glyphe ? ==
+  médaillon 1 (x≈257) : fond médian 28.7 ; pixels > fond+25 : 0
+  médaillon 2 (x≈445) : fond médian 28.7 ; pixels > fond+25 : 0
+  médaillon 3 (x≈632) : fond médian 28.7 ; pixels > fond+25 : 0
+  médaillon 4 (x≈820) : fond médian 28.7 ; pixels > fond+25 : 0
+
+== 4. bande de décor entre la barre et le panneau (hors panneau) ==
+  REF140   y 250..420  moyenne RGB (8.1, 12.0, 17.7)  lum médiane 10.7  p5 8.7  p95 20.3  (contraste interne 11.7)
+  CAP2400  y 270..490  moyenne RGB (4.8, 8.2, 15.3)  lum médiane 9.0  p5 6.0  p95 14.3  (contraste interne 8.3)

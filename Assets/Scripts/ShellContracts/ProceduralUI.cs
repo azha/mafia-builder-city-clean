@@ -1170,6 +1170,52 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>La lueur EXTÉRIEURE du cerne de famille A : `box-shadow: 0 0 &lt;flou&gt; &lt;css&gt;`, en 9-slice comme
+        /// `RoundedRectShadow` mais avec le profil du navigateur — gaussienne d'écart-type flou/2 centrée SUR le bord (donc α/2 au
+        /// ras de la boîte, décroissante) — et l'opacité de CHAQUE pixel rendue pour le mélange linéaire sur `fond` (compenser le
+        /// seul pic puis atténuer en linéaire éclaircit toute la queue). Juge ㊵ r2 F1 : la recette cosinus sortait 2,2 à 4 fois
+        /// trop forte et plate. Rien à l'intérieur de la forme.</summary>
+        public static Sprite LueurDeCerne(int cornerRadiusPx, int flouPx, Color css, Color fond)
+        {
+            int r = Mathf.Max(1, cornerRadiusPx), f = Mathf.Max(1, flouPx);
+            string key = $"lueurcerne:{r}:{f}:{ColorKey(css)}:{ColorKey(fond)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int marge = r + f;
+            int d = marge * 2 + 2;
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            Color encre = css; encre.a = 1f;
+            Color opaque = fond; opaque.a = 1f;
+            float sigma = f * 0.5f;
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    float qx = Mathf.Abs(x + 0.5f - d * 0.5f) - (d * 0.5f - marge);
+                    float qy = Mathf.Abs(y + 0.5f - d * 0.5f) - (d * 0.5f - marge);
+                    float dist = (qx > 0f && qy > 0f) ? Mathf.Sqrt(qx * qx + qy * qy) - r : Mathf.Max(qx, qy) - r;
+                    float a = css.a * PartGaussienneAuDela(Mathf.Max(0f, dist) / sigma);
+                    Color c = CouleurPourMelangeLineaire(encre, opaque, a, out _);
+                    c.a = dist <= 0f ? 0f : a;
+                    pixels[y * d + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(marge, marge, marge, marge));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
+        /// <summary>1 − Φ(z), z ≥ 0 : la part d'une gaussienne au-delà de z écarts-types (Abramowitz-Stegun 26.2.17).</summary>
+        private static float PartGaussienneAuDela(float z)
+        {
+            float t = 1f / (1f + 0.2316419f * z);
+            float poly = t * (0.3193815f + t * (-0.3565638f + t * (1.781478f + t * (-1.821256f + t * 1.330274f))));
+            return 0.3989423f * Mathf.Exp(-0.5f * z * z) * poly;
+        }
+
         public static Sprite RoundedRectMask(int cornerRadiusPx)
         {
             string key = $"roundmask:{cornerRadiusPx}";

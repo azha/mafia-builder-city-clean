@@ -1,0 +1,49 @@
+  [REF140] ref-140-1080.png  1080x2102
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+  [CAP1920] E10_Filire_1080x1920.png  1080x1920
+
+== 1. trace grise EN TROP dans l'aile gauche (sur la valeur ARGENT) ==
+  REF140   n=  66  bbox x 0..129  y 45..78  (36.1 x 9.4 px CSS)  couleur (59, 59, 58)
+  CAP2400  n= 283  bbox x 12..76  y 56..72  (18.1 x 4.7 px CSS)  couleur (69, 71, 72)
+  CAP1920  n= 283  bbox x 12..76  y 56..72  (18.1 x 4.7 px CSS)  couleur (69, 71, 72)
+  CONTRÔLE POSITIF — encre dans x 12..41 / y 40..114 :
+    REF140   1 px  (attendu : 0 pour REF140, > 0 pour les captures)
+    CAP2400  88 px  (attendu : 0 pour REF140, > 0 pour les captures)
+    CAP1920  88 px  (attendu : 0 pour REF140, > 0 pour les captures)
+
+== 2. filet d'or horizontal sous la barre ==
+  REF140   y=141 :   21 px d'or  x 445..634
+  CAP2400  y=141 :  744 px d'or  x 93..986
+  CAP1920  y=141 :  744 px d'or  x 93..986
+
+== 3. losange d'or sous le cadran ==
+  REF140   n=483 bbox x 505..574 y 205..218
+  CAP2400  n=162 bbox x 531..548 y 215..231
+  CAP1920  n=162 bbox x 531..548 y 215..231
+
+== 4. médaillon : largeur de l'anneau d'or sur sa ligne médiane ==
+  REF140   diamètre max 194 px = 53.9 px CSS  (y=119, x 443..636)
+  CAP2400  diamètre max 184 px = 51.1 px CSS  (y=102, x 448..631)
+  CAP1920  diamètre max 184 px = 51.1 px CSS  (y=102, x 448..631)
+
+== 5. pivot de l'aiguille contre le mot d'état (collision ?) ==
+  REF140   pivot (or) y 115..126 ; haut du mot d'état y 139 ; dégagement +13 px = +3.61 px CSS 
+  CAP2400  pivot (or) y 118..129 ; haut du mot d'état y 124 ; dégagement -5 px = -1.39 px CSS   ⇒ CHEVAUCHEMENT
+  CAP1920  pivot (or) y 118..129 ; haut du mot d'état y 124 ; dégagement -5 px = -1.39 px CSS   ⇒ CHEVAUCHEMENT
+
+== 6. le dock empiète-t-il sur le panneau ? ==
+  CAP2400  bas du cerne y=2133 ; 1re encre du dock y=2296 ; marge 163 px
+  CAP1920  bas du cerne y=1653 ; 1re encre du dock y=1816 ; marge 163 px
+
+== 7. le chrome est-il bien PARTAGÉ ? (mêmes mesures sur deux autres écrans du même lot) ==
+  si les bboxes sont identiques au pixel, « chrome partagé » est MESURÉ, non déduit.
+  [E03] E03_Chanedappro_1080x2400.png  1080x2400
+    trace grise bbox x 12..76 y 56..72 (n=283)
+    filet d'or y=141 : 744 px, x 93..986
+    losange bbox x 531..548 y 215..231
+    pivot y 118..129 ; haut du mot y 124 ; dégagement -5 px
+  [E12] E12_Dossier_Vide_1080x2400.png  1080x2400
+    trace grise bbox x 12..76 y 56..72 (n=283)
+    filet d'or y=141 : 744 px, x 93..986
+    losange bbox x 531..548 y 215..231
+    pivot y 118..129 ; haut du mot y 124 ; dégagement -5 px

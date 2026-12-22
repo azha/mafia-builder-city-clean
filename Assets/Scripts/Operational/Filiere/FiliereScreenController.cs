@@ -1308,7 +1308,7 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
             sousTitre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .enseigne i` : 700, capitales de STYLE
             sousTitre.alignment = TextAlignmentOptions.Center;
-            sousTitre.characterSpacing = 18f;
+            sousTitre.characterSpacing = 34f;   // `.enseigne i{letter-spacing:.34em}`
             Ligne1(sousTitre, Px(6.4f));
             // `.enseigne` : plaque 178° translucide, bord 1 px #2a3648, filet BAS 2 px laiton (l'ancien `FiletOr`), liseré blanc —
             // la recette MESURÉE de ㊵, posée par le décor ; le texte reste ici.
@@ -1420,6 +1420,7 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .pann i`
             pannSur.alignment = TextAlignmentOptions.MidlineLeft;
+            pannSur.characterSpacing = 19f;   // `.pann i{letter-spacing:.19em}`
             Ligne1(pannSur, Px(5.6f));
             Marge(pan.transform, Px(5f));
             pannTitre = NouveauTexte(pan.transform, "Titre", "", Px(13f),

@@ -384,6 +384,10 @@ namespace MafiaCleanCity.Operational.Tests
                 float presSans = Luminance(cam, rt, lu, pres), loinSans = Luminance(cam, rt, lu, loin);
                 Assert.Greater(presAvec - presSans, 6f, $"la lueur ne produit pas de pixels ({presSans} -> {presAvec}, /255)");
                 Assert.AreEqual(loinSans, loinAvec, 1f, "contrôle négatif : hors du sprite, rien ne change");
+
+                // ── l'interlettrage, mesuré sur l'ENCRE rendue (juge ㊵ r2 F2/F7) ──
+                VerifierSuivi(cam, rt, racine.Find("Enseigne/SousTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.34f);
+                VerifierSuivi(cam, rt, racine.Find("Panneau/SurTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.19f);
             }
             finally
             {
@@ -393,6 +397,58 @@ namespace MafiaCleanCity.Operational.Tests
                 rt.Release();
                 MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
             }
+        }
+
+        /// <summary>La largeur d'encre rendue du texte, moins celle du même texte sans suivi, vaut (n − 1) × `em` × corps.</summary>
+        private static void VerifierSuivi(Camera cam, RenderTexture rt, TMPro.TextMeshProUGUI t, float em)
+        {
+            float suivi = t.characterSpacing;
+            float avec = LargeurDEncre(cam, rt, t);
+            t.characterSpacing = 0f;
+            float sans = LargeurDEncre(cam, rt, t);
+            t.characterSpacing = suivi;
+            RectTransform rect = t.rectTransform;
+            float echelle = Vector2.Distance(cam.WorldToScreenPoint(rect.TransformPoint(Vector3.zero)),
+                                             cam.WorldToScreenPoint(rect.TransformPoint(Vector3.right)));
+            float attendu = (t.textInfo.characterCount - 1) * em * t.fontSize * echelle;
+            Assert.Greater(attendu, 20f, $"{t.name} : prémisse, un texte est posé (« {t.text} »)");
+            Assert.AreEqual(attendu, avec - sans, attendu * 0.1f,
+                $"{t.name} : interlettrage .{em * 100f:0}em — encre {sans} -> {avec} px");
+        }
+
+        /// <summary>La largeur en pixels de ce que le texte dessine : colonnes qui diffèrent entre le rendu avec et sans lui.</summary>
+        private static float LargeurDEncre(Camera cam, RenderTexture rt, TMPro.TextMeshProUGUI t)
+        {
+            t.ForceMeshUpdate();
+            Color32[] avec = Cliche(cam, rt);
+            t.enabled = false;
+            Color32[] sans = Cliche(cam, rt);
+            t.enabled = true;
+            t.ForceMeshUpdate();
+            int min = rt.width, max = -1;
+            for (int i = 0; i < avec.Length; i++)
+            {
+                if (Mathf.Abs(avec[i].r - sans[i].r) + Mathf.Abs(avec[i].g - sans[i].g) + Mathf.Abs(avec[i].b - sans[i].b) <= 24) continue;
+                int x = i % rt.width;
+                if (x < min) min = x;
+                if (x > max) max = x;
+            }
+            return max < 0 ? 0f : max - min + 1;
+        }
+
+        private static Color32[] Cliche(Camera cam, RenderTexture rt)
+        {
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            RenderTexture avant = RenderTexture.active;
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = avant;
+            Color32[] pixels = tex.GetPixels32();
+            Object.Destroy(tex);
+            return pixels;
         }
 
         /// <summary>La clarté (moyenne des trois canaux, /255) d'un pixel rendu.</summary>

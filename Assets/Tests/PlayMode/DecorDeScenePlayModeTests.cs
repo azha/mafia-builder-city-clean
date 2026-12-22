@@ -359,6 +359,43 @@ namespace MafiaCleanCity.Tests.PlayMode
             finally { Detruire(t); banc.Dispose(); }
         }
 
+        /// <summary>L'EFFET de la lueur du cerne dans la bande de 5 px CSS hors du trait : rendue avec puis sans `Cerne/Lueur`,
+        /// elle ajoute ce que `0 0 12px #b08d3e26` ajoute dans un navigateur — α·(1−Φ(d/6))·(laiton − fond), donc décroissante.
+        /// La recette précédente sortait 2,2 à 4 fois trop forte et plate (juge ㊵ r2 F1).</summary>
+        [UnityTest]
+        public IEnumerator D4b2_FamilleA_LueurDuCerne_AmplitudeEtDecroissanceDuNavigateur()
+        {
+            SpecDecor s = DecorsDeScene.Filiere;
+            var banc = new Banc();
+            Texture2D avec = null, sans = null;
+            try
+            {
+                DecorPose p = DecorDeScene.Poser(banc.Racine, s);
+                yield return null;
+                avec = banc.Rendre();
+                p.Cerne.Find("Lueur").GetComponent<UnityEngine.UI.Image>().enabled = false;
+                yield return null;
+                sans = banc.Rendre();
+
+                int y = Mathf.FloorToInt(HauteurSupport(s) * 0.5f);
+                float laiton = DesignTokens.Current.hudHairlineGold.r;
+                // Colonnes 8, 5 et 2 : à 0,28 · 1,94 et 3,61 px CSS du bord du trait (x = 9 px à 540 de large) ;
+                // 1−Φ(d/6) = 0,481 · 0,373 · 0,274.
+                int[] colonnes = { 8, 5, 2 };
+                float[] parts = { 0.481f, 0.373f, 0.274f };
+                var deltas = new float[3];
+                for (int i = 0; i < 3; i++)
+                {
+                    float fond = sans.GetPixel(colonnes[i], y).r;
+                    float attendu = (0x26 / 255f) * parts[i] * (laiton - fond) * 255f;
+                    deltas[i] = (avec.GetPixel(colonnes[i], y).r - fond) * 255f;
+                    Assert.AreEqual(attendu, deltas[i], 3f, $"colonne {colonnes[i]} : lueur rendue {deltas[i]}/255, CSS {attendu}/255");
+                }
+                Assert.Greater(deltas[0] - deltas[2], 2f, $"la lueur décroît en s'éloignant du trait ({deltas[0]} -> {deltas[2]})");
+            }
+            finally { Detruire(avec); Detruire(sans); banc.Dispose(); }
+        }
+
         [UnityTest]
         public IEnumerator D4c_Radial_FoyerALaBonneHauteur_ConventionY()
         {
