@@ -1,0 +1,29 @@
+--- hud-canon-1176.png 1176x2091
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+A. bandeau — canon (px canon) puis jeu (px jeu) et jeu attendu = canon x0,9184
+   canon ARGENT (libelle): y 32..69 h=38  x 48..228 l=181  pic=(242, 201, 107) fond=22.6
+   jeu   ARGENT (libelle): y 27..59 h=33  x 44..150 l=107  pic=(185, 173, 146) fond=15.3
+   canon valeur argent: y 70..124 h=55  x 40..269 l=230  pic=(242, 201, 107) fond=23.4
+   jeu   valeur argent: y 60..97 h=38  x 30..191 l=162  pic=(242, 201, 106) fond=18.2
+   canon barre d'argent (sous la valeur): y 122..127 h=6  x 48..269 l=222  pic=(217, 171, 78) fond=24.3
+   jeu   meme zone: AUCUNE ENCRE (fond=18.9)
+   canon aile droite: y 38..107 h=70  x 832..1139 l=308  pic=(234, 224, 200) fond=25.6
+   jeu   aile droite: y 28..98 h=71  x 935..1033 l=99  pic=(234, 224, 200) fond=16.7
+
+B. jauge ronde : extremes dores sur une ligne horizontale au centre du cercle
+   canon y=120 : anneau dore x 492..683  diametre=192  centre=587.5
+   jeu y=110 : anneau dore x 448..631  diametre=184  centre=539.5
+   jeu : losange dore sous la jauge ?
+   jeu   zone sous la jauge: y 200..231 h=32  x 514..565 l=52  pic=(176, 141, 61) fond=10.6
+   canon meme zone (x/0,9184): y 219..271 h=53  x 552..623 l=72  pic=(217, 171, 78) fond=61.7
+
+C. dock — distance au BAS de l'image
+   canon libelles du dock: y 1961..2030 h=70  x 226..947 l=722  pic=(185, 173, 146) fond=16.4
+      canon : bas-61 px  => attendu en jeu bas-56 px
+   jeu   libelles du dock: y 2312..2341 h=30  x 208..854 l=647  pic=(185, 173, 146) fond=18.5
+      jeu   : bas-59 px
+   medaillons : encre a l'interieur du 1er cercle (icone)
+   canon icone 1 (interieur du cercle): y 1865..1939 h=75  x 225..302 l=78  pic=(199, 199, 199) fond=27.2
+   jeu   icone 1 (interieur du cercle): AUCUNE ENCRE (fond=25.5)
+   canon icone 2: y 1865..1934 h=70  x 430..495 l=66  pic=(199, 199, 199) fond=26.2
+   jeu   icone 2: AUCUNE ENCRE (fond=25.5)

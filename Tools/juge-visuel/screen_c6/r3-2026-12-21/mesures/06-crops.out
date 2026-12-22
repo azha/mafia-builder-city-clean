@@ -1,0 +1,17 @@
+--- reference-1080x2102.png 1080x2102
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+--- J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+  ref-carte1: (80, 854, 1004, 1063) -> 924x209  crop-ref-carte1.png
+  jeu-carte1: (80, 979, 1004, 1250) -> 924x271  crop-jeu-carte1.png
+  ref-soustitre: (180, 575, 900, 620) -> 720x45  crop-ref-soustitre.png
+  jeu-soustitre: (180, 655, 900, 700) -> 720x45  crop-jeu-soustitre.png
+  jeu-soustitre-vide: (180, 655, 900, 700) -> 720x45  crop-jeu-soustitre-vide.png
+  ref-pied: (40, 1890, 1040, 2090) -> 1000x200  crop-ref-pied.png
+  jeu-pied: (40, 1905, 1040, 2110) -> 1000x205  crop-jeu-pied.png
+  jeu-vide-elast: (46, 950, 1035, 1420) -> 989x470  crop-jeu-vide-elast.png
+  jeu-haut-cadre: (0, 480, 1080, 560) -> 1080x80  crop-jeu-haut-cadre.png
+  jeu-bas-cadre: (0, 2330, 1080, 2400) -> 1080x70  crop-jeu-bas-cadre.png
+  ref-bas-cadre: (0, 2040, 1080, 2102) -> 1080x62  crop-ref-bas-cadre.png
+  jeu-bandeau: (0, 0, 1080, 250) -> 1080x250  crop-jeu-bandeau.png
+  jeu-carte-droite: (820, 979, 1010, 1250) -> 190x271  crop-jeu-carte-droite.png
+  ref-carte-droite: (820, 854, 1010, 1063) -> 190x209  crop-ref-carte-droite.png

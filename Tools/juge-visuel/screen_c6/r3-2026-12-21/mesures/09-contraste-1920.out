@@ -1,0 +1,30 @@
+controles :
+   #f2c96b sur #16191b : 11.22:1
+   gris sur lui-meme   : 1.00:1
+
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+   titre de carte: encre_pic=(234, 224, 200) fond=(13, 22, 34) contraste=13.85:1
+   description de carte: encre_pic=(185, 173, 146) fond=(13, 22, 34) contraste=8.19:1
+   condition: encre_pic=(185, 173, 146) fond=(13, 22, 34) contraste=8.19:1
+   libelle du compteur 1 (A PORTEE): encre_pic=(185, 173, 146) fond=(13, 13, 22) contraste=8.70:1
+   chiffre du compteur 1: encre_pic=(127, 212, 217) fond=(13, 13, 22) contraste=11.34:1
+   sous-titre d'enseigne: encre_pic=(185, 173, 146) fond=(15, 20, 30) contraste=8.30:1
+   libelle du CTA: encre_pic=(242, 201, 106) fond=(22, 22, 28) contraste=11.44:1
+   « Plus tard »: encre_pic=(185, 173, 146) fond=(18, 25, 28) contraste=8.00:1
+   libelles du dock: encre_pic=(185, 173, 146) fond=(13, 19, 30) contraste=8.37:1
+   titre du panneau explicatif: encre_pic=(242, 201, 106) fond=(13, 22, 34) contraste=11.55:1
+
+--- J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+   « Rien ne s'ouvre... »: encre_pic=(185, 173, 146) fond=(13, 13, 13) contraste=8.75:1
+   « Palier 2 »: encre_pic=(234, 224, 200) fond=(13, 22, 34) contraste=13.85:1
+   ligne « on ne sait pas encore... »: encre_pic=(185, 173, 146) fond=(13, 22, 34) contraste=8.19:1
+
+1080x1920 : bornes de la fenetre de liste et de ce qu'elle contient
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png 1080x1920
+   J03_1920 bordures #2a3648 sur x=62 : [(666, 668), (814, 816), (850, 852), (1156, 1158), (1404, 1407)]
+--- J03_HorizonPiedBas_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png 1080x1920
+   J03_1920B bordures #2a3648 sur x=62 : [(666, 668), (814, 816), (850, 852), (1120, 1122), (1156, 1158), (1404, 1407)]
+--- J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png 1080x1920
+   J05_1920 bordures #2a3648 sur x=62 : [(666, 668), (814, 816), (850, 852), (1342, 1344), (1621, 1624)]
+--- J05_HorizonVideBas_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png 1080x1920
+   J05_1920B bordures #2a3648 sur x=62 : [(666, 668), (814, 816), (850, 852), (1306, 1309), (1342, 1344), (1621, 1624)]

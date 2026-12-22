@@ -1,0 +1,33 @@
+--- reference-1080x2102.png 1080x2102
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+A. liseré doré du cadre (.cerne) — mediane sur 3 px d'epaisseur
+   REF  haut  y452..455 x300..800 : (176, 141, 62)
+   REF  bas   y2076..2079 x300..800: (176, 141, 62)
+   REF  gauche x21..24 y900..1500  : (176, 141, 62)
+   REF  droite x1056..1059 y900..1500: (176, 141, 62)
+   JEU  haut  y522..525 x300..800  : (176, 141, 62)
+   JEU  bas   y2378..2382 x300..800: (41, 36, 32)
+   JEU  gauche x18..24 y900..1500  : (176, 141, 62) (pic)
+   JEU  droite x1055..1062 y900..1500: (176, 141, 62) (pic)
+   JEU  bas (pic sur 8 px) x300..800 y2374..2386 : (41, 36, 32)
+
+B. lueur cyan interne des compteurs (.fen box-shadow inset #7fd4d91f)
+   profil horizontal au milieu du compteur 1, de son bord gauche vers le centre
+   REF y=786 : [(681, (17, 27, 34)), (685, (18, 28, 35)), (691, (19, 29, 37)), (699, (35, 36, 34)), (719, (42, 54, 72)), (759, (15, 23, 30)), (829, (15, 23, 30))]
+   JEU y=908 : [(769, (13, 13, 22)), (773, (13, 13, 22)), (779, (13, 13, 22)), (787, (13, 13, 22)), (807, (13, 13, 22)), (847, (13, 13, 22)), (917, (13, 13, 22))]
+   REF  centre du compteur 1 (loin des bords) : (16, 26, 34)
+   JEU  centre du compteur 1 (loin des bords) : (13, 13, 22)
+
+C. puce « · » des conditions
+   REF  x126..136 y972..994 pic : (217, 171, 78)
+   JEU  x122..136 y1175..1209 pic: (185, 173, 146)
+
+D. fond du cadre de liste (.elast #0d0f10) — bord puis centre
+   REF  bord gauche x56..70 y1000..1200 : (9, 11, 12)
+   REF  entre deux cartes x400..700 y1066..1076 : (13, 15, 16)
+   JEU  bord gauche x56..70 y1300..1500 : (13, 13, 13)
+   JEU  centre du vide x400..700 y1350..1550 : (13, 13, 13)
+
+E. fond du panneau (.hrz6 : radial dore en haut, cyan en bas) — marge gauche x30..44
+   REF : [(470, (17, 24, 34)), (560, (16, 23, 33)), (660, (16, 22, 32)), (800, (15, 21, 30)), (1100, (13, 18, 26)), (1500, (11, 16, 21)), (1800, (14, 18, 21)), (1950, (15, 19, 21)), (2050, (15, 19, 21))]
+   JEU : [(540, (15, 22, 33)), (630, (14, 21, 32)), (740, (14, 20, 31)), (880, (14, 20, 30)), (1200, (12, 17, 26)), (1700, (10, 14, 21)), (2000, (13, 18, 21)), (2150, (14, 19, 22)), (2330, (13, 19, 30))]

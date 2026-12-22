@@ -1,0 +1,25 @@
+{
+ "payload": {
+  "data": {
+   "next_tier": 2,
+   "progress_to_next": "LOCKED",
+   "tier_label_i18n": {
+    "key": "game.progression.tier_label",
+    "params": {
+     "tier": "2"
+    }
+   },
+   "vocabulary_tier": 1
+  }
+ },
+ "response_meta": {
+  "api_version": 1,
+  "correlation_id_echo": null,
+  "request_id_echo": "<UUID-MASQUE>",
+  "server_build_ref": {
+   "built_at": "2026-12-21T21:59:52Z",
+   "git_sha": "64537793ca928205ab61b50e3226110b6f21e243"
+  },
+  "server_processed_at": "2026-12-21T23:46:34.608Z"
+ }
+}

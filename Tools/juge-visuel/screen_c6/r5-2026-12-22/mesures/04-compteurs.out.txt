@@ -1,0 +1,39 @@
+== 04 compteurs ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+RÉFÉRENCE #113 — fenêtres y 679..792
+  REF fen1         boîte=(50, 679, 362, 792)  h=114 (10.98 %L)  fond=#0f181f  liseré=#2a3648
+      chiffre    encre=#7fd4d9  bbox=(150, 699, 259, 741)  h=43 px (4.14 %L)  larg=110
+      libellé    encre=#8a979c  bbox=(140, 757, 267, 775)  h=19 px (1.83 %L)  larg=128
+  REF fen2         boîte=(384, 679, 696, 792)  h=114 (10.98 %L)  fond=#0f181f  liseré=#2a3648
+      chiffre    encre=#7fd4d9  bbox=(501, 700, 571, 739)  h=40 px (3.85 %L)  larg=71
+      libellé    encre=#8a979c  bbox=(456, 757, 620, 778)  h=22 px (2.12 %L)  larg=165
+  REF fen3         boîte=(718, 679, 1030, 792)  h=114 (10.98 %L)  fond=#0f181f  liseré=#2a3648
+      chiffre    encre=#7fd4d9  bbox=(835, 700, 905, 739)  h=40 px (3.85 %L)  larg=71
+      libellé    encre=#8a979c  bbox=(790, 757, 953, 775)  h=19 px (1.83 %L)  larg=164
+
+J03 — fenêtres y 767..916
+  J03 fen1         boîte=(47, 767, 360, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(154, 812, 253, 852)  h=41 px (3.93 %L)  larg=100
+      libellé    encre=#b9ad92  bbox=(139, 862, 266, 879)  h=18 px (1.72 %L)  larg=128
+  J03 fen2         boîte=(383, 767, 697, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(518, 833, 561, 838)  h=6 px (0.57 %L)  larg=44
+      libellé    encre=#b9ad92  bbox=(458, 862, 621, 883)  h=22 px (2.11 %L)  larg=164
+  J03 fen3         boîte=(719, 767, 1033, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(843, 812, 908, 850)  h=39 px (3.74 %L)  larg=66
+      libellé    encre=#b9ad92  bbox=(794, 862, 956, 879)  h=18 px (1.72 %L)  larg=163
+
+J05 — fenêtres y 767..916
+  J05 fen1         boîte=(47, 767, 360, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(154, 812, 254, 852)  h=41 px (3.93 %L)  larg=101
+      libellé    encre=#b9ad92  bbox=(139, 862, 266, 879)  h=18 px (1.72 %L)  larg=128
+  J05 fen2         boîte=(383, 767, 697, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(518, 833, 561, 838)  h=6 px (0.57 %L)  larg=44
+      libellé    encre=#b9ad92  bbox=(458, 862, 621, 883)  h=22 px (2.11 %L)  larg=164
+  J05 fen3         boîte=(719, 767, 1033, 916)  h=150 (14.37 %L)  fond=#0d0d16  liseré=#2a3549
+      chiffre    encre=#7fd4d9  bbox=(843, 812, 908, 850)  h=39 px (3.74 %L)  larg=66
+      libellé    encre=#b9ad92  bbox=(794, 862, 956, 879)  h=18 px (1.72 %L)  larg=163
+
+CONTRÔLES — jetons CSS attendus : fond #0a0e16, liseré #2a3648, chiffre #7fd4d9, libellé #8a979c

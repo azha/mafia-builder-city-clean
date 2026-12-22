@@ -1,0 +1,28 @@
+  [ouvert] J05_1920      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+  [ouvert] J05_BAS_1920  J05_HorizonVideBas_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+
+CONTRÔLE POSITIF — hors fenêtre de liste, J05 1920 haut vs bas
+   bandeau+enseigne+compteurs y 0..850  : 0 px différents
+   pann + dock            y 1300..1919  : 999 px différents
+CONTRÔLE NÉGATIF — dans la fenêtre de liste
+   liste (47, 854, 1033, 1293) : 11607 px différents
+
+COURSE RÉELLE DU DÉFILEMENT (décalage vertical du bloc « Palier »)
+   J05 1920       haut du bloc Palier à y=981
+   J05 bas 1920   haut du bloc Palier à y=970
+   course = 11 px (1.05 %L)
+
+RIEN DE COUPÉ — première et dernière ligne d'encre DANS la fenêtre de liste
+   J05 1920       encre de y=856 à y=1291  (fenêtre 854..1293 ; marge haute 2 px, basse 2 px)
+   J05 bas 1920   encre de y=867 à y=1293  (fenêtre 854..1293 ; marge haute 13 px, basse 0 px)
+
+DOCK — où commence le chrome du shell, et ce que le panneau perd
+   J05 1920       (repère visuel : pastilles du dock, libellés EMPIRE/FAMILLE/FILIÈRE/PLUS)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+   J03_2400   dernier pixel d'or d'un montant du cerne : y=2222 sur 2400 (il manque 177 px au pied)
+  [ouvert] J03_1920      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+   J03_1920   dernier pixel d'or d'un montant du cerne : y=1742 sur 1920 (il manque 177 px au pied)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+   J05_2400   dernier pixel d'or d'un montant du cerne : y=2222 sur 2400 (il manque 177 px au pied)
+  [ouvert] J05_1920      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+   J05_1920   dernier pixel d'or d'un montant du cerne : y=1742 sur 1920 (il manque 177 px au pied)

@@ -1,0 +1,39 @@
+# Dossier du juge visuel — ㊱ L'horizon des possibles — r3 — 2026-12-21
+
+Racine : `Tools/juge-visuel/screen_c6/r3-2026-12-21/`. Mesures et rapport s'écrivent ici (`mesures/`, `rapport.md`).
+
+## L'écran
+- Voir les possibilités ouvertes à sa famille (cartes), les prendre ou les mettre de côté ; sans carte, comprendre pourquoi c'est vide.
+- Monté en surimpression sous le chrome du shell par le test de planche (le chemin joueur Plus → L'horizon n'est pas exercé).
+
+## Référence (fait autorité : l'IMAGE)
+- `reference-1080x2102.png` : cadre NOMINAL #113 (0-based) de `/home/erutheone/project/atelier3d-mafia/ecrans-brennar-6.html` ; cadres 113-118 = ce groupe (#117 « Rien à l'horizon » = homologue de l'état vide, source seule). CSS commune : `chassis6.py`.
+- `hud-canon-1176.png` : canon du chrome (bandeau, dock), 392 CSS, ×3.
+- Échelle du CONTENU : référence 1080 px = 300 CSS (×3,6) ; capture 1080 px = 300 CSS (×3,6) ; rapport 1,00. Le chrome est à 1280/392 (×2,755 à 1080) et se juge contre le canon du HUD.
+- Polices : référence Georgia → Noto Serif, sans → DejaVu Sans ; client DejaVu Serif / DejaVu Sans. Écart de famille = arbitrage ; hauteur de capitale comparable.
+
+## Captures (`captures/`, journal dans `captures/journal.tsv`)
+- `J03_*` : UNE carte ; flux FABRIQUÉ (un compte neuf n'a aucune carte), mots résolus par le bundle servi. `J05_*` : état vide SERVI réel.
+- 1080×2400 (cible) et 1080×1920. `*Bas_*` (1920) : la même vue, liste défilée jusqu'au bout.
+- Client `bdae41a5`, back `64537793`.
+
+## Doctrine
+- Aucun enum ni clé brute à l'écran ; français ; aucun chiffre de jauge serveur brut ; contraste ≥ 4,5:1 (petits textes), ≥ 3:1 (grands).
+- Animation voulue ailleurs ; pas de paire T/T+1 ici : non vérifié.
+
+## Écarts ASSUMÉS (à inventorier, classer ASSUMÉ, vérifier « rendu proprement »)
+| écart | raison | source |
+|---|---|---|
+| Valeurs, nombre de cartes, bandeau différents de la maquette | compte neuf, une seule carte fabriquée | journal.tsv |
+| Pied « La prendre / Plus tard » à la place de « PRENDRE — 3 JETONS » + note « écarter » | gestes servis par le back ; aucun cadre nommé pour ce pied ; aucun chiffre de coût | contrat LOT-HORIZON §2 |
+| Ligne `capability.x` sous le titre de carte absente | clé technique, jamais montrée au joueur | contrat LOT-HORIZON §2 |
+| Liste défilante quand les cartes dépassent | nombre de cartes variable | — |
+
+## Verdict — classes (ruling user 07/10)
+En plus de la gravité, classer chaque écart **A/B** (ce qu'un joueur perçoit : fond, matière, élément absent, texte, geste, lisibilité) ou **C** (pixel, nuance). L'écran est APPROUVÉ s'il ne reste aucun A/B.
+
+## Format du RAPPORT — imposé
+UNE table : | id | gravité `BLOQUANT`/`MAJEUR`/`MINEUR` | classe A/B ou C | critère `DÉJÀ APPLIQUÉ`/`NOUVEAU` | écart | mesure | non vérifié |
+
+## Non fourni (ne pas chercher)
+Code du client et tests, notes d'implémentation, rapports et dossiers des juges précédents (`../r1-*`, `../r2-*`, `../dossier.md`).

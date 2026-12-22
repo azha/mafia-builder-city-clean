@@ -1,0 +1,44 @@
+=== J05_1920 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+   ligne y=884..905 (h=22px) ; bord haut de decoupe a 67 px, bord bas a 400 px
+   ligne y=909..910 (h=2px) ; bord haut de decoupe a 92 px, bord bas a 395 px
+   ligne y=931..953 (h=23px) ; bord haut de decoupe a 114 px, bord bas a 352 px
+   ligne y=956..958 (h=3px) ; bord haut de decoupe a 139 px, bord bas a 347 px
+   ligne y=1023..1049 (h=27px) ; bord haut de decoupe a 206 px, bord bas a 256 px
+   ligne y=1073..1076 (h=4px) ; bord haut de decoupe a 256 px, bord bas a 229 px
+   ligne y=1080..1102 (h=23px) ; bord haut de decoupe a 263 px, bord bas a 203 px
+   ligne y=1120..1146 (h=27px) ; bord haut de decoupe a 303 px, bord bas a 159 px
+   ligne y=1171..1197 (h=27px) ; bord haut de decoupe a 354 px, bord bas a 108 px
+   ligne y=1222..1247 (h=26px) ; bord haut de decoupe a 405 px, bord bas a 58 px
+   barre de defilement : colonne x=1024 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1025 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1026 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1027 claire sur 439 px (90% de la fenetre)
+   CONTROLE NEGATIF signature de la bande des compteurs (y 680..800) = 142115
+=== J05B_1920 :: J05_HorizonVideBas_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+   ligne y=873..893 (h=21px) ; bord haut de decoupe a 56 px, bord bas a 412 px
+   ligne y=898..899 (h=2px) ; bord haut de decoupe a 81 px, bord bas a 406 px
+   ligne y=920..941 (h=22px) ; bord haut de decoupe a 103 px, bord bas a 364 px
+   ligne y=945..947 (h=3px) ; bord haut de decoupe a 128 px, bord bas a 358 px
+   ligne y=1012..1038 (h=27px) ; bord haut de decoupe a 195 px, bord bas a 267 px
+   ligne y=1062..1065 (h=4px) ; bord haut de decoupe a 245 px, bord bas a 240 px
+   ligne y=1068..1091 (h=24px) ; bord haut de decoupe a 251 px, bord bas a 214 px
+   ligne y=1109..1135 (h=27px) ; bord haut de decoupe a 292 px, bord bas a 170 px
+   ligne y=1160..1185 (h=26px) ; bord haut de decoupe a 343 px, bord bas a 120 px
+   ligne y=1210..1236 (h=27px) ; bord haut de decoupe a 393 px, bord bas a 69 px
+   barre de defilement : colonne x=1024 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1025 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1026 claire sur 439 px (90% de la fenetre)
+   barre de defilement : colonne x=1027 claire sur 439 px (90% de la fenetre)
+   CONTROLE NEGATIF signature de la bande des compteurs (y 680..800) = 142115
+
+--- decalage entre la vue haute et la vue basse ---
+   884..905  ->  873..893   decalage -11 px (-3.1 CSS)
+   909..910  ->  898..899   decalage -11 px (-3.1 CSS)
+   931..953  ->  920..941   decalage -11 px (-3.1 CSS)
+   956..958  ->  945..947   decalage -11 px (-3.1 CSS)
+   1023..1049  ->  1012..1038   decalage -11 px (-3.1 CSS)
+   1073..1076  ->  1062..1065   decalage -11 px (-3.1 CSS)
+   1080..1102  ->  1068..1091   decalage -12 px (-3.3 CSS)
+   1120..1146  ->  1109..1135   decalage -11 px (-3.1 CSS)
+   1171..1197  ->  1160..1185   decalage -11 px (-3.1 CSS)
+   1222..1247  ->  1210..1236   decalage -12 px (-3.3 CSS)

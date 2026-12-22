@@ -1,0 +1,56 @@
+### ouvert REF :: reference-1080x2102.png :: taille=(1080, 2102)
+### ouvert J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+### ouvert J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+
+--- APLATS (mediane de fenetre) ---
+REF        fond panneau (marge gauche)                      #0e131c rgb(14, 19, 28)  n=1400
+REF        fond .enseigne (au-dessus du titre)              #0c121c rgb(12, 18, 28)  n=2860
+REF        fond .fen (compteur 1)                           #0d141c rgb(13, 20, 28)  n=600
+REF        fond .elast (gouttiere entre carte1 et carte2)   #0d0f10 rgb(13, 15, 16)  n=5600
+REF        fond .ct carte2 (zone vierge a droite)           #111823 rgb(17, 24, 35)  n=12000
+REF        fond .cta6 (PRENDRE)                             #16191b rgb(22, 25, 27)  n=6300
+J03_2400   fond panneau (marge gauche)                      #0c121c rgb(12, 18, 28)  n=1400
+J03_2400   fond .enseigne (au-dessus du titre)              #0b111b rgb(11, 17, 27)  n=3300
+J03_2400   fond .fen (compteur 1)                           #0d0d16 rgb(13, 13, 22)  n=840
+J03_2400   fond .elast (vide sous la carte)                 #0d0d0d rgb(13, 13, 13)  n=105000
+J03_2400   fond .ct carte (zone vierge a droite/bas)        #0d1622 rgb(13, 22, 34)  n=3120
+J03_2400   fond .cta6 (La prendre)                          #16161c rgb(22, 22, 28)  n=6300
+J03_2400   fond .pann (Ce qui s'ouvre)                      #0d1622 rgb(13, 22, 34)  n=19500
+J05_2400   fond .elast (au-dessus du texte vide)            #0d0d0d rgb(13, 13, 13)  n=120000
+J05_2400   fond bloc Palier (zone vierge a droite)          #0d1622 rgb(13, 22, 34)  n=13000
+J05_2400   fond .pann (pourquoi c'est vide)                 #0d1622 rgb(13, 22, 34)  n=7500
+
+--- TEXTES (coeur de glyphe = decile haut) + contraste sur fond mesure ---
+REF        titre L'horizon                            encre #f2c96b fond #0c121c  contraste=11.92:1   n=18988
+REF        sous-titre CE QUI S'OUVRE...               encre #b9ad92 fond #0c121c  contraste=8.45:1   n=12426
+REF        chiffre 02 (compteur)                      encre #7fd4d9 fond #0d141c  contraste=10.87:1   n=2480
+REF        /5 du compteur                             encre #8a979c fond #0d141c  contraste=6.16:1   n=1512
+REF        etiquette A PORTEE                         encre #8a979c fond #0d141c  contraste=6.16:1   n=2142
+REF        titre carte2 La sequence nommee            encre #eae0c8 fond #111823  contraste=13.57:1   n=14832
+REF        cle capability.named_sequence              encre #7a838d fond #111823  contraste=4.63:1   n=8736
+REF        condition 1 (texte)                        encre #b9ad92 fond #111823  contraste=8.02:1   n=6239
+REF        puce . condition 1                         encre #d9ab4e fond #111823  contraste=8.39:1   n=238
+REF        etiquette VU carte2                        encre #8a979c fond #111823  contraste=5.93:1   n=1044
+REF        CTA PRENDRE - 3 JETONS                     encre #f2c96b fond #16191b  contraste=11.22:1   n=14700
+REF        note6 ecarter une carte                    encre #f2c96b fond #0f1315  contraste=11.87:1   n=6318
+J03_2400   titre L'horizon                            encre #f2c96a fond #0b111b  contraste=12.01:1   n=19228
+J03_2400   sous-titre ce qui manque encore            encre #b9ad92 fond #0b111b  contraste=8.52:1   n=9093
+J03_2400   chiffre 01 (compteur)                      encre #7fd4d9 fond #0d0d16  contraste=11.34:1   n=2440
+J03_2400   /1 du compteur                             encre #7fd4d9 fond #0d0d16  contraste=11.34:1   n=1184
+J03_2400   etiquette A PORTEE                         encre #b9ad92 fond #0d0d16  contraste=8.70:1   n=2159
+J03_2400   titre carte Des consignes plus longues     encre #eae0c8 fond #0d1622  contraste=13.85:1   n=18054
+J03_2400   description de carte                       encre #b9ad92 fond #0d1622  contraste=8.19:1   n=16654
+J03_2400   condition (texte)                          encre #b9ad92 fond #0d1622  contraste=8.19:1   n=9020
+J03_2400   puce . condition                           encre #0d1622 fond #0d1622  contraste=1.00:1   n=352
+J03_2400   etiquette VU carte                         encre #8a979c fond #0d1622  contraste=6.05:1   n=900
+J03_2400   pann titre Ce qui s'ouvre et pourquoi      encre #eae0c8 fond #0d1622  contraste=13.85:1   n=31196
+J03_2400   pann corps                                 encre #b9ad92 fond #0d1622  contraste=8.19:1   n=25578
+J03_2400   CTA La prendre                             encre #f2c96a fond #16161c  contraste=11.44:1   n=11000
+J03_2400   Plus tard                                  encre #b9ad92 fond #0d1215  contraste=8.48:1   n=3507
+J05_2400   rien ligne1                                encre #7a838d fond #0d0d0d  contraste=5.05:1   n=11826
+J05_2400   Palier 2                                   encre #eae0c8 fond #0d1622  contraste=13.85:1   n=3224
+J05_2400   sous-ligne on ne sait pas encore           encre #b9ad92 fond #0d1622  contraste=8.19:1   n=22707
+J05_2400   puce . Palier 2                            encre #0d1622 fond #0d1622  contraste=1.00:1   n=364
+J05_2400   pann kicker pourquoi c'est vide            encre #b9ad92 fond #0d1622  contraste=8.19:1   n=5434
+J05_2400   pann titre Les cartes viennent du monde    encre #eae0c8 fond #0d1622  contraste=13.85:1   n=40725
+J05_2400   pann corps                                 encre #b9ad92 fond #0d1622  contraste=8.19:1   n=25462

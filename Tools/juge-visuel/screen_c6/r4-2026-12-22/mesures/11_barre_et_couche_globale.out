@@ -1,0 +1,80 @@
+=== REF :: reference-1080x2102.png :: taille=(1080, 2102)
+  (a) colonne claire x=1027 sur 1028 px (100% de la fenetre) couleur #2a3648
+  (a) colonne claire x=1028 sur 1028 px (100% de la fenetre) couleur #2a3648
+  (a) colonne claire x=1029 sur 1028 px (100% de la fenetre) couleur #2a3648
+  (a) largeur de la barre = 3 px
+  (b) panneau y=434..2097 ; 199800 echantillons ; luminance moyenne=30.3/255 ; part d'encre (lum>60) = 6.41%
+  (b) palette quantifiee (pas de 24) :
+      #001818  52.73%
+      #000000  18.43%
+      #000018  14.07%
+      #181818   4.67%
+      #183048   2.44%
+=== J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  (a) colonne claire x=1030 sur 644 px (96% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1031 sur 644 px (96% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1032 sur 644 px (96% de la fenetre) couleur #2a3549
+  (a) largeur de la barre = 3 px
+  (b) panneau y=504..2192 ; 202680 echantillons ; luminance moyenne=25.9/255 ; part d'encre (lum>60) = 4.50%
+  (b) palette quantifiee (pas de 24) :
+      #000018  40.69%
+      #000000  40.30%
+      #181818   7.90%
+      #001818   4.38%
+      #183048   2.16%
+=== J03_1920 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+  (a) colonne claire x=1030 sur 264 px (90% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1031 sur 264 px (90% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1032 sur 264 px (90% de la fenetre) couleur #2a3549
+  (a) largeur de la barre = 3 px
+  (b) panneau y=403..1712 ; 157320 echantillons ; luminance moyenne=29.0/255 ; part d'encre (lum>60) = 5.65%
+  (b) palette quantifiee (pas de 24) :
+      #000018  53.56%
+      #000000  25.67%
+      #181818   9.28%
+      #001818   3.16%
+      #183048   2.61%
+=== J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  (a) colonne claire x=1030 sur 831 px (97% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1031 sur 831 px (97% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1032 sur 831 px (97% de la fenetre) couleur #2a3549
+  (a) largeur de la barre = 3 px
+  (b) panneau y=504..2192 ; 202680 echantillons ; luminance moyenne=25.9/255 ; part d'encre (lum>60) = 4.81%
+  (b) palette quantifiee (pas de 24) :
+      #000018  43.32%
+      #000000  39.50%
+      #181818   7.92%
+      #001818   2.68%
+      #183048   1.69%
+=== J05_1920 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+  (a) colonne claire x=1024 sur 439 px (92% de la fenetre) couleur #827965
+  (a) colonne claire x=1025 sur 439 px (92% de la fenetre) couleur #827965
+  (a) colonne claire x=1026 sur 439 px (92% de la fenetre) couleur #827965
+  (a) colonne claire x=1027 sur 439 px (92% de la fenetre) couleur #827965
+  (a) colonne claire x=1030 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1031 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1032 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) largeur de la barre = 7 px
+  (b) panneau y=403..1712 ; 157320 echantillons ; luminance moyenne=29.2/255 ; part d'encre (lum>60) = 6.02%
+  (b) palette quantifiee (pas de 24) :
+      #000018  54.63%
+      #000000  24.80%
+      #181818   9.31%
+      #001818   2.73%
+      #183048   2.00%
+=== J05B_1920 :: J05_HorizonVideBas_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+  (a) colonne claire x=1024 sur 437 px (91% de la fenetre) couleur #827965
+  (a) colonne claire x=1025 sur 437 px (91% de la fenetre) couleur #827965
+  (a) colonne claire x=1026 sur 437 px (91% de la fenetre) couleur #827965
+  (a) colonne claire x=1027 sur 437 px (91% de la fenetre) couleur #827965
+  (a) colonne claire x=1030 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1031 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) colonne claire x=1032 sur 451 px (94% de la fenetre) couleur #2a3549
+  (a) largeur de la barre = 7 px
+  (b) panneau y=403..1712 ; 157320 echantillons ; luminance moyenne=29.3/255 ; part d'encre (lum>60) = 6.06%
+  (b) palette quantifiee (pas de 24) :
+      #000018  54.65%
+      #000000  24.77%
+      #181818   9.29%
+      #001818   2.73%
+      #183048   2.43%

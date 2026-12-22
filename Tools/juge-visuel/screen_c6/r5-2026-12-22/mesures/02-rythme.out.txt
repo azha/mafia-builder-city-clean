@@ -1,0 +1,51 @@
+== 02 rythme vertical ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  étalon (contrôle positif) : largeur du cerne = 1038 px
+  type              y     y-y0       %L  épaisseur
+  or              452        0     0.00  3 px
+  liseré          481       29     2.79  3 px
+  or              640      188    18.11  7 px
+  liseré          679      227    21.87  3 px
+  liseré          790      338    32.56  3 px
+  liseré          825      373    35.93  3 px
+  liseré          854      402    38.73  3 px
+  liseré         1060      608    58.57  3 px
+  liseré         1078      626    60.31  3 px
+  liseré         1285      833    80.25  3 px
+  liseré         1592     1140   109.83  3 px
+  liseré         1798     1346   129.67  3 px
+  liseré         1867     1415   136.32  3 px
+  or             1902     1450   139.69  3 px
+  or             1993     1541   148.46  3 px
+  or             2076     1624   156.45  3 px
+
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  étalon (contrôle positif) : largeur du cerne = 1044 px
+  type              y     y-y0       %L  épaisseur
+  or              522        0     0.00  4 px
+  liseré          551       29     2.78  3 px
+  or              727      205    19.64  7 px
+  liseré          767      245    23.47  3 px
+  liseré          914      392    37.55  4 px
+  liseré          950      428    41.00  3 px
+  liseré          979      457    43.77  3 px
+  liseré         1137      615    58.91  3 px
+  liseré         1600     1078   103.26  3 px
+  liseré         1636     1114   106.70  3 px
+  liseré         1884     1362   130.46  4 px
+  or             1920     1398   133.91  3 px
+  or             2003     1481   141.86  3 px
+
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  étalon (contrôle positif) : largeur du cerne = 1044 px
+  type              y     y-y0       %L  épaisseur
+  or              522        0     0.00  4 px
+  liseré          551       29     2.78  3 px
+  or              727      205    19.64  7 px
+  liseré          767      245    23.47  3 px
+  liseré          914      392    37.55  4 px
+  liseré          950      428    41.00  3 px
+  liseré         1786     1264   121.07  4 px
+  liseré         1822     1300   124.52  3 px
+  liseré         2101     1579   151.25  4 px
+

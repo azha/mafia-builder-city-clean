@@ -1,0 +1,22 @@
+== 08 compléments ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+ÉTIQUETTE « VU » isolée (hors liseré de carte, hors coût)
+   RÉF carte2           encre=#8a979c  bbox=(926, 1104, 958, 1119)  33x16 px  n=278
+   RÉF carte3 (recule)  encre=#8a979c  bbox=(926, 1329, 958, 1344)  33x16 px  n=278
+   J03                  encre=#8a979c  bbox=(938, 1005, 970, 1019)  33x15 px  n=255
+
+VOILE INTERNE DE LA LISTE — échantillons comparables
+   J03 coin haut-gauche de la liste  = #0d0d0d
+   J03 plein vide, loin de tout bord = #0d0d0d
+   J05 coin haut-gauche de la liste  = #0d0d0d
+   J05 plein vide, loin de tout bord = #0d0d0d
+   RÉF coin haut-gauche de la liste  = #08090a
+   RÉF milieu de la bande libre      = #0a0b0c
+   RÉF bas de la liste (hors cartes) = #0b0d0e
+
+CONTRÔLE NÉGATIF (refait) — l'instrument de contraste discrimine-t-il ?
+   deux aplats quasi égaux (liste/carte)    1.08:1
+   crème sur bleu nuit (connu très haut)    13.57:1

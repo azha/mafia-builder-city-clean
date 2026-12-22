@@ -1,0 +1,118 @@
+{
+ "payload": {
+  "data": {
+   "backlog_badge": false,
+   "compression_glance": {
+    "forced": false,
+    "stress_bucket": "calm",
+    "week_state": "none"
+   },
+   "day_phase": "DAWN",
+   "family_day": 1,
+   "flag_review": {
+    "auto_open": false,
+    "pending_review_count": 0
+   },
+   "friction_glance": {
+    "friction_bucket": "light",
+    "penalty_active": false
+   },
+   "hl_card": null,
+   "onboarding": {
+    "first_decision_recorded": false,
+    "funnel_step": "HOME_FIRST"
+   },
+   "opened_family_day": 1,
+   "opened_game_day": 1,
+   "opened_game_minute": 1500,
+   "queue": [
+    {
+     "age_band": "fresh",
+     "building": null,
+     "candidate_actions": [
+      {
+       "add_rule_dsl": null,
+       "id": "acknowledge",
+       "label": "Acknowledge the lab status",
+       "label_i18n": {
+        "key": "exception.onboarding_preseed.acknowledge.label",
+        "params": {}
+       },
+       "method": "ONE_TIME",
+       "projected_consequence": "You note it; no automatic action is taken.",
+       "projected_consequence_i18n": {
+        "key": "exception.onboarding_preseed.acknowledge.consequence",
+        "params": {}
+       }
+      },
+      {
+       "add_rule_dsl": null,
+       "id": "escalate",
+       "label": "Escalate for review",
+       "label_i18n": {
+        "key": "exception.onboarding_preseed.escalate.label",
+        "params": {}
+       },
+       "method": "ESCALATE",
+       "projected_consequence": "The card is archived for later review.",
+       "projected_consequence_i18n": {
+        "key": "exception.onboarding_preseed.escalate.consequence",
+        "params": {}
+       }
+      }
+     ],
+     "confidence_band": "confident",
+     "event_descriptor": "onboarding.preseed_exception.card",
+     "event_descriptor_i18n": {
+      "key": "onboarding.preseed_exception.card",
+      "params": {}
+     },
+     "exception_id": "<UUID-MASQUE>",
+     "lieutenant": {
+      "id": "<UUID-MASQUE>",
+      "name": "Lt. Skeld"
+     },
+     "lieutenant_id": "<UUID-MASQUE>",
+     "priority_band": "watching",
+     "resolution_status": "pending",
+     "severity_band": "MILD",
+     "suggested_action": {
+      "add_rule_dsl": null,
+      "id": "acknowledge",
+      "label": "Acknowledge the lab status",
+      "label_i18n": {
+       "key": "exception.onboarding_preseed.acknowledge.label",
+       "params": {}
+      },
+      "method": "ONE_TIME",
+      "projected_consequence": "You note it; no automatic action is taken.",
+      "projected_consequence_i18n": {
+       "key": "exception.onboarding_preseed.acknowledge.consequence",
+       "params": {}
+      }
+     }
+    }
+   ],
+   "queue_pressure_band": "normal",
+   "session_id": "<UUID-MASQUE>",
+   "settling_glance": {
+    "all_clear": true,
+    "settling_count": 0
+   },
+   "structural_budget": {
+    "cap_reached": false,
+    "used": 0
+   }
+  }
+ },
+ "response_meta": {
+  "api_version": 1,
+  "correlation_id_echo": null,
+  "request_id_echo": "<UUID-MASQUE>",
+  "server_build_ref": {
+   "built_at": "2026-12-21T21:59:52Z",
+   "git_sha": "64537793ca928205ab61b50e3226110b6f21e243"
+  },
+  "server_processed_at": "2026-12-21T23:47:18.965Z"
+ }
+}

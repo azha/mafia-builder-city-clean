@@ -1,0 +1,38 @@
+--- reference-1080x2102.png taille=1080x2102
+  [REF carte 1 entiere] x115..1000 y858..1059 fond_lum=23.3 -> 1 ligne(s)
+     y   858.. 1058 h=201  x  118.. 997 larg= 880  pic=(234, 224, 200) n=12958
+  [REF carte 1 colonne gauche] x115..790 y858..1059 fond_lum=23.3 -> 4 ligne(s)
+     y   884..  910 h= 27  x  118.. 468 larg= 351  pic=(234, 224, 200) n=3569
+     y   929..  949 h= 21  x  118.. 433 larg= 316  pic=(122, 131, 141) n=1605
+     y   972..  994 h= 23  x  126.. 587 larg= 462  pic=(185, 173, 146) n=2633
+     y  1008.. 1031 h= 24  x  126.. 674 larg= 549  pic=(185, 173, 146) n=3165
+  [REF carte 1 colonne droite (etiq + cout)] x800..1000 y858..1059 fond_lum=23.3 -> 1 ligne(s)
+     y   858.. 1058 h=201  x  849.. 997 larg= 149  pic=(255, 210, 63) n=1986
+  glyphes REF :
+     L de « L'horizon » (titre d'ecran): y 515..559  hauteur=45 px (fond_lum=18.4)
+     L de « Le second couteau » (titre de carte): y 885..909  hauteur=25 px (fond_lum=23.3)
+     ligne de condition 1 (encre complete): y 972..994  hauteur=23 px (fond_lum=23.3)
+
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png taille=1080x2400
+  [J03 carte 1 entiere] x115..1000 y983..1243 fond_lum=21.0 -> 4 ligne(s)
+     y  1023.. 1068 h= 46  x  123.. 845 larg= 723  pic=(234, 224, 200) n=11169
+     y  1084.. 1118 h= 35  x  119.. 956 larg= 838  pic=(185, 173, 146) n=6349
+     y  1126.. 1158 h= 33  x  120.. 409 larg= 290  pic=(185, 173, 146) n=2180
+     y  1175.. 1209 h= 35  x  122.. 768 larg= 647  pic=(185, 173, 146) n=4832
+  [J03 carte 1 colonne droite (meme zone)] x800..1000 y983..1243 fond_lum=21.0 -> 2 ligne(s)
+     y  1032.. 1058 h= 27  x  800.. 845 larg=  46  pic=(234, 224, 200) n=747
+     y  1086.. 1118 h= 33  x  800.. 956 larg= 157  pic=(185, 173, 146) n=1145
+  glyphes J03 :
+     L de « L'horizon » (titre d'ecran): y 604..648  hauteur=45 px (fond_lum=18.7)
+     D de « Des consignes plus longues » (titre de carte): y 1024..1058  hauteur=35 px (fond_lum=21.0)
+     ligne de condition (encre complete): y 1175..1209  hauteur=35 px (fond_lum=21.0)
+
+--- J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png taille=1080x2400
+  [J05 elast entier] x60..1020 y953..1786 fond_lum=13.0 -> 7 ligne(s)
+     y   985.. 1023 h= 39  x  245.. 834 larg= 590  pic=(185, 173, 146) n=4905
+     y  1046.. 1084 h= 39  x  241.. 838 larg= 598  pic=(185, 173, 146) n=5084
+     y  1149.. 1175 h= 27  x  122.. 274 larg= 153  pic=(234, 224, 200) n=1047
+     y  1199.. 1228 h= 30  x  159.. 942 larg= 784  pic=(185, 173, 146) n=5265
+     y  1246.. 1272 h= 27  x  122.. 263 larg= 142  pic=(234, 224, 200) n=1057
+     y  1297.. 1322 h= 26  x  122.. 264 larg= 143  pic=(234, 224, 200) n=1065
+     y  1347.. 1373 h= 27  x  122.. 263 larg= 142  pic=(234, 224, 200) n=1092

@@ -1,0 +1,49 @@
+== 05 carte / pann / pied ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+RÉFÉRENCE — .elast (fond) et carte 2 « La séquence nommée » (y 1078..1285)
+   .elast fond médian = #080a0a   (jeton CSS #0d0f10)
+   .ct fond médian = #111823   liseré = #0b0c0d   (jetons #111823 / #2a3648)
+      titre carte            encre=#eae0c8 bbox=(118, 1107, 523, 1140) h=34 px (3.28 %L) larg=406 n=4415
+      clé capability         encre=#7a838d bbox=(118, 1153, 424, 1173) h=21 px (2.02 %L) larg=307 n=1742
+      étiquette VU           encre=#8a979c bbox=(926, 1095, 997, 1125) h=31 px (2.99 %L) larg=72 n=370
+      condition 1 (texte)    encre=#b9ad92 bbox=(151, 1195, 512, 1218) h=24 px (2.31 %L) larg=362 n=2345
+      puce condition 1       encre=#d9ab4e bbox=(126, 1204, 130, 1208) h=5 px (0.48 %L) larg=5 n=25
+
+J03 — .elast et la carte (y 979..1139)
+   .elast fond médian = #0d0d0d
+   carte fond médian = #0d1622   liseré = #0d1622
+      titre carte            encre=#eae0c8 bbox=(109, 1007, 628, 1039) h=33 px (3.16 %L) larg=520 n=5637
+      description            encre=#b9ad92 bbox=(108, 1054, 865, 1076) h=23 px (2.20 %L) larg=758 n=4228
+      condition 1 (texte)    encre=#b9ad92 bbox=(140, 1091, 538, 1114) h=24 px (2.30 %L) larg=399 n=2207
+      puce condition 1       encre=#b9ad92 bbox=(110, 1093, 134, 1106) h=14 px (1.34 %L) larg=25 n=44
+      étiquette VU           encre=#8a979c bbox=(938, 1005, 970, 1019) h=15 px (1.44 %L) larg=33 n=255
+
+J03 — .pann (y 1636..1887)
+   .pann fond médian = #0d1622   (jeton #111823)
+      titre pann             encre=#eae0c8 bbox=(85, 1673, 965, 1745) h=73 px (6.99 %L) larg=881 n=11394
+      corps pann             encre=#b9ad92 bbox=(86, 1748, 968, 1793) h=46 px (4.41 %L) larg=883 n=6422
+
+J03 — pied : CTA (y 1920..2005) puis geste secondaire
+   fond CTA médian = #16161c  (jeton #16191b)  liseré or = #b08d3d  (jeton #b08d3e)
+      libellé CTA            encre=#f2c96a bbox=(433, 1950, 647, 1979) h=30 px (2.87 %L) larg=215 n=1957
+      geste secondaire       encre=#b9ad92 bbox=(456, 2051, 623, 2072) h=22 px (2.11 %L) larg=168 n=1500
+
+RÉFÉRENCE — pied : CTA (y 1902..1995) et note
+   fond CTA médian = #16191b  liseré or = #b08d3e
+      libellé CTA            encre=#f2c96b bbox=(325, 1935, 751, 1964) h=30 px (2.89 %L) larg=427 n=4717
+      note                   encre=#f2c96b bbox=(364, 2018, 716, 2037) h=20 px (1.93 %L) larg=353 n=2828
+
+J05 — message .rien et bloc « Palier » (elast 950..1789)
+   .elast fond médian = #0d0d0d
+      message .rien          encre=#7a838d bbox=(316, 1168, 755, 1243) h=76 px (7.28 %L) larg=440 n=5829
+   bloc Palier fond médian = #0d1622
+      bloc Palier (encre)    encre=#b9ad92 bbox=(122, 1308, 942, 1532) h=225 px (21.55 %L) larg=821 n=9539
+
+J05 — .pann (y 1822..2104)
+   .pann fond médian = #0d1622
+      surtitre pann          encre=#b9ad92 bbox=(85, 1854, 370, 1873) h=20 px (1.92 %L) larg=286 n=1761
+      titre pann             encre=#eae0c8 bbox=(85, 1893, 990, 1984) h=92 px (8.81 %L) larg=906 n=16876
+      corps pann             encre=#b9ad92 bbox=(85, 2009, 963, 2066) h=58 px (5.56 %L) larg=879 n=12337

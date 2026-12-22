@@ -1,0 +1,44 @@
+=== REF :: reference-1080x2102.png :: taille=(1080, 2102)
+  (1) montant gauche x=22 : 1 segment(s) ; y=456..2071 (1616px)   bas du dernier = 454.7 CSS sous le haut du panneau
+  (1) montant droit x=1057 : 1 segment(s) ; y=456..2071 (1616px)   bas du dernier = 454.7 CSS sous le haut du panneau
+  (1) pied du cerne (ligne d'or pleine largeur sous 200 CSS) : [(1902, 1904), (1993, 1995), (2076, 2078)]
+  (2) fond marge gauche (CSS depuis le haut du panneau -> RGB) :
+      3:#151b23  13:#111823  23:#111822  33:#111722  43:#101721  53:#101721  63:#101620  73:#101620  83:#10161f  93:#0f161f  103:#0f151e  113:#0f151e  123:#0e151d  133:#0e141d
+      143:#0e141c  153:#0e141c  163:#0e131b  173:#0d131b  183:#0d131a  193:#0d121a  203:#0d1219  213:#0c1219  223:#0c1118  233:#0c1117  243:#0c1117  253:#0b1016  263:#0b1016  273:#0c1016
+  (3) .fen 1 profil horizontal y=735 (G-R = part cyan) :
+      53:#101920  63:#0d141c  73:#0a1018  83:#090e16  93:#0a0e16  103:#0a0e16  113:#0a0e16  123:#090d16  133:#0b1119  143:#101920  153:#16242b  163:#7fd4d9  173:#7fd4d9  183:#1a2c33  193:#7fd4d9  203:#7ed4d9
+      bord=(13, 20, 28)  centre=(126, 212, 217)  (G-R bord=7, centre=86)
+  (4) bords verticaux des .fen : [(50, 52), (359, 361), (384, 386), (693, 695), (718, 720), (1027, 1029)]
+=== J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  (1) montant gauche x=19 : 1 segment(s) ; y=526..2192 (1667px)   bas du dernier = 468.9 CSS sous le haut du panneau
+  (1) montant droit x=1060 : 1 segment(s) ; y=526..2192 (1667px)   bas du dernier = 468.9 CSS sous le haut du panneau
+  (1) pied du cerne (ligne d'or pleine largeur sous 200 CSS) : [(1920, 1922), (2003, 2005)]
+  (2) fond marge gauche (CSS depuis le haut du panneau -> RGB) :
+      3:#232425  13:#0f1621  23:#0f1521  33:#0e1521  43:#0e1520  53:#0e1420  63:#0e141f  73:#0e141f  83:#0e141e  93:#0d131e  103:#0e141e  113:#0e141d  123:#0e141d  133:#0e131c
+      143:#0d121c  153:#0c121c  163:#0c111b  173:#0c111b  183:#0c111a  193:#0c111a  203:#0b101a  213:#0b1019  223:#0b1019  233:#0b1018  243:#0b0f18  253:#0b0f17  263:#0a0f17  273:#0a0e17
+  (3) .fen 1 profil horizontal y=842 (G-R = part cyan) :
+      49:#2a3549  59:#0d0d16  69:#0d0d16  79:#0d0d16  89:#0d0d16  99:#0d0d16  109:#0d0d16  119:#0d0d16  129:#0d0d16  139:#0d0d16  149:#0d0d16  159:#7fd4d9  169:#0d0d16  179:#7fd4d9  189:#0d0d16  199:#0d0d16
+      bord=(13, 13, 22)  centre=(127, 212, 217)  (G-R bord=0, centre=85)
+  (4) bords verticaux des .fen : [(47, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1032)]
+=== J03_1920 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+  (1) montant gauche x=19 : 1 segment(s) ; y=425..1712 (1288px)   bas du dernier = 363.6 CSS sous le haut du panneau
+  (1) montant droit x=1060 : 1 segment(s) ; y=425..1712 (1288px)   bas du dernier = 363.6 CSS sous le haut du panneau
+  (1) pied du cerne (ligne d'or pleine largeur sous 200 CSS) : [(1440, 1442), (1523, 1525)]
+  (2) fond marge gauche (CSS depuis le haut du panneau -> RGB) :
+      3:#232425  13:#0f1521  23:#0f1521  33:#0e1520  43:#0e1420  53:#0e141f  63:#0e141f  73:#0d131e  83:#0e141e  93:#0e141d  103:#0e131d  113:#0d121c  123:#0c121c  133:#0c111b
+      143:#0c111b  153:#0c111a  163:#0b1019  173:#0b1019  183:#0b1018  193:#0b0f18  203:#0b0f17  213:#0a0f17  223:#0a0e16  233:#0a0e16  243:#0a0e16  253:#0a0e16  263:#0a0e16  273:#0b0e16
+  (3) .fen 1 profil horizontal y=741 (G-R = part cyan) :
+      49:#2a3549  59:#0d0d16  69:#0d0d16  79:#0d0d16  89:#0d0d16  99:#0d0d16  109:#0d0d16  119:#0d0d16  129:#0d0d16  139:#0d0d16  149:#0d0d16  159:#7fd4d9  169:#0d0d16  179:#7fd4d9  189:#0d0d16  199:#0d0d16
+      bord=(13, 13, 22)  centre=(127, 212, 217)  (G-R bord=0, centre=85)
+  (4) bords verticaux des .fen : [(47, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1032)]
+=== J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  (1) montant gauche x=19 : 1 segment(s) ; y=526..2192 (1667px)   bas du dernier = 468.9 CSS sous le haut du panneau
+  (1) montant droit x=1060 : 1 segment(s) ; y=526..2192 (1667px)   bas du dernier = 468.9 CSS sous le haut du panneau
+  (1) pied du cerne (ligne d'or pleine largeur sous 200 CSS) : ABSENT
+  (2) fond marge gauche (CSS depuis le haut du panneau -> RGB) :
+      3:#232425  13:#0f1621  23:#0f1521  33:#0e1521  43:#0e1520  53:#0e1420  63:#0e141f  73:#0e141f  83:#0e141e  93:#0d131e  103:#0e141e  113:#0e141d  123:#0e141d  133:#0e131c
+      143:#0d121c  153:#0c121c  163:#0c111b  173:#0c111b  183:#0c111a  193:#0c111a  203:#0b101a  213:#0b1019  223:#0b1019  233:#0b1018  243:#0b0f18  253:#0b0f17  263:#0a0f17  273:#0a0e17
+  (3) .fen 1 profil horizontal y=842 (G-R = part cyan) :
+      49:#2a3549  59:#0d0d16  69:#0d0d16  79:#0d0d16  89:#0d0d16  99:#0d0d16  109:#0d0d16  119:#0d0d16  129:#0d0d16  139:#0d0d16  149:#0d0d16  159:#7fd4d9  169:#0d0d16  179:#7fd4d9  189:#0d0d16  199:#7fd4d9
+      bord=(13, 13, 22)  centre=(127, 212, 217)  (G-R bord=0, centre=85)
+  (4) bords verticaux des .fen : [(47, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1032)]

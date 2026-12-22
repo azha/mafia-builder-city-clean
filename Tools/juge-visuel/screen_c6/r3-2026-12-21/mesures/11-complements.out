@@ -1,0 +1,92 @@
+--- reference-1080x2102.png 1080x2102
+--- J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+--- J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png 1080x2400
+--- hud-canon-1176.png 1176x2091
+A. (a) BANDEAU : bandes dorees ligne a ligne, pour separer chiffres et barre d'argent
+     canon, colonne des chiffres « 24 » (x92..180) :
+        bande y 66..99 h=34 (max 37 px/ligne)
+        bande y 122..127 h=6 (max 88 px/ligne)
+     canon, bloc entier (chiffres + barre) (x48..270) :
+        bande y 63..103 h=41 (max 80 px/ligne)
+        bande y 122..127 h=6 (max 151 px/ligne)
+     jeu, colonne des chiffres « 00 » (x96..170) :
+        bande y 71..97 h=27 (max 30 px/ligne)
+   aile droite : un seul glyphe, hors de la ligne du dessus
+     canon, « 2 » de 21:40: y 77..106  HAUTEUR=30 px  x 1023..1051 (fond=26.1)
+     jeu, « A » de Aube: y 70..98  HAUTEUR=29 px  x 935..967 (fond=17.4)
+     canon, « J » de JOUR: y 43..65  HAUTEUR=23 px  x 836..864 (fond=25.1)
+     jeu, « J » de JOUR: y 28..48  HAUTEUR=21 px  x 955..979 (fond=16.0)
+
+B. (b) LUEUR CYAN des compteurs : grille de points DANS le compteur 1, loin du texte
+   REF  compteur 1 : boite y679..792 ; JEU : boite y767..917 ; meme x (echelle 1:1)
+   REF : bande sans texte y746..754
+      x+6 du bord gauche : (14, 21, 29)  x+30 : (9, 14, 22)  centre (x204) : (15, 25, 34)  x-6 du bord droit : (15, 24, 31)
+      juste au-dessus du bord bas (y-8) : (14, 23, 30)  ; milieu de boite, colonne vide (x=330) : (9, 14, 22)
+   JEU : bande sans texte y855..861
+      x+6 du bord gauche : (13, 13, 22)  x+30 : (13, 13, 22)  centre (x204) : (13, 13, 22)  x-6 du bord droit : (13, 13, 22)
+      juste au-dessus du bord bas (y-8) : (13, 13, 22)  ; milieu de boite, colonne vide (x=330) : (13, 13, 22)
+
+C. (c) CAPITALE contre CAPITALE, hauteur d'x contre hauteur d'x
+   capitales :
+     REF  « L » de L'horizon (titre d'ecran): y 515..559  HAUTEUR=45 px  x 332..359 (fond=18.4)
+     JEU  « L » de L'horizon (titre d'ecran): y 604..648  HAUTEUR=45 px  x 331..361 (fond=18.7)
+     REF  « L » de Le second couteau (titre de carte): y 885..909  HAUTEUR=25 px  x 118..144 (fond=23.3)
+     JEU  « D » de Des consignes (titre de carte): y 1024..1058  HAUTEUR=35 px  x 123..159 (fond=21.0)
+     JEU  « V » de Vos ordres (description): y 1087..1112  HAUTEUR=26 px  x 120..157 (fond=21.0)
+     JEU  « V » de Vous avez (condition): y 1177..1202  HAUTEUR=26 px  x 155..190 (fond=21.0)
+     JEU  « C » de Ce qui s'ouvre (titre de panneau): y 1673..1708  HAUTEUR=36 px  x 85..129 (fond=21.0)
+     JEU  « L » de Les cartes (titre de panneau): y 1894..1929  HAUTEUR=36 px  x 85..129 (fond=21.0)
+     JEU  « P » de Palier 2: y 1150..1175  HAUTEUR=26 px  x 154..187 (fond=21.0)
+     REF  « P » de PRENDRE (libelle du CTA): y 1935..1957  HAUTEUR=23 px  x 326..355 (fond=24.5)
+     JEU  « L » de La prendre (libelle du CTA): y 1951..1973  HAUTEUR=23 px  x 433..461 (fond=22.4)
+   hauteurs d'x (lettre ronde sans jambage) :
+     REF  « u » de « un lieutenant » (condition): y 977..990  HAUTEUR=14 px  x 151..161 (fond=23.3)
+     JEU  « o » de « Vous » (condition): y 1184..1202  HAUTEUR=19 px  x 196..211 (fond=21.0)
+     REF  « d » ? fenetre de controle, ligne 2 de la carte 1: y 1017..1021  HAUTEUR=5 px  x 126..130 (fond=23.3)
+   encre de ligne entiere (hampe haute -> jambage bas), condition :
+     REF  « un lieutenant qui tient depuis dix jours »: y 972..994  HAUTEUR=23 px  x 151..587 (fond=23.3)
+     JEU  « Vous avez traite assez d'exceptions. »: y 1175..1209  HAUTEUR=35 px  x 155..768 (fond=21.0)
+
+D. boite des PALIERS (J05) et centrage du bloc de l'etat vide
+   fond (13,22,34) sur x=500 : y 1107..1417 (h=311) ; sur y=1250 : x 75..1004 (l=930)
+   .elast interieur 956..1786, centre 1371 ; bloc 979..1417 centre 1198 ; vide sous le bloc = 369 px
+
+E. 1080x1920 : piles verticales et fondu du bas de la fenetre de liste
+   J03_1920 x=62  (1080x1920)
+      y   840..  849 n=  10 rgb=(13, 19, 28)
+      y   850..  852 n=   3 rgb=(42, 53, 73)
+      y   853.. 1119 n= 267 rgb=(13, 13, 13)
+      y  1120.. 1121 n=   2 rgb=(22, 26, 35)
+      y  1123.. 1155 n=  33 rgb=(11, 15, 23)
+      y  1156.. 1158 n=   3 rgb=(42, 53, 73)
+      y  1159.. 1229 n=  71 rgb=(13, 22, 34)
+   J03_1920 x=90 (sur la carte, fondu)  (1080x1920)
+      y  1080.. 1099 n=  20 rgb=(13, 20, 31)
+      y  1100.. 1111 n=  12 rgb=(13, 18, 27)
+      y  1112.. 1120 n=   9 rgb=(13, 16, 21)
+      y  1121.. 1122 n=   2 rgb=(13, 15, 18)
+      y  1123.. 1129 n=   7 rgb=(11, 15, 23)
+   J03_1920B x=90  (1080x1920)
+      y   840..  849 n=  10 rgb=(16, 21, 28)
+      y   850.. 1090 n= 241 rgb=(13, 22, 34)
+      y  1091.. 1093 n=   3 rgb=(42, 53, 73)
+      y  1094.. 1119 n=  26 rgb=(13, 13, 13)
+      y  1120.. 1122 n=   3 rgb=(42, 53, 73)
+      y  1123.. 1155 n=  33 rgb=(11, 15, 23)
+      y  1156.. 1158 n=   3 rgb=(42, 53, 73)
+      y  1159.. 1197 n=  39 rgb=(13, 22, 34)
+      y  1198.. 1223 n=  26 rgb=(242, 201, 106)
+      y  1224.. 1229 n=   6 rgb=(13, 22, 34)
+   J05_1920 x=62  (1080x1920)
+      y   840..  849 n=  10 rgb=(13, 19, 28)
+      y   850..  852 n=   3 rgb=(42, 53, 73)
+      y   853.. 1305 n= 453 rgb=(13, 13, 13)
+      y  1306.. 1309 n=   4 rgb=(29, 36, 49)
+      y  1310.. 1341 n=  32 rgb=(10, 14, 21)
+      y  1342.. 1344 n=   3 rgb=(42, 53, 73)
+      y  1345.. 1620 n= 276 rgb=(13, 22, 34)
+      y  1621.. 1624 n=   4 rgb=(42, 53, 73)
+      y  1625.. 1728 n= 104 rgb=(14, 19, 22)
+      y  1729.. 1897 n= 169 rgb=(13, 19, 30)
+      y  1899.. 1901 n=   3 rgb=(41, 36, 32)
+      y  1902.. 1918 n=  17 rgb=(14, 20, 30)

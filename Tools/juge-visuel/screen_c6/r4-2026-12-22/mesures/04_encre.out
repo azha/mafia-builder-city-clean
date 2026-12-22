@@ -1,0 +1,63 @@
+### ouvert REF :: reference-1080x2102.png :: taille=(1080, 2102)
+--- REF / titre+sous-titre (enseigne) : zone=(60,484,1020,640) fond_lum=18.5 seuil=+70
+    ligne y=513..560 h=48px (13.33 CSS)  haut=21.9 CSS  x=332..736 (CSS 91.4..203.6)
+    ligne y=585..587 h=3px (0.83 CSS)  haut=41.9 CSS  x=629..632 (CSS 173.9..174.7)
+    ligne y=589..608 h=20px (5.56 CSS)  haut=43.1 CSS  x=209..863 (CSS 57.2..238.9)
+--- REF / compteur1 (fen a portee) : zone=(52,682,366,790) fond_lum=19.9 seuil=+60
+    ligne y=701..741 h=41px (11.39 CSS)  haut=74.2 CSS  x=153..258 (CSS 41.7..70.8)
+    ligne y=757..759 h=3px (0.83 CSS)  haut=89.7 CSS  x=145..247 (CSS 39.4..67.8)
+    ligne y=761..774 h=14px (3.89 CSS)  haut=90.8 CSS  x=140..266 (CSS 38.1..73.1)
+--- REF / carte2 TEMOIN (La sequence nommee, vu) : zone=(86,1081,1000,1285) fond_lum=23.3 seuil=+55
+    ligne y=1104..1173 h=70px (19.44 CSS)  haut=186.1 CSS  x=118..958 (CSS 31.9..265.3)
+    ligne y=1196..1199 h=4px (1.11 CSS)  haut=211.7 CSS  x=227..356 (CSS 62.2..98.1)
+    ligne y=1201..1218 h=18px (5.00 CSS)  haut=213.1 CSS  x=126..512 (CSS 34.2..141.4)
+    ligne y=1234..1255 h=22px (6.11 CSS)  haut=222.2 CSS  x=126..407 (CSS 34.2..112.2)
+--- REF / pied : CTA + note : zone=(50,1900,1030,2070) fond_lum=24.5 seuil=+55
+    ligne y=1902..1995 h=94px (26.11 CSS)  haut=407.8 CSS  x=50..1029 (CSS 13.1..285.0)
+    ligne y=2018..2036 h=19px (5.28 CSS)  haut=440.0 CSS  x=365..716 (CSS 100.6..198.1)
+--- REF / CONTROLE NEGATIF marge gauche : zone=(28,700,44,1800) fond_lum=17.2 seuil=+55
+    (aucune ligne d'encre)
+### ouvert J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+--- J03_2400 / titre+sous-titre (enseigne) : zone=(60,554,1020,727) fond_lum=18.6 seuil=+70
+    ligne y=602..648 h=47px (13.06 CSS)  haut=27.2 CSS  x=331..749 (CSS 91.9..208.1)
+    ligne y=667..670 h=4px (1.11 CSS)  haut=45.3 CSS  x=433..436 (CSS 120.3..121.1)
+    ligne y=672..688 h=17px (4.72 CSS)  haut=46.7 CSS  x=323..756 (CSS 89.7..210.0)
+--- J03_2400 / compteur1 (fen a portee) : zone=(50,770,358,914) fond_lum=13.6 seuil=+60
+    ligne y=812..852 h=41px (11.39 CSS)  haut=85.6 CSS  x=154..253 (CSS 42.8..70.3)
+    ligne y=862..879 h=18px (5.00 CSS)  haut=99.4 CSS  x=139..266 (CSS 38.6..73.9)
+--- J03_2400 / carte1 (Des consignes plus longues, vu) : zone=(80,982,1005,1137) fond_lum=21.0 seuil=+55
+    ligne y=1005..1039 h=35px (9.72 CSS)  haut=139.2 CSS  x=109..970 (CSS 30.3..269.4)
+    ligne y=1054..1076 h=23px (6.39 CSS)  haut=152.8 CSS  x=108..865 (CSS 30.0..240.3)
+    ligne y=1091..1113 h=23px (6.39 CSS)  haut=163.1 CSS  x=110..538 (CSS 30.6..149.4)
+--- J03_2400 / elast VIDE sous la carte : zone=(80,1200,1005,1560) fond_lum=13.0 seuil=+24
+    (aucune ligne d'encre)
+--- J03_2400 / pann (Ce qui s'ouvre, et pourquoi) : zone=(50,1639,1030,1884) fond_lum=21.0 seuil=+55
+    ligne y=1673..1717 h=45px (12.50 CSS)  haut=324.7 CSS  x=85..794 (CSS 23.6..220.6)
+    ligne y=1733..1762 h=30px (8.33 CSS)  haut=341.4 CSS  x=86..968 (CSS 23.9..268.9)
+    ligne y=1767..1793 h=27px (7.50 CSS)  haut=350.8 CSS  x=86..568 (CSS 23.9..157.8)
+--- J03_2400 / pied : CTA + Plus tard : zone=(46,1918,1034,2180) fond_lum=22.4 seuil=+55
+    ligne y=1920..2005 h=86px (23.89 CSS)  haut=393.3 CSS  x=47..1032 (CSS 13.1..286.7)
+    ligne y=2051..2072 h=22px (6.11 CSS)  haut=429.7 CSS  x=456..623 (CSS 126.7..173.1)
+--- J03_2400 / CONTROLE NEGATIF marge gauche : zone=(26,800,42,1800) fond_lum=15.6 seuil=+55
+    (aucune ligne d'encre)
+### ouvert J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+--- J05_2400 / elast (rien + paliers) : zone=(50,918,1030,1786) fond_lum=13.0 seuil=+40
+    ligne y=1168..1195 h=28px (7.78 CSS)  haut=184.4 CSS  x=317..755 (CSS 88.1..209.7)
+    ligne y=1216..1243 h=28px (7.78 CSS)  haut=197.8 CSS  x=316..755 (CSS 87.8..209.7)
+    ligne y=1308..1334 h=27px (7.50 CSS)  haut=223.3 CSS  x=122..274 (CSS 33.9..76.1)
+    ligne y=1358..1387 h=30px (8.33 CSS)  haut=237.2 CSS  x=159..942 (CSS 44.2..261.7)
+    ligne y=1405..1431 h=27px (7.50 CSS)  haut=250.3 CSS  x=122..274 (CSS 33.9..76.1)
+    ligne y=1456..1481 h=26px (7.22 CSS)  haut=264.4 CSS  x=122..275 (CSS 33.9..76.4)
+    ligne y=1506..1532 h=27px (7.50 CSS)  haut=278.3 CSS  x=122..274 (CSS 33.9..76.1)
+--- J05_2400 / pann (pourquoi c'est vide) : zone=(50,1825,1030,2101) fond_lum=21.0 seuil=+55
+    ligne y=1854..1873 h=20px (5.56 CSS)  haut=375.0 CSS  x=84..370 (CSS 23.3..102.8)
+    ligne y=1893..1938 h=46px (12.78 CSS)  haut=385.8 CSS  x=85..990 (CSS 23.6..275.0)
+    ligne y=1948..1984 h=37px (10.28 CSS)  haut=401.1 CSS  x=85..311 (CSS 23.6..86.4)
+    ligne y=2009..2038 h=30px (8.33 CSS)  haut=418.1 CSS  x=85..963 (CSS 23.6..267.5)
+    ligne y=2042..2066 h=25px (6.94 CSS)  haut=427.2 CSS  x=85..721 (CSS 23.6..200.3)
+### ouvert J05_1920 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+--- J05_1920 / elast (rien + paliers) : zone=(50,817,1030,1306) fond_lum=21.0 seuil=+40
+    ligne y=856..1291 h=436px (121.11 CSS)  haut=125.8 CSS  x=122..1027 (CSS 33.9..285.3)
+### ouvert J05B_1920 :: J05_HorizonVideBas_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+--- J05B_1920 / elast (rien + paliers) DEFILE : zone=(50,817,1030,1306) fond_lum=21.0 seuil=+40
+    ligne y=867..1302 h=436px (121.11 CSS)  haut=128.9 CSS  x=122..1027 (CSS 33.9..285.3)

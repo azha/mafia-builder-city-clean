@@ -1,0 +1,17 @@
+=== REF :: reference-1080x2102.png :: taille=(1080, 2102) :: panneau x0=3
+  enseigne                                 bande y=500..630 : x=0..2 (CSS -0.8) x=50..52 (CSS 13.1) x=1027..1029 (CSS 284.4) x=1077..1079 (CSS 298.3)
+  elast                                    bande y=1300..1560 : x=0..2 (CSS -0.8) x=50..52 (CSS 13.1) x=1027..1029 (CSS 284.4) x=1077..1079 (CSS 298.3)
+  ct carte2                                bande y=1100..1280 : x=0..2 (CSS -0.8) x=50..52 (CSS 13.1) x=82..84 (CSS 21.9) x=995..997 (CSS 275.6) x=1027..1029 (CSS 284.4) x=1077..1079 (CSS 298.3)
+  CONTROLE NEGATIF fond sous le cerne      bande y=2082..2096 : AUCUN BORD
+  temoin VU (REF) encre x 900..958 ; CSS 265.27777777777777
+=== J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400) :: panneau x0=0
+  enseigne                                 bande y=560..720 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)
+  elast                                    bande y=1200..1560 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)
+  ct carte                                 bande y=1000..1130 : x=47..49 (CSS 13.1) x=75..78 (CSS 20.8) x=1001..1004 (CSS 278.1) x=1030..1032 (CSS 286.1)
+  pann                                     bande y=1650..1870 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)
+  CONTROLE NEGATIF fond sous le pied       bande y=2100..2180 : AUCUN BORD
+  temoin VU (capture) encre x 930..975 ; CSS 270.8333333333333
+=== J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400) :: panneau x0=0
+  elast                                    bande y=950..1150 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)
+  bloc Palier                              bande y=1290..1550 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)
+  pann                                     bande y=1840..2090 : x=47..49 (CSS 13.1) x=1030..1032 (CSS 286.1)

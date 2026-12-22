@@ -1,0 +1,39 @@
+== 03 lignes de texte ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+[RÉF #113] enseigne (entre liseré haut 481 et or 640)
+  --- enseigne  zone=(70, 486, 1010, 636) fond=#0c121c
+      y  486..486  h=  1  x   70..1010 larg= 941  cœur=#1b202a  n=941
+      y  513..560  h= 48  x  332..736  larg= 405  cœur=#f2c96b  n=6055
+      y  584..609  h= 26  x  208..864  larg= 657  cœur=#b9ad92  n=4210
+
+[J03] enseigne (entre liseré 551 et or 727)
+  --- enseigne  zone=(70, 556, 1010, 723) fond=#0b111b
+      y  556..556  h=  1  x   70..1010 larg= 941  cœur=#1a2029  n=941
+      y  602..648  h= 47  x  331..749  larg= 419  cœur=#f2c96a  n=5818
+      y  666..689  h= 24  x  241..839  larg= 599  cœur=#b9ad92  n=2708
+
+[J05] enseigne
+  --- enseigne  zone=(70, 556, 1010, 723) fond=#0b111b
+      y  556..556  h=  1  x   70..1010 larg= 941  cœur=#1a2029  n=941
+      y  602..648  h= 47  x  331..749  larg= 419  cœur=#f2c96a  n=5818
+      y  666..684  h= 19  x  382..698  larg= 317  cœur=#b9ad92  n=1563
+
+[RÉF] compteur gauche (fen 1)
+  --- fen1  zone=(60, 684, 350, 788) fond=#0a0e16
+      y  684..751  h= 68  x   60..350  larg= 291  cœur=#7fd4d9  n=7129
+      y  757..788  h= 32  x   60..350  larg= 291  cœur=#8a979c  n=1288
+
+[J03] compteur gauche
+  --- fen1  zone=(60, 772, 350, 912) fond=#0d0d16
+      y  812..852  h= 41  x  154..253  larg= 100  cœur=#7fd4d9  n=1608
+      y  862..879  h= 18  x  139..266  larg= 128  cœur=#b9ad92  n=897
+
+[J05] compteur gauche
+  --- fen1  zone=(60, 772, 350, 912) fond=#0d0d16
+      y  812..852  h= 41  x  154..254  larg= 101  cœur=#7fd4d9  n=1912
+      y  862..879  h= 18  x  139..266  larg= 128  cœur=#b9ad92  n=897
+
+CONTRÔLE POSITIF : le titre de la référence doit rendre #f2c96b

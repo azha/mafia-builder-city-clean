@@ -1,0 +1,52 @@
+== 06 échelles de texte ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+[RÉF #113] carte 2 — titre « La séquence nommée » puis clé
+  carte2  (fond=#111823)
+      bande y 1107..1140 h= 34 | 1ʳᵉ capitale h= 25 (y 1109..1133) | x  118..523 
+      bande y 1153..1173 h= 21 | 1ʳᵉ capitale h= 13 (y 1157..1169) | x  118..424 
+[RÉF #113] carte 2 — étiquette VU (coin haut-droit) et coût
+  etiq+cout  (fond=#111823)
+      bande y 1090..1170 h= 81 | 1ʳᵉ capitale h= 24 (y 1135..1158) | x  849..1000
+[RÉF #113] CTA « PRENDRE — 3 JETONS »
+  cta  (fond=#16191b)
+      bande y 1935..1964 h= 30 | 1ʳᵉ capitale h= 23 (y 1935..1957) | x  325..751 
+
+[J03] carte — titre, description, condition
+  carte  (fond=#0d1622)
+      bande y 1007..1039 h= 33 | 1ʳᵉ capitale h= 25 (y 1008..1032) | x  109..628 
+      bande y 1054..1076 h= 23 | 1ʳᵉ capitale h= 17 (y 1056..1072) | x  108..865 
+      bande y 1091..1114 h= 24 | 1ʳᵉ capitale h=  3 (y 1100..1102) | x  110..538 
+[J03] étiquette VU
+  etiq  (fond=#0d1622)
+      bande y  995..1060 h= 66 | 1ʳᵉ capitale h= 15 (y 1005..1019) | x  938..1004
+[J03] .pann — titre + corps
+  pann  (fond=#0d1622)
+      bande y 1673..1717 h= 45 | 1ʳᵉ capitale h= 34 (y 1674..1707) | x   85..794 
+      bande y 1733..1793 h= 61 | 1ʳᵉ capitale h= 55 (y 1736..1790) | x   86..968 
+[J03] CTA « La prendre » puis « Plus tard »
+  cta  (fond=#16161c)
+      bande y 1950..1979 h= 30 | 1ʳᵉ capitale h= 23 (y 1951..1973) | x  433..647 
+  geste2  (fond=#0b0e14)
+      bande y 2051..2072 h= 22 | 1ʳᵉ capitale h= 22 (y 2051..2072) | x  456..623 
+
+[J05] .pann — surtitre + titre + corps
+  pann  (fond=#0d1622)
+      bande y 1854..1873 h= 20 | 1ʳᵉ capitale h= 16 (y 1858..1873) | x   85..370 
+      bande y 1893..1938 h= 46 | 1ʳᵉ capitale h= 35 (y 1894..1928) | x   85..990 
+      bande y 1948..1984 h= 37 | 1ʳᵉ capitale h= 27 (y 1958..1984) | x   85..311 
+      bande y 2009..2066 h= 58 | 1ʳᵉ capitale h= 56 (y 2011..2066) | x   85..963 
+[J05] message .rien et bloc Palier
+  rien  (fond=#0d0d0d)
+      bande y 1168..1195 h= 28 | 1ʳᵉ capitale h= 22 (y 1168..1189) | x  317..755 
+      bande y 1216..1243 h= 28 | 1ʳᵉ capitale h= 22 (y 1216..1237) | x  316..755 
+  palier  (fond=#0d1622)
+      bande y 1308..1334 h= 27 | 1ʳᵉ capitale h=  4 (y 1320..1323) | x  122..274 
+      bande y 1358..1387 h= 30 | 1ʳᵉ capitale h= 18 (y 1364..1381) | x  159..942 
+      bande y 1405..1431 h= 27 | 1ʳᵉ capitale h=  4 (y 1417..1420) | x  122..274 
+      bande y 1456..1481 h= 26 | 1ʳᵉ capitale h=  5 (y 1467..1471) | x  122..275 
+      bande y 1506..1532 h= 27 | 1ʳᵉ capitale h=  5 (y 1518..1522) | x  122..274 
+
+CONTRÔLE POSITIF (réf #113) : titre de carte ÷ clé doit valoir 9.4/5.8 = 1,621

@@ -1,0 +1,25 @@
+### ouvert REF :: reference-1080x2102.png :: taille=(1080, 2102)
+### ouvert J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+### ouvert J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+
+--- (a) PUCES : 3 pixels les plus lumineux de la fenetre ---
+REF        puce condition c2 l1 (attendu #d9ab4e)         #d9ab4e #d9ab4e #d9ab4e   (fenetre 22x24)
+REF        puce condition c2 l2                           #d9ab4e #d9ab4e #d9ab4e   (fenetre 22x26)
+REF        CONTROLE NEGATIF fond de carte 40px a droite   #b9ad92 #b9ad92 #b9ad92   (fenetre 22x26)
+REF        puce croix rouge carte3 (attendu #ff5a4d)      #ff5a4d #ff5a4d #ff5a4d   (fenetre 26x32)
+J03_2400   puce condition (carte unique)                  #b9ad92 #b9ad92 #b9ad92   (fenetre 24x30)
+J03_2400   CONTROLE NEGATIF fond de carte 40px a droite   #b9ad92 #b9ad92 #b9ad92   (fenetre 22x30)
+J05_2400   puce Palier 2                                  #eae0c8 #eae0c8 #eae0c8   (fenetre 24x33)
+J05_2400   puce Palier 5                                  #eae0c8 #eae0c8 #eae0c8   (fenetre 24x33)
+
+--- (b) HAUTEURS DE CAPITALE (bbox d'encre d'une capitale) ---
+REF        L de L'horizon (titre)                         y=515..559  h=45 px = 12.50 CSS
+J03_2400   L de L'horizon (titre)                         y=604..648  h=45 px = 12.50 CSS
+REF        L de La sequence nommee (titre carte)          y=1109..1133  h=25 px = 6.94 CSS
+J03_2400   D de Des consignes plus longues (titre carte)  y=1008..1032  h=25 px = 6.94 CSS
+REF        P de PRENDRE (CTA)                             y=1935..1957  h=23 px = 6.39 CSS
+J03_2400   L de La prendre (CTA)                          y=1951..1973  h=23 px = 6.39 CSS
+J05_2400   R de Rien ne s'ouvre (etat vide)               y=1169..1189  h=21 px = 5.83 CSS
+J05_2400   P de Palier 2                                  y=1309..1333  h=25 px = 6.94 CSS
+J05_2400   L de Les cartes viennent (pann b)              y=1894..1928  h=35 px = 9.72 CSS
+J03_2400   C de Ce qui s'ouvre (pann b)                   y=1673..1708  h=36 px = 10.00 CSS

@@ -1,0 +1,30 @@
+{
+ "payload": {
+  "error": {
+   "code": "RESOURCE_NOT_FOUND",
+   "details": null,
+   "http_status": 404,
+   "message": "No horizon card <UUID-MASQUE> for this player.",
+   "payload_vars": null,
+   "retry_after_s": null,
+   "retryable_class": "NEVER",
+   "trace": {
+    "correlation_id": null,
+    "request_id_echo": "<UUID-MASQUE>",
+    "server_emitted_at": "2026-12-21T23:56:05.211Z",
+    "trace_id": null
+   },
+   "user_facing_i18n_key": "error.resource.not_found"
+  }
+ },
+ "response_meta": {
+  "api_version": 1,
+  "correlation_id_echo": null,
+  "request_id_echo": "<UUID-MASQUE>",
+  "server_build_ref": {
+   "built_at": "2026-12-21T21:59:52Z",
+   "git_sha": "64537793ca928205ab61b50e3226110b6f21e243"
+  },
+  "server_processed_at": "2026-12-21T23:56:05.211Z"
+ }
+}

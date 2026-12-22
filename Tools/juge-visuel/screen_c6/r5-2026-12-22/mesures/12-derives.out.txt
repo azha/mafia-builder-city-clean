@@ -1,0 +1,48 @@
+== 12 dérivées ==
+
+ÉTALON — contrôle positif sur la RÉFÉRENCE (corps déclarés par chassis6.py)
+   CTA .cta6                  capitale 23 px → corps 8.58 CSS (déclaré 8.5, Δ +0.9 %)
+   titre de carte .ct .tt6 b  capitale 25 px → corps 9.32 CSS (déclaré 9.4, Δ -0.8 %)
+   contrôle négatif — titre d'enseigne (déclaré 17 px, capitale mesurée hors apostrophe) :
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+      capitale « L » = 45 px → corps 16.78 CSS (déclaré 17)
+
+CORPS DÉDUITS DE LA CAPTURE (J03/J05 1080×2400)
+   titre de carte         capitale 25 px → 9.32 CSS (maquette 9.4, Δ -0.8 %)
+   titre .pann (J03)      capitale 34 px → 12.68 CSS (maquette 13.0, Δ -2.5 %)
+   titre .pann (J05)      capitale 35 px → 13.05 CSS (maquette 13.0, Δ +0.4 %)
+   CTA « La prendre »     capitale 23 px → 8.58 CSS (maquette 8.5, Δ +0.9 %)
+   message .rien (J05)    capitale 22 px → 8.20 CSS (maquette 8.0, Δ +2.5 %)
+
+REMBOURRAGES (bornes de 02/04/05/06)
+   fenêtre de compteur — réf : boîte 679..792 (114 px) ; chiffre 699..741 ; libellé 757..775
+      haut 20 px · entre 16 px · bas 17 px
+   fenêtre de compteur — jeu : boîte 767..916 (150 px) ; chiffre 812..852 ; libellé 862..879
+      haut 45 px · entre 10 px · bas 37 px   ⇒ boîte +31.6 % plus haute
+   plaque d'enseigne — réf 481..646 = 166 px (15.99 %L) ; jeu 551..733 = 183 px (17.53 %L) ⇒ +10.2 %
+   .pann J03 : liseré 1636..1639, titre 1673, corps finit 1793, liseré bas 1884..1887
+      blanc au-dessus du titre 34 px · blanc SOUS le corps 91 px
+   .pann J05 : liseré 1822..1825, surtitre 1854..1873, titre 1893, corps finit 2066, bas 2101..2104
+      blanc au-dessus du surtitre 29 px · blanc SOUS le corps 35 px
+
+CENTRAGES
+   tiret « — » de « déjà prises » : encre x 518..561 ⇒ centre 539.5 ; boîte 383..697 ⇒ centre 540.0
+   message .rien (J05) : encre x 316..755 ⇒ centre 535.5 ; panneau 18..1061 ⇒ centre 539.5
+   message .rien (J05) : encre y 1168..1243 ⇒ centre 1205.5 ; fenêtre de liste 953..1786 ⇒ centre 1369.5
+
+BLOC « PALIER » — retraits (mesurés en 06/complément)
+   puce x 122..125 · texte « Palier n » x 154 · sous-ligne x 159
+   ⇒ la sous-ligne démarre 5 px à DROITE du texte qu'elle explique et 37 px à droite de la puce
+
+« RIEN DE COUPÉ » — sonde sur la COULEUR DU TEXTE, hors ascenseur (x ≤ 1010)
+  [ouvert] J05_1920      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+   J05_1920       glyphes de y=883 à y=1247 ; fenêtre 854..1293 ⇒ marge haute 29 px, marge basse 46 px
+  [ouvert] J05_BAS_1920  J05_HorizonVideBas_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+   J05_BAS_1920   glyphes de y=872 à y=1236 ; fenêtre 854..1293 ⇒ marge haute 18 px, marge basse 57 px
+
+BANDE QUI BOUGE SOUS LA FENÊTRE DE LISTE (J05 1920 haut vs bas)
+   y 1300..1309 seulement (10 lignes) : liseré haut du .pann, #263043 (haut) vs #2a3549 (bas)
+   ⇒ Δ ≈ 4-6/255, sous le plancher de bruit ; rien d'autre ne diffère sous la liste
+
+FEUILLE DE LA MAQUETTE — sélecteurs `.hrz6` (ecrans-brennar-6.html, blocs <style>)
+   46 sélecteurs ; 0 avec `animation` ; 0 avec `transition`

@@ -1,0 +1,33 @@
+### ouvert REF :: reference-1080x2102.png :: taille=(1080, 2102)
+### ouvert J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+### ouvert J03_1920 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920)
+
+--- REF / puce cond. carte2 ligne1 : 23 px d'encre (fond_lum=23, seuil +30)
+      #d9ab4e  n=12  R-B=+139  lum=174
+      #6e5c36  n=4  R-B=+56  lum=93
+      #846c3b  n=4  R-B=+73  lum=110
+      #4b432e  n=3  R-B=+29  lum=67
+--- REF / texte cond. carte2 ligne1 (temoin texte) : 884 px d'encre (fond_lum=23, seuil +30)
+      #b9ad92  n=279  R-B=+39  lum=174
+      #404142  n=67  R-B=-2  lum=65
+      #888271  n=26  R-B=+23  lum=130
+      #a39a83  n=25  R-B=+32  lum=154
+--- REF / CONTROLE NEGATIF fond carte2 (vierge) : 0 px d'encre (fond_lum=23, seuil +30)
+      (aucune encre)
+--- J03_2400 / puce cond. carte unique : 10 px d'encre (fond_lum=21, seuil +30)
+      #b9ad92  n=4  R-B=+39  lum=174
+      #5b564c  n=2  R-B=+15  lum=86
+      #696456  n=1  R-B=+19  lum=100
+      #a59b82  n=1  R-B=+35  lum=155
+--- J03_2400 / texte cond. carte unique (temoin texte) : 899 px d'encre (fond_lum=21, seuil +30)
+      #b9ad92  n=439  R-B=+39  lum=174
+      #938a75  n=23  R-B=+30  lum=138
+      #777060  n=16  R-B=+23  lum=112
+      #a89e85  n=14  R-B=+35  lum=158
+--- J03_2400 / CONTROLE NEGATIF fond carte (vierge) : 0 px d'encre (fond_lum=21, seuil +30)
+      (aucune encre)
+--- J03_1920 / puce cond. carte unique : 9 px d'encre (fond_lum=21, seuil +30)
+      #b9ad92  n=4  R-B=+39  lum=174
+      #5b564c  n=2  R-B=+15  lum=86
+      #908772  n=2  R-B=+30  lum=135
+      #373634  n=1  R-B=+3  lum=54

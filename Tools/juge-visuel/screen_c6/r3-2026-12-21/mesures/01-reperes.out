@@ -1,0 +1,68 @@
+=== REF  reference-1080x2102.png  taille=1080x2102
+  lignes dorees horizontales (y, largeur couverte) :
+    y=452..454  n=1030
+    y=640..646  n=986
+    y=1302..1304  n=922
+    y=1574..1576  n=922
+    y=1902..1904  n=986
+    y=1993..1995  n=986
+    y=2076..2078  n=1026
+  bordures verticales dorees (x) : [(21, 23), (1056, 1058)]
+
+=== J03_2400  J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png  taille=1080x2400
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=522..525  n=1040
+    y=727..733  n=988
+    y=1920..1922  n=994
+    y=2003..2005  n=994
+  bordures verticales dorees (x) : []
+
+=== J03_1920  J03_HorizonPied_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png  taille=1080x1920
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=421..424  n=1038
+    y=626..633  n=988
+    y=1440..1442  n=994
+    y=1523..1525  n=994
+  bordures verticales dorees (x) : []
+
+=== J03_1920B  J03_HorizonPiedBas_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png  taille=1080x1920
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=421..424  n=1038
+    y=626..633  n=988
+    y=1440..1442  n=994
+    y=1523..1525  n=994
+  bordures verticales dorees (x) : []
+
+=== J05_2400  J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png  taille=1080x2400
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=522..525  n=1040
+    y=727..733  n=988
+    y=1926..1927  n=634
+  bordures verticales dorees (x) : []
+
+=== J05_1920  J05_HorizonVide_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png  taille=1080x1920
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=421..424  n=1038
+    y=626..633  n=988
+    y=1446..1447  n=634
+  bordures verticales dorees (x) : []
+
+=== J05_1920B  J05_HorizonVideBas_cbdae41a5_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png  taille=1080x1920
+  lignes dorees horizontales (y, largeur couverte) :
+    y=141..142  n=820
+    y=421..424  n=1038
+    y=626..633  n=988
+    y=1446..1447  n=634
+  bordures verticales dorees (x) : []
+
+=== HUD  hud-canon-1176.png  taille=1176x2091
+  lignes dorees horizontales (y, largeur couverte) :
+    y=153..155  n=808
+    y=1280..1282  n=758
+  bordures verticales dorees (x) : []
+

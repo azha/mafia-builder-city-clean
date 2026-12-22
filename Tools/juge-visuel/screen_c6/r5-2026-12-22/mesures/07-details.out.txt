@@ -1,0 +1,44 @@
+== 07 détails ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+
+BOÎTE DE CARTE — montants verticaux (liseré #2a3648)
+   RÉF carte2   colonnes de liseré : [50, 51, 52, 82, 83, 84, 995, 996, 997, 1027, 1028, 1029]
+   J03 carte    colonnes de liseré : [47, 48, 49, 75, 76, 77, 78, 1001, 1002, 1003, 1004, 1030, 1031, 1032]
+   RÉF largeur de carte = 980 px (94.41 %L) ; J03 = 986 px (94.44 %L)
+
+ÉTIQUETTE D'ÉTAT « VU »
+   RÉF #113 (carte 2)         encre=#0b0c0d bbox=(926, 1092, 1005, 1132)  80x41 px (3.95 %L de haut)  n=729
+   J03                        encre=#8a979c bbox=(938, 998, 1004, 1040)  67x43 px (4.12 %L de haut)  n=427
+
+PUCE DE CONDITION (· tenue)
+   RÉF #113 (carte 2, l.1)    encre=#d9ab4e bbox=(126, 1204, 130, 1208)  5x5 px (0.48 %L de haut)  n=25
+   J03                        encre=#b9ad92 bbox=(110, 1093, 138, 1109)  29x17 px (1.63 %L de haut)  n=70
+
+SOUS-CHIFFRE « /n » du 1er compteur (jeton CSS #8a979c)
+   RÉF « /5 »                 encre=#8a979c bbox=(212, 702, 259, 741)  48x40 px (3.85 %L de haut)  n=897
+   J03 « /1 »                 encre=#7fd4d9 bbox=(214, 826, 253, 852)  40x27 px (2.59 %L de haut)  n=371
+
+VOILE INTERNE DE LA LISTE (.elast : box-shadow inset 0 0 22px #00000099)
+   RÉF  coin de la liste=#08090a   loin du bord=#0a0b0c   Δ=(2, 2, 2)
+   J03  coin de la liste=#0d0d0d   loin du bord=#0d1622   Δ=(0, 9, 21)
+   J05  coin de la liste=#0d0d0d   loin du bord=#0d0d0d   Δ=(0, 0, 0)
+
+CONTRASTES WCAG (encre mesurée sur fond mesuré)
+   RÉF titre carte                          #eae0c8 sur #111823 = 13.57:1   OK ≥4,5
+   J03 titre carte                          #eae0c8 sur #0d1622 = 13.85:1   OK ≥4,5
+   RÉF clé capability (contrôle négatif)    #7a838d sur #111823 = 4.63:1   OK ≥4,5
+   RÉF libellé compteur                     #8a979c sur #0f181f = 5.97:1   OK ≥4,5
+   J03 libellé compteur                     #b9ad92 sur #0d0d16 = 8.70:1   OK ≥4,5
+   RÉF sous-titre enseigne                  #b9ad92 sur #0c121c = 8.45:1   OK ≥4,5
+   J03 sous-titre enseigne                  #b9ad92 sur #0b111b = 8.52:1   OK ≥4,5
+   RÉF condition                            #b9ad92 sur #111823 = 8.02:1   OK ≥4,5
+   J03 condition                            #b9ad92 sur #0d1622 = 8.19:1   OK ≥4,5
+   J03 description de carte                 #b9ad92 sur #0d1622 = 8.19:1   OK ≥4,5
+   RÉF message .rien (#117, jeton)          #7a838d sur #0d0f10 = 4.99:1   OK ≥4,5
+   J05 message .rien                        #7a838d sur #0d0d0d = 5.05:1   OK ≥4,5
+   J03 « Plus tard »                        #b9ad92 sur #0b0e14 = 8.70:1   OK ≥4,5
+   J03 CTA « La prendre »                   #f2c96a sur #16161c = 11.44:1   OK ≥4,5
+   J05 surtitre pann                        #b9ad92 sur #0d1622 = 8.19:1   OK ≥4,5
+   J05 bloc Palier                          #b9ad92 sur #0d1622 = 8.19:1   OK ≥4,5

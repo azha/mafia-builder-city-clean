@@ -1,0 +1,17 @@
+{
+ "payload": {
+  "data": {
+   "cards": []
+  }
+ },
+ "response_meta": {
+  "api_version": 1,
+  "correlation_id_echo": null,
+  "request_id_echo": "<UUID-MASQUE>",
+  "server_build_ref": {
+   "built_at": "2026-12-21T21:59:52Z",
+   "git_sha": "64537793ca928205ab61b50e3226110b6f21e243"
+  },
+  "server_processed_at": "2026-12-21T23:47:19.215Z"
+ }
+}

@@ -1,0 +1,42 @@
+== 01 repères ==
+  [ouvert] REF113        reference-1080x2102.png                                 (1080, 2102)
+  REF113        montants x=21..1058 (g=[21, 22, 23] d=[1056, 1057, 1058]) ; traverses y=[452, 453, 454, 640, 641, 642, 643, 644, 645, 646, 1302, 1303, 1304, 1574]
+  >> REF113        cerne = (21, 452, 1058, 2078)  largeur=1038 hauteur=1627
+  [ouvert] J03_2400      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  J03_2400      montants x=18..1061 (g=[18, 19, 20, 21] d=[1058, 1059, 1060, 1061]) ; traverses y=[522, 523, 524, 525, 727, 728, 729, 730, 731, 732, 733, 1920, 1921, 1922]
+  >> J03_2400      cerne = (18, 522, 1061, 2005)  largeur=1044 hauteur=1484
+  [ouvert] J03_1920      J03_HorizonPied_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+  J03_1920      montants x=18..1061 (g=[18, 19, 20, 21] d=[1058, 1059, 1060, 1061]) ; traverses y=[421, 422, 423, 424, 626, 627, 628, 629, 630, 631, 632, 633, 1440, 1441]
+  >> J03_1920      cerne = (18, 421, 1061, 1525)  largeur=1044 hauteur=1105
+  [ouvert] J05_2400      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png (1080, 2400)
+  J05_2400      montants x=18..1061 (g=[18, 19, 20, 21] d=[1058, 1059, 1060, 1061]) ; traverses y=[522, 523, 524, 525, 727, 728, 729, 730, 731, 732, 733]
+  >> J05_2400      cerne = (18, 522, 1061, 733)  largeur=1044 hauteur=212
+  [ouvert] J05_1920      J05_HorizonVide_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+  J05_1920      montants x=18..1061 (g=[18, 19, 20, 21] d=[1058, 1059, 1060, 1061]) ; traverses y=[421, 422, 423, 424, 626, 627, 628, 629, 630, 631, 632, 633]
+  >> J05_1920      cerne = (18, 421, 1061, 633)  largeur=1044 hauteur=213
+  [ouvert] J05_BAS_1920  J05_HorizonVideBas_cfc63dcce_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png (1080, 1920)
+  J05_BAS_1920  montants x=18..1061 (g=[18, 19, 20, 21] d=[1058, 1059, 1060, 1061]) ; traverses y=[421, 422, 423, 424, 626, 627, 628, 629, 630, 631, 632, 633]
+  >> J05_BAS_1920  cerne = (18, 421, 1061, 633)  largeur=1044 hauteur=213
+
+CONTRÔLE POSITIF — largeur du cerne (attendu : égal)
+   REF113        largeur=1038  Δ=+0 px (96.1 % de 1080)
+   J03_2400      largeur=1044  Δ=+6 px (96.7 % de 1080)
+   J03_1920      largeur=1044  Δ=+6 px (96.7 % de 1080)
+   J05_2400      largeur=1044  Δ=+6 px (96.7 % de 1080)
+   J05_1920      largeur=1044  Δ=+6 px (96.7 % de 1080)
+   J05_BAS_1920  largeur=1044  Δ=+6 px (96.7 % de 1080)
+CONTRÔLE NÉGATIF — hauteur du cerne (attendu : différent)
+   REF113        hauteur=1627  Δ=+0 px (1.000× la réf)
+   J03_2400      hauteur=1484  Δ=-143 px (0.912× la réf)
+   J03_1920      hauteur=1105  Δ=-522 px (0.679× la réf)
+   J05_2400      hauteur= 212  Δ=-1415 px (0.130× la réf)
+   J05_1920      hauteur= 213  Δ=-1414 px (0.131× la réf)
+   J05_BAS_1920  hauteur= 213  Δ=-1414 px (0.131× la réf)
+
+référence : hauteur/largeur = 1.567 (maquette : 462/300 CSS = 1.540)
+   REF113        h/l = 1.567
+   J03_2400      h/l = 1.421
+   J03_1920      h/l = 1.058
+   J05_2400      h/l = 0.203
+   J05_1920      h/l = 0.204
+   J05_BAS_1920  h/l = 0.204

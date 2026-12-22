@@ -1,0 +1,75 @@
+=== REF :: reference-1080x2102.png :: taille=(1080, 2102) :: panneau x0=3 y0=434
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=481..483  (CSS 13.1..13.6, ep=3px)
+      y=679..681  (CSS 68.1..68.6, ep=3px)
+      y=790..792  (CSS 98.9..99.4, ep=3px)
+      y=825..827  (CSS 108.6..109.2, ep=3px)
+      y=854..856  (CSS 116.7..117.2, ep=3px)
+      y=1060..1062  (CSS 173.9..174.4, ep=3px)
+      y=1078..1080  (CSS 178.9..179.4, ep=3px)
+      y=1285..1287  (CSS 236.4..236.9, ep=3px)
+      y=1592..1594  (CSS 321.7..322.2, ep=3px)
+      y=1798..1800  (CSS 378.9..379.4, ep=3px)
+      y=1867..1869  (CSS 398.1..398.6, ep=3px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=1502..1504  (CSS 296.7..297.2, ep=3px)
+      -> 1 groupe(s) (attendu 0)
+=== J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400) :: panneau x0=0 y0=504
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=551..553  (CSS 13.1..13.6, ep=3px)
+      y=767..769  (CSS 73.1..73.6, ep=3px)
+      y=914..917  (CSS 113.9..114.7, ep=4px)
+      y=950..952  (CSS 123.9..124.4, ep=3px)
+      y=979..981  (CSS 131.9..132.5, ep=3px)
+      y=1137..1139  (CSS 175.8..176.4, ep=3px)
+      y=1600..1602  (CSS 304.4..305.0, ep=3px)
+      y=1636..1638  (CSS 314.4..315.0, ep=3px)
+      y=1884..1887  (CSS 383.3..384.2, ep=4px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      -> 0 groupe(s) (attendu 0)
+=== J03_1920 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920) :: panneau x0=0 y0=403
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=450..452  (CSS 13.1..13.6, ep=3px)
+      y=666..668  (CSS 73.1..73.6, ep=3px)
+      y=814..816  (CSS 114.2..114.7, ep=3px)
+      y=850..852  (CSS 124.2..124.7, ep=3px)
+      y=878..881  (CSS 131.9..132.8, ep=4px)
+      y=1036..1039  (CSS 175.8..176.7, ep=4px)
+      y=1120..1122  (CSS 199.2..199.7, ep=3px)
+      y=1156..1158  (CSS 209.2..209.7, ep=3px)
+      y=1404..1407  (CSS 278.1..278.9, ep=4px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      -> 0 groupe(s) (attendu 0)
+=== J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400) :: panneau x0=0 y0=504
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=551..553  (CSS 13.1..13.6, ep=3px)
+      y=767..769  (CSS 73.1..73.6, ep=3px)
+      y=914..917  (CSS 113.9..114.7, ep=4px)
+      y=950..952  (CSS 123.9..124.4, ep=3px)
+      y=1786..1789  (CSS 356.1..356.9, ep=4px)
+      y=1822..1824  (CSS 366.1..366.7, ep=3px)
+      y=2101..2104  (CSS 443.6..444.4, ep=4px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      -> 0 groupe(s) (attendu 0)
+=== J05_1920 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920) :: panneau x0=0 y0=403
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=450..452  (CSS 13.1..13.6, ep=3px)
+      y=666..668  (CSS 73.1..73.6, ep=3px)
+      y=814..816  (CSS 114.2..114.7, ep=3px)
+      y=850..852  (CSS 124.2..124.7, ep=3px)
+      y=1306..1309  (CSS 250.8..251.7, ep=4px)
+      y=1342..1344  (CSS 260.8..261.4, ep=3px)
+      y=1621..1624  (CSS 338.3..339.2, ep=4px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      -> 0 groupe(s) (attendu 0)
+=== J05B_1920 :: J05_HorizonVideBas_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x1920.png :: taille=(1080, 1920) :: panneau x0=0 y0=403
+  [bord #2a3648] lignes pleines (y px | CSS depuis le haut du panneau) :
+      y=450..452  (CSS 13.1..13.6, ep=3px)
+      y=666..668  (CSS 73.1..73.6, ep=3px)
+      y=814..816  (CSS 114.2..114.7, ep=3px)
+      y=850..852  (CSS 124.2..124.7, ep=3px)
+      y=1306..1309  (CSS 250.8..251.7, ep=4px)
+      y=1342..1344  (CSS 260.8..261.4, ep=3px)
+      y=1621..1624  (CSS 338.3..339.2, ep=4px)
+  [NEG #48362a] lignes pleines (y px | CSS depuis le haut du panneau) :
+      -> 0 groupe(s) (attendu 0)

@@ -1,0 +1,21 @@
+=== REF :: reference-1080x2102.png :: taille=(1080, 2102)
+  coupe y=721 de x=216 a x=340 (apres le dernier glyphe du compteur 1) :
+    216:#1c2e37  222:#192c33  228:#18272f  234:#8a979c  240:#16252e  246:#8a9380  252:#15222a  258:#131e27  264:#101922  270:#0e151e  276:#0b111a  282:#0a0e17  288:#090d16  294:#0a0e16  300:#0a0e16  306:#0a0e16  312:#0a0e16  318:#0a0e16  324:#0a0e16  330:#090e16  336:#0a0f17
+    G max=151 G min=13  amplitude du halo = 138/255
+  CONTROLE NEGATIF coupe y=860 (hors .fen) :
+    216:#111823  228:#111823  240:#111823  252:#111823  264:#111823  276:#111823  288:#111823  300:#111823  312:#111823  324:#111823  336:#111823
+    G max=24 G min=24  amplitude = 0/255
+=== J03_2400 :: J03_HorizonPied_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  coupe y=832 de x=216 a x=340 (apres le dernier glyphe du compteur 1) :
+    216:#0d0d16  222:#0d0d16  228:#6fbabf  234:#0d0d16  240:#0d0d16  246:#7fd4d9  252:#0d0d16  258:#0d0d16  264:#0d0d16  270:#0d0d16  276:#0d0d16  282:#0d0d16  288:#0d0d16  294:#0d0d16  300:#0d0d16  306:#0d0d16  312:#0d0d16  318:#0d0d16  324:#0d0d16  330:#0d0d16  336:#0d0d16
+    G max=212 G min=13  amplitude du halo = 199/255
+  CONTROLE NEGATIF coupe y=980 (hors .fen) :
+    216:#2a3549  228:#2a3549  240:#2a3549  252:#2a3549  264:#2a3549  276:#2a3549  288:#2a3549  300:#2a3549  312:#2a3549  324:#2a3549  336:#2a3549
+    G max=53 G min=53  amplitude = 0/255
+=== J05_2400 :: J05_HorizonVide_c176475ed_b64537793ca928205ab61b50e3226110b6f21e243_1080x2400.png :: taille=(1080, 2400)
+  coupe y=832 de x=216 a x=340 (apres le dernier glyphe du compteur 1) :
+    216:#7fd4d9  222:#0d0d16  228:#6fbabf  234:#0d0d16  240:#7fd4d9  246:#0d0d16  252:#7fd4d9  258:#0d0d16  264:#0d0d16  270:#0d0d16  276:#0d0d16  282:#0d0d16  288:#0d0d16  294:#0d0d16  300:#0d0d16  306:#0d0d16  312:#0d0d16  318:#0d0d16  324:#0d0d16  330:#0d0d16  336:#0d0d16
+    G max=212 G min=13  amplitude du halo = 199/255
+  CONTROLE NEGATIF coupe y=980 (hors .fen) :
+    216:#0d0d0d  228:#0d0d0d  240:#0d0d0d  252:#0d0d0d  264:#0d0d0d  276:#0d0d0d  288:#0d0d0d  300:#0d0d0d  312:#0d0d0d  324:#0d0d0d  336:#0d0d0d
+    G max=13 G min=13  amplitude = 0/255
