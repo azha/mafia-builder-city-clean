@@ -177,7 +177,7 @@ namespace MafiaCleanCity.Operational
         }
 
         // Les quatre phrases d'écran du contrat HORIZON §2 — clés FIXÉES, EN + FR, apostrophe U+2019.
-        // ⚠️ Les clés sont écrites EN LITTÉRAL à chaque appel : la garde de population (`Tools/garde-population-cles.py`) ne voit que le 1er argument littéral de `Libelle.Gabarit`.
+        // ⚠️ Les clés sont écrites EN LITTÉRAL à chaque appel : la garde de population (`Tools/garde-population-cles.py`) ne voit pas un 1er argument NON littéral (voir son en-tête).
 
         private static string PhraseDuBlocDesCartes() =>
             MafiaCleanCity.I18n.Libelle.Gabarit("horizon.bloc.ce_qui_s_ouvre_et_pourquoi", "Ce qui s’ouvre, et pourquoi");
@@ -827,8 +827,9 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>Dessine un texte <paramref name="css"/> px plus haut SANS changer sa place dans la mise en page (les deux marges s'annulent).</summary>
-        private void Remonter(TextMeshProUGUI t, float css) => t.margin = new Vector4(0f, -Px(css), 0f, Px(css));
+        /// <summary>Dessine un texte <paramref name="css"/> px plus haut SANS changer sa place dans la mise en page. Marge haute NÉGATIVE seule (le texte centré
+        /// monte de la moitié, d'où le 2×) : TMP n'ajoute à sa hauteur préférée que les marges positives — une marge basse grossirait le bloc et pousserait les voisins.</summary>
+        private void Remonter(TextMeshProUGUI t, float css) => t.margin = new Vector4(0f, -2f * Px(css), 0f, 0f);
 
         /// <summary>La liste des cartes — le SEUL bloc élastique : c'est lui qui absorbe la
         /// hauteur restante, les autres ont la leur. (`.elast{flex:1}` du châssis.)</summary>

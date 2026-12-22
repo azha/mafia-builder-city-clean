@@ -21,9 +21,9 @@ namespace MafiaCleanCity.Operational
     ///
     /// ⚠️ `adoption_cost` est un NOMBRE : le back le sanctionne comme l'un des seuls nombres affichables de ce lot
     /// (`horizon-feed.service.ts:12,42`, R2.2), et il est débité des `free_units` du BUDGET DE COMPLEXITÉ du joueur
-    /// (`affordable = freeUnits >= required`, `:226-239` ; `GET /v1/meta/complexity-budget`). Ce n'est PAS un coût en
-    /// jetons ni en Marks : aucune monnaie. Le bundle n'en donne aucun nom de fiction, donc l'écran ne l'affiche pas
-    /// (décision f2, 08/10) ; seule `affordable` se lit, la carte non abordable est éteinte.
+    /// (`affordable = freeUnits >= required` ; `GET /v1/meta/complexity-budget`). Ce n'est PAS une monnaie.
+    /// L'écran l'affiche sur la carte, « N jetons », comme la planche de référence (f2, 22/12 — remplace la décision
+    /// du 08/10) ; une carte non abordable est éteinte.
     ///
     /// ★ `predicate_regressed` est le champ qui porte cet écran : une capacité dont les conditions
     ///   ont RECULÉ — elle était à portée, elle ne l'est plus. Le back le calcule depuis toujours
