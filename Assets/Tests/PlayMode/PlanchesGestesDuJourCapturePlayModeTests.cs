@@ -153,7 +153,7 @@ namespace MafiaCleanCity.Capture.Tests
                 if (carte != null && carte.IsLoaded && carte.PresenceChargee && carte.HeatLoaded) break;
                 yield return null;
             }
-            Assert.IsTrue(carte != null && carte.IsLoaded && carte.PresenceChargee, "③ : carte ou présence non chargée — " + (carte == null ? "carte non montée" : carte.LastError));
+            Assert.IsTrue(carte != null && carte.IsLoaded && carte.PresenceChargee && carte.HeatLoaded, "③ : carte, chaleur ou présence non chargée — " + (carte == null ? "carte non montée" : carte.LastError));
             yield return Frames(20);
             var miens = carte.Cells.Where(c => c.BatimentsPossedes > 0).OrderByDescending(c => c.BatimentsPossedes).ToList();
             Assert.IsNotEmpty(miens, "③ : le compte neuf n'a de bâtiments dans aucun quartier");

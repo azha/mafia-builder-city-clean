@@ -165,9 +165,9 @@ namespace MafiaCleanCity.CityMap
         public const float AlphaHaloMax = 0.15f;
 
         // La nappe « chez vous » (③·22/24) couvre l'AIRE du quartier (≈ 80 × 60 unités de carte, soit ≈ 330 × 250 unités de canvas), pas la ligne du nom.
-        private const float LargeurSolMien = 330f;
-        private const float HauteurSolMien = 250f;
-        private const float AlphaSrgbSolMien = 0.3f;   // `.nappe.warm{opacity:.3}`
+        private const float LargeurSolMien = 460f;
+        private const float HauteurSolMien = 420f;
+        private const float AlphaSrgbSolMien = 0.2f;   // `.q .lueur{fill:#f2c96b;opacity:.2}` ; taille NON mesurée au rendu
 
         /// <summary>Le contour SOMBRE du canon sous les noms de quartier — `stroke:#080d14` et
         /// `stroke-width:2.4` en CSS. La dilatation de l'underlay TMP est normalisée (0..1) et se
@@ -401,8 +401,8 @@ namespace MafiaCleanCity.CityMap
 
         private void ApplyOverlayVisibility()
         {
-            // Approchée, la carte ne porte pas les pastilles (le cadre 24 n'en a aucune, et elles doubleraient avec l'échelle).
-            foreach (DistrictCellView cell in cells) cell.ShowHeat(heatOverlayOn && !EstApproche);
+            // Les cadres 22 à 24 ne portent aucune pastille sur un quartier froid (la chaleur y est une nappe) ; approchée, la carte n'en porte aucune.
+            foreach (DistrictCellView cell in cells) cell.ShowHeat(heatOverlayOn && !EstApproche && cell.Heat != HeatBucket.Cold);
         }
 
         private void Populate(List<DistrictDto> districts)
@@ -564,10 +564,10 @@ namespace MafiaCleanCity.CityMap
             legendeRt.anchorMin = new Vector2(0f, 0f);
             legendeRt.anchorMax = new Vector2(1f, 0f);
             legendeRt.pivot = new Vector2(0.5f, 0f);
-            legendeRt.sizeDelta = new Vector2(-2f * RootPadding, 56f);
+            legendeRt.sizeDelta = new Vector2(-2f * RootPadding, 110f);
             legendeRt.anchoredPosition = new Vector2(0f, RootPadding + 44f);
             TextMeshProUGUI legende = NewText("Texte", legendeRoot.transform,
-                MafiaCleanCity.I18n.Libelle.Gabarit("carte.pied.legende", string.Empty) ?? string.Empty, 22, TextAlignmentOptions.Bottom);
+                MafiaCleanCity.I18n.Libelle.Gabarit("carte.pied.legende", string.Empty) ?? string.Empty, 39, TextAlignmentOptions.Bottom);   // `.carte-pied{font-size:9.5px}` sur ≈ 1229 unités pour 300
             Stretch((RectTransform)legende.transform, Vector2.zero, Vector2.zero);
             legende.font = DesignTokens.Current.hudSerifFont;
             legende.fontStyle = FontStyles.Italic;
@@ -1163,6 +1163,7 @@ namespace MafiaCleanCity.CityMap
             dp.anchoredPosition = new Vector2(0f, MafiaCleanCity.Shell.ShellChrome.BottomInsetPx + 10f * k);        // `bottom:10px`, au-dessus du dock
 
             Color fond = DesignTokens.Current.hudBarGlassTop;
+            fond.a = 1f;   // les mélanges ci-dessous se résolvent sur un fond opaque
             Color dore = DesignTokens.Current.hudMoneyGold;
             int rayon = Mathf.RoundToInt(12f * k);
             dp.GetComponent<Image>().sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(rayon);
