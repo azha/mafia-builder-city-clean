@@ -1,0 +1,18 @@
+=== REF-nominal taille=(1080, 2102) panneau y0=452
+   tuile 1 [50,361] chiffre  bbox x=[170,238] y_panneau=[272,310] h=39 larg=69 couleur=(127,212,217)
+   tuile 1 [50,361] libelle  bbox x=[88,320] y_panneau=[328,345] h=18 larg=233 couleur=(138,151,156)
+   tuile 2 [384,695] chiffre  bbox x=[487,593] y_panneau=[272,312] h=41 larg=107 couleur=(127,212,217)
+   tuile 2 [384,695] libelle  bbox x=[461,614] y_panneau=[328,345] h=18 larg=154 couleur=(138,151,156)
+   tuile 3 [718,1029] chiffre  bbox x=[838,906] y_panneau=[272,310] h=39 larg=69 couleur=(127,212,217)
+   tuile 3 [718,1029] libelle  bbox x=[793,952] y_panneau=[331,345] h=15 larg=160 couleur=(138,151,156)
+
+=== JEU-2400 taille=(1080, 2400) panneau y0=731
+   tuile 1 [47,527] chiffre  bbox x=[255,320] y_panneau=[272,310] h=39 larg=66 couleur=(127,212,217)
+   tuile 1 [47,527] libelle  bbox x=[171,404] y_panneau=[330,347] h=18 larg=234 couleur=(138,151,156)
+   tuile 2 [552,1032] chiffre  bbox x=[742,842] y_panneau=[272,312] h=41 larg=101 couleur=(127,212,217)
+   tuile 2 [552,1032] libelle  bbox x=[714,868] y_panneau=[330,347] h=18 larg=155 couleur=(138,151,156)
+
+--- (b) diff du panneau entre resolutions (1627 lignes x 1080 colonnes) ---
+2400=(1080, 2400)  1920-t1s=(1080, 1920)  1920-t0=(1080, 1920)
+  1920-t1s vs 2400             pixels differents (>6/255) = 181 sur 878580 ; ecart max = 26
+  CONTROLE+ 1920-t0 vs 2400    pixels differents (>6/255) = 32552 sur 878580 ; ecart max = 221

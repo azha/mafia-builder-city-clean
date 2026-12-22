@@ -1295,10 +1295,11 @@ namespace MafiaCleanCity.Operational
             hv.childControlWidth = true; hv.childControlHeight = true;
             hv.childForceExpandWidth = false; hv.childForceExpandHeight = false;
             hv.childAlignment = TextAnchor.LowerLeft;   // `align-items:baseline`, au plus près
+            hv.padding = new RectOffset(0, 0, PxTrait(2f), 0);   // `.verdict{margin-top:2px}`
 
             verdictTitre = NouveauTexte(verdictGo.transform, "Titre", "",
                 CssVerdictTitre, ReputationResolvers.Muet, DesignTokens.Current.hudSerifFont,
-                1f);  // interligne maquette — .verdict b{font:700 10px/1}
+                1.2f);  // interligne maquette — .rep6 .verdict b{font:700 10px/1.2}
             verdictTitre.fontStyle = TMPro.FontStyles.Bold;   // maquette : .verdict b, 700 10px
 
             // La légende ne dépend d'AUCUN état : c'est la même phrase dans les six vues de la
@@ -1306,7 +1307,7 @@ namespace MafiaCleanCity.Operational
             // futur oublie de la réécrire et laisse une colonne sans son explication.
             NouveauTexte(verdictGo.transform, "Legende", Lib("ce qu’il a absorbé de vos règles"),
                 CssVerdictLegende, ReputationResolvers.Muet, DesignTokens.Current.primaryFont,
-                1.2f);  // interligne maquette — .pcle{font:5.2px/1.2}
+                1.3f);  // interligne maquette — .rep6 .verdict span{font:6.4px/1.3}
 
             for (int i = 0; i < 4; i++)
                 voyants[i] = TellVoyant.Construire(lect.transform, this);

@@ -1,0 +1,24 @@
+=== REF-nominal taille=(1080, 2102) (panneau y0=452)
+  liserés verticaux dans la bande des tuiles (x) : [[21, 23], [50, 52], [359, 361], [384, 386], [693, 695], [718, 720], [1027, 1029], [1056, 1058]]
+  boites candidates (x0, x1, largeur) : [(50, 361, 312), (384, 695, 312), (718, 1029, 312)]
+  controle positif - pixels cyan dans la bande (echant. 1/2 en x) : 2278
+  controle negatif - colonnes 'liseré' dans une bande sans tuile : 12
+
+=== REF-derive taille=(1080, 2102) (panneau y0=452)
+  liserés verticaux dans la bande des tuiles (x) : [[21, 23], [50, 52], [359, 361], [384, 386], [693, 695], [718, 720], [1027, 1029], [1056, 1058]]
+  boites candidates (x0, x1, largeur) : [(50, 361, 312), (384, 695, 312), (718, 1029, 312)]
+  controle positif - pixels cyan dans la bande (echant. 1/2 en x) : 2033
+  controle negatif - colonnes 'liseré' dans une bande sans tuile : 12
+
+=== JEU-2400 taille=(1080, 2400) (panneau y0=731)
+  liserés verticaux dans la bande des tuiles (x) : [[18, 21], [47, 48], [526, 527], [552, 553], [1031, 1032], [1058, 1061]]
+  boites candidates (x0, x1, largeur) : [(47, 527, 481), (552, 1032, 481)]
+  controle positif - pixels cyan dans la bande (echant. 1/2 en x) : 1541
+  controle negatif - colonnes 'liseré' dans une bande sans tuile : 14
+
+=== JEU-1920 taille=(1080, 1920) (panneau y0=251)
+  liserés verticaux dans la bande des tuiles (x) : [[18, 21], [47, 48], [526, 527], [552, 553], [1031, 1032], [1058, 1061]]
+  boites candidates (x0, x1, largeur) : [(47, 527, 481), (552, 1032, 481)]
+  controle positif - pixels cyan dans la bande (echant. 1/2 en x) : 1541
+  controle negatif - colonnes 'liseré' dans une bande sans tuile : 14
+

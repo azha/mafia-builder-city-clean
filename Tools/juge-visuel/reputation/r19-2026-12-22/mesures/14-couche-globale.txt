@@ -1,0 +1,32 @@
+=== REF-nominal taille=(1080, 2102)
+   panneau decoupe : (1038, 1627)
+   palette (6 couleurs quantifiees) :
+      (17, 24, 35)   35.4%
+      (11, 14, 18)   17.5%
+      (15, 21, 29)   17.3%
+      (15, 24, 31)   11.0%
+      (72, 72, 63)   10.9%
+      (13, 17, 22)    7.8%
+   luminance moyenne = 31.7 ; densite d'encre (lum>55) = 8.06%
+   boite d'explication y_panneau[1198,1465] (h=267) : encre=13720/119917 (11.44%)
+   sous-titre rangee 1 : 90e centile = (122,131,141) sur 1018 px
+   sous-titre rangee 2 : 90e centile = (122,131,141) sur 1088 px
+   sous-titre rangee 3 : 90e centile = (122,131,141) sur 643 px
+   sous-titre rangee 4 : 90e centile = (122,131,141) sur 1275 px
+
+=== JEU-2400 taille=(1080, 2400)
+   panneau decoupe : (1044, 1627)
+   palette (6 couleurs quantifiees) :
+      (13, 22, 34)   45.7%
+      (13, 13, 15)   16.9%
+      (21, 22, 28)   13.7%
+      (13, 18, 24)   13.1%
+      (87, 85, 71)   10.1%
+      (13, 22, 35)    0.5%
+   luminance moyenne = 29.6 ; densite d'encre (lum>55) = 7.45%
+   boite d'explication y_panneau[1201,1460] (h=259) : encre=4606/116213 (3.96%)
+   sous-titre rangee 1 : 90e centile = (106,115,125) sur 1163 px
+   sous-titre rangee 2 : 90e centile = (104,113,122) sur 1189 px
+   sous-titre rangee 3 : 90e centile = (106,115,125) sur 723 px
+   sous-titre rangee 4 : 90e centile = (106,115,125) sur 1437 px
+

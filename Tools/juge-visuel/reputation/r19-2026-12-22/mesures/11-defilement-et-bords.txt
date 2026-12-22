@@ -1,0 +1,15 @@
+=== REF-nominal taille=(1080, 2102) panneau y=[452,2078]
+  (a) sous le panneau y=[2082,2101] (20 lignes) : encre=50/10800 (0.46%) lum_max=224
+  (b) colonnes claires persistantes dans le panneau : [0, 1, 2, 21, 22, 23, 50, 51, 52, 1027, 1028, 1029, 1056, 1057, 1058, 1077, 1078, 1079]
+  (c) decor y=[192,445] : encre=479/137160 (0.35%) lum_max=142
+
+=== JEU-2400 taille=(1080, 2400) panneau y=[731,2357]
+  (a) sous le panneau y=[2361,2399] (39 lignes) : encre=0/21060 (0.00%) lum_max=38
+  (b) colonnes claires persistantes dans le panneau : [18, 19, 20, 21, 46, 47, 48, 49, 1030, 1031, 1032, 1033, 1058, 1059, 1060, 1061]
+  (c) decor y=[471,724] : encre=0/137160 (0.00%) lum_max=55
+
+=== JEU-1920 taille=(1080, 1920) panneau y=[251,1877]
+  (a) sous le panneau y=[1881,1919] (39 lignes) : encre=0/21060 (0.00%) lum_max=38
+  (b) colonnes claires persistantes dans le panneau : [18, 19, 20, 21, 46, 47, 48, 49, 1030, 1031, 1032, 1033, 1058, 1059, 1060, 1061]
+  (c) decor y=[0,244] : encre=0/132300 (0.00%) lum_max=39
+

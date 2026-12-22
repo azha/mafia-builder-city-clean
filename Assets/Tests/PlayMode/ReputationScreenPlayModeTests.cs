@@ -1425,6 +1425,65 @@ namespace MafiaCleanCity.Operational.Tests
             return string.Join("/", pile);
         }
 
+        /// <summary>Juge r19, B1 — la signification d'un voyant se LIT : contraste RENDU du texte « Sens » contre son fond, au seuil
+        /// AA 4,5:1 (la maquette rend 4,63 ; le jeton éteint rendait 3,72). Mesuré sur les pixels, pas sur la couleur posée.</summary>
+        [UnityTest]
+        [Category("ScreenB3")]
+        public IEnumerator B3L1_LaSignificationDUnVoyant_SeLit_AuContrasteRendu()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(new ReputationSurfaceDto
+            {
+                boss_mirror = new BossMirrorDto { consistency_cue = "indeterminate", declared_rules = new DeclaredRuleDto[0], portrait_posture = "attentive" },
+            });
+            yield return null;
+
+            var rt = new RenderTexture(1080, 2400, 24, RenderTextureFormat.ARGB32);
+            var cam = new GameObject("SondeContrasteCam").AddComponent<Camera>();
+            cam.targetTexture = rt; cam.orthographic = true;
+            cam.backgroundColor = Color.black; cam.clearFlags = CameraClearFlags.SolidColor;
+            Canvas canvas = RacineEcran().GetComponentInParent<Canvas>();
+            RenderMode modeAvant = canvas.renderMode; Camera camAvant = canvas.worldCamera;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            var tex = new Texture2D(1080, 2400, TextureFormat.RGB24, false);
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, 1080, 2400), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+
+            System.Func<Color32, float> lum = c =>
+                0.2126f * Mathf.GammaToLinearSpace(c.r / 255f) + 0.7152f * Mathf.GammaToLinearSpace(c.g / 255f)
+                + 0.0722f * Mathf.GammaToLinearSpace(c.b / 255f);
+            var contrastes = new List<float>();
+            var coins = new Vector3[4];
+            foreach (TMPro.TextMeshProUGUI t in RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>())
+            {
+                if (t.name != "Sens") continue;
+                t.rectTransform.GetWorldCorners(coins);
+                Vector2 a = cam.WorldToScreenPoint(coins[0]), b = cam.WorldToScreenPoint(coins[2]);
+                int x0 = Mathf.Max(0, Mathf.CeilToInt(a.x)), x1 = Mathf.Min(1080, Mathf.FloorToInt(b.x));
+                int y0 = Mathf.Max(0, Mathf.CeilToInt(a.y)), y1 = Mathf.Min(2400, Mathf.FloorToInt(b.y));
+                float fond = float.MaxValue, encre = 0f;   // texte clair sur fond sombre
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++)
+                    {
+                        float l = lum(tex.GetPixel(x, y));
+                        fond = Mathf.Min(fond, l); encre = Mathf.Max(encre, l);
+                    }
+                contrastes.Add((encre + 0.05f) / (fond + 0.05f));
+            }
+
+            canvas.renderMode = modeAvant; canvas.worldCamera = camAvant;
+            Object.DestroyImmediate(cam.gameObject); Object.DestroyImmediate(tex);
+            rt.Release(); Object.DestroyImmediate(rt);
+
+            Assert.AreEqual(4, contrastes.Count, "quatre voyants, quatre significations à mesurer");
+            foreach (float c in contrastes)
+                Assert.GreaterOrEqual(c, 4.5f, $"contraste rendu {c:F2}:1 sous le seuil AA");
+        }
+
         /// <summary>⛔⛔ LA SONDE D'EFFET DU HALO — elle REND et COMPTE, elle ne lit aucun paramètre.
         ///
         /// Le juge du r15 a mesuré que l'`Underlay` des compteurs ne produit **aucun pixel** :
