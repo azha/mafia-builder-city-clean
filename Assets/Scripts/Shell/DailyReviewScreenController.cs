@@ -1220,12 +1220,13 @@ namespace MafiaCleanCity.Shell
             qv.childForceExpandHeight = false;
             quoi.AddComponent<LayoutElement>().flexibleWidth = 1f;
             Texte(quoi.transform, "Titre", "La routine, tenue sans vous", Px(11.5f), EncrePapier,
-                  DesignTokens.Current.hudSerifFont);
+                  DesignTokens.Current.hudSerifFont).fontStyle = FontStyles.Bold;   // `.registre .quoi{font-weight:700}`
             Texte(quoi.transform, "Sous", "rien n’a dévié", Px(8f), EncrePapier2,
                   DesignTokens.Current.primaryFont);
 
             registreCompte = Texte(reg.transform, "Compte", "0", Px(18f), Rouge,
                                    DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Right);
+            registreCompte.fontStyle = FontStyles.Bold;   // un `<b>` à la maquette
         }
 
         /// <summary>Le tampon — le MÊME geste que le jeton gardé : appui long. L'arbitrage JD-E5
