@@ -162,3 +162,12 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 ### 22/12 — suite TD-1414 / TD-1417 (campagne pixel)
 - TD-1414 CLOSE : bloc « Palier 2…5 » et route `/v1/progression` retirés (c52a5414).
 - TD-1417 : halos V1/V2 faits (a8b5a874) ; V9 tranché par f2 (panneau GARDÉ) ; A4 fait (f36a82fe, `jeton/jetons` en DetteDatee). Restent les écarts du juge r6 (`Tools/juge-visuel/screen_c6/r6-2026-12-22/rapport.md`) : E1 (A/B, surtitre du panneau avec cartes), E2-E7 (C).
+
+### 22/12 — clôture ㊱ SANS APPROBATION (borne de tours, ruling f2)
+- TD-1417 : E1 et E3-E7 corrigés (bc8ee02e, c2686a77), NON re-jugés ; mesure du constructeur dans `Tools/juge-visuel/screen_c6/cloture-2026-12-22/`. E2 (liste vide sous une seule carte) laissé : la CSS canon fait de même. 4 revues visuelles NON APPROUVÉ (r3-r6).
+- Juge données `Tools/juge-donnees/horizon-36/cloture-2026-12-22-b/rapport.md` : 2 défauts OUVERTS, dépendants du back.
+  - D1 → TD-1413 : 7 clés en repli FR (`neuf, vu, mis_de_cote, pris, ce_qui_s_ouvre_et_a_quel_prix, jeton, jetons`), toutes en DetteDatee et dans `textes-a-servir-2026-11-12.tsv`.
+  - D2 → TD-1412 : « à portée » affiche `/<nb de cartes>` là où la maquette montre la capacité (`meta.horizon_feed_capacity`, 5), qu'aucune route joueur ne projette (lot L4). Compteur NON touché.
+- TD-1412 s'étend aux lots L1-L4 du même rapport : `deferred_until_game_day` (« revient demain » est en dur, tunable jusqu'à 7), cartes adoptées, `satisfied` par clause, capacité du flux.
+- À porter à l'user : le prix servi vaut 60 à 84 (planche : 3 à 12) et s'affiche sans son référent (`cap` 100).
+
