@@ -135,7 +135,12 @@ namespace MafiaCleanCity.Capture.Tests
             yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
             {
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E00_MenuPlus_{largeur}x{hauteur}.png"), false, null);
+                // La planche « haut » montre le menu TEL QU'IL S'OUVRE : la planche « bas » de la résolution précédente a laissé la liste défilée.
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E00_MenuPlus_{largeur}x{hauteur}.png"), false, () =>
+                {
+                    ListeDefilante l = ListeQuiDeborde(shell.ContentSlot);
+                    if (l != null) { l.Defilement.verticalNormalizedPosition = 1f; l.Rafraichir(); }
+                });
                 ListeDefilante liste = null;
                 string bas = Path.Combine(dossier, $"E00_MenuPlus_bas_{largeur}x{hauteur}.png");
                 yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, false, () =>

@@ -46,8 +46,9 @@ namespace MafiaCleanCity.Tests.PlayMode
             //   Liste (ListeDefilante, CLIENT-1, non touchée). Cta6, Cta6Eteint : le pied (`PiedDEcran`, CLIENT-1). Cpl, CplVide6 (cadre
             //   128), Jrn (cadre 125), Mano (cadran) : éléments que le contrôleur ne construit pas — à classer au juge.
             { "㊳", new[] { "Angle", "Brv", "Cpl", "CplVide6", "Cta6", "Cta6Eteint", "Elast", "EvtPerm", "Jrn", "Mano", "Une" } },
-            // ⑱ (08/10) — le bureau posé ; les entrées du menu PLUS (groupes, entrées `.e5`) : blocs de CLIENT-1 — à déléguer à Filets.
-            { "⑱", new[] { "Bureau", "Mano", "Picto", "PlaqueBureau", "SousMain", "TagLaiton", "TagLaiton_2" } },
+            // ⑱ (22/12) — Bureau, Picto, PlaqueBureau, SousMain BRANCHÉES (mise en page des cadres 20-21). TagLaiton(_2) : les compteurs de
+            //   laiton, non affichés (aucune donnée lue par le menu) ; Mano : le cadran, au bandeau du shell.
+            { "⑱", new[] { "Mano", "TagLaiton", "TagLaiton_2" } },
             // ㊲ (08/10, option A) — le support A et le cerne posés par le décor sur le cadre (SuivreLeCadre) ; l'enseigne, les compteurs,
             //   le miroir, le panneau : blocs de CLIENT-1 avec leurs traits propres — à déléguer à Filets.
             { "㊲", new[] { "Cta6", "Cta6Eteint", "Elast", "Enseigne", "Fen", "Mano", "Nm", "Pann", "Pann_2", "Prt", "Rg6", "Tl", "TlOn" } },
