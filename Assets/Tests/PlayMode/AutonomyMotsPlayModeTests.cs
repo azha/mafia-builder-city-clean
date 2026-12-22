@@ -204,6 +204,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNull(erreur, $"inscription du compte neuf échouée ({erreur}) — la pile répond-elle ?");
 
             LogAssert.ignoreFailingMessages = true;
+            // Le shell ADOPTE le premier Canvas de la scène : un Canvas laissé par un test précédent lui donnerait une autre échelle
+            // (chrome rendu à 1,16× sur la planche, mesuré le 22/12).
+            foreach (Canvas reste in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (reste != null) Object.DestroyImmediate(reste.gameObject);
+            yield return null;
             shellGo = new GameObject("BipeurShell");
             shell = shellGo.AddComponent<AppShell>();
             shell.SetIdentity(callsign, motDePasse);   // AVANT Start()

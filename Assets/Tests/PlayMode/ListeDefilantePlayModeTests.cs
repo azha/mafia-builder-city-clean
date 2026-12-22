@@ -112,11 +112,12 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ── L3 — la garde de classe ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-        /// <summary>Les fichiers qui posent un `RectMask2D` SANS `ListeDefilante`, chacun avec sa RAISON : seuls restent DEUX masques de DÉCOR (une zone de peinture n'est pas une liste). Décision de f2 (07/10) :
+        /// <summary>Les fichiers qui posent un `RectMask2D` SANS `ListeDefilante`, chacun avec sa RAISON : seuls restent des masques de DÉCOR (une zone de peinture n'est pas une liste). Décision de f2 (07/10) :
         /// les cinq ScrollRect interactifs (㉜ ㉙ ⑥ ㊲ menu PLUS) sont équipés d'office — un défilement sans indice cache du contenu.</summary>
         internal static readonly Dictionary<string, string> MasquesSansIndice = new Dictionary<string, string>
         {
             { "DashboardController.cs", "décor : la zone du fond de ville de l'Accueil, pas une liste" },
+            { "CityMapController.cs", "décor : la zone de la peinture de ville approchée (③), qui ne passe ni sous la barre ni sous le dock ; pas une liste" },
             { "ReputationPortrait.cs", "décor : la zone du portrait de ㊲, pas une liste" },
             // CLIENT-2, 08/10 : le décor de scène coupe ses couches au rect du SUPPORT (`Decor/Support`, et `Decor/Cerne`) — l'Image
             // carrée d'un cercle de liège déborde de 908 px ; ce n'est pas une liste, rien n'y défile (design §3.3, garde D0/D4e).

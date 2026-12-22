@@ -68,12 +68,12 @@ namespace MafiaCleanCity.Tests.PlayMode
             // ⑭ (08/10) — la tôle posée ; les blocs de l'écran (le manomètre de CLIENT-3 à venir, les fiches de la semaine) :
             //   traits propres du contrôleur ou absents — à migrer vers Filets / à classer au juge.
             //   Tole BRANCHÉE le 08/10 (juge d'ensemble r3, F3 : le filet d'or du bord haut de la tôle, `Filets.Poser` sur un hôte du `Decor/Support`) — retirée de la dette.
-            { "⑭", new[] { "Anneau", "BoutonFer", "BoutonFerSecondaire", "CadranFer", "Ecarter", "Jf", "JfPris", "Mano", "Pf", "PfPersiste", "PfRevele", "PfTraitee", "PlaqueFerTexte", "Regler", "Span" } },
+            { "⑭", new[] { "Anneau", "BoutonFer", "BoutonFerSecondaire", "CadranFer", "Ecarter", "Jf", "JfPris", "Mano", "Pf", "PfPersiste", "PfRevele", "PfTraitee", "Regler", "Span" } },
             // ㉞ (08/10) — toutes les recettes de blocs (en-tête, carnet, composeur, pied) : blocs de CLIENT-1 — à déléguer à Filets.
             { "㉞", new[] { "CnBas", "CnGeste", "CnGesteMort", "CnGesteRouge", "CnNouvelle", "CnNouvelleVue", "CnPol", "CnPolActif", "CnRien", "CnSeq", "CnSeqVerrou", "CnSlotVide", "CnTete", "Contre", "Mano", "Tag" } },
-            // ㉔ (08/10) — le burner posé ; l'écran est une carte fixe (600×640) d'avant la série 6 : l'écran LCD, les bulles, les
-            //   messages, les touches de la maquette n'y sont pas construits à l'identique — à classer au juge (structure de contenu).
-            { "㉔", new[] { "BatLcd", "BulleLcd", "BulleLcdMoi", "BulleLcdRep", "Burner", "Ch", "D", "F_Bloc", "Hint", "I", "Lcd", "LcdTete", "Mano", "Mi", "MiRet", "MiStruct", "Msg", "MsgVieux", "N", "Ok", "Saisie", "Span" } },
+            // ㉔ (22/12) — bipeur de la série 6 construit (écran LCD, bulles, messages, touches branchés). Reste : la pile (`BatLcd`)
+            //   et le cadran (`Mano`, au bandeau du shell) — à classer au juge.
+            { "㉔", new[] { "BatLcd", "Mano" } },
             // ㉒ (08/10) — le coffre posé ; ses objets (plaque d'identité, rivets, leviers, molette, tirettes, interrupteurs, plaques,
             //   cadran) : construits par le contrôleur avec ses propres traits, ou absents — à migrer vers Filets / à classer au juge.
             { "㉒", new[] { "Lev", "LevRouge", "Mano", "Molette", "Pl", "PlaqueId", "Rivets", "Tir", "Tog", "TogOn" } },
