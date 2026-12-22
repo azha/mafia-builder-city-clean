@@ -188,6 +188,7 @@ namespace MafiaCleanCity.Operational
         // d'aspect à un autre.*
         private const float CssHauteurCadreMaquette = 462f;
         private const float CssMargeH        = 13f;   // .sv-tete / .sv-body / .sv-bas padding-x
+        private const float CssBordTel       = 1f;    // liseré du cadre du téléphone : il rentre tête, corps et pied d'1 px de chaque côté
         private const float CssTetePadHaut   = 11f;   // .sv-tete{padding:11px 13px 9px}
         private const float CssTetePadBas    = 9f;
         private const float CssTeteTitre     = 12f;   // .sv-tete h3  — DejaVu Serif 700
@@ -207,7 +208,7 @@ namespace MafiaCleanCity.Operational
         private const float CssPlaquePadX    = 10f;
         private const float CssPlaqueEcart   = 9f;    // .sv-plaque{gap:9px}
         private const float CssPlaqueBas     = 5f;    // .sv-plaque{margin-bottom:5px}
-        private const float CssPlaqueHaut    = 36f;   // mesuré sur m-73 (110 px d'image ÷ 3,000)
+        private const float CssPlaqueHaut    = 37.9f; // 8+8 de padding, nom 9,9, écart 2, sous-titre 8, bord 1+1 (136 px à 3,6×)
         private const float CssCroLarg       = 9f;    // .sv-plaque .cro{width:9px;height:20px}
         private const float CssCroHaut       = 20f;
         private const float CssPlaqueTitre   = 9f;    // .sv-plaque .q b — DejaVu Serif 700
@@ -230,6 +231,9 @@ namespace MafiaCleanCity.Operational
         private const float CssGestePadY     = 9f;    // .sv-geste{padding:9px 11px}
         private const float CssGestePadX     = 11f;
         private const float CssGeste         = 9.5f;
+        private const float InterligneJetonTitre = 1.2f;   // .sv-jeton b{line-height:1.2}
+        private const float InterligneDit        = 1.4f;   // .sv-dit{line-height:1.4}
+        private const float InterligneNote       = 1.35f;  // .sv-note{line-height:1.35}
         private const float CssGesteSous     = 6.5f;  // .sv-geste small
         private const float CssRienHaut      = 9f;    // .sv-rien{margin-top:9px}
         private const float CssRienPadY      = 8f;    // .sv-rien{padding:8px 10px}
@@ -418,7 +422,7 @@ namespace MafiaCleanCity.Operational
                     // Un état neuf doit être BRUYANT : un repli silencieux rendrait un écran vide
                     // qui ressemble à un écran qui charge.
                     throw new System.ArgumentOutOfRangeException(nameof(EtatCourant), EtatCourant,
-                        "DelegationScreenController : état d'écran non résolu.");
+                        "DelegationScreenController : état d’écran non résolu.");
             }
 
             // ⛔ ICI, ET NULLE PART AVANT. Placé plus haut, ce compteur dirait « rendu » d'un
@@ -443,7 +447,7 @@ namespace MafiaCleanCity.Operational
             {
                 // m-75 : le titre SUIT l'état réel du tableau (generateur-service.py:107-110).
                 EcrireTete("Ce que vous avez confié",
-                           string.Format("{0} charge{1} tenue{1} par quelqu'un d'autre. Vous pouvez les reprendre, à un prix.",
+                           string.Format("{0} charge{1} tenue{1} par quelqu’un d’autre. Vous pouvez les reprendre, à un prix.",
                                          confiees, confiees > 1 ? "s" : ""));
             }
             else
@@ -456,12 +460,8 @@ namespace MafiaCleanCity.Operational
             ConstruireJeton(zoneCentrale, jetonDispo);
             foreach (TaskCategoryRowDto r in rangs) ConstruirePlaqueDeCharge(zoneCentrale, r, false);
 
-            // ⚠️ AJOUT ASSUMÉ À LA PLANCHE : la porte vers m-78. Le cadre de la réserve existe et
-            // n'a aucun chemin joueur dans la maquette — huit charges déclarées côté serveur que
-            // personne ne peut voir. Une ligne de titron, à la place exacte qu'occupe un titron
-            // dans m-78, l'ouvre. Consigné plutôt que passé sous silence.
-            ConstruireTitronCliquable(zoneCentrale, "CE QUI N'EST PAS ENCORE À CONFIER  ▸",
-                                      () => AllerA(EtatEcran.Reserve));
+            // Cadre 78 (la réserve) : RETIRÉ du client par l'atelier (0564998, « pas un écran joueur ») — plus aucun lien joueur
+            // n'y mène. L'état `Reserve` reste construit (tests) tant que son retrait n'est pas fait.
 
             if (!jetonDispo)
             {
@@ -472,7 +472,7 @@ namespace MafiaCleanCity.Operational
                 if (decisionDuJour != null) EcrireDit(pied, decisionDuJour, "", "");
                 ConstruireGeste(pied, "EN CONFIER UNE", "plus de décision aujourd’hui", true, null);
                 ConstruireRien(pied, "Une seule décision de structure par journée", ", confier et reprendre "
-                    + "comprises. Ce n'est pas une limite d'énergie : c'est pour qu'une maison ne se redessine "
+                    + "comprises. Ce n’est pas une limite d’énergie : c’est pour qu’une maison ne se redessine "
                     + "pas entièrement en un après-midi.");
                 return;
             }
@@ -491,7 +491,7 @@ namespace MafiaCleanCity.Operational
                 // Le style ÉTEINT existe déjà dans la planche (m-77) : on le réemploie pour un
                 // refus DIFFÉRENT, et on écrit lequel — un bouton gris sans raison est pire qu'un
                 // bouton absent.
-                ConstruireGeste(pied, "EN CONFIER UNE", "aucune n'est encore prête", true, null);
+                ConstruireGeste(pied, "EN CONFIER UNE", "aucune n’est encore prête", true, null);
             }
 
             if (refusAffiche != null) ConstruireRien(pied, "", refusAffiche);   // ㉜ lot 3 : la phrase servie, sans « Refusé : » en dur
@@ -502,7 +502,7 @@ namespace MafiaCleanCity.Operational
         private void RendreConfier(TaskCategoryRowDto[] rangs)
         {
             EcrireTete("Confier une de vos charges",
-                       "Vous ne la ferez plus. Quelqu'un d'autre la fera, à sa façon.");
+                       "Vous ne la ferez plus. Quelqu’un d’autre la fera, à sa façon.");
 
             ConstruireJeton(zoneCentrale, JetonDisponible);
             foreach (TaskCategoryRowDto r in rangs) ConstruirePlaqueDeCharge(zoneCentrale, r, true);
@@ -513,7 +513,7 @@ namespace MafiaCleanCity.Operational
             if (candidat == null)
             {
                 // Le kit de départ en donne deux ; zéro reste possible et se dit.
-                EcrireDit(pied, "", "Personne à qui la confier", " — la maison n'a aucun lieutenant.");
+                EcrireDit(pied, "", "Personne à qui la confier", " — la maison n’a aucun lieutenant.");
                 ConstruireGeste(pied, "LA LUI CONFIER", "aucun candidat", true, null);
                 return;
             }
@@ -523,13 +523,13 @@ namespace MafiaCleanCity.Operational
             // le seul choix de lieutenant que la planche laisse la place d'exprimer.
             string nomCharge = visee != null ? LibelleDeCharge(visee.category_key).ToLowerInvariant() : "cette charge";
             EcrireDit(pied, "", candidat.name + " :",
-                      " « Donnez-moi " + nomCharge + ". Je m'en occupe, et vous ne verrez plus passer "
+                      " « Donnez-moi " + nomCharge + ". Je m’en occupe, et vous ne verrez plus passer "
                       + "les commandes. »   ▸ un autre",
                       () => { candidatIndex++; AppliquerEtat(DernierChargement); });
 
             bool possible = visee != null && EstPrete(visee) && JetonDisponible && CodeServi(visee) && !visee.promotion_lock;
             ConstruireGeste(pied, "LA LUI CONFIER",
-                            possible ? "c'est votre décision du jour" : RaisonDuRefus(visee),
+                            possible ? "c’est votre décision du jour" : RaisonDuRefus(visee),
                             !possible,
                             possible ? (System.Action)(() => StartCoroutine(Confier(visee, candidat))) : null);
 
@@ -554,13 +554,13 @@ namespace MafiaCleanCity.Operational
                 "Ceci est un avertissement, pas un mur : le jeu vous laissera le faire.");
 
             EcrireDit(pied, "", NomDuLieutenant(visee) + " :",
-                      " « Vous pouvez la reprendre. Il ne le prendra pas bien, et ce qu'il savait faire, "
+                      " « Vous pouvez la reprendre. Il ne le prendra pas bien, et ce qu’il savait faire, "
                       + "vous devrez le réapprendre. »");
 
             bool verrou = visee != null && visee.promotion_lock;
             bool possible = visee != null && visee.delegation_state != "SELF" && JetonDisponible && CodeServi(visee) && !verrou;
             ConstruireGeste(pied, "LA REPRENDRE QUAND MÊME",
-                            possible ? "c'est votre décision du jour"
+                            possible ? "c’est votre décision du jour"
                                      : verrou && JetonDisponible ? PhraseDeRaison("promotion_lock_active") : "plus de décision aujourd’hui",
                             !possible,
                             possible ? (System.Action)(() => StartCoroutine(Reprendre(visee))) : null);
@@ -570,10 +570,10 @@ namespace MafiaCleanCity.Operational
 
         private void RendreReserve()
         {
-            EcrireTete("Ce qui n'est pas encore à confier",
+            EcrireTete("Ce qui n’est pas encore à confier",
                        "Huit autres charges existent dans le jeu. Personne ne les tient encore.");
 
-            ConstruireTitronCliquable(zoneCentrale, "◂  EXISTENT, MAIS PERSONNE N'Y TOUCHE",
+            ConstruireTitronCliquable(zoneCentrale, "◂  EXISTENT, MAIS PERSONNE N’Y TOUCHE",
                                       () => AllerA(EtatEcran.Tableau));
 
             // ⛔ CES HUIT NE VIENNENT D'AUCUNE ROUTE, ET C'EST MESURÉ, PAS SUPPOSÉ.
@@ -586,9 +586,9 @@ namespace MafiaCleanCity.Operational
             foreach (var r in DelegationCatalogue.Reserve)
                 ConstruirePlaqueGrise(zoneCentrale, r.cle, r.libelle, r.sous);
 
-            EcrireDit(pied, "Huit charges existent dans le jeu et ", "personne n'y touche encore", ".");
-            ConstruireRien(pied, "Elles existent, mais il n'y a rien derrière",
-                " — ni pour les confier, ni même pour les voir bouger. Tant que c'est le cas, la "
+            EcrireDit(pied, "Huit charges existent dans le jeu et ", "personne n’y touche encore", ".");
+            ConstruireRien(pied, "Elles existent, mais il n’y a rien derrière",
+                " — ni pour les confier, ni même pour les voir bouger. Tant que c’est le cas, la "
                 + "délégation ne porte que sur quatre choses.");
         }
 
@@ -596,8 +596,8 @@ namespace MafiaCleanCity.Operational
         {
             Vider(zoneCentrale);
             Vider(pied);
-            EcrireTete("Le tableau de service n'a pas répondu",
-                       "On n'a pas pu lire ce que vous tenez. Rien n'a été changé.");
+            EcrireTete("Le tableau de service n’a pas répondu",
+                       "On n’a pas pu lire ce que vous tenez. Rien n’a été changé.");
             // ㉜ lot 3 : la phrase servie du refus — `DerniereErreur` (anglais, diagnostic) reste un crochet de test, jamais un texte.
             ConstruireNote(zoneCentrale, phraseIndisponible ?? PhraseDeRefus(default));
         }
@@ -832,12 +832,12 @@ namespace MafiaCleanCity.Operational
         /// UUID à un joueur, et on n'invente jamais un nom qu'aucune route n'a servi.</summary>
         private string NomDuLieutenant(TaskCategoryRowDto r)
         {
-            if (r == null || string.IsNullOrEmpty(r.delegated_lieutenant_ref)) return "Quelqu'un";
+            if (r == null || string.IsNullOrEmpty(r.delegated_lieutenant_ref)) return "Quelqu’un";
             LieutenantRowDto[] l = DernierRoster != null ? DernierRoster.lieutenants : null;
             if (l != null)
                 foreach (LieutenantRowDto x in l)
                     if (x != null && x.lieutenant_id == r.delegated_lieutenant_ref) return x.name;
-            return "Quelqu'un";
+            return "Quelqu’un";
         }
 
         private static string LibelleDeCharge(string cle) => DelegationCatalogue.LibellePour(cle);
@@ -929,7 +929,7 @@ namespace MafiaCleanCity.Operational
             AjouterFiletBas(go, DelegationResolvers.TeteFilet, CssFilet);
 
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH),
+            v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel),
                                        PxTrait(CssTetePadHaut), PxTrait(CssTetePadBas));
             v.spacing = Px(CssTeteEcart);
             v.childControlWidth = true;  v.childControlHeight = true;
@@ -989,7 +989,7 @@ namespace MafiaCleanCity.Operational
             ListeDefilante.Indiquer(sr, DesignTokens.Current.surfaceBase);   // cause 7 (f2) : fondu en fin de course + ascenseur — un ScrollRect sans indice cache du contenu
 
             VerticalLayoutGroup v = contenu.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH), PxTrait(CssBodyPadHaut), 0);
+            v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel), PxTrait(CssBodyPadHaut), 0);
             v.spacing = Px(CssPlaqueBas);
             v.childAlignment = TextAnchor.UpperCenter;
             v.childControlWidth = true; v.childControlHeight = true;
@@ -1010,7 +1010,7 @@ namespace MafiaCleanCity.Operational
             AjouterFiletHaut(go, DelegationResolvers.BasFilet, CssFiletEpais);
 
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH),
+            v.padding = new RectOffset(PxTrait(CssMargeH + CssBordTel), PxTrait(CssMargeH + CssBordTel),
                                        PxTrait(CssBasPadHaut), PxTrait(CssBasPadBas));
             v.spacing = Px(CssGesteHaut);
             v.childControlWidth = true;  v.childControlHeight = true;
@@ -1036,8 +1036,8 @@ namespace MafiaCleanCity.Operational
                                   CssRayonMoyen);
 
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(CssJetonPadX), PxTrait(CssJetonPadX),
-                                       PxTrait(CssJetonPadY), PxTrait(CssJetonPadY));
+            h.padding = new RectOffset(PxTrait(CssJetonPadX + CssFilet), PxTrait(CssJetonPadX + CssFilet),
+                                       PxTrait(CssJetonPadY + CssFilet), PxTrait(CssJetonPadY + CssFilet));
             h.spacing = Px(CssJetonEcart);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true;  h.childControlHeight = true;
@@ -1070,29 +1070,34 @@ namespace MafiaCleanCity.Operational
             bord.raycastTarget = false;
 
             TextMeshProUGUI titre = NouveauTexte(go.transform, "Phrase",
-                disponible ? "Une décision de structure aujourd'hui" : "Décision déjà prise aujourd'hui",
+                disponible ? "Une décision de structure aujourd’hui" : "Décision déjà prise aujourd’hui",
                 Px(CssJetonTitre),
                 disponible ? DelegationResolvers.Or : DelegationResolvers.JetonEncreUse,
                 DesignTokens.Current.primaryFont);
             titre.fontStyle = FontStyles.Bold;
-            titre.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            Interligne(titre, InterligneJetonTitre);
+            // `flex:1` = base 0 : le titre prend ce que la précision laisse, il ne le lui dispute pas.
+            LayoutElement leTitre = titre.GetComponent<LayoutElement>();
+            leTitre.preferredWidth = 0f;
+            leTitre.flexibleWidth = 1f;
 
             TextMeshProUGUI sous = NouveauTexte(go.transform, "Precision",
                 disponible ? "confier ou reprendre — pas les deux" : "la prochaine sera pour demain",
                 Px(CssJetonSous), DelegationResolvers.OrMuet, DesignTokens.Current.primaryFont);
             sous.alignment = TextAlignmentOptions.Right;
-            // `.sv-jeton i{max-width:52%}` — la contrainte qui fait passer la phrase de gauche à
-            // la ligne, et donc la hauteur du jeton. Sans elle, le bloc tient sur une ligne et
-            // l'écran ne ressemble plus à la planche.
+            // `.sv-jeton i{flex:none;max-width:52%}` — sa largeur NATURELLE, plafonnée à 52 % du contenu du jeton, et jamais
+            // rétrécie (`minWidth`) : sans plancher le groupe la comprime et la coupe en deux lignes.
             LayoutElement leSous = sous.GetComponent<LayoutElement>();
+            float contenuJeton = Px(EchelleMaquette.LargeurEcransBrennar6 - 2f * (CssMargeH + CssBordTel))
+                                 - 2f * PxTrait(CssJetonPadX + CssFilet);
+            float largeurSous = Mathf.Min(Mathf.Ceil(sous.GetPreferredValues(sous.text).x), contenuJeton * 0.52f);
             leSous.flexibleWidth = 0f;
-            leSous.preferredWidth = Px(EchelleMaquette.LargeurEcransBrennar6 * 0.52f)
-                                    - Px(CssMargeH + CssJetonPadX);
+            leSous.minWidth = largeurSous;
+            leSous.preferredWidth = largeurSous;
 
-            // `.sv-jeton{margin-bottom:10px}` — l'écart de la pile vaut déjà 5 (celui des
-            // plaques) : on ajoute les 5 qui manquent plutôt que de gonfler le bloc lui-même,
-            // ce qui aurait agrandi sa boîte peinte.
-            Espaceur(parent, CssJetonBas - CssPlaqueBas);
+            // `.sv-jeton{margin-bottom:10px}` — l'espaceur est lui-même un élément de la pile : elle pose son écart (5, celui
+            // des plaques) AVANT et APRÈS lui.
+            Espaceur(parent, CssJetonBas - 2f * CssPlaqueBas);
         }
 
         /// <summary>Une plaque du tableau : filet vertical, nom + sous-titre, et à droite qui la
@@ -1104,17 +1109,19 @@ namespace MafiaCleanCity.Operational
             bool visee = viseeActive && r.category_key == cleVisee;
 
             GameObject go = NouveauUI("Plaque_" + r.category_key, parent);
-            Color fond = confiee ? DelegationResolvers.PlaqueConfieeFond : DelegationResolvers.PlaqueFond;
             Color bordure = visee ? DelegationResolvers.OrSombre
                           : confiee ? DelegationResolvers.JetonBord : DelegationResolvers.PlaqueBord;
-            AjouterPlaqueArrondie(go, fond, bordure, CssRayonPetit);
+            AjouterPlaqueArrondie(go, Color.white, bordure, CssRayonPetit);
+            DegradeDePlaque degrade = go.AddComponent<DegradeDePlaque>();
+            degrade.haut = confiee ? DelegationResolvers.PlaqueConfieeHaut : DelegationResolvers.PlaqueHaut;
+            degrade.bas  = confiee ? DelegationResolvers.PlaqueConfieeBas  : DelegationResolvers.PlaqueBas;
 
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.preferredHeight = Px(CssPlaqueHaut);
             le.minHeight = Px(CssPlaqueHaut);
 
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(CssPlaquePadX), PxTrait(CssPlaquePadX),
+            h.padding = new RectOffset(PxTrait(CssPlaquePadX + CssFilet), PxTrait(CssPlaquePadX + CssFilet),
                                        PxTrait(CssPlaquePadY), PxTrait(CssPlaquePadY));
             h.spacing = Px(CssPlaqueEcart);
             h.childAlignment = TextAnchor.MiddleLeft;
@@ -1186,7 +1193,7 @@ namespace MafiaCleanCity.Operational
                 if (r.recall_scar) return "repris une fois déjà";
                 return "il la tient";
             }
-            if (r.recall_scar) return "vous l'avez reprise";
+            if (r.recall_scar) return "vous l’avez reprise";
             if (r.recovery) return "vous rattrapez encore";
             return DelegationResolvers.PhraseDeMaitrise(r.mastery_bucket);
         }
@@ -1270,13 +1277,13 @@ namespace MafiaCleanCity.Operational
             h4.fontStyle = FontStyles.Bold;
             h4.margin = new Vector4(0f, 0f, 0f, Px(CssApercuTitreBas));
 
-            LigneApercu(go.transform, "ce_qu_il_a_appris", "CE QU'IL A APPRIS",
+            LigneApercu(go.transform, "ce_qu_il_a_appris", "CE QU’IL A APPRIS",
                         DelegationResolvers.PhraseDeChute(p.drop_bucket),
                         DelegationResolvers.CouleurDeChute(p.drop_bucket));
             LigneApercu(go.transform, "pour_tout_regagner", "POUR TOUT REGAGNER",
                         DelegationResolvers.PhraseDeRecuperation(p.recovery_bucket),
                         DelegationResolvers.TexteVif);
-            LigneApercu(go.transform, "ce_qu_on_lui_doit", "CE QU'ON LUI DOIT",
+            LigneApercu(go.transform, "ce_qu_on_lui_doit", "CE QU’ON LUI DOIT",
                         DelegationResolvers.PhraseDIndemnite(p.severance_bucket),
                         DelegationResolvers.CouleurDIndemnite(p.severance_bucket));
             LigneApercu(go.transform, "il_vous_en_veut", "IL VOUS EN VEUT",
@@ -1286,7 +1293,7 @@ namespace MafiaCleanCity.Operational
             // penalite`) : absentes, elles ne laissent pas de ligne vide. Une ligne « — » à leur
             // place ferait croire à une valeur nulle là où il n'y a pas de sujet.
             if (!string.IsNullOrEmpty(p.suspended_successor_key))
-                LigneApercu(go.transform, "celui_qu_il_formait", "CELUI QU'IL FORMAIT", "s'arrête aussi", DelegationResolvers.Rouge);
+                LigneApercu(go.transform, "celui_qu_il_formait", "CELUI QU’IL FORMAIT", "s’arrête aussi", DelegationResolvers.Rouge);
             if (p.re_delegation_penalty)
                 LigneApercu(go.transform, "si_vous_reconfiez_plus_tard", "SI VOUS RECONFIEZ PLUS TARD", "ça coûtera plus", DelegationResolvers.Rouge);
         }
@@ -1319,8 +1326,8 @@ namespace MafiaCleanCity.Operational
         private void ConstruireNote(Transform parent, string texte)
         {
             TextMeshProUGUI t = NouveauTexte(parent, "Note", texte, Px(CssNote),
-                                             DelegationResolvers.NoteEncre, DesignTokens.Current.hudSerifFont);
-            t.fontStyle = FontStyles.Italic;
+                                             DelegationResolvers.NoteEncre, SerifItalique());
+            Interligne(t, InterligneNote);
             t.margin = new Vector4(0f, Px(CssNoteHaut), 0f, 0f);
         }
 
@@ -1347,17 +1354,12 @@ namespace MafiaCleanCity.Operational
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            // ⛔ LE GRAS DE CETTE PHRASE EST DROIT, PAS ITALIQUE : `.sv-dit b{font-style:normal}`
-            // — le seul endroit de l'écran où le gras SORT de l'italique au lieu de s'y ajouter.
-            // Poser `fontStyle = Italic` sur le TMP entier puis `<b>` par-dessus donnerait un
-            // gras ITALIQUE : on met donc l'italique en balises, sur les deux morceaux qui la
-            // portent, et le champ reste Normal.
+            // `.sv-dit b{font-style:normal;color:#eef3f9}` — le champ est composé dans la VRAIE italique, dont la table de
+            // graisses renvoie `<b>` vers le serif gras DROIT : aucun `<i>` (TMP ne ferait que pencher le romain).
             TextMeshProUGUI t = NouveauTexte(go.transform, "Texte",
-                (string.IsNullOrEmpty(avant) ? "" : "<i>" + avant + "</i>")
-                + "<b>" + gras + "</b>"
-                + (string.IsNullOrEmpty(apres) ? "" : "<i>" + apres + "</i>"),
-                Px(CssDit), DelegationResolvers.DitEncre, DesignTokens.Current.hudSerifFont);
-            t.fontStyle = FontStyles.Normal;
+                avant + "<b><color=#" + ColorUtility.ToHtmlStringRGB(DelegationResolvers.TitreVif) + ">" + gras + "</color></b>" + apres,
+                Px(CssDit), DelegationResolvers.DitEncre, SerifItalique());
+            Interligne(t, InterligneDit);
             if (action != null) RendreCliquable(go, action);
         }
 
@@ -1371,7 +1373,7 @@ namespace MafiaCleanCity.Operational
                 mort ? DelegationResolvers.JetonBordUse : DelegationResolvers.JetonBord, CssRayonMoyen);
 
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(CssGestePadX), PxTrait(CssGestePadX),
+            h.padding = new RectOffset(PxTrait(CssGestePadX + CssFilet), PxTrait(CssGestePadX + CssFilet),
                                        PxTrait(CssGestePadY), PxTrait(CssGestePadY));
             h.spacing = Px(8f);
             h.childAlignment = TextAnchor.MiddleLeft;
@@ -1425,9 +1427,37 @@ namespace MafiaCleanCity.Operational
             for (int i = zone.childCount - 1; i >= 0; i--)
             {
                 Transform enfant = zone.GetChild(i);
+                // Le filet du pied appartient à la CHARPENTE (posé par `ConstruirePied`), pas au contenu d'un état.
+                if (enfant.name == NomFilet) continue;
                 enfant.SetParent(null, false);
                 Destroy(enfant.gameObject);
             }
+        }
+
+        private const string NomFilet = "Filet";
+
+        /// <summary>`line-height` CSS (multiple du corps) → `lineSpacing` TMP (centièmes de corps AJOUTÉS à l'interligne de la police).</summary>
+        private static void Interligne(TextMeshProUGUI t, float rapportCss) =>
+            t.lineSpacing = (rapportCss - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * 100f;
+
+        private static TMP_FontAsset serifItalique;
+
+        /// <summary>DejaVu Serif Italic, l'italique de la maquette. L'atlas est créé à l'exécution (police dynamique) ; sa graisse
+        /// 700 pointe le serif gras droit du thème (`.sv-dit b{font-style:normal}`).</summary>
+        private static TMP_FontAsset SerifItalique()
+        {
+            if (serifItalique != null) return serifItalique;
+            TMP_FontAsset droit = DesignTokens.Current.hudSerifFont;
+            Font source = Resources.Load<Font>("Fonts/DejaVuSerif-Italic");
+            TMP_FontAsset italique = source != null ? TMP_FontAsset.CreateFontAsset(source) : null;
+            if (italique == null)
+            {
+                Debug.LogError("[㉜] police « Fonts/DejaVuSerif-Italic » introuvable : la phrase se dit en romain.");
+                return droit;
+            }
+            italique.name = "DejaVuSerif-Italic";
+            italique.fontWeightTable[7] = droit.fontWeightTable[7];   // index 7 = graisse 700
+            return serifItalique = italique;
         }
 
         private void Espaceur(Transform parent, float hauteurCss)
@@ -1504,7 +1534,7 @@ namespace MafiaCleanCity.Operational
         private void Filet(GameObject go, Color couleur, float epaisseurCss,
                            Vector2 min, Vector2 max, Vector2 pivot)
         {
-            GameObject f = NouveauUI("Filet", go.transform);
+            GameObject f = NouveauUI(NomFilet, go.transform);
             f.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform rt = (RectTransform)f.transform;
             rt.anchorMin = min; rt.anchorMax = max; rt.pivot = pivot;
@@ -1577,6 +1607,26 @@ namespace MafiaCleanCity.Operational
 
     }
 
+    /// <summary>Le `linear-gradient(180deg, haut, bas)` d'une plaque, porté par les SOMMETS de son image 9-slice : les coins
+    /// arrondis et le masquage restent ceux de l'`Image`.</summary>
+    public sealed class DegradeDePlaque : BaseMeshEffect
+    {
+        public Color haut;
+        public Color bas;
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            Rect rect = ((RectTransform)transform).rect;
+            var sommet = new UIVertex();
+            for (int i = 0; i < vh.currentVertCount; i++)
+            {
+                vh.PopulateUIVertex(ref sommet, i);
+                sommet.color = Color.Lerp(bas, haut, Mathf.InverseLerp(rect.yMin, rect.yMax, sommet.position.y));
+                vh.SetUIVertex(sommet, i);
+            }
+        }
+    }
+
     /// <summary>㉜ — les TEXTES des charges, côté client. ✅ Ce n'est PLUS une copie du catalogue du back : les CODES en sont retirés
     /// (lot 1, 2026-09-23) — `category_id` est SERVI par `GET /v1/meta/task-categories` depuis TD-530
     /// (`meta-progression.projection.service.ts:70`), et c'est lui qui part vers les trois routes d'action. Cette table portait
@@ -1597,9 +1647,9 @@ namespace MafiaCleanCity.Operational
         public static readonly Charge[] Live =
         {
             new Charge { cle = "ROUTE_ASSIGNMENT",  libelle = "Les tournées",          sous = "qui livre quoi, et par où" },
-            new Charge { cle = "LIEUTENANT_HIRING", libelle = "L'embauche",            sous = "qui entre dans la maison" },
-            new Charge { cle = "SUPPLY_SOURCING",   libelle = "L'approvisionnement",   sous = "ce qu'on commande, et à qui" },
-            new Charge { cle = "HEAT_MANAGEMENT",   libelle = "La chaleur",            sous = "ce qu'on fait quand la ville s'échauffe" },
+            new Charge { cle = "LIEUTENANT_HIRING", libelle = "L’embauche",            sous = "qui entre dans la maison" },
+            new Charge { cle = "SUPPLY_SOURCING",   libelle = "L’approvisionnement",   sous = "ce qu’on commande, et à qui" },
+            new Charge { cle = "HEAT_MANAGEMENT",   libelle = "La chaleur",            sous = "ce qu’on fait quand la ville s’échauffe" },
         };
 
         /// <summary>Les 8 RESERVED. Elles ne sont projetées par AUCUNE route (la projection filtre
@@ -1610,12 +1660,12 @@ namespace MafiaCleanCity.Operational
         public static readonly Charge[] Reserve =
         {
             new Charge { cle = "LEK_CONTEST",             libelle = "Le Lek",                       sous = "les contestations de coin" },
-            new Charge { cle = "CASH_LAUNDERING",         libelle = "Le blanchiment",               sous = "faire rentrer l'argent" },
+            new Charge { cle = "CASH_LAUNDERING",         libelle = "Le blanchiment",               sous = "faire rentrer l’argent" },
             new Charge { cle = "NODE_RETOOLING",          libelle = "Le réoutillage",               sous = "changer ce que produit un site" },
             new Charge { cle = "ROUTE_NETWORK_TOPOLOGY",  libelle = "La topologie du réseau",       sous = "redessiner les routes" },
-            new Charge { cle = "DELEGATION_ARCHITECTURE", libelle = "L'architecture de délégation", sous = "déléguer la délégation elle-même" },
+            new Charge { cle = "DELEGATION_ARCHITECTURE", libelle = "L’architecture de délégation", sous = "déléguer la délégation elle-même" },
             new Charge { cle = "LEK_NETWORK_DESIGN",      libelle = "Le dessin du réseau Lek",      sous = "où poser les coins" },
-            new Charge { cle = "SUPPLY_WEB_DESIGN",       libelle = "La toile d'appro",             sous = "plusieurs fournisseurs à la fois" },
+            new Charge { cle = "SUPPLY_WEB_DESIGN",       libelle = "La toile d’appro",             sous = "plusieurs fournisseurs à la fois" },
             new Charge { cle = "HEAT_POSTURE_DOCTRINE",   libelle = "La doctrine de chaleur",       sous = "la posture, pas le geste du jour" },
         };
 
@@ -1678,12 +1728,14 @@ namespace MafiaCleanCity.Operational
         public static readonly Color JetonFondUse  = Hex(0x1c, 0x14, 0x14);
         public static readonly Color JetonBordUse  = Hex(0x4a, 0x3a, 0x3a);
         public static readonly Color JetonRondUse  = Hex(0x2a, 0x23, 0x20);
-        public static readonly Color JetonEncreUse = Hex(0x8b, 0x6a, 0x6a);
-        public static readonly Color GesteMortSous = Hex(0x7a, 0x60, 0x60);
+        public static readonly Color JetonEncreUse = Hex(0x98, 0x79, 0x79);   // .sv-jeton.use b / .sv-geste.mort
+        public static readonly Color GesteMortSous = Hex(0x96, 0x7a, 0x7a);   // .sv-geste.mort small
 
-        public static readonly Color PlaqueFond        = Hex(0x20, 0x27, 0x2f);   // milieu du dégradé #242c34→#1b222a
+        public static readonly Color PlaqueHaut        = Hex(0x24, 0x2c, 0x34);   // .sv-plaque : #242c34→#1b222a
+        public static readonly Color PlaqueBas         = Hex(0x1b, 0x22, 0x2a);
         public static readonly Color PlaqueBord        = Hex(0x38, 0x43, 0x4e);
-        public static readonly Color PlaqueConfieeFond = Hex(0x25, 0x1f, 0x15);   // milieu de #2a2418→#201b12
+        public static readonly Color PlaqueConfieeHaut = Hex(0x2a, 0x24, 0x18);   // .sv-plaque.confiee : #2a2418→#201b12
+        public static readonly Color PlaqueConfieeBas  = Hex(0x20, 0x1b, 0x12);
         public static readonly Color CroLibre          = Hex(0x46, 0x51, 0x5c);
         public static readonly Color ApercuFond        = Hex(0x22, 0x26, 0x2c);
         public static readonly Color ApercuBord        = Hex(0x3b, 0x46, 0x50);
