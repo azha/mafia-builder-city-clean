@@ -45,7 +45,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         // La puce d'une condition tenue, en or (`#d9ab4e`).
-        private static string Puce => $"<color=#{ColorUtility.ToHtmlStringRGB(MafiaCleanCity.Theme.DesignTokens.Current.hudMoneyUnderlineGold)}>·</color>  ";
+        private static string Puce => $"<color=#{ColorUtility.ToHtmlStringRGB(MafiaCleanCity.Theme.DesignTokens.Current.hudMoneyUnderlineGold)}><b>·</b></color>";
 
         private static Transform Corps() => GameObject.Find("HorizonRoot").transform.Find("Corps");
 
@@ -86,7 +86,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(carte, "anti-vacuité : la carte est rendue");
             Assert.AreEqual("Les consignes de la maison", Texte(carte, "Titre"));
             Assert.AreEqual("Vos lieutenants entendent vos consignes jusqu'au bout.", Texte(carte, "Desc"));
-            Assert.AreEqual(Puce + "Vos consignes sont au palier trois.", Texte(carte, "Pred"));
+            StringAssert.StartsWith(Puce + "<indent=", Texte(carte, "Pred"));
+            StringAssert.EndsWith("px>Vos consignes sont au palier trois.", Texte(carte, "Pred"));
+            Transform surTitre = Corps().Find("Panneau/SurTitre");
+            Assert.IsTrue(surTitre.gameObject.activeSelf, "nom servi ⇒ le panneau porte son surtitre (`.pann i`, #115)");
+            Assert.AreEqual("Les consignes de la maison", surTitre.GetComponent<TextMeshProUGUI>().text);
             Assert.IsNull(carte.Find("Cle"), "la ligne « Cle » (`capability_key`) a disparu");
             // Le prix servi (`adoption_cost` = 3) est dessiné, et la description passe SOUS la colonne étiquette + prix.
             string prix = System.Text.RegularExpressions.Regex.Replace(Texte(carte, "Prix"), "<[^>]+>", " ");
@@ -158,7 +162,7 @@ namespace MafiaCleanCity.Operational.Tests
             Transform pann = Corps().Find("Panneau");
             Assert.AreEqual(TitreBloc, Texte(pann, "Titre"));
             Assert.AreEqual(Prendre + "\n" + Reporter, Texte(pann, "Texte"), "les deux gestes sont offerts ⇒ les deux phrases");
-            Assert.IsFalse(pann.Find("SurTitre").gameObject.activeSelf, "pas de sur-titre : le titre du bloc suffit");
+            Assert.IsFalse(pann.Find("SurTitre").gameObject.activeSelf, "aucun nom servi (catalogue vide) ⇒ aucun sur-titre fantôme");
             Assert.IsTrue(Libelle.ClesEnRepli.Contains("horizon.geste.mise_de_cote_elle_revient_demain"), "le repli passe par la clé FIXÉE du contrat, et se compte");
             Assert.IsTrue(Libelle.ClesEnRepli.Contains("horizon.bloc.ce_qui_s_ouvre_et_pourquoi"));
 

@@ -169,7 +169,11 @@ namespace MafiaCleanCity.Operational
                     Lib("Les cartes viennent du monde, pas du menu"),
                     PhraseDeLEtatVide());
             else
-                MajPanneau("", PhraseDuBlocDesCartes(), PhrasesDesGestes(CarteDuPied(cartes)));
+            {
+                HorizonCardDto cible = CarteDuPied(cartes);
+                // `.pann i` (#115) : le surtitre NOMME la carte que le panneau explique ; nom non servi ou rien à prendre ⇒ fente masquée.
+                MajPanneau(NomServi(cible) ?? "", PhraseDuBlocDesCartes(), PhrasesDesGestes(cible));
+            }
         }
 
         // Les quatre phrases d'écran du contrat HORIZON §2 — clés FIXÉES, EN + FR, apostrophe U+2019.
@@ -212,8 +216,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>Un texte vide, ou égal à SA CLÉ (`Traduire` rend la clé quand la valeur du catalogue est null), n'est pas un texte servi.</summary>
         private static string NonVide(string t, string cle) => string.IsNullOrWhiteSpace(t) || t == cle ? null : t;
 
-        /// <summary>Les cartes du flux. Chacune porte son titre (une CLÉ), son statut, ses conditions (son coût n'est PAS
-        /// affiché : aucun nom de fiction pour la grandeur débitée, décision f2 08/10) — et, si elle a reculé, son cadre rouge et sa phrase.
+        /// <summary>Les cartes du flux. Chacune porte son titre (une CLÉ), son statut, son prix servi « N jetons » (planche de référence, f2 22/12),
+        /// ses conditions — et, si elle a reculé, son cadre rouge et sa phrase.
         ///
         /// ⚠️ Les conditions sont des PHRASES, jamais des jauges : le service back interdit
         /// explicitement de projeter un seuil ou une valeur atteinte. Dessiner « 7 sur 10 »
@@ -290,7 +294,10 @@ namespace MafiaCleanCity.Operational
                     if (phrase == null) continue;
                     // Le back ne projette QUE les conditions TENUES (juge données 22/12, D2) : jamais de « × » ni de teinte d'échec sur elles, même sur une carte qui
                     // a reculé — le recul se dit par le bord et la phrase ci-dessous. La condition perdue demanderait `satisfied` par clause (lot back).
-                    NouveauTexte(carte.transform, "Pred", $"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyUnderlineGold)}>·</color>  {phrase}", 6.3f, TexteFaible);
+                    // `.cnd6 span` : puce grasse à 2 px, texte à 9 px (les lignes repliées s'alignent sur le texte).
+                    TextMeshProUGUI cond = NouveauTexte(carte.transform, "Pred",
+                        $"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyUnderlineGold)}><b>·</b></color><indent={Px(7f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}px>{phrase}", 6.3f, TexteFaible);
+                    cond.margin = new Vector4(Px(2f), 0f, 0f, 0f);
                 }
 
                 if (c.predicate_regressed)
@@ -431,7 +438,8 @@ namespace MafiaCleanCity.Operational
             string id = cible.card_id;
             bool affordable = cible.affordable;
             Button prendre = NouveauBoutonDuPied(pied.transform, "Prendre", Lib("La prendre"), 8.5f, Color.white, Color.white,
-                                                 () => Prendre(id), out TextMeshProUGUI libellePrendre);
+                                                 () => Prendre(id), out TextMeshProUGUI libellePrendre, 8f);
+            libellePrendre.fontStyle |= TMPro.FontStyles.UpperCase;   // `.cta6` text-transform (le texte, lui, ne change pas)
             prendre.interactable = affordable;
             PiedDEcran.StylerLeBouton(prendre.gameObject, libellePrendre, PiedDEcran.Forme.Cta6, affordable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint);
 
@@ -460,7 +468,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>LE SEUL point de naissance d'un bouton du pied : les deux gestes ne diffèrent que par leur libellé, leur encre et leur action.
         /// Le `targetGraphic` est la zone du bouton (dans son sous-arbre) ; le libellé est un enfant.</summary>
         private Button NouveauBoutonDuPied(Transform parent, string nom, string libelle, float corpsCss, Color encre, Color fond,
-                                           UnityEngine.Events.UnityAction geste, out TextMeshProUGUI texte)
+                                           UnityEngine.Events.UnityAction geste, out TextMeshProUGUI texte, float margeHautBasCss = 7f)
         {
             GameObject go = NouveauUI(nom, parent);
             Image zone = AjouterImage(go);
@@ -470,7 +478,7 @@ namespace MafiaCleanCity.Operational
             b.targetGraphic = zone;
             b.onClick.AddListener(geste);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxI(8f), PxI(8f), PxI(7f), PxI(7f));
+            h.padding = new RectOffset(PxI(8f), PxI(8f), PxI(margeHautBasCss), PxI(margeHautBasCss));   // `.cta6{padding:8px}`
             h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
@@ -483,7 +491,7 @@ namespace MafiaCleanCity.Operational
             texte.enableWordWrapping = false;
             // Un geste ne s'ÉCRASE pas : son minimum est sa hauteur naturelle (le texte d'une ligne + les deux marges). Un TMP a un minimum de 0 : sans ça, `Corps` comprime le
             // pied jusqu'à ses marges seules quand la place manque.
-            le.minHeight = texte.GetPreferredValues(libelle).y + 2f * PxI(7f);
+            le.minHeight = texte.GetPreferredValues(libelle).y + 2f * PxI(margeHautBasCss);
             return b;
         }
 
@@ -721,6 +729,7 @@ namespace MafiaCleanCity.Operational
             titre.characterSpacing = 17f;
             titre.fontStyle = TMPro.FontStyles.Bold;
             titre.font = DesignTokens.Current.hudSerifFont;
+            Remonter(titre, 2.8f);   // ligne TMP (≈ 1,16 em) contre `line-height:1` : 10 px trop bas, sous-titre juste (juge r6, E3)
 
             sousTitre = NouveauTexte(go.transform, "SousTitre", "", CssSousTitre, TexteFaible);   // `.enseigne i` : #b9ad92, capitales
             sousTitre.alignment = TextAlignmentOptions.Center;
@@ -807,6 +816,7 @@ namespace MafiaCleanCity.Operational
                                              CssCompteurNb, DesignTokens.Current.hudGaugeArcCold);
                 compteurNb[i].alignment = TextAlignmentOptions.Center;
                 compteurNb[i].fontStyle = TMPro.FontStyles.Bold;
+                Remonter(compteurNb[i], 1.5f);   // même cause : chiffres 5 px trop bas dans la fenêtre (juge r6, E4)
                 PoserHaloFlou(fen.transform, compteurNb[i], 8f);   // `text-shadow: 0 0 8px #7fd4d999`
 
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "",
@@ -816,6 +826,9 @@ namespace MafiaCleanCity.Operational
                 compteurLib[i].fontStyle = TMPro.FontStyles.Bold;
             }
         }
+
+        /// <summary>Dessine un texte <paramref name="css"/> px plus haut SANS changer sa place dans la mise en page (les deux marges s'annulent).</summary>
+        private void Remonter(TextMeshProUGUI t, float css) => t.margin = new Vector4(0f, -Px(css), 0f, Px(css));
 
         /// <summary>La liste des cartes — le SEUL bloc élastique : c'est lui qui absorbe la
         /// hauteur restante, les autres ont la leur. (`.elast{flex:1}` du châssis.)</summary>
