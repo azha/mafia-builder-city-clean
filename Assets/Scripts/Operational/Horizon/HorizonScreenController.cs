@@ -874,10 +874,10 @@ namespace MafiaCleanCity.Operational
             titre.fontStyle = TMPro.FontStyles.Bold;
             titre.font = DesignTokens.Current.hudSerifFont;
 
-            sousTitre = NouveauTexte(go.transform, "SousTitre", "", CssSousTitre, TexteFaible);
+            sousTitre = NouveauTexte(go.transform, "SousTitre", "", CssSousTitre, TexteFaible);   // `.enseigne i` : #b9ad92, capitales
             sousTitre.alignment = TextAlignmentOptions.Center;
             sousTitre.characterSpacing = 34f;
-            sousTitre.fontStyle = TMPro.FontStyles.Bold;
+            sousTitre.fontStyle = TMPro.FontStyles.Bold | TMPro.FontStyles.UpperCase;
         }
 
         private void ConstruireCompteurs(Transform parent)
@@ -911,7 +911,7 @@ namespace MafiaCleanCity.Operational
                 compteurNb[i].fontStyle = TMPro.FontStyles.Bold;
 
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "",
-                                              CssCompteurLib, TexteFaible);
+                                              CssCompteurLib, DesignTokens.Current.onSurfaceSecondary);   // `.fen>span` : #8a979c
                 compteurLib[i].alignment = TextAlignmentOptions.Center;
                 compteurLib[i].characterSpacing = 16f;
                 compteurLib[i].fontStyle = TMPro.FontStyles.Bold;
@@ -964,9 +964,9 @@ namespace MafiaCleanCity.Operational
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
-            pannSurTitre = NouveauTexte(go.transform, "SurTitre", "", 5.6f, TexteFaible);
+            pannSurTitre = NouveauTexte(go.transform, "SurTitre", "", 5.6f, DesignTokens.Current.onSurfaceSecondary);   // `.pann i` : #8a979c, capitales
             pannSurTitre.characterSpacing = 19f;
-            pannSurTitre.fontStyle = TMPro.FontStyles.Bold;
+            pannSurTitre.fontStyle = TMPro.FontStyles.Bold | TMPro.FontStyles.UpperCase;
             pannTitre = NouveauTexte(go.transform, "Titre", "", 13f, TexteFort);   // `.pann b` : #eae0c8
             pannTitre.fontStyle = TMPro.FontStyles.Bold;
             pannTitre.font = DesignTokens.Current.hudSerifFont;
