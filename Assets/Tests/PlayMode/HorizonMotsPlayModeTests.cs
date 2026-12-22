@@ -88,6 +88,13 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("Vos lieutenants entendent vos consignes jusqu'au bout.", Texte(carte, "Desc"));
             Assert.AreEqual(Puce + "Vos consignes sont au palier trois.", Texte(carte, "Pred"));
             Assert.IsNull(carte.Find("Cle"), "la ligne « Cle » (`capability_key`) a disparu");
+            // Le prix servi (`adoption_cost` = 3) est dessiné, et la description passe SOUS la colonne étiquette + prix.
+            string prix = System.Text.RegularExpressions.Regex.Replace(Texte(carte, "Prix"), "<[^>]+>", " ");
+            StringAssert.StartsWith("3", prix);
+            StringAssert.Contains("jetons", prix);
+            float BasDe(string n) { var c = new Vector3[4]; ((RectTransform)carte.Find(n)).GetWorldCorners(c); return c[0].y; }
+            float HautDe(string n) { var c = new Vector3[4]; ((RectTransform)carte.Find(n)).GetWorldCorners(c); return c[1].y; }
+            Assert.LessOrEqual(HautDe("Desc"), BasDe("Prix") + 0.5f, "le prix recouvre la description");
             ecran.RendrePourTest(Flux(Carte("c-2", recule: true)));
             yield return null; yield return null;
             Transform reculee = Corps().GetComponentsInChildren<Transform>(true).First(t => t.name == "Carte_c-2");

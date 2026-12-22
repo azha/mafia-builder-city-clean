@@ -278,7 +278,8 @@ namespace MafiaCleanCity.Operational
                 titre.fontStyle = TMPro.FontStyles.Bold;
                 titre.font = DesignTokens.Current.hudSerifFont;
                 if (!c.affordable) titre.color = EncreEteinte;   // `.ct.non .tt6 b`
-                PoserLEtiquette(carte.transform, titre, c.view_status);
+                float bas = PoserLEtiquette(carte.transform, titre, c.view_status);
+                if (c.adoption_cost > 0) PoserLePrix(carte.transform, titre, c.adoption_cost, c.affordable, bas);
 
                 string desc = DescServie(c);
                 if (desc != null) NouveauTexte(carte.transform, "Desc", desc, 6.3f, TexteFaible);   // `.cnd6 span`
@@ -303,7 +304,7 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>`.etiq` : l'état de la carte, en haut à droite (`neuf` / `vu` / `mis de côté` / `pris`, couleurs de la maquette). Le titre lui laisse sa colonne.
         /// Un état inconnu ne montre rien : jamais la valeur de domaine à l'écran.</summary>
-        private void PoserLEtiquette(Transform carte, TextMeshProUGUI titre, string etat)
+        private float PoserLEtiquette(Transform carte, TextMeshProUGUI titre, string etat)
         {
             string mot; Color encre;
             switch (etat)
@@ -312,7 +313,7 @@ namespace MafiaCleanCity.Operational
                 case "seen":     mot = Lib("vu");          encre = DesignTokens.Current.onSurfaceSecondary; break;
                 case "deferred": mot = Lib("mis de côté"); encre = TexteFaible;  break;
                 case "adopted":  mot = Lib("pris");        encre = DesignTokens.Current.accentCalm; break;
-                default: return;
+                default: return PxI(6f);
             }
             TextMeshProUGUI t = NouveauTexte(carte, "Etiquette", mot.ToUpperInvariant(), 5.6f, encre);
             t.fontStyle = TMPro.FontStyles.Bold;
@@ -325,6 +326,29 @@ namespace MafiaCleanCity.Operational
             rt.sizeDelta = new Vector2(Mathf.Ceil(taille.x) + 1f, Mathf.Ceil(taille.y) + 1f);
             rt.anchoredPosition = new Vector2(-PxI(9f), -PxI(6f));
             titre.margin = new Vector4(0f, 0f, rt.sizeDelta.x + Px(7f), 0f);
+            return PxI(6f) + rt.sizeDelta.y + Px(3f);
+        }
+
+        /// <summary>`.cout` : le prix servi (`adoption_cost`), sous l'étiquette, « 3 jetons » (chiffre or, mot gris ; carte non abordable : éteint).
+        /// La rangée du titre prend la hauteur de cette colonne (`.tt6` est un flex) : la description ne passe pas dessous.</summary>
+        private void PoserLePrix(Transform carte, TextMeshProUGUI titre, int cout, bool abordable, float haut)
+        {
+            string unite;
+            if (cout == 1) unite = Lib("jeton");
+            else unite = Lib("jetons");
+            string mot = $"{cout}<space=0.2em><size=65%><color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.onSurfaceSecondary)}><cspace=0.14em>{unite}</cspace></color></size>";
+            TextMeshProUGUI t = NouveauTexte(carte, "Prix", mot, 8.6f, abordable ? DesignTokens.Current.hudMoneyGold : (Color)EncreEteinte);
+            t.fontStyle = TMPro.FontStyles.Bold;
+            t.alignment = TextAlignmentOptions.TopRight;
+            t.enableWordWrapping = false;
+            t.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Vector2 taille = t.GetPreferredValues(t.text);
+            var rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+            rt.sizeDelta = new Vector2(Mathf.Ceil(taille.x) + 1f, Mathf.Ceil(taille.y) + 1f);
+            rt.anchoredPosition = new Vector2(-PxI(9f), -haut);
+            titre.margin = new Vector4(0f, 0f, Mathf.Max(titre.margin.z, rt.sizeDelta.x + Px(7f)), 0f);
+            titre.gameObject.AddComponent<LayoutElement>().minHeight = haut + rt.sizeDelta.y - PxI(6f);
         }
 
         /// <summary>Les cartes du dernier chargement — crochet de test.</summary>

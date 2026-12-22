@@ -111,6 +111,8 @@ namespace MafiaCleanCity.Operational.Tests
             "loi.bouton.liberer",
             // ㊱ étiquettes d'état des cartes (juge visuel 22/12, E3 ; mots de la maquette `.etiq`) : non servies à 64537793 — DetteDatee, levée au service sur la pile (règle (2)).
             "horizon.bloc.ce_qui_s_ouvre_et_a_quel_prix", "horizon.bloc.neuf", "horizon.bloc.vu", "horizon.bloc.mis_de_cote", "horizon.bloc.pris",
+            // ㊱ l'unité du prix d'une carte (A4, f2 22/12 : le coût servi `adoption_cost` se dessine comme sur la référence) : DetteDatee.
+            "horizon.bloc.jeton", "horizon.bloc.jetons",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
         };
