@@ -1,0 +1,14 @@
+== CAP 2400 taille=1080x2400
+   [plaque] lignes (début, fin, hauteur) : [(572, 622, 51), (640, 657, 18)]
+   [compteur1] lignes (début, fin, hauteur) : [(744, 781, 38), (794, 811, 18)]
+   [chaine] lignes (début, fin, hauteur) : [(1231, 1258, 28), (1264, 1286, 23)]
+   [geste] lignes (début, fin, hauteur) : [(1992, 2016, 25)]
+== CAP 1920 taille=1080x1920
+   [plaque] lignes (début, fin, hauteur) : [(472, 522, 51), (540, 557, 18)]
+   [compteur1] lignes (début, fin, hauteur) : [(644, 681, 38), (697, 711, 15)]
+   [chaine] lignes (début, fin, hauteur) : [(941, 968, 28), (974, 996, 23)]
+   [geste] lignes (début, fin, hauteur) : [(1512, 1536, 25)]
+
+-- modelé interne des boîtes (L du bord vers le centre, hors encre) --
+   REF cadre140 chaîne    L à x = bord+2,+8,+20,+60,+200 : [11, 11, 12, 14, 15]   L à y = haut+2,+8,+20,+60 (x milieu) : [10, 11, 12, 14]
+   CAP 2400 chaîne        L à x = bord+2,+8,+20,+60,+200 : [13, 13, 13, 13, 13]   L à y = haut+2,+8,+20,+60 (x milieu) : [13, 13, 13, 13]

@@ -1,0 +1,17 @@
+== REF cadre140 taille=1080x2102  « 00 » x 170..238 y 701..739
+   jambages (runs horizontaux à mi-hauteur y=720) : [10, 10, 10, 10]
+   arcs (runs verticaux au centre du 1er zéro, x=183) : [7, 7]
+   modulation = jambage / arc = 10 / 7 = 1.43
+== CAP 2400 taille=1080x2400  « 00 » x 171..235 y 744..781
+   jambages (runs horizontaux à mi-hauteur y=762) : [10, 10, 10, 10]
+   arcs (runs verticaux au centre du 1er zéro, x=184) : [4, 3]
+   modulation = jambage / arc = 10 / 4 = 2.50
+
+-- (b) halo des chiffres sur la capture 1080x1920 (B1 re-mesuré, pas déduit) --
+   taille=1080x1920
+   d=0 (sur le glyphe, contrôle négatif) L max = 185
+   d= 4 px du glyphe : L (3e quartile) = 16
+   d= 8 px du glyphe : L (3e quartile) = 16
+   d=12 px du glyphe : L (3e quartile) = 16
+   d=16 px du glyphe : L (3e quartile) = 16
+   d=24 px du glyphe : L (3e quartile) = 16
