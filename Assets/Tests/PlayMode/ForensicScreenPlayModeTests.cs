@@ -803,6 +803,54 @@ namespace MafiaCleanCity.Operational.Tests
             finally { banc.Dispose(); }
         }
 
+        /// <summary>Juge visuel r-22/12 (B1, B2, B3, C2) — la colonne COURTE : le dock publié (les 255 px mesurés à 1920, ramenés au banc), les
+        /// pistes et les quatre acteurs se lisent SANS défiler. Structure d'abord (la lueur de chaque fenêtre sous ses textes, le libellé du geste
+        /// centré). Contrôle positif : `Resserre` est vrai, donc les cotes de la maquette débordaient ; sans dock, il est faux.</summary>
+        [UnityTest]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7G2_ColonneCourte_PistesEtActeursTiennentSansDefiler()
+        {
+            float hautAvant = MafiaCleanCity.Shell.ShellChrome.TopInsetPx, basAvant = MafiaCleanCity.Shell.ShellChrome.BottomInsetPx;
+            foreach (bool dock in new[] { true, false })
+            {
+                var banc = new BancEcran();
+                try
+                {
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, dock ? 255f * BancEcran.W / 1080f : 0f);
+                    hostGo = new GameObject("ForensicScreen", typeof(RectTransform));
+                    hostGo.transform.SetParent(banc.Racine, false);
+                    ForensicScreenController ecran = hostGo.AddComponent<ForensicScreenController>();
+                    ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4());
+                    foreach (VueDossier vue in new[] { VueDossier.Pistes, VueDossier.Acteurs })
+                    {
+                        if (vue == VueDossier.Acteurs) ecran.Basculer();
+                        yield return null; yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        Assert.AreEqual(vue, ecran.Vue, "précondition : la vue montrée");
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Transform lueur = Sous($"Compteurs/Fenetre{i}/Lueur");
+                            Assert.IsNotNull(lueur.GetComponent<CanvasRenderer>(), "la lueur sans CanvasRenderer ne dessine rien");
+                            Assert.Less(lueur.GetSiblingIndex(), Sous($"Compteurs/Fenetre{i}/Nombre").GetSiblingIndex(), "la lueur est SOUS le chiffre");
+                        }
+                        if (vue == VueDossier.Acteurs)
+                            Assert.AreEqual(TMPro.TextAlignmentOptions.Center,
+                                Sous("Elast/Contenu/Acteurs/Acteur0/Renseignement/Libelle").GetComponent<TMPro.TextMeshProUGUI>().alignment);
+                        Assert.AreEqual(dock, ecran.Resserre, vue + " : la colonne se resserre sous le dock, et seulement là");
+                        Assert.LessOrEqual(((RectTransform)Sous("Elast/Contenu")).rect.height, ((RectTransform)Sous("Elast")).rect.height + 1f,
+                            vue + " : le contenu dépasse la boîte, il faut défiler");
+                    }
+                }
+                finally
+                {
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
+                    Object.DestroyImmediate(GameObject.Find("ForensicRoot"));
+                    Object.DestroyImmediate(hostGo);
+                    banc.Dispose();
+                }
+            }
+        }
+
         /// <summary>F3 — chaque bande de l'effluent dit le MOT DE SON CRAN (cadre 143 : invisible · des traces · ça se voit · ça saute aux yeux), jamais la phrase de sa gravité.
         /// Le mot est épinglé EN DUR : l'ancien test comparait `Phrase("visible")` à lui-même.</summary>
         [Test]

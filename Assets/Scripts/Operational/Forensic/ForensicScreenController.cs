@@ -256,6 +256,89 @@ namespace MafiaCleanCity.Operational
             RendreElast();
             RendrePanneau();
             RendrePied();
+            Ajuster();
+        }
+
+        // ═══ La colonne courte (juge visuel r-22/12, B1/B2) ═══════════════════════════════════
+
+        /// <summary>Les espacements qui se RESSERRENT quand la colonne est courte (1920 sous le shell : la maquette n'a pas de dock, le jeu
+        /// en a un). Unités CSS de la maquette, bords compris. Les corps de texte et les cartes ne changent pas.</summary>
+        private sealed class Aeration
+        {
+            public float MargeHaut, MargeBas, Ecart, EnsHaut, EnsBas, EnsEcart, FenHaut, FenBas, FenEcart,
+                         PannHaut, PannBas, PannMargeTitre, PannMargeTexte, CtaMarge, PiedEcart;
+        }
+
+        /// <summary>Les cotes de la maquette (`.dos6`).</summary>
+        private static readonly Aeration Maquette = new Aeration
+        {
+            MargeHaut = 13f, MargeBas = 14f, Ecart = 9f, EnsHaut = 8f, EnsBas = 10f, EnsEcart = 5f, FenHaut = 5f, FenBas = 4f, FenEcart = 3f,
+            PannHaut = 9f, PannBas = 10f, PannMargeTitre = 5f, PannMargeTexte = 4f, CtaMarge = 9f, PiedEcart = 5f,
+        };
+
+        private static readonly Aeration Serree = new Aeration
+        {
+            MargeHaut = 6f, MargeBas = 6f, Ecart = 5f, EnsHaut = 5f, EnsBas = 6f, EnsEcart = 3f, FenHaut = 3f, FenBas = 3f, FenEcart = 2f,
+            PannHaut = 6f, PannBas = 6f, PannMargeTitre = 3f, PannMargeTexte = 3f, CtaMarge = 6f, PiedEcart = 3f,
+        };
+
+        /// <summary>Vrai quand les cotes de la maquette ne tenaient pas et que la colonne est resserrée.</summary>
+        public bool Resserre { get; private set; }
+        private Vector2 tailleAjustee;
+
+        /// <summary>Pose les cotes de la maquette, met en page, et ne resserre que si le contenu de la boîte élastique la dépasse. Aucune
+        /// cote n'est DÉRIVÉE d'un rect : la mise en page ne fait que choisir entre les deux jeux. Ce qui dépasse encore défile.</summary>
+        private void Ajuster()
+        {
+            tailleAjustee = racinePleinEcran.rect.size;
+            Appliquer(Maquette);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(racinePleinEcran);
+            Resserre = contenuElast.rect.height > boiteElast.rect.height + 1f;
+            if (!Resserre) return;
+            Appliquer(Serree);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(racinePleinEcran);
+        }
+
+        /// <summary>Un changement de résolution après le rendu redécide.</summary>
+        private void LateUpdate()
+        {
+            if (racinePleinEcran != null && racinePleinEcran.rect.size != tailleAjustee) Ajuster();
+        }
+
+        private void Appliquer(Aeration a)
+        {
+            DecorDeScene.ReserverLaBande(pile, decor, Px(a.MargeHaut));
+            pile.padding = new RectOffset(PxTrait(CssMargeX), PxTrait(CssMargeX), pile.padding.top,
+                                          (int)(Px(a.MargeBas) + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));
+            pile.spacing = Px(a.Ecart);
+            enseigneGroupe.padding = new RectOffset(PxTrait(12f), PxTrait(12f), PxTrait(a.EnsHaut), PxTrait(a.EnsBas));
+            enseigneGroupe.spacing = Px(a.EnsEcart);
+            foreach (VerticalLayoutGroup f in fenetreGroupe)
+            {
+                f.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(a.FenHaut), PxTrait(a.FenBas));
+                f.spacing = Px(a.FenEcart);
+            }
+            panneauGroupe.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(a.PannHaut), PxTrait(a.PannBas));
+            Interligne(pannTitre, 1.15f, Px(a.PannMargeTitre));
+            Interligne(pannTexte, 1.4f, Px(a.PannMargeTexte));
+            ctaGroupe.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(a.CtaMarge), PxTrait(a.CtaMarge));
+            piedGroupe.spacing = Px(a.PiedEcart);
+        }
+
+        /// <summary>`line-height` de la maquette : TMP compte `lineSpacing` en centièmes de cadratin AJOUTÉS à l'interligne de la fonte ; la
+        /// marge rend le demi-interligne du haut et du bas (TMP n'ajoute que les positives). `marge` = le `margin-top` CSS, en unités.</summary>
+        private static void Interligne(TextMeshProUGUI t, float ratio, float marge = 0f)
+        {
+            t.lineSpacing = (ratio - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * 100f;
+            float demi = Mathf.Max(0f, t.lineSpacing * t.fontSize / 200f);
+            t.margin = new Vector4(t.margin.x, marge + demi, t.margin.z, demi);
+        }
+
+        /// <summary>Un texte d'UNE ligne en `line-height:1` : sa boîte vaut le corps, pas l'interligne de la fonte.</summary>
+        private static void UneLigne(TextMeshProUGUI t, float hauteur)
+        {
+            t.enableWordWrapping = false;
+            AjouterHauteur(t.gameObject, hauteur);
         }
 
         private void RendreEnseigne()
@@ -448,7 +531,7 @@ namespace MafiaCleanCity.Operational
             var le = ligne.AddComponent<LayoutElement>();
             le.minHeight = Px(27f); le.flexibleHeight = 0f;
             var h = ligne.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(5f), PxTrait(5f));
+            h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(6f), PxTrait(6f));   // `.ac{padding:5px 8px}` + 1 px de bord
             h.spacing = Px(8f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -474,10 +557,12 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI nom = NouveauTexte(col.transform, "Type", DossierCalculs.NomDuType(a.actorType), Px(8f),
                                                DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             nom.fontStyle = FontStyles.Bold;
+            Interligne(nom, 1.2f);
             TextMeshProUGUI reference = NouveauTexte(col.transform, "Reference", DossierCalculs.NomOuRef(a, DerniersNoms), Px(5.6f),
                                                      EncreEteinte, DesignTokens.Current.primaryFont);
             reference.enableWordWrapping = false;   // un nom long se coupe par « … », jamais sur deux lignes
             reference.overflowMode = TextOverflowModes.Ellipsis;
+            Interligne(reference, 1.2f);
 
             TextMeshProUGUI st = NouveauTexte(ligne.transform, "Statut", DossierCalculs.MotDuStatut(a.status), Px(5.8f),
                                               encreStatut, DesignTokens.Current.primaryFont);
@@ -519,7 +604,7 @@ namespace MafiaCleanCity.Operational
             Filets.Poser((RectTransform)rg.transform, allume ? RecetteRgVif : DecorsDeScene.Filets.Forensic.Rg);
             var rgLe = rg.AddComponent<LayoutElement>(); rgLe.flexibleWidth = 0f;
             var rgH = rg.AddComponent<HorizontalLayoutGroup>();
-            rgH.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(4f), PxTrait(4f));
+            rgH.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(5f), PxTrait(5f));   // `.rg{padding:4px 5px}` + 1 px de bord
             rgH.childAlignment = TextAnchor.MiddleCenter;
             rgH.childControlWidth = true; rgH.childControlHeight = true;
             // `.rg.vif{border-color:#b08d3e;color:#f2c96b}` pose DEUX propriétés : le bord (ci-dessus) ET l'encre du texte (M5).
@@ -528,6 +613,7 @@ namespace MafiaCleanCity.Operational
             rgT.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             rgT.characterSpacing = 12f;
             rgT.enableWordWrapping = false;
+            rgT.alignment = TextAlignmentOptions.Center;   // le groupe étire le libellé sur toute la hauteur du bouton : sans lui l'encre reste en haut (B3)
         }
 
         /// <summary>`.rg.vif` (cadre ㊴ « le prix est servi ») : 1 px plein #b08d3e — EXACTEMENT la recette mesurée de `.cta6` (même côtés, épaisseur,
@@ -538,11 +624,6 @@ namespace MafiaCleanCity.Operational
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════
 
         private const float CssMargeX    = 13f;
-        private const float CssMargeHaut = 13f;
-        private const float CssMargeBas  = 14f;
-        private const float CssEcart     = 9f;
-        private const float CssHEnseigne = 51f;
-        private const float CssHCompteurs = 42f;
         private const float CssHPanneau  = 70f;
 
         /// <summary>`#2a3648` — le cran éteint ET le bord des blocs : aucun jeton à moins de 4/255 (`hudGaugeFaceInner` à 7,5).</summary>
@@ -572,6 +653,11 @@ namespace MafiaCleanCity.Operational
         private RectTransform pied;
         private RectTransform boutonAcheter;
         private TextMeshProUGUI note6;
+        private DecorPose decor;
+        private VerticalLayoutGroup pile, enseigneGroupe, panneauGroupe, piedGroupe;
+        private HorizontalLayoutGroup ctaGroupe;
+        private readonly VerticalLayoutGroup[] fenetreGroupe = new VerticalLayoutGroup[3];
+        private RectTransform boiteElast, contenuElast;
 
         private void BuildLayout()
         {
@@ -583,28 +669,23 @@ namespace MafiaCleanCity.Operational
             racinePleinEcran = (RectTransform)racine.transform;
             Etirer(racinePleinEcran);
             // LE DÉCOR DE SCÈNE (CLIENT-2) : la scène du district à 0,24, le voile, le support A de `.dos6` et le cerne d'or — DÉCLARÉS au catalogue.
-            DecorPose decor = DecorDeScene.Poser(racine.transform, DecorsDeScene.Forensic);
+            decor = DecorDeScene.Poser(racine.transform, DecorsDeScene.Forensic);
 
             // ⛔ L'ÉCHELLE AVANT TOUTE CONVERSION : un RectTransform qui vient d'être étiré n'a pas son `rect` résolu, et `Px()` le lit.
             Canvas.ForceUpdateCanvases();
 
-            VerticalLayoutGroup pile = racine.AddComponent<VerticalLayoutGroup>();
-            // ⛔ LE CHROME MANGE SA PART, EN BAS (le haut : sous la bande de scène, posé et recalculé par ReserverLaBande). Hors shell = 0.
-            pile.padding = new RectOffset(
-                PxTrait(CssMargeX), PxTrait(CssMargeX), 0,
-                (int)(Px(CssMargeBas) + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));
-            pile.spacing = Px(CssEcart);
+            pile = racine.AddComponent<VerticalLayoutGroup>();
             pile.childControlWidth = true;  pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
-
-            // §5.6 du design décor : la pile commence SOUS max(barre, bande de scène 21 %), comme le panneau de la maquette.
-            DecorDeScene.ReserverLaBande(pile, decor, Px(CssMargeHaut));
 
             ConstruireEnseigne(racine.transform);
             ConstruireCompteurs(racine.transform);
             ConstruireElast(racine.transform);
             ConstruirePanneau(racine.transform);
             ConstruirePied(racine.transform);
+
+            // ⛔ LE CHROME MANGE SA PART, EN BAS ; en haut, la pile commence SOUS max(barre, bande de scène 21 %) (§5.6 du design décor).
+            Appliquer(Maquette);
         }
 
         private void ConstruireEnseigne(Transform parent)
@@ -613,10 +694,9 @@ namespace MafiaCleanCity.Operational
             // `.enseigne` : plaque 178° translucide, bord 1 px #2a3648, filet bas 2 px laiton, liseré blanc — recette MESURÉE de ㊴,
             // posée par le décor ; le texte reste ici.
             DecorDeScene.HabillerEnseigne((RectTransform)go.transform, DecorsDeScene.Filets.Forensic.Enseigne, DecorsDeScene.Forensic);
-            AjouterHauteur(go, Px(CssHEnseigne));
-            var v = go.AddComponent<VerticalLayoutGroup>();
+            var v = go.AddComponent<VerticalLayoutGroup>();   // la hauteur SUIT les textes (`.enseigne` n'en déclare aucune)
+            enseigneGroupe = v;
             v.childAlignment = TextAnchor.MiddleCenter;
-            v.spacing = Px(5f);   // `.enseigne i{margin-top:5px}`
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
@@ -626,17 +706,20 @@ namespace MafiaCleanCity.Operational
             titre.alignment = TextAlignmentOptions.Center;
             titre.fontStyle = FontStyles.Bold;
             titre.characterSpacing = 20f;
+            UneLigne(titre, Px(17f));
             sousTitre = NouveauTexte(go.transform, "SousTitre", "", Px(6.4f),
                                      DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
             sousTitre.alignment = TextAlignmentOptions.Center;
             sousTitre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             sousTitre.characterSpacing = 34f;
+            Interligne(sousTitre, 1f);   // il passe à la ligne dans les marges de la plaque, comme la maquette (C7)
         }
 
         private void ConstruireCompteurs(Transform parent)
         {
             GameObject go = NouveauUI("Compteurs", parent);
-            AjouterHauteur(go, Px(CssHCompteurs));
+            go.AddComponent<LayoutElement>().flexibleHeight = 0f;   // la hauteur SUIT les deux lignes de la plus haute fenêtre
+            TMPro.ShaderUtilities.GetShaderPropertyIDs();   // avant tout `SetFloat` sur l'underlay (patron ㊳)
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.spacing = Px(6f);
             h.childControlWidth = true; h.childControlHeight = true;
@@ -650,19 +733,23 @@ namespace MafiaCleanCity.Operational
                 LayoutElement le = fen.AddComponent<LayoutElement>();
                 le.minWidth = 0f; le.preferredWidth = 0f; le.flexibleWidth = 1f;
                 VerticalLayoutGroup v = fen.AddComponent<VerticalLayoutGroup>();
-                v.padding = new RectOffset(0, 0, PxTrait(4f), PxTrait(3f));
-                v.spacing = Px(3f);
+                fenetreGroupe[i] = v;
                 v.childControlWidth = true; v.childControlHeight = true;
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-                v.childAlignment = TextAnchor.MiddleCenter;
+                v.childAlignment = TextAnchor.UpperCenter;
+                PoserLueur(fen.transform);   // avant les textes : sous eux
 
                 compteurNb[i] = NouveauTexte(fen.transform, "Nombre", "—", Px(14f), DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.primaryFont);
                 compteurNb[i].alignment = TextAlignmentOptions.Center;
                 compteurNb[i].fontStyle = FontStyles.Bold;
+                compteurNb[i].characterSpacing = 6f;
+                UneLigne(compteurNb[i], Px(14f));
+                Halo(compteurNb[i]);
                 compteurLib[i] = NouveauTexte(fen.transform, "Libelle", "", Px(5.4f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
                 compteurLib[i].alignment = TextAlignmentOptions.Center;
                 compteurLib[i].fontStyle = FontStyles.Bold | FontStyles.UpperCase;
                 compteurLib[i].characterSpacing = 16f;
+                Interligne(compteurLib[i], 1.1f);
             }
 
             // LA PORTE : la 3ᵉ fenêtre est un BOUTON (bascule locale, aucune requête). Sa flèche est posée en haut à droite, hors mise en page.
@@ -678,6 +765,39 @@ namespace MafiaCleanCity.Operational
             RectTransform fr = fleche.rectTransform;
             fr.anchorMin = Vector2.zero; fr.anchorMax = Vector2.one;
             fr.offsetMin = new Vector2(0f, 0f); fr.offsetMax = new Vector2(-Px(4f), -Px(3f));
+        }
+
+        /// <summary>`.fen{box-shadow:inset 0 0 10px #7fd4d91f}` — la lueur cyan à l'intérieur de la fenêtre, sous son bord.</summary>
+        private void PoserLueur(Transform fenetre)
+        {
+            GameObject go = NouveauUI("Lueur", fenetre);
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)go.transform, PxTrait(1f));
+            const int texels = 2;   // texels par px CSS du sprite
+            Color teinte = DesignTokens.Current.hudGaugeArcCold;
+            teinte.a = 0x1f / 255f;
+            Image img = AjouterFond(go, Color.white);
+            img.sprite = MafiaCleanCity.Shell.ProceduralUI.LueurInterne(10 * texels, teinte, FondFenetre);
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = texels / Mathf.Max(1e-3f, Px(1f));   // 1 px CSS du sprite = 1 px CSS à l'écran
+        }
+
+        // `text-shadow:0 0 8px #7fd4d999` : un underlay du glyphe, aux valeurs mesurées sur la même règle (㊲, ㊳).
+        private const float HaloOpacite = 0x99 / 255f / 2.13f;
+        private const float HaloDilatation = 0.12f, HaloDouceur = 0.55f;
+
+        private static void Halo(TextMeshProUGUI t)
+        {
+            Material m = t.fontMaterial;   // INSTANCE, jamais le matériau partagé
+            m.EnableKeyword(TMPro.ShaderUtilities.Keyword_Underlay);
+            Color teinte = DesignTokens.Current.hudGaugeArcCold;
+            teinte.a = HaloOpacite;
+            m.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, teinte);
+            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0f);
+            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, 0f);
+            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, HaloDilatation);
+            m.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, HaloDouceur);
+            t.UpdateMeshPadding();
         }
 
         /// <summary>`bascule` : la flèche de la porte (« › » vers les acteurs, « ‹ » vers les pistes) ; null pour une fenêtre sans porte.</summary>
@@ -704,6 +824,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(go, DesignTokens.Current.surfaceBase);
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.Forensic.Elast);   // `.elast` : 1 px #2a3648 mesuré
             var le = go.AddComponent<LayoutElement>();
+            boiteElast = (RectTransform)go.transform;
             le.minHeight = Px(60f); le.flexibleHeight = 1f;
             go.AddComponent<RectMask2D>();   // `.elast{overflow:hidden}` — la FENÊTRE ; ce qui la dépasse défile (ListeDefilante : fondu + ascenseur), il n'est ni tranché ni imprimé sur le reste
 
@@ -716,7 +837,8 @@ namespace MafiaCleanCity.Operational
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             var v = contenu.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(7f), PxTrait(7f));
+            contenuElast = contenuRt;
+            v.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(8f), PxTrait(8f));   // `.elast{padding:7px 8px}` + 1 px de bord
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             contenu.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -738,7 +860,8 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.hudSerifFont);
             notePi.fontStyle = FontStyles.Italic;
             notePi.alignment = TextAlignmentOptions.Center;
-            notePi.margin = new Vector4(Px(4f), Px(6f), Px(4f), 0f);
+            notePi.margin = new Vector4(Px(4f), 0f, Px(4f), 0f);
+            Interligne(notePi, 1.4f, Px(6f));
 
             // (151) la liste des acteurs
             GameObject acteurs = NouveauUI("Acteurs", contenu.transform);
@@ -755,6 +878,7 @@ namespace MafiaCleanCity.Operational
             rienTexte.fontStyle = FontStyles.Italic;
             rienTexte.alignment = TextAlignmentOptions.Center;
             rienTexte.margin = new Vector4(Px(22f), 0f, Px(22f), 0f);
+            Interligne(rienTexte, 1.5f);
             // hors du contenu défilant : il occupe la fenêtre ENTIÈRE et se centre dedans (rien ne défile dans l'état vide)
             RectTransform rienRt = rienTexte.rectTransform;
             rienRt.anchorMin = Vector2.zero; rienRt.anchorMax = Vector2.one; rienRt.offsetMin = Vector2.zero; rienRt.offsetMax = Vector2.zero;
@@ -770,7 +894,7 @@ namespace MafiaCleanCity.Operational
             var le = pi.AddComponent<LayoutElement>();
             le.minWidth = 0f; le.preferredWidth = 0f; le.flexibleWidth = 1f;
             var v = pi.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(7f), PxTrait(8f));
+            v.padding = new RectOffset(PxTrait(7f), PxTrait(7f), PxTrait(8f), PxTrait(9f));   // `.pi{padding:7px 6px 8px}` + 1 px de bord
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
@@ -778,6 +902,7 @@ namespace MafiaCleanCity.Operational
             piTitre[i].alignment = TextAlignmentOptions.Top;
             piTitre[i].fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             piTitre[i].characterSpacing = 11f;
+            Interligne(piTitre[i], 1.25f);
             piTitre[i].gameObject.AddComponent<LayoutElement>().minHeight = Px(14f);
 
             GameObject crans = NouveauUI("Crans", pi.transform);
@@ -797,9 +922,10 @@ namespace MafiaCleanCity.Operational
             piMot[i] = NouveauTexte(pi.transform, "Mot", "—", Px(7.6f), EncreEteinte, DesignTokens.Current.hudSerifFont);
             piMot[i].alignment = TextAlignmentOptions.Top;
             piMot[i].fontStyle = FontStyles.Bold;
+            Interligne(piMot[i], 1.2f);
             piCle[i] = NouveauTexte(pi.transform, "Cle", "", Px(5.2f), EncreEteinte, DesignTokens.Current.primaryFont);
             piCle[i].alignment = TextAlignmentOptions.Top;
-            piCle[i].margin = new Vector4(0f, Px(3f), 0f, 0f);
+            Interligne(piCle[i], 1.2f, Px(3f));
         }
 
         private void ConstruirePanneau(Transform parent)
@@ -813,7 +939,7 @@ namespace MafiaCleanCity.Operational
             le.minHeight = Px(CssHPanneau); le.preferredHeight = -1f; le.flexibleHeight = 0f;
             panneauLe = le;
             var v = go.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(9f));
+            panneauGroupe = v;
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             plancherDuRefus = go.AddComponent<PlancherAuContenu>();   // APRÈS le groupe : il lit sa préférée
@@ -821,11 +947,10 @@ namespace MafiaCleanCity.Operational
             pannSur = NouveauTexte(go.transform, "SurTitre", "", Px(5.6f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             pannSur.characterSpacing = 19f;
+            Interligne(pannSur, 1f);
             pannTitre = NouveauTexte(go.transform, "Titre", "", Px(13f), DesignTokens.Current.hudCreme, DesignTokens.Current.hudSerifFont);
             pannTitre.fontStyle = FontStyles.Bold;
-            pannTitre.margin = new Vector4(0f, Px(5f), 0f, 0f);
             pannTexte = NouveauTexte(go.transform, "Texte", "", Px(6.6f), DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
-            pannTexte.margin = new Vector4(0f, Px(4f), 0f, 0f);
         }
 
         /// <summary>`.pied` : le geste ÉTEINT (« ACHETER DU RENSEIGNEMENT », vue pistes) et sa note. Rien ici n'est cliquable : on achète sur un
@@ -836,7 +961,7 @@ namespace MafiaCleanCity.Operational
             pied = (RectTransform)go.transform;
             go.AddComponent<LayoutElement>().flexibleHeight = 0f;
             var v = go.AddComponent<VerticalLayoutGroup>();
-            v.spacing = Px(5f);
+            piedGroupe = v;
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
@@ -846,7 +971,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(cta, fond);
             Filets.Poser(boutonAcheter, DecorsDeScene.Filets.Forensic.Cta6Eteint);   // `.cta6.eteint` : 1 px #2a3648 mesuré
             var ch = cta.AddComponent<HorizontalLayoutGroup>();
-            ch.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(8f), PxTrait(8f));
+            ctaGroupe = ch;
             ch.childAlignment = TextAnchor.MiddleCenter;
             ch.childControlWidth = true; ch.childControlHeight = true;
             TextMeshProUGUI t = NouveauTexte(cta.transform, "Libelle", Lib("Acheter du renseignement"), Px(8.5f), libelle, DesignTokens.Current.primaryFont);
@@ -856,6 +981,7 @@ namespace MafiaCleanCity.Operational
 
             note6 = NouveauTexte(go.transform, "Note", "", Px(6.4f), DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             note6.alignment = TextAlignmentOptions.Center;
+            Interligne(note6, 1.4f);
         }
 
         /// <summary>⛔ F3 (juge visuel r1 12/11) : le panneau de REFUS n'a que deux textes (le geste, la phrase) — la maquette (cadres 175/176) le fait épouser sa phrase,
