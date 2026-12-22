@@ -42,10 +42,10 @@ namespace MafiaCleanCity.Tests.PlayMode
             { "㊵", new[] { "Cta6", "Cuve", "Elast", "Et6", "Et6Alerte", "MailFlou", "MailTenu", "Mano", "N", "N_2" } },
             // ㊳ (08/10) — Une, Brv, Angle : MÊME recette que `Evt` (1 px #2a3648, 4 côtés), que le contrôleur pose sur chaque Ligne ; le
             //   client n'a qu'une sorte de carte (cadre 125 : une / brève / angle). EvtPerm : la carte `permanent` (servie) garde le
-            //   Contour(AccentVif) de CLIENT-1 — la mesure dit accentDanger, écart de teinte à classer au juge. Elast : la boîte de la
-            //   Liste (ListeDefilante, CLIENT-1, non touchée). Cta6, Cta6Eteint : le pied (`PiedDEcran`, CLIENT-1). Cpl, CplVide6 (cadre
+            //   Contour(AccentVif) de CLIENT-1 — la mesure dit accentDanger, écart de teinte à classer au juge. Elast : BRANCHÉE le 22/12
+            //   (campagne pixel, plaque parente de la Liste). Cta6, Cta6Eteint : le pied (`PiedDEcran`, CLIENT-1). Cpl, CplVide6 (cadre
             //   128), Jrn (cadre 125), Mano (cadran) : éléments que le contrôleur ne construit pas — à classer au juge.
-            { "㊳", new[] { "Angle", "Brv", "Cpl", "CplVide6", "Cta6", "Cta6Eteint", "Elast", "EvtPerm", "Jrn", "Mano", "Une" } },
+            { "㊳", new[] { "Angle", "Brv", "Cpl", "CplVide6", "Cta6", "Cta6Eteint", "EvtPerm", "Jrn", "Mano", "Une" } },
             // ⑱ (08/10) — le bureau posé ; les entrées du menu PLUS (groupes, entrées `.e5`) : blocs de CLIENT-1 — à déléguer à Filets.
             { "⑱", new[] { "Bureau", "Mano", "Picto", "PlaqueBureau", "SousMain", "TagLaiton", "TagLaiton_2" } },
             // ㊲ (08/10, option A) — le support A et le cerne posés par le décor sur le cadre (SuivreLeCadre) ; l'enseigne, les compteurs,

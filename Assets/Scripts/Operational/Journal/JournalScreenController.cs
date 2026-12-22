@@ -915,11 +915,11 @@ namespace MafiaCleanCity.Operational
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
             TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", Lib("Le journal"),
-                Px(19f), AccentOr, DesignTokens.Current.hudSerifFont);
+                Px(17f), AccentOr, DesignTokens.Current.hudSerifFont);
             titre.alignment = TextAlignmentOptions.Center;
             titre.characterSpacing = 14f;
 
-            sousTitre = NouveauTexte(go.transform, "SousTitre", "", Px(7.5f), TexteFaible,
+            sousTitre = NouveauTexte(go.transform, "SousTitre", "", Px(6.4f), TexteFaible,
                 DesignTokens.Current.primaryFont);
             sousTitre.alignment = TextAlignmentOptions.Center;
             sousTitre.characterSpacing = 18f;
@@ -980,7 +980,19 @@ namespace MafiaCleanCity.Operational
         /// (Historique : ce n'était PAS un défilement — « manque ASSUMÉ », la maquette ne dessine aucune barre. Remplacé : une liste qu'on ne peut pas atteindre n'est pas assumable.)</summary>
         private RectTransform ConstruireListe(Transform parent)
         {
-            GameObject cadre = NouveauUI("Liste", parent);
+            // `.elast` : la boîte de la liste (#0d0f10, 1 px #2a3648, 7/8) autour du cadre masqué — elle porte l'élasticité, le masque
+            // garde son contenu à l'intérieur du padding.
+            GameObject boite = NouveauUI("Elast", parent);
+            AjouterFond(boite, DesignTokens.Current.surfaceBase);
+            Filets.Poser((RectTransform)boite.transform, DecorsDeScene.Filets.Journal.Elast);
+            var bv = boite.AddComponent<VerticalLayoutGroup>();
+            bv.padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(7f), (int)Px(7f));
+            bv.childControlWidth = true; bv.childControlHeight = true;
+            bv.childForceExpandWidth = true; bv.childForceExpandHeight = false;
+            var be = boite.AddComponent<LayoutElement>();
+            be.minHeight = 0f; be.preferredHeight = 0f; be.flexibleHeight = 1f;
+
+            GameObject cadre = NouveauUI("Liste", boite.transform);
             var le = cadre.AddComponent<LayoutElement>();
             le.minHeight = 0f;          // ⇐ LA ligne qui manquait
             le.preferredHeight = 0f;
