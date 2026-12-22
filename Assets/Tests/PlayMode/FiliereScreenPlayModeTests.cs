@@ -364,7 +364,9 @@ namespace MafiaCleanCity.Operational.Tests
                 ((RectTransform)racine.Find("Pied/SousBlanchir")).GetWorldCorners(coins);
                 float basDuPied = racine.InverseTransformPoint(coins[0]).y;
                 float neufCss = MafiaCleanCity.Shell.EchelleMaquette.Px(9f, (RectTransform)racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
-                Assert.AreEqual(neufCss, basDuPied - basDuTrait, 3f, "9 px CSS entre le dernier bloc et le cerne");
+                Assert.AreEqual(neufCss, basDuPied - basDuTrait, 3f, "9 px CSS entre le dernier bloc et le cerne — "
+                    + $"trait {basDuTrait}, note {basDuPied}, racine {((RectTransform)racine).rect}, "
+                    + $"padding bas {racine.GetComponent<VerticalLayoutGroup>().padding.bottom}, pied {((RectTransform)racine.Find("Pied")).rect}");
 
                 // ── B1 : l'EFFET ──
                 var halo = (RectTransform)racine.Find("Compteurs/Compteur0/" + FiliereScreenController.NomHaloDeChiffre);

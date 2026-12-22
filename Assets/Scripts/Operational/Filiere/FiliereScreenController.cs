@@ -782,6 +782,7 @@ namespace MafiaCleanCity.Operational
             resultatBlanchir = NouveauTexte(pied, "ResultatBlanchir", "", Px(8f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             resultatBlanchir.alignment = TextAlignmentOptions.Center;
+            resultatBlanchir.gameObject.SetActive(false);   // vide, elle ajouterait 5 px CSS d'écart sous le dernier bloc (cadre 140)
         }
 
         /// <summary>BLANCHIR depuis ㊵ : `inject` de la planque retenue vers la façade, SANS montant (TD-765 : le back décide ce qui part de la planque).
@@ -798,6 +799,7 @@ namespace MafiaCleanCity.Operational
             DernierBlanchiment = o;
             if (o != null && o.Ok) { yield return Charger(); yield break; }
             if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
+            if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
         }
 
         // ═══ ㊵ le geste ACCROCHER UNE ÉTAPE (lot « filière-étage », spec §4 b-f, C3) — le frère de BLANCHIR, sous lui, dans le même pied ═══════════════
@@ -944,6 +946,7 @@ namespace MafiaCleanCity.Operational
             resultatAccrocher = NouveauTexte(pied, "ResultatAccrocher", ligneAccrocher ?? "", Px(8f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             resultatAccrocher.alignment = TextAlignmentOptions.Center;
+            resultatAccrocher.gameObject.SetActive(resultatAccrocher.text.Length > 0);
         }
 
         /// <summary>Pose la ligne après une relecture : le pied est reconstruit à chaque `Charger()`, la ligne vit dans `ligneAccrocher`. Rien à dire ⇒ on ne réveille pas un pied vide.</summary>
@@ -956,6 +959,7 @@ namespace MafiaCleanCity.Operational
                 CreerLeResultat();
             }
             resultatAccrocher.text = ligneAccrocher ?? "";
+            resultatAccrocher.gameObject.SetActive(resultatAccrocher.text.Length > 0);
         }
 
         /// <summary>Temps 2 — la FEUILLE. Ne s'ouvre que si le geste est offert pour le corps RENDU, et jamais pendant un envoi.</summary>
