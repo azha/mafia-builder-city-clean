@@ -315,29 +315,33 @@ namespace MafiaCleanCity.Operational.Tests
             var camGo = new GameObject("CamLueur");
             var rt = new RenderTexture(1080, 2400, 24);
             var lu = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            Canvas canvas = null;
-            RenderMode modeAvant = RenderMode.ScreenSpaceOverlay;
-            Camera cameraAvant = null;
+            // Le canvas existe et son échelle est appliquée AVANT le montage, comme dans le shell : sur un canvas né à l'instant, les `Px()`
+            // de `BuildLayout` (le padding bas) se calculent à l'échelle 1 et ne suivent plus (garde rouge à tort, runs du 22/12).
+            var canvasGo = new GameObject("CanvasP1", typeof(Canvas), typeof(CanvasScaler));
             try
             {
-                var ecran = MonterEcran();
-                ecran.PoserLaPlanquePourTest("FULL", "facade", "planque");
-                ecran.RendrePourTest(new LaunderingPipelineDto { stages = new LaunderingStageDto[0] });
-                yield return null;
-                Transform racine = RacineEcran().transform;
-                canvas = racine.GetComponentInParent<Canvas>().rootCanvas;
-                modeAvant = canvas.renderMode;
-                cameraAvant = canvas.worldCamera;
                 Camera cam = camGo.AddComponent<Camera>();
                 cam.orthographic = true;
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = Color.black;
                 cam.targetTexture = rt;
+                Canvas canvas = canvasGo.GetComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = cam;
+                CanvasScaler echelle = canvasGo.GetComponent<CanvasScaler>();   // les réglages de `CanvasRacine.Creer`
+                echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                echelle.referenceResolution = new Vector2(1280, 720);
+                yield return null;
+                yield return null;
+
+                var ecran = MonterEcran();
+                ecran.SetMountParent(canvasGo.transform);
+                ecran.PoserLaPlanquePourTest("FULL", "facade", "planque");
+                ecran.RendrePourTest(new LaunderingPipelineDto { stages = new LaunderingStageDto[0] });
                 yield return null;
                 yield return null;
                 Canvas.ForceUpdateCanvases();
+                Transform racine = RacineEcran().transform;
 
                 for (int i = 0; i < 3; i++)
                 {
@@ -383,7 +387,7 @@ namespace MafiaCleanCity.Operational.Tests
             }
             finally
             {
-                if (canvas != null) { canvas.renderMode = modeAvant; canvas.worldCamera = cameraAvant; }
+                Object.Destroy(canvasGo);
                 Object.Destroy(camGo);
                 Object.Destroy(lu);
                 rt.Release();
