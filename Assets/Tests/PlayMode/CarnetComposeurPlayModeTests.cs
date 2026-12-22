@@ -353,9 +353,20 @@ namespace MafiaCleanCity.Operational.Tests
             float css = lib.fontSize / 6.6f;   // 1 CSS px, dans l'échelle de l'écran (le corps de la puce est 6,6 CSS)
             Assert.AreEqual(lib.preferredWidth + 2f * 5f * css, ((RectTransform)b.transform).rect.width, 3f * css, "la puce épouse son libellé (`padding:3px 5px`)");
             // lisible SUR LE PAPIER : ≥ 4,5:1 (l'or `#d9ab4e` de la maquette, posé sur fond sombre, y ferait 1,6:1)
-            Color papier = new Color32(0xe5, 0xe0, 0xd0, 255);
+            Color papier = new Color32(0xef, 0xe7, 0xd6, 255);
             Assert.GreaterOrEqual(Contraste(lib.color, papier), 4.5f, "lisible sur le papier du carnet");
             Assert.Less(Contraste(new Color32(0xd9, 0xab, 0x4e, 255), papier), 3f, "contrôle négatif : l'or de la maquette serait illisible ici — l'instrument discrimine");
+        }
+
+        // ── juge visuel 22/12 — B5 : la mention du geste éteint dit POURQUOI ; capture 014 : aucun texte de diagnostic pendant le chargement ──
+        [UnityTest]
+        public IEnumerator B5_LaLegendeDuGesteEteint_DitCeQuiManque_EtSousLeCarnetRienDeDiagnostic()
+        {
+            yield return Monter(CinqCibles());
+            Assert.AreEqual("Encore 4 ordres à poser", ecran.GesteDuPied.transform.Find("Legende").GetComponent<TextMeshProUGUI>().text);
+            string tout = string.Join("\n", GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text));
+            StringAssert.DoesNotContain("pas encore été ouvert", tout);
+            StringAssert.DoesNotContain("c’est « pas encore »", tout);
         }
 
         // ── TD-882 : la VOIX du lieutenant en pied (`.cn-dit`) — l'EFFET (un texte rendu, de hauteur non nulle, au-dessus du geste), pas le seul paramètre ──
