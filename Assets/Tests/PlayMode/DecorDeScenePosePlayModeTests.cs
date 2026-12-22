@@ -95,9 +95,9 @@ namespace MafiaCleanCity.Tests.PlayMode
             //   blocs de CLIENT-1, à déléguer à Filets.
             { "㉛", new[] { "Mano", "PlAlerte", "PlAv", "PlBas", "PlGeste", "PlGesteRouge", "PlItem", "PlItemLache", "PlTete", "PlVitre" } },   // PlRien, Tag, Tag_2, Tag_3 RETIRÉES le 08/10 (CLIENT-2, créneau du dossier) : le cumul (5e430bb5, CLIENT-1) les branche — D6b rougissait sur le cumul
             // ㉟ (08/10) — Enseigne et Fen posées. Dl/DlMort/DlPris/DlPrisMort (les rangées de points de vente), Gd, Pann/Pann_2 (le
-            //   panneau d'état) : déjà tracés par `ProceduralUI` dans le contrôleur (rangées, pastilles) — à migrer vers Filets ; Elast
-            //   (la boîte), Cta6/Cta6Eteint (le pied), Mano (le cadran) : à classer au juge.
-            { "㉟", new[] { "Cta6", "Cta6Eteint", "Dl", "DlMort", "DlPris", "DlPrisMort", "Elast", "Gd", "Mano", "Pann", "Pann_2" } },
+            //   panneau d'état) : déjà tracés par `ProceduralUI` dans le contrôleur (rangées, pastilles) — à migrer vers Filets ;
+            //   Dl et Elast (la boîte) BRANCHÉES le 22/12 (campagne pixel). Cta6/Cta6Eteint (le pied), Mano (le cadran) : à classer au juge.
+            { "㉟", new[] { "Cta6", "Cta6Eteint", "DlMort", "DlPris", "DlPrisMort", "Gd", "Mano", "Pann", "Pann_2" } },
             // ㉚ (08/10) — L posée (les filets pointillés du bon). Le reste : en-tête (EnteteDEcran), pied (PiedDEcran), chaîne
             //   (nœuds, tuyaux, pics, états, gestes, rien, cadran) — blocs de CLIENT-1, à déléguer à Filets.
             //   12/11 (tri de la suite) : Entete et Noeud RETIRÉES — branchées par ㉚ (ed92bfab et suivants), D6b les dit posées.
