@@ -33,7 +33,7 @@ namespace MafiaCleanCity.Shell
     //
     // ⛔ NON REVU — jalon 2026-09-05 (régime « full prod » du ruling user 2026-09-01 : aucun juge
     // ⊥, aucune suite complète ; test simple = typecheck + compile + une capture).
-    public class DailyReviewScreenController : MonoBehaviour, IShellTenant
+    public class DailyReviewScreenController : MonoBehaviour, IShellTenant, ILayoutSelfController
     {
         [Header("Backend")]
         private string baseUrlPose;   // posée par un appelant (tests, shell) ; sinon la source unique
@@ -74,6 +74,8 @@ namespace MafiaCleanCity.Shell
         private RevueDuJourDecor decor;          // ⑯-7 la scène, le dégradé, le zinc
         private GameObject tabourets;            // ⑯-7 v4-1, les trois tabourets vides
         private TextMeshProUGUI plaqueSurtitre;
+        private VerticalLayoutGroup comptoir;
+        private int margeBasse;
         private TextMeshProUGUI registreCompte;
         private GameObject tamponRoot;
         private TextMeshProUGUI tamponLibelle;
@@ -1011,6 +1013,38 @@ namespace MafiaCleanCity.Shell
 
         // --------------------------------------------------------------- UI build
 
+        /// <summary>État vide : les tabourets et la plaque sont calés sur la BARRE D'OR (une fraction de la hauteur), pas sur
+        /// le bas de l'écran. La maquette aligne en bas parce que son registre et son tampon comblent l'espace ; sans eux
+        /// (joueur neuf) ou sur un écran plus haut, le bas laissait 567 px de noir sous la barre (juge r2, 22/12). Le
+        /// calage ne fait que REMONTER le bloc ; s'il ne tient pas sous la barre (registre + tampon + barre d'onglets, que la
+        /// maquette n'a pas), il reste aligné en bas et c'est le ZINC qui monte jusqu'aux tabourets.
+        /// `ILayoutSelfController` (G10 : pas de `LateUpdate`) : appelé DANS la passe de mise en page, après le calcul des
+        /// hauteurs (repli du texte compris) et AVANT que le `VerticalLayoutGroup` du même objet ne pose ses enfants.</summary>
+        public void SetLayoutVertical()
+        {
+            if (comptoir == null) return;
+            int bas = margeBasse;
+            float hauteur = ((RectTransform)transform).rect.height;
+            if (plaqueVide != null && plaqueVide.activeSelf && tabourets.activeSelf && hauteur > 0f)
+            {
+                // depuis le premier tabouret jusqu'au dernier bloc : la hauteur préférée moins les marges et ce qui précède
+                float bloc = LayoutUtility.GetPreferredHeight((RectTransform)transform)
+                             - comptoir.padding.top - comptoir.padding.bottom - comptoir.spacing;   // `FlagRows`, vide
+                int voulu = Mathf.RoundToInt(hauteur - RevueDuJourDecor.HautDesTabourets(hauteur) - bloc);
+                bas = Mathf.Max(margeBasse, voulu);
+                float zinc = RevueDuJourDecor.HauteurZincVide;
+                float hautReel = hauteur - margeBasse - bloc;
+                if (voulu < margeBasse && hautReel > 0f) zinc = RevueDuJourDecor.HauteurZincSous(hautReel, hauteur);
+                decor.CalerLeZincVide(zinc);
+            }
+            if (comptoir.padding.bottom == bas) return;
+            // en place : le setter relancerait une mise en page à l'image suivante. Le total mis en cache compte les marges ⇒ recalculé.
+            comptoir.padding.bottom = bas;
+            comptoir.CalculateLayoutInputVertical();
+        }
+
+        public void SetLayoutHorizontal() { }
+
         /// <summary>Le comptoir : les billets en haut, le registre, le tampon. `margin-top:auto`
         /// de la maquette devient un `childAlignment` bas — la scène est ancrée au zinc, pas au
         /// haut de l'écran, et c'est ce qui la fait lire comme un comptoir.</summary>
@@ -1043,6 +1077,8 @@ namespace MafiaCleanCity.Shell
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
             vlg.childAlignment = TextAnchor.LowerCenter;
+            comptoir = vlg;
+            margeBasse = vlg.padding.bottom;
 
             GameObject rowsGo = new GameObject("FlagRows", typeof(RectTransform));
             rowsGo.transform.SetParent(transform, false);

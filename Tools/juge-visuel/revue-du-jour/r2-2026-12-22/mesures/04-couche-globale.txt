@@ -1,0 +1,38 @@
+=== 04-couche-globale ===
+   ouvert reference-1080x2102.png (1080, 2102) -> (1080, 2102)
+   ouvert v4-1.png (900, 1752) -> (1080, 2102)
+   ouvert 034-revue-du-jour-comptoir-vide-1080x2400.png (1080, 2400) -> (1080, 2400)
+   ouvert 080-m6-la-revue-du-jour-1080x1920.png (1080, 1920) -> (1080, 1920)
+   ouvert 080-m6-la-revue-du-jour-1080x2400.png (1080, 2400) -> (1080, 2400)
+   ouvert 026-la-revue-du-jour-1080x2400.png (1080, 2400) -> (1080, 2400)
+
+-- couche globale --
+  REF nominal AUTORITE   lum moyenne  82.9 | part lum>60 : 50.1 % | part lum<20 (quasi noir) : 16.8 %
+      palette : (0, 0, 0) 16.1%, (0, 0, 32) 15.6%, (192, 192, 160) 12.0%, (0, 32, 32) 8.3%, (64, 96, 96) 5.0%
+  v4-1 vide maquette     lum moyenne  86.4 | part lum>60 : 62.8 % | part lum<20 (quasi noir) : 13.5 %
+      palette : (0, 0, 0) 14.4%, (64, 96, 96) 10.1%, (192, 192, 160) 9.8%, (0, 0, 32) 6.7%, (32, 32, 32) 6.4%
+  CAP 034 vide 2400      lum moyenne  43.7 | part lum>60 : 30.8 % | part lum<20 (quasi noir) : 43.5 %
+      palette : (0, 0, 0) 44.2%, (0, 0, 32) 11.7%, (64, 96, 96) 9.4%, (32, 0, 0) 6.3%, (32, 64, 64) 3.9%
+  CAP 080 vide 1920      lum moyenne  45.9 | part lum>60 : 32.4 % | part lum<20 (quasi noir) : 40.0 %
+      palette : (0, 0, 0) 40.2%, (0, 0, 32) 14.0%, (64, 96, 96) 8.1%, (32, 0, 0) 6.4%, (32, 64, 64) 3.6%
+
+-- reperes verticaux de l'AUTORITE : creme du pied et haut des cartes --
+  REF : bandes creme pleine largeur (>=300 des 440 colonnes) : [(1553, 1608, 56), (1620, 1622, 3), (1629, 1708, 80), (1746, 1756, 11), (1760, 1796, 37), (1804, 1808, 5), (1818, 1821, 4), (1829, 1938, 110), (1942, 1945, 4), (1949, 1952, 4), (1956, 2039, 84), (2043, 2053, 11)]
+  v4-1: bandes creme pleine largeur : [(1599, 1652, 54), (1656, 1656, 1), (1664, 1666, 3), (1673, 1754, 82), (1793, 1802, 10), (1807, 1843, 37), (1850, 1854, 5), (1865, 1865, 1), (1867, 1867, 1), (1875, 1984, 110), (1987, 1998, 12), (2000, 2037, 38), (2042, 2051, 10)]
+  REF : haut des cartes y = 387  echantillon (34, 44, 63)
+
+-- barre d'onglets (absente de la maquette) --
+  CAP 034 2400  soulignement or : y 2312-2316 ; x 802-839 (centre 820.5) ; hauteur de barre depuis le bas : 270 px
+  CAP 026 2400  soulignement or : y 2312-2316 ; x 240-277 (centre 258.5) ; hauteur de barre depuis le bas : 270 px
+  CAP 080 2400  soulignement or : y 2312-2316 ; x 802-839 (centre 820.5) ; hauteur de barre depuis le bas : 270 px
+  CAP 080 1920  soulignement or : y 1832-1836 ; x 802-839 (centre 820.5) ; hauteur de barre depuis le bas : 270 px
+
+-- bandeau de relance « Lt. Oster attend vos ordres » (034 seule) --
+  un bandeau sombre pose sur le decor fait CHUTER le compte de px clairs :
+  CAP 034      px lum>110 dans la bande y210-290 : 6005   <- bandeau present
+  CAP 026      px lum>110 dans la bande y210-290 : 31143   (decor nu)
+  CAP 080 2400 px lum>110 dans la bande y210-290 : 31143   (decor nu)
+
+-- tenue de la 2e resolution (meme capture, deux formats) --
+  080 1920 (H=1920) : bandeau 0-140 = 7.3 %, decor 143-653 = 26.6 %, brune 653-843 = 9.9 %, orr 843-925 = 4.3 %, vide 925-1216 = 15.2 %, tabourets 1216-1295 = 4.1 %, plaque 1340-1650 = 16.1 %, onglets 1650-1920 = 14.1 %
+  080 2400 (H=2400) : bandeau 0-140 = 5.8 %, decor 143-816 = 28.0 %, brune 816-1054 = 9.9 %, orr 1054-1138 = 3.5 %, vide 1138-1696 = 23.2 %, tabourets 1696-1775 = 3.3 %, plaque 1820-2130 = 12.9 %, onglets 2130-2400 = 11.2 %

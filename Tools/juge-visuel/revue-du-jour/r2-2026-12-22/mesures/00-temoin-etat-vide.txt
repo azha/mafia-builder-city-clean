@@ -1,0 +1,11 @@
+=== 00-temoin-etat-vide ===
+  reference-1080x2102.png (1080, 2102)
+  v4-0.png (900, 1752) -> (1080, 2102)
+  v4-0.png vs reference              mediane |diff| =   1/255   p95 =  61   moyenne =  8.89
+  v4-1.png (900, 1752) -> (1080, 2102)
+  v4-1.png vs reference              mediane |diff| =   9/255   p95 = 180   moyenne = 34.45
+
+  Lecture : v4-0 EST la reference (mediane 1/255) ; v4-1 est un autre cadre
+  de la meme planche. v4-1 est donc l'homologue legitime de l'etat vide,
+  et il est nomme comme tel par la ligne (16) de Tools/juge-visuel/INDEX.md
+  (« ecrans-brennar-4.html 0, 1, 2, 3 »).

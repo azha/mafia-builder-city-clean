@@ -1,14 +1,16 @@
+using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Shell.Tests
 {
     // ⑯-7 — le décor du Verge d'Or (juge ⊥ r1 F1 BLOQUANT : 92,3 % de noir pur là où la maquette a le bar).
-    // Gardes STRUCTURELLES et de SOURCE, aucune sur les pixels : elles tiennent à toute résolution.
+    // Gardes STRUCTURELLES et de SOURCE, sauf R7quinquies (géométrie après mise en page) et R7sexies (texels du sprite).
     //   R7      le décor est SOUS le comptoir (premier enfant, hors mise en page) : scène, dégradé, zinc
-    //   R7bis   le zinc suit l'état : 64 % avec des billets (`.zinc.revue`), 66 % et tabourets sur v4-1 (`.zinc.haut`)
+    //   R7bis   le zinc suit l'état : 64 % avec des billets (`.zinc.revue`), 52 % et tabourets sur v4-1 (`.zinc.haut.vide`)
     //   R7ter   la découpe « cover » de la boîte de v4-0, en portrait 1080×2400 : la fenêtre x 670,5–1129,5 de
     //           la source, toute la hauteur de la boîte — la fenêtre que l'atelier a simulée (x 671–1130) ;
     //           et en paysage : toute la largeur, posée à 22 % en hauteur
@@ -67,9 +69,52 @@ namespace MafiaCleanCity.Shell.Tests
             {
                 cards = new FlagCardDto[0], routine_pending_count = 9, batch_confirm_available = true,
             });
-            Assert.AreEqual(0.66f, ecran.Decor.Zinc.anchorMax.y, 1e-4f, "`.zinc.haut{height:66%}`");
+            Assert.AreEqual(0.52f, ecran.Decor.Zinc.anchorMax.y, 1e-4f, "`.zinc.haut.vide{height:52%}`");
             Assert.IsTrue(ecran.Decor.Vide);
             Assert.IsTrue(ecran.TabouretsPresents, "v4-1 : trois tabourets vides au comptoir");
+        }
+
+        private static (float bas, float haut) Bornes(Transform t)
+        {
+            var coins = new Vector3[4];
+            ((RectTransform)t).GetWorldCorners(coins);
+            return (coins[0].y, coins[1].y);
+        }
+
+        // 0 carte : le joueur neuf (0 routine, ni registre ni tampon) et v4-1 (9 routines, les deux). Les deux formats du juge.
+        [UnityTest]
+        public IEnumerator R7quinquies_EtatVide_LesTabouretsChevauchentLaBarreEtLaPlaqueLaSuit(
+            [Values(2844f, 2276f)] float hauteur, [Values(0, 9)] int routines)
+        {
+            hostGo = new GameObject("Toile", typeof(RectTransform), typeof(Canvas));
+            hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            ((RectTransform)hostGo.transform).sizeDelta = new Vector2(1280f, hauteur);
+            var go = new GameObject("DailyReviewScreen", typeof(RectTransform));
+            go.transform.SetParent(hostGo.transform, false);
+            var ecran = go.AddComponent<DailyReviewScreenController>();
+            ecran.SetMountParent(hostGo.transform);
+            ecran.AppliquerRevue(new FlagReviewResponseDto
+            {
+                cards = new FlagCardDto[0], routine_pending_count = routines, batch_confirm_available = routines > 0,
+            });
+            for (int i = 0; i < 4; i++) yield return null;
+
+            var plateau = Bornes(ecran.Decor.Zinc.Find("Plateau"));
+            var siege = Bornes(ecran.transform.Find("Tabourets/Tabouret1/Siege"));
+            var plaque = Bornes(ecran.transform.Find("PlaqueDuMatin"));
+            Assert.Greater(siege.haut, plateau.haut, "le siège dépasse au-dessus de la barre d'or");
+            Assert.Less(siege.bas, plateau.haut, "et descend dessus : à cheval");
+            Assert.That(plaque.haut, Is.InRange(plateau.bas, plateau.haut), "la plaque commence dans la barre, sans vide dessous");
+        }
+
+        [Test]
+        public void R7sexies_LesBouteillesOntLesCoinsRonds()
+        {
+            var ecran = NouvelEcran(1);
+            Image bouteille = ecran.Decor.Zinc.Find("Dos/Bouteilles/Bouteille0").GetComponent<Image>();
+            Texture2D tex = bouteille.sprite.texture;
+            Assert.AreEqual(0f, tex.GetPixel(0, tex.height - 1).a, 1e-3f, "le coin haut n'a pas d'encre");
+            Assert.Greater(tex.GetPixel(tex.width / 2, tex.height - 1).a, 0f, "le sommet, au centre, en a");
         }
 
         [Test]
