@@ -1273,7 +1273,7 @@ namespace MafiaCleanCity.Operational
             AjouterFiletHaut(go, DemolitionResolvers.BasFilet, CssFiletEpais);
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH),
-                                       PxTrait(CssBasPadHaut), PxTrait(CssBasPadBas));
+                                       PxTrait(CssBasPadHaut) + PxTrait(CssFiletEpais), PxTrait(CssBasPadBas));   // `border-top` s'ajoute au padding
             v.spacing = Px(CssGesteHaut);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
