@@ -275,6 +275,33 @@ namespace MafiaCleanCity.Operational.Tests
                 "sans district servi, l'îlot seul — jamais un district inventé");
         }
 
+        // ═══ La bande basse (juge visuel r-22/12, B1 et C2) ═══════════════════════════════════════════════════════════════════
+
+        /// <summary>B1 : le filet haut de la bande basse survit au rendu (le vidage de la bande le détruisait). C2 : les textes du geste sont
+        /// serrés à `line-height:1`. Deux rendus : le second vide une bande déjà vidée une fois.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Fabrique_BandeBasse_LeFiletSurvitAuRendu_EtLeGesteEstSerre()
+        {
+            var ecran = MonterEcran();
+            var friction = new GetFrictionStateResponseDto { friction_bucket = "light", friction_node_count = 0 };
+            ecran.RendrePourTest(friction);
+            yield return null;
+            ecran.RendrePourTest(friction);
+            yield return null;
+            Transform bas = RacineEcran().transform.Find("Corps/Bas");
+            Assert.IsNotNull(bas, "la bande basse");
+            Transform filet = bas.Find("Filet");
+            Assert.IsNotNull(filet, "le filet haut de 2 px #2c3640 (`.dm-bas`) a disparu au rendu");
+            Assert.AreEqual(DemolitionResolvers.BasFilet, filet.GetComponent<Image>().color);
+            Assert.Greater(((RectTransform)filet).rect.width, 0f, "filet sans largeur : rien ne se dessine");
+            Assert.Greater(((RectTransform)filet).rect.height, 0f, "filet sans épaisseur : rien ne se dessine");
+            Transform geste = bas.Find("Geste");
+            Assert.IsNotNull(geste, "anti-vacuité : le geste est posé");
+            foreach (string nom in new[] { "Libelle", "Precision" })
+                Assert.Less(geste.Find(nom).GetComponent<TMPro.TextMeshProUGUI>().lineSpacing, 0f, nom + " : interligne 1, plus serré que le naturel de la fonte");
+        }
+
         // ═══ Le défilement (f2 08/10, E06 du créneau groupé) — l'EFFET, sur une liste qui déborde vraiment ═══════════════════
 
         /// <summary>« Le contenu dépasse mais le défilement ne déplace rien » (E06, 08/10) était une mesure prise HORS du régime de capture : sur compte

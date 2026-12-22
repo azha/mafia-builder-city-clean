@@ -1382,15 +1382,25 @@ namespace MafiaCleanCity.Operational
                                              encre, DesignTokens.Current.primaryFont);
             t.fontStyle = FontStyles.Bold;
             t.characterSpacing = 7f;
+            InterligneUn(t);   // `.dm-geste{font:700 9.5px/1}`
             t.GetComponent<LayoutElement>().flexibleWidth = 1f;
             TextMeshProUGUI s = NouveauTexte(go.transform, "Precision", precision, Px(CssGesteSous),
                                              sous, DesignTokens.Current.primaryFont);
             s.alignment = TextAlignmentOptions.Right;
+            InterligneUn(s);   // `.dm-geste small{font:6.5px/1}`
             s.GetComponent<LayoutElement>().flexibleWidth = 0f;
 
             // ⛔ Un geste MORT ne reçoit AUCUN gestionnaire — pas un gestionnaire qui ne fait rien.
             // Une zone qui absorbe le toucher sans effet est indiscernable d'une panne.
             if (!mort && action != null) RendreCliquable(go, action);
+        }
+
+        /// <summary>`line-height:1` de la maquette : TMP compte `lineSpacing` en centièmes de cadratin AJOUTÉS à l'interligne naturel de la
+        /// fonte, lu dans `faceInfo` (même dérivation que ㊲).</summary>
+        private static void InterligneUn(TextMeshProUGUI t)
+        {
+            if (t.font == null || t.font.faceInfo.pointSize <= 0f) return;
+            t.lineSpacing = (1f - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * 100f;
         }
 
         private void ConstruireRien(Transform parent, string gras, string reste, string avant = "")
@@ -1425,6 +1435,9 @@ namespace MafiaCleanCity.Operational
             for (int i = zone.childCount - 1; i >= 0; i--)
             {
                 Transform enfant = zone.GetChild(i);
+                // ㉝ B1 (juge visuel r-22/12) : le filet haut de la bande basse (`.dm-bas{border-top:2px}`) est posé UNE fois au BuildLayout et appartient à
+                // la plaque, pas au contenu — le vider au premier rendu laissait la bande sans aucune frontière avec la liste.
+                if (enfant.name == "Filet") continue;
                 enfant.SetParent(null, false);
                 Destroy(enfant.gameObject);
             }
