@@ -1,10 +1,10 @@
-# back-ref: 64537793ca928205ab61b50e3226110b6f21e243
-# back-sha: 64537793ca928205ab61b50e3226110b6f21e243
-# date: 2026-12-21
+# back-ref: 18101ae6
+# back-sha: 18101ae6efc1855994fefd2045df99f40915bc47
+# date: 2026-12-22
 # source: services/game-back/src/i18n/string_table.ts (registre FR ET EN, + ERROR_TEXT_RATIFIED par locale)
-# comptes: EN=2288 FR=2288 ERR_EN=77 ERR_FR=77 servies_FR_ET_EN=2365
-# compte: 2365
-# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 64537793ca928205ab61b50e3226110b6f21e243
+# comptes: EN=2301 FR=2301 ERR_EN=77 ERR_FR=77 servies_FR_ET_EN=2378
+# compte: 2378
+# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 18101ae6
 accueil.bandeau.la_chaufferie
 accueil.bandeau.la_chaufferie_etat
 accueil.carte.aucune_decision_en_attente
@@ -583,14 +583,19 @@ carte.exposition.elevated
 carte.exposition.low
 carte.exposition.minimal
 carte.panneau.blocs
+carte.panneau.blocs_n
 carte.panneau.ce_qu_ils_croient
 carte.panneau.ce_qui_se_dit
 carte.panneau.chaleur_quartier
 carte.panneau.chaleur_ville
+carte.panneau.chez_vous
 carte.panneau.cohesion
 carte.panneau.coins_de_vente
 carte.panneau.controle
 carte.panneau.descente
+carte.panneau.descente_en_cours
+carte.panneau.entrer_district
+carte.panneau.entrer_quartier
 carte.panneau.epingles_d_audit
 carte.panneau.exposition
 carte.panneau.file_d_inspection
@@ -598,6 +603,7 @@ carte.panneau.la_patrouille
 carte.panneau.non
 carte.panneau.oui
 carte.panneau.pas_encore_releve
+carte.panneau.precinct_croyance
 carte.panneau.proprete_du_reseau
 carte.panneau.refoulement
 carte.panneau.regime_du_dispatch
@@ -1689,26 +1695,33 @@ horizon.bloc.c_etait_a_portee_ca_s_est_eloigne
 horizon.bloc.ce_palier_est_acquis
 horizon.bloc.ce_qu_on_sait_vraiment
 horizon.bloc.ce_qui_manque_encore
+horizon.bloc.ce_qui_s_ouvre_et_a_quel_prix
 horizon.bloc.ce_qui_s_ouvre_et_pourquoi
 horizon.bloc.deja_prises
 horizon.bloc.etat_inconnu
 horizon.bloc.indisponible
+horizon.bloc.jeton
+horizon.bloc.jetons
 horizon.bloc.l_echelle_des_paliers
 horizon.bloc.l_horizon
 horizon.bloc.l_horizon_se_remplit_en_jouant
 horizon.bloc.la_prendre
 horizon.bloc.les_cartes_viennent_du_monde_pas_du_menu
 horizon.bloc.les_epaules
+horizon.bloc.mis_de_cote
+horizon.bloc.neuf
 horizon.bloc.on_ne_sait_pas_encore_ce_qui_manque_pour_y_arriver
 horizon.bloc.ont_recule
 horizon.bloc.palier
 horizon.bloc.plus_tard
 horizon.bloc.pourquoi_c_est_vide
+horizon.bloc.pris
 horizon.bloc.rien_a_l_horizon
 horizon.bloc.rien_ne_s_ouvre_pour_l_instant
 horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions
 horizon.bloc.vous_avez_commence
 horizon.bloc.vous_n_avez_encore_rien_engage
+horizon.bloc.vu
 horizon.geste.mise_de_cote_elle_revient_demain
 horizon.geste.prendre_une_carte_engage_votre_decision_de_structure_du_jour
 horizon.refus.impossible_de_la_mettre_de_cote_pour_l_instant
