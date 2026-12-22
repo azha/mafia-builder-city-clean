@@ -209,3 +209,8 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 - A1 (légende) : clé non servie, TD-1440 — place tenue.
 - B7/B8 : chrome du shell, TD-1445/1449.
 - TD-1450 : en 16:9, deux bandes latérales (≈125 px à 1080×1920) autour de la ville tenue entière — arbitrage pris pour garder les 18 quartiers atteignables ; à l'user s'il préfère le rognage et un geste de déplacement.
+
+### 22/12 midi — ③ r7 et ⑤ r4 (sur `3a0dce77`)
+- ③ `carte/r7-2026-12-22/rapport.md` : NON APPROUVÉ 2 A / 4 B / 6 C. A1, A2, B1-B4 corrigés (noms à l'échelle de la ville, cerne, lueur continue, bouton « Chaleur »), vus au rendu (250/252), **non re-jugés** (borne : 3ᵉ NOT_APPROVED de suite, f2 à prévenir).
+- ⑤ `decision-du-jour/r4-2026-12-22/rapport.md` : NON APPROUVÉ 0 A / 6 B / 21 C. B1-B4 corrigés (`cf9edfd7`) ; B5 (sous-titre du CTA 3,15:1) = héritage de la maquette (3,22:1), arbitrage DA ; B6 ronds vides = D6, assumé.
+- TD-1451 : ③ les tours cernées de blanc des cadres 22/24 (Le Verre, Place des Comptes, Chancellerie) absentes en jeu ; la maquette de présence du 26/09 ne les montre pas — à confirmer (retrait décidé ?).

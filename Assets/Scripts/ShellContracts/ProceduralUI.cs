@@ -216,6 +216,36 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>Une lueur continue autour d'un tracé : l'alpha décroît au carré de la distance jusqu'à `rayonPx` (les bandes empilées faisaient des paliers).</summary>
+        public static Sprite LueurDeChemin(int largeurPx, int hauteurPx, IList<Vector2> trace, float rayonPx, Color couleur)
+        {
+            var cle = new System.Text.StringBuilder($"lueurchemin:{largeurPx}:{hauteurPx}:{rayonPx:F1}:{ColorKey(couleur)}");
+            foreach (Vector2 v in trace) cle.Append($":{v.x:F1},{v.y:F1}");
+            string key = cle.ToString();
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int w = Mathf.Max(2, largeurPx), h = Mathf.Max(2, hauteurPx);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var p = new Vector2(x + 0.5f, h - 1 - y + 0.5f);
+                    float best = rayonPx;
+                    for (int i = 0; i + 1 < trace.Count; i++) best = Mathf.Min(best, DistancePointSegment(p, trace[i], trace[i + 1]));
+                    float t = 1f - best / rayonPx;
+                    Color c = couleur;
+                    c.a *= t * t;
+                    pixels[y * w + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
         /// <summary>Un polygone PLEIN (règle pair-impair), bord adouci sur un pixel. Coordonnées de texture en convention SVG (y descend), comme `Chemin`.</summary>
         public static Sprite Polygone(int largeurPx, int hauteurPx, IList<Vector2> points, Color couleur)
         {

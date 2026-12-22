@@ -145,9 +145,11 @@ namespace MafiaCleanCity.CityMap
         /// (insensible à l'inclinaison) — **médiane 16 px** sur la maquette contre **10 px** en jeu,
         /// rapport 0,625, avec pour contrôle positif « LE THRENNY », peint dans la texture, qui rend
         /// 18 px des DEUX côtés (×1,000). Le rapport s'applique au corps : 16 ÷ 0,625 = 25,6.</summary>
-        private const int CorpsDuNomUnites = 33;   // capitales 17-18 px à 1080, mesurées sur la référence (juge r6 B1)
+        private const int CorpsDuNomUnites = 28;   // à la largeur de référence : capitales 17-18 px à 1080 (juges r6 B1, r7 B1)
+        private const float LargeurDeReferenceDeLaPeinture = 1313f;   // unités canvas à 1080×2400 ; les noms suivent l’échelle de la ville (juge r7 A1)
+        private float largeurMarquee;
         // `.nbq{font-size:4.6px}` contre `.nomq{font-size:6.6px}` : 26 × 4,6 / 6,6 ≈ 18.
-        private const int CorpsDeLaPresenceUnites = 23;   // même rapport que le nom
+        private const int CorpsDeLaPresenceUnites = 20;   // même rapport que le nom
 
 
         /// <summary>Le plafond d'opacité du halo d'état de contrôle — DÉRIVÉ, pas choisi.
@@ -214,13 +216,17 @@ namespace MafiaCleanCity.CityMap
             var rt = (RectTransform)contourOr.transform;
             rt.anchorMin = boite.min; rt.anchorMax = boite.max; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             Color or = DesignTokens.Current.hudMoneyGold;
-            Color halo = or; halo.a = 0.035f;
-            foreach (var (nom, epaisseur, teinte) in new[] { ("Halo", 8f, halo), ("Trait", 2.2f, or) })
+            Color lueur = or; lueur.a = 0.12f;
+            foreach (var (nom, sprite) in new[]
+            {
+                ("Halo", MafiaCleanCity.Shell.ProceduralUI.LueurDeChemin(texels.x, texels.y, trace, MargeDuContour * PxParUniteViewBox, lueur)),
+                ("Trait", MafiaCleanCity.Shell.ProceduralUI.Chemin(texels.x, texels.y, chemins, 2.2f * PxParUniteViewBox, or)),
+            })
             {
                 GameObject go = NewUI(nom, contourOr.transform);
                 Stretch((RectTransform)go.transform, Vector2.zero, Vector2.zero);
                 Image im = go.AddComponent<Image>();
-                im.sprite = MafiaCleanCity.Shell.ProceduralUI.Chemin(texels.x, texels.y, chemins, epaisseur * PxParUniteViewBox, teinte);
+                im.sprite = sprite;
                 im.raycastTarget = false;
             }
             // au-dessus des sols, sous les noms : après le dernier sol
@@ -242,7 +248,7 @@ namespace MafiaCleanCity.CityMap
         /// ≈ 0,092, arrondi à **0,09** — dérivé, et à remesurer par la garde d'effet plutôt qu'à
         /// croire sur parole.</summary>
         public static readonly Color ContourNomCouleur = new Color(0x08 / 255f, 0x0d / 255f, 0x14 / 255f, 1f);
-        public const float ContourNomDilatation = 0.2f;    // cerne sombre NET autour du nom (juge r6 B2)
+        public const float ContourNomDilatation = 0.6f;    // cerne sombre NET autour du nom (juges r6 B2, r7 B2)
         public bool VillePeinteMontee { get; private set; }
         public Sprite VillePeinteSprite { get; private set; }
         public RectTransform VillePeinteRect => villePeinteRt;
@@ -616,7 +622,7 @@ namespace MafiaCleanCity.CityMap
             piedRt.anchorMin = new Vector2(0f, 0f);
             piedRt.anchorMax = new Vector2(1f, 0f);
             piedRt.pivot = new Vector2(0.5f, 0f);
-            piedRt.sizeDelta = new Vector2(-2f * RootPadding, 40f);
+            piedRt.sizeDelta = new Vector2(-2f * RootPadding, 90f);
             piedRt.anchoredPosition = new Vector2(0f, RootPadding);
             HorizontalLayoutGroup hlg = pied.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 18;
@@ -737,9 +743,9 @@ namespace MafiaCleanCity.CityMap
             img.type = Image.Type.Sliced;
             Button button = Retour.NouveauBouton(btn);
             button.targetGraphic = img;
-            AddLayoutElement(btn, minHeight: 36, flexibleHeight: 0, minWidth: 210, preferredWidth: 210);
+            AddLayoutElement(btn, minHeight: 90, flexibleHeight: 0, minWidth: 340, preferredWidth: 340);   // cible ≈ 25 dp et texte lisible (juge r7 B4)
 
-            toggleLabel = NewText("Label", btn.transform, "", 16, TextAlignmentOptions.Center);
+            toggleLabel = NewText("Label", btn.transform, "", 28, TextAlignmentOptions.Center);
             Stretch((RectTransform)toggleLabel.transform, new Vector2(8, 4), new Vector2(-8, -4));
 
             button.onClick.AddListener(() => SetHeatOverlay(!heatOverlayOn));
@@ -1362,6 +1368,13 @@ namespace MafiaCleanCity.CityMap
         /// <summary>L'approche est un décalage en unités d'écran : si la peinture change de taille (résolution, insets publiés après coup), il est recalculé — sinon on regarde le mauvais quartier.</summary>
         private void LateUpdate()
         {
+            float largeur = villePeinteRt != null ? villePeinteRt.rect.width : 0f;
+            if (largeur > 0f && Mathf.Abs(largeur - largeurMarquee) > 1f)
+            {
+                largeurMarquee = largeur;
+                float e = largeur / LargeurDeReferenceDeLaPeinture;
+                foreach (DistrictCellView c in cells) if (c != null) c.transform.localScale = new Vector3(e, e, 1f);
+            }
             if (EstApproche && celluleApprochee != null && villePeinteRt != null && (villePeinteRt.rect.size - tailleApprochee).sqrMagnitude > 1f)
                 Approcher(celluleApprochee);
         }
