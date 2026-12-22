@@ -156,6 +156,10 @@ namespace MafiaCleanCity.Operational
         private const float CssOffreEcart    = 9f;
         private const float CssOffreBas      = 5f;
         private const float CssOffreHaut     = 36f;   // même gabarit que les plaques de ㉜
+        private const float CssSiteMin       = 34f;   // .dm-site{flex:1 1 0;min-height:34px}
+        private const float CssSitePadY      = 7f;    // .dm-site{padding:7px 10px}
+        private const float CssSiteEcart     = 3f;    // .dm-site .q i{margin-top:3px}
+        private const float OpaciteOffreFermee = 0.45f; // .dm-offre.close{opacity:.45}
         private const float CssRang          = 20f;   // .dm-offre .rg{width:20px;height:20px}
         private const float CssRangCorps     = 9f;
         private const float CssOffreTitre    = 9f;
@@ -502,7 +506,8 @@ namespace MafiaCleanCity.Operational
                 vp.childControlWidth = true; vp.childControlHeight = true;
                 vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
                 NouveauTexte(pen.transform, "Texte",
-                    "<b>Tout produit moins en ce moment.</b> Tant que ça grince, chaque site rend en "
+                    "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.OrPale) + ">"   // `.dm-penal b{color:#f0dfc4}`
+                    + "Tout produit moins en ce moment.</color></b> Tant que ça grince, chaque site rend en "
                     + "dessous de ce qu'il devrait. Ça s'arrête quand on allège.",
                     Px(CssPenal), DemolitionResolvers.PenalEncre, DesignTokens.Current.primaryFont);
             }
@@ -538,7 +543,7 @@ namespace MafiaCleanCity.Operational
         {
             GameObject titron = NouveauUI("TitronSites", zoneCentrale);
             VerticalLayoutGroup vt = titron.AddComponent<VerticalLayoutGroup>();
-            vt.padding = new RectOffset(0, 0, PxTrait(CssTitronBas), PxTrait(CssTitronBas));
+            vt.padding = new RectOffset(0, 0, PxTrait(6f), PxTrait(1f));   // `.dm-col .dm-titron{margin:11px 0 6px}`, moins l'écart de pile (5)
             vt.childControlWidth = true; vt.childControlHeight = true;
             vt.childForceExpandWidth = true; vt.childForceExpandHeight = false;
             // ⚠️ Le titron compte, il ne nomme plus un district : la liste est GLOBALE depuis le
@@ -547,9 +552,10 @@ namespace MafiaCleanCity.Operational
             string entete = DerniersBatiments == null || DerniersBatiments.Length == 0
                 ? "AUCUN SITE À VOUS"
                 : (DerniersBatiments.Length == 1 ? "VOTRE SITE" : $"VOS {DerniersBatiments.Length} SITES");
-            NouveauTexte(titron.transform, "Texte", entete, Px(CssTitron),
-                         DemolitionResolvers.Muet, DesignTokens.Current.primaryFont)
-                .characterSpacing = 22f;
+            TextMeshProUGUI te = NouveauTexte(titron.transform, "Texte", entete, Px(CssTitron),
+                                              DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
+            te.characterSpacing = 22f;
+            te.fontStyle = FontStyles.Bold;   // `.dm-titron{font:600 …}`
 
             if (DerniersBatiments == null || DerniersBatiments.Length == 0)
             {
@@ -564,13 +570,14 @@ namespace MafiaCleanCity.Operational
         {
             bool bloque = b.lieutenant_ids != null && b.lieutenant_ids.Length > 0;
             GameObject go = NouveauUI("Site_" + b.block_id, zoneCentrale);
-            AjouterPlaqueArrondie(go, DemolitionResolvers.BlocFond, DemolitionResolvers.BlocBord, CssRayonPetit);
+            AjouterPlaqueArrondie(go, DemolitionResolvers.BlocFond, DemolitionResolvers.BlocBord, CssRayonMoyen);
             LayoutElement le = go.AddComponent<LayoutElement>();
-            le.preferredHeight = Px(CssOffreHaut); le.minHeight = Px(CssOffreHaut);
+            le.preferredHeight = Px(CssSiteMin); le.minHeight = Px(CssSiteMin);
+            le.flexibleHeight = 1f;   // les rangées se partagent la hauteur libre (le plancher de la fenêtre : `PlancherDeLaFenetre`)
 
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(CssOffrePadX), PxTrait(CssOffrePadX),
-                                       PxTrait(CssOffrePadY), PxTrait(CssOffrePadY));
+                                       PxTrait(CssSitePadY), PxTrait(CssSitePadY));
             h.spacing = Px(CssOffreEcart);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -578,7 +585,7 @@ namespace MafiaCleanCity.Operational
 
             GameObject q = NouveauUI("Q", go.transform);
             VerticalLayoutGroup vq = q.AddComponent<VerticalLayoutGroup>();
-            vq.spacing = Px(2f);
+            vq.spacing = Px(CssSiteEcart);
             vq.childAlignment = TextAnchor.MiddleLeft;
             vq.childControlWidth = true; vq.childControlHeight = true;
             vq.childForceExpandWidth = true; vq.childForceExpandHeight = false;
@@ -590,9 +597,16 @@ namespace MafiaCleanCity.Operational
             // lue, la rangée porte son verdict — c'est ce qui rend le classement du geste visible
             // au lieu d'être promis.
             string lieu = LieuDuSite(b);
-            string sous = (lieu.Length > 0 ? lieu + " · " : "") + DemolitionResolvers.NomDeType(b.operational_type);
+            string type = DemolitionResolvers.NomDeType(b.operational_type);
+            type = char.ToLowerInvariant(type[0]) + type.Substring(1);   // en milieu de ligne (cadre 149 : « · une presse »)
+            string sous = (lieu.Length > 0 ? lieu + " · " : "") + type;
             if (fichesParSite.TryGetValue(b.building, out GetFrictionNodesResponseDto fs))
-                sous += " · " + DemolitionResolvers.PhraseDeRapport(fs.output_to_friction_ratio_bucket);
+            {
+                string rapport = DemolitionResolvers.PhraseDeRapport(fs.output_to_friction_ratio_bucket);
+                if (fs.output_to_friction_ratio_bucket == "poor")   // `.dm-site .q i em{color:#d97a6a}`
+                    rapport = "<color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.Rouge) + ">" + rapport + "</color>";
+                sous += " · " + rapport;
+            }
             NouveauTexte(q.transform, "Sous", sous,
                          Px(CssOffreSous), DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
 
@@ -657,10 +671,11 @@ namespace MafiaCleanCity.Operational
             }
             else
             {
-                EcrireDit(pied, "Vous avez déjà tranché ", "une chose de structure", " aujourd'hui.");
+                EcrireDit(pied, "Vous avez déjà tranché une chose de structure aujourd'hui.", "", "");
                 ConstruireGeste(pied, "CONFIRMER — LE RASER", "plus de décision aujourd'hui", true, true, null);
-                ConstruireRien(pied, "Raser un site compte comme la décision de structure du jour",
-                    ", au même titre que confier ou reprendre une charge. Ce sera pour demain.");
+                ConstruireRien(pied, "la décision de structure du jour",
+                    ", au même titre que confier ou reprendre une charge. Ce sera pour demain.",
+                    "Raser un site compte comme ");
             }
 
             if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
@@ -701,7 +716,7 @@ namespace MafiaCleanCity.Operational
             hh.childControlWidth = true; hh.childControlHeight = true;
             hh.childForceExpandWidth = false; hh.childForceExpandHeight = false;
             TextMeshProUGUI titre = NouveauTexte(h4.transform, "Nom",
-                batimentVise != null ? NomDuSite(batimentVise) : "Ce site", Px(CssFicheTitre),
+                batimentVise != null ? TitreDeFiche(batimentVise) : "Ce site", Px(CssFicheTitre),
                 DemolitionResolvers.FicheEncre, DesignTokens.Current.hudSerifFont);
             titre.fontStyle = FontStyles.Bold;
             titre.GetComponent<LayoutElement>().flexibleWidth = 1f;
@@ -714,7 +729,7 @@ namespace MafiaCleanCity.Operational
 
             LigneDeFiche(go.transform, "ce_qu_il_rapporte", "CE QU'IL RAPPORTE",
                          DemolitionResolvers.PhraseDeRendement(f.output_value_bucket),
-                         DemolitionResolvers.CouleurDeRendement(f.output_value_bucket), false);
+                         DemolitionResolvers.CouleurDeRendement(f.output_value_bucket), true);
             LigneDeFiche(go.transform, "ce_qu_il_gene_autour", "CE QU'IL GÊNE AUTOUR",
                          DemolitionResolvers.PhraseDeFriction(f.friction_load_bucket),
                          DemolitionResolvers.CouleurDeFriction(f.friction_load_bucket), true);
@@ -730,6 +745,7 @@ namespace MafiaCleanCity.Operational
 
             if (f.output_to_friction_ratio_bucket == "poor")
             {
+                Espaceur(go.transform, CssVerdictHaut);
                 GameObject verdict = NouveauUI("Verdict", go.transform);
                 Image vb = AjouterImage(verdict);
                 vb.sprite = ProceduralUI.RoundedRectMask(PxTrait(CssRayonPetit));
@@ -784,7 +800,15 @@ namespace MafiaCleanCity.Operational
                            "Deux offres, classées. Elles ne restent pas ouvertes longtemps.");
 
             GameObject parc = NouveauUI("Parcelle", zoneCentrale);
-            Image bord = AjouterImage(parc);
+            Image fondParc = AjouterImage(parc);   // `.dm-parcelle{background:#1c1e19}`, le pointillé par-dessus
+            fondParc.sprite = ProceduralUI.RoundedRectMask(PxTrait(CssRayonMoyen));
+            fondParc.type = Image.Type.Sliced;
+            fondParc.color = DemolitionResolvers.ParcelleFond;
+            fondParc.raycastTarget = false;
+            GameObject pointille = NouveauUI("Bord", parc.transform);
+            pointille.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)pointille.transform);
+            Image bord = AjouterImage(pointille);
             // ⚠️ LE PAS DES TIRETS N'EST PAS MESURÉ, ET JE LE DIS PLUTÔT QUE DE L'AFFIRMER.
             // La maquette écrit `border:2px dashed` : la longueur du tiret et du vide sont alors
             // choisies par le NAVIGATEUR, pas par la CSS — aucune valeur à recopier. J'ai pris
@@ -814,7 +838,7 @@ namespace MafiaCleanCity.Operational
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
             TextMeshProUGUI pb = NouveauTexte(parc.transform, "Titre",
-                blocLibere > 0 ? $"Parcelle libre — bloc {blocLibere}" : "Parcelle libre",
+                TitreDeParcelle(),
                 Px(CssParcTitre), DemolitionResolvers.ParcelleEncre, DesignTokens.Current.hudSerifFont);
             pb.fontStyle = FontStyles.Bold; pb.alignment = TextAlignmentOptions.Center;
             TextMeshProUGUI pi = NouveauTexte(parc.transform, "Sous",
@@ -876,8 +900,9 @@ namespace MafiaCleanCity.Operational
                                 autre == null || jetonPris, false,
                                 autre != null && !jetonPris
                                     ? (System.Action)(() => StartCoroutine(Prendre(autre))) : null);
-                ConstruireRien(pied, "Une offre de remplacement se ferme",
-                    " — prise, expirée, ou retirée. Ce n'est pas une liste qui attend.");
+                ConstruireRien(pied, "se ferme",
+                    " — prise, expirée, ou retirée. Ce n'est pas une liste qui attend.",
+                    "Une offre de remplacement ");
             }
             else
             {
@@ -895,6 +920,14 @@ namespace MafiaCleanCity.Operational
             }
 
             if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
+        }
+
+        /// <summary>« Parcelle libre — {district}, îlot {n} » (cadres 83/84) ; le district n'est dit que si le site rasé dans cette session est bien celui-là.</summary>
+        private string TitreDeParcelle()
+        {
+            if (blocLibere <= 0) return "Parcelle libre";
+            bool connu = batimentVise != null && batimentVise.block_id == blocLibere && !string.IsNullOrEmpty(batimentVise.district_name);
+            return connu ? $"Parcelle libre — {batimentVise.district_name}, îlot {blocLibere}" : $"Parcelle libre — îlot {blocLibere}";
         }
 
         private static ReplacementOptionDto PremiereOffreOuverte(ReplacementOptionDto[] offres, int rang)
@@ -984,6 +1017,18 @@ namespace MafiaCleanCity.Operational
             tt.characterSpacing = 12f;   // .tag{letter-spacing:.8px} sur 6,6px
 
             if (!fermee) RendreCliquable(go, () => StartCoroutine(Prendre(o)));
+            else Voiler(go);
+        }
+
+        /// <summary>`.dm-offre.close{opacity:.45}` : couleurs PRÉ-MÉLANGÉES au fond de l'écran en sRGB (un alpha uGUI composé en linéaire éteindrait bien davantage).</summary>
+        private static void Voiler(GameObject go)
+        {
+            foreach (Graphic g in go.GetComponentsInChildren<Graphic>(true))
+            {
+                Color voile = Color.Lerp(DemolitionResolvers.FondMilieu, g.color, OpaciteOffreFermee);
+                voile.a = g.color.a;
+                g.color = voile;
+            }
         }
 
         private void RendreEtatIndisponible()
@@ -1068,6 +1113,13 @@ namespace MafiaCleanCity.Operational
             return string.IsNullOrEmpty(b.district_name)
                 ? $"Local sans enseigne — îlot {b.block_id}"
                 : $"Local sans enseigne — {b.district_name}, îlot {b.block_id}";
+        }
+
+        /// <summary>Le titre de la fiche cartonnée (cadre 80) : « {enseigne} — {district}, îlot {n} », sur deux lignes s'il le faut.</summary>
+        private static string TitreDeFiche(DistrictBuildingDto b)
+        {
+            string lieu = LieuDuSite(b);
+            return lieu.Length > 0 ? NomDuSite(b) + " — " + lieu : NomDuSite(b);
         }
 
         /// <summary>Le lieu du site (㉝·80 « Imprimerie Skeld — Les Friches, îlot 1604 »), en SOUS-LIGNE.
@@ -1208,6 +1260,9 @@ namespace MafiaCleanCity.Operational
             // course à parcourir. Sans lui, la zone couperait et il n'y aurait rien à faire défiler.
             ContentSizeFitter csf = contenu.AddComponent<ContentSizeFitter>();
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // `.dm-col{display:flex}` : le contenu fait AU MOINS la fenêtre, pour que les rangées de sites se partagent le reste
+            v.padding.bottom = PxTrait(CssTetePadBas);
+            fenetre.AddComponent<PlancherDeLaFenetre>().contenu = contenu.AddComponent<LayoutElement>();
             return rtc;
         }
 
@@ -1289,7 +1344,7 @@ namespace MafiaCleanCity.Operational
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             TextMeshProUGUI t = NouveauTexte(go.transform, "Texte",
                 (string.IsNullOrEmpty(avant) ? "" : "<i>" + avant + "</i>")
-                + "<b>" + gras + "</b>"
+                + (string.IsNullOrEmpty(gras) ? "" : "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.TitreVif) + ">" + gras + "</color></b>")
                 + (string.IsNullOrEmpty(apres) ? "" : "<i>" + apres + "</i>"),
                 Px(CssDit), DemolitionResolvers.DitEncre, DesignTokens.Current.hudSerifFont);
             t.fontStyle = FontStyles.Normal;
@@ -1335,17 +1390,18 @@ namespace MafiaCleanCity.Operational
             if (!mort && action != null) RendreCliquable(go, action);
         }
 
-        private void ConstruireRien(Transform parent, string gras, string reste)
+        private void ConstruireRien(Transform parent, string gras, string reste, string avant = "")
         {
             GameObject go = NouveauUI("Rien", parent);
-            AjouterFiletGauche(go, DemolitionResolvers.BlocBord, CssFiletEpais);
+            AjouterFiletGauche(go, DemolitionResolvers.RienFilet, CssFiletEpais);
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(CssRienPadX), PxTrait(CssRienPadX),
                                        PxTrait(CssRienPadY), PxTrait(CssRienPadY));
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            NouveauTexte(go.transform, "Texte", "<b>" + gras + "</b>" + reste, Px(CssRien),
-                         DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
+            NouveauTexte(go.transform, "Texte",
+                         avant + "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.DitEncre) + ">" + gras + "</color></b>" + reste,
+                         Px(CssRien), DemolitionResolvers.RienEncre, DesignTokens.Current.primaryFont);
         }
 
         // ═══ Primitives — dupliquées par convention ══════════════════════════════════════════
@@ -1537,7 +1593,7 @@ namespace MafiaCleanCity.Operational
         // ── la fiche cartonnée : le seul bloc CLAIR de tout le corpus d'écrans ──
         public static readonly Color FicheCarton = Hex(0xe9, 0xe4, 0xd4);
         public static readonly Color FicheEncre  = Hex(0x2a, 0x2a, 0x22);
-        public static readonly Color FicheMuet   = Hex(0x7f, 0x7a, 0x63);
+        public static readonly Color FicheMuet   = Hex(0x69, 0x65, 0x52);
         public static readonly Color FicheFilet  = Hex(0xc2, 0xbd, 0xa4);
         public static readonly Color FicheDos    = Hex(0x8c, 0x7a, 0x3f);
 
@@ -1553,7 +1609,7 @@ namespace MafiaCleanCity.Operational
         public static readonly Color ParcelleEncre = Hex(0xc9, 0xcb, 0xb8);
         public static readonly Color OffreUneFond  = Hex(0x26, 0x21, 0x17);
         public static readonly Color OffreUneBord  = Hex(0x5a, 0x4a, 0x2a);
-        public static readonly Color TagFerme      = Hex(0x8b, 0x6a, 0x6a);
+        public static readonly Color TagFerme      = Hex(0x98, 0x79, 0x79);
 
         public static readonly Color Or        = Hex(0xd9, 0xab, 0x4e);
         public static readonly Color OrSombre  = Hex(0x5a, 0x4a, 0x2a);
@@ -1568,8 +1624,12 @@ namespace MafiaCleanCity.Operational
         public static readonly Color GesteRougeBord = Hex(0x5c, 0x2a, 0x2a);
         public static readonly Color GesteMortFond  = Hex(0x1c, 0x14, 0x14);
         public static readonly Color GesteMortBord  = Hex(0x4a, 0x3a, 0x3a);
-        public static readonly Color GesteMortEncre = Hex(0x8b, 0x6a, 0x6a);
-        public static readonly Color GesteMortSous  = Hex(0x7a, 0x60, 0x60);
+        public static readonly Color GesteMortEncre = Hex(0x98, 0x79, 0x79);
+        public static readonly Color GesteMortSous  = Hex(0x96, 0x7a, 0x7a);
+
+        public static readonly Color ParcelleFond = Hex(0x1c, 0x1e, 0x19);
+        public static readonly Color RienFilet    = Hex(0x3b, 0x46, 0x50);
+        public static readonly Color RienEncre    = Hex(0x8d, 0x99, 0xa6);
 
         private static readonly Color Vert   = Hex(0x7f, 0xc9, 0x9a);
         private static readonly Color Ambre  = Hex(0xe0, 0x8a, 0x5a);
