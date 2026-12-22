@@ -1,0 +1,15 @@
+  page de l'atelier : /home/erutheone/project/atelier3d-mafia/ecrans-brennar-6.html
+  rendus (hors dépôt) : /home/erutheone/.cache/claude-tmp/claude-1000/s/538085354212/scratchpad/rendus2
+  cadre 131 -> sortie  : 1080x2102  pixels non noirs : 39%
+  cadre 133 -> sortie  : 1080x2102  pixels non noirs : 32%
+  cadre 135 -> sortie  : 1080x2102  pixels non noirs : 25%
+
+=== contrôles ===
+  ouvert reference-1080x2102.png                    1080x2102
+  ouvert cadre-131.png                              1080x2102
+  [PASS] POSITIF — cadre 131 re-rendu == référence livrée : écart 0.000 % (seuil 0,05 %)
+  ouvert reference-vocabulaire-1080x2102.png        1080x2102
+  [PASS] NÉGATIF — le cadre 143 livré DIFFÈRE du 131 : écart 42.618 % (seuil 2 %)
+  [PASS] taille du cadre 133 : 1080x2102
+  [PASS] taille du cadre 135 : 1080x2102
+  (4 contrôle(s), tous PASS)

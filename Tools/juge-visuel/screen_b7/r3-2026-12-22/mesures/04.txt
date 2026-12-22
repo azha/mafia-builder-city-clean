@@ -1,0 +1,52 @@
+=== les quatre lignes d'acteur : fond de ligne et couleur du nom ===
+  ouvert cadre-133.png                              1080x2102
+  --- REF 133 (u=1038) ---
+    ligne 1 (y 861..951)  fond=(17, 24, 35)  nom=(234, 224, 200)  contraste=13.57:1
+    ligne 2 (y 980..1068)  fond=(17, 24, 35)  nom=(234, 224, 200)  contraste=13.57:1
+    ligne 3 (y 1098..1188)  fond=(17, 24, 35)  nom=(234, 224, 200)  contraste=13.57:1
+    ligne 4 (y 1216..1305)  fond=(14, 19, 24)  nom=(113, 109, 99)  contraste=3.62:1
+    zone DROITE de la ligne 1 : fond=(17, 24, 35) encre=(125, 179, 106)   contraste=7.23:1
+  ouvert E12_Dossier_Acteurs_1080x2400.png          1080x2400
+  --- CAP Acteurs (u=1044) ---
+    ligne 1 (y 938..1029)  fond=(13, 22, 34)  nom=(234, 224, 200)  contraste=13.85:1
+    ligne 2 (y 1059..1149)  fond=(13, 22, 34)  nom=(234, 224, 200)  contraste=13.85:1
+    ligne 3 (y 1180..1270)  fond=(13, 22, 34)  nom=(234, 224, 200)  contraste=13.85:1
+    ligne 4 (y 1301..1391)  fond=(13, 15, 19)  nom=(114, 109, 97)  contraste=3.72:1
+    zone DROITE de la ligne 1 : fond=(13, 13, 22) encre=(122, 131, 141)   contraste=5.03:1
+
+=== `.ac.parti` (opacity .45) : pixel RÉSULTANT vs prédiction sRGB ===
+  ouvert cadre-133.png                              1080x2102
+  REF 133      fond `.elast`=(13, 15, 16)  fond ligne pleine=(17, 24, 35)
+               fond translucide MESURÉ (14, 19, 24) / PRÉDIT sRGB (15, 19, 25)  Δmax=1
+               nom  translucide MESURÉ (113, 109, 99) / PRÉDIT sRGB (112, 109, 99)  Δmax=1
+  ouvert E12_Dossier_Acteurs_1080x2400.png          1080x2400
+  CAP Acteurs  fond `.elast`=(13, 13, 13)  fond ligne pleine=(13, 22, 34)
+               fond translucide MESURÉ (13, 15, 19) / PRÉDIT sRGB (13, 17, 22)  Δmax=3
+               nom  translucide MESURÉ (114, 109, 97) / PRÉDIT sRGB (112, 108, 97)  Δmax=2
+
+=== couche globale sur le SEUL panneau (liseré compris) ===
+  ouvert cadre-131.png                              1080x2102
+  REF 131      1038x1613  luminance moy.=0.0417  densité=12.39%
+      (17, 24, 34):27%  (11, 14, 18):23%  (15, 21, 28):21%  (24, 28, 31):16%  (131, 122, 94):8%  (13, 16, 20):5%
+  ouvert E12_Dossier_Pistes_1080x2400.png           1080x2400
+  CAP Pistes   1044x1671  luminance moy.=0.0364  densité=13.25%
+      (13, 22, 34):32%  (13, 13, 14):19%  (13, 18, 26):18%  (17, 22, 28):16%  (73, 72, 65):13%  (13, 22, 35):1%
+  ouvert cadre-133.png                              1080x2102
+  REF 133      1038x1613  luminance moy.=0.0242  densité= 7.68%
+      (17, 24, 35):32%  (13, 16, 18):20%  (11, 14, 17):14%  (15, 22, 31):14%  (14, 19, 24):12%  (81, 76, 64):7%
+  ouvert E12_Dossier_Acteurs_1080x2400.png          1080x2400
+  CAP Acteurs  1044x1671  luminance moy.=0.0282  densité= 9.82%
+      (13, 22, 34):35%  (15, 20, 27):20%  (13, 13, 14):20%  (13, 16, 22):12%  (66, 64, 55):10%  (11, 16, 24):4%
+  ouvert cadre-135.png                              1080x2102
+  REF 135      1038x1613  luminance moy.=0.0206  densité= 6.83%
+      (13, 15, 16):36%  (14, 20, 29):31%  (11, 13, 14):20%  (46, 51, 51):7%  (11, 16, 23):6%  (17, 16, 19):1%
+  ouvert E12_Dossier_Vide_1080x2400.png             1080x2400
+  CAP Vide     1044x1671  luminance moy.=0.0208  densité= 7.44%
+      (13, 13, 13):49%  (13, 22, 34):20%  (14, 20, 28):17%  (61, 63, 58):6%  (12, 16, 25):4%  (13, 13, 22):3%
+
+=== contrôles ===
+  [PASS] POSITIF — la ligne 3 (grise, NON translucide) a le même nom des deux côtés : (234, 224, 200) vs (234, 224, 200)
+  [PASS] NÉGATIF — la ligne 4 (translucide) est nettement plus sombre que la ligne 3 : réf (14, 19, 24) < (17, 24, 35) ; jeu (13, 15, 19) < (13, 22, 34)
+  [PASS] POSITIF — la prédiction sRGB tombe juste sur la RÉFÉRENCE (donc le modèle est bon) : Δmax=1/255
+  [PASS] couche globale de l'état VIDE (le moins dépendant des corps) : luminance à ≤ 5 % : 0.0206 -> 0.0208
+  (4 contrôle(s), tous PASS)

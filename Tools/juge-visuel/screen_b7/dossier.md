@@ -84,3 +84,6 @@ Un finding par ligne, dans UNE table :
 - les notes d'implémentation du chantier ;
 - les rapports des juges précédents (`Tools/juge-visuel/screen_b7/r<k>/`, k < 1) — aucun ici, r1.
 - toute capture « avant » — sauf si listée ci-dessus avec la preuve qu'UNE seule variable change.
+
+## Écarts ASSUMÉS (f2 23/12 — TD-1506)
+- Le client rend les cadres 150/151 (« PROPOSÉ », gestes joueur) : panneau « fenêtre des acteurs », fenêtre 3 en bouton, « acteurs qui tiennent », bouton Renseignement par acteur, note de pied, compteur « pistes chaudes ». Ne pas les compter contre 131-136.
