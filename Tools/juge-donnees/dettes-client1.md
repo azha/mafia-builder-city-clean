@@ -214,3 +214,6 @@ Journaux : `~/project/mafia-builder-city-clean/Logs/suite-complete-2026-11-12/ru
 - ③ `carte/r7-2026-12-22/rapport.md` : NON APPROUVÉ 2 A / 4 B / 6 C. A1, A2, B1-B4 corrigés (noms à l'échelle de la ville, cerne, lueur continue, bouton « Chaleur »), vus au rendu (250/252), **non re-jugés** (borne : 3ᵉ NOT_APPROVED de suite, f2 à prévenir).
 - ⑤ `decision-du-jour/r4-2026-12-22/rapport.md` : NON APPROUVÉ 0 A / 6 B / 21 C. B1-B4 corrigés (`cf9edfd7`) ; B5 (sous-titre du CTA 3,15:1) = héritage de la maquette (3,22:1), arbitrage DA ; B6 ronds vides = D6, assumé.
 - TD-1451 : ③ les tours cernées de blanc des cadres 22/24 (Le Verre, Place des Comptes, Chancellerie) absentes en jeu ; la maquette de présence du 26/09 ne les montre pas — à confirmer (retrait décidé ?).
+- ① `ecran-principal/r13-2026-12-22/rapport.md` : NON APPROUVÉ 1 A / 4 B / 3 C. A1 (pastilles sur les libellés) et B4 (« Acheter un local ») corrigés, 331/331, non re-jugés (13ᵉ tour).
+- TD-1452 (B1/B2, 1080×2400) : fond 1080×1920 en pixels natifs complété d'aplats. Option 1 : agrandir ~1,25 (recadre ~10 % par côté, moins net ; touche pp-F1/F2, nav-F4, probablement NavD12) ; option 2 : fond plus haut de l'atelier.
+- TD-1453 (B3 volumes gris sans texture en haut de scène ; contraste des libellés 3,74 sur toit clair) : non traité.

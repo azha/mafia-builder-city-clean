@@ -166,15 +166,13 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(img.enabled, "⛔ `TypeIcon` désactivé — présent et invisible");
             Assert.IsNotNull(img.sprite, "⛔ `TypeIcon` sans sprite — l'asset n'a pas été chargé");
 
-            // Géométrie : le glyphe est POSÉ SUR la bande du libellé, jamais dedans. Un glyphe qui
-            // recouvre le libellé retire ce que le libellé apporte — et l'arbitrage de DA est que le
-            // libellé NOMME, le glyphe fait seulement RECONNAÎTRE.
+            // Géométrie : le glyphe est au-dessus de l'ancre, le libellé dessous (juge ① r13 A1) — ils ne se recouvrent pas. Un glyphe qui
+            // recouvre le libellé retire ce que le libellé apporte — et l'arbitrage de DA est que le libellé NOMME, le glyphe RECONNAÎT.
             var iconRt = (RectTransform)icone;
             var labelRt = (RectTransform)cellCouverte.Find("TypeLabel");
             Assert.IsNotNull(labelRt, "⛔ le libellé a disparu — jamais de glyphe SEUL");
-            Assert.GreaterOrEqual(iconRt.anchoredPosition.y, labelRt.sizeDelta.y - 0.01f,
-                $"⛔ le glyphe ({iconRt.anchoredPosition.y}) mord sur la bande du libellé "
-                + $"({labelRt.sizeDelta.y}) — il en recouvrirait le texte.");
+            Assert.GreaterOrEqual(iconRt.anchoredPosition.y, labelRt.anchoredPosition.y - 0.01f,
+                $"⛔ le glyphe ({iconRt.anchoredPosition.y}) mord sur le libellé (bord haut {labelRt.anchoredPosition.y}).");
             Assert.Greater(iconRt.sizeDelta.x, 0f, "⛔ glyphe de largeur nulle — présent, invisible");
             Assert.AreEqual(iconRt.sizeDelta.x, iconRt.sizeDelta.y, 0.01f, "le glyphe est carré");
 

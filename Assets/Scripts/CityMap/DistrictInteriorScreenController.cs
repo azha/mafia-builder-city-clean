@@ -708,6 +708,7 @@ namespace MafiaCleanCity.CityMap
                     playerBuildingLocalPositions.Add(
                         cellsRt.anchoredPosition + ((RectTransform)cell.transform).anchoredPosition);
                 }
+                DegagerLesLibelles(cellsRt);
 
                 // ⛔⛔ L'INVENTAIRE DE LA HIÉRARCHIE — le seul instrument qui puisse voir ce qu'aucun
                 //    `grep` ne trouvera. Un juge ⊥ a mesuré les badges sur une maille de pas
@@ -1113,7 +1114,7 @@ namespace MafiaCleanCity.CityMap
             if (!spriteDiscrimine && rangDansBloc == 0)
             {
                 TextMeshProUGUI label = NewText("TypeLabel", cell.transform, string.Join("\n", motsDeLAncre),
-                    9, TextAlignmentOptions.Bottom);
+                    9, TextAlignmentOptions.Top);
                 // ①-5 (r9 B3) — le corps était 9 unités de CANVAS, pas 9 px de maquette : capitale mesurée à 1,81 CSS (5 px),
                 // 29 % des libellés du dock du canon (6,33 CSS). Le corps passe par `EchelleMaquette`, comme la fiche : 9 px
                 // CSS (capitale ≈ 6,3 CSS, celle du dock). Une ligne par mot, jamais coupée : la boîte suit le texte.
@@ -1125,7 +1126,7 @@ namespace MafiaCleanCity.CityMap
                 float hauteurLabel = Mathf.Max(cellH * 0.2f, encre.y);
                 RectTransform labelRt = (RectTransform)label.transform;
                 labelRt.anchorMin = labelRt.anchorMax = new Vector2(0.5f, 0f);
-                labelRt.pivot = new Vector2(0.5f, 0f);
+                labelRt.pivot = new Vector2(0.5f, 1f);
                 labelRt.sizeDelta = new Vector2(largeurLabel, hauteurLabel);
                 // ⛔ LE LIBELLÉ SE PLIE, L'ANCRE NON. Une parcelle du fond est à 2,66 px du bord
                 //    (mesuré sur `VERGE_D_JOUR_FINAL.json`), et le semis en rapproche d'autres :
@@ -1139,7 +1140,8 @@ namespace MafiaCleanCity.CityMap
                 float demiCadreX = anchorMap?.image != null && scaleFactor > 0f
                     ? (anchorMap.image.w / scaleFactor) * 0.5f : 0f;
                 float replieX = DistrictBackgroundAnchor.ReplierDansLeCadre(xAncre, largeurLabel, demiCadreX);
-                labelRt.anchoredPosition = new Vector2(replieX - localPos.x, 0f);
+                // juge ① r13 A1 (22/12) : le badge est à l'ancre et ne bouge pas — c'est le mot qui passe DESSOUS (bord haut sous l'anneau de sélection).
+                labelRt.anchoredPosition = new Vector2(replieX - localPos.x, HautDuLibelleY);
                 label.color = DesignTokens.Current.onSurfacePrimary;
                 TrackText(label);
 
@@ -1173,9 +1175,7 @@ namespace MafiaCleanCity.CityMap
                     iconRt.anchorMin = iconRt.anchorMax = new Vector2(0.5f, 0f);
                     iconRt.pivot = new Vector2(0.5f, 0f);
                     iconRt.sizeDelta = new Vector2(cote, cote);
-                    // Posé SUR la bande du libellé, jamais dedans : le libellé occupe cellH*0.2.
-                    // Le glyphe SUIT le libellé : ils se lisent comme un bloc, et les séparer
-                    // serait un défaut pire que celui qu'on répare.
+                    // Au-dessus de l'ancre, à la hauteur d'une bande de libellé ; le libellé, lui, est sous l'ancre (juge ① r13 A1).
                     iconRt.anchoredPosition = new Vector2(replieX - localPos.x, hauteurLabel);
                 }
             }
@@ -1254,6 +1254,56 @@ namespace MafiaCleanCity.CityMap
         // hiérarchie inversée — le marqueur secondaire (24 px) écrasait le primaire (12 à 20).
         private const float BadgeDiametrePx = 26f;
         private const int BadgeTextureResPx = 64;
+
+        // juge ① r13 A1 : aucune pastille sur les lettres. Le libellé naît sous son badge (anneau de sélection compris) ; les parcelles sont assez
+        // serrées pour qu'un badge ou un médaillon VOISIN tombe encore dedans ⇒ le libellé, et lui seul, descend jusqu'à être libre (d'un autre
+        // libellé aussi). On mesure l'ENCRE, pas la boîte : la boîte a la largeur de la cellule, bien plus large que le mot.
+        private const float LibelleEcartPx = 2f;
+        private const float HautDuLibelleY = BadgeDiametrePx * 0.55f - SelectionMargePx * 0.5f - LibelleEcartPx;
+
+        private static void DegagerLesLibelles(RectTransform cellules)
+        {
+            var pastilles = new List<Rect>();
+            var libelles = new List<RectTransform>();
+            foreach (Transform cellule in cellules)
+                foreach (Transform t in cellule)
+                {
+                    if (t.name == "TypeLabel") libelles.Add((RectTransform)t);
+                    bool badge = t.name == "OwnershipBadge";
+                    if (!badge && !t.name.StartsWith("LieutenantMarker_")) continue;
+                    Rect r = RectDans(cellules, (RectTransform)t);
+                    float marge = badge ? SelectionMargePx * 0.5f : 0f;
+                    pastilles.Add(Rect.MinMaxRect(r.xMin - marge, r.yMin - marge, r.xMax + marge, r.yMax + marge));
+                }
+            // du haut vers le bas : le mot du haut garde sa place, ceux d'en dessous lui cèdent — la descente ne s'enchaîne pas à rebours
+            libelles.Sort((a, b) => RectDans(cellules, b).yMax.CompareTo(RectDans(cellules, a).yMax));
+            foreach (RectTransform libelle in libelles)
+            {
+                Rect boite = RectDans(cellules, libelle);
+                TextMeshProUGUI mot = libelle.GetComponent<TextMeshProUGUI>();
+                Vector2 encre = mot.GetPreferredValues(mot.text);   // centrée dans la boîte, calée en haut
+                Rect r = new Rect(boite.center.x - encre.x * 0.5f, boite.yMax - encre.y, encre.x, encre.y);
+                float descente = 0f;
+                // Ne fait que descendre ⇒ termine ; on repart de zéro à chaque pas, une pastille déjà passée pouvant être plus haute que la suivante.
+                for (int i = 0; i < pastilles.Count; i++)
+                {
+                    Rect p = pastilles[i];
+                    if (!p.Overlaps(new Rect(r.x, r.y - descente, r.width, r.height))) continue;
+                    descente = r.yMax - p.yMin + LibelleEcartPx;
+                    i = -1;
+                }
+                libelle.anchoredPosition -= new Vector2(0f, descente);
+                pastilles.Add(new Rect(r.x, r.y - descente, r.width, r.height));
+            }
+        }
+
+        private static Rect RectDans(RectTransform espace, RectTransform rt)
+        {
+            var coins = new Vector3[4];
+            rt.GetWorldCorners(coins);
+            Vector2 min = espace.InverseTransformPoint(coins[0]), max = espace.InverseTransformPoint(coins[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
 
         /// <summary>Le badge de la cellule, créé au premier besoin. Placé sur l'EMPREINTE mesurée du
         /// bâtiment (mêmes valeurs que le socle et les marqueurs de lieutenant), au-dessus de la
@@ -2703,7 +2753,8 @@ namespace MafiaCleanCity.CityMap
         //   · l'achat passe par le CONTRAT `IAcheteurDeLocal` (le shell lance `BuildingCardClient`, que `CityMap` ne voit pas) ;
         //   · le coût est DIT avant l'appui (argent propre + la décision de structure du jour), sans montant (R2.2).
         // ══════════════════════════════════════════════════════════════════════════════════════
-        private const float AchatEntreeLargeurCss = 170f, AchatEntreeHauteurCss = 22f;
+        private const float AchatEntreeLargeurCss = 170f, AchatEntreeHauteurCss = 39.81f;   // hauteur de `.btn` au canon (celle des boutons de la fiche)
+        private const float AchatEntreeRayonCss = 9f, AchatEntreeTexteCss = 11.5f, AchatEntreeMargeCss = 16f, AchatEntreeBordAlpha = 0.165f;   // `.btn.ligne`
         private const float AchatMargeCss = 14f, AchatEspaceCss = 8f, AchatLigneCss = 30f, AchatBoutonCss = 40f;
         private const float AchatPuceLargeurCss = 64f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
         private const float AchatTailleTitreCss = 14f, AchatTailleCorpsCss = 12f, AchatTaillePetiteCss = 10f;
@@ -2781,19 +2832,36 @@ namespace MafiaCleanCity.CityMap
         /// <summary>L'ENTRÉE : sous le titre du district (enfant du titre — la racine garde ses cinq nœuds nommés). Un seul `Button`, un seul `onClick`.</summary>
         private void ConstruireEntreeAchat(Transform titre)
         {
-            Color invisible = Color.white; invisible.a = 0f;
-            Button b = NouveauBoutonDAchat(titre, "Entree_AcheterUnLocal", AchatDuLocal.MotBouton, AchatTailleCorpsCss,
-                                           TextAlignmentOptions.MidlineLeft, DesignTokens.Current.hudCreme, invisible, BasculerAchat,
-                                           EtatDAchat(false));   // juge ① r12 (22/12) : le mot posé nu sur la 3D se lisait à 2,00:1 — plaque neutre OPAQUE des puces
+            // juge ① r13 B4 : la forme de `.btn.ligne` au canon (capitales, centré, rayon 9, filet, sans souligné), sur un fond OPAQUE — posé sur la
+            // 3D, le voile `#ffffff0a` du canon ne portait pas le mot (juge r12 : 2,00:1). Le sprite arrondi EST le fond : aucun angle droit dessous.
+            Color fond = DesignTokens.Current.ficheGlassTop;
+            fond.a = 1f;
+            Button b = NouveauBoutonDAchat(titre, "Entree_AcheterUnLocal", AchatDuLocal.MotBouton, AchatEntreeTexteCss,
+                                           TextAlignmentOptions.Center, DesignTokens.Current.hudCreme, fond, BasculerAchat);
             achatEntree = b.gameObject;
+            Image zone = achatEntree.GetComponent<Image>();
+            zone.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(FDi(AchatEntreeRayonCss));
+            zone.type = Image.Type.Sliced;
+            bool atteignable;
+            Color bord = MafiaCleanCity.Shell.ProceduralUI.CouleurPourMelangeLineaire(Color.white, fond, AchatEntreeBordAlpha, out atteignable);
+            Image filet = NewUIRendu("Filet", achatEntree.transform).AddComponent<Image>();
+            filet.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectOutline(FDi(AchatEntreeRayonCss), FD(1f), bord);
+            filet.type = Image.Type.Sliced;
+            filet.raycastTarget = false;
+            Stretch((RectTransform)filet.transform, Vector2.zero, Vector2.zero);
+
+            TextMeshProUGUI mot = achatEntree.GetComponentInChildren<TextMeshProUGUI>();
+            mot.fontStyle = FontStyles.UpperCase | FontStyles.Bold;
+            mot.characterSpacing = 12f;                                  // `.12em`
+            mot.enableWordWrapping = false;
             RectTransform rt = (RectTransform)achatEntree.transform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.zero;
             rt.pivot = new Vector2(0f, 1f);
-            rt.sizeDelta = new Vector2(FD(AchatEntreeLargeurCss), FD(AchatEntreeHauteurCss));
+            // la largeur suit le mot (autre langue) sans jamais passer sous celle du canon
+            float largeur = Mathf.Max(FD(AchatEntreeLargeurCss), mot.GetPreferredValues(mot.text).x + 2f * FD(AchatEntreeMargeCss));
+            rt.sizeDelta = new Vector2(largeur, FD(AchatEntreeHauteurCss));
             rt.anchoredPosition = Vector2.zero;
-            TextMeshProUGUI mot = achatEntree.GetComponentInChildren<TextMeshProUGUI>();
-            mot.fontStyle |= FontStyles.Underline;   // le signe le plus discret d'un « ceci s'ouvre » — celui de la tête de la fiche
         }
 
         /// <summary>Les `possedes` du panneau : ① ne charge pas `me/buildings` ⇒ vide, et l'union dégénère sur `interieur.buildings[]` (le prédicat du back pour
