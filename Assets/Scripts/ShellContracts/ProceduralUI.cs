@@ -246,6 +246,43 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>`border-top: Tpx` sur `border-radius: Rpx Rpx 0 0` : plein sur l'arête, le trait s'EFFILE jusqu'à zéro au bas des arcs. Hauteur native = R ;
+        /// découpé en trois bandes (coins fixes, centre étiré).</summary>
+        public static Sprite LisereHautArrondi(int rayonPx, float epaisseurPx, Color couleur)
+        {
+            string key = $"lisereh:{rayonPx}:{epaisseurPx:F2}:{ColorKey(couleur)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int r = Mathf.Max(2, rayonPx), w = r * 2 + 3;
+            float t = Mathf.Clamp(epaisseurPx, 1f, r - 1);
+            var tex = new Texture2D(w, r, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[w * r];
+            for (int y = 0; y < r; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int dedans = 0;
+                    for (int sy = 0; sy < 4; sy++)
+                        for (int sx = 0; sx < 4; sx++)
+                        {
+                            float px = x + (sx + 0.5f) / 4f, haut = r - (y + (sy + 0.5f) / 4f);   // distance à l'arête du haut
+                            float dx = Mathf.Max(0f, Mathf.Max(r - px, px - (w - r))), dy = r - haut;
+                            bool exterieur = dx * dx + dy * dy <= (float)r * r;
+                            float ey = dy / (r - t);
+                            bool interieur = haut >= t && (dx / r) * (dx / r) + ey * ey <= 1f;
+                            if (exterieur && !interieur) dedans++;
+                        }
+                    Color c = couleur;
+                    c.a *= dedans / 16f;
+                    pixels[y * w + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, w, r), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r, 0f, r, 0f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
         /// <summary>Un polygone PLEIN (règle pair-impair), bord adouci sur un pixel. Coordonnées de texture en convention SVG (y descend), comme `Chemin`.</summary>
         public static Sprite Polygone(int largeurPx, int hauteurPx, IList<Vector2> points, Color couleur)
         {

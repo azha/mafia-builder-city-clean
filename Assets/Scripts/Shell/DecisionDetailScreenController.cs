@@ -558,19 +558,13 @@ namespace MafiaCleanCity.Shell
             RectTransform otRt = (RectTransform)ombreTapis.transform;
             otRt.anchorMin = Vector2.zero; otRt.anchorMax = Vector2.one;
             otRt.offsetMin = new Vector2(-Px(30f), -Px(30f)); otRt.offsetMax = new Vector2(Px(30f), Px(30f));
-            GameObject arete = new GameObject("AreteDuTapis", typeof(RectTransform));
-            arete.transform.SetParent(pile, false);
-            arete.AddComponent<LayoutElement>().ignoreLayout = true;
-            arete.AddComponent<RectMask2D>();   // ne laisse voir que le haut du contour arrondi
+            Image arete = NouvelleImage("AreteDuTapis", pile);
+            arete.sprite = ProceduralUI.LisereHautArrondi((int)Px(26f), Px(3f), DesignTokens.Current.hudHairlineGold);
+            arete.type = Image.Type.Sliced;
+            arete.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform arRt = (RectTransform)arete.transform;
             arRt.anchorMin = new Vector2(0f, 1f); arRt.anchorMax = Vector2.one; arRt.pivot = new Vector2(0.5f, 1f);
-            arRt.sizeDelta = new Vector2(0f, Px(24f)); arRt.anchoredPosition = Vector2.zero;
-            Image contour = NouvelleImage("Contour", arete.transform);
-            contour.sprite = ProceduralUI.RoundedRectOutline((int)Px(26f), Px(3f), DesignTokens.Current.hudHairlineGold);
-            contour.type = Image.Type.Sliced;
-            RectTransform coRt = (RectTransform)contour.transform;
-            coRt.anchorMin = new Vector2(0f, 1f); coRt.anchorMax = Vector2.one; coRt.pivot = new Vector2(0.5f, 1f);
-            coRt.sizeDelta = new Vector2(0f, Px(60f)); coRt.anchoredPosition = Vector2.zero;
+            arRt.sizeDelta = new Vector2(0f, (int)Px(26f)); arRt.anchoredPosition = Vector2.zero;
             // le fondu de fin de course se fond dans le BAS du feutre : le dernier arrêt du radial du catalogue (jamais une recopie)
             Color fondDuBas = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[2].Couleur.Resoudre();
             fondDuBas.a = 1f;
@@ -628,7 +622,7 @@ namespace MafiaCleanCity.Shell
             PoserLePapier(carte.transform);
             // `box-shadow: … 0 20px 36px #00000099, 0 0 40px #f2c96b33` : l'ombre portée puis la lueur or, sous le papier
             // chaque appel se met DESSOUS : l'ombre noire d'abord, la lueur ensuite — en CSS la première ombre listée est au-dessus
-            PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", Color.black, 0.6f, 30f, 20f);
+            PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", Color.black, 0.4f, 30f, 20f);   // 0,6 rendait deux fois la noirceur de la référence (juge r5 A1)
             PoserUneOmbreDeCarte(carte.transform, "LueurCarte", OrVif, 0.012f, 30f, 0f);   // à peine une chaleur : en linéaire l'or sur le feutre virait à l'olive (juge r4 B1)
             VerticalLayoutGroup cv = carte.GetComponent<VerticalLayoutGroup>();
             cv.padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(10f), (int)Px(12f));
