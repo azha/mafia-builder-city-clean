@@ -224,7 +224,11 @@ namespace MafiaCleanCity.Tests
                 lignes = RetourGpReleve.Relever("CityMap", "détail ouvert", panneau.gameObject, canvas, regie, LargeurEcran, HauteurEcran);
             }
             finally { DetruireMontes(); }
-            Verifier("CityMap/détail ouvert", lignes);
+            // Depuis la carte de pied (22/12, croix « X » retirée) « Entrer » est le seul bouton, désactivé sans session : zéro pressable est l'état juste.
+            // Le retour d'appui d'« Entrer » est gardé par la variante à session factice.
+            PublicationGp.Publier(lignes);
+            Assert.IsTrue(lignes.Any(l => l.Chemin.EndsWith("/EnterButton") && !l.Pressable), "sans session, « Entrer » est monté et non pressable");
+            Assert.AreEqual(0, RetourGpReleve.Pressables(lignes), "aucun autre bouton pressable dans la carte sans session");
             yield break;
         }
 

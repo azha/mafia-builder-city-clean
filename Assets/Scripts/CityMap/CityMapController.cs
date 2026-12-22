@@ -480,7 +480,10 @@ namespace MafiaCleanCity.CityMap
             // ShopScreenController.cs:105-135 répond à un mécanisme qui ne s'applique pas ici).
             rootRt.SetAsLastSibling();
             Image rootBg = root.AddComponent<Image>();
-            rootBg.color = DesignTokens.Current.mapRootBg;
+            // TD-1444 : la bande entre le bandeau et la peinture (débord du manomètre) prend la teinte du bandeau, comme au cadre 24 — jamais un gris à part.
+            Color teinteBandeau = DesignTokens.Current.hudBarGlassBottom;
+            teinteBandeau.a = 1f;
+            rootBg.color = teinteBandeau;
 
             Sprite peinture = Resources.Load<Sprite>(CheminPeinture);
             TextAsset ancresJson = Resources.Load<TextAsset>(CheminAncres);
@@ -1116,7 +1119,7 @@ namespace MafiaCleanCity.CityMap
             fhlg.childControlWidth = true;
             fhlg.childControlHeight = true;
             fhlg.childForceExpandWidth = true;
-            fhlg.childForceExpandHeight = true;
+            fhlg.childForceExpandHeight = false;   // cadre 24 : le tampon garde SA hauteur, centré — il ne s'étire pas sur la carte
             AddLayoutElement(footer, flexibleWidth: 0);   // le tampon prend sa largeur ; la phrase prend le reste
 
             GameObject enterGo = NewUI("EnterButton", footer.transform);
@@ -1179,7 +1182,7 @@ namespace MafiaCleanCity.CityMap
             detailProse.fontSize = 8.5f * k;
 
             var enter = (RectTransform)enterButton.transform;
-            enter.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(Mathf.RoundToInt(12f * k), Mathf.RoundToInt(12f * k), Mathf.RoundToInt(7f * k), Mathf.RoundToInt(7f * k));
+            enter.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(Mathf.RoundToInt(12f * k), Mathf.RoundToInt(12f * k), Mathf.RoundToInt(13f * k), Mathf.RoundToInt(13f * k));   // hauteur ≈ 50 px CSS du cadre 24
             Image enterImg = enter.GetComponent<Image>();
             enterImg.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectMask(Mathf.RoundToInt(5f * k));
             enterImg.color = MafiaCleanCity.Shell.ProceduralUI.CouleurPourMelangeLineaire(dore, fond, 0.08f, out _);  // `background:#f2c96b14`
