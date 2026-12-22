@@ -1467,13 +1467,9 @@ namespace MafiaCleanCity.Shell
             // `Decor/Capteur` est un AJOUT assumé (§5.2) : `MenuPlus` n'avait aucun fond, un menu plein cadre ne laisse plus cliquer
             // à travers.
             DecorPose decorMenu = DecorDeScene.Poser(menu.transform, DecorsDeScene.MenuPlus);
-            // Le liseré du bureau (`.bureau{border-top:6px solid #7a4a22}`, recette MESURÉE) : FIXE comme le support, donc frère de la pile
-            // et jamais enfant de `Decor/*` ; son haut est le haut du support (fraction de bande du catalogue).
-            RectTransform lisere = NouveauBloc("MenuPlusLisere", menu.transform);
-            lisere.anchorMin = new Vector2(0f, 1f - DecorsDeScene.MenuPlus.Bande); lisere.anchorMax = new Vector2(1f, 1f - DecorsDeScene.MenuPlus.Bande);
-            lisere.pivot = new Vector2(0.5f, 1f);
-            lisere.sizeDelta = new Vector2(0f, Pm(6f));
-            Filets.Poser(lisere, DecorsDeScene.Filets.MenuPlus.Bureau);
+            // Le plateau du bureau (liseré, bois, lumière de la lampe) : frère de la pile, sous elle, jamais enfant de `Decor/*`. Au repos il
+            // coïncide avec le support ; au défilement il monte avec la liste (juge ⑱ r3 C8 : sinon le mur reste dans les marges du sous-main).
+            RectTransform plateau = ConstruireLePlateau(menu.transform, DecorsDeScene.Filets.MenuPlus.Bureau);
 
             // (2) — `menu` devient la FENÊTRE (elle coupe et fait défiler) ; la pile d'entrées
             // descend d'un cran dans `MenuPlus_Contenu`, qui se dimensionne sur ses enfants.
@@ -1496,6 +1492,8 @@ namespace MafiaCleanCity.Shell
             rtc.offsetMax = Vector2.zero;
             defilement.viewport = rt;
             defilement.content = rtc;
+            defilement.onValueChanged.AddListener(_ => plateau.anchoredPosition =
+                new Vector2(0f, Mathf.Clamp(rtc.anchoredPosition.y, 0f, rt.rect.height * DecorsDeScene.MenuPlus.Bande + Pm(6f + 18f))));
             ListeDefilante.Indiquer(defilement, DecorsDeScene.MenuPlus.Support.CouleurDuBas);   // cause 7 (f2) : fondu en fin de course + ascenseur — un ScrollRect sans indice cache du contenu ; il se fond dans le BAS du bureau (D4n)
 
             VerticalLayoutGroup pile = contenu.AddComponent<VerticalLayoutGroup>();
@@ -1524,8 +1522,10 @@ namespace MafiaCleanCity.Shell
                 DecorsDeScene.Filets.MenuPlus.PlaqueBureau, DecorsDeScene.Filets.MenuPlus.SousMain);
             var parId = new Dictionary<string, (string libelle, System.Action monter)>();
             foreach ((string idStable, string libelle, System.Action monter) in DestinationsPlus()) parId[idStable] = (libelle, monter);
+            int enfantDuSousMain = 0;   // `.objet:nth-child(even)` : les titres et les papiers se comptent ensemble
             foreach ((string idGroupe, string titre, string[] ids) in GroupesPlus())
             {
+                enfantDuSousMain++;
                 GameObject titreGo = new GameObject($"MenuPlusGroupe_{idGroupe}", typeof(RectTransform));
                 titreGo.transform.SetParent(contenu.transform, false);
                 AddLayoutElementLocal(titreGo, Pm(HauteurTitrePlusCss));
@@ -1536,7 +1536,7 @@ namespace MafiaCleanCity.Shell
                 tt.fontStyle = FontStyles.UpperCase;
                 tt.characterSpacing = 24f;   // `.24em` (100 = 1 em)
                 tt.alignment = TextAlignmentOptions.BottomLeft;
-                tt.margin = new Vector4(Pm(2f), 0f, Pm(2f), 0f);
+                tt.margin = new Vector4(Pm(2f), 0f, Pm(2f), Pm(2.6f));
                 // `.section-b{color:#e8c87a99}` sur le cuir : on garde l'opacité du CSS et on déplace la couleur (Unity compose en linéaire).
                 tt.color = ProceduralUI.CouleurPourMelangeLineaire(CouleurCss("#e8c87a"), CouleurCss("#35130f"), 0.6f, out _);
                 tt.raycastTarget = false;
@@ -1551,7 +1551,9 @@ namespace MafiaCleanCity.Shell
                     h.childForceExpandWidth = true; h.childForceExpandHeight = true;
                     AddLayoutElementLocal(rang, Pm(HauteurEntreePlusCss));
                     (string libelle, System.Action monter) = parId[id];
-                    ConstruireEntreeDuMenu(rang.transform, id, libelle, monter, DecorsDeScene.Filets.MenuPlus.Picto);
+                    // `rotate(∓.3deg)` : le CSS tourne en sens horaire, uGUI en sens inverse.
+                    float inclinaison = ++enfantDuSousMain % 2 == 0 ? -0.3f : 0.3f;
+                    ConstruireEntreeDuMenu(rang.transform, id, libelle, monter, DecorsDeScene.Filets.MenuPlus.Picto, inclinaison);
                 }
             }
             AnimerEntreeDeLOnglet();   // L1 : shell.entree
@@ -1613,7 +1615,7 @@ namespace MafiaCleanCity.Shell
 
         // ---- ⑱ « le bureau du patron » : les pièces de la maquette (cadres 20-21, 300 px CSS de large — PAS les 392 du chrome).
         private const float HauteurEntreePlusCss = 36f;     // `.objet` : picto 26 + 2 × 5
-        private const float HauteurTitrePlusCss = 12.4f;    // `.section-b` : marge 4 + corps 7 × 1,2
+        private const float HauteurTitrePlusCss = 15.2f;    // `.section-b` : marge 4 + ligne ; air mesuré sur la référence (C6)
         private const float HauteurPlaqueCss = 23.6f;
         private const float LargeurPlaqueCss = 247f;
 
@@ -1656,19 +1658,51 @@ namespace MafiaCleanCity.Shell
             return img;
         }
 
-        private static void Ombrer(Transform parent, float rayonCss, float flouCss, float chuteCss, float opacite)
+        /// <summary>`box-shadow:0 chute flou #000` d'un élément opaque, posé sur <paramref name="fond"/>.</summary>
+        private static void Ombrer(Transform parent, float flouCss, float chuteCss, float opacite, Color fond)
         {
-            Color noir = Color.black;
-            noir.a = opacite;
             RectTransform rt = Etire("Ombre", parent, Pmi(flouCss), Pm(chuteCss));
-            Peindre(rt, ProceduralUI.RoundedRectShadow(Pmi(rayonCss), Pmi(flouCss), noir), Color.white, Image.Type.Sliced);
+            Peindre(rt, ProceduralUI.OmbrePortee(Pmi(flouCss), opacite, fond), Color.white, Image.Type.Sliced);
+        }
+
+        /// <summary>`.bureau` : `border-top:6px` (recette MESURÉE), `linear-gradient(180deg,#5a2e16,#3a1c0e 18px,#2b120c 18px)` sous la
+        /// bordure (le support du catalogue le compte du haut de la bordure, 6 px trop haut) et `.lumiere{inset:0;radial-gradient(70% 55% at
+        /// 78% 0%,#e8c87a33,transparent 70%)}` — sous la plaque et le sous-main (`z-index:2`). Haut = haut du support (bande du catalogue).</summary>
+        private static RectTransform ConstruireLePlateau(Transform menu, SpecFilet[] bordBureau)
+        {
+            float haut = 1f - DecorsDeScene.MenuPlus.Bande;
+            RectTransform plateau = Etire("MenuPlusPlateau", menu);
+            // le bois uni, débordé vers le bas : ce qu'il découvre en montant
+            RectTransform fond = NouveauBloc("Fond", plateau);
+            fond.anchorMin = new Vector2(0f, -DecorsDeScene.MenuPlus.Bande - 0.1f); fond.anchorMax = new Vector2(1f, haut);
+            fond.offsetMin = fond.offsetMax = Vector2.zero;
+            Peindre(fond, null, CouleurCss("#2b120c"));
+
+            RectTransform bois = NouveauBloc("MenuPlusBois", plateau);
+            bois.anchorMin = new Vector2(0f, haut); bois.anchorMax = new Vector2(1f, haut); bois.pivot = new Vector2(0.5f, 1f);
+            bois.anchoredPosition = new Vector2(0f, -Pm(6f)); bois.sizeDelta = new Vector2(0f, Pm(18f));
+            Peindre(bois, ProceduralUI.DegradeLineaire(180f, new[] { (0f, CouleurCss("#5a2e16")), (1f, CouleurCss("#3a1c0e")) },
+                Pm(EchelleMaquette.LargeurEcransBrennar6), Pm(18f)), Color.white);
+
+            RectTransform lumiere = NouveauBloc("MenuPlusLumiere", plateau);
+            lumiere.anchorMin = Vector2.zero; lumiere.anchorMax = new Vector2(1f, haut);
+            lumiere.offsetMin = Vector2.zero; lumiere.offsetMax = new Vector2(0f, -Pm(6f));
+            Peindre(lumiere, ProceduralUI.LueurRadiale(0.78f, 0f, 0.7f * 0.7f, 0.55f * 0.7f, CouleurCss("#e8c87a", 0x33 / 255f),
+                CouleurCss("#2b120c")), Color.white);
+
+            RectTransform lisere = NouveauBloc("MenuPlusLisere", plateau);
+            lisere.anchorMin = new Vector2(0f, haut); lisere.anchorMax = new Vector2(1f, haut);
+            lisere.pivot = new Vector2(0.5f, 1f);
+            lisere.sizeDelta = new Vector2(0f, Pm(6f));
+            Filets.Poser(lisere, bordBureau);
+            return plateau;
         }
 
         /// <summary>La tête du bureau : le sous-main (sous les rangées), la plaque de laiton (SANS texte : « Le Bureau — tout le reste »
         /// n'a pas de clé servie) et la lampe de banquier, par-dessus.</summary>
         private void ConstruireTeteDuBureau(Transform contenu, float hauteurSousLaTete, SpecFilet[] bordPlaque, SpecFilet[] bordSousMain)
         {
-            const float ecartCss = 8f, retraitCss = 2f;   // `.plaque-bureau{margin:0 0 8px}`, puis le haut du sous-main avant son 1er titre
+            const float ecartCss = 8f, retraitCss = 5.4f;   // `.plaque-bureau{margin:0 0 8px}`, puis le haut du sous-main avant son 1er titre (60 px mesurés)
             const float margeCss = 18f;                     // `.bureau{border-top:6px;padding:12px}` au-dessus de la plaque
             float hauteur = Pm(margeCss + HauteurPlaqueCss + ecartCss + retraitCss);
             RectTransform tete = NouveauBloc("MenuPlusBureau", contenu);
@@ -1697,8 +1731,11 @@ namespace MafiaCleanCity.Shell
 
             Vector2 taillePlaque = new Vector2(Pm(LargeurPlaqueCss), Pm(HauteurPlaqueCss));
             RectTransform plaque = BlocFixe("MenuPlusPlaque", tete, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -Pm(margeCss)), taillePlaque);
-            Ombrer(plaque, 3f, 5f, 2f, 0.67f);
-            Peindre(Etire("Laiton", plaque), ProceduralUI.DegradeLineaire(180f,
+            Ombrer(plaque, 5f, 2f, 0.67f, CouleurCss("#2b120c"));
+            RectTransform laiton = Etire("Laiton", plaque);
+            Peindre(laiton, ProceduralUI.RoundedRectMask(Pmi(3f)), Color.white, Image.Type.Sliced);   // `border-radius:3px`
+            laiton.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            Peindre(Etire("Degrade", laiton), ProceduralUI.DegradeLineaire(180f,
                 new[] { (0f, CouleurCss("#e8c87a")), (0.6f, DesignTokens.Current.hudHairlineGold), (1f, CouleurCss("#8a6a22")) },
                 taillePlaque.x, taillePlaque.y), Color.white);
             Filets.Poser(Etire("Cadre", plaque), bordPlaque);
@@ -1798,14 +1835,15 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>Un objet de papier (`.objet`) : ombre, papier crème (la surface du bouton), picto rond, nom en serif, chevron.</summary>
-        private void ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter, SpecFilet[] bordPicto)
+        private void ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter, SpecFilet[] bordPicto, float inclinaison)
         {
             GameObject entree = new GameObject($"MenuPlus_{idStable}", typeof(RectTransform));
             entree.transform.SetParent(rang, false);
             LayoutElement le = entree.AddComponent<LayoutElement>();
             le.flexibleWidth = 1f;
+            entree.transform.localEulerAngles = new Vector3(0f, 0f, inclinaison);
 
-            Ombrer(entree.transform, 4f, 8f, 3f, 0.6f);
+            Ombrer(entree.transform, 8f, 3f, 0.6f, CouleurCss("#35130f"));
             RectTransform papier = Etire("Papier", entree.transform);
             Image fond = Peindre(papier, ProceduralUI.RoundedRectMask(Pmi(4f)), CouleurCss("#efe4c6"), Image.Type.Sliced);
             fond.raycastTarget = true;
@@ -1847,8 +1885,8 @@ namespace MafiaCleanCity.Shell
             txt.raycastTarget = false;
 
             Vector2 droite = new Vector2(1f, 0.5f);
-            RectTransform chevron = BlocFixe("Chevron", entree.transform, droite, droite, new Vector2(-Pm(8f), 0f), new Vector2(Pm(6f), Pm(10f)));
-            Tracer(chevron, 24, 40, 1.6f, CouleurCss("#93402c"), Traits(2, 2, 7, 7.5f, 2, 13));
+            RectTransform chevron = BlocFixe("Chevron", entree.transform, droite, droite, new Vector2(-Pm(7.4f), -Pm(1.3f)), new Vector2(Pm(6f), Pm(10f)));
+            Tracer(chevron, 24, 40, 1.9f, CouleurCss("#93402c"), Traits(2.95f, 4.1f, 6.05f, 7.5f, 2.95f, 10.9f));   // encre 12 × 21 px de la référence
             MenuPlusEntrees++;
         }
 

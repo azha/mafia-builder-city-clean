@@ -1211,6 +1211,60 @@ namespace MafiaCleanCity.Shell
             return sp;
         }
 
+        /// <summary>Un `radial-gradient(rx ry at cx cy, teinte, transparent)` posé sur <paramref name="fond"/> : alpha LINÉAIRE de teinte.a (foyer) à 0 (bord de l'ellipse),
+        /// chaque texel résolu pour la composition linéaire (<see cref="TexelSurFond"/>). Mêmes conventions que <see cref="DegradeRadial"/> : fractions de la boîte, y depuis le HAUT.</summary>
+        public static Sprite LueurRadiale(float cx, float cy, float rx, float ry, Color teinte, Color fond)
+        {
+            const int d = 128;
+            string key = $"lueurradiale:{cx:F4},{cy:F4}:{rx:F4},{ry:F4}:{ColorKey(teinte)}:{ColorKey(fond)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    float nx = ((x + 0.5f) / d - cx) / Mathf.Max(1e-4f, rx), ny = (1f - (y + 0.5f) / d - cy) / Mathf.Max(1e-4f, ry);
+                    pixels[y * d + x] = TexelSurFond(teinte, fond, teinte.a * Mathf.Clamp01(1f - Mathf.Sqrt(nx * nx + ny * ny)));
+                }
+            return Terminer(tex, pixels, key);
+        }
+
+        /// <summary>`box-shadow: 0 Ypx Bpx #000` sous un élément OPAQUE : rectangle flouté PLEIN (σ = B/2), que l'élément recouvre. À la différence de
+        /// <see cref="RoundedRectShadow"/> (vide sous SA forme), la bande que la chute découvre sous l'élément reste ombrée. L'Image déborde la boîte chutée de
+        /// <paramref name="flouPx"/> (= B) ; 9-slice de bordure 2B. L'alpha sRGB est converti pour la composition linéaire sur <paramref name="fond"/>.</summary>
+        public static Sprite OmbrePortee(int flouPx, float alphaSrgb, Color fond)
+        {
+            int f = Mathf.Max(1, flouPx);
+            string key = $"ombreportee:{f}:{alphaSrgb:F3}:{ColorKey(fond)}";
+            if (cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            int d = f * 4 + 2;
+            float sigma = f * 0.5f;
+            var couverture = new float[d];
+            for (int i = 0; i < d; i++)
+            {
+                float z = (Mathf.Min(i + 0.5f, d - i - 0.5f) - f) / sigma;   // distance SIGNÉE au bord de la boîte chutée
+                couverture[i] = z >= 0f ? Repartition(z) : 1f - Repartition(-z);
+            }
+            var tex = NewTexture(d);
+            var pixels = new Color[d * d];
+            for (int y = 0; y < d; y++)
+                for (int x = 0; x < d; x++)
+                {
+                    Color c = Color.black;
+                    c.a = AlphaSrgbVersLineaire(Color.black, fond, alphaSrgb * couverture[x] * couverture[y]);
+                    pixels[y * d + x] = c;
+                }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, d, d), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, new Vector4(2 * f, 2 * f, 2 * f, 2 * f));
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[key] = sp;
+            return sp;
+        }
+
         /// <summary>Fonction de répartition de la loi normale pour z ≥ 0 (Abramowitz-Stegun 26.2.17, erreur &lt; 1e-7).</summary>
         private static float Repartition(float z)
         {
