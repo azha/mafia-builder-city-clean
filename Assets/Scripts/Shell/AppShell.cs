@@ -1246,6 +1246,8 @@ namespace MafiaCleanCity.Shell
             // Synchronous, same frame as AddComponent — Start() (and therefore BuildLayout()) is
             // deferred to the NEXT frame, so this is always visible in time (design D2).
             tenant.SetMountParent(ContentSlot);
+            // ㉒ le jour de la plaque : le shell est le seul lecteur de l'horloge (garde de classe H4) ; il le prête au profil.
+            if (tenant is ProfileScreenController profil) profil.JourServi = () => DerniereHorloge?.GameDay;
             // B1 (hud-session-arbitrages-design.md §1.2) — le shell DONNE son jeton, MÊME fenêtre
             // synchrone que `SetMountParent` (vérifiée par le ⊥ : AVANT tout Boot()/SignIn() du
             // locataire, différé d'une frame). Distinction à retenir : cette fenêtre même-frame est

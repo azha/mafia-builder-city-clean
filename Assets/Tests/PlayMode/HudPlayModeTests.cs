@@ -623,7 +623,6 @@ namespace MafiaCleanCity.Shell.Tests
         private static readonly HashSet<string> ExpectedSeverityTokenFiles = new HashSet<string>
         {
             "CityMap/DistrictInteriorScreenController.cs",
-            "Operational/Autonomy/AutonomyInboxController.cs",
             "Operational/BuildingCard/BuildingCardController.cs",
             "Operational/ChaineDAppro/ChaineDApproScreenController.cs",
             "Operational/Conflit/ConflitScreenController.cs",
@@ -685,7 +684,9 @@ namespace MafiaCleanCity.Shell.Tests
         // (motif 2 : aucun littéral de bucket ajouté, le total F2_BucketLiteralOccurrences reste 19). Aucun passage par `HeatBucketResolver.SeverityColor` : ce
         // résolveur dit la gravité d'une CHALEUR (`Severity` ← bande), un refus d'achat n'en est pas une. Mesuré par comptage d'occurrences (la méthode de ce test) :
         // 6 à ff217ba0~1 et 8 à ff217ba0 pour ce fichier ; total de l'arbre 44.
-        private const int ExpectedSeverityTokenTotal = 44;
+        // RE-AMENDÉ NOMMÉMENT 44 → 42 (2026-12-22, ㉔ en bipeur) : `Operational/Autonomy/AutonomyInboxController.cs` SORT de l'allowlist — l'écran LCD est
+        // monochrome (maquette `ecrans-brennar-6.html` cadres 25-30) : ses 2 accès (`accentSuccess`, `accentDanger`) disparaissent avec la carte sombre.
+        private const int ExpectedSeverityTokenTotal = 42;
 
         // ── motif 2 — littéraux de bucket (ferme l'angle mort du motif 1, IMPORTANT-2) ──────
         private static readonly string[] BucketLiterals = { "\"COLD\"", "\"WARM\"", "\"HOT\"", "\"BURNING\"" };
