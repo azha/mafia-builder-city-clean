@@ -173,8 +173,10 @@ namespace MafiaCleanCity.Shell.Tests
 
         // C6-F4 (la sonde de cohésion, à travers l'enveloppe — refaite en v4) — TROIS pièces :
         //  1. corps de succès EXIGÉ (200 + payload.data) ;
-        //  2. scénario dimensionné par un TICK — sans lui, RESOURCE_NOT_FOUND (anti-vacuité : on
-        //     PROUVE l'échec pré-tick, pas seulement le succès post-tick) ;
+        //  2. scénario dimensionné par un TICK — sans lui, AUCUNE ligne `district_cohesion` (anti-vacuité : on PROUVE
+        //     l'état d'avant, pas seulement celui d'après). AMENDÉ (intégration 23/12, lot « froid » du back 67a6a9eb) :
+        //     sans ligne, la route répond 200 avec les défauts de colonne, plus RESOURCE_NOT_FOUND. Le code HTTP ne
+        //     discrimine plus ; la ligne en base, si ;
         //  3. garde de capacité HTTP — la MÊME sonde sur heat trouve le champ homologue.
         // ⛔ `Timeout(300000)` — 2026-09-22 (créneau 558289a0, décision de l'orchestrateur). Le délai de la requête
         //    `_test/citysim/advance?ticks=2000` a été porté à 240 s le 21/08 (134-135 s mesurés au repos, voir plus bas),
@@ -192,12 +194,15 @@ namespace MafiaCleanCity.Shell.Tests
 
             var panel = NewBarePanel();
 
-            // ---- piece 2a (anti-vacuity): BEFORE any tick, the route genuinely FAILS. ----
-            yield return panel.FetchCohesion(token);
-            Assert.IsFalse(panel.LastCohesionSucceeded,
-                "PRE-TICK: the cohesion route fails (RESOURCE_NOT_FOUND) — proves the scenario is REALLY " +
+            // ---- piece 2a (anti-vacuity): BEFORE any tick, the route serves the COLD body and NO row exists. ----
+            string lignesDeCohesion = $"SELECT count(*) FROM district_cohesion WHERE player_id = '{playerId}';";
+            Assert.AreEqual("0", SeederSupport.RunDevPsql(lignesDeCohesion),
+                "PRE-TICK: no district_cohesion row for this fresh player — proves the scenario is REALLY " +
                 "tick-dimensioned, not vacuously green regardless of state");
-            Assert.AreEqual(404, panel.LastCohesionErrorCode);
+            yield return panel.FetchCohesion(token);
+            Assert.IsTrue(panel.LastCohesionSucceeded,
+                $"PRE-TICK: the cold body is served (200 + payload.data) — errCode was {panel.LastCohesionErrorCode}");
+            Assert.AreEqual("0", SeederSupport.RunDevPsql(lignesDeCohesion), "PRE-TICK: the cold read creates no row");
 
             // ---- dimension the scenario: advance far enough to cross a NIGHTLY boundary (>=1440 in-game
             // minutes) for THIS player, firing every cadence handler — this is what seeds district_cohesion. ----
@@ -229,7 +234,8 @@ namespace MafiaCleanCity.Shell.Tests
                     $"citysim advance failed: {req.error} ({req.downloadHandler?.text})");
             }
 
-            // ---- piece 1 (corps de succès EXIGÉ) + piece 2b: AFTER the tick, a REAL success body. ----
+            // ---- piece 1 (corps de succès EXIGÉ) + piece 2b: AFTER the tick, the rows exist AND a success body. ----
+            Assert.AreNotEqual("0", SeederSupport.RunDevPsql(lignesDeCohesion), "POST-TICK: the nightly tick seeded district_cohesion");
             yield return panel.FetchCohesion(token);
             Assert.IsTrue(panel.LastCohesionSucceeded,
                 $"POST-TICK: the cohesion route now SUCCEEDS (200 + payload.data) — errCode was {panel.LastCohesionErrorCode}");

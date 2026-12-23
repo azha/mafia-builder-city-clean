@@ -1748,7 +1748,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le feu que l'échelle montre. `cook_stage_band` est la bande de la DERNIÈRE cuisson : elle reste DONE jusqu'à la
         /// suivante. Caisses vides, il n'y a plus rien de prêt : le feu se lit éteint. Produit non lu ⇒ la bande servie.</summary>
         public static string FeuAffiche(string cookStageBand, string productBand) =>
-            cookStageBand == "DONE" && productBand == "NONE" ? "IDLE" : cookStageBand;
+            cookStageBand == "DONE" && productBand == "NONE" ? BandeFeuEteint : cookStageBand;
+
+        /// <summary>Code de bande servi (`cook_stage_band`), pas un mot affiché : son mot passe par `Libelle`.</summary>
+        private const string BandeFeuEteint = "IDLE";
 
         // ----- ② lot 2 (2026-09-23) : UN geste selon l'état du pupitre (écart ② `c4520078`, cadres 39, 40, 41, 43) -----
         public enum GesteDuPupitre { Aucun, Commander, Allumer, EnCuisson, FaireSortir, ApprovisionnementDelegue }

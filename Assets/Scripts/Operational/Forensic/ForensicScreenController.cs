@@ -12,13 +12,6 @@ namespace MafiaCleanCity.Operational
     /// 3ᵉ fenêtre (la bascule, `.fen.porte`) ; Vide = l'état « rien à votre nom », sans bascule (décision f2 du 08/10).</summary>
     public enum VueDossier { Pistes, Acteurs, Vide }
 
-    /// <summary>Rappelle quand le RectTransform de son objet change de taille.</summary>
-    public sealed class RappelAuRedimensionnement : MonoBehaviour
-    {
-        public System.Action Quand;
-        private void OnRectTransformDimensionsChange() => Quand?.Invoke();
-    }
-
     /// <summary>screen_b7 « Forensic » ㊴ — LE DOSSIER, d'après les cadres 150 (les pistes), 151 (les acteurs) et 135 (l'état vide) de la
     /// maquette, DESIGN `Tools/ecran-39-elements-absents/DESIGN.md` (v5.2, revue ⊥ APPROVED).
     ///

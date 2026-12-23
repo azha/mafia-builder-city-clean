@@ -120,7 +120,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(racine, "ConflitRoot introuvable : ㉙ ne s'est pas construit hors shell");
             var corps = racine.transform.Find("Corps") as RectTransform;
             Assert.IsNotNull(corps, "ConflitRoot/Corps introuvable");
-            return corps.offsetMin.y;
+            // AMENDÉ (intégration 23/12) : depuis le pied ÉPINGLÉ de ㉙ (61464a59, tranché f2 22/12, `PiedEpingle`), le bas du corps
+            // vaut la marge du shell PLUS la hauteur du pied. La mesure reste celle de la marge : le pied en est retranché.
+            var pied = racine.transform.Find("Pied") as RectTransform;
+            Assert.IsNotNull(pied, "ConflitRoot/Pied introuvable");
+            return corps.offsetMin.y - pied.rect.height;
         }
 
         [UnityTest]

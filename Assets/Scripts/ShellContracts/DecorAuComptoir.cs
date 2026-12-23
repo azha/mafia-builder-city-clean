@@ -266,7 +266,7 @@ namespace MafiaCleanCity.Shell
                         : DegradeVertical("bouteille.paire.srgb", new[]
                             { (0f, SurLeDos(Cyan, 0x55)), (0.4f, SurLeDos(Or, 0x66)), (1f, SurLeDos(Hex("#3a2a12"), 0xff)) });
                     if (Config.BouteillesEnCapsule)
-                        img.sprite = Capsule(impaire ? "bouteille.impaire.capsule" : "bouteille.paire.capsule", img.sprite,
+                        img.sprite = Capsule(impaire ? "capsule_bouteille_impaire" : "capsule_bouteille_paire", img.sprite,
                             (int)Px(9f), (int)Px(impaire ? 32f : 26f), Px(4f), Px(2f));
                     continue;
                 }

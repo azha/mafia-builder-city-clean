@@ -1022,6 +1022,10 @@ async function main() {
   // (occupancy 0 → a no-op) — so it is safe to advance here.
   psql(`UPDATE dealer SET float_cents=0 WHERE dealer_id='${dealerId}';`);
   await advance(playerId, DISPLAY_SELL_TICKS);
+  // La caisse affichée est ÉPINGLÉE, comme celle de l'étape 8 : le débit réel est un tunable du back (`selling.deal_grams_per_tick`,
+  // passé de 5 à 50 g par le back 5862d6b3) et les 60 g du point sont vendus avant cette avance ⇒ caisse NONE mesurée (run 23/12 :
+  // successful_deal_count = 2, stock du point 0), collecte 409.
+  psql(`UPDATE dealer SET float_cents=${DISPLAY_SELL_TICKS * DEAL_UNIT_CENTS} WHERE dealer_id='${dealerId}';`);
   const displayFloat = psql(`SELECT float_cents FROM dealer WHERE dealer_id='${dealerId}';`);
   console.log(`[op-seed] dealer accrued display float → ${displayFloat} cents (uncollected — MODERATE band)`);
 

@@ -123,7 +123,7 @@ namespace MafiaCleanCity.Capture.Tests
 
         /// <summary>⑱ le menu « Plus » (E00) : pas un locataire, donc hors de la table des écrans — compte NEUF, onglet PLUS, aux deux résolutions, haut et (s'il déborde) bas.</summary>
         [UnityTest]
-        [Category("ClicheMenuPlus")]
+        [Category("ClicheBureauDuPatron")]
         [Timeout(600000)]
         public IEnumerator Planche_MenuPlus_CompteNeuf_DeuxResolutions()
         {

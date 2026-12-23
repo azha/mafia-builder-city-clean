@@ -51,13 +51,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 yield return Envoyer(req, bearer, t => JsonUtility.FromJson<AdvanceTierEnvelope>(t)?.payload?.data, onOk, onErr);
         }
 
-        private static UnityWebRequest Poster(string url, string body)
+        private UnityWebRequest Poster(string url, string body)
         {
             var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST);
             req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
             req.downloadHandler = new DownloadHandlerBuffer();
             MafiaCleanCity.ClientHttp.Json(req);
             MafiaCleanCity.ClientHttp.Idempotent(req);
+            MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
             return req;
         }
 
