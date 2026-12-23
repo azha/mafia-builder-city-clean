@@ -137,9 +137,7 @@ namespace MafiaCleanCity.Shell
         /// <summary>Crochet de test : le nom du lieutenant du 1ᵉʳ rapport ouvert (lu par `AutonomyClient.GetReports`), null sinon.</summary>
         public string NomDuRapport { get; private set; }
         /// <summary>La carte est-elle celle des rapports à lire ?</summary>
-        public bool EstCarteDesRapports =>
-            CurrentCard != null && !string.IsNullOrEmpty(CurrentCard.decision_type_key)
-            && CurrentCard.decision_type_key.EndsWith("AUTONOMY_REPORTS_PENDING", StringComparison.Ordinal);
+        public bool EstCarteDesRapports => GestesDeLaCarte.EstCarteDesRapports(CurrentCard);
 
         private HlCardClient client;
         private string token;
@@ -204,18 +202,18 @@ namespace MafiaCleanCity.Shell
             // (`TrancheePourDeBon` : navigation, après-geste de ⑤ ou Accueil relu) — y monter AUSSI les rapports ferait deux écrans pour un geste.
             bool requete = CommitRequestCount > requetesAvant;
             bool acceptee = requete && LastCommitError == null && LastCommitCommitted == true;
-            if (!acceptee) MonterLesRapports(requete ? client.DernierePhraseDeRefus : null);
+            if (!acceptee) { MonterLesRapports(requete ? client.DernierePhraseDeRefus : null); RapportsOuverts = true; }
         }
 
         /// <summary>Le repli de [Lire maintenant] : monte les rapports par le navigateur du shell et leur annonce la phrase SERVIE du refus
-        /// (`client.DernierePhraseDeRefus`, null ⇒ rien n'est posé) — jamais `RefusRendu`, qui retombe sur une phrase du client.</summary>
-        private void MonterLesRapports(string phraseServie)
+        /// (`client.DernierePhraseDeRefus`, null ⇒ rien n'est posé) — jamais `RefusRendu`, qui retombe sur une phrase du client.
+        /// Statique : ⑤ fait le même repli sur la carte des rapports (il ne lit que le navigateur du shell).</summary>
+        public static void MonterLesRapports(string phraseServie)
         {
             IShellNavigator nav = ShellNavigatorLocator.Find();
             MafiaCleanCity.Operational.Autonomy.AutonomyInboxController rapports =
                 nav != null ? nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Autonomy.AutonomyInboxController>() : null;
             if (rapports != null) rapports.AnnoncerUnRefus(phraseServie);
-            RapportsOuverts = true;
         }
 
         /// <summary>⛔ Réservé aux tests hors réseau : le client de la carte, pour lui poser `HlCardClient.ReponsePourTest`.</summary>
@@ -405,25 +403,26 @@ namespace MafiaCleanCity.Shell
         {
             DecisionOptionDto[] o = CurrentCard != null ? CurrentCard.options : null;
             bool deux = o != null && o.Length == 2 && o[0] != null && o[1] != null;
+            List<GesteDeCarte> gestes = GestesDeLaCarte.Pour(CurrentCard);
             if (deux)
             {
-                string agir = MafiaCleanCity.I18n.Libelle.Gabarit(o[0].label, "—");
-                string laisser = MafiaCleanCity.I18n.Libelle.Gabarit(o[1].label, "—");
+                string agir = GestesDeLaCarte.LibelleDe(o[0]);
+                string laisser = GestesDeLaCarte.LibelleDe(o[1]);
                 optionsRendues.Add(agir);
                 optionsRendues.Add(laisser);
                 if (EstCarteDesRapports)
                 {
                     // [Lire maintenant] ouvre les rapports : l'option SAISIE est ici le geste (table 45). [Laisser en attente] (= skip) est
                     // RETIRÉ avec « Pas maintenant » (f2 08/10 : un geste mort, la carte restait) ; l'option reste lue, pas montrée en bouton.
-                    if (lireLabel != null) lireLabel.text = agir;
+                    if (lireLabel != null) lireLabel.text = gestes[0].Libelle;
                 }
                 else
                 {
                     if (surtitreText != null) surtitreText.text = Lib("carte", "Ce qu’on peut faire");
                     if (agirLabel != null) agirLabel.text = agir;
                     if (laisserLabel != null) laisserLabel.text = laisser;
-                    if (consequenceRecommandationText != null) consequenceRecommandationText.text = ConsequenceDe(o[0]);
-                    if (consequenceAlternativeText != null) consequenceAlternativeText.text = ConsequenceDe(o[1]);
+                    if (consequenceRecommandationText != null) consequenceRecommandationText.text = gestes[0].Consequence;
+                    if (consequenceAlternativeText != null) consequenceAlternativeText.text = gestes[1].Consequence;
                     Track(consequenceRecommandationText != null ? consequenceRecommandationText.text : null);
                     Track(consequenceAlternativeText != null ? consequenceAlternativeText.text : null);
                     Track(surtitreText != null ? surtitreText.text : null);
@@ -434,7 +433,7 @@ namespace MafiaCleanCity.Shell
             if (!EstCarteDesRapports)
             {
                 if (AgirButton != null) Montrer(AgirButton, deux);
-                if (!deux && laisserLabel != null) laisserLabel.text = Lib("carte", "Prendre acte");
+                if (!deux && laisserLabel != null) laisserLabel.text = gestes[0].Libelle;
                 if (!deux) Track(laisserLabel != null ? laisserLabel.text : null);
                 OptionDeLaSaisie = HlCardClient.OptionLaisser;
                 MettreAJourLaSaisie();
@@ -692,18 +691,6 @@ namespace MafiaCleanCity.Shell
             colonne.preferredWidth = 0f;
             colonne.minWidth = 0f;
             return consequence;
-        }
-
-        /// <summary>LA CONSÉQUENCE servie d'une option : la clé SERVIE `projected_consequence` (à défaut `<label>.projected_consequence`) si le catalogue la SERT, sinon rien (jamais un repli inventé : une conséquence fausse vaut moins qu'une absence).</summary>
-        private static string ConsequenceDe(DecisionOptionDto option)
-        {
-            if (option == null) return "";
-            // V20 : la clé SERVIE (`projected_consequence`) ; la concaténation `<label>.projected_consequence` ne sert que si la réponse ne porte pas le champ
-            string cle = !string.IsNullOrEmpty(option.projected_consequence) ? option.projected_consequence
-                : string.IsNullOrEmpty(option.label) ? null : option.label + ".projected_consequence";
-            if (string.IsNullOrEmpty(cle)) return "";
-            if (!MafiaCleanCity.I18n.Libelle.EstServie(cle)) return "";
-            return MafiaCleanCity.I18n.Libelle.Gabarit(cle, "");
         }
 
         /// <summary>LE GESTE `.g.or` du cadre : la pilule LUSTRÉE de « LA SUITE » (plaque ficheCtaOrBas qui sert de masque, dégradé ficheCtaOrHaut →

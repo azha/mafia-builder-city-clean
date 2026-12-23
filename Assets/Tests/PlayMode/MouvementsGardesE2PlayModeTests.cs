@@ -46,7 +46,7 @@ namespace MafiaCleanCity.Mouvements.Tests
             "Operational/Exceptions/ExceptionQueueController.cs:LateUpdate", // `CalerLeZinc`, mise en page
             "Operational/Reputation/ReputationScreenController.cs:LateUpdate", // visibilité de l'ascenseur
             "Shell/AppShell.cs:Update",                                      // la touche retour
-            "Shell/DecisionDetailScreenController.cs:LateUpdate",            // ⑤ (décision f2 11/11) : retrait haut / marge basse de la zone sûre (`ShellChrome` → `offsetMax`, `padding.bottom`) + relance de la mise en page ; aucune écriture de mouvement
+            "Shell/DecisionDetailScreenController.cs:LateUpdate",            // ⑤ (décision f2 11/11) : retrait haut / marge basse de la zone sûre (`ShellChrome` → `offsetMax`, `padding.bottom`) + relance de la mise en page, et resserrement de la pile qui dépasse (`Ajuster` → `spacing`, O21) ; aucune écriture de mouvement
             "Shell/LaSuitePanelController.cs:LateUpdate",                    // `Ajuster` → `localScale` d'ajustement à la bande
             "ShellContracts/LongPressButton.cs:Update",                      // minuterie, aucune écriture visuelle
             "ShellContracts/ListeDefilante.cs:LateUpdate",                   // fondu et ascenseur d'une liste : fonction de la position, pas du temps

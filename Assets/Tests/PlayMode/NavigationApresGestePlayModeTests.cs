@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
@@ -23,7 +22,7 @@ namespace MafiaCleanCity.Shell.Tests
     ///       aucun `session/open` ; anti-vacuité sur la cible INERTE `ExceptionQueuePanelController` (la ligne de l'Accueil)
     ///   G2d 106 `supply_chain_trace` ⇒ ㉚ monté (TD-981 fermée, f2 11/11), mêmes assertions que G2 ; contrôle : avant le geste, ㉚ n'est pas là
     ///   G3  INCONNU (hors table, null, vide) ⇒ rien de monté, compté, journalisé, Accueil relu — contrôle : écran CONNU ⇒ 0 inconnu
-    ///   G4  DÉTECTEUR TD-983 : ⑤ poste `{}` (le back lit « n'agit pas ») ⇒ sa branche navigate est dormante
+    ///   O21 D-3 : ⑤ poste son option (TD-983 fermée) — `navigate` mène à l'écran servi, `noted` pose l'après-geste ; O21 D-4 : ⑤ sur la carte des rapports (un geste, refus ⇒ rapports)
     ///   G5  [Lire maintenant] (Q1) : (a) 200 navigate ⇒ UN commit(0), c7 monté par le shell ; (b) refus servi ⇒ c7 monté QUAND MÊME avec la phrase
     ///       SERVIE, jamais ⑤ ; (b') refus muet ⇒ aucune phrase, jamais le littéral du client ; (c) EFFET du puits : la ligne `Error` de c7 porte la phrase.
     /// ⚠️ Écart au design (G5 (b), consigné) : l'effet « la ligne `Error` porte la phrase » ne peut pas se mesurer DANS le shell hors réseau (c7 n'y
@@ -114,20 +113,77 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsFalse(NavigationApresGeste.EstUneNavigation(null));
         }
 
-        // ═══ G4 — détecteur TD-983 : ⑤ poste `{}` ═════════════════════════════════════════════════════════════════════════
+        // ═══ O21 D-3 / D-4 — ⑤ poste une option : la suite existe (TD-983 fermée) ═════════════════════════════════════════
 
-        [Test]
-        public void G4_Detecteur_TD983_LeDetailPosteUnCorpsVide_SaBrancheNavigateEstDormante()
+        /// <summary>⑤ ouvert par le toucher de la carte de tête, sous le vrai shell.</summary>
+        private IEnumerator OuvrirLeDetail(System.Action<DecisionDetailScreenController> pret)
         {
-            Assert.AreEqual("{}", HlCardClient.CorpsDuCommit(null), "sans option, le corps est `{}` (le back lit « n'agit pas » ⇒ `noted`)");
-            string source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Shell/DecisionDetailScreenController.cs"));
-            int i = source.IndexOf("client.Commit(", StringComparison.Ordinal);
-            Assert.GreaterOrEqual(i, 0, "anti-vacuité : ⑤ appelle `client.Commit(`");
-            int fin = source.IndexOf(");", i, StringComparison.Ordinal);
-            string appel = source.Substring(i, fin - i);
-            StringAssert.Contains("CarteAffichee.card_id", appel, "anti-vacuité : c'est bien l'appel du commit de ⑤");
-            Assert.IsFalse(Regex.IsMatch(appel, @"Option(Agir|Laisser)|optionChoisie"),
-                "TD-983 SE FERME : ⑤ poste désormais une option — sa branche navigate (`OnNavigate`) devient vivante ; écrire sa garde d'EFFET, puis retirer ce détecteur");
+            HighestLeverageCardController tete = Tete();
+            Assert.IsNotNull(tete, "précondition : la carte de tête");
+            tete.SurfaceButton.onClick.Invoke();
+            for (int f = 0; f < 4; f++) yield return null;
+            DecisionDetailScreenController cinq = shell.ContentSlot.GetComponentsInChildren<DecisionDetailScreenController>(false).LastOrDefault();
+            Assert.IsNotNull(cinq, "précondition : ⑤ est monté");
+            pret(cinq);
+        }
+
+        private static DecisionOptionDto[] DeuxOptionsDeCascade() => new[]
+        {
+            new DecisionOptionDto { label = "hl.option.cue_cascade_fallout.review_now" },
+            new DecisionOptionDto { label = "hl.option.cue_cascade_fallout.leave_pending" },
+        };
+
+        [UnityTest]
+        public IEnumerator O21_D3_DepuisLeDetail_Navigate_LaFileEstMontee_CinqEtQuatreRefermes()
+        {
+            yield return MonterLeShellAvecUneCarte("AppShell_O21D3", "CUE_CASCADE_FALLOUT", DeuxOptionsDeCascade());
+            DecisionDetailScreenController cinq = null;
+            yield return OuvrirLeDetail(x => cinq = x);
+            HlCardClient client = cinq.ClientPourTest;
+            client.ReponsePourTest = _ => (200, CorpsNavigation("exceptions_queue"));
+            cinq.BoutonLire.SimulateCompletedLongPress();
+            for (int f = 0; f < 6; f++) yield return null;
+            Assert.AreEqual("{\"chosen_option\":0}", client.DernierCorpsPourTest, "la plaque poste l'option 0");
+            Assert.AreEqual(1, cinq.NavigationsSuivies, "`OnNavigate` levé par ⑤");
+            Assert.AreEqual(1, Montes<ExceptionQueueController>(), "EFFET : la file des exceptions est montée");
+            Assert.AreEqual(0, Montes<DecisionDetailScreenController>(), "⑤ est refermé");
+            Assert.AreEqual(0, Montes<HighestLeverageCardController>(), "④ est refermé");
+        }
+
+        [UnityTest]
+        public IEnumerator O21_D3_Controle_Noted_ApresGestePose_LaFileNEstPasMontee()
+        {
+            yield return MonterLeShellAvecUneCarte("AppShell_O21D3c", "CUE_CASCADE_FALLOUT", DeuxOptionsDeCascade());
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "hl.outcome.note_de_test", "C’est noté." } });
+            DecisionDetailScreenController cinq = null;
+            yield return OuvrirLeDetail(x => cinq = x);
+            cinq.ClientPourTest.ReponsePourTest = _ => (200,
+                "{\"payload\":{\"data\":{\"committed\":true,\"structural\":false,\"outcome\":\"noted\",\"outcome_i18n_key\":\"hl.outcome.note_de_test\"}}}");
+            cinq.BoutonLaisser.SimulateCompletedLongPress();
+            for (int f = 0; f < 6; f++) yield return null;
+            Assert.IsTrue(cinq != null && cinq.EnApres, "l'après-geste est posé");
+            Assert.AreEqual(0, cinq.NavigationsSuivies);
+            Assert.AreEqual(0, Montes<ExceptionQueueController>(), "aucune file montée");
+        }
+
+        [UnityTest]
+        public IEnumerator O21_D4_DepuisLeDetail_CarteDesRapports_UnSeulGeste_Refus_LesRapportsSOuvrent()
+        {
+            yield return MonterLeShellAvecUneCarte("AppShell_O21D4", "AUTONOMY_REPORTS_PENDING");
+            const string phrase = "C’était déjà tranché.";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { ApresGesteHl.CleDejaTranchee, phrase } });
+            DecisionDetailScreenController cinq = null;
+            yield return OuvrirLeDetail(x => cinq = x);
+            Assert.IsFalse(cinq.BoutonLaisser.gameObject.activeSelf, "un seul geste");
+            Assert.IsTrue(cinq.BoutonLire.gameObject.activeSelf);
+            cinq.ClientPourTest.ReponsePourTest = _ => (409, CorpsDeRefus(ApresGesteHl.CleDejaTranchee));
+            cinq.BoutonLire.SimulateCompletedLongPress();
+            for (int f = 0; f < 6; f++) yield return null;
+            Assert.AreEqual("{\"chosen_option\":0}", cinq.ClientPourTest.DernierCorpsPourTest);
+            Assert.AreEqual(1, Montes<AutonomyInboxController>(), "EFFET : les rapports sont montés");
+            AutonomyInboxController boite = shell.ContentSlot.GetComponentsInChildren<AutonomyInboxController>(false).LastOrDefault();
+            Assert.AreEqual(phrase, boite.PhraseDuRefus, "la phrase SERVIE du refus est annoncée aux rapports");
+            Assert.IsFalse(cinq.EnApres, "les rapports à la place de l'après-geste");
         }
 
         // ═══ G2 — EFFET : l'écran servi est monté ═════════════════════════════════════════════════════════════════════════
@@ -357,14 +413,14 @@ namespace MafiaCleanCity.Shell.Tests
 
         /// <summary>Vrai shell, hors réseau ; l'Accueil rouvert par EMPIRE lit le transport témoin, qui sert UNE carte « c-rapports » du fournisseur nommé
         /// (`decision_type_key` : celui dont l'option 0 sert l'écran testé, table du back `hl-option-table.ts:89-110` — jamais une carte inventée).</summary>
-        private IEnumerator MonterLeShellAvecUneCarte(string nom, string typeDeCarte)
+        private IEnumerator MonterLeShellAvecUneCarte(string nom, string typeDeCarte, DecisionOptionDto[] options = null)
         {
             LogAssert.ignoreFailingMessages = true;
             shellGo = new GameObject(nom);
             shell = shellGo.AddComponent<AppShell>();
             yield return AttendreLAccueil();
             Poser(shell, "Token", "jeton-de-test");
-            transport = new TransportTemoin { Reponse = AvecCarte("c-rapports", typeDeCarte) };
+            transport = new TransportTemoin { Reponse = AvecCarte("c-rapports", typeDeCarte, options) };
             shell.TransportDeSessionPourTest = transport;
             if (shell.SurimpressionOuverte) Assert.AreEqual("surimpression", shell.Depiler());
             yield return null;
@@ -405,10 +461,10 @@ namespace MafiaCleanCity.Shell.Tests
             typeof(AppShell).GetField($"<{propriete}>k__BackingField", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(cible, valeur);
 
-        private static SessionOpenDto AvecCarte(string id, string typeDeCarte) => new SessionOpenDto
+        private static SessionOpenDto AvecCarte(string id, string typeDeCarte, DecisionOptionDto[] options = null) => new SessionOpenDto
         {
             session_id = "s", hl_card = id == null ? null : new HlCardDto { card_id = id, decision_type_key = typeDeCarte,
-                                                                               impact_bucket = "moderate", urgency_bucket = "low" },
+                                                                               impact_bucket = "moderate", urgency_bucket = "low", options = options },
             queue = new ExceptionCardDto[0],
         };
     }
