@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -27,19 +28,34 @@ namespace MafiaCleanCity.I18n
     ///   Ce qui compte n'est pas le nombre servi, c'est le RECOUVREMENT.</summary>
     public static class I18nCatalog
     {
-        // ⛔ « fr » RÉPOND 200 ET EST ANGLAIS À 94 % — mesuré par la session back le 2026-09-02 :
-        // `?locale=fr` rend 67 clés dont **63 byte-identiques à l'anglais** ; seules les 4 `game.*`
-        // sont vraiment traduites, et une locale inconnue retombe silencieusement sur « en ».
-        // ⇒ Ne JAMAIS lire `Locale` comme « la langue est en place ». Une locale acceptée, un
-        //   corps de taille voisine et un 200 ressemblent trait pour trait à un dictionnaire
-        //   servi — c'est ce qui m'avait fait douter de mon cache plutôt que du bundle.
-        // ★ Même famille que « 67 clés servies » : le signal disponible décrit une population
-        //   qui n'est pas celle qu'on croit mesurer.
+        // ⛔ UNE LOCALE ACCEPTÉE NE PROUVE PAS UNE LANGUE EN PLACE. En septembre, le bundle français était presque entièrement de
+        // l'anglais recopié, et une locale inconnue retombe toujours en silence sur « en » : un 200 de taille voisine ressemble à un
+        // dictionnaire servi. Depuis, les deux bundles portent les mêmes ensembles de clés (2252 chacun au 23/12).
+        // ⇒ Ce qui décide de la langue, c'est `LocaleVoulue` (ou l'épingle d'un banc), lue dans `Amorcer`.
 
         private static readonly Dictionary<string, string> Messages = new Dictionary<string, string>();
 
         public static string Locale { get; private set; }
         public static bool Charge { get; private set; }
+
+        /// <summary>La langue que le jeu DEMANDE au prochain chargement. L'anglais est la langue du jeu, le français la 2ᵉ (ruling du
+        /// 12/11) ; c'est l'unique littéral de défaut du client. Écrite par le boot (la langue du compte), le geste de ⑲ (l'écho du
+        /// serveur) et la déconnexion — jamais remise par `Oublier()`.</summary>
+        public static string LocaleVoulue { get; set; } = "en";
+
+        /// <summary>RÉSERVÉ AUX BANCS — null en jeu. Lue DANS `Amorcer`, au point d'usage : elle gagne quel que soit l'ordre des
+        /// écritures, donc le boot du shell ne peut pas l'écraser. Seul `LeverLEpingle()` la lève, jamais `Oublier()`.</summary>
+        public static string LangueEpinglee { get; private set; }
+        public static void EpinglerLaLangue(string code) => LangueEpinglee = code;
+        public static void LeverLEpingle() => LangueEpinglee = null;
+
+        /// <summary>Levé à chaque chargement RÉUSSI (boot, geste, succès tardif) : le chrome persistant repose ses mots sur lui. La
+        /// ré-application pend au chargement, pas à l'appelant — `Account` ne peut pas voir le shell.</summary>
+        public static event Action ApresChargement;
+
+        /// <summary>La langue de ce qui est AFFICHÉ, pour les formats (argent, milliers) : « en » si le catalogue est anglais, sinon
+        /// « fr » — catalogue vide compris, puisque les écrans rendent alors leurs littéraux français. Un code de langue, pas un format.</summary>
+        public static string LocaleDArgent() => Locale == "en" ? "en" : "fr";
 
         /// <summary>⛔ ATTRIBUTION (TD-576, 2026-09-23) — le contexte qui COURT, posé de l'extérieur (le lanceur de tests MafiaCI
         /// y écrit le nom du test au démarrage de chacun ; en jeu il reste null). Lu à la DEMANDE d'un chargement, pas à son
@@ -66,6 +82,7 @@ namespace MafiaCleanCity.I18n
         {
             if (Charge) yield break;
             string demande = ContexteCourant;   // à la DEMANDE : c'est elle qu'on attribue, même si la réponse arrive plus tard
+            client.Locale = LangueEpinglee ?? LocaleVoulue;
             yield return client.GetBundle(token,
                 (locale, messages) =>
                 {
@@ -75,6 +92,7 @@ namespace MafiaCleanCity.I18n
                     Charge = true;
                     DemandePendant = demande;
                     ArrivePendant = ContexteCourant;
+                    ApresChargement?.Invoke();
                 },
                 // ⛔⛔ CE MESSAGE DÉCRIVAIT UN SYMPTÔME QUI N'ARRIVE JAMAIS, et ça a coûté cher.
                 // Il annonçait des identifiants bruts à l'écran. Or `Libelle.De` rend
@@ -94,7 +112,7 @@ namespace MafiaCleanCity.I18n
                     "traduction n'est fabriquée, et un nouvel essai aura lieu au prochain écran."));
         }
 
-        /// <summary>Réinitialise — pour les tests, et pour un changement de compte.</summary>
+        /// <summary>Réinitialise le bundle chargé (changement de langue ou de compte, tests). Ne touche NI `LocaleVoulue` NI l'épingle.</summary>
         public static void Oublier()
         {
             Messages.Clear(); Charge = false; Locale = null; DemandePendant = null; ArrivePendant = null;
@@ -287,12 +305,12 @@ namespace MafiaCleanCity.I18n
 
         /// <summary>Le `#` d'un `plural` ICU est un NOMBRE FORMATÉ selon la locale, pas l'entier brut (planche M7 ㉓, f1 26/09 :
         /// « Liasse de 1 400 Marks » servi, puis « donne 1400 Marks » rendu par `#`). Groupement par milliers : l'espace fine
-        /// insécable U+202F en français (la forme que le back sert, `boutique.sku.*`), la virgule en anglais. Le client parle français
-        /// tant qu'aucune locale « en » n'est chargée (ses replis sont français). Public pour les gardes.</summary>
+        /// insécable U+202F en français (la forme que le back sert, `boutique.sku.*`), la virgule en anglais. La langue est celle de
+        /// l'AFFICHÉ (`LocaleDArgent`) : sans catalogue, les replis sont français ; le défaut du jeu, lui, est l'anglais. Public pour les gardes.</summary>
         public static string Nombre(long n)
         {
             string brut = System.Math.Abs(n).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            string sep = I18nCatalog.Locale == "en" ? "," : " ";   // U+202F réel
+            string sep = I18nCatalog.LocaleDArgent() == "en" ? "," : " ";   // U+202F réel
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < brut.Length; i++)
             {

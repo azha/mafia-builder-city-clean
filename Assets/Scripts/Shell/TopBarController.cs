@@ -645,7 +645,8 @@ namespace MafiaCleanCity.Shell
             //    RAPPORT (un `switch (target)`) ; jamais de citation par NUMÉRO d'un fichier hors
             //    de ce lot, `DashboardController.cs` n'étant surveillé par aucun instrument ici).
             //    Doctrine (1) : « l'argent, seul or de l'écran » — serif, `hudMoneyGold`.
-            string locale = CurrentMe != null ? CurrentMe.locale : null;
+            // La langue de l'AFFICHÉ, pas celle du compte : l'argent suit les mots qui l'entourent.
+            string locale = MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent();
             string cashRaw = CurrentWallet != null ? CurrentWallet.cash_cents : null;
             RenderedCashText = FormatCash(cashRaw, locale);
             moneyValueText.text = RenderedCashText;
@@ -730,9 +731,38 @@ namespace MafiaCleanCity.Shell
             EnsureInitialized();
             // La valeur du back passe par un RÉSOLVEUR NOMMÉ, comme la chaleur voisine — sans lui,
             // le joueur lisait `DAWN` (l'enum de la base) à côté de `JOUR 1`.
+            phaseServie = dayPhase;
             DayPhaseText = DayPhaseResolver.Label(dayPhase);
             phaseValueText.text = DayPhaseText;
         }
+
+        /// <summary>La valeur BRUTE de `day_phase` : `DayPhaseText` ne garde que le mot résolu, qui ne se retraduit pas.</summary>
+        private string phaseServie;
+
+        /// <summary>Repose les textes de la barre qui dépendent de la langue (phase, cadran, légende du médaillon, argent), depuis
+        /// l'état gardé : sans réseau, sans rejouer d'animation, et en contournant le garde d'égalité de `SetDescente`. Toute clé
+        /// posée une seule fois sur le chrome persistant doit s'ajouter ICI. Tolère une barre qui n'a encore rien reçu.</summary>
+        public void ReappliquerLesMots()
+        {
+            EnsureInitialized();
+            DayPhaseText = DayPhaseResolver.Label(phaseServie);
+            phaseValueText.text = DayPhaseText;
+            gaugeValueText.text = HeatBucketResolver.Label(CitywideHeatBucket);
+            AjusterALEncre(gaugeValueText, ManometreDiameter - BoitierRingThicknessPx * 2f - 1f - 8f);
+            if (gaugeCaption != null)
+            {
+                gaugeCaption.text = LegendeDuMedaillon();
+                AjusterALEncre(gaugeCaption, gaugeCaptionLargeurMax);
+            }
+            if (CurrentWallet != null)
+            {
+                RenderedCashText = FormatCash(CurrentWallet.cash_cents, MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
+                moneyValueText.text = RenderedCashText;
+            }
+        }
+
+        private string LegendeDuMedaillon() =>
+            Descente ? MafiaCleanCity.I18n.Libelle.De("chrome", "medaillon", "Descente").ToUpperInvariant() : LegendeCalme;
 
         // ----------------------------------------------------------- manomètre heat (§6.4, chunk 5)
 
@@ -787,9 +817,7 @@ namespace MafiaCleanCity.Shell
             Descente = descente;
             if (gaugeCaption != null)
             {
-                gaugeCaption.text = descente
-                    ? MafiaCleanCity.I18n.Libelle.De("chrome", "medaillon", "Descente").ToUpperInvariant()
-                    : LegendeCalme;
+                gaugeCaption.text = LegendeDuMedaillon();
                 AjusterALEncre(gaugeCaption, gaugeCaptionLargeurMax);
             }
             if (descente)

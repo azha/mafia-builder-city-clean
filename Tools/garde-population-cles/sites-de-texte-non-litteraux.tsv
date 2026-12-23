@@ -21,6 +21,7 @@ Operational/Laundering/PureteResolvers.cs	4	SERVI_PAR_LE_BACK				valeur ou clé 
 Operational/Lieutenant/LieutenantScreenController.cs	2	SERVI_PAR_LE_BACK				valeur ou clé servie par le back (enum du serveur) : la clé naît de la valeur, hors population du client
 Operational/Loi/LoiScreenController.cs	1	ENUMEREE	loi.bouton.liberer,loi.bouton.mettre_sous_retention			`LoiResolvers.TexteBoutonRetainer(bool)` : 2 littéraux (« LIBÉRER », « METTRE SOUS RÉTENTION »), même fichier
 Operational/Reputation/ReputationResolvers.cs	8	SERVI_PAR_LE_BACK				valeur ou clé servie par le back (enum du serveur) : la clé naît de la valeur, hors population du client
+Shell/AppShell.cs	2	ENUMEREE	chrome.onglet.empire,chrome.onglet.famille,chrome.onglet.filiere,chrome.onglet.plus			`LibelleDuDock(libelle)` : les 4 littéraux de la table `DockRatifie` du même fichier (témoins)
 Shell/HomeChromeController.cs	1	SERVI_PAR_LE_BACK				valeur ou clé servie par le back (enum du serveur) : la clé naît de la valeur, hors population du client
 Shell/LaSuite.cs	1	SERVI_PAR_LE_BACK				valeur ou clé servie par le back (enum du serveur) : la clé naît de la valeur, hors population du client
 ShellContracts/HeatBucketResolver.cs	1	SERVI_PAR_LE_BACK				valeur ou clé servie par le back (enum du serveur) : la clé naît de la valeur, hors population du client

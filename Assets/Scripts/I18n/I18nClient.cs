@@ -23,8 +23,9 @@ namespace MafiaCleanCity.I18n
         //    `player.locale` n'a AUCUN effet sur ce bundle : mis `operational_demo` à `fr` en base,
         //    puis re-signé et redemandé — le corps revient encore `locale=en`, `accueil.etat.broke`
         //    = « Broke ». *Corriger le compte ne corrige rien ici ; c'est cette ligne qui décide.*
-        // ⇒ Un producteur, une valeur. Le jeu est en français (ruling fiction 2026-09-02).
-        public string Locale = "fr";
+        // ⇒ Un producteur, une valeur : le champ n'a pas de défaut ici, c'est `I18nCatalog.Amorcer` qui le pose avant de demander
+        //   (la langue du jeu est l'anglais, le français la 2ᵉ — ruling du 12/11).
+        public string Locale;
 
         public IEnumerator GetBundle(string token,
                                      Action<string, Dictionary<string, string>> onSuccess,

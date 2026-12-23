@@ -498,7 +498,7 @@ namespace MafiaCleanCity.Account.Profile
         // profil.langue.*), replis à l'octet de la table. Seul ACTIVE est visible (la connexion refuse les autres, auth.service.ts:229).
         private static readonly Dictionary<string, string> ReplisDEtat = new Dictionary<string, string> { { "ACTIVE", "en règle" } };
         private static readonly Dictionary<string, string> ReplisDeLangue = new Dictionary<string, string>
-            { { "fr", "Français" }, { "en", "Anglais" } };
+            { { "fr", "Français" }, { "en", "English" } };
 
         public static string EtatDuCompte(string v) =>
             string.IsNullOrEmpty(v) ? "—"
