@@ -333,5 +333,67 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(c.AtteintLeBout, $"le ScrollRect remonte la liste de {c.Remontee:0.#} u sur une course de {c.Attendue:0.#}");
             Assert.IsTrue(c.DernierVisible, $"le {n}ᵉ site entre dans la fenêtre au bout de la course");
         }
+
+        // ═══ TD-1661 — jeton dépensé : AUCUN chemin ne lance la prise ═══════════════════════════════════════════════════════
+
+        private static GetFrictionReplacementOptionsResponseDto DeuxOffres(string prixUn = null, string prixDeux = null) =>
+            new GetFrictionReplacementOptionsResponseDto
+            {
+                options = new[]
+                {
+                    new ReplacementOptionDto { id = "o1", freed_block_id = 1502, candidate_building_type = "cash_safehouse", rank = 1, acquisition_price_cents = prixUn },
+                    new ReplacementOptionDto { id = "o2", freed_block_id = 1502, candidate_building_type = "front_shop", rank = 2, acquisition_price_cents = prixDeux },
+                },
+            };
+
+        private DemolitionScreenController MonterParcelle(bool jetonDepense, GetFrictionReplacementOptionsResponseDto offres)
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: offres, jetonDepense: jetonDepense);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Parcelle);
+            return ecran;
+        }
+
+        private Button[] TouchesDesOffres() => RacineEcran().GetComponentsInChildren<Button>(true)
+            .Where(b => b.transform.parent != null && b.transform.parent.name.StartsWith("Offre_")).ToArray();
+
+        /// <summary>La carte d'offre se touchait encore après une démolition, qui dépense le jeton : la prise partait vers un refus certain et,
+        /// avant le correctif du back, fermait les deux offres. Contrôle positif dans le même test : jeton libre ⇒ deux cartes touchables.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Offres_JetonDepense_AucuneCarteNeSeTouche_JetonLibre_LesDeux()
+        {
+            var ecran = MonterParcelle(true, DeuxOffres());
+            yield return null;
+            Assert.AreEqual(2, RacineEcran().GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("Offre_")),
+                "anti-vacuité : les deux offres restent MONTRÉES");
+            Assert.AreEqual(0, TouchesDesOffres().Length, "jeton dépensé : la carte ne se touche pas");
+            Assert.IsEmpty(RacineEcran().GetComponentsInChildren<Button>(true), "et le pied n'offre aucun autre chemin");
+
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: DeuxOffres(), jetonDepense: false);
+            yield return null;
+            Assert.AreEqual(2, TouchesDesOffres().Length, "contrôle positif : jeton libre, les deux cartes se touchent");
+        }
+
+        /// <summary>La garde vit dans la prise elle-même : un bouton né AVANT la dépense du jeton ne lance rien APRÈS.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Offres_BoutonNeAvantLaDepense_NeLancePasLaPrise()
+        {
+            var ecran = MonterParcelle(false, DeuxOffres());
+            // hors réseau : la prise du contrôle positif part vers un port fermé, jamais vers la pile
+            var client = (DemolitionClient)typeof(DemolitionScreenController)
+                .GetField("client", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(ecran);
+            client.BaseUrl = "http://127.0.0.1:9";
+            yield return null;
+            Button perime = TouchesDesOffres()[0];
+            ecran.PoserLeJetonPourTest(true);
+            perime.onClick.Invoke();
+            Assert.AreEqual(0, ecran.PrisesTentees, "jeton dépensé entre-temps : aucune prise ne part");
+            ecran.PoserLeJetonPourTest(false);
+            perime.onClick.Invoke();
+            perime.onClick.Invoke();
+            Assert.AreEqual(1, ecran.PrisesTentees, "contrôle positif : jeton libre, une prise part ; le second appui immédiat est ignoré");
+        }
     }
 }

@@ -400,6 +400,9 @@ namespace MafiaCleanCity.Operational
             Rendre();
         }
 
+        /// <summary>Pose l'état du jeton SANS redessiner — réservé aux tests : un bouton né avant la dépense doit rester sans effet.</summary>
+        public void PoserLeJetonPourTest(bool depense) { JetonDepenseConnu = true; JetonDepense = depense; }
+
         public void AllerA(EtatEcran etat)
         {
             EtatCourant = etat;
@@ -1016,8 +1019,10 @@ namespace MafiaCleanCity.Operational
             tt.fontStyle = FontStyles.Bold;
             tt.characterSpacing = 12f;   // .tag{letter-spacing:.8px} sur 6,6px
 
-            if (!fermee) RendreCliquable(go, () => StartCoroutine(Prendre(o)));
-            else Voiler(go);
+            // TD-1661 : la carte suit la MÊME règle que les gestes du pied. Le jeton dépensé (c'est le cas juste après une démolition, qui
+            // ouvre ces offres), le back refuse à coup sûr. Pas de voile : l'offre n'est pas fermée, et le pied dit pourquoi rien ne part.
+            if (fermee) Voiler(go);
+            else if (JetonDisponible) RendreCliquable(go, () => StartCoroutine(Prendre(o)));
         }
 
         /// <summary>`.dm-offre.close{opacity:.45}` : couleurs PRÉ-MÉLANGÉES au fond de l'écran en sRGB (un alpha uGUI composé en linéaire éteindrait bien davantage).</summary>
@@ -1082,7 +1087,23 @@ namespace MafiaCleanCity.Operational
             Rendre();
         }
 
+        /// <summary>Prises PARTIES vers le serveur — crochet de test : un appui interdit n'en lance aucune.</summary>
+        public int PrisesTentees { get; private set; }
+        private bool priseEnCours;
+
+        /// <summary>⛔ LA GARDE EST ICI, pas seulement sur les boutons : trois sites appellent (la carte, « PRENDRE LA PREMIÈRE »,
+        /// « PRENDRE L'AUTRE ») et un seul oublié suffisait à perdre les deux offres. Une prise à la fois : le second appui recevrait
+        /// un refus et afficherait « fermée » une offre qu'on vient d'obtenir.</summary>
         private IEnumerator Prendre(ReplacementOptionDto o)
+        {
+            if (o == null || !JetonDisponible || priseEnCours) yield break;
+            priseEnCours = true;
+            PrisesTentees++;
+            try { yield return PrendreCoroutine(o); }
+            finally { priseEnCours = false; }
+        }
+
+        private IEnumerator PrendreCoroutine(ReplacementOptionDto o)
         {
             refusAffiche = null;
             bool ok = false;

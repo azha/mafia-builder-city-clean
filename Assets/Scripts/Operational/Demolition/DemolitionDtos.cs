@@ -128,6 +128,9 @@ namespace MafiaCleanCity.Operational
         /// première porte le liseré doré : elle est « la mieux placée ».</summary>
         public int rank;
         public ProjectedDto projected;
+        /// <summary>Le prix EXACT que la prise débitera, en centimes (chaîne BigInt ; ruling 22/12). Absent d'un back antérieur, et `null` pour
+        /// un type que l'achat refuse : vide ⇒ aucun montant affiché, jamais un repli.</summary>
+        public string acquisition_price_cents;
     }
 
     /// <summary>Ce que l'offre PROJETTE — deux bandes, jamais un chiffre.</summary>
@@ -161,6 +164,9 @@ namespace MafiaCleanCity.Operational
     public class PostFrictionReplacementOptionsPickResponseDto
     {
         public bool picked;
+        public string building_id;
+        public string acquisition_price_cents;   // centimes débités (chaîne BigInt) ; vide sur un back antérieur
+        public string cash_cents_after;          // solde après le débit
     }
 
     [Serializable] public class PostFrictionReplacementOptionsPickPayload { public PostFrictionReplacementOptionsPickResponseDto data; }
