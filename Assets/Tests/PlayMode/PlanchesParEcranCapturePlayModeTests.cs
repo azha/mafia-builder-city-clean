@@ -659,6 +659,45 @@ namespace MafiaCleanCity.Capture.Tests
 
         private static string Corps(string code, string cle) => "{\"error\":{\"code\":\"" + code + "\",\"user_facing_i18n_key\":\"" + cle + "\"}}";
 
+        /// <summary>⑤ AVANT le geste, une carte à DEUX gestes (O21) : la plaque de laiton et la ligne d'or « laisser », puis la carte des rapports (un seul geste). Compte neuf, vrai shell, libellés et conséquences du
+        /// bundle SERVI ; les cartes sont FABRIQUÉES (un compte neuf n'en a pas). Mensonger si un geste manque ou si un mot n'est pas servi : le test rougit avant le cliché.</summary>
+        [UnityTest]
+        [Category("ClicheApresGeste")]
+        [Timeout(600000)]
+        public IEnumerator Planches_DecisionDetail_DeuxGestes_AvantLeGeste()
+        {
+            yield return Ouvrir();
+            yield return Signer();
+            shell.MonterLocataireEnSurimpression<DecisionDetailScreenController>();
+            DecisionDetailScreenController ecran = null;
+            for (float f = Time.realtimeSinceStartup + 15f; ecran == null && Time.realtimeSinceStartup < f;)
+            {
+                ecran = shell.ContentSlot.GetComponentInChildren<DecisionDetailScreenController>(true);
+                yield return null;
+            }
+            Assert.IsNotNull(ecran, "⑤ non monté : rien n'a été photographié");
+            for (int i = 0; i < 10; i++) yield return null;
+            var rapports = new HlCardDto
+            {
+                card_id = "carte-fabriquee-rapports", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "low", structural = false, target_count = 1,
+                options = new[] { new DecisionOptionDto { label = "hl.option.autonomy_reports.review_now" }, new DecisionOptionDto { label = "hl.option.autonomy_reports.leave_pending" } },
+            };
+            foreach ((string pas, HlCardDto carte, int gestes) in new[] { ("G10_DeuxGestes", CarteRoute(), 2), ("G11_Rapports", rapports, 1) })
+            {
+                ecran.Afficher(carte, new StructuralBudgetDto { used = 0, cap_reached = false });
+                for (int i = 0; i < 20; i++) yield return null;
+                List<GesteDeCarte> attendus = GestesDeLaCarte.Pour(carte);
+                Assert.AreEqual(gestes, attendus.Count, pas);
+                foreach (DecisionOptionDto o in carte.options) Assert.IsTrue(MafiaCleanCity.I18n.Libelle.EstServie(o.label), pas + " : la pile ne sert pas " + o.label);
+                var textes = ecran.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false).Select(t => t.text).ToList();
+                foreach (GesteDeCarte g in attendus) Assert.IsTrue(textes.Any(t => string.Equals(t, g.Libelle, System.StringComparison.OrdinalIgnoreCase)), pas + " : « " + g.Libelle + " » n'est pas à l'écran");
+                EffacerLesToasts();
+                foreach ((int largeur, int hauteur) in Resolutions)
+                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_{largeur}x{hauteur}_{signature}.png"), false, null);
+                Noter(pas, "⑤ avant le geste", "carte FABRIQUÉE " + carte.decision_type_key + " · " + string.Join(" / ", attendus.Select(g => g.Libelle + " — " + g.Consequence)), "decision-du-jour/reference-1080x2102.png (cadre 4 de ecrans-brennar-6.html)");
+            }
+        }
+
         [UnityTest]
         [Category("ClicheApresGeste")]
         [Timeout(900000)]

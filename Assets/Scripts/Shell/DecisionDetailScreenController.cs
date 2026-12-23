@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.Theme;
@@ -12,9 +13,13 @@ namespace MafiaCleanCity.Shell
     // `ecrans-brennar-4.html` cadres 4-8. La scène : une carte se détache du sabot et se pose sur
     // le comptoir. Le coin ♦ dit si elle est TACTIQUE ou STRUCTURELLE ; deux bandes de pips disent
     // sa portée (`impact_bucket`) et son urgence (`urgency_bucket`) ; le jeton à droite est votre
-    // décision structurelle de la session (`structural_budget`). Le geste : « les lire maintenant » (appui long — `commit`). « Laisser
-    // sur le zinc » (`skip`) est RETIRÉ (f2 08/10 nuit, option (c)) : un GESTE MORT — 200, puis rien — et le back ne sert aucune carte
-    // suivante (la carte sautée est reportée telle quelle). Écart à la maquette ASSUMÉ par f2, à consigner au dossier de ⑤.
+    // décision structurelle de la session (`structural_budget`).
+    //
+    // LES GESTES (cadres 5, 7 et 9 de la série 6 ; design 2026-12-23 « la décision du jour fait ce que son bouton dit ») : ceux de la
+    // carte de tête, produits par `GestesDeLaCarte` — la plaque de laiton porte le premier, la ligne d'or « laisser » au-dessus d'elle
+    // le second quand la carte en a deux. Appui LONG, et l'option est toujours postée (`commit`, `chosen_option`) ; un appui court dit
+    // « appui long ». Les textes viennent des options SERVIES, pas du cadre 5. Carte structurelle sous plafond : aucun geste.
+    // `skip` n'est pas appelé (f2 08/10 : un geste mort — la carte sautée est reportée telle quelle) : « laisser » poste l'option 1, qui tranche.
     //
     // ⛔ CE QUE CET ÉCRAN NE PEUT PAS FAIRE, ET POURQUOI IL NE LE PROMET PAS :
     // · IL N'EXISTE AUCUN `GET` UNITAIRE DE CARTE HL. Elle n'est servie que dans la clé `hl_card`
@@ -47,11 +52,14 @@ namespace MafiaCleanCity.Shell
         /// <summary>Crochet de test : combien de décisions ACCEPTÉES ont levé `OnDecisionTranchee`.</summary>
         public int DecisionsTranchees { get; private set; }
         /// <summary>TD-938 (a) — le back a répondu `outcome: "navigate"` : ⑤ ANNONCE l'écran servi et ses ids, le shell classe et monte (même contrat
-        /// que la carte de tête). Dormant tant que ⑤ poste `{}` (TD-983).</summary>
+        /// que la carte de tête).</summary>
         public event System.Action<string, string[]> OnNavigate;
         /// <summary>Crochet de test : combien de décisions acceptées ont levé `OnNavigate`.</summary>
         public int NavigationsSuivies { get; private set; }
+        /// <summary>La plaque de laiton : le premier geste de la carte.</summary>
         public LongPressButton BoutonLire { get; private set; }
+        /// <summary>La ligne d'or « laisser » : le second geste (inactive quand la carte n'en a qu'un).</summary>
+        public LongPressButton BoutonLaisser { get; private set; }
 
         // ── le MODE « APRÈS-GESTE » (cadres 6-7 de l'atelier) : la même table feutre, la carte tranchée (ou qui reste), le tampon TRANCHÉE, le mot-or, la ligne-or ──────
         /// <summary>La vue d'après-geste posée (null : l'écran est avant le geste). Un SEUL producteur de l'après-geste : `ApresGesteHl.Vue`, appelée par ④ (via le shell) ou par ce tampon.</summary>
@@ -109,7 +117,7 @@ namespace MafiaCleanCity.Shell
         {
             (0f, Hex("#e8c87a")), (0.55f, DesignTokens.Current.hudHairlineGold), (1f, Hex("#8a6a22")),
         };
-        /// <summary>L'encre de la plaque laiton (`#3a2a0a`) — le libellé « LES LIRE MAINTENANT ».</summary>
+        /// <summary>L'encre de la plaque laiton (`#3a2a0a`) — le libellé du geste.</summary>
         public static Color EncreDeLaPlaque => Hex("#3a2a0a");
         /// <summary>Où, dans la hauteur de la plaque, se tient la sous-ligne : 10 CSS de marge + le libellé (≈ 14) + 2 + la moitié de la sous-ligne, sur ≈ 48 CSS.</summary>
         private const float PositionDeLaSousLigne = 0.7f;
@@ -166,7 +174,14 @@ namespace MafiaCleanCity.Shell
                 { "DUSK", "Rien ne se détache du sabot ce soir." },
                 { "NIGHT", "Rien ne se détache du sabot cette nuit." },
             }, "Rien ne se détache du sabot pour l\u2019instant.");
-        private GameObject tampon;
+        private GameObject tampon, laisser;
+        private TextMeshProUGUI tamponLibelle, tamponSous, laisserLibelle, laisserSous;
+        /// <summary>Les gestes de la carte affichée (vide : sabot, ou structurelle sous plafond).</summary>
+        private List<GesteDeCarte> gestes = new List<GesteDeCarte>();
+        /// <summary>Un envoi à la fois : avec deux gestes, deux appuis pourraient sinon envoyer deux choix.</summary>
+        private bool envoiEnCours;
+        /// <summary>La note porte la phrase d'une structurelle ou un refus : un appui court ne l'écrase pas.</summary>
+        private bool noteOccupee;
         private TextMeshProUGUI motOr, ligneOrLibelle, ligneOrSous, jetonSous, dejaMot, tamponMot;
         private Button ligneOr;
         private GameObject tamponDiag, deja;
@@ -178,6 +193,9 @@ namespace MafiaCleanCity.Shell
         private GameObject cachetDeCire;
 
         private void Awake() => Init();
+
+        /// <summary>⛔ Réservé aux tests hors réseau : le client de l'écran, pour lui poser `HlCardClient.ReponsePourTest`.</summary>
+        public HlCardClient ClientPourTest { get { Init(); return client; } }
 
         private void Init()
         {
@@ -264,8 +282,22 @@ namespace MafiaCleanCity.Shell
             grave.gameObject.SetActive(carte != null);
             if (carte == null) sabotTexte.text = PhraseDuSabot();   // la phase servie peut avoir changé depuis le montage
             sabotTexte.gameObject.SetActive(carte == null);
-            tampon.SetActive(carte != null);
-            if (carte == null) return;
+            // Les gestes : ceux de `GestesDeLaCarte` ; aucun sous le plafond pour une structurelle (④ fait de même).
+            bool plafond = carte != null && carte.structural && budget != null && budget.cap_reached;
+            gestes = plafond ? new List<GesteDeCarte>() : GestesDeLaCarte.Pour(carte);
+            PoserLesGestes();
+            noteOccupee = carte != null && carte.structural;
+            pileDeDecision.Redemander();
+
+            // Le jeton : la décision structurelle de la session. `used`/`cap_reached` sont les deux
+            // seules clés servies — on n'invente ni total ni reste.
+            bool pris = budget != null && budget.cap_reached;
+            jetonChiffre.text = pris ? "0" : "1";
+            jetonEtat.text = ApresGesteHl.MotDuJeton(ApresGesteHl.Jeton(budget, false));   // les mots d'après le geste, avant le geste aussi
+            jetonEtat.color = pris ? Creme2 : OrVif;
+            jetonSous.text = ApresGesteHl.PetitTexteDuJeton();
+
+            if (carte == null) return;   // le jeton reste affiché sur le sabot : il est posé au-dessus
 
             bool structurelle = carte.structural;
             coinLibelle.text = structurelle ? "structurelle" : "tactique";
@@ -273,17 +305,42 @@ namespace MafiaCleanCity.Shell
             noteZinc.text = structurelle
                 ? "Structurelle — trancher consomme votre décision de la session."
                 : "Tactique — trancher ne touche pas à votre décision structurelle.";
+            if (plafond) noteZinc.text = MafiaCleanCity.I18n.Libelle.De("accueil", "carte", "Limite de structure atteinte");
             noteZinc.gameObject.SetActive(structurelle);   // série 6 cadre 4 : aucune note pour une tactique ; la conséquence d’une structurelle reste dite
 
             RemplirPips(pipsPortee, porteeLibelle, carte.impact_bucket, urgence: false);
             RemplirPips(pipsUrgence, urgenceLibelle, carte.urgency_bucket, urgence: true);
+        }
 
-            // Le jeton : la décision structurelle de la session. `used`/`cap_reached` sont les deux
-            // seules clés servies — on n'invente ni total ni reste.
-            bool pris = budget != null && budget.cap_reached;
-            jetonChiffre.text = pris ? "0" : "1";
-            jetonEtat.text = pris ? "pris" : "libre";
-            jetonEtat.color = pris ? Creme2 : OrVif;
+        /// <summary>La plaque porte le premier geste, la ligne d'or le second ; absent, l'un comme l'autre disparaît.</summary>
+        private void PoserLesGestes()
+        {
+            tampon.SetActive(gestes.Count > 0);
+            laisser.SetActive(gestes.Count > 1);
+            if (gestes.Count > 0) EcrireLeGeste(tamponLibelle, tamponSous, gestes[0]);
+            if (gestes.Count > 1) EcrireLeGeste(laisserLibelle, laisserSous, gestes[1]);
+        }
+
+        private static void EcrireLeGeste(TextMeshProUGUI libelle, TextMeshProUGUI sous, GesteDeCarte geste)
+        {
+            libelle.text = geste.Libelle;
+            sous.text = geste.Consequence;
+            sous.gameObject.SetActive(!string.IsNullOrEmpty(geste.Consequence));
+        }
+
+        /// <summary>Appui LONG sur le geste de rang `rang` : son option part.</summary>
+        private void Choisir(int rang)
+        {
+            if (rang < gestes.Count) StartCoroutine(Commit(gestes[rang].Option));
+        }
+
+        /// <summary>Appui COURT : dire le geste qu'il faut, sans effacer une phrase de structure ou un refus.</summary>
+        private void DireAppuiLong()
+        {
+            if (noteOccupee) return;
+            noteZinc.text = MafiaCleanCity.I18n.Libelle.De("revue", "bloc", "appui long");
+            noteZinc.gameObject.SetActive(true);
+            pileDeDecision.Redemander();
         }
 
         private static Sprite Disque => ProceduralUI.RadialDisc((int)Px(7f), Color.white, Color.white);
@@ -351,32 +408,39 @@ namespace MafiaCleanCity.Shell
         /// CALCULÉE depuis une valeur du serveur, donc `Tools/cles-i18n-du-client.py` — qui ne
         /// lit que des littéraux — ne la produira JAMAIS. La liste des types de décision doit
         /// venir du back, elle ne peut pas être dérivée d'ici. TD-535.</summary>
-        public IEnumerator Commit()
+        public IEnumerator Commit(int option)
         {
             Init();
-            if (CarteAffichee == null) yield break;
-            CommitCount++;
-            DerniereErreur = null;
-            RefusRendu = null;
-            CommitResponseDto reponse = null;
-            yield return client.Commit(token, CarteAffichee.card_id, dto => reponse = dto,
-                                       (c, m) => DerniereErreur = $"{c}: {m}");
-            if (this == null) yield break;
-            if (DerniereErreur == null && reponse != null && reponse.committed)
+            if (CarteAffichee == null || envoiEnCours) yield break;
+            envoiEnCours = true;
+            try
             {
-                // TD-938 (a) : `navigate` (aucun mot servi, D6) ⇒ le shell mène à l'écran servi, jamais la remontée de l'Accueil. ⑤ poste `{}` (le back lit
-                // « n'agit pas » ⇒ `noted`) : branche DORMANTE aujourd'hui (TD-983), câblée pour qu'il n'existe qu'un chemin.
-                if (NavigationApresGeste.EstUneNavigation(reponse)) { NavigationsSuivies++; OnNavigate?.Invoke(reponse.navigate_screen, reponse.navigate_ids); yield break; }
-                // l'après-geste SERVI s'il y en a un (clés servies par le back) ; sinon, comme avant : l'annonce au shell, qui remonte l'Accueil
-                if (!PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = CarteAffichee, Reponse = reponse })) TrancheePourDeBon();
-                yield break;
+                HlCardDto carte = CarteAffichee;
+                CommitCount++;
+                DerniereErreur = null;
+                RefusRendu = null;
+                CommitResponseDto reponse = null;
+                yield return client.Commit(token, carte.card_id, dto => reponse = dto,
+                                           (c, m) => DerniereErreur = $"{c}: {m}", option);
+                if (this == null) yield break;
+                if (DerniereErreur == null && reponse != null && reponse.committed)
+                {
+                    // TD-938 (a) : `navigate` (aucun mot servi, D6) ⇒ le shell mène à l'écran servi, jamais la remontée de l'Accueil.
+                    if (NavigationApresGeste.EstUneNavigation(reponse)) { NavigationsSuivies++; OnNavigate?.Invoke(reponse.navigate_screen, reponse.navigate_ids); yield break; }
+                    // l'après-geste SERVI s'il y en a un (clés servies par le back) ; sinon, comme avant : l'annonce au shell, qui remonte l'Accueil
+                    if (!PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = carte, Reponse = reponse })) TrancheePourDeBon();
+                    yield break;
+                }
+                // un refus se DIT : la phrase servie, sinon celle de la carte — jamais une erreur muette. Quand le back a SERVI la clé du refus (404/409 de la carte, ou l'erreur de la
+                // 1ʳᵉ cible), c'est le cadre 7 / 6 (même table feutre) ; sans clé servie (réseau), la phrase reste sous la carte, comme avant.
+                RefusRendu = client.DernierePhraseDeRefus
+                             ?? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.la_decision_n_a_pas_ete_prise", "La décision n\u2019a pas été prise.");
+                // La carte des rapports refusée ou en échec : les rapports s'ouvrent quand même, avec la phrase servie (ruling Q1 du 11/11), à la place de l'après-geste.
+                if (GestesDeLaCarte.EstCarteDesRapports(carte)) HighestLeverageCardController.MonterLesRapports(client.DernierePhraseDeRefus);
+                else if (PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = carte, CleDeRefus = client.DerniereCleDeRefus, PhraseDeRefus = client.DernierePhraseDeRefus })) yield break;
+                if (noteZinc != null) { noteZinc.text = RefusRendu; noteZinc.gameObject.SetActive(true); noteOccupee = true; pileDeDecision.Redemander(); }
             }
-            // un refus se DIT : la phrase servie, sinon celle de la carte — jamais une erreur muette. Quand le back a SERVI la clé du refus (404/409 de la carte, ou l'erreur de la
-            // 1ʳᵉ cible), c'est le cadre 7 / 6 (même table feutre) ; sans clé servie (réseau), la phrase reste sous la carte, comme avant.
-            RefusRendu = client.DernierePhraseDeRefus
-                         ?? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.la_decision_n_a_pas_ete_prise", "La décision n\u2019a pas été prise.");
-            if (PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = CarteAffichee, CleDeRefus = client.DerniereCleDeRefus, PhraseDeRefus = client.DernierePhraseDeRefus })) yield break;
-            if (noteZinc != null) { noteZinc.text = RefusRendu; noteZinc.gameObject.SetActive(true); }
+            finally { envoiEnCours = false; }
         }
 
         /// <summary>Calcule la vue (la file de l'Accueil et le budget : ceux de `session/open`) et la pose. Faux = il n'y a rien à lire (voir `ApresGesteHl.Vue`) : l'appelant garde son comportement d'avant.</summary>
@@ -391,7 +455,7 @@ namespace MafiaCleanCity.Shell
             return true;
         }
 
-        /// <summary>Le MODE APRÈS-GESTE (cadres 6-7) : la carte reste affichée, ses pips aussi ; le grave dit l'issue, le tampon TRANCHÉE se pose (ou pas), la plaque « LES LIRE MAINTENANT » et la note du zinc
+        /// <summary>Le MODE APRÈS-GESTE (cadres 6-7) : la carte reste affichée, ses pips aussi ; le grave dit l'issue, le tampon TRANCHÉE se pose (ou pas), la plaque, la ligne « laisser » et la note du zinc
         /// s'effacent, le mot-or et la ligne-or (« Retour à l’accueil ») prennent leur place ; le jeton passe à trois états sans chiffre. Appelé par le shell (④ a levé l'issue) ou par ce tampon.</summary>
         public void AfficherApresGeste(HlCardDto carte, ApresGesteHl.VueApres vue)
         {
@@ -401,6 +465,7 @@ namespace MafiaCleanCity.Shell
             Afficher(carte, null);
             VueApres = vue;
             tampon.SetActive(false);
+            laisser.SetActive(false);
             noteZinc.gameObject.SetActive(false);
             grave.gameObject.SetActive(!string.IsNullOrWhiteSpace(vue.Grave));
             grave.text = vue.Grave ?? "";
@@ -426,6 +491,7 @@ namespace MafiaCleanCity.Shell
             jetonEtat.text = ApresGesteHl.MotDuJeton(vue.Jeton);
             jetonEtat.color = vue.Jeton == ApresGesteHl.EtatDuJeton.Libre ? OrVif : Creme2;
             jetonSous.text = ApresGesteHl.PetitTexteDuJeton();
+            pileDeDecision.Redemander();
         }
 
         /// <summary>« Retour à l'accueil » (la `.ligne-or`) : le shell relit la session et remonte l'Accueil — `OnDecisionTranchee`, le même évènement que le tampon d'avant. Compté `DecisionsTranchees` seulement quand la carte EST tranchée.</summary>
@@ -449,7 +515,6 @@ namespace MafiaCleanCity.Shell
             DesaturerLesTextes(false);
             cachetDeCire.SetActive(true);
             jetonChiffre.gameObject.SetActive(true);
-            jetonSous.text = "votre décision structurelle de la session";
         }
 
         private System.Collections.Generic.Dictionary<TextMeshProUGUI, Color> textesDeLaCarte;
@@ -486,7 +551,7 @@ namespace MafiaCleanCity.Shell
 
         // --------------------------------------------------------------- construction
 
-        /// <summary>Le comptoir : la carte au centre avec son jeton, la note, le tampon (le filet « laisser sur le zinc » est retiré, f2 08/10). Ancré EN BAS comme la maquette (`margin-top:auto`) — c'est ce
+        /// <summary>Le comptoir : la carte au centre avec son jeton, la note, la ligne d'or « laisser », le tampon. Ancré EN BAS comme la maquette (`margin-top:auto`) — c'est ce
         /// qui fait lire la scène comme un zinc et pas comme une page.</summary>
         private void Construire()
         {
@@ -546,7 +611,7 @@ namespace MafiaCleanCity.Shell
             vlg.childForceExpandHeight = false;
             vlg.childAlignment = TextAnchor.LowerCenter;
             pileDeDecision = pileGo.AddComponent<PileDeDecision>();
-            pileDeDecision.Lier(fenetreRt, defileRt, vlg, decor, recepteur, Px(6f));
+            pileDeDecision.Lier(fenetreRt, defileRt, vlg, decor, recepteur, Px(6f), Px(4f));
             // `.tapis-feutre{box-shadow:0 -10px 30px #000c;border-top:3px solid #b08d3e;border-radius:26px 26px 0 0}` : l'ombre ÉPOUSE l'arrondi (sinon deux encoches claires
             // aux coins) et le liseré or suit les arcs, pas seulement l'arête droite.
             Color noir = Color.black;
@@ -707,9 +772,9 @@ namespace MafiaCleanCity.Shell
             Etirer((RectTransform)piece.transform);
             jetonChiffre = Texte(jeton.transform, "Chiffre", "1", Px(14f), Hex("#3a2a12"),
                                  DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
-            jetonEtat = PetitesCapitales(Texte(colonne.transform, "Etat", "libre", Px(7.5f), OrVif,
+            jetonEtat = PetitesCapitales(Texte(colonne.transform, "Etat", "", Px(7.5f), OrVif,
                               DesignTokens.Current.primaryFont, TextAlignmentOptions.Center));
-            jetonSous = Texte(colonne.transform, "Sous", "votre décision structurelle de la session", Px(6.3f),
+            jetonSous = Texte(colonne.transform, "Sous", "", Px(6.3f),
                   Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             jetonSous.enableWordWrapping = true;
 
@@ -728,6 +793,15 @@ namespace MafiaCleanCity.Shell
             noteZinc.fontStyle |= FontStyles.Italic;   // F19 — le canon la met en italique
 
             // ── « laisser sur le zinc » (skip) RETIRÉ — f2 08/10 nuit, option (c) : un geste MORT (voir l'en-tête). ──────────
+            // ── « laisser » : la ligne d'or AU-DESSUS de la plaque (cadre 5) — le second geste, à appui long. Un nœud à elle : la ligne-or de
+            // l'après-geste répond au toucher simple et ramène à l'Accueil.
+            laisser = LigneDOr("Laisser", out laisserLibelle, out laisserSous);
+            laisser.SetActive(false);   // posée par `PoserLesGestes`, et seulement s'il y a un second geste
+            laisserLibelle.enableWordWrapping = true;
+            BoutonLaisser = laisser.AddComponent<LongPressButton>();
+            BoutonLaisser.OnLongPressCompleted += () => Choisir(1);
+            BoutonLaisser.OnShortTap += DireAppuiLong;
+
             // ── le tampon = commit, à APPUI LONG. Même geste que le tampon de la Revue : ce qui
             //    est irréversible ne se déclenche pas d'un doigt distrait. ──────────────────────
             tampon = Bloc("Tampon", pile, horizontal: false, espace: Px(2f));   // `.plaque-laiton small{margin-top:2px}`
@@ -748,16 +822,16 @@ namespace MafiaCleanCity.Shell
             Etirer((RectTransform)degrade.transform);
             degrade.transform.SetAsFirstSibling();
             Filets.Poser((RectTransform)tampon.transform, DecorsDeScene.Filets.DecisionDetail.PlaqueLaiton).transform.SetSiblingIndex(1);   // au-dessus du dégradé (Poser le met en premier), sous les textes
-            TextMeshProUGUI lib = Texte(tampon.transform, "Lib", "LES LIRE MAINTENANT", Px(12.5f),
-                                        EncreDeLaPlaque, DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-            lib.characterSpacing = 22f;   // `.22em`
-            lib.fontStyle = FontStyles.Bold;
-            Texte(tampon.transform, "Sous",
-                  "appui long — la carte est tranchée ; le sujet, lui, reste à traiter",
-                  Px(8f), EncreDeLaSousLigne(), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center)
-                .enableWordWrapping = true;
+            tamponLibelle = Texte(tampon.transform, "Lib", "", Px(12.5f),
+                                  EncreDeLaPlaque, DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
+            tamponLibelle.characterSpacing = 22f;   // `.22em`
+            tamponLibelle.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            tamponLibelle.enableWordWrapping = true;
+            tamponSous = Texte(tampon.transform, "Sous", "", Px(8f), EncreDeLaSousLigne(), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            tamponSous.enableWordWrapping = true;
             BoutonLire = tampon.AddComponent<LongPressButton>();
-            BoutonLire.OnLongPressCompleted += () => StartCoroutine(Commit());
+            BoutonLire.OnLongPressCompleted += () => Choisir(0);
+            BoutonLire.OnShortTap += DireAppuiLong;
 
             PoserLeMotEtLaLigneDeLApres();
         }
@@ -775,30 +849,37 @@ namespace MafiaCleanCity.Shell
             motOr.GetComponent<LayoutElement>().preferredWidth = 0f;
             motOr.gameObject.SetActive(false);
 
-            GameObject ligne = Bloc("LigneOr", pile, horizontal: false, espace: Px(1f));
+            GameObject ligne = LigneDOr("LigneOr", out ligneOrLibelle, out ligneOrSous);
+            ligneOr = Retour.NouveauBouton(ligne);
+            ligneOr.transition = Selectable.Transition.None;
+            ligneOr.onClick.AddListener(RetourALAccueil);
+            ligne.SetActive(false);
+        }
+
+        /// <summary>LA `.ligne-or` de la pile (voir `PoserLeMotEtLaLigneDeLApres`) : même matière pour « laisser » (avant le geste) et pour le retour (après).</summary>
+        private GameObject LigneDOr(string nom, out TextMeshProUGUI libelle, out TextMeshProUGUI sous)
+        {
+            GameObject ligne = Bloc(nom, pile, horizontal: false, espace: Px(1f));
             VerticalLayoutGroup lv = ligne.GetComponent<VerticalLayoutGroup>();
             lv.childAlignment = TextAnchor.MiddleCenter;
             lv.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(6f), (int)Px(6f));
             if (ligne.GetComponent<CanvasRenderer>() == null) ligne.AddComponent<CanvasRenderer>();   // `AddComponent` à l'exécution n'honore pas `[RequireComponent]`
             Image cible = ligne.AddComponent<Image>();   // la cible du toucher (transparente)
             cible.color = Color.clear;
-            ligneOr = Retour.NouveauBouton(ligne);
-            ligneOr.transition = Selectable.Transition.None;
-            ligneOr.onClick.AddListener(RetourALAccueil);
-            ligneOrLibelle = Texte(ligne.transform, "Libelle", "", Px(9.5f), OrVif, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
-            ligneOrLibelle.fontStyle |= FontStyles.UpperCase;
-            ligneOrLibelle.characterSpacing = 16f;   // `.16em`
-            ligneOrLibelle.raycastTarget = false;
+            libelle = Texte(ligne.transform, "Libelle", "", Px(9.5f), OrVif, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            libelle.fontStyle |= FontStyles.UpperCase;
+            libelle.characterSpacing = 16f;   // `.16em`
+            libelle.raycastTarget = false;
             Color fondDuBas = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[2].Couleur.Resoudre();
             fondDuBas.a = 1f;
             Color sousCouleur = Color.Lerp(fondDuBas, Hex("#cfe3d3"), 0.667f);
             sousCouleur.a = 1f;
-            ligneOrSous = Texte(ligne.transform, "Sous", "", Px(7.5f), sousCouleur, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
-            ligneOrSous.characterSpacing = 2f;   // `.02em`
-            ligneOrSous.enableWordWrapping = true;
-            ligneOrSous.raycastTarget = false;
+            sous = Texte(ligne.transform, "Sous", "", Px(7.5f), sousCouleur, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            sous.characterSpacing = 2f;   // `.02em`
+            sous.enableWordWrapping = true;
+            sous.raycastTarget = false;
             Filets.Poser((RectTransform)ligne.transform, DecorsDeScene.Filets.DecisionDetail.LigneOr);
-            ligne.SetActive(false);
+            return ligne;
         }
 
         /// <summary>F5/F6 — LE PAPIER : `.carte-or{background:linear-gradient(170deg,#fbf3dc,#e6d8b3 60%,#d6c69a)}` (atelier épinglé 8f59cf94, l.245), pas l'aplat (219,206,171) mesuré une fois sur un autre cadre.
@@ -844,7 +925,7 @@ namespace MafiaCleanCity.Shell
             dj.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             LayoutElement dle = dj.AddComponent<LayoutElement>();
             dle.flexibleHeight = 0f;
-            // le MOT est posé par `AfficherApresGeste` (jamais à la construction : ⑤ est monté « avant », et un `Libelle.De` ici compterait un repli à l'ARRIVÉE — garde ZeroRepli)
+            // le MOT est posé par `AfficherApresGeste`, pas à la construction : tant qu'aucun geste n'a eu lieu, la pastille n'a rien à dire
             TextMeshProUGUI djTexte = Texte(dj.transform, "Mot", "", Px(6.5f), Rouge,
                                             DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             djTexte.fontStyle |= FontStyles.UpperCase;
@@ -1104,6 +1185,8 @@ namespace MafiaCleanCity.Shell
         private Image recepteur;
         private float margeBas;
         private float derniereVue = -1f;
+        private float ecart, ecartSerre;
+        private bool aAjuster;
 
         /// <summary>La hauteur préférée de la pile (rembourrage compris), lue à la dernière passe.</summary>
         public float HauteurPreferee { get; private set; }
@@ -1114,8 +1197,9 @@ namespace MafiaCleanCity.Shell
         /// <summary>Le haut du feutre, en unités depuis le HAUT de l'écran.</summary>
         public float HautDuFeutre { get; private set; }
 
-        internal void Lier(RectTransform fen, RectTransform def, LayoutGroup g, DecorPose d, Image rec, float margeBasUnites)
+        internal void Lier(RectTransform fen, RectTransform def, VerticalLayoutGroup g, DecorPose d, Image rec, float margeBasUnites, float ecartSerreUnites)
         {
+            ecart = g.spacing; ecartSerre = ecartSerreUnites;
             fenetre = fen; defile = def; pile = (RectTransform)g.transform; groupe = g; decor = d; recepteur = rec; margeBas = margeBasUnites;
             Redemander();
         }
@@ -1126,8 +1210,10 @@ namespace MafiaCleanCity.Shell
 
         private void OnEnable() => Redemander();
 
-        private void Redemander()
+        /// <summary>Le contenu a changé : remettre la pile en page, et revoir son resserrement à la prochaine image.</summary>
+        public void Redemander()
         {
+            aAjuster = true;
             if (pile != null) LayoutRebuilder.MarkLayoutForRebuild(pile);
         }
 
@@ -1151,6 +1237,19 @@ namespace MafiaCleanCity.Shell
                 derniereVue = fenetre.rect.height;
                 Redemander();
             }
+            if (aAjuster) Ajuster();
+        }
+
+        /// <summary>La pile à son écart ; si elle dépasse, et seulement alors, resserrée (comme la colonne du dossier). Ce qui dépasse encore défile.</summary>
+        public void Ajuster()
+        {
+            aAjuster = false;
+            var colonne = (VerticalLayoutGroup)groupe;
+            colonne.spacing = ecart;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(pile);
+            if (!Deborde) return;
+            colonne.spacing = ecartSerre;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(pile);
         }
 
         /// <summary>Pose les hauteurs de `Pile` et `Defile` et le haut du support. Public : un test le rejoue sans attendre une passe de mise en page.</summary>

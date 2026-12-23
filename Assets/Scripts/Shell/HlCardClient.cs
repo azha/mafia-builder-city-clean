@@ -46,11 +46,11 @@ namespace MafiaCleanCity.Shell
         /// <summary>L'option posée : 0 = AGIR (la recommandation), 1 = ne pas agir (`hl-card.controller.ts`, D1 du lot « agit » : absent/null ⇒ 1).</summary>
         public const int OptionAgir = 0, OptionLaisser = 1;
 
-        /// <summary>Le corps de `commit` : `{}` quand l'appelant ne choisit pas (⑤ tamponne encore sans option : le back lit « n'agit pas »), sinon
-        /// `{"chosen_option":N}`. ⛔ ④ envoie TOUJOURS l'option qu'il montre : un `{}` ferait « n'agit pas » derrière un geste qui dit « agir ».</summary>
-        public static string CorpsDuCommit(int? optionChoisie) => optionChoisie.HasValue ? "{\"chosen_option\":" + optionChoisie.Value + "}" : "{}";
+        /// <summary>Le corps de `commit` : `{"chosen_option":N}`. ⛔ L'option est OBLIGATOIRE : un corps vide ferait « n'agit pas » derrière un geste qui dit « agir »
+        /// (le back garde son défaut pour les APK déjà livrés).</summary>
+        public static string CorpsDuCommit(int optionChoisie) => "{\"chosen_option\":" + optionChoisie + "}";
 
-        public IEnumerator Commit(string bearer, string cardId, Action<CommitResponseDto> onOk, Action<long, string> onErr, int? optionChoisie = null)
+        public IEnumerator Commit(string bearer, string cardId, Action<CommitResponseDto> onOk, Action<long, string> onErr, int optionChoisie)
         {
             yield return Post($"/v1/session/hl-card/{cardId}/commit", bearer, CorpsDuCommit(optionChoisie),
                 text =>
@@ -78,8 +78,12 @@ namespace MafiaCleanCity.Shell
         /// MÊME chemin de lecture que la réponse réseau (`JsonUtility` du succès, `RefusServi` du refus) — seul le transport est remplacé.</summary>
         public Func<string, (long statut, string corps)> ReponsePourTest;
 
+        /// <summary>Crochet de test : le corps du dernier POST réellement envoyé (chemin réseau comme chemin `ReponsePourTest`).</summary>
+        public string DernierCorpsPourTest { get; private set; }
+
         private IEnumerator Post(string path, string bearer, string corps, Action<string> onOk, Action<long, string> onErr)
         {
+            DernierCorpsPourTest = corps;
             if (ReponsePourTest != null)
             {
                 (long statut, string texte) = ReponsePourTest(path);

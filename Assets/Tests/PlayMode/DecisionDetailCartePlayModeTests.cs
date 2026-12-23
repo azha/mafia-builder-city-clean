@@ -89,17 +89,27 @@ namespace MafiaCleanCity.Shell.Tests
         private static float PxCss(float css) => css * 1280f / 300f;
 
         private static HlCardDto Carte(bool structurelle = false) =>
-            new HlCardDto { card_id = "carte-du-banc", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "elevated", structural = structurelle };
+            new HlCardDto { card_id = "carte-du-banc", decision_type_key = "AUTONOMY_REPORTS_PENDING", impact_bucket = "moderate", urgency_bucket = "elevated", structural = structurelle,
+                           options = new[] { new DecisionOptionDto { label = "hl.option.autonomy_reports.review_now", projected_consequence = "hl.option.autonomy_reports.review_now.projected_consequence" } } };
+
+        /// <summary>La carte à DEUX gestes (O21) : la ligne « laisser » entre la note et la plaque.</summary>
+        private static HlCardDto CarteADeuxGestes()
+        {
+            HlCardDto c = Carte();
+            c.decision_type_key = "DAMAGED_BUILDING_REPAIR";
+            c.options = new[] { new DecisionOptionDto { label = "hl.option.damaged_building.repair_via_queue" }, new DecisionOptionDto { label = "hl.option.damaged_building.leave_damaged" } };
+            return c;
+        }
 
         /// <summary>Monte ⑤ sous la racine du banc (le patron de `DecorDeScenePlayModeTests.D4j`), y affiche une carte (ou le sabot si `avecCarte` est faux) et laisse la mise en page se poser.</summary>
-        private IEnumerator Monter(Banc banc, Action<DecisionDetailScreenController> pret, bool avecCarte = true)
+        private IEnumerator Monter(Banc banc, Action<DecisionDetailScreenController> pret, bool avecCarte = true, HlCardDto carte = null)
         {
             ecranGo = new GameObject("EcranDecision", typeof(RectTransform));
             ecranGo.transform.SetParent(banc.Racine, false);
             RectTransform rt = (RectTransform)ecranGo.transform;
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             DecisionDetailScreenController ecran = ecranGo.AddComponent<DecisionDetailScreenController>();
-            ecran.Afficher(avecCarte ? Carte() : null, new StructuralBudgetDto { used = 0, cap_reached = false });
+            ecran.Afficher(avecCarte ? carte ?? Carte() : null, new StructuralBudgetDto { used = 0, cap_reached = false });
             yield return Stabiliser();
             pret(ecran);
         }
@@ -408,14 +418,16 @@ namespace MafiaCleanCity.Shell.Tests
         {
             // le patron de `ScreenB7G1` (㊴) : (a) une fenêtre DÉFILANTE sur un contenu qui épouse ses enfants, (b) aucun texte écrasé sous sa hauteur préférée, (c) rien n'est imprimé sur autre
             // chose, (d) sous une fenêtre volontairement trop BASSE, le contenu défile et sa dernière ligne est ATTEIGNABLE.
-            foreach (int hauteur in new[] { 960, 480 })   // 480 px ≈ 1138 unités : plus bas que la pile
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+                { { "hl.option.autonomy_reports.review_now.projected_consequence", "Vous ouvrez les rapports : chaque point attend votre choix, rien n’est tranché à votre place." } });
+            foreach (var (hauteur, deux) in new[] { (960, false), (480, false), (960, true) })   // 480 px ≈ 1138 unités : plus bas que la pile
             {
                 var banc = new Banc(540, hauteur);
                 try
                 {
                     DecisionDetailScreenController e = null;
-                    yield return Monter(banc, x => e = x);
-                    string ou = $"{hauteur} px : ";
+                    yield return Monter(banc, x => e = x, carte: deux ? CarteADeuxGestes() : null);
+                    string ou = $"{hauteur} px{(deux ? ", deux gestes" : "")} : ";
                     ListeDefilante fen = e.FenetreDefilante;
                     RectTransform fenetre = (RectTransform)Sous(e, "Fenetre"), defile = (RectTransform)Sous(e, "Fenetre/Defile"), pile = (RectTransform)Sous(e, "Fenetre/Defile/Pile");
                     Assert.IsNotNull(fen, ou + "⑤ n'a pas de ListeDefilante");
@@ -441,6 +453,13 @@ namespace MafiaCleanCity.Shell.Tests
                         Assert.LessOrEqual(tampon.yMax, note.yMin + 0.5f, ou + "le tampon recouvre la note");
                     }
                     else Assert.LessOrEqual(tampon.yMax, table.yMin + 0.5f, ou + "le tampon recouvre la table de jeu");
+                    Assert.AreEqual(deux, pile.Find("Laisser").gameObject.activeSelf, ou + "prémisse : « laisser » ne se montre qu'à deux gestes");
+                    if (deux)
+                    {
+                        Rect laisser = Monde((RectTransform)pile.Find("Laisser"));
+                        Assert.LessOrEqual(laisser.yMax, table.yMin + 0.5f, ou + "« laisser » recouvre la table de jeu");
+                        Assert.LessOrEqual(tampon.yMax, laisser.yMin + 0.5f, ou + "la plaque recouvre « laisser »");
+                    }
                     foreach (RectTransform enfant in pile)
                         if (enfant.gameObject.activeSelf && !(enfant.TryGetComponent(out LayoutElement hors) && hors.ignoreLayout))   // l'ombre du tapis déborde par construction
                         {
@@ -501,6 +520,9 @@ namespace MafiaCleanCity.Shell.Tests
         [Category("DecisionCarte")]
         public IEnumerator F7_LeGestePrincipal_EstLaPlaqueLaiton_OrAuMilieu_EncreSombre_RenduSurLesPixels()
         {
+            // la plaque à DEUX lignes, comme en jeu : sans conséquence servie elle n'en aurait qu'une, et les bandes mesurées plus bas viseraient autre chose
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+                { { "hl.option.autonomy_reports.review_now.projected_consequence", "Vous ouvrez les rapports : chaque point attend votre choix, rien n’est tranché à votre place." } });
             var banc = new Banc(540, 960);
             Texture2D t = null;
             try

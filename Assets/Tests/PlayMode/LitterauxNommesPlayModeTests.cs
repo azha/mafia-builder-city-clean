@@ -64,7 +64,7 @@ namespace MafiaCleanCity.CityMap.Tests
             { "CompressionScreenController.cs", 1 },   // 2 → 1 le 2026-10-07 (cause 4 : « Moderate »/« Standard » sortent par MotsDesEnumeres)
             { "ConflitScreenController.cs", 1 },
             { "DashboardController.cs", 2 },
-            { "DecisionDetailScreenController.cs", 3 },
+            { "DecisionDetailScreenController.cs", 2 },   // 3 → 2 le 2026-12-23 (O21 : « pris »/« libre » passent par MotDuJeton)
             { "DelegationScreenController.cs", 3 },
             { "DemoIdentityResolver.cs", 1 },
             { "DemolitionScreenController.cs", 7 },   // 8 → 7 le 2026-12-23 (prix exacts : « tant qu'elle est encore là » passe par Argent.Suivi)

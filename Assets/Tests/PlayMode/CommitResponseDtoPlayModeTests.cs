@@ -71,11 +71,10 @@ namespace MafiaCleanCity.Shell.Tests
         }
 
         [Test]
-        public void LeCorpsDuCommit_PoseChosenOption_OuRienQuandLAppelantNeChoisitPas()
+        public void LeCorpsDuCommit_PoseToujoursChosenOption()
         {
             Assert.AreEqual("{\"chosen_option\":0}", HlCardClient.CorpsDuCommit(HlCardClient.OptionAgir));
             Assert.AreEqual("{\"chosen_option\":1}", HlCardClient.CorpsDuCommit(HlCardClient.OptionLaisser));
-            Assert.AreEqual("{}", HlCardClient.CorpsDuCommit(null), "⑤ ne choisit pas : le back lit « n'agit pas » (D1)");
             Assert.AreEqual(0, HlCardClient.OptionAgir);
             Assert.AreEqual(1, HlCardClient.OptionLaisser);
         }
