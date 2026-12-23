@@ -563,7 +563,7 @@ namespace MafiaCleanCity.Operational.Tests
             float largeur1 = Monde((RectTransform)Trouver(racine, "Compteur1")).width;
             float largeur2 = Monde((RectTransform)Trouver(racine, "Compteur2")).width;
             Assert.Greater(r0.width, 1f, "anti-vacuité : la boîte a une largeur");
-            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « À LA UNE » n'élargit pas sa boîte");
+            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « DANS LA RUE » (Compteur0) n'élargit pas sa boîte");
             Assert.AreEqual(r0.width, largeur2, 1f, "B5 : trois boîtes égales");
 
             var nombre = Trouver(Trouver(racine, "Compteur0"), "Nombre").GetComponent<TMPro.TextMeshProUGUI>();
@@ -886,6 +886,11 @@ namespace MafiaCleanCity.Operational.Tests
             ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new AmbientEventDto[0] });
             ecran.RendrePourTest(vide);
             Assert.AreEqual(rueVide, Note().text);
+            StringAssert.Contains(">assister</color>", maquette, "le mot de la phrase d'avant le déploiement reste en or");
+
+            typeof(JournalScreenController).GetMethod("RendreEtatIndisponible", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(ecran, null);
+            Assert.AreEqual(maquette, Note().text, "journal indisponible, fil de la rue vide : on ne sait pas, on ne dit pas « rien »");
 
             ecran.PoserLaRuePourTest(null);
             ecran.RendrePourTest(vide);
@@ -909,6 +914,7 @@ namespace MafiaCleanCity.Operational.Tests
         {
             var zeros = new[] { ("DANS LA RUE", "00"), ("À LA UNE", "00"), ("EN COURS", "00") };
             JournalScreenController ecran = MonterEcran();
+            yield return null;   // l'écran se bâtit à `Start`
             AssertCompteurs("initial", zeros);
             ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new[] { Evt("e-1"), Evt("e-2") } });
             ecran.PoserLeMondePourTest(UnMonde());

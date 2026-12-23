@@ -194,7 +194,9 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Le fil de la rue est ARRIVÉ et il est vide. Lu sur le fil lui-même : un fil en panne, ou un journal indisponible, n'est pas une rue vide.</summary>
         private bool RueVide() =>
-            !string.IsNullOrEmpty(token) && DernierAmbient != null && (DernierAmbient.events == null || DernierAmbient.events.Length == 0);
+            !indisponible && !string.IsNullOrEmpty(token) && DernierAmbient != null && (DernierAmbient.events == null || DernierAmbient.events.Length == 0);
+
+        private bool indisponible;   // le journal n'est pas arrivé : on ne sait pas ce qu'il se passe, la note ne dit donc pas « rien »
 
         private static string NoteRueVide() => MafiaCleanCity.I18n.Libelle.Gabarit("journal.pied.rue_vide",
             "Rien dans vos rues pour l’instant. On n’y entend que les quartiers où vous avez un bâtiment.");
@@ -384,6 +386,7 @@ namespace MafiaCleanCity.Operational
                 ? DernierMonde.events : new RandomWorldEventDto[0];
 
             Breves = breves; Rue = rue; Monde = monde;
+            indisponible = false;
             MettreAJourLePied();
 
             bool rienNeBouge = breves.Length == 0 && rue.Length == 0 && monde.Length == 0;
@@ -893,6 +896,7 @@ namespace MafiaCleanCity.Operational
             Breves = new NewsBeatDto[0];
             Rue = new AmbientEventDto[0];
             Monde = new RandomWorldEventDto[0];
+            indisponible = true;
             MettreAJourLePied();   // la note ne garde pas la cible d'une rue qui n'est plus affichée
 
             for (int i = listeRoot.childCount - 1; i >= 0; i--)
@@ -1193,7 +1197,9 @@ namespace MafiaCleanCity.Operational
             // `.note6` : 6,4 px, centrée, #8a979c ; les mots « prêter attention » en or vif gras
             string phrase = MafiaCleanCity.I18n.Libelle.De("journal", "bloc", "on peut assister à ce qui se passe — c’est le seul geste que la rue accepte");
             // `#f2c96b` EST hudMoneyGold et `#8a979c` EST onSurfaceSecondary (garde Palette) : les jetons, dans la balise aussi
-            noteParDefaut = phrase.Replace("prêter attention", "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">prêter attention</color></b>");
+            // la valeur d'AVANT le déploiement dit encore « assister » : le mot en or suit la phrase réellement servie
+            string mot = phrase.Contains("prêter attention") ? "prêter attention" : "assister";
+            noteParDefaut = phrase.Replace(mot, "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">" + mot + "</color></b>");
             TextMeshProUGUI note = NouveauTexte(pied.transform, "Note",
                 noteParDefaut, Px(6.4f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
