@@ -237,11 +237,12 @@ namespace MafiaCleanCity.CityMap.Tests
             RelectureDuPortefeuille.Abonne = () => relectures++;
             try { yield return fiche.OrderPrecursor("PYRALIN", BuildingCardController.UnitesDuPupitre); }
             finally { RelectureDuPortefeuille.Abonne = avant; }
+            yield return null;   // l'ancienne fiche est détruite en fin de trame
             StringAssert.Contains("\"quantity_units\":10", corpsRecu);
             Assert.AreEqual("120000", fiche.LastActionOutcome.DebitCents);
             Assert.AreEqual("880000", fiche.LastActionOutcome.SoldeApresCents);
             Assert.AreEqual("Précurseur commandé. Il vous reste 8" + Fine + "800" + Fine + "€.",
-                hote.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
+                hote.GetComponentsInChildren<TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text);
             Assert.AreEqual("Précurseur commandé", BuildingCardController.LigneDeCommande(new ActionOutcome { Ok = true }), "solde absent : sans montant");
             Assert.AreEqual(1, relectures, "la barre du haut relit");
         }

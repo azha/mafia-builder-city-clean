@@ -140,6 +140,20 @@ namespace MafiaCleanCity.Operational.Tests
                     Assert.IsNotNull(Trouver(d, "order_precursor", false), "l'issue payante est une carte de la main");
                     // sous la carte VIVANTE (un re-rendu détruit l'ancienne en fin de trame) : une ligne sur l'issue payante, aucune sur la gratuite
                     Assert.AreEqual(1, Lignes(Trouver(d, "order_precursor", false), attendu), "l'issue payante dit son coût");
+                    // la carte est de hauteur FIXE et sa face est un Mask : la ligne doit tomber DANS la face, sinon elle est rognée
+                    Canvas.ForceUpdateCanvases();
+                    var ligne = (RectTransform)Trouver(d, "order_precursor", false).Bouton.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                        .Single(x => x.name == "Cout").transform;
+                    var face = (RectTransform)ligne.parent;
+                    var coins = new Vector3[4];
+                    ligne.GetWorldCorners(coins);
+                    Assert.Greater(ligne.rect.height, 0f, "la ligne a une hauteur");
+                    foreach (Vector3 p in coins)
+                    {
+                        Vector3 l = face.InverseTransformPoint(p);
+                        Assert.GreaterOrEqual(l.y, face.rect.yMin - 0.5f, "la ligne de coût n'est pas rognée en bas");
+                        Assert.LessOrEqual(l.y, face.rect.yMax + 0.5f, "ni en haut");
+                    }
                     Transform libre = Trouver(d, "acknowledge", true) != null ? Trouver(d, "acknowledge", true).Bouton.transform
                                                                              : Trouver(d, "acknowledge", false).Bouton.transform;
                     Assert.IsFalse(libre.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.name == "Cout"), "l'issue gratuite n'a pas de ligne");

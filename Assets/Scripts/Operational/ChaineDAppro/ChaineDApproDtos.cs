@@ -9,7 +9,7 @@ namespace MafiaCleanCity.Operational
     // `nodes` vide) — ce fichier suit les mesures, pas la note qui les précédait.
 
     /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse : 9 clés mesurées, plus les 3 du devis (lot prix-exacts P3, L2-a) et le devis du pupitre ②
-    /// (le back en sert 13).
+    /// (le back en sert 14 au 88e45631, `cook_blocker` compris).
     /// R2.2 — aucun champ ici n'est une projection P5 réduite : les trois « bandes »
     /// (`stock_band`/`price_trend_bucket`/`supplier_pressure_bucket`) sont des scalaires DE
     /// NAISSANCE côté back (un bucket fermé, pas une liste qu'on aurait comptée) — les résolveurs
