@@ -184,8 +184,8 @@ namespace MafiaCleanCity.I18n
                 bool a = mot == "à" || mot == "À";
                 bool majuscule = mot == "À" || mot == "De";
                 string article = null, reste = null;
-                if (nom.StartsWith("Le ", System.StringComparison.Ordinal)) { article = a ? "au " : "du "; reste = nom.Substring(3); }
-                else if (nom.StartsWith("Les ", System.StringComparison.Ordinal)) { article = a ? "aux " : "des "; reste = nom.Substring(4); }
+                if (nom.StartsWith("Le ", System.StringComparison.Ordinal)) { article = "du "; if (a) article = "au "; reste = nom.Substring(3); }
+                else if (nom.StartsWith("Les ", System.StringComparison.Ordinal)) { article = "des "; if (a) article = "aux "; reste = nom.Substring(4); }
                 else if (!a && CommenceParUneVoyelle(nom)) { article = "d\u2019"; reste = nom; }
                 if (article != null)
                 {

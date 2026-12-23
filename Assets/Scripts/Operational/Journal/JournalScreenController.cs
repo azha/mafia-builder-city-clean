@@ -1198,7 +1198,8 @@ namespace MafiaCleanCity.Operational
             string phrase = MafiaCleanCity.I18n.Libelle.De("journal", "bloc", "on peut assister à ce qui se passe — c’est le seul geste que la rue accepte");
             // `#f2c96b` EST hudMoneyGold et `#8a979c` EST onSurfaceSecondary (garde Palette) : les jetons, dans la balise aussi
             // la valeur d'AVANT le déploiement dit encore « assister » : le mot en or suit la phrase réellement servie
-            string mot = phrase.Contains("prêter attention") ? "prêter attention" : "assister";
+            string mot = "assister";
+            if (phrase.Contains("prêter attention")) mot = "prêter attention";
             noteParDefaut = phrase.Replace(mot, "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">" + mot + "</color></b>");
             TextMeshProUGUI note = NouveauTexte(pied.transform, "Note",
                 noteParDefaut, Px(6.4f),
