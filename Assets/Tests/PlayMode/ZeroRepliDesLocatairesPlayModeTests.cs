@@ -118,29 +118,11 @@ namespace MafiaCleanCity.Operational.Tests
             "profil.bloc.une_adresse_au_dossier", "profil.bloc.de_quoi_vous_retrouver_si_vous_perdez_la_cle", "profil.bloc.ce_qui_s_ouvre_ensuite",
             "profil.bloc.les_mots_que_la_maison_vous_laissera_employer", "profil.bloc.verrouille", "profil.bloc.en_cours", "profil.bloc.argent", "profil.bloc.marks",
             "profil.bloc.extras", "profil.bloc.palier", "profil.bloc.jour_n_votre_coffre",
-            // ㉚ L2-a (23/12) : devis avant le geste et solde après — 2 clés à poser dans `string_table.ts` (FR + EN), levées au service sur la pile.
-            "appro.bloc.commande_part_du_compte", "appro.bloc.il_vous_reste",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
             // ㉔ LE BIPEUR (2026-12-22, juge visuel r-pixel : cadres 25-30) : 49 clés NEUVES, mots de la maquette (+ phrases d'archétype, catégories et cases de
             // marge écrites par le client), 0 servie à 18101ae6. À ratifier et servir ; LEVÉE : la règle (2) rougit et les retire.
-            "autonomie.bipeur.a_refuse_d_agir", "autonomie.bipeur.a_refuse_d_expedier", "autonomie.bipeur.a_refuse_de_blanchir",
-            "autonomie.bipeur.a_refuse_de_cuisiner", "autonomie.bipeur.a_refuse_de_deposer", "autonomie.bipeur.a_refuse_de_ramasser",
-            "autonomie.bipeur.a_refuse_de_reparer", "autonomie.bipeur.aucun_message", "autonomie.bipeur.bip",
-            "autonomie.bipeur.choisir", "autonomie.bipeur.choisir_ok_lire", "autonomie.bipeur.de_nom",
-            "autonomie.bipeur.envoye", "autonomie.bipeur.envoyer", "autonomie.bipeur.il_repart_la_fenetre_pleine",
-            "autonomie.bipeur.la_meme_personne_chaque_cycle", "autonomie.bipeur.lire", "autonomie.bipeur.marge_epuisee",
-            "autonomie.bipeur.message_suivant", "autonomie.bipeur.messages", "autonomie.bipeur.messages_n",
-            "autonomie.bipeur.ok", "autonomie.bipeur.options", "autonomie.bipeur.options_de",
-            "autonomie.bipeur.pour_de_bon_decision_structurelle", "autonomie.bipeur.que_dois_je_faire", "autonomie.bipeur.reponse",
-            "autonomie.bipeur.retour", "autonomie.bipeur.retour_au_message", "autonomie.bipeur.sa_marge",
-            "autonomie.bipeur.sans_reponse_ce_message_expire", "autonomie.bipeur.suivant", "autonomie.bipeur.tapez_1_ou_2",
-            "autonomie.bipeur.une_fois_sans_toucher_la_regle", "autonomie.bipeur.vos_lieutenants_agissent_dans_leur_marge", "autonomie.categorie.blanchiment",
-            "autonomie.categorie.comptes", "autonomie.categorie.distribution", "autonomie.categorie.incident",
-            "autonomie.categorie.logistique", "autonomie.categorie.production", "autonomie.categorie.securite",
-            "autonomie.marge.blan", "autonomie.marge.cpte", "autonomie.marge.dist",
-            "autonomie.marge.inci", "autonomie.marge.logi", "autonomie.marge.prod",
-            "autonomie.marge.secu",
+            // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
         };
 
         /// <summary>REPLI VOULU (décision f2 du 12/11/2026, TD-1068) — des clés dont le repli FR est l'état NORMAL et définitif, pas une dette :

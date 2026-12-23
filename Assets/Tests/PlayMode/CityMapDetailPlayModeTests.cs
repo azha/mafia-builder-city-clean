@@ -27,6 +27,14 @@ namespace MafiaCleanCity.CityMap.Tests
             SeederSupport.RunSeeder(SeederSupport.CityMapSeeder, SeederSupport.CityMapMarker);
         }
 
+        private static int Lignes(string table, string filtre)
+        {
+            string email = System.Environment.GetEnvironmentVariable("MAFIA_CITYMAP_IDENTIFIER");
+            if (string.IsNullOrEmpty(email)) email = "citymap_demo@example.test";   // le même défaut que le semoir
+            return int.Parse(SeederSupport.RunDevPsql(
+                $"SELECT count(*) FROM {table} l JOIN \"player\" p USING (player_id) WHERE p.email = '{email.Replace("'", "''")}' {filtre};"));
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -79,8 +87,10 @@ namespace MafiaCleanCity.CityMap.Tests
             // Police belief (precinct-derived) is wired too.
             Assert.IsTrue(d.rows.Any(r => r.champ == "carte.panneau.ce_qu_ils_croient"), "belief row present");
 
-            // The slow-cadence projections now carry real data (the heavy-advance seed fired
-            // nightly/12h/30-min): cohesion, inspection and patrol are no longer n/a.
+            // TD-1577 : le corps FROID sert ces lignes « disponibles » sans aucune avance. Que les cadences ont tourné se lit en base (un compte
+            // de lignes) ; les trois assertions d'écran qui suivent ne disent plus que le câblage.
+            Assert.Greater(Lignes("district_cohesion", "AND l.district_id = 3"), 0, "cohesion populated after heavy advance (ligne en base)");
+            Assert.Greater(Lignes("patrol_observation_queues", ""), 0, "patrol populated after heavy advance (ligne en base)");
             Assert.IsTrue(d.rows.First(r => r.champ == "carte.panneau.cohesion").available, "cohesion populated after heavy advance");
             Assert.IsTrue(d.rows.First(r => r.champ == "carte.panneau.file_d_inspection").available, "inspection populated after heavy advance");
             Assert.IsTrue(d.rows.First(r => r.champ == "carte.panneau.la_patrouille").available, "patrol populated after heavy advance");

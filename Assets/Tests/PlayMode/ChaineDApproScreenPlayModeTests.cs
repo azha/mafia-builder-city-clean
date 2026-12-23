@@ -390,7 +390,13 @@ namespace MafiaCleanCity.Operational.Tests
 
                 yield return ecran.PasserCommandeEtRecharger();
                 Assert.IsNotEmpty(ecran.SoldeApresCommande, "pas de cash_cents_after : " + ecran.DerniereErreur);
-                Assert.AreEqual(devis, ecran.DernierDebitCommande, "le débit n'est pas le devis annoncé (le cours a-t-il bougé entre les deux ?)");
+                // Le devis est PÉRISSABLE (le cours est par type, la demande de tous les joueurs le déplace — la nôtre aussi, après le débit) :
+                // le débit est entre le devis lu avant et celui relu après. Cours inchangé ⇒ les deux bornes se confondent, égalité stricte.
+                Assert.IsNotNull(ecran.DernierChargement, "fiche non relue après la commande : " + ecran.DerniereErreur);
+                decimal devisAvant = decimal.Parse(devis), devisApres = decimal.Parse(ecran.DernierChargement.order_cost_cents_for_batch);
+                Assert.That(decimal.Parse(ecran.DernierDebitCommande),
+                    Is.InRange(System.Math.Min(devisAvant, devisApres), System.Math.Max(devisAvant, devisApres)),
+                    $"le débit n'est pas le devis annoncé (devis {devisAvant}, relu {devisApres})");
                 Assert.AreEqual(decimal.Parse(soldeAvant) - decimal.Parse(ecran.DernierDebitCommande), decimal.Parse(ecran.SoldeApresCommande),
                     "solde avant − débit ≠ solde rendu");
                 CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");

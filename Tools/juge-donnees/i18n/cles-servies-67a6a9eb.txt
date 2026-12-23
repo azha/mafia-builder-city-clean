@@ -1,10 +1,10 @@
-# back-ref: 18101ae6
-# back-sha: 18101ae6efc1855994fefd2045df99f40915bc47
-# date: 2026-12-22
+# back-ref: 67a6a9eb
+# back-sha: 67a6a9eb4033d953ef79dd73fe71b348d1d31325
+# date: 2026-12-23
 # source: services/game-back/src/i18n/string_table.ts (registre FR ET EN, + ERROR_TEXT_RATIFIED par locale)
-# comptes: EN=2301 FR=2301 ERR_EN=77 ERR_FR=77 servies_FR_ET_EN=2378
-# compte: 2378
-# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 18101ae6
+# comptes: EN=2390 FR=2390 ERR_EN=80 ERR_FR=80 servies_FR_ET_EN=2470
+# compte: 2470
+# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 67a6a9eb
 accueil.bandeau.la_chaufferie
 accueil.bandeau.la_chaufferie_etat
 accueil.carte.aucune_decision_en_attente
@@ -99,10 +99,12 @@ ambient.off_hours_drift.card
 appro.bloc.a_quoi_ca_sert
 appro.bloc.bon_de_commande
 appro.bloc.ce_qu_il_en_reste
+appro.bloc.commande_part_du_compte
 appro.bloc.des_maillons_existent_mais_cet_ecran_ne_sait_pas_encore_les_afficher
 appro.bloc.il_en_reste
 appro.bloc.il_en_reste_peu
 appro.bloc.il_n_y_a_plus_rien
+appro.bloc.il_vous_reste
 appro.bloc.il_y_a_une_penurie_en_ville
 appro.bloc.il_y_en_a_assez
 appro.bloc.la_chaine_en_remontant
@@ -186,8 +188,50 @@ appro.titre.les_routes
 appro.titre.reconstruire_la_route
 appro.vide.rien_ne_circule_encore_vos_maillons_attendent_une_premiere_commande
 autonomie.age.cycles
+autonomie.bipeur.a_refuse_d_agir
+autonomie.bipeur.a_refuse_d_expedier
+autonomie.bipeur.a_refuse_de_blanchir
+autonomie.bipeur.a_refuse_de_cuisiner
+autonomie.bipeur.a_refuse_de_deposer
+autonomie.bipeur.a_refuse_de_ramasser
+autonomie.bipeur.a_refuse_de_reparer
+autonomie.bipeur.aucun_message
+autonomie.bipeur.bip
+autonomie.bipeur.choisir
+autonomie.bipeur.choisir_ok_lire
+autonomie.bipeur.de_nom
+autonomie.bipeur.envoye
+autonomie.bipeur.envoyer
+autonomie.bipeur.il_repart_la_fenetre_pleine
+autonomie.bipeur.la_meme_personne_chaque_cycle
+autonomie.bipeur.lire
+autonomie.bipeur.marge_epuisee
+autonomie.bipeur.message_suivant
+autonomie.bipeur.messages
+autonomie.bipeur.messages_n
+autonomie.bipeur.ok
+autonomie.bipeur.options
+autonomie.bipeur.options_de
+autonomie.bipeur.pour_de_bon_decision_structurelle
+autonomie.bipeur.que_dois_je_faire
+autonomie.bipeur.reponse
+autonomie.bipeur.retour
+autonomie.bipeur.retour_au_message
+autonomie.bipeur.sa_marge
+autonomie.bipeur.sans_reponse_ce_message_expire
+autonomie.bipeur.suivant
+autonomie.bipeur.tapez_1_ou_2
+autonomie.bipeur.une_fois_sans_toucher_la_regle
+autonomie.bipeur.vos_lieutenants_agissent_dans_leur_marge
 autonomie.bouton.choisir_a
 autonomie.bouton.choisir_b
+autonomie.categorie.blanchiment
+autonomie.categorie.comptes
+autonomie.categorie.distribution
+autonomie.categorie.incident
+autonomie.categorie.logistique
+autonomie.categorie.production
+autonomie.categorie.securite
 autonomie.entete.de_nom_age
 autonomie.entete.votre_lieutenant
 autonomie.etat.consequence_minime
@@ -196,6 +240,13 @@ autonomie.etat.inconnu
 autonomie.etat.on_laisse_passer_quelque_chose
 autonomie.etat.on_s_expose
 autonomie.etat.un_compromis
+autonomie.marge.blan
+autonomie.marge.cpte
+autonomie.marge.dist
+autonomie.marge.inci
+autonomie.marge.logi
+autonomie.marge.prod
+autonomie.marge.secu
 autonomie.refus.la_boite_n_a_pas_repondu
 autonomie.refus.votre_choix_n_a_pas_ete_enregistre_reessayez
 autonomie.resultat.argent_injecte
@@ -284,11 +335,16 @@ building.appointment.honored
 building.appointment.scheduled
 building.bloc.c_est_vous_qui_avez_choisi
 building.bloc.ca_consomme_un_lot_de_lys_de_verre
+building.bloc.ca_ne_se_vend_pas_dans_la_rue_on_prend_rendez_vous
 building.bloc.chaque_passe_rallonge_la_nuit
 building.bloc.il_en_faut_avant_de_rallumer
+building.bloc.impossible_de_faire_sortir
+building.bloc.impossible_de_joindre_vos_coins_de_vente
 building.bloc.la_marchandise_est_partie_le_client_a_paye
 building.bloc.le_rendez_vous_est_honore
 building.bloc.le_rendez_vous_est_passe
+building.bloc.parti_pour_le_coin_de_vente
+building.bloc.parti_pour_le_coin_de_vente_de_district
 building.bloc.passes_compte
 building.bloc.passes_passes_tenues
 building.bloc.personne_n_y_est_alle_il_faudra_en_reprendre_un
@@ -297,7 +353,9 @@ building.bloc.reprendre_la_main_se_fait_depuis_la_famille_pas_depuis_le_labo
 building.bloc.rien_a_faire_ici
 building.bloc.un_client_du_district_du_verre_vous_attend
 building.bloc.un_rendez_vous_est_pris
+building.bloc.vers_le_coin_de_vente
 building.bloc.vers_les_coursiers
+building.bloc.vous_n_avez_pas_de_coin_de_vente_ou_l_envoyer
 building.bloc.vous_ne_passez_plus_les_commandes_vous_meme
 building.capacity.busy
 building.capacity.full
@@ -1057,6 +1115,9 @@ error.demolition.confirm_required
 error.demolition.last_node
 error.demolition.lieutenant_assigned
 error.demolition.replacement_option_already_closed
+error.distribution.destination_full
+error.distribution.over_capacity
+error.distribution.source_empty
 error.engagements.muscle_lieutenant_required
 error.envelope.json_parse_error
 error.envelope.payload_too_large
@@ -1357,6 +1418,9 @@ famille.ecran.combinateur
 famille.ecran.confirmer_la_reaffectation
 famille.ecran.connectez_vous_d_abord
 famille.ecran.cout_de_reecriture
+famille.ecran.cycles_ahead_n
+famille.ecran.cycles_engages
+famille.ecran.cycles_permis
 famille.ecran.decision_appliquee
 famille.ecran.declencheurs
 famille.ecran.diagnostics
@@ -1368,25 +1432,30 @@ famille.ecran.echec_du_chargement_de_la_famille
 famille.ecran.echec_du_recrutement
 famille.ecran.editeur_de_regles_ecrire_un_script_de_conduite
 famille.ecran.en_faire_la_regle
+famille.ecran.engager_un_cycle
 famille.ecran.et_quand_il_expire
 famille.ecran.etat
 famille.ecran.etat_lieutenant_delegue
 famille.ecran.forcer_une_fois
 famille.ecran.gain_de_rendement
 famille.ecran.garder_l_anciennete_annuler
+famille.ecran.interrompre_le_cycle_engage
 famille.ecran.la_famille
 famille.ecran.laisser_passer_celle_ci
 famille.ecran.le_don
 famille.ecran.lui_elargir_sa_marge
 famille.ecran.lui_rendre_sa_marge
 famille.ecran.mode
+famille.ecran.monter_le_palier
 famille.ecran.nom
 famille.ecran.nom_ecoute_autre_chose_que_vos_ordres
 famille.ecran.nouveau_batiment
 famille.ecran.nouveau_batiment_cible_destination_planque
 famille.ecran.nouvelle_recrue_archetype
+famille.ecran.on_arrete_tout
 famille.ecran.ordre_permanent
 famille.ecran.ouvrir
+famille.ecran.palier_de_decision
 famille.ecran.palier_de_vocabulaire_1_conditions_verrouillees_resolvez_des_exceptions_et_enseignez_des_regles_pour_debloquer
 famille.ecran.pour_une_duree_fixe
 famille.ecran.rafraichir
@@ -1399,19 +1468,25 @@ famille.ecran.recruter_choisir_un_role_et_affecter
 famille.ecran.recruter_un_nouveau_lieutenant
 famille.ecran.recrutez_d_abord_un_lieutenant
 famille.ecran.recrutez_ou_ouvrez_d_abord_un_lieutenant
+famille.ecran.refus_un_plan_est_deja_en_cours_sur_ce_lieutenant
 famille.ecran.regles
+famille.ecran.regularite
 famille.ecran.relever_le_plafond
 famille.ecran.remettre_l_ecoute_a_zero
 famille.ecran.remettre_le_budget_a_zero
 famille.ecran.renouveler
+famille.ecran.renouveler_l_ordre_pour_engager_un_cycle
 famille.ecran.retirer
 famille.ecran.role
 famille.ecran.script_de_conduite
 famille.ecran.script_valide
+famille.ecran.si_ca_derape
 famille.ecran.signal
 famille.ecran.signer_l_ordre
 famille.ecran.son_ordre_du_moment_a_tenu_vous_pouvez_le_renouveler_le_retirer_ou_en_faire_sa_regle_par_defaut
 famille.ecran.stabilisation_apres_transfert
+famille.ecran.un_cycle_est_engage_le_retirer_l_interrompt
+famille.ecran.un_cycle_par_jour
 famille.ecran.valider
 famille.ecran.verrouille_se_debloque_avec_la_progression
 famille.efficiencybonus.aucun_gain_de_rendement
@@ -1440,6 +1515,12 @@ famille.ordre.aucun_ordre
 famille.ordre.echu
 famille.ordre.en_cours
 famille.ordre.expire_bientot
+famille.planstatus.en_cours
+famille.planstatus.escalade
+famille.planstatus.inconnu
+famille.planstatus.interrompu
+famille.planstatus.readapte
+famille.planstatus.termine
 famille.question.en_faire_la_regle
 famille.reaffectation.ce_lieutenant_peut_etre_deplace
 famille.reaffectation.trop_tot_pour_le_deplacer_a_nouveau
@@ -1476,6 +1557,17 @@ famille.signal.a_l_ecoute
 famille.signal.derive
 famille.signal.n_ecoute_que_le_terrain
 famille.signal.se_recale
+famille.slotstatus.devie
+famille.slotstatus.execute
+famille.slotstatus.inconnu
+famille.slotstatus.interrompu
+famille.slotstatus.prevu
+famille.slotstatus.readapte
+famille.slotstatus.saute
+famille.stabilitybucket.inconnu
+famille.stabilitybucket.la_regularite_s_installe
+famille.stabilitybucket.pas_encore_regulier
+famille.stabilitybucket.pret_a_monter
 famille.vide.au_repos_rien_a_cuire_pour_l_instant
 famille.vide.au_repos_stock.high
 famille.vide.au_repos_stock.low
