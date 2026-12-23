@@ -39,7 +39,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private bool gesteDeRegleEnCours;
         /// <summary>Crochet de test : une attache (relecture, envoi, relecture) est en cours — un second geste est ignoré.</summary>
         public bool GesteDeRegleEnCours => gesteDeRegleEnCours;
-        private void OnDisable() => gesteDeRegleEnCours = false;   // une coroutine arrêtée ne passe pas par son `finally`
 
         /// <summary>L'UNIQUE site d'attache de l'écran : RELIT le lieutenant (une carte « ajouter la règle » résolue ailleurs serait sinon
         /// écrasée), assemble sur CE corps, poste, relit. Une relecture en échec ne poste RIEN. `assembler` rend null pour renoncer.</summary>
