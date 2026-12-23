@@ -433,6 +433,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             //   et laisse l'écran exactement où il était.*
             if (IsAuthenticated) yield return AmorcerLeDictionnaire();
             if (IsAuthenticated) yield return RefreshRoster();
+            if (feuilleDemandee && rosterLu) yield return ChoisirLaFiche();
         }
 
         /// <summary>Sign in and acquire a Bearer (REUSE AuthClient). Idempotent.</summary>
@@ -556,8 +557,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (!IsAuthenticated) { SetOutcome(Lib("Connectez-vous d'abord."), AccentSevere); yield break; }
             if (string.IsNullOrEmpty(LastRecruitedId)) { SetOutcome(Lib("Recrutez d'abord un lieutenant."), AccentModerate); yield break; }
 
-            yield return client.GetBands(LastRecruitedId, Token,
-                bands => { CurrentBands = bands; },
+            string demande = LastRecruitedId;
+            yield return client.GetBands(demande, Token,
+                bands => { CurrentBands = bands; bandesDe = demande; },
                 (code, msg) =>
                 {
                     // F2: surface the readable error — the raw code is kept on the log line only.
@@ -632,7 +634,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (!IsAuthenticated) { SetOutcome(Lib("Connectez-vous d'abord."), AccentSevere); yield break; }
 
             yield return client.ListLieutenants(Token,
-                rows => { CurrentRoster = rows; RenderRoster(); },
+                rows => { CurrentRoster = rows; rosterLu = true; RenderRoster(); },
                 (code, msg) =>
                 {
                     // F2: surface the readable error — the raw code is kept on the log line only.
@@ -655,6 +657,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // REUSE the existing current-lieutenant id field — no parallel selection state. RefreshBands reads it.
             LastRecruitedId = id;
             MajVisibiliteDetail();
+            RendreLaFeuille();   // un autre lieutenant : la feuille du précédent disparaît avant la lecture
             StartCoroutine(RefreshBands());
             StartCoroutine(RafraichirBlocageRecrutement());   // TD-878 : le budget du jour, pour « Réaffecter… » et « Attacher »
         }
@@ -1042,6 +1045,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             RenderDecisions();
 
             RenderScriptSource(b.script_source);
+            RendreLaFeuille();
+            GriserBouton(attacherButton, BudgetStructurelDepense || Rangees(VocabulaireCourant).Length >= ReglesMax);
 
             // Refresh the reassign confirmation if it's open (the projected disruption + bonus-loss bands follow the fresh bands).
             RenderReassignSection(); // the new-target-row visibility follows the loaded archetype.
@@ -1400,6 +1405,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             // Status section (T2): the section label + a Refresh button + the player-authored script block. Built BELOW
             // the band rows (statusRows) so the bands render directly under the title, with the Refresh + script beneath.
+            ConstruireLaFeuille(card.transform);   // « écrire une règle » : en tête de la fiche
+
             GameObject status = NewUI("StatusSection", card.transform);
             VerticalLayoutGroup svlg = status.AddComponent<VerticalLayoutGroup>();
             svlg.spacing = 6;
@@ -1671,10 +1678,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private void AppliquerBudgetAuxGestesStructurels()
         {
             bool depense = BudgetStructurelDepense;
-            GriserBouton(attacherButton, depense);
+            GriserBouton(attacherButton, depense || Rangees(VocabulaireCourant).Length >= ReglesMax);
             // pas de raison orpheline : en mode « donner un ordre », « Attacher » est masqué et sa raison avec lui (revue ⊥ 11/11, BLOCKING 2)
             PoserRaison(attachReasonText, depense && !ModeOrdre ? PhraseDeBlocage(BlocageRecrutement.BudgetDepense) : "");
             RenderReassignSection();   // compose avec la disponibilité servie du lieutenant
+            RendreLaFeuille();
         }
 
         /// <summary>Couture de test : remplace la lecture réseau de host-eligibility (réponse, échec) — pour jouer le chemin d'échec sans pile.</summary>

@@ -418,7 +418,9 @@ namespace MafiaCleanCity.Shell
                 case GesteDeLaSuite.Ramasser:
                     return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Selling.SellingScreenController>();
                 case GesteDeLaSuite.EcrireUneRegle:
-                    return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
+                    var famille = nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
+                    if (famille != null) famille.OuvrirLaFeuilleDeRegle();
+                    return famille;
                 case GesteDeLaSuite.Blanchir:
                     return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.FiliereScreenController>();   // ㊵ la filière
                 default:
