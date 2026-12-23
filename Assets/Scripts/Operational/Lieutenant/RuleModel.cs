@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text;
 
@@ -100,6 +101,16 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // archetype picker cycles this list; the recruit POSTs the picked one.
         public static readonly string[] Archetypes =
             { "COOK", "SECURITY", "BOOKKEEPER", "LOGISTICS", "LAUNDERING", "DISTRIBUTION" };
+
+        /// <summary>Ce que le sélecteur de recrutement parcourt : les 6 ci-dessus PUIS le gros bras (`MUSCLE`), que le back recrute sur tout bâtiment
+        /// opérationnel possédé et sans lequel ㉙ n'a personne à envoyer. Liste distincte : `Archetypes` sert aussi au rôle pair des règles,
+        /// et un gros bras n'a pas de palette. `INTELLIGENCE` et `FACILITY_MANAGER` restent hors liste (TD-1735).</summary>
+        public static readonly string[] Recrutables = Archetypes.Concat(new[] { "MUSCLE" }).ToArray();
+
+        /// <summary>Vrai si l'éditeur de règles a des champs à proposer pour ce rôle. `FieldsFor` rend la palette du cuisinier à tout rôle
+        /// inconnu : l'appelant qui MONTRE un éditeur demande ceci d'abord.</summary>
+        public static bool AUnePalette(string archetype) =>
+            !string.IsNullOrEmpty(archetype) && PaletteByArchetype.ContainsKey(archetype);
 
         // --- the per-archetype field palettes (the builder's dropdown source) ----------------------------------------
         // Each FieldSpec is grounded EXACTLY in the matching game-back binding's `buildSnapshot` (the signal name +

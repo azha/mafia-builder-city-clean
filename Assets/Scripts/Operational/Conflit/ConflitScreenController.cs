@@ -165,6 +165,7 @@ namespace MafiaCleanCity.Operational
             if (nav == null) { Debug.LogWarning("[㉙] recrutement : aucun navigateur de shell — rien n'est ouvert"); return; }
             var famille = nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
             if (famille == null) { Debug.LogWarning("[㉙] recrutement : le navigateur n'a rien monté"); return; }
+            famille.PickedArchetype = "MUSCLE";   // on vient de ㉙ chercher un gros bras ; le sélecteur reste libre
             if (!famille.RecrutementDeplie) famille.BasculerRecrutement();
             DernierRecrutementOuvert = famille;
         }
@@ -393,8 +394,8 @@ namespace MafiaCleanCity.Operational
         private void AppliquerEtat()
         {
             renderedTexts.Clear();
-            RendreTitre();
             muscleLieutenants = Muscles(DernierChargementLieutenants?.lieutenants);
+            RendreTitre();   // APRÈS les gros bras : le sous-titre en dépend
             RendreRentre(DernierChargementEngagements?.engagements);
             RendreEnCours(DernierChargementEngagements?.engagements);
             RendreCoup(DernierChargementEngagements?.engagements);
@@ -418,11 +419,13 @@ namespace MafiaCleanCity.Operational
             // Restauration (24/09) : l'en-tête montre le chapeau du panneau d'envoi (cadre 59, mise en scène gardée) — avec SA clé
             // (`conflit.bloc.on_choisit_…`) et le mot de la table 40 v3 (df041316). La mise en scène l'avait posé sous la clé du
             // sous-titre (`conflit.sous_titre.ce_que_vos_hommes_…`) : clé et texte ne se répondaient plus.
-            sousTitreTexte.text = Libelle.Gabarit(
+            // Sans gros bras il n'y a personne à envoyer : la phrase mentirait (le pied dit ce qui manque et porte le bouton). Une ligne
+            // blanche, pas un objet éteint : l'en-tête `.entete` a une hauteur fixe, titre + cette ligne.
+            sousTitreTexte.text = muscleLieutenants.Count == 0 ? " " : Libelle.Gabarit(
                 "conflit.bloc.on_choisit_une_famille_on_choisit_un_homme_et_on_l_envoie_on_saura_demain",
                 "On choisit une famille, on choisit qui y envoyer. On saura demain.");
             TrackText(titreTexte.text);
-            TrackText(sousTitreTexte.text);
+            if (muscleLieutenants.Count > 0) TrackText(sousTitreTexte.text);
         }
 
         /// <summary>Cadre 63 — « Ce qui est rentré » : le DERNIER envoi rentré (le premier `resolved` de la liste, servie du plus

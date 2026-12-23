@@ -1488,7 +1488,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MajVisibiliteDetail();
         }
 
-        // The Recruit section (B1): a section label + an ARCHETYPE PICKER (a cycle button over RuleModel.Archetypes) +
+        // The Recruit section (B1): a section label + an ARCHETYPE PICKER (a cycle button over RuleModel.Recrutables) +
         // an assigned-building row + a CONDITIONAL target-building row (shown only when the picked archetype NeedsTarget) +
         // a "Recruit <archetype>" button + an outcome status line. Mirrors the building-card action-button + status-line
         // pattern. The button drives RecruitChosen() as a coroutine (recruits the PICKED archetype).
@@ -1496,7 +1496,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             NewSectionLabel(actionBar, Lib("RECRUTER — choisir un rôle et affecter"));
 
-            // Archetype picker — a tap-to-cycle button over the 6 recruitable archetypes (RuleModel.Archetypes). Advancing
+            // Archetype picker — a tap-to-cycle button over the recruitable archetypes (RuleModel.Recrutables). Advancing
             // it changes PickedArchetype, which re-renders this section (target row + button label follow) + (pre-recruit)
             // switches the builder palette. We keep the live caption so the next render shows the new pick.
             GameObject pickerRow = NewUI("ArchetypePicker", actionBar);
@@ -1548,11 +1548,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
             RenderRecruitSection();
         }
 
-        // Advance the picked archetype to the next recruitable one (wraps RuleModel.Archetypes). Re-renders the recruit
+        // Advance the picked archetype to the next recruitable one (wraps RuleModel.Recrutables). Re-renders the recruit
         // section + (pre-recruit) switches the builder palette via the PickedArchetype setter.
         private void CyclePickedArchetype()
         {
-            string[] all = RuleModel.Archetypes;
+            string[] all = RuleModel.Recrutables;
             int idx = 0;
             for (int i = 0; i < all.Length; i++)
                 if (all[i] == pickedArchetype) { idx = i; break; }
@@ -1962,10 +1962,12 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// pas. C'est le minimum qui change ce qu'on VOIT sans changer ce qui EXISTE.</summary>
         private void MajVisibiliteDetail()
         {
-            bool ouvert = !string.IsNullOrEmpty(LastRecruitedId);
+            bool detail = !string.IsNullOrEmpty(LastRecruitedId);
             foreach (RectTransform sec in sectionsDetail)
             {
                 if (sec == null) continue;
+                // Pas d'éditeur de règles pour un rôle sans palette (le gros bras) : il n'aurait à offrir que les champs du cuisinier.
+                bool ouvert = detail && (sec != builderSection || RuleModel.AUnePalette(CurrentArchetype));
                 CanvasGroup cg = sec.GetComponent<CanvasGroup>();
                 if (cg == null) cg = sec.gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = ouvert ? 1f : 0f;
@@ -3554,7 +3556,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (signalTitre != null) signalTitre.text = TitreDeLaDerive(b != null ? b.name : null);
             if (ordreSection != null) ordreSection.gameObject.SetActive(ordre);
             if (promouvoirButton != null) promouvoirButton.gameObject.SetActive(ordre && b.standing_order.promotion_suggested);
-            if (donnerOrdreSection != null) donnerOrdreSection.gameObject.SetActive(b != null && fraicheur == "NONE");
+            // « Donner un ordre » sème une règle de l'éditeur : sans palette, ce serait une règle de cuisinier signée pour un gros bras.
+            if (donnerOrdreSection != null) donnerOrdreSection.gameObject.SetActive(b != null && fraicheur == "NONE" && RuleModel.AUnePalette(b.archetype));
+            MajVisibiliteDetail();   // les bandes viennent d'arriver : le rôle affiché peut avoir changé
             RenderPlans();
             // La fiabilité de chaque repère, à côté de lui, là où elle éclaire le choix (atelier 42 : « l’état du terrain · fiable »).
             foreach (var kv in repereButtons)
