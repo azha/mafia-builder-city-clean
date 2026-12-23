@@ -918,7 +918,7 @@ namespace MafiaCleanCity.Shell
             Etirer((RectTransform)papierDegrade.transform);
         }
 
-        /// <summary>Dans la CARTE, hors mise en page : la pastille `.deja` (« Déjà tranchée », tiretée) et le TAMPON `.tampon-diag` « TRANCHÉE » (centré, tourné de −18° CSS = +18° Unity, 19 CSS, `.22em`, 800,
+        /// <summary>Dans la CARTE, hors mise en page : la pastille `.deja` (« Déjà tranchée », tiretée) et le TAMPON `.tampon-diag` « TRANCHÉE » (en HAUT À DROITE, écart VOULU au cadre 6, f2 23/12 ; tourné de −18° CSS = +18° Unity, 13 CSS, `.12em`, 800,
         /// `#93402c`, trait de 3 CSS posé par `Filets` (recette `TamponDiag`), fond `#efe4c6aa` — l'OPAQUE que le navigateur produit sur la matière de la carte —, halo `0 0 0 2px #efe4c6`).</summary>
         private void PoserLesElementsDeLApres(Transform carte)
         {
@@ -941,8 +941,11 @@ namespace MafiaCleanCity.Shell
             halo.transform.SetParent(carte, false);
             halo.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform ht = (RectTransform)halo.transform;
-            ht.anchorMin = ht.anchorMax = ht.pivot = new Vector2(0.5f, 0.5f);
-            ht.anchoredPosition = Vector2.zero;
+            // Le cadre 6 le pose au CENTRE, sur le titre (un titre de deux lignes n'en gardait que « Des rou… »). Ici : coin haut droit, la zone du cachet de cire, masqué après le geste.
+            // Arbitrage : `Tools/juge-visuel/ARBITRAGES-f2-2026-12-23-tampon.md`. La propriété commande (le tampon ne coupe pas le titre) : si elle tombe, déplacer le centre, pas la taille.
+            ht.anchorMin = ht.anchorMax = Vector2.one;
+            ht.pivot = new Vector2(0.5f, 0.5f);
+            ht.anchoredPosition = new Vector2(-Px(48f), -Px(22f));
             ht.localRotation = Quaternion.Euler(0f, 0f, 18f);
             Image haloImg = halo.AddComponent<Image>();
             // le halo `0 0 0 2px #efe4c6` est un ANNEAU de 2 CSS AUTOUR de la boîte (une ombre extérieure n'est jamais dessinée sous l'élément) : un contour creux, pas un aplat — sinon il
@@ -962,20 +965,20 @@ namespace MafiaCleanCity.Shell
             Image corpsImg = corps.AddComponent<Image>();
             corpsImg.sprite = ProceduralUI.RoundedRectMask((int)Px(6f));
             corpsImg.type = Image.Type.Sliced;
-            // F1 — `background:#efe4c6aa` : la plaque est TRANSLUCIDE (170/255 = 0,667) et le titre se lit à travers. L'alpha CSS recopié en alpha uGUI donnerait un mélange LINÉAIRE trop opaque ; l'alpha
-            // uGUI est celui qui redonne, en linéaire, ce que le navigateur produit (mélange sRGB) là où ça compte — la plaque sur l'ENCRE du titre ; sur le papier, plaque et fond sont presque de la même teinte.
+            // F1 — `background:#efe4c6aa` : la plaque est TRANSLUCIDE (170/255 = 0,667). L'alpha CSS recopié en alpha uGUI donnerait un mélange LINÉAIRE trop opaque ; l'alpha
+            // uGUI est celui qui redonne, en linéaire, ce que le navigateur produit (mélange sRGB) là où ça compte — la plaque sur de l'ENCRE ; sur le papier, plaque et fond sont presque de la même teinte.
             Color plaque = Hex("#efe4c6");
             plaque.a = ProceduralUI.AlphaSrgbVersLineaire(plaque, Encre, 170f / 255f);
             corpsImg.color = plaque;
             corpsImg.raycastTarget = false;
             HorizontalLayoutGroup ch = corps.AddComponent<HorizontalLayoutGroup>();
-            ch.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(4f), (int)Px(4f));
+            ch.padding = new RectOffset((int)Px(7f), (int)Px(7f), (int)Px(4f), (int)Px(4f));
             ch.childControlWidth = true; ch.childControlHeight = true;
             ch.childForceExpandWidth = false; ch.childForceExpandHeight = false;
-            TextMeshProUGUI mot = Texte(corps.transform, "Mot", "", Px(19f), Rouge,
+            TextMeshProUGUI mot = Texte(corps.transform, "Mot", "", Px(13f), Rouge,
                                         DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             mot.fontStyle = FontStyles.Bold;
-            mot.characterSpacing = 22f;
+            mot.characterSpacing = 12f;
             mot.raycastTarget = false;
             tamponMot = mot;
             Filets.Poser((RectTransform)corps.transform, DecorsDeScene.Filets.DecisionDetail.TamponDiag);   // trait de 3 CSS opaque : aucun fond à connaître
