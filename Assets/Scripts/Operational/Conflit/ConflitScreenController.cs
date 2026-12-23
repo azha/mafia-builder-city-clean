@@ -29,8 +29,8 @@ namespace MafiaCleanCity.Operational
     /// Aucun choix présélectionné. Un refus du POST s'écrit sous le bouton, jamais en message technique (`DerniereErreur`
     /// est un crochet de test). Une reprise après un échec réseau réémet la même Idempotency-Key.
     ///
-    /// L'historique « Depuis le début, chez … » rend les envois réels de la famille sous la forme épicène « un envoi ».
-    /// Le rang optionnel « Coup n°N » attend toujours `strike_index` servi (L3bis) : aucun rang n'est dérivé de l'ordre.
+    /// L'historique « Depuis le début, chez … » rend chaque envoi réel de la famille par le mot de son axe (« un envoi » sans
+    /// axe), avec dessous « Coup n°N · homme » : le rang est `strike_index` SERVI — aucun rang n'est dérivé de l'ordre.
     /// Le panneau des manques (64) n'est pas un libellé (table 40 : note).
     ///
     /// GÉOMÉTRIE — deux règles héritées, non négociables (mesurées ailleurs dans ce dépôt) :
@@ -431,8 +431,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>Cadre 63 — « Ce qui est rentré » : le DERNIER envoi rentré (le premier `resolved` de la liste, servie du plus
         /// récent au plus ancien par minute de jeu), son issue, ce qu'il a coûté et ce qu'il a fait chauffer. Rien si aucun
         /// envoi n'est rentré. Chaque ligne à valeur null est OMISE (aucun mot deviné). Le nom du lieutenant s'affiche s'il est
-        /// servi ; sinon la ligne commence par la famille. L'historique groupe les envois réels de cette famille sans rang ;
-        /// « Coup n°N » attend toujours `strike_index` (L3bis). « Y retourner » est un geste à route (L4).</summary>
+        /// servi ; sinon la ligne commence par la famille. L'historique groupe les envois réels de cette famille : l'axe, puis le
+        /// rang servi et l'homme (`LigneHistorique`). « Y retourner » est un geste à route (L4).</summary>
         private void RendreRentre(EngagementDto[] engagements)
         {
             ViderEnfants(rentreRoot);
@@ -460,8 +460,8 @@ namespace MafiaCleanCity.Operational
             if (chaleur != null)
                 LigneDeMesure(mesures, "Chaleur", Libelle.Gabarit("conflit.bloc.la_ville_a_chauffe", "la ville a chauffé"), chaleur);
 
-            // Cadre 63 révisé : l'historique est déjà dans la liste servie. Sans `strike_index`, chaque ligne dit seulement
-            // « un envoi » et son issue — jamais un rang déduit de la position dans le tableau.
+            // Cadre 63 révisé : l'historique est déjà dans la liste servie, avec l'axe, le rang et l'homme de chaque envoi.
+            // Le rang vient de `strike_index` — jamais un rang déduit de la position dans le tableau.
             string familleHistorique = dernier.target_rival_key;
             EtiquetteDeSection(rentreRoot, "HistoriqueFamille",
                 Libelle.Gabarit("conflit.bloc.depuis_le_debut_chez_famille", "Depuis le début, chez {famille}",
@@ -469,9 +469,14 @@ namespace MafiaCleanCity.Operational
             if (engagements != null)
                 foreach (EngagementDto e in engagements)
                     if (e != null && e.status == "resolved" && e.target_rival_key == familleHistorique)
+                    {
+                        string axe = ConflitResolvers.Axe(e.target_axis_i18n);
                         LigneHistorique(rentreRoot, "Historique_" + e.engagement_id,
-                            Libelle.Gabarit("conflit.bloc.un_homme_envoye", "un envoi"),
+                            axe != null ? ConflitResolvers.MajusculeInitiale(axe)
+                                        : Libelle.Gabarit("conflit.bloc.un_homme_envoye", "un envoi"),
+                            ConflitResolvers.SousLigneHistorique(e.strike_index, e.lieutenant),
                             ConflitResolvers.Issue(e.outcome_bucket), e.outcome_bucket);
+                    }
 
             // Cadre 63 : la réplique (sans orateur : le nom est sur la ligne au-dessus, arbitrage du 23/09) et « Y retourner »,
             // dont les mots sont ceux de la 40 : « En envoyer un autre » · « même famille, autre cible ».
@@ -581,8 +586,7 @@ namespace MafiaCleanCity.Operational
                 nom.font = DesignTokens.Current.hudSerifFont;   // `.env .q b`
                 TrackText(nom.text);
             }
-            TextMeshProUGUI ou = NouveauTexteFiche(gauche.transform, "Lieu", lieu, 6.4f, CouleurLocale("#8d99a6"), false);
-            TrackText(ou.text);
+            TexteSecondDEnvoi(gauche.transform, "Lieu", lieu);
 
             if (droite == null) return;
             if (issueBucket != null)
@@ -649,18 +653,34 @@ namespace MafiaCleanCity.Operational
             TrackText(m.text);
         }
 
-        /// <summary>Une ligne de l'historique par famille : libellé épicène à gauche, issue à droite. Aucun nom de lieutenant
-        /// ni rang n'est répété ici ; le détail du dernier retour vit déjà juste au-dessus.</summary>
-        private void LigneHistorique(Transform parent, string nom, string libelle, string issue, string issueBucket)
+        /// <summary>La seconde ligne d'une rangée d'envoi, sous la principale : le `Lieu` d'un envoi, et le rang et l'homme
+        /// d'une ligne d'historique.</summary>
+        private void TexteSecondDEnvoi(Transform parent, string nom, string texte)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(parent, nom, texte, 6.4f, CouleurLocale("#8d99a6"), false);
+            TrackText(t.text);
+        }
+
+        /// <summary>Une ligne de l'historique par famille : à gauche l'axe visé (« un envoi » sans axe) et, dessous, le rang
+        /// servi et l'homme ; à droite l'issue. `sousLigne` null ⇒ aucun nœud. Pas de portrait ici : il est au-dessus, sur le
+        /// dernier retour.</summary>
+        private void LigneHistorique(Transform parent, string nom, string libelle, string sousLigne, string issue,
+                                     string issueBucket)
         {
             GameObject ligne = NouveauUI(nom, parent);
             HabillerRangeeDEnvoi(ligne);
 
-            TextMeshProUGUI gauche = NouveauTexteFiche(ligne.transform, "Libelle", libelle, 9f,
+            GameObject qui = NouveauUI("Qui", ligne.transform);
+            VerticalLayoutGroup vg = qui.AddComponent<VerticalLayoutGroup>();
+            vg.childControlWidth = true; vg.childControlHeight = true;
+            vg.childForceExpandWidth = true; vg.childForceExpandHeight = false;
+            AddLayoutElement(qui, flexibleWidth: 1);
+
+            TextMeshProUGUI principale = NouveauTexteFiche(qui.transform, "Libelle", libelle, 9f,
                 DesignTokens.Current.onSurfacePrimary, true);
-            gauche.font = DesignTokens.Current.hudSerifFont;   // `.env .q b`
-            AddLayoutElement(gauche.gameObject, flexibleWidth: 1);
-            TrackText(gauche.text);
+            principale.font = DesignTokens.Current.hudSerifFont;   // `.env .q b`
+            TrackText(principale.text);
+            if (sousLigne != null) TexteSecondDEnvoi(qui.transform, "SousLigne", sousLigne);
             if (issue == null) return;
             AjouterBadgeIssue(ligne.transform, "Issue", issue, issueBucket);
         }
@@ -1737,10 +1757,26 @@ namespace MafiaCleanCity.Operational
                 new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
 
         /// <summary>㉙ — « Coup n°N » (`conflit.bloc.coup_n_n`, table 40) depuis `strike_index` SERVI. null tant qu'il est absent
-        /// (0) : aucun rang dérivé de l'ordre de la liste (arbitrage du 23/09). Branché à l'écran en L3bis.</summary>
+        /// (0) : aucun rang dérivé de l'ordre de la liste (arbitrage du 23/09). Rendu sous chaque ligne d'historique.</summary>
         public static string CoupN(int strikeIndex) =>
             strikeIndex < 1 ? null : MafiaCleanCity.I18n.Libelle.Gabarit("conflit.bloc.coup_n_n", "Coup n°{n}",
                 new Dictionary<string, string> { { "n", strikeIndex.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
+
+        /// <summary>㉙ — la seconde ligne d'un envoi d'historique : « Coup n°N · homme », l'un des deux seul si l'autre
+        /// manque, null si les deux manquent.</summary>
+        public static string SousLigneHistorique(int strikeIndex, EngagementLieutenantDto lieutenant)
+        {
+            string rang = CoupN(strikeIndex);
+            string nom = NomDuLieutenant(lieutenant);
+            if (rang == null) return nom;
+            if (nom == null) return rang;
+            return rang + " · " + nom;
+        }
+
+        /// <summary>㉙ — première lettre en capitale d'un mot RÉSOLU (servi ou repli) en tête de ligne ; le reste est laissé
+        /// intact, null ou vide inchangé.</summary>
+        public static string MajusculeInitiale(string mot) =>
+            string.IsNullOrEmpty(mot) ? mot : char.ToUpperInvariant(mot[0]) + mot.Substring(1);
 
         /// <summary>㉙ — les 5 axes que vise un envoi (`target_holding_id`) : `erosion_register_id` du back (`conflict_rival.ts:29`,
         /// validé par `engagements.controller.ts:176-183`), dans cet ordre. Source unique pour les choix du panneau.</summary>
@@ -1884,7 +1920,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>㉙ — l'axe visé (`target_axis_i18n`), mots de la table 40 (`conflit.axe.*`). null si aucun axe n'est
-        /// servi (champ absent tant que le back ne le sert pas, ou `null` : envoi sans axe) — l'appelant n'écrit rien, aucun
+        /// servi (`null` servi : envoi sans axe ; un corps sans la clé se lit de même) — null est rendu à l'appelant, aucun
         /// axe deviné. Clé servie hors des 5 ⇒ « type inconnu », jamais la clé brute.</summary>
         public static string Axe(AxeI18nDto axe)
         {
@@ -1901,7 +1937,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>㉙ — le nom du lieutenant envoyé (`lieutenant.name`). null si le back sert `lieutenant: null` (lieutenant
-        /// disparu) ou ne le sert pas encore : le nom s'OMET, sans mot de repli (arbitrage de l'orchestrateur, 23/09).</summary>
+        /// disparu) ou si le corps ne porte pas la clé : le nom s'OMET, sans mot de repli (arbitrage de l'orchestrateur, 23/09).</summary>
         public static string NomDuLieutenant(EngagementLieutenantDto lieutenant) =>
             lieutenant == null || string.IsNullOrWhiteSpace(lieutenant.name) ? null : lieutenant.name;
     }

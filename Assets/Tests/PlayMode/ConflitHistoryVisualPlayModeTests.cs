@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Operational.Tests
 {
-    /// <summary>Capture déterministe du cadre 63 : l'historique d'une famille est visible sans inventer
-    /// de rang tant que `strike_index` n'est pas servi par le back.</summary>
+    /// <summary>Capture déterministe du cadre 63 : l'historique d'une famille, chaque envoi avec son axe et son rang servis,
+    /// et l'homme quand il est servi.</summary>
     [Category("PhotoConflitDeterministe")]
     public class ConflitHistoryVisualPlayModeTests
     {
@@ -26,7 +26,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [UnityTest]
-        public IEnumerator Capture_HistoriqueSansRang_Deterministe()
+        public IEnumerator Capture_Historique_Deterministe()
         {
             host = new GameObject("ConflitHistoryVisualProbe", typeof(RectTransform));
             ConflitScreenController ecran = host.AddComponent<ConflitScreenController>();
@@ -37,10 +37,10 @@ namespace MafiaCleanCity.Operational.Tests
                 {
                     engagements = new[]
                     {
-                        Envoi("r4", "contested", "low", "medium", "Lt. Kest"),
-                        Envoi("r3", "hold", "low", "medium", null),
-                        Envoi("r2", "advance", "medium", "medium", null),
-                        Envoi("r1", "breakthrough", "high", "medium", null),
+                        Envoi("r4", "contested", "low", "medium", "Lt. Kest", 4, "infrastructure"),
+                        Envoi("r3", "hold", "low", "medium", null, 3, "finance"),
+                        Envoi("r2", "advance", "medium", "medium", null, 2, "intel"),
+                        Envoi("r1", "breakthrough", "high", "medium", null, 1, "muscle"),
                     },
                 });
             yield return null;
@@ -55,12 +55,20 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(new Color32(0x24, 0x1c, 0x11, 0xff),
                 (Color32)GameObject.Find("YRetourner").GetComponent<Image>().color,
                 "le geste actif est sombre au filet laiton, jamais un aplat jaune");
-            foreach (string texte in ecran.RenderedTexts)
-                StringAssert.DoesNotContain("Coup n°", texte);
+            foreach (var (id, ligne, sous) in new[]
+            {
+                ("r4", "Leurs installations", "Coup n°4 · Lt. Kest"), ("r3", "Leur argent", "Coup n°3"),
+                ("r2", "Leurs informateurs", "Coup n°2"), ("r1", "Leurs gros bras", "Coup n°1"),
+            })
+            {
+                Transform qui = GameObject.Find("Historique_" + id).transform.Find("Qui");
+                Assert.AreEqual(ligne, qui.Find("Libelle").GetComponent<TextMeshProUGUI>().text, id);
+                Assert.AreEqual(sous, qui.Find("SousLigne").GetComponent<TextMeshProUGUI>().text, id);
+            }
 
             // Juge r9 A1/A2 : les caractères RENDUS du titre et des noms sortent de la sérif, et le titre est crème.
             foreach (Transform t in new[] { Texte(racine, "SectionTitre"), GameObject.Find("Rentre_r4").transform.Find("Qui/Lieutenant"),
-                                            GameObject.Find("Historique_r4").transform.Find("Libelle") })
+                                            GameObject.Find("Historique_r4").transform.Find("Qui/Libelle") })
             {
                 TextMeshProUGUI tmp = t.GetComponent<TextMeshProUGUI>();
                 tmp.ForceMeshUpdate();
@@ -68,7 +76,7 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.AreEqual(MafiaCleanCity.Theme.DesignTokens.Current.hudSerifFont.name.Replace(" SDF", "-Bold SDF"),
                     tmp.textInfo.characterInfo[0].fontAsset.name, t.name);
             }
-            yield return Capturer(racine, "Assets/Screenshots/conflit_historique_sans_rang_deterministe.png", RangeeEtTitrePeints);
+            yield return Capturer(racine, "Assets/Screenshots/conflit_historique_deterministe.png", RangeeEtTitrePeints);
         }
 
         [UnityTest]
@@ -119,7 +127,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         // EFFET (juge r9 A2/A7), sur les pixels rendus : l'encre du titre est chaude (bleu nettement sous le rouge) ; la rangée
-        // « un envoi » porte un liseré plus clair que son fond, et son coin est arrondi (le fond bleu n'y est pas).
+        // d'historique porte un liseré plus clair que son fond, et son coin est arrondi (le fond bleu n'y est pas).
         private static void RangeeEtTitrePeints(Texture2D tex, Camera cam)
         {
             // A5 : aucune puce d'axe ne passe à la ligne au milieu d'un mot.
@@ -219,7 +227,8 @@ namespace MafiaCleanCity.Operational.Tests
             };
         }
 
-        private static EngagementDto Envoi(string id, string issue, string cout, string chaleur, string lieutenant)
+        private static EngagementDto Envoi(string id, string issue, string cout, string chaleur, string lieutenant,
+                                           int rang, string axe)
         {
             return new EngagementDto
             {
@@ -234,6 +243,8 @@ namespace MafiaCleanCity.Operational.Tests
                 outcome_bucket = issue,
                 friction_consumed_bucket = cout,
                 heat_increment_bucket = chaleur,
+                strike_index = rang,
+                target_axis_i18n = new AxeI18nDto { key = "conflit.axe." + axe },
                 lieutenant = lieutenant == null ? null : new EngagementLieutenantDto { id = "lt-kest", name = lieutenant },
             };
         }

@@ -25,7 +25,7 @@ namespace MafiaCleanCity.Operational
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
         public int TimeoutSeconds = MafiaCleanCity.ClientHttp.DelaiParDefautS;
 
-        /// <summary>`GET /v1/me/engagements` — `{engagements: EngagementView[]}` (7 clés, voir `EngagementDto`) ; mesuré
+        /// <summary>`GET /v1/me/engagements` — `{engagements: EngagementView[]}` (10 clés, voir `EngagementDto`) ; mesuré
         /// VIDE sur les comptes sondés le 2026-09-03.</summary>
         public IEnumerator GetEngagements(string bearer,
                                      Action<GetEngagementsResponseDto> onOk, Action<long, string> onErr)
