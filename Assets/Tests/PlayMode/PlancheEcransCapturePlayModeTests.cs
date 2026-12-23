@@ -38,9 +38,9 @@ namespace MafiaCleanCity.Shell.Tests
     // par omission. Le compte que le shell monte (`operational_demo`, dit « riche ») a ses cartes
     // de suspicion SATURÉES : **6 precincts sur 6 en HUNTING**, une seule bande distincte, pics
     // 235-255 pour un seuil à 180 (mesuré par la session qui provisionne, 2026-09-02).
-    // ⇒ La capture de ⑰ prouvera donc que l'écran REND, et pas qu'il sait DISTINGUER — ce qui est
-    // pourtant tout son sujet, puisqu'il ne montre que deux paliers. *Six fiches identiques ne
-    // valident pas une correspondance palier → apparence : elles n'en exercent qu'un point.*
+    // ⇒ ⑰ montre six fiches (une par commissariat servi) : sur ce compte elles portent toutes le même tampon. La capture
+    // prouvera que l'écran REND, pas qu'il sait DISTINGUER : *six fiches identiques n'exercent qu'un point de la correspondance
+    // palier → apparence.* (La distinction elle-même est assertée hors réseau par `CommissariatDuJoueurPlayModeTests`.)
     // ⇒ Le contraste existe sur `demo_precincts@example.test` (HUNTING · SUSPICIOUS · HUNTING ·
     // HUNTING · WATCHFUL · HUNTING, 3 bandes sur 4), mais il coûte un SECOND run d'éditeur, donc
     // ~13 min de porte partagée entre quatre sessions. Arbitrage assumé : on prend le plat

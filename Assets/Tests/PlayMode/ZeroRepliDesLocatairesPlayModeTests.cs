@@ -113,6 +113,9 @@ namespace MafiaCleanCity.Operational.Tests
             // ㊴ PRIX EXACTS (23/12, CLIENT-3) : le cumul de `declared_cut_cents` — phrase neuve, à servir. EN proposé : « Your accountants have taken {montant} since the start. »
             // ⑨/⑩ PRIX EXACTS (23/12, CLIENT-2) : le coût d'une issue payante (`cost_cents`), phrase neuve à servir. EN : « Cost: {montant} ».
             "exception_detail.cost.montant",
+            // ⑰ les six commissariats (23/12) : le pied quand le tableau n'est pas complet ou qu'un commissariat dort. Ajoutée au lot de mots back
+            // (design `dire-comment-agir` §5), pas sur main ; levée au service sur la pile (règle (2)).
+            "police.bloc.n_vous_chassent",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
             // COUPE du 23/12 (CLIENT-2, instantané @02964179) : règle (2), 28 clés SERVIES retirées (㊴ forensic, ㉒ profil.bloc, Blanchir, loi « LIBÉRER », Mouvement réduit).
         };
