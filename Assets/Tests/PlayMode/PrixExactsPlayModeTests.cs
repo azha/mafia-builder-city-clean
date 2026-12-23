@@ -166,6 +166,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // P5b / P6b — le CHEMIN de lecture : l'écran se charge contre un écouteur local, et le prix lu est celui de SON type, dans LE quartier du geste.
         private HttpListener ecouteur;
+        private string corpsRecu;   // le dernier corps non vide reçu par l'écouteur
 
         /// <summary>Un « back » local : route exacte ⇒ corps, le reste ⇒ 503. Rend son adresse.</summary>
         private string Servir(Dictionary<string, string> routes, string routeLente = null)
@@ -185,6 +186,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     HttpListenerContext ctx = l.EndGetContext(ar);
                     Suivante();
+                    using (var lecteur = new System.IO.StreamReader(ctx.Request.InputStream))
+                    { string recu = lecteur.ReadToEnd(); if (recu.Length > 0) corpsRecu = recu; }
                     if (ctx.Request.Url.AbsolutePath == routeLente) System.Threading.Thread.Sleep(600);   // fil du serveur, déjà réarmé
                     bool connue = routes.TryGetValue(ctx.Request.Url.AbsolutePath, out string corps);
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? corps : "");
@@ -212,6 +215,36 @@ namespace MafiaCleanCity.CityMap.Tests
             ["/v1/city/district/2/interior"] = Interieur(2, "210000", "220000"),
             ["/v1/operational/dealers"] = Corps("\"dealers\":[]"),
         });
+
+        // ② le pupitre : 10 unités envoyées, le débit et le solde LUS du corps, la phrase d'après, et la barre du haut relit.
+        [UnityTest]
+        public IEnumerator P13_Pupitre_LaCommandeDitLeSoldeEtFaitRelire()
+        {
+            LogAssert.ignoreFailingMessages = true;   // la relecture de la fiche tombe sur des 503
+            string url = Servir(new Dictionary<string, string>
+            {
+                ["/v1/operational/precursors/order"] = Corps("\"order_id\":\"o\",\"order_cost_cents\":\"120000\",\"cash_cents_after\":\"880000\""),
+            });
+            var hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var fiche = hote.AddComponent<BuildingCardController>();
+            fiche.SetBaseUrl(url);
+            fiche.SetMountParent(hote.transform);
+            fiche.BuildingId = "b-lab";
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
+            fiche.RendrePourTest(new BuildingCardDto { building = "b-lab", operational = true, operational_type = "lab" });
+            int relectures = 0;
+            System.Action avant = RelectureDuPortefeuille.Abonne;
+            RelectureDuPortefeuille.Abonne = () => relectures++;
+            try { yield return fiche.OrderPrecursor("PYRALIN", BuildingCardController.UnitesDuPupitre); }
+            finally { RelectureDuPortefeuille.Abonne = avant; }
+            StringAssert.Contains("\"quantity_units\":10", corpsRecu);
+            Assert.AreEqual("120000", fiche.LastActionOutcome.DebitCents);
+            Assert.AreEqual("880000", fiche.LastActionOutcome.SoldeApresCents);
+            Assert.AreEqual("Précurseur commandé. Il vous reste 8" + Fine + "800" + Fine + "€.",
+                BuildingCardController.LigneDeCommande(fiche.LastActionOutcome));
+            Assert.AreEqual("Précurseur commandé", BuildingCardController.LigneDeCommande(new ActionOutcome { Ok = true }), "solde absent : sans montant");
+            Assert.AreEqual(1, relectures, "la barre du haut relit");
+        }
 
         [UnityTest]
         public IEnumerator P5b_LePrixDuRelais_VientDuQuartierOuIlSOuvre()

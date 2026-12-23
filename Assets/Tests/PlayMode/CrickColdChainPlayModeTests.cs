@@ -74,10 +74,12 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.IsAuthenticated, "controller signed in (Bearer acquired)");
         }
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, MafiaCleanCity.Operational.BuildingCardController fiche = null)
         {
             foreach (string t in texts)
             {
+                // prix servis de la fiche ② (prix exacts) : les deux phrases attendues, par égalité
+                if (fiche != null && BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -120,7 +122,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == "Stable"), "not-degrading rendered as 'Stable'");
 
             // R2.2: no raw scalar leaks client-side (no °C / grams / rate / ticks).
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[CrickColdChainE2E] cold-chain card — substance={storage.substance_type} temp={storage.temperature_status} degrading={storage.degrading} product_band={storage.product_band}");
         }
@@ -154,7 +156,7 @@ namespace MafiaCleanCity.Operational.Tests
             var texts = controller.RenderedTexts;
             Assert.IsFalse(texts.Any(t => t == "Température"), "no Temperature row on a Brindle lab");
             Assert.IsFalse(texts.Any(t => t == "Optimal (cold)"), "no cold-chain temperature band on a Brindle lab");
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[CrickColdChainE2E] Brindle lab — ColdChainShown={controller.ColdChainShown} (correctly absent)");
         }

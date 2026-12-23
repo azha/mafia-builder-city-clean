@@ -98,10 +98,12 @@ namespace MafiaCleanCity.Operational.Tests
             return controller;
         }
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, MafiaCleanCity.Operational.BuildingCardController fiche = null)
         {
             foreach (string t in texts)
             {
+                // prix servis de la fiche ② (prix exacts) : les deux phrases attendues, par égalité
+                if (fiche != null && BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;
                 // L'échéance d'entretien (« Dans N j », « En retard de N j », servie depuis 1eadfd3f) est un compte de jours DIT EN MOTS :
                 // la MÊME exemption étroite que la fiche ② (`BuildingCardPlayModeTests.EcheanceEnJours`). Mesuré au créneau du 23/09 :
                 // les deux tests réels d'AshLuxury rougissaient sur « Dans 30 j ».
@@ -169,7 +171,7 @@ namespace MafiaCleanCity.Operational.Tests
                 "« Passes » exactement quand un des deux gestes est « Allumer »");
 
             // R2.2: no raw scalar leaks client-side (no purity_score / cents / multiplier / ticks).
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[AshLuxuryE2E] Ash card — substance={storage.substance_type} lab_tier={card.lab_tier_band} purity={storage.purity_band}");
         }
@@ -225,7 +227,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(string.IsNullOrEmpty(second.Message), "the rejected honor still carries a readable message (F2)");
 
             // R2.2: no raw scalar leaks client-side.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
 
             Debug.Log($"[AshLuxuryE2E] appointment lifecycle — honored={honor.Ok} status={controller.CurrentAppointment.status} payout={controller.CurrentAppointment.payout_band}");
         }
@@ -294,7 +296,7 @@ namespace MafiaCleanCity.Operational.Tests
             },
             storage: new StorageDto { building = "b-lab", substance_type = "BRINDLE", product_band = "LOW" },
             lab: new LabCookDto { building = "b-lab", cook_stage_band = "MID" },
-            precursors: new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "MEDIUM", precursor_type = "PYRALIN" },
+            precursors: new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "MEDIUM", precursor_type = "PYRALIN", order_cost_cents_for_ten_units = "120000" },
             lieutenant: new LieutenantRowDto { lieutenant_id = "lt-cook", archetype = "COOK", name = "Nom volontairement non affiché" });
             for (int i = 0; i < 3; i++) yield return null;
             yield return CaptureTo(canvas, largeur, hauteur, "building_card_pupitre_lieutenant.png");

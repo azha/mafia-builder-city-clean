@@ -144,10 +144,12 @@ namespace MafiaCleanCity.Operational.Tests
             MafiaCleanCity.Shell.HeatBucketResolver.Label(b);
         // The recursive no-raw-scalar guard the per-screen tests use: every rendered token must be
         // a band / label / glyph / boolean — never a bare integer/decimal (R2.2 / P5).
-        private static void AssertNoRawScalar(IReadOnlyList<string> texts, string screen)
+        private static void AssertNoRawScalar(IReadOnlyList<string> texts, string screen, MafiaCleanCity.Operational.BuildingCardController fiche = null)
         {
             foreach (string t in texts)
             {
+                // prix servis de la fiche ② (prix exacts) : les deux phrases attendues, par égalité
+                if (fiche != null && BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;
                 if (EcheanceEnJours(t)) continue;   // compte de jours servi, dit en mots (voir EcheanceEnJours)
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"[{screen}] no raw scalar may be shown client-side, but rendered text was: '{t}'");
@@ -272,7 +274,7 @@ namespace MafiaCleanCity.Operational.Tests
             //    je n'avais pas balayé : depuis 4ab3abcf (pupitre du labo, maquette ② cadres 45-47), un labo dont la route `lab`
             //    répond montre le PUPITRE À LA PLACE des rangées « Mise en place / En service ». La DONNÉE ci-dessus (setup_state
             //    OPERATIONAL, operational) prouve la boucle ; les deux rendus sont épinglés hors réseau (FicheLaboRangeesPlayModeTests).
-            AssertNoRawScalar(cardTexts, "BuildingCard");
+            AssertNoRawScalar(cardTexts, "BuildingCard", buildingCard);
 
             // ── SCREEN 3 — LA FILIÈRE (㊵) : l'ancre « blanchir ». ⑪ LaunderingController, qui tenait cet écran, est RETIRÉ depuis le
             //    2026-09-23 (code mort : ㊵ porte la filière). Ce que la boucle prouve ici ne change pas : l'écran de la filière montre

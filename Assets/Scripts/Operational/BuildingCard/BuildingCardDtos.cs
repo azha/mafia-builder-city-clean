@@ -221,7 +221,7 @@ namespace MafiaCleanCity.Operational
         public string safehouse_id;
     }
 
-    // ----- Action success payloads (ids / flags only — never the raw cents/grams debited; R2.2) -----
+    // ----- Action success payloads (ids / flags only ; les montants débités se lisent à part, `MontantsServisDto`, prix exacts) -----
 
     [Serializable] public class ConvertResultDto { public bool converted; }
     [Serializable] public class ConvertEnvelope { public ConvertResultPayload payload; }
@@ -441,8 +441,9 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class AchatBatimentRequestDto { public int block_id; public string building_type_target; }
     [Serializable] public class AchatBatimentData { public string building_id; }
     /// <summary>Les montants d'une réponse de mutation, recopiés de `real-estate.controller.ts` (back e56141de) : achat =
-    /// `acquisition_price_cents`, ouverture = `conversion_cost_cents` ; `cash_cents_after` sur les deux.</summary>
-    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string cash_cents_after; }
+    /// `acquisition_price_cents`, ouverture = `conversion_cost_cents`, commande de précurseur (② pupitre) =
+    /// `order_cost_cents` ; `cash_cents_after` sur les trois.</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string cash_cents_after; }
     [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
     [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }

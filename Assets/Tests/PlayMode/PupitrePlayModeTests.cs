@@ -54,7 +54,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private static LabCookDto Feu(string band) => new LabCookDto { building = "b-lab", substance_type = "BRINDLE", cook_stage_band = band };
         private static GetOperationalPrecursorsResponseDto Etagere(string band) =>
-            new GetOperationalPrecursorsResponseDto { building = "b-lab", precursor_type = "PYRALIN", stock_band = band };
+            new GetOperationalPrecursorsResponseDto { building = "b-lab", precursor_type = "PYRALIN", stock_band = band, order_cost_cents_for_ten_units = "120000" };
         private static StorageDto Caisses(string band) => new StorageDto { building = "b-lab", substance_type = "BRINDLE", product_band = band };
 
         /// <summary>Monte la fiche SANS réseau : `RendrePourTest` rend dans la même frame, avant tout `Start` (qui se connecterait).</summary>

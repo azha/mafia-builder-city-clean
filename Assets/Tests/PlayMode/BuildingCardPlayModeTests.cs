@@ -205,6 +205,17 @@ namespace MafiaCleanCity.Operational.Tests
         internal static bool EcheanceEnJours(string t) =>
             Regex.IsMatch(t, @"^(Dans \d+ j|En retard de \d+ j)$");
 
+        // Prix exacts : la fiche ② dit deux montants SERVIS — le prix avant la commande, le solde après. Exemption par ÉGALITÉ avec ces deux
+        // phrases composées des valeurs lues, jamais « tout texte qui contient un montant ».
+        internal static bool MontantAttendu(string t, BuildingCardController fiche)
+        {
+            string prix = MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentPrecursors?.order_cost_cents_for_ten_units);
+            if (prix != null && t == BuildingCardController.PhraseDuPrix(prix)) return true;
+            ActionOutcome o = fiche.LastActionOutcome;
+            return o != null && o.Ok && o.SoldeApresCents != null
+                && (t == BuildingCardController.LigneDeCommande(o) || t == BuildingCardController.LigneDAction(o, "Cuisson lancée", ""));
+        }
+
         [UnityTest]
         [Category("FicheOperationnelle")]   // TD-490 (2026-09-23) : sans catégorie, aucun filtre ne le lançait — sur la MÉTHODE (la classe emporterait la capture Screenshot)
         public IEnumerator LoadsLabCard_RendersBands_AndWiresPerTypeActions()
@@ -257,7 +268,7 @@ namespace MafiaCleanCity.Operational.Tests
             //    no token is a pure integer/decimal.
             foreach (string t in texts)
             {
-                if (EcheanceEnJours(t)) continue;   // compte de jours servi, dit en mots (voir EcheanceEnJours)
+                if (EcheanceEnJours(t) || MontantAttendu(t, controller)) continue;   // jours servis en mots ; montants servis
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -267,12 +278,16 @@ namespace MafiaCleanCity.Operational.Tests
             // ② lot 2 : le précurseur commandé est celui que le back SERT pour ce labo (`precursors?building_id`), plus « PYRALIN »
             // écrit dans le client.
             Assert.IsNotNull(controller.CurrentPrecursors, "le labo a lu son étagère (`precursors?building_id`)");
-            yield return controller.OrderPrecursor(controller.CurrentPrecursors.precursor_type, 10);
+            string devis = controller.CurrentPrecursors.order_cost_cents_for_ten_units;
+            Assert.IsNotEmpty(devis, "le back sert le devis des 10 unités");
+            yield return controller.OrderPrecursor(controller.CurrentPrecursors.precursor_type, BuildingCardController.UnitesDuPupitre);
             ActionOutcome order = controller.LastActionOutcome;
             Assert.IsNotNull(order, "order action produced an outcome");
             StringAssert.Contains("/v1/operational/precursors/order", order.Endpoint, "order hit the right endpoint");
             Assert.IsTrue(order.Ok, $"Order Pyralin should succeed (2xx). Got http={order.HttpStatus} msg={order.Message}");
             Assert.IsTrue(IsUuid(order.ResultId), $"order returned an order_id uuid (got '{order.ResultId}')");
+            Assert.AreEqual(devis, order.DebitCents, "le montant annoncé avant == le montant débité (marché inchangé)");
+            Assert.IsNotNull(order.SoldeApresCents, "le solde après est servi");
 
             // 4b) per-type LAB action — Start Cook. The wiring is the point: the client must hit
             //     POST /v1/operational/lab/:id/cook. In the demo's terminal state the cook returns

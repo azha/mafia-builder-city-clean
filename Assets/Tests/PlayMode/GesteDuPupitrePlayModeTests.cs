@@ -54,7 +54,8 @@ namespace MafiaCleanCity.CityMap.Tests
         };
 
         private (BuildingCardController fiche, Transform racine) Rendre(string type, string feu, string etagere, string precurseur,
-                                                                       int passes = 0, string etatAppro = null, bool avecLieutenant = true, string produit = null)
+                                                                       int passes = 0, string etatAppro = null, bool avecLieutenant = true, string produit = null,
+                                                                       string devis = "120000")
         {
             var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));   // un Canvas À NOUS : aucun ne fuit
             montes.Add(host);
@@ -64,7 +65,8 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetRefiningPasses(passes);   // avant le rendu : le sélecteur lit ce réglage
             fiche.RendrePourTest(Carte(type), produit == null ? null : new StorageDto { building = "b-lab", product_band = produit },
                 feu == null ? null : new LabCookDto { building = "b-lab", cook_stage_band = feu },
-                etagere == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = etagere, precursor_type = precurseur },
+                etagere == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = etagere, precursor_type = precurseur,
+                    order_cost_cents_for_ten_units = devis },
                 charges: etatAppro == null ? null : Charges(("SUPPLY_SOURCING", etatAppro), ("ROUTE_ASSIGNMENT", "SELF")),
                 // ② bulle : un lieutenant au pupitre par défaut — sans lui, aucune réplique n'est posée (BulleDuLieutenantPlayModeTests)
                 lieutenant: avecLieutenant ? new LieutenantRowDto { lieutenant_id = "lt-1", name = "Lt. Vesk", archetype = "COOK" } : null);
@@ -177,6 +179,41 @@ namespace MafiaCleanCity.CityMap.Tests
                 "plus de clé dérivée « commander_du_<x> » : la famille est `building.commande.*`");
         }
 
+        // Prix exacts (ruling 22/12) : le montant SERVI des 10 unités est dit AVANT le geste, en FR comme en EN ; sans lui, aucun geste.
+        [Test]
+        public void G2bis_LePrixEstDitAvantLeGeste_SansLui_PasDeBouton()
+        {
+            var (_, r) = Rendre("lab", "IDLE", "NONE", "PYRALIN", devis: "281000");
+            CollectionAssert.Contains(Lignes(r, "Bloc"), "2" + MafiaCleanCity.Shell.Argent.EspaceFine + "810" + MafiaCleanCity.Shell.Argent.EspaceFine + "€ partent du compte.");
+
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["building.bloc.commande_part_du_compte"] = "{montant} leaves your account.",
+            });
+            var (_, en) = Rendre("lab", "IDLE", "NONE", "PYRALIN", devis: "281000");
+            CollectionAssert.Contains(Lignes(en, "Bloc"), "$2,810 leaves your account.");
+
+            // CONTRÔLE POSITIF : un trou mal nommé (`{amount}`) n'atteint jamais l'écran
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["building.bloc.commande_part_du_compte"] = "{amount} leaves your account.",
+            });
+            var (_, faux) = Rendre("lab", "IDLE", "NONE", "PYRALIN", devis: "281000");
+            Assert.IsFalse(Lignes(faux, "Bloc").Any(t => t.Contains("{")), "aucune accolade à l'écran");
+
+            I18nCatalog.Oublier();
+            foreach (string absent in new[] { null, "" })
+            {
+                var (fiche, sans) = Rendre("lab", "IDLE", "NONE", "PYRALIN", devis: absent);
+                Assert.AreEqual(Geste.Commander, fiche.GesteDuPupitreAffiche, "l'état commande toujours");
+                Assert.IsEmpty(Boutons(sans), "sans prix servi, aucun bouton");
+                CollectionAssert.AreEqual(new[] { "Le prix n’est pas arrivé. Pas de commande sans prix." }, Lignes(sans, "Bloc"));
+            }
+            var (_, second) = Rendre("lab", "DONE", "NONE", "PYRALIN", produit: "MEDIUM", devis: "281000");
+            CollectionAssert.Contains(Lignes(second, "Bloc"), "2" + MafiaCleanCity.Shell.Argent.EspaceFine + "810" + MafiaCleanCity.Shell.Argent.EspaceFine + "€ partent du compte.",
+                "le second geste (recuire) dit le prix aussi");
+        }
+
         [Test]
         public void G3_Allumer_LeLaboSansPasses_LAshAvecSesPasses()
         {
@@ -251,8 +288,8 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             var attendues = new Dictionary<(string type, string feu, string etagere), string[]>
             {
-                [("lab", "IDLE", "NONE")] = new[] { "building.commande.pyralin", "building.bloc.il_en_faut_avant_de_rallumer" },
-                [("specialized_lab", "IDLE", "NONE")] = new[] { "building.commande.glass_lily", "building.bloc.il_en_faut_avant_de_rallumer" },
+                [("lab", "IDLE", "NONE")] = new[] { "building.commande.pyralin", "building.bloc.commande_part_du_compte", "building.bloc.il_en_faut_avant_de_rallumer" },
+                [("specialized_lab", "IDLE", "NONE")] = new[] { "building.commande.glass_lily", "building.bloc.commande_part_du_compte", "building.bloc.il_en_faut_avant_de_rallumer" },
                 [("lab", "IDLE", "LOW")] = new[] { "building.action.allumer_le_feu" },
                 [("specialized_lab", "IDLE", "LOW")] = new[] { "building.action.allumer_le_feu", "famille.archetype.cuisinier",
                     "building.replique.l_etagere_est_refaite_dites_moi_combien_de_passes_et_j_allume",
@@ -334,7 +371,7 @@ namespace MafiaCleanCity.CityMap.Tests
             var (fiche, r) = Rendre("lab", "IDLE", "NONE", "PYRALIN");
             fiche.enabled = false;   // pas de `Start` : il se connecterait
             Assert.AreEqual(1, Boutons(r).Length, "contrôle : « Commander » est posé");
-            IEnumerator premier = fiche.OrderPrecursor("PYRALIN"), second = fiche.OrderPrecursor("PYRALIN");
+            IEnumerator premier = fiche.OrderPrecursor("PYRALIN", 10), second = fiche.OrderPrecursor("PYRALIN", 10);
             Assert.IsTrue(premier.MoveNext(), "le premier toucher part");
             Assert.IsFalse(second.MoveNext(), "le second, dans la même trame, est ignoré");
             yield return premier.Current;
@@ -343,7 +380,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotNull(fiche.CardError, "contrôle : la relecture a échoué");
             Assert.IsEmpty(Boutons(r));
             Assert.AreEqual("Impossible de commander.", r.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
-            IEnumerator apres = fiche.OrderPrecursor("PYRALIN");
+            IEnumerator apres = fiche.OrderPrecursor("PYRALIN", 10);
             Assert.IsTrue(apres.MoveNext(), "le verrou est retombé");
             (apres as System.IDisposable)?.Dispose();
         }

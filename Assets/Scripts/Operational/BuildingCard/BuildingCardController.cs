@@ -437,12 +437,32 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Lab action: order Pyralin precursors (the lab's first step). Genuinely 2xx-able.</summary>
         /// <summary>② lot 2 — commande le précurseur SERVI de ce bâtiment (`CurrentPrecursors.precursor_type`), jamais un type écrit
-        /// en dur. Sans précurseur servi, rien ne part.</summary>
-        public IEnumerator OrderPrecursor(string precursorType, int quantityUnits = 10) =>
+        /// en dur. Sans précurseur servi, rien ne part. La quantité est obligatoire : le devis affiché porte sur `UnitesDuPupitre`.</summary>
+        public IEnumerator OrderPrecursor(string precursorType, int quantityUnits) =>
             string.IsNullOrEmpty(precursorType)
                 ? System.Linq.Enumerable.Empty<object>().GetEnumerator()
                 : GesteDuPupitrePuisRelecture(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
-                    "Précurseur commandé", "Impossible de commander");
+                    LigneDeCommande);
+
+        /// <summary>AVANT la commande : « {montant} partent du compte. »</summary>
+        public static string PhraseDuPrix(string montant) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.commande_part_du_compte", "{montant} partent du compte.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+
+        /// <summary>② — les unités que commande le pupitre. La quantité est DANS LE NOM de la clé du devis
+        /// (`order_cost_cents_for_ten_units`) : la changer, c'est changer la clé et l'envoi ensemble.</summary>
+        public const int UnitesDuPupitre = 10;
+
+        /// <summary>APRÈS la commande : « Précurseur commandé. Il vous reste {montant}. » quand le solde est servi ; sinon la ligne
+        /// ordinaire (succès sans montant, ou le refus).</summary>
+        public static string LigneDeCommande(ActionOutcome outcome)
+        {
+            string reste = outcome != null && outcome.Ok ? MafiaCleanCity.Shell.Argent.Servi(outcome.SoldeApresCents) : null;
+            return reste == null ? LigneDAction(outcome, "Précurseur commandé", "Impossible de commander")
+                : MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.statut.commande_passee",
+                    "Précurseur commandé. Il vous reste {montant}.",
+                    new System.Collections.Generic.Dictionary<string, string> { { "montant", reste } }, "montant");
+        }
 
         /// <summary>Lab action: start a Brindle cook.</summary>
         public IEnumerator StartCook() =>
@@ -800,7 +820,10 @@ namespace MafiaCleanCity.Operational
         }
 
         private IEnumerator RunAction(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
-            string okPrefix, string errPrefix)
+            string okPrefix, string errPrefix) => RunAction(call, o => LigneDAction(o, okPrefix, errPrefix));
+
+        private IEnumerator RunAction(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
+            System.Func<ActionOutcome, string> ligne)
         {
             ActionOutcome outcome = null;
             yield return call(o => outcome = o);
@@ -812,7 +835,7 @@ namespace MafiaCleanCity.Operational
             // before touching actionStatusText (a destroyed serialized TextMeshProUGUI → NullReferenceException).
             if (Destroyed) yield break;
 
-            PoserLaPhraseDAction(LigneDAction(outcome, okPrefix, errPrefix));
+            PoserLaPhraseDAction(ligne(outcome));
         }
 
         private void PoserLaPhraseDAction(string line)
@@ -830,18 +853,24 @@ namespace MafiaCleanCity.Operational
         /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).
         /// ⚠️ Cuire et commander RENDENT cet itérateur, sans l'imbriquer : le drapeau se lève dans l'appel `StartCoroutine` du toucher.</summary>
         private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
-            string okPrefix, string errPrefix)
+            string okPrefix, string errPrefix) => GesteDuPupitrePuisRelecture(call, o => LigneDAction(o, okPrefix, errPrefix));
+
+        private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
+            System.Func<ActionOutcome, string> ligne)
         {
             if (gesteDuPupitreEnVol) yield break;
             gesteDuPupitreEnVol = true;
-            try { yield return AgirPuisRelire(call, okPrefix, errPrefix); }
+            try { yield return AgirPuisRelire(call, ligne); }
             finally { gesteDuPupitreEnVol = false; }
         }
 
         /// <summary>L'action, la fiche relue, la phrase reposée. ⚠️ L'APPELANT tient le verrou `gesteDuPupitreEnVol`.</summary>
-        private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, string okPrefix, string errPrefix)
+        private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, string okPrefix, string errPrefix) =>
+            AgirPuisRelire(call, o => LigneDAction(o, okPrefix, errPrefix));
+
+        private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, System.Func<ActionOutcome, string> ligne)
         {
-            yield return RunAction(call, okPrefix, errPrefix);
+            yield return RunAction(call, ligne);
             if (Destroyed) yield break;
             string phrase = dernierePhraseDAction;
             yield return LoadBuilding(buildingId);
@@ -2651,7 +2680,17 @@ namespace MafiaCleanCity.Operational
                 case GesteDuPupitre.Commander:
                 {
                     string precurseur = CurrentPrecursors.precursor_type;
-                    AddActionButton(actionBar, "commander", CommanderLabel(precurseur), () => StartCoroutine(OrderPrecursor(precurseur)));
+                    // prix exacts (ruling 22/12) : le montant SERVI avant le geste ; sans lui, pas de bouton — jamais un débit non annoncé
+                    string montant = MafiaCleanCity.Shell.Argent.Servi(CurrentPrecursors.order_cost_cents_for_ten_units);
+                    if (montant == null)
+                    {
+                        AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.prix_indisponible",
+                            "Le prix n’est pas arrivé. Pas de commande sans prix.", null));
+                        break;
+                    }
+                    AddActionButton(actionBar, "commander", CommanderLabel(precurseur),
+                        () => StartCoroutine(OrderPrecursor(precurseur, UnitesDuPupitre)));
+                    AddLigneDuGeste("Bloc", PhraseDuPrix(montant));
                     AddLigneDuGeste("Bloc", Cle("bloc", "il en faut avant de rallumer"));
                     break;
                 }

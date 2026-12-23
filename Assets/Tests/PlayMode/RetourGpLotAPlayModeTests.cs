@@ -289,7 +289,7 @@ namespace MafiaCleanCity.Tests
                     building = "b-lab", setup_state = "OPERATIONAL", cover_band = "WEAK", operational = true, operational_type = "lab",
                     structural_state = "OPERATIONAL", seized_amount = "NONE", repair_cost = "NONE", raid_risk = "LOW", lab_tier_band = "NONE",
                 }, lab: new LabCookDto { building = "b-lab", cook_stage_band = "IDLE" },
-                   precursors: new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "LOW", precursor_type = "PYRALIN" });
+                   precursors: new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "LOW", precursor_type = "PYRALIN", order_cost_cents_for_ten_units = "120000" });
                 lignes = RetourGpReleve.Relever("BuildingCard", "labo OPERATIONAL", hote, hote.GetComponent<Canvas>(), regie, LargeurEcran, HauteurEcran);
             }
             finally { DetruireMontes(); }

@@ -8,7 +8,8 @@ namespace MafiaCleanCity.Operational
     // (voir implementation-notes.md § Deviations : `building_id` obligatoire, 9 clés et non 5,
     // `nodes` vide) — ce fichier suit les mesures, pas la note qui les précédait.
 
-    /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse : 9 clés mesurées, plus les 3 du devis (lot prix-exacts P3, L2-a).
+    /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse : 9 clés mesurées, plus les 3 du devis (lot prix-exacts P3, L2-a) et le devis du pupitre ②
+    /// (le back en sert 13).
     /// R2.2 — aucun champ ici n'est une projection P5 réduite : les trois « bandes »
     /// (`stock_band`/`price_trend_bucket`/`supplier_pressure_bucket`) sont des scalaires DE
     /// NAISSANCE côté back (un bucket fermé, pas une liste qu'on aurait comptée) — les résolveurs
@@ -34,6 +35,7 @@ namespace MafiaCleanCity.Operational
         public string unit_price_cents;                 // centimes (chaîne BigInt), une unité au cours lu
         public int units_per_batch;                     // ce qu'UNE cuisson consomme
         public string order_cost_cents_for_batch;       // devis de `units_per_batch`, jamais recalculé ici
+        public string order_cost_cents_for_ten_units;   // ② : devis des 10 unités que commande le pupitre (`UnitesDuPupitre`) ; la quantité est dans le nom
     }
 
     [Serializable] public class GetOperationalPrecursorsPayload { public GetOperationalPrecursorsResponseDto data; }

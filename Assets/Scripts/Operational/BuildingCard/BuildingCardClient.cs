@@ -520,7 +520,8 @@ namespace MafiaCleanCity.Operational
             try { m = JsonUtility.FromJson<MontantsServisEnvelope>(corps)?.payload?.data; }
             catch (ArgumentException) { }   // corps qui n'est pas du JSON : aucun montant
             if (m == null || issue == null) return;
-            string debit = !string.IsNullOrEmpty(m.acquisition_price_cents) ? m.acquisition_price_cents : m.conversion_cost_cents;
+            string debit = !string.IsNullOrEmpty(m.acquisition_price_cents) ? m.acquisition_price_cents
+                : !string.IsNullOrEmpty(m.conversion_cost_cents) ? m.conversion_cost_cents : m.order_cost_cents;
             issue.DebitCents = string.IsNullOrEmpty(debit) ? null : debit;
             issue.SoldeApresCents = string.IsNullOrEmpty(m.cash_cents_after) ? null : m.cash_cents_after;
         }

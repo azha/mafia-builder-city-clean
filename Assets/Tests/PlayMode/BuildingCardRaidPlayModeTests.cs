@@ -82,10 +82,12 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.IsAuthenticated, "controller signed in (Bearer acquired)");
         }
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, MafiaCleanCity.Operational.BuildingCardController fiche = null)
         {
             foreach (string t in texts)
             {
+                // prix servis de la fiche ② (prix exacts) : les deux phrases attendues, par égalité
+                if (fiche != null && BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -132,7 +134,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t.StartsWith("Réparer · ")), "Repair button label (with the cost band) rendered");
 
             // R2.2: no raw scalar leaks client-side.
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[BuildingCardRaidE2E] DAMAGED card — structural={card.structural_state} raid_risk={card.raid_risk} seized={card.seized_amount} repair_cost={card.repair_cost}");
         }
@@ -173,7 +175,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(controller.RepairButtonShown, "Repair button is gone once the building is REPAIRING");
             var texts = controller.RenderedTexts;
             Assert.IsTrue(texts.Any(t => t == "Repairing"), "structural band 'Repairing' rendered after repair");
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[BuildingCardRaidE2E] repair outcome={repair}; card now {controller.CurrentCard.structural_state}");
         }
@@ -209,7 +211,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(controller.RepairButtonShown, "no Repair button on a healthy (OPERATIONAL) building");
             Assert.IsFalse(texts.Any(t => t.StartsWith("Réparer · ")), "no Repair button label on a healthy building");
 
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
             Debug.Log($"[BuildingCardRaidE2E] healthy card — structural={card.structural_state} raid_risk={card.raid_risk}");
         }
 
