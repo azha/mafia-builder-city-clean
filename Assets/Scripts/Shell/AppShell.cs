@@ -2111,6 +2111,7 @@ namespace MafiaCleanCity.Shell
         {
             ActionOutcome outcome = null;
             yield return new BuildingCardClient { BaseUrl = baseUrl }.AcheterBatiment(blockId, buildingTypeTarget, Token, o => outcome = o);
+            if (outcome != null && outcome.Ok) RelectureDuPortefeuille.Demander();   // l'achat vient de débiter
             fini?.Invoke(DepuisLeResultat(outcome));
         }
 
@@ -2122,6 +2123,8 @@ namespace MafiaCleanCity.Shell
             CleI18n = outcome?.CleI18n,
             Message = outcome?.Message,
             Variables = outcome?.Variables,
+            DebitCents = outcome != null && outcome.Ok ? outcome.DebitCents : null,
+            SoldeApresCents = outcome != null && outcome.Ok ? outcome.SoldeApresCents : null,
         };
 
         /// <summary>Vrai dès qu'une surimpression a été montée par un geste du joueur. Lu par le

@@ -249,7 +249,7 @@ namespace MafiaCleanCity.CityMap.Tests
         // ───────────────────────────── A : le geste ─────────────────────────────
 
         [Test]
-        public void A1_LeCout_EstDitAvantLAppui_SansMontant()
+        public void A1_LeCout_EstDitAvantLAppui_SansMontantQuandIlNEstPasServi()
         {
             DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
             var faux = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "nouveau" } };
@@ -259,7 +259,7 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.Contains(Textes(e), cout, "la ligne de coût, à l'octet (U+2019, U+202F devant le point-virgule)");
             Assert.AreEqual(0, faux.Appels.Count, "rien n'est parti : le coût se lit AVANT l'appui");
             Assert.AreEqual(0, e.AchatTentatives);
-            Assert.IsFalse(Textes(e).Any(x => x.Contains("$") || x.Contains("€")), "aucun montant (R2.2)");
+            Assert.IsFalse(Textes(e).Any(x => x.Contains("$") || x.Contains("€")), "prix exact non servi : aucun montant inventé");
         }
 
         [Test]
@@ -302,6 +302,20 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(e.FicheOuverte, "la fiche s'ouvre");
             Assert.AreEqual("b-neuf", e.FicheBuildingId, "sur le bâtiment acheté, jamais un autre");
             Assert.AreSame(apres, e.LastFetch, "l'intérieur relu est celui que l'écran tient désormais");
+        }
+
+        [Test]
+        public void A1b_PrixExactServi_DitAvantLAppui_EtLeResteApres()
+        {
+            string prix = "10" + Argent.EspaceFine + "000" + Argent.EspaceFine + "€", reste = "Il vous reste 8" + Argent.EspaceFine + "800" + Argent.EspaceFine + "€.";
+            var lab = Option("lab", "MODERATE"); lab.acquisition_price_cents = "1000000";
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { lab }));
+            e.AcheteurPourTest = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = true, BuildingId = "b-neuf", SoldeApresCents = "880000" } };
+            e.RelecturePourTest = _ => null;
+            Ouvrir(e);
+            Assert.AreEqual(1, Textes(e).Count(x => x.EndsWith(" · " + prix)), "le prix exact est sur la ligne du type, AVANT l'appui");
+            Bouton(e, "Btn_AcheterLeLocal").onClick.Invoke();
+            Assert.AreEqual("Local acheté. Reste à l\u2019ouvrir, depuis sa fiche. " + reste, e.AchatPhrase);
         }
 
         [Test]

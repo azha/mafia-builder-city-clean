@@ -375,6 +375,23 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(2, TouchesDesOffres().Length, "contrôle positif : jeton libre, les deux cartes se touchent");
         }
 
+        /// <summary>Prix exacts (22/12) : le montant est sur la carte et sur le geste AVANT la prise ; non servi, aucun montant.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Offres_PrixExact_SurLaCarteEtLeGeste_AbsentSiNonServi()
+        {
+            string prix = " · 10" + MafiaCleanCity.Shell.Argent.EspaceFine + "000" + MafiaCleanCity.Shell.Argent.EspaceFine + "€";
+            string[] Montants() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).Where(t => t.Contains("€")).ToArray();
+            var ecran = MonterParcelle(false, DeuxOffres("1000000", ""));
+            yield return null;
+            string[] avec = Montants();
+            Assert.AreEqual(2, avec.Length, "la carte 1 et son geste ; l'offre 2 (prix null du back) n'en montre aucun : " + string.Join(" | ", avec));
+            Assert.IsTrue(avec.All(t => t.EndsWith(prix)));
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: DeuxOffres(), jetonDepense: false);
+            yield return null;
+            Assert.IsEmpty(Montants(), "clé absente : aucun montant");
+        }
+
         /// <summary>La garde vit dans la prise elle-même : un bouton né AVANT la dépense du jeton ne lance rien APRÈS.</summary>
         [UnityTest]
         [Category("EcranDemolition")]

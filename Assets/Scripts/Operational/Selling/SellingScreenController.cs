@@ -201,13 +201,27 @@ namespace MafiaCleanCity.Operational.Selling
         /// <summary>Crochet de test (patron `RendrePourTest`) : pose les dealers, les bâtiments possédés et la planque FABRIQUÉS, puis appelle le
         /// MÊME `Rendre()` que `Charger()`, sans réseau ni jeton. Avec une planque et une caisse non vide, « RAMASSER » (:441) est pressable ;
         /// avec un point de vente possédé sans dealer, « Poster un dealer » (`BoutonDeGeste`, :503) naît. Ne prouve jamais que le back sert ces corps.</summary>
-        public void RendrePourTest(DealerDto[] dealers, BatimentPossedeDto[] possedes, string planque)
+        public void RendrePourTest(DealerDto[] dealers, BatimentPossedeDto[] possedes, string planque, string prixDuPointDeVenteCents = null)
         {
             Init();
+            PrixDuPointDeVenteCents = prixDuPointDeVenteCents;
             Dealers = dealers;
             Possedes = possedes;
             SafehouseId = planque;
             Rendre();
+        }
+
+        /// <summary>Le prix SERVI d'un coin de vente dans le quartier d'achat (centimes), ou null : le geste ne dit alors aucun montant.</summary>
+        public string PrixDuPointDeVenteCents { get; private set; }
+
+        /// <summary>Le prix se dit AVANT le geste : lu seulement quand l'achat va être offert (aucun coin de vente possédé).</summary>
+        private IEnumerator LireLePrixDuPointDeVente()
+        {
+            PrixDuPointDeVenteCents = null;
+            int quartier = PointsDeVente.AucunPointDeVente(Possedes) ? PointsDeVente.QuartierDAchat(Possedes) : -1;
+            if (quartier <= 0) yield break;
+            yield return projections.Interior(quartier, token,
+                d => PrixDuPointDeVenteCents = AchatDuLocal.PrixServi(d, PointsDeVente.TypePointDeVente), _ => { });
         }
 
         private IEnumerator Charger(string bearer)
@@ -218,6 +232,8 @@ namespace MafiaCleanCity.Operational.Selling
             if (Dealers != null)
                 yield return TrouverPlanque(bearer);
             yield return mesBatiments.Lire(bearer, b => Possedes = b, (c, m) => Debug.LogWarning($"[㉟] me/buildings indisponible : {c} {m}"));
+            yield return LireLePrixDuPointDeVente();
+            if (this == null) yield break;
             Rendre();
         }
 
@@ -265,6 +281,7 @@ namespace MafiaCleanCity.Operational.Selling
             yield return gestes.AcheterBatiment(bloc, PointsDeVente.TypePointDeVente, token, o => resultat = o);
             if (this == null) yield break;
             DernierGeste = resultat;
+            if (resultat != null && resultat.Ok) RelectureDuPortefeuille.Demander();
             Dire(BuildingCardController.LigneDAction(resultat,
                 MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.point_de_vente_achete_ouvrez_le_depuis_sa_fiche", "Coin de vente acheté. Reste à l’ouvrir, depuis sa fiche."),
                 MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.l_achat_n_a_pas_abouti", "L’achat n’a pas abouti")));
@@ -604,7 +621,7 @@ namespace MafiaCleanCity.Operational.Selling
             GameObject r = CadreDeGeste("AcheterPointDeVente");
             Texte(r.transform, "Nom", MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.vous_n_avez_aucun_point_de_vente", "Vous n’avez aucun coin de vente"), Px(11.5f), Creme,
                   DesignTokens.Current.hudSerifFont);
-            BoutonDeGeste(r.transform, "Acheter", MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.acheter_un_point_de_vente", "Acheter un coin de vente"),
+            BoutonDeGeste(r.transform, "Acheter", Argent.Suivi(MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.acheter_un_point_de_vente", "Acheter un coin de vente"), PrixDuPointDeVenteCents),
                 () => StartCoroutine(AcheterUnPointDeVente()),
                 MafiaCleanCity.I18n.Libelle.Gabarit("vente.geste.coute_de_l_argent_et_la_decision_de_structure_de_cette_session_il_faudra_ensuite_l_ouvrir_depuis_sa_fiche", "Coûte de l’argent et votre décision de structure du jour\u202F; l’ouvrir ensuite, depuis sa fiche, en demandera une autre, demain."));
         }

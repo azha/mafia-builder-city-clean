@@ -82,6 +82,18 @@ namespace MafiaCleanCity.Operational
         /// <summary>Forme G : `convertible_types` est-il dans le corps SERVI ? Lu dans le corps brut (un back antérieur ne le sert
         /// pas, et JsonUtility ne dit pas l'absence). Pas un champ : JsonUtility ne le touche pas.</summary>
         public bool TypesOuvrablesServis { get; set; }
+        /// <summary>Le devis d'ouverture par type : `conversion_cost_cents_by_type` (jeton M1 → centimes en chaîne). Lu du corps brut
+        /// (`BuildingCardClient.LireFiche`) : une carte à clés ouvertes reste VIDE sous JsonUtility, sans erreur ⇒ une propriété, jamais un champ.
+        /// Clé pas encore servie (lot J du back) ⇒ dictionnaire vide ⇒ aucun montant.</summary>
+        public System.Collections.Generic.Dictionary<string, string> CoutsDOuverture { get; set; }
+
+        /// <summary>Le devis servi pour ce type, ou null.</summary>
+        public string CoutDOuverture(string type)
+        {
+            string centimes = null;
+            if (CoutsDOuverture != null && !string.IsNullOrEmpty(type)) CoutsDOuverture.TryGetValue(type, out centimes);
+            return centimes;
+        }
 
         // ----- Phase-2b raid / repair / risk surface (present on EVERY building-card response) -----
         public string structural_state;  // OPERATIONAL | DAMAGED | REPAIRING — the raid/repair band (DAMAGED gates Repair)
@@ -164,6 +176,9 @@ namespace MafiaCleanCity.Operational
         public string building;            // uuid identity
         public string substance_type;      // BRINDLE (lab) | CRICK (refinery) | ASH (specialized_lab) — résolu au registre
         public string cook_stage_band;     // IDLE | EARLY | MID | LATE | DONE (production.projection.service.ts:53) — jamais l'horloge brute
+        /// <summary>TD-1615 — les passes de la dernière cuisson, en CHAÎNE : "" ou absent = aucune cuisson connue, "0" = zéro passe. Un `int`
+        /// confondrait les deux (JsonUtility rend 0 pour une clé absente).</summary>
+        public string refining_passes;
     }
 
     [Serializable] public class LabCookEnvelope { public LabCookPayload payload; }
@@ -412,6 +427,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>Lot des refus (26/09) — `payload_vars` du refus, RÉSOLUES (`VariablesDeRefus` : tout `<racine>_key` servi devient le
         /// MOT injecté dans `<racine>`). Les trous de la phrase servie. Null sur un succès.</summary>
         public System.Collections.Generic.Dictionary<string, string> Variables;
+        /// <summary>PRIX EXACTS (22/12) — ce que le geste a débité et le solde après, en centimes (chaînes BigInt), LUS du corps 2xx.
+        /// Null quand le back ne les sert pas : l'écran ne montre alors aucun montant.</summary>
+        public string DebitCents;
+        public string SoldeApresCents;
 
         public override string ToString() =>
             $"ActionOutcome(ok={Ok}, http={HttpStatus}, endpoint={Endpoint}, id={ResultId}, msg={Message})";
@@ -421,6 +440,11 @@ namespace MafiaCleanCity.Operational
     // (`rejectUnknownFields`, @5e792a3c) : un nom de champ plausible mais faux est refusé.
     [Serializable] public class AchatBatimentRequestDto { public int block_id; public string building_type_target; }
     [Serializable] public class AchatBatimentData { public string building_id; }
+    /// <summary>Les montants d'une réponse de mutation, recopiés de `real-estate.controller.ts` (back e56141de) : achat =
+    /// `acquisition_price_cents`, ouverture = `conversion_cost_cents` ; `cash_cents_after` sur les deux.</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string cash_cents_after; }
+    [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
+    [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }
     [Serializable] public class AchatBatimentEnvelope { public AchatBatimentPayload payload; }
     [Serializable] public class PosteDeDealerRequestDto { public string dealer_spot_id; public int lek_tile_id; }

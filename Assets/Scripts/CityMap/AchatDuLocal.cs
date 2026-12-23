@@ -92,6 +92,14 @@ namespace MafiaCleanCity.CityMap
             }
         }
 
+        /// <summary>Le prix d'un type, dit AVANT l'appui : le montant EXACT servi ; à défaut (back antérieur), le mot de la bande.</summary>
+        public static string MotDuPrix(PurchaseOptionDto o) =>
+            MafiaCleanCity.Shell.Argent.Servi(o?.acquisition_price_cents) ?? MotDeLaBande(o?.acquisition_price_band);
+
+        /// <summary>Le prix servi pour ce type dans cet intérieur (centimes), ou null. Une lecture pour ㉘ et ㉟ comme pour ㉒.</summary>
+        public static string PrixServi(DistrictInteriorDto interieur, string type) =>
+            Options(interieur).FirstOrDefault(o => o.building_type == type)?.acquisition_price_cents;
+
         /// <summary>La phrase d'un REFUS : la phrase SERVIE de sa clé (trous remplis par `payload_vars`) ; sans clé servie, ou clé GÉNÉRIQUE (la couche
         /// protocole ne nomme aucune cause) : « L’achat n’a pas abouti ». Jamais le message de développeur.</summary>
         public static string PhraseDeRefus(ResultatDAchat resultat)

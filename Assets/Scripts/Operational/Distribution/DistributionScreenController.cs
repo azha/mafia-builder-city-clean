@@ -886,6 +886,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le bloc libre proposé à l'achat (-1 : aucun geste offert) et son district — crochets de test.</summary>
         public int BlocDAchatDeRelais { get; private set; } = -1;
         public int QuartierDAchatDeRelais { get; private set; } = -1;
+        /// <summary>Le prix SERVI du relais dans ce quartier (centimes), ou null : le geste ne dit alors aucun montant.</summary>
+        public string PrixDuRelaisCents { get; private set; }
         public int AchatsDeRelaisTentes { get; private set; }
         public ActionOutcome DernierAchatDeRelais { get; private set; }
 
@@ -894,7 +896,7 @@ namespace MafiaCleanCity.Operational
         /// déjà acheté et pas encore ouvert ⇒ pas de geste (on ne rachète pas).</summary>
         private IEnumerator ProposerAchatDeRelais()
         {
-            BlocDAchatDeRelais = -1; QuartierDAchatDeRelais = -1;
+            BlocDAchatDeRelais = -1; QuartierDAchatDeRelais = -1; PrixDuRelaisCents = null;
             if (string.IsNullOrEmpty(token) || MafiaCleanCity.Operational.Distribution.RelaisAAcheter.DejaUnRelaisAOuvrir(PossedesLus))
                 yield break;
             List<DistrictDto> districts = null;
@@ -909,6 +911,7 @@ namespace MafiaCleanCity.Operational
                 int bloc = MafiaCleanCity.Operational.Selling.PointsDeVente.BlocLibre(interieur, PossedesLus);
                 if (bloc < 0) continue;
                 BlocDAchatDeRelais = bloc; QuartierDAchatDeRelais = quartier;
+                PrixDuRelaisCents = AchatDuLocal.PrixServi(interieur, MafiaCleanCity.Operational.Distribution.RelaisAAcheter.TypeRelais);
                 break;
             }
             if (BlocDAchatDeRelais < 0 || piedRoot == null || !AucunRelais) yield break;
@@ -939,7 +942,7 @@ namespace MafiaCleanCity.Operational
             h.childControlWidth = true; h.childControlHeight = true;
             AddLayoutElement(bouton, preferredHeight: Px(29.5f), flexibleHeight: 0);   // `.geste` : 9+9,5+9 et le cerne
             TextMeshProUGUI lib = NouveauTexteFiche(bouton.transform, "Libelle",
-                Libelle.Gabarit("distribution.geste.acheter_un_relais", "Acheter un relais"), 9.5f,
+                Argent.Suivi(Libelle.Gabarit("distribution.geste.acheter_un_relais", "Acheter un relais"), PrixDuRelaisCents), 9.5f,
                 DesignTokens.Current.onSurfacePrimary, true);
             TrackText(lib.text);
             Gestifier(bouton, h, lib);
@@ -971,6 +974,7 @@ namespace MafiaCleanCity.Operational
             {
                 ViderEnfants(piedRoot);
                 BlocDAchatDeRelais = -1;
+                RelectureDuPortefeuille.Demander();
             }
             if (piedRoot == null) yield break;
             TextMeshProUGUI ligne = NouveauTexteFiche(piedRoot, "ResultatAchatRelais", BuildingCardController.LigneDAction(resultat,
@@ -1000,7 +1004,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Crochet de test : l'état « aucun relais », avec ou sans le geste d'achat (la recherche d'un bloc libre passe par le réseau).</summary>
-        public void MontrerAucunRelaisPourTest(bool gesteOffert)
+        public void MontrerAucunRelaisPourTest(bool gesteOffert, string prixCents = null)
         {
             EnsureInitialized();
             // ⛔ Même classe que `RendrePourTest` (voir `coroutineChargement`) : un rendu EXPLICITE arrête l'auto-chargement. Sans cela, le 401 du banc revient quelques frames plus tard, l'état
@@ -1009,6 +1013,7 @@ namespace MafiaCleanCity.Operational
             if (coroutineChargement != null) { StopCoroutine(coroutineChargement); coroutineChargement = null; }
             chargementAmorce = true;
             AucunRelais = true;
+            PrixDuRelaisCents = prixCents;
             RendreAucunRelais();
             if (gesteOffert) RendreGesteAchatDeRelais();
             ProposeAchatTermine = true;

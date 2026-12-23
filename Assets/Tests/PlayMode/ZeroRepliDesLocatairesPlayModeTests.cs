@@ -122,6 +122,8 @@ namespace MafiaCleanCity.Operational.Tests
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
             // ㉔ LE BIPEUR (2026-12-22, juge visuel r-pixel : cadres 25-30) : 49 clés NEUVES, mots de la maquette (+ phrases d'archétype, catégories et cases de
             // marge écrites par le client), 0 servie à 18101ae6. À ratifier et servir ; LEVÉE : la règle (2) rougit et les retire.
+            // ㊴ PRIX EXACTS (23/12, CLIENT-3) : le cumul de `declared_cut_cents` — phrase neuve, à servir. EN proposé : « Your accountants have taken {montant} since the start. »
+            "forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
         };
 

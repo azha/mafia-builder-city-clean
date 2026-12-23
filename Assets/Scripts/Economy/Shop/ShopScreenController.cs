@@ -607,10 +607,10 @@ namespace MafiaCleanCity.Economy.Shop
         private IEnumerator Acheter(string skuId)
         {
             if (string.IsNullOrEmpty(token)) yield break;
-            yield return client.Acheter(skuId, token, _ => { },
+            yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; },
                                         (c, m) => DerniereErreur = $"achat {c}: {m}");
             // On RELIT le solde et les possessions au lieu de les décrémenter localement : le
-            // serveur résout le prix, donc lui seul sait ce qui a été débité.
+            // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde du reçu tient si la relecture échoue.
             yield return Charger(token);
         }
 

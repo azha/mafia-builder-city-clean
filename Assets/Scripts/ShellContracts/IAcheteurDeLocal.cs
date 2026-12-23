@@ -19,6 +19,9 @@ namespace MafiaCleanCity.Shell
         public string Message;
         /// <summary>`payload_vars` du refus, RÉSOLUES ; null sur un succès.</summary>
         public Dictionary<string, string> Variables;
+        /// <summary>Le prix débité et le solde après, en centimes SERVIS (chaînes BigInt) ; null si le back ne les sert pas.</summary>
+        public string DebitCents;
+        public string SoldeApresCents;
     }
 
     /// <summary>Acheter un bâtiment du type visé sur un bloc libre (`POST /v1/operational/building/purchase`), PAR LE SHELL : `BuildingCardClient`

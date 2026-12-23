@@ -472,8 +472,19 @@ namespace MafiaCleanCity.Operational
 
         // ── les pistes (150) ──────────────────────────────────────────────────────────────────
 
+        /// <summary>La note sous les pistes, suivie du cumul versé aux comptables quand il est SERVI et non nul (« 0 » : personne n'a rien touché, rien à dire).</summary>
+        public static string NoteDesPistes(GetForensicResponseDto d)
+        {
+            string note = Lib("Les livres\u00A0: personne ne regarde par là. Pour l’instant.");   // TD-935 : clé servie `forensic.bloc.les_livres_personne_ne_regarde_par_la_pour_l_instant` (cumul back 9b401fdd)
+            string montant = Argent.Servi(d?.declared_cut_cents);
+            if (montant == null || d.declared_cut_cents == "0") return note;
+            return note + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
+                "Vos comptables ont touché {montant} depuis le début.", new Dictionary<string, string> { ["montant"] = montant });
+        }
+
         private void RendrePistes()
         {
+            notePi.text = NoteDesPistes(DernierChargement);
             for (int i = 0; i < DossierCalculs.Pistes.Length; i++)
             {
                 DossierCalculs.Piste piste = DossierCalculs.Pistes[i];
@@ -899,8 +910,7 @@ namespace MafiaCleanCity.Operational
             ph.childForceExpandWidth = true; ph.childForceExpandHeight = true;
             for (int i = 0; i < DossierCalculs.Pistes.Length; i++) ConstruirePiste(i, pistes.transform);
 
-            notePi = NouveauTexte(contenu.transform, "NotePistes",
-                Lib("Les livres\u00A0: personne ne regarde par là. Pour l’instant."), Px(7f),   // TD-935 : clé servie `forensic.bloc.les_livres_personne_ne_regarde_par_la_pour_l_instant` (cumul back 9b401fdd)
+            notePi = NouveauTexte(contenu.transform, "NotePistes", NoteDesPistes(null), Px(7f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.hudSerifFont);
             notePi.fontStyle = FontStyles.Italic;
             notePi.alignment = TextAlignmentOptions.Center;

@@ -20,11 +20,15 @@ namespace MafiaCleanCity.I18n
         public const string SuffixeCle = "_key";
 
         /// <summary>`payload_vars` du corps d'erreur brut → dictionnaire (vide si absent ou illisible). Pur.</summary>
-        public static Dictionary<string, string> Lire(string corps)
+        public static Dictionary<string, string> Lire(string corps) => LireObjetPlat(corps, "payload_vars");
+
+        /// <summary>L'objet PLAT à clés libres nommé `racine` → dictionnaire (vide si absent ou illisible : visible, jamais deviné). `JsonUtility`
+        /// ne lit AUCUNE carte à clés ouvertes et ne le dit pas : c'est la voie de `conversion_cost_cents_by_type`. Pur.</summary>
+        public static Dictionary<string, string> LireObjetPlat(string corps, string racine)
         {
             var vars = new Dictionary<string, string>();
-            if (string.IsNullOrEmpty(corps)) return vars;
-            int i = corps.IndexOf("\"payload_vars\"", System.StringComparison.Ordinal);
+            if (string.IsNullOrEmpty(corps) || string.IsNullOrEmpty(racine)) return vars;
+            int i = corps.IndexOf("\"" + racine + "\"", System.StringComparison.Ordinal);
             if (i < 0) return vars;
             i = corps.IndexOf(':', i);
             if (i < 0) return vars;

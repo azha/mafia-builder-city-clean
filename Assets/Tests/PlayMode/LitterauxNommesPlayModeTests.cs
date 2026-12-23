@@ -67,7 +67,7 @@ namespace MafiaCleanCity.CityMap.Tests
             { "DecisionDetailScreenController.cs", 3 },
             { "DelegationScreenController.cs", 3 },
             { "DemoIdentityResolver.cs", 1 },
-            { "DemolitionScreenController.cs", 8 },
+            { "DemolitionScreenController.cs", 7 },   // 8 → 7 le 2026-12-23 (prix exacts : « tant qu'elle est encore là » passe par Argent.Suivi)
             { "DistrictInteriorScreenController.cs", 3 },
             { "ExceptionDetailController.cs", 1 },
             // HomeChromeController.cs : 1 → 0 le 2026-09-26 (bandeau de chaufferie par Gabarit/ParValeur, 342f5c83 + b7d499f2 : le ternaire

@@ -407,6 +407,7 @@ namespace MafiaCleanCity.Operational
         {
             EtatCourant = etat;
             refusAffiche = null;
+            SoldeApresPriseCents = null;
             Rendre();
         }
 
@@ -899,7 +900,7 @@ namespace MafiaCleanCity.Operational
                 ReplacementOptionDto autre = PremiereOffreOuverte(offres, 2);
                 ConstruireGeste(pied, "PRENDRE L'AUTRE",
                                 jetonPris ? "votre jeton de structure est déjà dépensé aujourd'hui"
-                                : autre != null ? "tant qu'elle est encore là" : "il n'en reste aucune",
+                                : autre != null ? Argent.Suivi("tant qu'elle est encore là", autre.acquisition_price_cents) : "il n'en reste aucune",
                                 autre == null || jetonPris, false,
                                 autre != null && !jetonPris
                                     ? (System.Action)(() => StartCoroutine(Prendre(autre))) : null);
@@ -915,12 +916,14 @@ namespace MafiaCleanCity.Operational
                 ConstruireGeste(pied, "PRENDRE LA PREMIÈRE",
                                 jetonPris ? "votre jeton de structure est déjà dépensé aujourd'hui"
                                 : premiere != null
-                                    ? DemolitionResolvers.NomDeType(premiere.candidate_building_type)
+                                    ? Argent.Suivi(DemolitionResolvers.NomDeType(premiere.candidate_building_type), premiere.acquisition_price_cents)
                                     : "il n'en reste aucune",
                                 premiere == null || jetonPris, false,
                                 premiere != null && !jetonPris
                                     ? (System.Action)(() => StartCoroutine(Prendre(premiere))) : null);
             }
+            string reste = Argent.AvecLeReste(null, SoldeApresPriseCents);
+            if (reste != null) ConstruireRien(pied, reste, "");
 
             if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
         }
@@ -987,7 +990,7 @@ namespace MafiaCleanCity.Operational
             vq.childForceExpandWidth = true; vq.childForceExpandHeight = false;
             q.AddComponent<LayoutElement>().flexibleWidth = 1f;
             NouveauTexte(q.transform, "Nom",
-                         DemolitionResolvers.NomDeType(o.candidate_building_type), Px(CssOffreTitre),
+                         Argent.Suivi(DemolitionResolvers.NomDeType(o.candidate_building_type), o.acquisition_price_cents), Px(CssOffreTitre),
                          DemolitionResolvers.TitreVif, DesignTokens.Current.hudSerifFont)
                 .fontStyle = FontStyles.Bold;
             // ⛔ Ce que l'offre PROJETTE vient du corps, pas d'une phrase écrite d'avance : la
@@ -1090,6 +1093,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>Prises PARTIES vers le serveur — crochet de test : un appui interdit n'en lance aucune.</summary>
         public int PrisesTentees { get; private set; }
         private bool priseEnCours;
+        /// <summary>`cash_cents_after` de la dernière prise réussie, ou null (jamais affiché alors).</summary>
+        public string SoldeApresPriseCents { get; private set; }
 
         /// <summary>⛔ LA GARDE EST ICI, pas seulement sur les boutons : trois sites appellent (la carte, « PRENDRE LA PREMIÈRE »,
         /// « PRENDRE L'AUTRE ») et un seul oublié suffisait à perdre les deux offres. Une prise à la fois : le second appui recevrait
@@ -1106,10 +1111,17 @@ namespace MafiaCleanCity.Operational
         private IEnumerator PrendreCoroutine(ReplacementOptionDto o)
         {
             refusAffiche = null;
+            SoldeApresPriseCents = null;
             bool ok = false;
             yield return client.PostFrictionReplacementOptionsPick(token, o.id,
-                _ => ok = true,
+                recu => { ok = true; SoldeApresPriseCents = recu?.cash_cents_after; },
                 refus => refusAffiche = refus.AAfficher);
+
+            if (ok)
+            {
+                JetonDeStructure.DepenseLocalement();   // une prise est un achat : la décision de structure est prise (même règle que ㉒)
+                RelectureDuPortefeuille.Demander();
+            }
 
             // L'état réel se relit sur les offres, jamais sur ce qu'on croit que `pick` a rendu :
             // le corps de succès de cette route n'a jamais été observé (TD-533).

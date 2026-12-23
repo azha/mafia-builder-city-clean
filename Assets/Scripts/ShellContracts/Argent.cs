@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Globalization;
+using MafiaCleanCity.I18n;
 
 namespace MafiaCleanCity.Shell
 {
@@ -27,6 +29,37 @@ namespace MafiaCleanCity.Shell
                     CultureInfo.InvariantCulture, out decimal centimes))
                 return Absent;
             return Montant(decimal.Truncate(centimes / 100m), locale);
+        }
+
+        private const string Francais = "fr", Anglais = "en";
+
+        /// <summary>La langue du montant : celle du catalogue ; vide ⇒ le français de la maquette.</summary>
+        public static string LocaleCourante => I18nCatalog.Locale == Anglais ? Anglais : Francais;
+
+        /// <summary>PRIX EXACTS (ruling 22/12) — le montant SERVI, ou null quand la clé est absente ou illisible. ⛔ null ⇒ l'écran n'affiche
+        /// AUCUN montant : ni « — », ni 0, ni un prix deviné. Un « 0 » servi est un montant.</summary>
+        public static string Servi(string centimesServis)
+        {
+            string montant = DepuisCentimes(centimesServis, LocaleCourante);
+            return montant == Absent ? null : montant;
+        }
+
+        /// <summary>Un libellé suivi de son montant servi (« Laboratoire · 10 000 € ») ; sans montant servi, le libellé seul.</summary>
+        public static string Suivi(string libelle, string centimesServis)
+        {
+            string montant = Servi(centimesServis);
+            return montant == null ? libelle : libelle + " · " + montant;
+        }
+
+        /// <summary>APRÈS le geste : la phrase de succès, puis « Il vous reste {montant}. » (clé servie de ㉚) quand le solde est servi.</summary>
+        public static string AvecLeReste(string phrase, string soldeApresCents)
+        {
+            string montant = Servi(soldeApresCents);
+            if (montant == null) return phrase;
+            string reste = Libelle.GabaritExigeant("appro.bloc.il_vous_reste", "Il vous reste {montant}.",
+                new Dictionary<string, string> { { "montant", montant } }, "montant");
+            if (string.IsNullOrEmpty(phrase)) return reste;
+            return char.IsPunctuation(phrase[phrase.Length - 1]) ? phrase + " " + reste : phrase + ". " + reste;
         }
 
         /// <summary>Un montant en unités ENTIÈRES (déjà sans centimes) ⇒ « 24 850 € » en français (U+202F), « $24,850 » sinon.</summary>

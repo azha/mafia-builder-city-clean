@@ -101,7 +101,7 @@ namespace MafiaCleanCity.Economy.Shop
         /// `NullIapReceiptVerifier` (rend toujours null) et l'allow-list du faux vérificateur est
         /// VIDE par défaut. Un bouton « acheter des jetons » serait un bouton qui ne peut pas
         /// aboutir ; la vitrine montre donc ces articles derrière la vitre, sans geste.</summary>
-        public IEnumerator Acheter(string skuId, string bearer, Action<string> onOk, Action<long, string> onErr)
+        public IEnumerator Acheter(string skuId, string bearer, Action<PurchaseData> onOk, Action<long, string> onErr)
         {
             string corps = "{\"sku_id\":\"" + skuId + "\"}";
             using (UnityWebRequest req = UnityWebRequest.Post(Url("me/iap/items/purchase"), corps, MafiaCleanCity.ClientHttp.TypeJson))
@@ -112,11 +112,19 @@ namespace MafiaCleanCity.Economy.Shop
                 yield return req.SendWebRequest();
                 if (!Recu(req, onErr)) yield break;
                 PurchaseData dto = null;
-                try { dto = JsonUtility.FromJson<PurchaseEnvelope>(req.downloadHandler.text)?.payload?.data; }
+                try { dto = LireRecu(req.downloadHandler.text); }
                 catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
                 if (dto == null) { onErr?.Invoke(req.responseCode, "corps sans `payload.data`"); yield break; }
-                onOk?.Invoke(dto.sku_id);
+                onOk?.Invoke(dto);
             }
+        }
+
+        /// <summary>Le reçu brut → le DTO, avec `SoldeServi` = la clé `marks_after` est dans le corps. Pur.</summary>
+        public static PurchaseData LireRecu(string corps)
+        {
+            PurchaseData dto = JsonUtility.FromJson<PurchaseEnvelope>(corps)?.payload?.data;
+            if (dto != null) dto.SoldeServi = corps.Contains("\"marks_after\"");
+            return dto;
         }
     }
 }

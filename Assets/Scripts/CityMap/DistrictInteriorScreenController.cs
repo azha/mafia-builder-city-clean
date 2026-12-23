@@ -2996,7 +2996,7 @@ namespace MafiaCleanCity.CityMap
             foreach (PurchaseOptionDto o in AchatDuLocal.Options(dernierRendu))
             {
                 bool choisi = o.building_type == achatType;
-                string ligne = LibellesBatiment.Type(o.building_type) + " \u00b7 " + AchatDuLocal.MotDeLaBande(o.acquisition_price_band);
+                string ligne = LibellesBatiment.Type(o.building_type) + " \u00b7 " + AchatDuLocal.MotDuPrix(o);
                 string typeVise = o.building_type;
                 Button b = NouveauBoutonDAchat(go.transform, "Type_" + typeVise, ligne, AchatTailleCorpsCss, TextAlignmentOptions.MidlineLeft,
                                                choisi ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
@@ -3068,9 +3068,10 @@ namespace MafiaCleanCity.CityMap
                 blocsAchetes.Add(bloc);
                 achatBloc = -1;
                 if (AchatOuvert) ConstruireAchat(AchatDuLocal.Etat.Choix);   // revue ⊥ lot 2 M-3 : la puce du bloc acheté disparaît (BlocsLibres le soustrait) ; CTA estompé car achatBloc = −1
-                if (achatSortie != null) achatSortie.text = AchatDuLocal.MotSucces;
+                string succes = MafiaCleanCity.Shell.Argent.AvecLeReste(AchatDuLocal.MotSucces, resultat.SoldeApresCents);
+                if (achatSortie != null) achatSortie.text = succes;
                 if (achatCta != null) PoserAction(achatCta.gameObject, false);
-                StartCoroutine(RelireEtOuvrir(resultat.BuildingId));
+                StartCoroutine(RelireEtOuvrir(resultat.BuildingId, succes));
             }
             else
             {
@@ -3082,7 +3083,7 @@ namespace MafiaCleanCity.CityMap
 
         /// <summary>Le contrat ne rend que l'id du bâtiment acheté : l'intérieur est RELU (la route existante), rendu de nouveau, puis la fiche s'ouvre sur lui.
         /// Relecture impossible ou bâtiment absent ⇒ le panneau reste, avec sa phrase de succès : jamais une fiche bâtie sur des bandes inventées.</summary>
-        private IEnumerator RelireEtOuvrir(string buildingId)
+        private IEnumerator RelireEtOuvrir(string buildingId, string succes)
         {
             int quartier = dernierRendu != null ? dernierRendu.district_id : 0;
             DistrictInteriorDto frais = null;
@@ -3096,7 +3097,7 @@ namespace MafiaCleanCity.CityMap
             LastFetch = frais;
             Render(frais);            // le panneau, détruit avec le décor, laisse la place à la fiche
             OuvrirFiche(achete);
-            if (ficheSortie != null) ficheSortie.text = AchatDuLocal.MotSucces;
+            if (ficheSortie != null) ficheSortie.text = succes;
         }
 
         /// <summary>Action réelle du CTA canonique « COLLECTER ». La jointure ne repose sur aucun

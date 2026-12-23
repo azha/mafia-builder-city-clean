@@ -33,6 +33,15 @@ namespace MafiaCleanCity.Shell
         public RosterRow[] Lieutenants;        // GET /v1/lieutenants
         public string ChargePlanque;           // GET /v1/city/district/:id/stash → load_bucket de la planque la PLUS chargée du joueur
                                                // (StashLoadBucket : EMPTY | LOW | NOMINAL | HIGH | FULL) ; null = non lue
+        public string ArgentPlanqueCents;      // … → stash_held_cents de CETTE MÊME planque (centimes, BigInt) ; null = non servi
+
+        /// <summary>Retient la planque si elle est plus chargée que celle déjà retenue — sa charge ET son argent, toujours de la même.</summary>
+        public void RetenirLaPlanque(MafiaCleanCity.CityMap.SafehouseDto p)
+        {
+            if (p == null || LaSuite.RangDeCharge(p.load_bucket) <= LaSuite.RangDeCharge(ChargePlanque)) return;
+            ChargePlanque = p.load_bucket;
+            ArgentPlanqueCents = p.stash_held_cents;
+        }
     }
 
     public enum GesteDeLaSuite { Aucun, Commander, Cuire, VoirLaVente, Ramasser, EcrireUneRegle, Blanchir }
@@ -71,7 +80,7 @@ namespace MafiaCleanCity.Shell
             // Table 76 (26/09, reco f1 décidée) : planque PLEINE ⇒ « Ramassez-la » pousserait vers un refus (la caisse ne peut plus
             // s'y vider) — la ligne C se retire, la ligne E (blanchir) dit quoi faire.
             if (vente != null && !(vente.Id == "C" && e.ChargePlanque == "FULL")) lignes.Add(vente);
-            LigneDeLaSuite planque = LigneDeLaPlanque(e.ChargePlanque);
+            LigneDeLaSuite planque = LigneDeLaPlanque(e.ChargePlanque, e.ArgentPlanqueCents);
             if (planque != null) lignes.Add(planque);
             // F (recruter BLANCHIMENT) et G (recruter DISTRIBUTION) de la table 76 ATTENDENT le lot back B7 (éligibilité au
             // recrutement par rôle, forme F le 26/09) : rien n'est simulé ici — les règles R11/R12 ne se recopient pas (TD-762).
@@ -174,7 +183,7 @@ namespace MafiaCleanCity.Shell
         // ── E · la planque (table 76) ───────────────────────────────────────────────────────────────────────────────────────────
         // `load_bucket` servi : EMPTY ⇒ rien à blanchir ; LOW | NOMINAL | HIGH ⇒ « De l'argent attend » ; FULL ⇒ « La planque est
         // pleine ». Une valeur hors domaine ne s'affirme pas.
-        private static LigneDeLaSuite LigneDeLaPlanque(string charge)
+        private static LigneDeLaSuite LigneDeLaPlanque(string charge, string argentCents)
         {
             string titre, phrase;
             switch (charge)
@@ -195,7 +204,7 @@ namespace MafiaCleanCity.Shell
             return new LigneDeLaSuite
             {
                 Id = charge == "FULL" ? IdPlanquePleine : IdPlanque,
-                Titre = titre,
+                Titre = Argent.Suivi(titre, argentCents),   // prix exacts (22/12) : combien dort, quand le back le sert
                 Phrase = phrase,
                 Geste = GesteDeLaSuite.Blanchir,
                 MotDuGeste = Libelle.Gabarit("accueil.suite.blanchir", "Blanchir"),
@@ -284,7 +293,7 @@ namespace MafiaCleanCity.Shell
                     {
                         if (stash?.safehouses == null) return;
                         foreach (MafiaCleanCity.CityMap.SafehouseDto p in stash.safehouses)
-                            if (p != null && LaSuite.RangDeCharge(p.load_bucket) > LaSuite.RangDeCharge(e.ChargePlanque)) e.ChargePlanque = p.load_bucket;
+                            e.RetenirLaPlanque(p);
                     }, code => UnityEngine.Debug.LogWarning($"[LaSuite] stash {q} : {code}")));
                 }
             }

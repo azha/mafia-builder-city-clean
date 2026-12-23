@@ -788,7 +788,7 @@ namespace MafiaCleanCity.Operational
         /// jamais un code. Pure : testée avec un catalogue chargé pour le test (`LigneDActionTests`, I18n).</summary>
         public static string LigneDAction(ActionOutcome outcome, string succes, string echec)
         {
-            if (outcome != null && outcome.Ok) return succes;
+            if (outcome != null && outcome.Ok) return MafiaCleanCity.Shell.Argent.AvecLeReste(succes, outcome.SoldeApresCents);
             // par `Libelle` (2026-09-23) : une clé servie mais absente du bundle retombe sur « {échec}. » — ce repli est désormais
             // COMPTÉ (garde « zéro repli »). Même rendu qu'avant ; clé vide ⇒ ni lecture ni compte.
             // lot des refus (26/09) : les trous de la phrase servie viennent de `payload_vars`, déjà RÉSOLUS en mots (`*_key` → `<racine>`)
@@ -805,6 +805,8 @@ namespace MafiaCleanCity.Operational
             ActionOutcome outcome = null;
             yield return call(o => outcome = o);
             LastActionOutcome = outcome;
+            // de l'argent est parti, et le back le dit : la barre du haut relit, sinon elle contredirait le solde écrit ici
+            if (outcome != null && outcome.Ok && outcome.SoldeApresCents != null) MafiaCleanCity.Shell.RelectureDuPortefeuille.Demander();
 
             // The action POST is a network round-trip; bail if the controller was torn down meanwhile,
             // before touching actionStatusText (a destroyed serialized TextMeshProUGUI → NullReferenceException).
@@ -1390,7 +1392,7 @@ namespace MafiaCleanCity.Operational
             // le geste est retiré, sans phrase neuve.
             string typeAOuvrir = TypeAOuvrir(card);
             if (!pupitreFocal && typeAOuvrir != null)
-                AddActionButton(actionBar, "ouvrir", "Ouvrir", () => StartCoroutine(Convert(typeAOuvrir)));
+                AddActionButton(actionBar, "ouvrir", MafiaCleanCity.Shell.Argent.Suivi("Ouvrir", card.CoutDOuverture(typeAOuvrir)), () => StartCoroutine(Convert(typeAOuvrir)));
 
             AddActionStatus(22);
         }

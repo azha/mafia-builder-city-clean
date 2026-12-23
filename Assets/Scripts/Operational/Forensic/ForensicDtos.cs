@@ -28,6 +28,9 @@ namespace MafiaCleanCity.Operational
         public string audit_risk_label_key;
         public string effluent_visibility_label_key;
         public string lifestyle_alarm_label_key;
+        /// <summary>Ce que les comptables du joueur ont touché, en centimes (chaîne BigInt ; prix exacts, 22/12). ⚠️ Un CUMUL depuis le début,
+        /// jamais « ce mois-ci ». Vide sur un back antérieur.</summary>
+        public string declared_cut_cents;
     }
 
     /// <summary>Une ligne de `GET /v1/me/internal-affairs/actors` (`ActorSummary`, `ia-projection.service.ts`, mesuré @accc9605) : TROIS

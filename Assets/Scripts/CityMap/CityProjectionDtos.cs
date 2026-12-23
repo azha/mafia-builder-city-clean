@@ -40,6 +40,8 @@ namespace MafiaCleanCity.CityMap
         public string building_id;
         public int slot_count;
         public string load_bucket;
+        /// <summary>L'argent tenu par CETTE planque, en centimes (chaîne BigInt ; prix exacts, 22/12). Vide sur un back antérieur.</summary>
+        public string stash_held_cents;
         public string blocking_band;
         public bool high_blocking_alert;
     }
@@ -303,13 +305,15 @@ namespace MafiaCleanCity.CityMap
         public bool PurchaseOptionsServies { get; set; }
     }
 
-    /// <summary>Une entrée de `purchase_options` — champs DÉCLARÉS un par un (JsonUtility ne lit pas un objet à clés arbitraires). Que des chaînes : jamais un
-    /// montant (R2.2) — `acquisition_price_band` est `MINOR` | `MODERATE` | `MAJOR`.</summary>
+    /// <summary>Une entrée de `purchase_options` — champs DÉCLARÉS un par un (JsonUtility ne lit pas un objet à clés arbitraires). Que des chaînes :
+    /// `acquisition_price_band` est `MINOR` | `MODERATE` | `MAJOR` ; `acquisition_price_cents` est le prix EXACT en centimes (BigInt, ruling 22/12),
+    /// celui que l'achat débite. Vide sur un back antérieur ⇒ la bande seule.</summary>
     [Serializable]
     public class PurchaseOptionDto
     {
         public string building_type;
         public string acquisition_price_band;
+        public string acquisition_price_cents;
     }
 
     [Serializable] public class DistrictInteriorPayload { public DistrictInteriorDto data; }

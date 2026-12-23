@@ -142,6 +142,7 @@ namespace MafiaCleanCity.Operational
                     outcome.Ok = true;
                     try { outcome.ResultId = parseId != null ? parseId(req.downloadHandler.text) : null; }
                     catch { /* a 2xx with an unexpected body still counts as wired-ok */ }
+                    LireLesMontants(req.downloadHandler.text, outcome);
                     outcome.Message = "ok";
                 }
                 else
@@ -512,11 +513,27 @@ namespace MafiaCleanCity.Operational
         // error envelope's `message` (a human sentence) rather than a raw HTTP code to
         // the player (F2: never a bare 503/ERR_NETWORK). The status is kept separately
         // on the outcome for the wiring assertion / logs.
+        /// <summary>Les montants d'un 2xx (débit, solde après) → l'issue ; clé absente ou corps illisible ⇒ null, jamais 0. Pur.</summary>
+        public static void LireLesMontants(string corps, ActionOutcome issue)
+        {
+            MontantsServisDto m = null;
+            try { m = JsonUtility.FromJson<MontantsServisEnvelope>(corps)?.payload?.data; }
+            catch (ArgumentException) { }   // corps qui n'est pas du JSON : aucun montant
+            if (m == null || issue == null) return;
+            string debit = !string.IsNullOrEmpty(m.acquisition_price_cents) ? m.acquisition_price_cents : m.conversion_cost_cents;
+            issue.DebitCents = string.IsNullOrEmpty(debit) ? null : debit;
+            issue.SoldeApresCents = string.IsNullOrEmpty(m.cash_cents_after) ? null : m.cash_cents_after;
+        }
+
         /// <summary>Le corps brut de la fiche → le DTO ; `TypesOuvrablesServis` = `convertible_types` est dans le corps (forme G). Pur.</summary>
         public static BuildingCardDto LireFiche(string corps)
         {
             BuildingCardDto dto = JsonUtility.FromJson<BuildingCardEnvelope>(corps)?.payload?.data;
-            if (dto != null) dto.TypesOuvrablesServis = corps != null && corps.Contains("\"convertible_types\"");
+            if (dto != null)
+            {
+                dto.TypesOuvrablesServis = corps != null && corps.Contains("\"convertible_types\"");
+                dto.CoutsDOuverture = MafiaCleanCity.I18n.VariablesDeRefus.LireObjetPlat(corps, "conversion_cost_cents_by_type");
+            }
             return dto;
         }
 

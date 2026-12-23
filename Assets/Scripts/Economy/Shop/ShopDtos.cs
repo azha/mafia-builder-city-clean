@@ -28,7 +28,15 @@ namespace MafiaCleanCity.Economy.Shop
     [Serializable] public class EntitlementsEnvelope { public EntitlementsPayload payload; }
     [Serializable] public class EntitlementsPayload { public EntitlementsData data; }
 
-    [Serializable] public class PurchaseData { public string sku_id; }
+    [Serializable] public class PurchaseData
+    {
+        public string sku_id;
+        public int price_marks;    // Marks débités
+        public int marks_after;    // solde après le débit — ⚠️ 0 est un solde LÉGAL : voir `SoldeServi`
+        /// <summary>`marks_after` est-il dans le corps SERVI ? Lu du corps brut (`ShopClient.LireRecu`) : un back antérieur ne le sert pas, et
+        /// JsonUtility rendrait 0. Pas un champ JsonUtility.</summary>
+        public bool SoldeServi { get; set; }
+    }
     [Serializable] public class PurchaseEnvelope { public PurchasePayload payload; }
     [Serializable] public class PurchasePayload { public PurchaseData data; }
 }
