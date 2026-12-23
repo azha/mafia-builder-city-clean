@@ -889,7 +889,7 @@ namespace MafiaCleanCity.Operational
             GameObject racine = NouveauUI("DelegationRoot", root);
             racinePleinEcran = (RectTransform)racine.transform;
             Etirer(racinePleinEcran);
-            // LE DÉCOR DE SCÈNE (CLIENT-2, design `Tools/decor-de-scene-2026-10-07/DESIGN.md`) : la scène du district à 0,18, le voile,
+            // LE DÉCOR DE SCÈNE (CLIENT-2, design `Tools/decor-de-scene-2026-10-07/DESIGN.md`) : la scène du district à 0,25, le voile,
             // et le support B de `.serv6` — `linear-gradient(180deg,#1d2229,#161a20 58%,#121519)`, UN dégradé à 3 arrêts, le genou à
             // 58 % exact (les deux bandes `FondHaut`/`FondBas` qui le peignaient à la main sont retirées) — DÉCLARÉS au catalogue.
             DecorPose decor = DecorDeScene.Poser(racine.transform, DecorsDeScene.Delegation);
