@@ -53,6 +53,7 @@ namespace MafiaCleanCity.Shell
         /// <summary>Table 63 v2 — la revue est vide ET aucune routine n'attend : la phrase dit « rien à tenir » et mène à ⑧.</summary>
         public bool RienATenir { get; private set; }
         private Button versLaFamille;
+        private GameObject cadreDuGeste;
         /// <summary>Test hook : combien de fois le toucher a mené à la Famille (⑥, qui porte l'éditeur ⑧).</summary>
         public int OuverturesDeLaFamille { get; private set; }
 
@@ -366,6 +367,7 @@ namespace MafiaCleanCity.Shell
                         "Vos lieutenants n’ont encore rien à tenir\u00A0: donnez-leur une première règle.")
                     : Lib("bloc", "Vos lieutenants ont tenu la ligne — rien ne réclame votre parole");
                 if (versLaFamille != null) versLaFamille.interactable = RienATenir;
+                if (cadreDuGeste != null) cadreDuGeste.SetActive(RienATenir);
                 // ⑯ (§G de la passe UX, 26/09) : UN état, UNE phrase. Sans rien à tenir, le registre (« La routine, tenue sans vous ·
                 // rien n'a dévié · 0 ») contredisait la plaque juste au-dessus — il se retire ; il revient dès qu'une routine attend.
                 if (registreRoot != null) registreRoot.gameObject.SetActive(!RienATenir);
@@ -1138,6 +1140,14 @@ namespace MafiaCleanCity.Shell
             versLaFamille.transition = Selectable.Transition.None;
             versLaFamille.interactable = false;
             versLaFamille.onClick.AddListener(OuvrirLaFamille);
+            // Passe UI/UX v3, O5 (B-Rc) : la phrase se touchait sans en avoir l'air. Un contour autour d'elle, montré SEULEMENT quand elle est un geste.
+            cadreDuGeste = new GameObject("CadreDuGeste", typeof(RectTransform));
+            cadreDuGeste.transform.SetParent(emptyStateText.transform, false);
+            RectTransform cadreRt = (RectTransform)cadreDuGeste.transform;
+            cadreRt.anchorMin = Vector2.zero; cadreRt.anchorMax = Vector2.one;
+            cadreRt.offsetMin = new Vector2(-Px(5f), -Px(4f)); cadreRt.offsetMax = new Vector2(Px(5f), Px(4f));
+            LaSuitePanelController.Lisere(cadreDuGeste.transform, LaSuitePanelController.RayonBloc, OrVif);
+            cadreDuGeste.SetActive(false);
 
             plaqueVide.SetActive(false);
         }

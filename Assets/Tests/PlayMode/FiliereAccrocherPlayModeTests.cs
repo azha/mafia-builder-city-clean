@@ -401,6 +401,47 @@ namespace MafiaCleanCity.Operational.Tests
             finally { if (es != null) Object.DestroyImmediate(es); }
         }
 
+        /// <summary>Passe UI/UX v3 O5 + O6 : la rangée choisie se marque, « Accrocher ici » tient ENTIER dans la fenêtre (rang du haut comme du bas, au-delà de la
+        /// fenêtre), et la feuille passe au-dessus du chrome. L'EFFET est mesuré (les rects à l'écran), pas la formule de hauteur.</summary>
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator C2_AccrocherIci_TientEntierDansLaFenetre_QuelQueSoitLeRang_EtLeChoixEstMarque()
+        {
+            DemarrerLeBack();
+            FiliereScreenController ecran = Monter();
+            ecran.SetToken("jeton-de-test");
+            string[] ids = Enumerable.Range(1, 12).Select(i => "b-" + i).ToArray();
+            ecran.PoserLesPossedesPourTest(ids.Select(i => Batiment(i, "Cave " + i, "La Lisière")).ToArray());
+            ecran.RendrePourTest(Chaine(false, ids), Liste(), null);
+            yield return null; yield return null;
+            ecran.OuvrirLaFeuille();
+            yield return null; yield return null;
+            Transform r = Racine();
+            Transform panneau = r.Find(FiliereScreenController.NomFeuillePanneau), contenu = panneau.Find("Liste/Contenu");
+            var fenetre = (RectTransform)panneau.Find("Liste");
+            foreach (GameObject modale in new[] { r.Find(FiliereScreenController.NomFeuilleVoile).gameObject, panneau.gameObject })
+            {
+                Canvas c = modale.GetComponent<Canvas>();
+                Assert.IsTrue(c != null && c.overrideSorting && c.sortingOrder > c.rootCanvas.sortingOrder, modale.name + " : au-dessus du chrome du shell");
+                Assert.IsNotNull(modale.GetComponent<GraphicRaycaster>(), modale.name + " : sans lui, un Canvas imbriqué ne reçoit aucun toucher");
+            }
+            foreach (int rang in new[] { 1, 3, 7, 12 })
+            {
+                ecran.ChoisirLaRangee(ids[rang - 1]);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var confirmer = (RectTransform)contenu.Find("Rangee_" + rang + "/Confirmer");
+                var coins = new Vector3[4];
+                confirmer.GetWorldCorners(coins);
+                float bas = fenetre.InverseTransformPoint(coins[0]).y, haut = fenetre.InverseTransformPoint(coins[1]).y;
+                Assert.Greater(confirmer.rect.height, 1f, "contrôle : la confirmation a une hauteur");
+                Assert.GreaterOrEqual(bas, fenetre.rect.yMin - 0.5f, $"rang {rang} : « Accrocher ici » est coupé en bas");
+                Assert.LessOrEqual(haut, fenetre.rect.yMax + 0.5f, $"rang {rang} : « Accrocher ici » est coupé en haut");
+                for (int i = 1; i <= ids.Length; i++)
+                    Assert.AreEqual(i == rang, contenu.Find($"Rangee_{i}/Choix/{FiliereScreenController.NomMarqueDeChoix}").gameObject.activeSelf, $"la marque est sur la seule rangée {rang} (rangée {i})");
+            }
+        }
+
         // ═══ 3. LE SUCCÈS : 201 ⇒ POST exact, feuille fermée, écran RELU, rang de la queue relue ═════════════════════════════════════
 
         [UnityTest, Timeout(60000)]

@@ -3189,7 +3189,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AddReassignConfirmLine(PrefixeRendement + EfficiencyBonusLabel(b.role_efficiency_bonus), EfficiencyBonusAccent(b.role_efficiency_bonus));
 
             // The Confirm / Cancel decision pair.
-            AddActionButton(reassignConfirm, "confirmer_la_reaffectation", Lib("Confirmer la réaffectation"), () => StartCoroutine(ReassignChosen()));
+            Button confirmerLaReaffectation = AddActionButton(reassignConfirm, "confirmer_la_reaffectation", Lib("Confirmer la réaffectation"), () => StartCoroutine(ReassignChosen()));
+            // Passe UI/UX v3, O5 (B-Pb) : « confirmer » était le jumeau d'« annuler ». La forme du geste principal pour l'un, le bouton sobre pour l'autre.
+            MafiaCleanCity.Shell.PiedDEcran.StylerLeBouton(confirmerLaReaffectation.gameObject, confirmerLaReaffectation.GetComponentInChildren<TextMeshProUGUI>());
             AddActionButton(reassignConfirm, "garder_l_anciennete_annuler", Lib("Garder l'ancienneté (annuler)"), CancelReassign);
         }
 
