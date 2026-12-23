@@ -190,7 +190,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             le.minHeight = le.preferredHeight = Px(4f);
             Image img = go.AddComponent<Image>();
             if (plein) img.sprite = ProceduralUI.RadialDisc(PxI(4f), Creme2, Creme2);
-            else img.sprite = ProceduralUI.Ring(PxI(4f), Mathf.Max(1f, Px(0.75f)), Creme2);
+            else img.sprite = ProceduralUI.Ring(PxI(4f), Mathf.Max(1f, Px(1f)), Creme2);
             img.raycastTarget = false;
         }
 

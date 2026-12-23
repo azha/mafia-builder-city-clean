@@ -202,7 +202,7 @@ namespace MafiaCleanCity.Operational.Tests
         [UnityTest]
         public IEnumerator E1_ChaqueJauge_PorteSonTitre_EtSesCransAllumesAuRang()
         {
-            Transform p = MonterLesPastilles(v => v, 600f, ParleurAuComptoir.JaugeDeGravite("MODERATE"),
+            Transform p = MonterLesPastilles(v => v * 3f, 1080f, ParleurAuComptoir.JaugeDeGravite("MODERATE"),
                 ParleurAuComptoir.JaugeDePriorite("critical"), ParleurAuComptoir.JaugeDeConfiance("tentative"));
             yield return null;
             Crans(p, "Gravite", "gravité", 2, 3);
@@ -223,12 +223,12 @@ namespace MafiaCleanCity.Operational.Tests
         public IEnumerator E2_TroisJaugesAuxMotsLesPlusLongs_TiennentDansLaBulle_SansSeRecouvrir()
         {
             var fr = new[] { ParleurAuComptoir.JaugeDeGravite("MODERATE"), ParleurAuComptoir.JaugeDePriorite("silent"),
-                             ParleurAuComptoir.JaugeDeConfiance("confident") };
-            // EN écrit ici (le catalogue du test est en repli FR) : les titres servis et les mots les plus longs
+                             ParleurAuComptoir.JaugeDeConfiance("likely") };   // « il le croit » : le plus long des trois
+            // EN écrit ici (le catalogue du test est en repli FR) : les titres et les mots les plus longs que le back sert
             var en = (ParleurAuComptoir.Jauge[])fr.Clone();
             en[0].Titre = "severity"; en[0].Mot = "Moderate";
-            en[1].Titre = "priority"; en[1].Mot = "No urgency";
-            en[2].Titre = "how sure"; en[2].Mot = "Confident";
+            en[1].Titre = "priority"; en[1].Mot = "Critical";
+            en[2].Titre = "how sure"; en[2].Mot = "They’re unsure";
             foreach (var jauges in new[] { fr, en })
             {
                 TearDown();
@@ -279,6 +279,20 @@ namespace MafiaCleanCity.Operational.Tests
             var crans = tete.Cast<Transform>().Where(c => c.name.StartsWith("Cran")).Select(c => c.name).ToArray();
             Assert.AreEqual(total, crans.Length, nom + " : nombre de crans");
             Assert.AreEqual(pleins, crans.Count(n => n == "CranPlein"), nom + " : crans pleins (rang + 1)");
+            // l'EFFET, pas le nom : le sprite peint des pixels francs ; le plein couvre son centre, le vide le laisse transparent
+            foreach (Transform c in tete)
+            {
+                if (!c.name.StartsWith("Cran")) continue;
+                var img = c.GetComponent<Image>();
+                Assert.IsNotNull(c.GetComponent<CanvasRenderer>(), c.name + " : sans CanvasRenderer, rien ne dessine");
+                Assert.IsTrue(img.enabled && img.color.a > 0.99f, c.name);
+                Assert.Greater(((RectTransform)c).rect.width, 8f, c.name + " : une taille réelle");
+                Texture2D tex = img.sprite.texture;
+                Assert.Greater(tex.GetPixels().Count(x => x.a > 0.8f), 0, c.name + " : aucun pixel franc");
+                float centre = tex.GetPixel(tex.width / 2, tex.height / 2).a;
+                if (c.name == "CranPlein") Assert.Greater(centre, 0.8f, "plein : le centre est peint");
+                else Assert.Less(centre, 0.1f, "vide : un contour, le centre reste transparent");
+            }
         }
 
         [UnityTest]

@@ -217,7 +217,7 @@ namespace MafiaCleanCity.Capture.Tests
             lapse_phase_bucket = "WITHIN_WINDOW", maintenance_in_progress = false, lieutenant_ids = new string[0],
         };
 
-        /// <summary>Trois blocs (10, 11, 12), un bâtiment du joueur sur 11 : DEUX parcelles libres listées par leurs `x,y` (4,7 et 6,7), deux types servis (patron `AchatDuLocalPlayModeTests.Interieur`).</summary>
+        /// <summary>Trois blocs (10, 11, 12), un bâtiment du joueur sur 11 : DEUX parcelles libres listées par leur numéro d'îlot (10 et 12), deux types servis (patron `AchatDuLocalPlayModeTests.Interieur`).</summary>
         private static DistrictInteriorDto InterieurFabrique() => new DistrictInteriorDto
         {
             district = "district-1", district_id = 1, profile = "lattice", name_canonical = "La Lisière", bank_side = "north", day_phase = "NIGHT",

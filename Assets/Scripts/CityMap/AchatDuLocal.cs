@@ -27,10 +27,6 @@ namespace MafiaCleanCity.CityMap
             return libres;
         }
 
-        /// <summary>Le bloc dont on lit les coordonnées `x,y` (celles du diorama), ou null.</summary>
-        public static DistrictInteriorBlockDto Bloc(DistrictInteriorDto interieur, int blockId) =>
-            interieur?.blocks == null ? null : interieur.blocks.FirstOrDefault(k => k != null && k.block_id == blockId);
-
         // ───────────────────────────── l'état du panneau ─────────────────────────────
 
         /// <summary>Ce que le panneau dit pour un intérieur servi. TROIS états de donnée, qu'un tableau null ne distingue pas (forme G) :

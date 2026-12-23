@@ -124,7 +124,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(bande.gameObject.activeSelf, "la chaîne servie les rallume");
         }
 
-        /// <summary>O13 F2 — à 1080×1920, les libellés les plus longs tiennent sur une ligne dans leur tiers (FR en repli, EN écrit ici).</summary>
+        /// <summary>O13 F2 — à la taille de la vue de jeu (aucun canvas dimensionné ici), les libellés les plus longs tiennent sur une ligne dans leur tiers (FR en repli, EN écrit ici).</summary>
         [UnityTest]
         public IEnumerator F2_LesLibellesLesPlusLongs_TiennentSurUneLigne()
         {
@@ -132,7 +132,7 @@ namespace MafiaCleanCity.Operational.Tests
             var dto = new LaunderingPipelineDto { stages = new[] { Etape("n1", "DIRTY"), Etape("n2", "CLEAN", terminal: true) } };
             ecran.RendrePourTest(dto, null, new Dictionary<string, bool> { { "n1", true }, { "n2", true } });
             yield return null;
-            string[][] langues = { new[] { "étapes", "étape propre", "étapes en écart" }, new[] { "stages", "clean stages", "stages off profile" } };
+            string[][] langues = { new[] { "étapes", "étapes propres", "étapes en écart" }, new[] { "stages", "clean stages", "stages off profile" } };
             foreach (string[] libelles in langues)
                 for (int i = 0; i < 3; i++)
                 {
