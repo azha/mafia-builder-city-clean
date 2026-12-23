@@ -1160,7 +1160,7 @@ namespace MafiaCleanCity.Shell
             //   — les appels par écran deviennent des no-op (`Amorcer` sort si `Charge`).
             // ⚠️ AVANT `TopBar.Load` et avant le premier `MountTenant` : la barre haute rend du
             // texte elle aussi, et un écran monté avant l'amorçage afficherait ses replis pour
-            // toute la session (le cache est par session, il ne se recharge pas).
+            // toute la session (un écran ne se re-rend pas au chargement ; seul le chrome le fait, par `ApresChargement`).
             // ⚠️ Sur les DEUX branches, y compris quand `session/open` échoue : le jeton existe
             // dans les deux cas, et un écran d'erreur mérite d'être lisible.
             if (!string.IsNullOrEmpty(t))

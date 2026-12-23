@@ -30,7 +30,7 @@ namespace MafiaCleanCity.I18n
     {
         // ⛔ UNE LOCALE ACCEPTÉE NE PROUVE PAS UNE LANGUE EN PLACE. En septembre, le bundle français était presque entièrement de
         // l'anglais recopié, et une locale inconnue retombe toujours en silence sur « en » : un 200 de taille voisine ressemble à un
-        // dictionnaire servi. Depuis, les deux bundles portent les mêmes ensembles de clés (2252 chacun au 23/12).
+        // dictionnaire servi. Depuis, les deux bundles sont tenus à ensembles de clés égaux.
         // ⇒ Ce qui décide de la langue, c'est `LocaleVoulue` (ou l'épingle d'un banc), lue dans `Amorcer`.
 
         private static readonly Dictionary<string, string> Messages = new Dictionary<string, string>();
@@ -69,8 +69,8 @@ namespace MafiaCleanCity.I18n
         /// <summary>Nombre de clés servies — un compte, jamais une preuve de couverture.</summary>
         public static int NbClesServies => Messages.Count;
 
-        /// <summary>Charge le bundle UNE fois par session — le bundle ne change pas pendant une
-        /// partie, et le recharger à chaque écran ferait dépendre l'affichage d'un aléa réseau.
+        /// <summary>Charge le bundle UNE fois par langue demandée : il n'est rendu (`Oublier`) qu'au changement de langue ou de
+        /// compte, et le recharger à chaque écran ferait dépendre l'affichage d'un aléa réseau.
         ///
         /// ⚠️ LA POLITIQUE EXACTE, parce que « cache par session » n'était pas tout à fait vrai :
         /// `Charge` ne passe à `true` qu'au SUCCÈS. Un bundle indisponible est donc **re-tenté par
