@@ -180,7 +180,7 @@ namespace MafiaCleanCity.Operational
         public bool WithdrawActionShown { get; private set; }
         /// <summary>The clean-cash transfer amount (in cents) the deposit/withdraw actions currently hold (the player-entered
         /// amount). SERVER-AUTHORITATIVE: the server enforces capacity/funds and returns 409 — the UI passes this through and
-        /// reflects the verdict, it does NOT pre-decide. Worded into an M1 $-band label client-side (no raw cents rendered; R2.2).</summary>
+        /// reflects the verdict, it does NOT pre-decide. Shown as its step word followed by the exact amount (prix exacts).</summary>
         public int TransferAmountCents { get; private set; } = 1_000_000; // default $10k (a MODERATE-band deposit).
 
         public string BuildingId { get => buildingId; set => buildingId = value; }
@@ -915,12 +915,9 @@ namespace MafiaCleanCity.Operational
             // ★ C'est le défaut « disponible, et dessiné nulle part » que le juge données traque —
             //   le même qu'il a trouvé sur ㊲, où trois résolveurs avaient zéro appelant.
             //
-            // ⚠️ Et c'est le SEUL chiffre que cette fiche a le droit de montrer. La projection
-            // le dit d'elle-même : « le SEUL signal numérique de maintenance exposé ». Les deux
-            // autres nombres que la maquette dessine (montant à collecter, pourcentage de heat)
-            // sont bucketés puis JETÉS par le back, avec la consigne écrite « jamais les valeurs
-            // brutes » — les afficher reviendrait à les inventer.
-                AddStatusRow("entretien", "Entretien", EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), LapseAccent(card.lapse_phase_bucket));
+            // ⚠️ Les jours et le DEVIS servi (prix exacts, `maintenance_cost_cents`) : les deux seuls nombres de cette ligne.
+            // La heat reste une jauge (R2.2).
+                AddStatusRow("entretien", "Entretien", LigneEntretien(card), LapseAccent(card.lapse_phase_bucket));
 
             // ----- Phase-2b raid / repair / risk surface (a11y F2: glyph + text, never colour-only; R2.2: bands only) -----
                 AddStatusRow("structure", "Structure", StructuralLabel(card.structural_state), StructuralAccent(card.structural_state));
@@ -1110,7 +1107,7 @@ namespace MafiaCleanCity.Operational
             // money_holding_tier_band (SMALL → MAX — the deposit-capacity lever); the held row reads held_band (NONE → MASSIVE
             // — the EFFECTIVE clean-cash magnitude); the capacity row reads capacity_band (OPEN / BUSY / FULL — the held-vs-cap
             // fill; FULL ⇒ a further deposit is refused 409); the yield row reads yield_band (IDLE / EARNING — the passive
-            // accrual). R2.2: bands / glyphs only (NEVER raw held_cents / tier int / yield rate / tick / forfeiture tick); F2:
+            // accrual). R2.2: bands for the gauges (NEVER a tier int / yield rate / tick); the held amount is exact (prix exacts); F2:
             // every row carries a shape glyph. The forfeiture WARNING alert (PENDING / IMMINENT) is rendered just below.
             MoneyHoldingTierShown = false;
             HeldBandShown = false;
@@ -1126,12 +1123,12 @@ namespace MafiaCleanCity.Operational
                     MoneyHoldingTierShown = true;
                     AddStatusRow("taille_de_la_banque", "Taille de la banque", MoneyHoldingTierLabel(card.money_holding_tier_band), MoneyHoldingTierAccent(card.money_holding_tier_band));
                 }
-                // Held-magnitude band row — how much clean cash is held (NONE → MASSIVE; never raw cents). A higher hold earns
+                // Held row — the band word, then the exact held amount when served (NONE → MASSIVE). A higher hold earns
                 // more passive yield but draws the audit-forfeiture eye (the MASSIVE band is the forfeiture-threshold territory).
                 if (!string.IsNullOrEmpty(card.held_band))
                 {
                     HeldBandShown = true;
-                    AddStatusRow("en_depot", "En dépôt", HeldLabel(card.held_band), HeldAccent(card.held_band));
+                    AddStatusRow("en_depot", "En dépôt", LigneEnDepot(card), HeldAccent(card.held_band));
                 }
                 // Capacity-fill band row — how full the vault is (OPEN / BUSY / FULL — never the raw held/cap). FULL telegraphs
                 // that a further deposit is refused (409 OVER_CAPACITY) — upgrade the tier or withdraw to make room.
@@ -2046,12 +2043,18 @@ namespace MafiaCleanCity.Operational
         private static Color YieldAccent(string b) => b == "EARNING" ? AccentMild : DesignTokens.Current.onSurfaceSecondaryAlt;
 
         // ----- Phase-5 vector #5a (money_holding): the player-entered transfer amount worded into a qualitative size band -----
-        // R2.2: the deposit/withdraw amount is WORDED as a qualitative SIZE band (Pocket / Small / Medium / Large) rather than
-        // a raw cents/digit, so the selector reads as a qualitative choice + keeps the no-raw-scalar guard simple (no bare
-        // number — not even a "$10k" digit — leaks to the player). The server is the final authority (it enforces capacity/
-        // funds on the ACTUAL cents passed in the request body). The cents VALUE travels in the body (never rendered); only
-        // the band word is shown. The four steps ($1k / $10k / $100k / $1M) anchor on the SAME M1 $ scale the held bands use.
+        // The word of the step (Pocket / Small / Medium / Large) ; the screen shows it followed by the exact amount
+        // (`LigneMontantDuTransfert`, prix exacts). The server is the final authority (it enforces capacity/funds on the
+        // cents passed in the request body). The four steps ($1k / $10k / $100k / $1M) anchor on the SAME M1 $ scale the held bands use.
         public static readonly int[] TransferAmountStepsCents = { 100_000, 1_000_000, 10_000_000, 100_000_000 }; // $1k / $10k / $100k / $1M.
+
+        /// <summary>② La banque : le mot de la bande, puis le montant servi du pot ; sans montant, le mot seul.</summary>
+        public static string LigneEnDepot(BuildingCardDto card) =>
+            MafiaCleanCity.Shell.Argent.Suivi(HeldLabel(card.held_band), card.held_cents);
+
+        /// <summary>② Le sélecteur : le mot du cran, puis ce que le geste enverra (le joueur le choisit : aucun devis à lire).</summary>
+        public static string LigneMontantDuTransfert(int cents) => MafiaCleanCity.Shell.Argent.Suivi(
+            TransferAmountLabel(cents), cents.ToString(System.Globalization.CultureInfo.InvariantCulture));
         public static string TransferAmountLabel(int cents)
         {
             switch (cents)
@@ -2231,6 +2234,10 @@ namespace MafiaCleanCity.Operational
             if (jours < 0) return $"En retard de {-jours} j";
             return jours == 0 ? "Dû aujourd'hui" : $"Dans {jours} j";
         }
+
+        /// <summary>② L'entretien : l'échéance, puis le devis servi COLLÉ à elle (il est périssable) ; sans devis, l'échéance seule.</summary>
+        public static string LigneEntretien(BuildingCardDto card) => MafiaCleanCity.Shell.Argent.Suivi(
+            EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), card.maintenance_cost_cents);
 
         private static Color LapseAccent(string bucket)
         {
@@ -2943,9 +2950,8 @@ namespace MafiaCleanCity.Operational
 
         // Phase-5 vector #5a: the deposit/withdraw amount selector (choose how much clean cash to move). Three controls on
         // one row:  [- Amount] [<worded size band>] [+ Amount]
-        // The amount is WORDED as a qualitative SIZE band (Pocket / Small / Medium / Large) — never a raw cents/digit leaks
-        // to the player (R2.2). The cents VALUE (TransferAmountCents) travels only in the deposit/withdraw request body. The
-        // server is the final authority: the chosen amount may exceed the capacity (deposit 409) or the held (withdraw 409)
+        // The amount shows its step word (Pocket / Small / Medium / Large) and the exact amount that will be sent
+        // (TransferAmountCents). The server is the final authority: the chosen amount may exceed the capacity (deposit 409) or the held (withdraw 409)
         // — the UI does NOT pre-decide; it surfaces the server verdict on the action.
         private void AddTransferAmountSelector(Transform parent)
         {
@@ -2968,7 +2974,7 @@ namespace MafiaCleanCity.Operational
             Button minus = AddActionButton(row.transform, "montant_moins", "- Amount", () => CycleTransferAmount(-1));
             SetButtonInteractable(minus, idx > 0);
 
-            string amountWord = TransferAmountLabel(TransferAmountCents);
+            string amountWord = LigneMontantDuTransfert(TransferAmountCents);
             TextMeshProUGUI amountText = NewText("TransferAmountValue", row.transform, amountWord, 15, TextAlignmentOptions.Center);
             amountText.color = AccentMild;
             amountText.fontStyle = FontStyles.Bold;

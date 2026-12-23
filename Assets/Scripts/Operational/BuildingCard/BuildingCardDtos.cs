@@ -11,8 +11,8 @@ namespace MafiaCleanCity.Operational
     //
     // R2.2 (information asymmetry): every projection leaf the player sees is a
     // qualitative band STRING, a BOOLEAN, or a uuid identity STRING — NEVER a
-    // raw scalar (no cents / grams / ticks / heat float / purity). These DTOs
-    // model only those band strings + booleans + ids; nothing numeric leaks.
+    // raw gauge scalar (no grams / ticks / heat float / purity). Prices and amounts
+    // are EXACT (user ruling 22/12, socle back §1) : BigInt cents as STRINGS.
     // ---------------------------------------------------------------------
 
     // GET /v1/operational/building/:id
@@ -119,11 +119,15 @@ namespace MafiaCleanCity.Operational
 
         // ----- Phase-5 vector #5a (money_holding — T6) clean-cash holding surface (present on EVERY building-card response) -----
         // Captured verbatim via curl against the live stack (OPERATIONAL_CONTRACTS.md §19). Every leaf is a CLOSED band STRING
-        // — NEVER a raw scalar (no held_cents / money_holding_tier int / yield rate / tick / forfeiture_scheduled_at_tick;
-        // R2.2). NONE is the neutral convention for a NON-money_holding building card (the SAME convention hub_tier_band /
+        // — NEVER a raw gauge scalar (no money_holding_tier int / yield rate / tick / forfeiture_scheduled_at_tick;
+        // R2.2 ; the held and capacity amounts below are exact). NONE is the neutral convention for a NON-money_holding building card (the SAME convention hub_tier_band /
         // lab_tier_band use), so a non-money_holding card is byte-identical to the pre-T6 shape but for these new keys.
         public string money_holding_tier_band; // NONE | SMALL | MEDIUM | LARGE | MAJOR | MAX (NONE for non-money_holding) — the tier lever as a band
-        public string held_band;          // NONE | LOW | MODERATE | HIGH | MASSIVE — the EFFECTIVE held clean-cash magnitude (never raw cents)
+        public string held_band;          // NONE | LOW | MODERATE | HIGH | MASSIVE — the EFFECTIVE held clean-cash magnitude
+        /// <summary>Montants à l'écran (design 2026-12-23) — le pot et le plafond EXACTS, en centimes (chaînes BigInt) ; servis sur une
+        /// banque seulement ⇒ absents ailleurs. `capacity_cents` est déclaré (forme G) ; aucune ligne ne le montre dans ce lot.</summary>
+        public string held_cents;
+        public string capacity_cents;
         public string capacity_band;       // NONE | OPEN | BUSY | FULL — the held-vs-capacity fill (FULL ⇒ a further deposit 409s OVER_CAPACITY)
         public string yield_band;          // NONE | IDLE | EARNING — IDLE (nothing held) / EARNING (passive yield accrues); never the raw rate
         public string forfeiture_band;      // NONE | PENDING | IMMINENT — the audit-forfeiture telegraph (PENDING/IMMINENT ⇒ withdraw or diversify)
@@ -138,6 +142,9 @@ namespace MafiaCleanCity.Operational
         public string lapse_phase_bucket;      // WITHIN_WINDOW | SOFT | HARD | CRITICAL — WITHIN_WINDOW for a not-yet-operational building
         public int days_until_maintenance_due; // SIGNED days until due (negative = overdue); 0 for a not-yet-operational building
         public bool maintenance_in_progress;   // whether a scheduled-maintenance job is CURRENTLY armed; false for a not-yet-operational building
+        /// <summary>Devis d'entretien en centimes (chaîne), vrai au jour de jeu de la lecture : se montre COLLÉ à l'échéance
+        /// (`days_until_maintenance_due`). Absent quand le geste serait refusé ⇒ aucun montant.</summary>
+        public string maintenance_cost_cents;
     }
 
     // GET /v1/operational/storage/:id  (COOK buildings only — a lab → BRINDLE, a refinery → CRICK; a non-cook
@@ -400,7 +407,7 @@ namespace MafiaCleanCity.Operational
     // POST /v1/operational/building/:id/deposit-cash  { amount_cents } → { deposited: true } (200). Move clean cash from
     // the player's wallet into the money_holding pool. SERVER-AUTHORITATIVE: the server enforces the tier capacity
     // (held + amount > capacity → 409 OVER_CAPACITY, nothing moved) + sufficient funds (409 INSUFFICIENT_FUNDS); a
-    // non-positive / non-integer amount → 422 VALIDATION_FAILED. The raw new balances are NOT forwarded (R2.2).
+    // non-positive / non-integer amount → 422 VALIDATION_FAILED. Both new balances are served (`MontantsServisDto`).
     [Serializable] public class TransferCashRequestDto { public int amount_cents; } // shared by deposit + withdraw (same body shape).
     [Serializable] public class DepositCashResultDto { public bool deposited; }
     [Serializable] public class DepositCashEnvelope { public DepositCashResultPayload payload; }
@@ -408,7 +415,7 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/building/:id/withdraw-cash  { amount_cents } → { withdrawn: true } (200). Move clean cash from
     // the money_holding pool back into the player's wallet. SERVER-AUTHORITATIVE: held < amount → 409 INSUFFICIENT_HELD
-    // (nothing moved); a non-positive / non-integer amount → 422. The raw new balances are NOT forwarded (R2.2).
+    // (nothing moved); a non-positive / non-integer amount → 422. Both new balances are served (`MontantsServisDto`).
     [Serializable] public class WithdrawCashResultDto { public bool withdrawn; }
     [Serializable] public class WithdrawCashEnvelope { public WithdrawCashResultPayload payload; }
     [Serializable] public class WithdrawCashResultPayload { public WithdrawCashResultDto data; }
@@ -442,8 +449,9 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class AchatBatimentData { public string building_id; }
     /// <summary>Les montants d'une réponse de mutation, recopiés de `real-estate.controller.ts` (back e56141de) : achat =
     /// `acquisition_price_cents`, ouverture = `conversion_cost_cents`, commande de précurseur (② pupitre) =
-    /// `order_cost_cents` ; `cash_cents_after` sur les trois.</summary>
-    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string cash_cents_after; }
+    /// `order_cost_cents` ; `cash_cents_after` sur les trois. Dépôt et retrait : `cash_cents_after` et `held_cents_after` (le pot de la
+    /// banque — ce n'est pas `stash_held_cents`, la planque de ①) ; `held_cents_after` est déclaré, la fiche relue dit le pot.</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string cash_cents_after; public string held_cents_after; }
     [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
     [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }
