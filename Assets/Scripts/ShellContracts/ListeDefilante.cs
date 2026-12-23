@@ -73,17 +73,6 @@ namespace MafiaCleanCity.Shell
         /// geste. `fond` = la couleur du fond de l'écran sous la liste (le fondu s'y fond).</summary>
         public static ListeDefilante Equiper(RectTransform cadre, RectTransform contenu, Color fond)
         {
-            Image receveur = cadre.GetComponent<Image>();
-            if (receveur == null)
-            {
-                receveur = cadre.gameObject.AddComponent<Image>();
-                receveur.color = new Color(0f, 0f, 0f, 0f);   // transparent, mais RECEVEUR : un ScrollRect sans graphique ne reçoit aucun geste
-            }
-            // ⛔ UN FOND RÉUTILISÉ COMME RECEVEUR DOIT ÊTRE RAYCASTABLE (㊴, juge visuel r1 12/11 + dette latente du lot TD-988) : les écrans posent leur fond par un
-            // helper qui éteint `raycastTarget` (il ne doit pas avaler les clics) ; réutilisé ici tel quel, il laissait le ScrollRect SOURD — le doigt ne faisait
-            // défiler la fenêtre qu'en partant d'un bouton enfant, et sur une ligne sans bouton le glissé tombait sur ce qui est DERRIÈRE (le capteur du décor).
-            // « Contenu atteignable par défilement » était alors vrai au code (`verticalNormalizedPosition`) et faux au doigt. Garde : ListeDefilante L5.
-            receveur.raycastTarget = true;
             ScrollRect sr = cadre.GetComponent<ScrollRect>();
             if (sr == null) sr = cadre.gameObject.AddComponent<ScrollRect>();
             sr.horizontal = false;
@@ -95,15 +84,32 @@ namespace MafiaCleanCity.Shell
             return Indiquer(sr, fond);
         }
 
-        /// <summary>Équipe un `ScrollRect` EXISTANT de l'indice (fondu + ascenseur). Idempotent : un second appel remplace la couleur du fond, ne double rien.</summary>
+        /// <summary>Équipe un `ScrollRect` EXISTANT de l'indice (fondu + ascenseur), et garantit que le doigt l'atteint. Idempotent : un second appel remplace la couleur du fond, ne double rien.</summary>
         public static ListeDefilante Indiquer(ScrollRect sr, Color fond)
         {
+            GarantirLeReceveur(sr.gameObject);   // sur l'objet qui PORTE le ScrollRect, pas son viewport : le glissé remonte les parents, il ne descend pas
             ListeDefilante l = sr.GetComponent<ListeDefilante>();
             if (l == null) l = sr.gameObject.AddComponent<ListeDefilante>();
             l.Defilement = sr;
             l.fond = fond;
             l.Construire();
             return l;
+        }
+
+        /// <summary>Pose (ou rend raycastable) le graphique de la fenêtre qui reçoit le glissé. Un fond existant garde sa couleur.</summary>
+        private static void GarantirLeReceveur(GameObject fenetre)
+        {
+            Image receveur = fenetre.GetComponent<Image>();
+            if (receveur == null)
+            {
+                receveur = fenetre.AddComponent<Image>();
+                receveur.color = new Color(0f, 0f, 0f, 0f);   // transparent, mais RECEVEUR : un ScrollRect sans graphique ne reçoit aucun geste
+            }
+            // ⛔ UN FOND RÉUTILISÉ COMME RECEVEUR DOIT ÊTRE RAYCASTABLE (㊴, juge visuel r1 12/11 + dette latente du lot TD-988) : les écrans posent leur fond par un
+            // helper qui éteint `raycastTarget` (il ne doit pas avaler les clics) ; réutilisé ici tel quel, il laissait le ScrollRect SOURD — le doigt ne faisait
+            // défiler la fenêtre qu'en partant d'un bouton enfant, et sur une ligne sans bouton le glissé tombait sur ce qui est DERRIÈRE (le capteur du décor).
+            // « Contenu atteignable par défilement » était alors vrai au code (`verticalNormalizedPosition`) et faux au doigt. Garde : ListeDefilante L5.
+            receveur.raycastTarget = true;
         }
 
         private void Construire()
