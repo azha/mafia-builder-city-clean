@@ -74,6 +74,7 @@ namespace MafiaCleanCity.Capture.Tests
             // gardes (f2 26/09) : la cible est VALIDÉE avant toute pose — donc avant tout `new AuthClient()` ; l'adresse d'avant est
             // retenue pour être RESTAURÉE (pas seulement effacée) au TearDown
             urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible));
+            MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");   // captures déclarées `Fr`, épingle lue dans `Amorcer`
         }
         private static readonly (int largeur, int hauteur)[] Resolutions = { (1080, 2400), (1080, 1920) };
         private static int callsignSeq;
@@ -92,6 +93,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();   // TD-576 : le shell amorce le catalogue, la classe le rend
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             CibleDuParcours.Restaurer(urlAvant);            // la cible posée par MAFIA_PARCOURS_BACK_URL ne survit pas au test
         }
 
@@ -131,6 +134,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "P1 : le shell n'a pas ouvert de session avec le compte neuf");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_parcours");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc (§5.3 c)
 
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
@@ -155,7 +159,7 @@ namespace MafiaCleanCity.Capture.Tests
             string etatSuite = suite == null ? "sans suite (carte de tête)"
                 : !suite.Lu ? "ÉCHEC : la suite n'a pas été lue en 30 s"
                 : $"la suite lue en {(Time.realtimeSinceStartup - t0Suite) * 1000f:F0} ms après l'Accueil chargé · {suite.LignesRendues.Count} ligne(s)";
-            yield return Photographier("p1_lancement", rebatirAccueil: true);
+            yield return Photographier(Langue.Fr, "p1_lancement", rebatirAccueil: true);
             Noter("P1", "lancement", $"Accueil chargé · {etatSuite} · bandeau {Bandeau()}");
             yield return DepuisLAccueil(accueil);
 
@@ -178,7 +182,7 @@ namespace MafiaCleanCity.Capture.Tests
             int noeuds = racineCarte.GetComponentsInChildren<Transform>(true).Length;
             Assert.Greater(noeuds, 20, $"P2 : la carte n'a rien construit ({noeuds} nœuds)");
             for (int i = 0; i < 30; i++) yield return null;
-            yield return Photographier("p2_carte");
+            yield return Photographier(Langue.Fr, "p2_carte");
             Noter("P2", "onglet EMPIRE", $"carte chargée · {noeuds} nœuds");
 
             // ── P3 · district du kit ────────────────────────────────────────────────────────────────────────────────────────────
@@ -209,7 +213,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.Greater(district.RenderedBuildingCount, 0, "P3 : aucun bâtiment rendu dans le district du kit");
             Assert.AreEqual(vise.district_id, shell.CityTabDistrictId, "P3 : on doit être DANS le district du kit au moment de la planche");
             for (int i = 0; i < 20; i++) yield return null;
-            yield return Photographier("p3_district");
+            yield return Photographier(Langue.Fr, "p3_district");
             Noter("P3", $"Entrer · district {vise.district_id}", $"{district.RenderedBuildingCount} bâtiment(s) rendu(s) · "
                 + $"bandeau {Bandeau()} · phase servie du district «{district.LastFetch.day_phase}»");
 
@@ -227,7 +231,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsNotNull(fiche, "P4 : la fiche n'existe pas dans l'arbre de l'écran");
             string actions = string.Join(" · ", fiche.GetComponentsInChildren<Transform>(false)
                 .Where(t => t.name.StartsWith("Btn_")).Select(t => t.name.Substring(4)));
-            yield return Photographier("p4_fiche_du_district");
+            yield return Photographier(Langue.Fr, "p4_fiche_du_district");
             Noter("P4", $"toucher le bâtiment ({touche.operational_type})", $"fiche ouverte · actions visibles : {actions}");
 
             // ── P4b · BLANCHIR sur la façade du kit (INJECT, f2 26/09 : « la preuve qu'on attend ») ────────────────────────────────
@@ -256,7 +260,7 @@ namespace MafiaCleanCity.Capture.Tests
                         : district.FicheBlanchimentTentatives == tentatives ? $"aucune tentative partie (planque vide={district.FichePlanqueVide}, planque={(string.IsNullOrEmpty(district.FicheSafehouseId) ? "introuvable" : "trouvée")})"
                         : ReferenceEquals(o, avant) || o == null ? "ÉCHEC : aucune réponse en 30 s"
                         : $"HTTP {o.HttpStatus} · {(o.Ok ? "RÉUSSI" : "REFUSÉ")} · réussites={district.FicheBlanchimentReussites}" + (o.Ok ? "" : $" · {o.Message}");
-                    yield return Photographier("p4b_blanchir");
+                    yield return Photographier(Langue.Fr, "p4b_blanchir");
                     Noter("P4b", "BLANCHIR (façade)", vu);
                 }
                 district.OuvrirFiche(touche);
@@ -290,7 +294,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsTrue(auDessus.Any(t => t.name == "BuildingCardSheet"),
                 "P5 : la feuille de ② n'est pas au-dessus du district AVANT la capture — le joueur ne la verrait pas non plus. "
                 + "Au-dessus : " + string.Join(", ", auDessus.Select(t => t.name)));
-            yield return Photographier("p5_fiche_operationnelle", avantRendu: () =>
+            yield return Photographier(Langue.Fr, "p5_fiche_operationnelle", avantRendu: () =>
             {
                 foreach (Transform t in auDessus) if (t != null) t.SetAsLastSibling();
             });
@@ -330,7 +334,7 @@ namespace MafiaCleanCity.Capture.Tests
             if (file == null) { Noter("A1", "Voir l'ardoise", "ÉCHEC : ⑨ non monté"); yield break; }
             string etat = null;
             yield return Charger(file, e => etat = e);
-            yield return Photographier("a1_ardoise");
+            yield return Photographier(Langue.Fr, "a1_ardoise");
             Noter("A1", "Voir l'ardoise", $"⑨ · {etat} · {file.Cards.Length} carte(s)");
 
             // A2 · toucher la carte d'accueil (ce que le bouton de la carte appelle)
@@ -341,7 +345,7 @@ namespace MafiaCleanCity.Capture.Tests
             if (detail == null) { Noter("A2", "toucher la carte", "ÉCHEC : ⑩ non monté"); yield break; }
             yield return Attendre(() => detail.CurrentCard != null ? detail : null, 20f);
             for (int i = 0; i < 30; i++) yield return null;
-            yield return Photographier("a2_detail");
+            yield return Photographier(Langue.Fr, "a2_detail");
             var carte = detail.CurrentCard;
             string gestes = carte?.candidate_actions == null ? "∅"
                 : string.Join(" | ", carte.candidate_actions.Where(a => a != null).Select(a => $"{a.method} «{a.label}»"));
@@ -361,7 +365,7 @@ namespace MafiaCleanCity.Capture.Tests
             yield return Attendre(() => Retour() ? file : null, 20f);
             string attente = Retour() ? $"retour vu en {Time.realtimeSinceStartup - t0:0.0} s" : "DÉLAI 20 s : la carte tranchée est ENCORE là (vrai défaut)";
             bool accueilLa = accueil != null && accueil.isActiveAndEnabled;
-            yield return Photographier("a3_retour");
+            yield return Photographier(Langue.Fr, "a3_retour");
             Noter("A3", $"Prendre acte ({geste.method})", $"{attente} · erreur={detail.LastError ?? "aucune"} · Accueil encore actif : {(accueilLa ? "oui" : "non")} · "
                 + $"locataire monté : {shell.MountedTenantType?.Name ?? "aucun"}");
 
@@ -399,7 +403,7 @@ namespace MafiaCleanCity.Capture.Tests
             if (boite == null) { Noter(pas, geste, "ÉCHEC : ㉔ non monté"); yield break; }
             string etatBoite = null;
             yield return Charger(boite, e => etatBoite = e);
-            yield return Photographier(planche);
+            yield return Photographier(Langue.Fr, planche);
             Noter(pas, geste, $"㉔ · {etatBoite}");
         }
 
@@ -416,7 +420,7 @@ namespace MafiaCleanCity.Capture.Tests
             }
             if (!ProductionClickSupport.Click(allumer)) { Noter("B1", "Cuire", "ÉCHEC : « Allumer le feu » refuse le clic de production"); yield break; }
             for (int i = 0; i < 180; i++) yield return null;   // la requête part et le message se pose (aucun drapeau public)
-            yield return Photographier("b1_cuire", avantRendu: () => { foreach (Transform t in auDessus) if (t != null) t.SetAsLastSibling(); });
+            yield return Photographier(Langue.Fr, "b1_cuire", avantRendu: () => { foreach (Transform t in auDessus) if (t != null) t.SetAsLastSibling(); });
             Noter("B1", "Cuire (« Allumer le feu »)", $"geste avant = {geste} · après = {fiche2.GesteDuPupitreAffiche} · erreur carte={fiche2.CardError ?? "aucune"}");
         }
 
@@ -430,7 +434,7 @@ namespace MafiaCleanCity.Capture.Tests
             if (monte == null) { Noter(pas, ecran, "ÉCHEC : aucun locataire monté"); yield break; }
             string etat = null;
             yield return Charger(monte, e => etat = e);
-            yield return Photographier(planche);
+            yield return Photographier(Langue.Fr, planche);
             Noter(pas, ecran, $"{shell.MountedTenantType.Name} · {etat}");
         }
 
@@ -440,8 +444,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell.ActivateTab(AppShell.Tab.More);
             for (int i = 0; i < 10; i++) yield return null;
             ScrollRect defile = Descendant(shell.ContentSlot, "MenuPlus")?.GetComponent<ScrollRect>();
-            yield return Photographier("m0_plus_haut", avantRendu: () => { if (defile != null) defile.verticalNormalizedPosition = 1f; });
-            yield return Photographier("m0_plus_bas", avantRendu: () => { if (defile != null) defile.verticalNormalizedPosition = 0f; });
+            yield return Photographier(Langue.Fr, "m0_plus_haut", avantRendu: () => { if (defile != null) defile.verticalNormalizedPosition = 1f; });
+            yield return Photographier(Langue.Fr, "m0_plus_bas", avantRendu: () => { if (defile != null) defile.verticalNormalizedPosition = 0f; });
             Noter("M0", "PLUS ⑱", $"{shell.MenuPlusEntrees} entrée(s) · défilement {(defile != null ? "présent" : "ABSENT — planche basse = planche haute")}");
         }
 
@@ -474,7 +478,7 @@ namespace MafiaCleanCity.Capture.Tests
             if (monte == null) { Noter(pas, ecran, "ÉCHEC : cliquée, aucun locataire monté"); yield break; }
             string etat = null;
             yield return Charger(monte, e => etat = e);
-            yield return Photographier($"{pas.ToLowerInvariant()}_{id}");
+            yield return Photographier(Langue.Fr, $"{pas.ToLowerInvariant()}_{id}");
             Noter(pas, ecran, $"{shell.MountedTenantType.Name} · {etat}" + (attenteTick != null ? " · " + attenteTick : ""));
         }
 
@@ -517,12 +521,12 @@ namespace MafiaCleanCity.Capture.Tests
         }
 
         /// <summary>Les deux résolutions portrait, par le rendu partagé du shell entier.</summary>
-        private IEnumerator Photographier(string pas, bool rebatirAccueil = false, System.Action avantRendu = null)
+        private IEnumerator Photographier(Langue langue, string pas, bool rebatirAccueil = false, System.Action avantRendu = null)
         {
             foreach ((int largeur, int hauteur) in Resolutions)
             {
                 yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur,
-                    Path.Combine(dossier, $"{pas}_{largeur}x{hauteur}.png"), rebatirAccueil, avantRendu);
+                    Path.Combine(dossier, $"{pas}_{largeur}x{hauteur}.png"), langue, rebatirAccueil, avantRendu);
                 if (pas.StartsWith("p1")) MesurerLaBandeDeLaSuite(largeur, hauteur);
             }
         }

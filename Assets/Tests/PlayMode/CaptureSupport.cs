@@ -25,7 +25,7 @@ namespace MafiaCleanCity.Tests
         /// `CanvasScaler` change les unités, et `Canvas.scaleFactor` lu la frame de la création
         /// rend 1,0 — plausible et faux. D'où les `yield return null` avant tout rendu.</summary>
         public static IEnumerator CapturerCanvas(Canvas canvas, RectTransform racine,
-                                                 int largeur, int hauteur, string chemin)
+                                                 int largeur, int hauteur, string chemin, Langue langue)
         {
             Assert.IsNotNull(canvas, "aucun Canvas : rien ne peut être rendu");
 
@@ -79,6 +79,7 @@ namespace MafiaCleanCity.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
+            LangueDeCapture.VerifierLaLangue(langue, chemin);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);

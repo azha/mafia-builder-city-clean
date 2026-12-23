@@ -16,6 +16,7 @@ using MafiaCleanCity.Operational.Selling;
 using MafiaCleanCity.Account.Settings;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Operational.Lieutenant;
+using MafiaCleanCity.Tests;
 
 namespace MafiaCleanCity.Shell.Tests
 {
@@ -59,7 +60,10 @@ namespace MafiaCleanCity.Shell.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         /// <summary>Lève le MODE CAPTURE du résolveur en fin de test (voie 1, 22/09) : posé par
         /// `IdentiteDeCaptureOuEchoue`, il ne doit jamais survivre au test qui l'a posé.</summary>
@@ -98,7 +102,7 @@ namespace MafiaCleanCity.Shell.Tests
         {
             // AVANT le shell : son identité se résout à son démarrage, donc le mode capture doit déjà être posé —
             // sinon il signerait hors mode et la garde d'effet de `CapturerLocataire` refuserait chaque planche.
-            MafiaCleanCity.Shell.Tests.CaptureSousShell.IdentiteDeCaptureOuEchoue("planche_huit_ecrans");
+            var (identiteAnnoncee, _) = MafiaCleanCity.Shell.Tests.CaptureSousShell.IdentiteDeCaptureOuEchoue("planche_huit_ecrans");
             yield return ChargerLaSceneDeDemarrageDuBuild();
             AppShell shell = SondeShellDansLaScene(sceneDeDemarrage);
             Assert.IsNotNull(shell, "aucun AppShell dans la scène de démarrage du build");
@@ -114,6 +118,10 @@ namespace MafiaCleanCity.Shell.Tests
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, "shell non capturable :\n  · " + string.Join("\n  · ", echecs));
 
+            // ⑲ et ㉒ montrent la langue du COMPTE d'environnement : alignée par la route joueur AVANT tout montage (§5.3 d).
+            yield return CaptureSousShell.ShellConnecteOuEchoue(shell, identiteAnnoncee, "planche_huit_ecrans");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");
+
             // ⛔⛔ LES PRÉDICATS ATTENDENT LE RENDU, PLUS UN CHAMP. Guetter l'arrivée d'un champ
             // est satisfait AU MILIEU de la coroutine : ㉓ enchaîne trois requêtes et j'attendais
             // la première — la capture partait deux requêtes trop tôt, image vide, test VERT.
@@ -121,15 +129,15 @@ namespace MafiaCleanCity.Shell.Tests
             // ⇒ `RendusEffectues` monte à la fin de `Rendre()`. Propriété STRUCTURELLE : elle ne
             // dépend ni du nombre de requêtes ni de leur ordre, et elle reste juste le jour où
             // un écran en ajoute une. *Un proxy qui marche sur sept écrans sur huit ne marche pas.*
-            yield return Capturer<CompressionScreenController>(shell, "la_semaine", (e, _) => e.RendusEffectues > 0, echecs);
-            yield return Capturer<InspectionScreenController>(shell, "les_inspections", (e, _) => e.RendusEffectues > 0, echecs);
-            yield return Capturer<PrecinctScreenController>(shell, "le_commissariat", (e, _) => e.RendusEffectues > 0, echecs);
-            yield return Capturer<ProfileScreenController>(shell, "le_coffre", (e, _) => e.RendusEffectues > 0, echecs);
-            yield return Capturer<TutorialScreenController>(shell, "la_premiere_fois", (e, _) => e.RendusEffectues > 0, echecs);
-            yield return Capturer<SellingScreenController>(shell, "la_vente", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<CompressionScreenController>(Langue.Fr, shell, "la_semaine", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<InspectionScreenController>(Langue.Fr, shell, "les_inspections", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<PrecinctScreenController>(Langue.Fr, shell, "le_commissariat", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<ProfileScreenController>(Langue.Fr, shell, "le_coffre", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<TutorialScreenController>(Langue.Fr, shell, "la_premiere_fois", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<SellingScreenController>(Langue.Fr, shell, "la_vente", (e, _) => e.RendusEffectues > 0, echecs);
             // ⑲ a rejoint la liste APRÈS avoir été déclaré bloqué ce matin : son écrivain de
             // `locale` a été livré dans la journée. *Un « bloqué » est une mesure datée.*
-            yield return Capturer<SettingsScreenController>(shell, "les_reglages", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<SettingsScreenController>(Langue.Fr, shell, "les_reglages", (e, _) => e.RendusEffectues > 0, echecs);
             // ⛔⛔ ㉓ EST CAPTURÉE EN DERNIER, ET CE N'EST PAS UN CONFORT : elle a échoué
             // QUATRE runs de suite en première position, toujours « frère 6 sur 11 », et j'ai
             // corrigé trois fois le mauvais objet avant que la garde ne NOMME les occultants :
@@ -143,7 +151,7 @@ namespace MafiaCleanCity.Shell.Tests
             // elle est signalée comme telle à la session qui tient le shell. Ce test n'a pas
             // à la reproduire pour prouver que les huit écrans RENDENT — c'est une autre
             // propriété, et la confondre ferait passer un défaut de shell pour un défaut d'écran.
-            yield return Capturer<ShopScreenController>(shell, "la_vitrine", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<ShopScreenController>(Langue.Fr, shell, "la_vitrine", (e, _) => e.RendusEffectues > 0, echecs);
             // ㉜ — le tableau de service (chantier F, 2026-09-03). Même prédicat structurel que les
             // autres : `RendusEffectues` ne monte qu'après le DERNIER `Construire…`, jamais à
             // l'arrivée d'un champ.
@@ -157,14 +165,14 @@ namespace MafiaCleanCity.Shell.Tests
             // la planche, et c'est ce qu'un joueur voit au premier jour : la capture n'est donc pas
             // un cas dégénéré, mais elle n'exerce ni m-75 ni m-76, qui exigent une délégation
             // réelle — laquelle exige `ELIGIBLE`, qu'aucun compte frais n'atteint. TD-531.
-            yield return Capturer<DelegationScreenController>(shell, "ce_que_vous_avez_confie", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<DelegationScreenController>(Langue.Fr, shell, "ce_que_vous_avez_confie", (e, _) => e.RendusEffectues > 0, echecs);
             // ㉝ — raser un site. Même prédicat structurel, même côté de la frontière que ㉜ :
             // l'écran bâtit sous son hôte, donc pas de `nomFeuille`.
             // ⚠️ Cet écran BALAIE les districts avant de pouvoir rendre quoi que ce soit d'utile
             // (aucune route ne liste les bâtiments d'un joueur — TD-534) : mesuré, 16 requêtes
             // avant d'en trouver un. `RendusEffectues` ne monte qu'après ce balayage, ce qui rend
             // l'attente de 20 s du harnais NÉCESSAIRE ici, pas confortable.
-            yield return Capturer<DemolitionScreenController>(shell, "raser_un_site", (e, _) => e.RendusEffectues > 0, echecs);
+            yield return Capturer<DemolitionScreenController>(Langue.Fr, shell, "raser_un_site", (e, _) => e.RendusEffectues > 0, echecs);
             // ⑧ « Signer l'ordre » — l'éditeur de règles, section du même écran que le roster.
             // ⛔⛔ LE PRÉDICAT OUVRE UN LIEUTENANT, ET C'EST TOUT LE POINT. `BuilderSection` a été
             // mesurée à 100×100 sur une capture précédente (TD-575) et lue comme un défaut de mise
@@ -191,7 +199,7 @@ namespace MafiaCleanCity.Shell.Tests
             //   ⇒ Deux causes indépendantes rendaient donc cette capture impossible — le détail
             //     replié ET la feuille non désignée. Corriger la première seule aurait rendu un
             //     échec DIFFÉRENT, et fait croire que le diagnostic était faux.
-            yield return Capturer<LieutenantScreenController>(shell, "signer_l_ordre", (e, _) =>
+            yield return Capturer<LieutenantScreenController>(Langue.Fr, shell, "signer_l_ordre", (e, _) =>
             {
                 if (string.IsNullOrEmpty(e.LastRecruitedId)
                     && e.CurrentRoster != null && e.CurrentRoster.Length > 0)
@@ -222,14 +230,14 @@ namespace MafiaCleanCity.Shell.Tests
         /// nommer sa feuille et échouait sur « n'est pas un RectTransform ». *Un passe-plat qui
         /// laisse tomber un paramètre rend une capacité INVISIBLE à ses appelants* : l'API la
         /// portait, ce fichier ne la publiait pas.</param>
-        private IEnumerator Capturer<T>(AppShell shell, string nom,
+        private IEnumerator Capturer<T>(Langue langue, AppShell shell, string nom,
                                         System.Func<T, RectTransform, bool> charge,
                                         List<string> echecs,
                                         string nomFeuille = null) where T : MonoBehaviour, IShellTenant
         {
             System.Action<T> sonde = null;
             if (nom == "la_vitrine") sonde = e => SonderLaVitrine(e);
-            yield return CaptureSousShell.CapturerLocataire<T>(shell, nom, charge, echecs,
+            yield return CaptureSousShell.CapturerLocataire<T>(shell, nom, charge, echecs, langue,
                                                                monter: true, sonde: sonde,
                                                                nomFeuille: nomFeuille);
         }

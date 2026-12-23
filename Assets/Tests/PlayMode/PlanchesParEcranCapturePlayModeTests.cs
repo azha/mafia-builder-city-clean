@@ -60,7 +60,7 @@ namespace MafiaCleanCity.Capture.Tests
         private AppShell shell;
         private string dossier, journal, urlAvant;
 
-        [SetUp] public void SetUp() { echecsNotes.Clear(); urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); }
+        [SetUp] public void SetUp() { echecsNotes.Clear(); urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr"); }
 
         [TearDown]
         public void TearDown()
@@ -104,6 +104,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "P1 : le shell n'a pas ouvert de session avec le compte neuf");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_planches_par_ecran");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc (§5.3 c)
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, "P1 : " + string.Join(" · ", echecs));
@@ -118,7 +119,7 @@ namespace MafiaCleanCity.Capture.Tests
             trous.Clear();
             // E01-E10 · les dix écrans — un échec s'écrit au journal et le parcours CONTINUE (un écran récalcitrant ne coûte pas les planches suivantes)
             foreach (Ecran e in Ecrans)
-                yield return Photographier(e);
+                yield return Photographier(Langue.Fr, e);
             Assert.IsEmpty(trous, "liste(s) qui débordent à la résolution de capture sans que le défilement atteigne leur bout (contenu INATTEIGNABLE) :\n" + string.Join("\n", trous));
             Assert.IsEmpty(echecsNotes, "écran(s) non photographié(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
@@ -138,14 +139,14 @@ namespace MafiaCleanCity.Capture.Tests
             foreach ((int largeur, int hauteur) in Resolutions)
             {
                 // La planche « haut » montre le menu TEL QU'IL S'OUVRE : la planche « bas » de la résolution précédente a laissé la liste défilée.
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E00_MenuPlus_{largeur}x{hauteur}.png"), false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E00_MenuPlus_{largeur}x{hauteur}.png"), Langue.Fr, false, () =>
                 {
                     ListeDefilante l = ListeQuiDeborde(shell.ContentSlot);
                     if (l != null) { l.Defilement.verticalNormalizedPosition = 1f; l.Rafraichir(); }
                 });
                 ListeDefilante liste = null;
                 string bas = Path.Combine(dossier, $"E00_MenuPlus_bas_{largeur}x{hauteur}.png");
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, Langue.Fr, false, () =>
                 {
                     liste = ListeQuiDeborde(shell.ContentSlot);
                     if (liste != null) MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(liste, null);
@@ -176,7 +177,7 @@ namespace MafiaCleanCity.Capture.Tests
                            new StructuralBudgetDto { used = 0, cap_reached = false });
             for (int i = 0; i < 20; i++) yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E11_DecisionDetail_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E11_DecisionDetail_{largeur}x{hauteur}.png"), Langue.Fr, false, null);
             Noter("E11", "⑤ Decision Detail", "DecisionDetailScreenController · carte FABRIQUÉE (tactique, portée modérée, urgence faible, jeton libre) — NON servie ; plaque crème F4/F5",
                   "decision-du-jour/reference-1080x2102.png (cadre nominal 4 de ecrans-brennar-4.html ; rapport r1 F4/F5)");
         }
@@ -218,7 +219,7 @@ namespace MafiaCleanCity.Capture.Tests
             for (int i = 0; i < 20; i++) yield return null;
             if (ecran.Vue != MafiaCleanCity.Operational.VueDossier.Pistes) { Noter("E12", "㊴ Le dossier — pistes", "ÉCHEC : la vue est " + ecran.Vue + ", pas Pistes", ref150); Assert.Fail("㊴ E12 : la vue pistes n'est pas celle montrée"); }
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Pistes_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Pistes_{largeur}x{hauteur}.png"), Langue.Fr, false, null);
             Noter("E12", "㊴ Le dossier — pistes", "ForensicScreenController · vue Pistes · corps FABRIQUÉS (audit clean, effluent visible, train de vie quiet ; 4 acteurs) — NON servis", ref150);
 
             // vue ACTEURS (cadre 151) : la PORTE, bascule locale
@@ -226,7 +227,7 @@ namespace MafiaCleanCity.Capture.Tests
             for (int i = 0; i < 20; i++) yield return null;
             if (ecran.Vue != MafiaCleanCity.Operational.VueDossier.Acteurs) { Noter("E12", "㊴ Le dossier — acteurs", "ÉCHEC : la vue est " + ecran.Vue + ", pas Acteurs", ref151); Assert.Fail("㊴ E12 : la vue acteurs n'est pas celle montrée"); }
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Acteurs_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Acteurs_{largeur}x{hauteur}.png"), Langue.Fr, false, null);
             Noter("E12", "㊴ Le dossier — acteurs", "ForensicScreenController · vue Acteurs (après la porte) · mêmes corps FABRIQUÉS : un acteur par statut (steady, nervous, unavailable, gone) — NON servis", ref151);
 
             // vue VIDE (cadre 135) : effluent clear + roster vide servi
@@ -234,7 +235,7 @@ namespace MafiaCleanCity.Capture.Tests
             for (int i = 0; i < 20; i++) yield return null;
             if (ecran.Vue != MafiaCleanCity.Operational.VueDossier.Vide) { Noter("E12", "㊴ Le dossier — vide", "ÉCHEC : la vue est " + ecran.Vue + ", pas Vide", ref135); Assert.Fail("㊴ E12 : la vue vide n'est pas celle montrée"); }
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Vide_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E12_Dossier_Vide_{largeur}x{hauteur}.png"), Langue.Fr, false, null);
             Noter("E12", "㊴ Le dossier — vide", "ForensicScreenController · vue Vide · corps FABRIQUÉS (effluent clear, roster vide servi) — NON servis", ref135);
             Assert.IsEmpty(echecsNotes, "vue(s) non photographiée(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
@@ -283,18 +284,18 @@ namespace MafiaCleanCity.Capture.Tests
             const string corps = "corps FABRIQUÉS (audit clean, effluent visible, train de vie quiet ; 4 acteurs steady/nervous/unavailable/gone ; prix servi 800000 centimes) — NON servis";
 
             // +0 · prix servi, 3 gestes vifs (cadre 173)
-            yield return PhotographierEtat(ecran, "E14a", "㊴ Renseignement — prix dit, 3 gestes", 3, false, null, corps, refs + "173.png");
+            yield return PhotographierEtat(Langue.Fr, ecran, "E14a", "㊴ Renseignement — prix dit, 3 gestes", 3, false, null, corps, refs + "173.png");
 
             // +2 · refus 402 sur la 1ʳᵉ ligne (cadre 175)
             ecran.ClientPourTest.ReponseDAchatPourTest = () => (402L, CorpsRefusServi("PAYMENT_REQUIRED", "error.payment.required"));
             yield return Toucher(ecran, 0);
-            yield return PhotographierEtat(ecran, "E14c", "㊴ Renseignement — refus 402", 3, false, "PAYMENT_REQUIRED",
+            yield return PhotographierEtat(Langue.Fr, ecran, "E14c", "㊴ Renseignement — refus 402", 3, false, "PAYMENT_REQUIRED",
                 corps + " · réponse du POST FABRIQUÉE : 402 PAYMENT_REQUIRED (clé error.payment.required), clic de production sur la ligne 1", refs + "175.png");
 
             // +3 · refus 404 sur la 2ᵉ ligne (cadre 176)
             ecran.ClientPourTest.ReponseDAchatPourTest = () => (404L, CorpsRefusServi("RESOURCE_NOT_FOUND", "error.resource.not_found"));
             yield return Toucher(ecran, 1);
-            yield return PhotographierEtat(ecran, "E14d", "㊴ Renseignement — refus 404, 2ᵉ ligne", 2, false, "RESOURCE_NOT_FOUND",
+            yield return PhotographierEtat(Langue.Fr, ecran, "E14d", "㊴ Renseignement — refus 404, 2ᵉ ligne", 2, false, "RESOURCE_NOT_FOUND",
                 corps + " · réponse du POST FABRIQUÉE : 404 RESOURCE_NOT_FOUND, clic de production sur la ligne 2 (éteinte pour la session)", refs + "176.png");
 
             // +1 · après un achat `watching` sur la 1ʳᵉ ligne (cadre 174) — la ligne 404 remise à zéro AVANT (voir l'en-tête)
@@ -304,7 +305,7 @@ namespace MafiaCleanCity.Capture.Tests
             ((HashSet<string>)champ.GetValue(ecran)).Clear();
             ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchatServi);
             yield return Toucher(ecran, 0);
-            yield return PhotographierEtat(ecran, "E14b", "㊴ Renseignement — après achat (watching)", 2, true, null,
+            yield return PhotographierEtat(Langue.Fr, ecran, "E14b", "㊴ Renseignement — après achat (watching)", 2, true, null,
                 corps + " · réponse du POST FABRIQUÉE : 200 {purchaseId, band: watching, costCents 800000}, clic de production sur la ligne 1 ; la ligne 404 de l'état précédent REMISE À ZÉRO (réflexion)", refs + "174.png");
             Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
@@ -331,7 +332,7 @@ namespace MafiaCleanCity.Capture.Tests
 
         /// <summary>Lit l'état (gestes allumés, `.rgr`, code de refus), remet la liste en haut, photographie aux deux résolutions et note au journal. Un état qui
         /// n'est pas celui du cadre est un ÉCHEC noté.</summary>
-        private IEnumerator PhotographierEtat(MafiaCleanCity.Operational.ForensicScreenController ecran, string pas, string nom, int allumes, bool revele,
+        private IEnumerator PhotographierEtat(Langue langueDeclaree, MafiaCleanCity.Operational.ForensicScreenController ecran, string pas, string nom, int allumes, bool revele,
                                               string codeRefus, string etat, string reference)
         {
             var ecarts = new List<string>();
@@ -348,14 +349,14 @@ namespace MafiaCleanCity.Capture.Tests
             }
             for (int i = 0; i < 5; i++) yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_{largeur}x{hauteur}.png"), langueDeclaree, false, null);
             // juge visuel r1 (12/11, F1/F2) : à 1080×1920 la 4ᵉ ligne est sous le bord de la fenêtre. Planche « _bas » : la fenêtre DÉFILÉE JUSQU'EN BAS, course MESURÉE dans le
             // régime de capture (patron E13 du 11/11) et la 4ᵉ ligne (`gone`) dite visible ou non ; une liste qui déborde sans atteindre son bout rougit.
             RectTransform quatrieme = (RectTransform)RacineDossier().transform.Find("Elast/Contenu/Acteurs/Acteur3");
             foreach ((int largeur, int hauteur) in Resolutions)
             {
                 MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.Course course = default;
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_bas_{largeur}x{hauteur}.png"), false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_Renseignement_bas_{largeur}x{hauteur}.png"), langueDeclaree, false, () =>
                     course = MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(ecran.FenetreDefilante, quatrieme));
                 string mesure = $"fenêtre {course.Fenetre:0.#} u, contenu {course.Contenu:0.#} u, course attendue {course.Attendue:0.#} u, remontée {course.Remontee:0.#} u ⇒ "
                     + (course.Deborde ? (course.AtteintLeBout ? "DÉBORDE et ATTEINT son bout" : "DÉBORDE et N'ATTEINT PAS son bout") : "ne déborde pas")
@@ -461,7 +462,7 @@ namespace MafiaCleanCity.Capture.Tests
                         if (k == 0) Assert.IsTrue(string.IsNullOrEmpty(nom), "quiet : aucun nom servi"); else Assert.IsFalse(string.IsNullOrEmpty(nom), $"{etats[k]} : un nom devrait être servi");
                     }
                     foreach ((int largeur, int hauteur) in Resolutions)
-                        yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E13_Dossier_{etats[k]}_{langue}_{largeur}x{hauteur}.png"), false, null);
+                        yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E13_Dossier_{etats[k]}_{langue}_{largeur}x{hauteur}.png"), langue == "fr" ? Langue.Fr : Langue.En, false, null);
                     // juge-visuel ㊴ (11/11) : à 1080×1920 le bas des cartes est effacé par le fondu de la fenêtre défilante. La planche « _bas » (watched, FR) montre la fenêtre des pistes DÉFILÉE JUSQU'EN BAS, et
                     // le journal MESURE la course dans le régime de capture (la liste déborde-t-elle ? le contenu atteint-il son bout ?) — même méthode que `Photographier` (`ListeQuiDeborde` + `DefilerJusquAuBout`).
                     if (k == 2 && langue == "fr")
@@ -469,7 +470,7 @@ namespace MafiaCleanCity.Capture.Tests
                         {
                             ListeDefilante liste = null;
                             MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.Course course = default;
-                            yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E13_Dossier_{etats[k]}_fr_bas_{largeur}x{hauteur}.png"), false, () =>
+                            yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E13_Dossier_{etats[k]}_fr_bas_{largeur}x{hauteur}.png"), langue == "fr" ? Langue.Fr : Langue.En, false, () =>
                             {
                                 liste = ListeQuiDeborde(shell.ContentSlot);
                                 if (liste != null) course = MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(liste, null);
@@ -583,7 +584,7 @@ namespace MafiaCleanCity.Capture.Tests
                     string mesure = null;
                     bool deborde = false;
                     // `rebatirAccueil` : les quatre panneaux sont rebâtis À LA RÉSOLUTION (sans lui, la ligne de l'Accueil reste à sa hauteur de montage) ; la MESURE est prise ici, dans le régime de capture.
-                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"A01_AccueilFile2Cartes{variante}_{largeur}x{hauteur}.png"), true, () =>
+                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"A01_AccueilFile2Cartes{variante}_{largeur}x{hauteur}.png"), Langue.Fr, true, () =>
                     {
                         file = shell.ContentSlot.GetComponentsInChildren<ExceptionQueuePanelController>(false).LastOrDefault();
                         Canvas.ForceUpdateCanvases();
@@ -765,7 +766,7 @@ namespace MafiaCleanCity.Capture.Tests
                     continue;
                 }
                 foreach ((int largeur, int hauteur) in Resolutions)
-                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_ApresGeste_{nom}_{signature}_{largeur}x{hauteur}.png"), false, null);
+                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_ApresGeste_{nom}_{signature}_{largeur}x{hauteur}.png"), Langue.Fr, false, null);
                 Noter(pas, "⑤ après-geste " + nom, $"{dit} · grave=«{ecran.GraveRendu}» · mot=«{ecran.MotOrRendu}»{(ecran.MotOrRouge ? " (rouge)" : "")} · tampon={ecran.TamponDiagVisible} · déjà={ecran.DejaVisible} · "
                       + $"ligne-or=«{ecran.LigneOrRendue}» · sous-ligne=«{ecran.SousLigneRendue}» · jeton={ecran.JetonEtatRendu} — réponse FABRIQUÉE, phrases du bundle SERVI, compte neuf", reference);
             }
@@ -811,7 +812,7 @@ namespace MafiaCleanCity.Capture.Tests
             EffacerLesToasts();
             yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"H01_AccueilTete_Cadre5_{signature}_{largeur}x{hauteur}.png"), true, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"H01_AccueilTete_Cadre5_{signature}_{largeur}x{hauteur}.png"), Langue.Fr, true, null);
             Noter("H01", "④ cadre 5", $"HighestLeverageCardController · carte SEVERED_ROUTE_REBUILD FABRIQUÉE (session fabriquée, 2 options) · gestes=«{string.Join(" | ", tete.LibellesDesBoutons)}» · options=«{string.Join(" | ", tete.OptionsRendues)}» · compte neuf, bundle SERVI", Ref);
             Assert.IsEmpty(echecsNotes, "cadre 5 non photographié — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
@@ -824,7 +825,7 @@ namespace MafiaCleanCity.Capture.Tests
             public IEnumerator Ouvrir(string jeton, System.Action<SessionOpenDto> ok, System.Action<long, string> echec) { ok(Reponse); yield break; }
         }
 
-        private IEnumerator Photographier(Ecran e)
+        private IEnumerator Photographier(Langue langue, Ecran e)
         {
             if (e.Onglet.HasValue) shell.ActivateTab(e.Onglet.Value);
             else
@@ -845,7 +846,7 @@ namespace MafiaCleanCity.Capture.Tests
             string etat = null;
             yield return Charger(monte, s => etat = s);
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{e.Pas}_{Ascii(e.Nom)}_{largeur}x{hauteur}.png"), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{e.Pas}_{Ascii(e.Nom)}_{largeur}x{hauteur}.png"), langue, false, null);
             // cause 7 : une liste dont le contenu déborde est photographiée AUSSI défilée jusqu'au bout.
             // ⛔⛔ MESURÉE DANS LE RÉGIME DE CAPTURE, PAR RÉSOLUTION (instruit le 08/10 : E05 ㉛, E06 ㉝, E10 ㊵ « ContenuDepasse vrai, planches _bas identiques »).
             //    Avant, le débordement était lu APRÈS les deux captures, quand `CapturerLeShell` a rendu le canvas à la VUE DE JEU (1280×960 u) : il décrivait un
@@ -860,7 +861,7 @@ namespace MafiaCleanCity.Capture.Tests
                 string haut = Path.Combine(dossier, $"{e.Pas}_{Ascii(e.Nom)}_{largeur}x{hauteur}.png"), bas = Path.Combine(dossier, $"{e.Pas}_{Ascii(e.Nom)}_bas_{largeur}x{hauteur}.png");
                 ListeDefilante liste = null;
                 MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.Course course = default;
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, langue, false, () =>
                 {
                     liste = ListeQuiDeborde(shell.ContentSlot);
                     if (liste != null) course = MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(liste, null);

@@ -7,6 +7,7 @@ using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Operational.Lieutenant;
+using MafiaCleanCity.Tests;
 
 namespace MafiaCleanCity.Shell.Tests
 {
@@ -34,7 +35,10 @@ namespace MafiaCleanCity.Shell.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         private Scene scene;
 
@@ -131,7 +135,7 @@ namespace MafiaCleanCity.Shell.Tests
                 // Chargé = la feuille porte du texte. Ce contrôleur n'expose pas de drapeau de
                 // rendu ; on ne prétend donc pas mesurer plus que ce qu'on peut voir, et on le dit.
                 (e, racine) => CaptureSousShell.PorteDuTexte(racine),
-                echecs,
+                echecs, Langue.Fr,
                 monter: true,
                 nomFeuille: "LieutenantSheet",
                 avantRendu: e =>

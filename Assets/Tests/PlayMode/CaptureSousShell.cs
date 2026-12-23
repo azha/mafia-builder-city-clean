@@ -1,9 +1,12 @@
 using System.Collections;
 using NUnit.Framework;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.Shell;
+using MafiaCleanCity.Account.Settings;
+using MafiaCleanCity.Tests;
 using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Shell.Tests
@@ -191,6 +194,10 @@ namespace MafiaCleanCity.Shell.Tests
             yield return client.GetMe(jeton, m => me = m, (c, m) => err = $"{c}: {m}");
             Assert.IsNull(err, $"capture refusée ({quoi}) : GET /v1/me n'a pas répondu ({err}) — identité non vérifiable");
             Assert.IsNotNull(me, $"capture refusée ({quoi}) : GET /v1/me sans corps — identité non vérifiable");
+            LocaleDuCompteLue = me.locale;
+            JetonDeLaLocaleLue = jeton;
+            emailDuCompteLu = me.email;
+            handleDuCompteLu = me.handle;
             string a = (annonce ?? "").Trim();
             bool conforme = string.Equals(a, (me.email ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)
                          || string.Equals(a, (me.handle ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase);
@@ -200,6 +207,45 @@ namespace MafiaCleanCity.Shell.Tests
                 $"capture refusée ({quoi}) : la planche ANNONCE « {MafiaCleanCity.CityMap.DemoIdentityResolver.Empreinte(a)} » mais le jeton utilisé est celui de "
                 + $"« {MafiaCleanCity.CityMap.DemoIdentityResolver.Empreinte(me.email)} » (handle {MafiaCleanCity.CityMap.DemoIdentityResolver.Empreinte(me.handle)}). C'est le défaut du 2026-09-22 (DA §2.4) : l'annonce et la "
                 + "connexion n'ont pas la même source. Aucune planche n'est écrite.");
+        }
+
+        /// <summary>La langue STOCKÉE du compte, telle que la dernière lecture de `GET /v1/me` l'a rendue, et le jeton pour lequel elle a
+        /// été lue. Déposée, jamais jugée ici : la langue attendue n'est connue qu'à l'écriture (`LangueDeCapture`).</summary>
+        public static string LocaleDuCompteLue;
+        public static string JetonDeLaLocaleLue;
+        private static string emailDuCompteLu, handleDuCompteLu;
+
+        /// <summary>Remède (d), spec 2026-11-12-locale-reglages §5.3 : amène la langue STOCKÉE du compte à `code` par la route joueur,
+        /// avant tout montage de locataire. N'écrit que sur écart, derrière la garde du compte gelé. Exige une lecture préalable
+        /// (`ShellConnecteOuEchoue`) pour le jeton du shell.</summary>
+        public static IEnumerator AlignerLaLangueDuCompte(AppShell shell, string code)
+        {
+            string jeton = shell.Token;
+            Assert.IsTrue(!string.IsNullOrEmpty(jeton) && JetonDeLaLocaleLue == jeton,
+                "alignement de langue refusé : la langue de ce compte n'a pas été lue (appeler `ShellConnecteOuEchoue` d'abord)");
+            if (LocaleDuCompteLue == code)
+            {
+                Debug.Log($"[LANGUE-COMPTE] déjà « {code} » : aucune écriture");
+                yield break;
+            }
+            // La porte se ferme sur CHAQUE nom connu du compte : `ComptesGeles` compare un e-mail à l'identique.
+            string[] noms = { emailDuCompteLu, handleDuCompteLu };
+            Assert.IsTrue(noms.Any(n => !string.IsNullOrEmpty(n)),
+                "alignement de langue refusé : `GET /v1/me` ne nomme pas le compte, la garde du compte gelé ne peut pas juger");
+            foreach (string nom in noms)
+                if (!string.IsNullOrEmpty(nom))
+                    SeederSupport.RefuserMutationSurCompteGele(nom, "PATCH /v1/me/settings (langue de capture)");
+            string err = null;
+            yield return new SettingsClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url }
+                .DefinirLangue(code, jeton, _ => { }, (c, m) => err = $"{c}: {m}");
+            Assert.IsNull(err, $"alignement de langue : le PATCH a échoué ({err})");
+            var relu = new MafiaCleanCity.Operational.DashboardClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url };
+            MafiaCleanCity.Operational.MeDto me = null;
+            yield return relu.GetMe(jeton, m => me = m, (c, m) => err = $"{c}: {m}");
+            Assert.IsNull(err, $"alignement de langue : la relecture a échoué ({err})");
+            Assert.AreEqual(code, me?.locale, "alignement de langue : la valeur relue n'est pas celle demandée");
+            LocaleDuCompteLue = me.locale;
+            Debug.Log($"[LANGUE-COMPTE] alignée sur « {code} », relue");
         }
 
         /// <summary>La garde d'EFFET pour une capture SOUS SHELL : le jeton du shell arrive par sa propre ouverture de session,
@@ -215,7 +261,7 @@ namespace MafiaCleanCity.Shell.Tests
 
         public static IEnumerator CapturerLocataire<T>(AppShell shell, string nom,
                                                        System.Func<T, RectTransform, bool> charge,
-                                                       List<string> echecs,
+                                                       List<string> echecs, Langue langue,
                                                        bool monter = true,
                                                        System.Action<T> sonde = null,
                                                        string nomFeuille = null,
@@ -554,6 +600,7 @@ namespace MafiaCleanCity.Shell.Tests
             canvas.worldCamera = cameraPrecedente;
             canvas.planeDistance = planPrecedent;
 
+            LangueDeCapture.VerifierLaLangue(langue, chemin, shell);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             PlancherDEncreOuEchoue(tex, chemin, echecs);
@@ -625,7 +672,7 @@ namespace MafiaCleanCity.Shell.Tests
         /// que celui de `CapturerLocataire` : le dernier moment, APRÈS les recuits et AVANT le rendu).
         /// ⚠️ Pas d'identité ici : l'appelant pose la sienne (paire de capture, ou compte neuf) et sa garde d'EFFET
         /// (`ShellConnecteOuEchoue`) AVANT d'appeler.</summary>
-        public static IEnumerator CapturerLeShell(AppShell shell, int largeur, int hauteur, string chemin,
+        public static IEnumerator CapturerLeShell(AppShell shell, int largeur, int hauteur, string chemin, Langue langue,
                                                   bool rebatirAccueil = false, System.Action avantRendu = null,
                                                   bool bandeauSousVoile = false)
         {
@@ -737,6 +784,7 @@ namespace MafiaCleanCity.Shell.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
+            LangueDeCapture.VerifierLaLangue(langue, chemin, shell);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
