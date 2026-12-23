@@ -829,7 +829,8 @@ namespace MafiaCleanCity.Operational.Tests
                     Canvas.ForceUpdateCanvases();
                     RectTransform racine = telephone.AssertPose("JournalRoot");
                     var liste = (RectTransform)Trouver(racine, "Liste");
-                    var visee = (RectTransform)Trouver(racine, "Lisere").parent;
+                    var visee = (RectTransform)Trouver(liste, "Lisere").parent;   // dans la LISTE : le décor porte aussi un « Lisere »
+                    Assert.AreEqual("Breve", visee.name, "anti-vacuité : on mesure bien la brève");
                     Assert.Greater(visee.rect.height, 1f, "anti-vacuité : la brève a une hauteur rendue");
                     Assert.IsTrue(TelephoneDebout.DansLaFenetre(liste, visee), "la brève visée est entière dans la fenêtre de la liste à 1080×" + hauteur);
                 }
