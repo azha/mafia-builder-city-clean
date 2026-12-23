@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using MafiaCleanCity.Mouvements;
 using MafiaCleanCity.Shell;
@@ -122,11 +123,57 @@ namespace MafiaCleanCity.Tests
                     lg.Verdict = "GP-RECOUVERT : " + ecran + "/" + chemin + " — le centre du bouton est recouvert par « " + couvreur
                                  + " » (raycastTarget, dessiné au-dessus) : un bouton actif que personne ne peut toucher ni voir";
                 }
+                string mort = RetourReleveHelper.DansLeCadre(canvas, largeur, hauteur, () => MortAuRaycast(b.gameObject, canvas, typeof(IPointerClickHandler)));
+                if (mort != null)
+                {
+                    string v = "GP-MORT : " + ecran + "/" + chemin + " — " + mort;
+                    lg.Verdict = lg.Verdict == null ? v : lg.Verdict + " | " + v;
+                }
                 if (statique != null) lg.Verdict = lg.Verdict == null ? statique : lg.Verdict + " | " + statique;
                 lignes.Add(lg);
                 if (regie.PistesVivantes != pistesAEntree) ambiance = true;   // le bouton a laissé la régie autrement : le repos partagé n'est plus sûr
             }
+            // les APPUIS LONGS (`LongPressButton`) se touchent aussi : même vrai raycast, sur le relevé de ce qu'ils reçoivent
+            foreach (LongPressButton appui in racine.GetComponentsInChildren<LongPressButton>(false))
+            {
+                string mort = RetourReleveHelper.DansLeCadre(canvas, largeur, hauteur, () => MortAuRaycast(appui.gameObject, canvas, typeof(IPointerDownHandler)));
+                if (mort == null) continue;
+                string chemin = RetourReleveHelper.Chemin(appui.transform);
+                lignes.Add(new LigneGp { Ecran = ecran, Etat = etat, Chemin = chemin, Pressable = false, NomCible = "", Pixels = -1,
+                                         Verdict = "GP-MORT : " + ecran + "/" + chemin + " — " + mort, SiteMembre = "" });
+            }
             return lignes;
+        }
+
+        /// <summary>Le VRAI raycast (celui du doigt) : au centre du bouton, le `GraphicRaycaster` du canvas doit rendre en tête un objet dont le clic remonte à CE
+        /// bouton. Le `PointerDown` simulé du relevé ne voit pas un bouton dont aucun `Graphic` ne reçoit le raycast. Nul = le doigt l'atteint.</summary>
+        public static string MortAuRaycast(GameObject b, Canvas canvas, System.Type geste)
+        {
+            Canvas sien = b.GetComponentInParent<Canvas>().rootCanvas;
+            var poses = new List<GraphicRaycaster>();
+            var tous = new List<RaycastResult>();
+            foreach (Canvas c in sien.GetComponentsInChildren<Canvas>(false))
+            {
+                var r = c.GetComponent<GraphicRaycaster>();
+                if (r == null) { r = c.gameObject.AddComponent<GraphicRaycaster>(); poses.Add(r); }
+            }
+            Canvas.ForceUpdateCanvases();
+            Camera camera = sien.renderMode == RenderMode.ScreenSpaceOverlay ? null : sien.worldCamera;
+            var rt = (RectTransform)b.transform;
+            var doigt = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(camera, rt.TransformPoint(rt.rect.center)) };
+            foreach (GraphicRaycaster r in sien.GetComponentsInChildren<GraphicRaycaster>(false))
+            {
+                var res = new List<RaycastResult>();
+                r.Raycast(doigt, res);
+                tous.AddRange(res);
+            }
+            foreach (GraphicRaycaster r in poses) Object.DestroyImmediate(r);
+            if (tous.Count == 0) return "le doigt au centre ne touche RIEN (aucun Graphic à raycastTarget)";
+            tous.Sort((x, y) => x.sortingOrder != y.sortingOrder ? y.sortingOrder.CompareTo(x.sortingOrder) : y.depth.CompareTo(x.depth));
+            GameObject tete = tous[0].gameObject;
+            GameObject recu = geste == typeof(IPointerClickHandler) ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(tete) : ExecuteEvents.GetEventHandler<IPointerDownHandler>(tete);
+            if (recu == b) return null;
+            return "le doigt au centre touche « " + tete.name + " », dont le clic ne remonte pas à ce bouton";
         }
 
         /// <summary>Deux photos de repos du même état, séparées de deux `Tick` (la durée du relevé d'un appui) : la seconde est LE repos, les

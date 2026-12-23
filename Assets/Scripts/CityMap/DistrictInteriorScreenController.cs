@@ -2420,6 +2420,7 @@ namespace MafiaCleanCity.CityMap
             Button b = Retour.NouveauBouton(go, fondPeint);
             b.transition = Selectable.Transition.None;
             b.targetGraphic = fond;
+            fond.raycastTarget = true;   // sans elle, le doigt traverse le geste de la fiche
             b.onClick.AddListener(action);
         }
 
