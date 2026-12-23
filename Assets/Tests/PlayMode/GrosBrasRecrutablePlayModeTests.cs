@@ -143,6 +143,30 @@ namespace MafiaCleanCity.Operational.Tests
             }
         }
 
+        /// <summary>Ouvrir un gros bras APRÈS un cuisinier, sans que ses bandes soient arrivées (ou si leur lecture échoue) : l'éditeur
+        /// du précédent ne reste pas sous le doigt.</summary>
+        [UnityTest]
+        public IEnumerator A4bis_AvantLesBandes_LeRosterSuffit()
+        {
+            var ecran = Famille();
+            ecran.RendreRosterDepuis(new[] { Rang("lt-cuisinier", "COOK"), Rang("lt-gros-bras", "MUSCLE") });
+            ecran.OpenLieutenant("lt-cuisinier");
+            ecran.RendreBandesPourTest(Bandes("COOK"));
+            yield return null;
+            Assert.IsTrue(Atteignable(Bouton("Action_attacher")), "contrôle : le cuisinier a son éditeur");
+
+            ecran.OpenLieutenant("lt-gros-bras");   // aucune bande neuve : `CurrentBands` est encore celui du cuisinier
+            yield return null;
+            Assert.AreEqual("COOK", ecran.CurrentArchetype, "précondition : la fenêtre que ce test garde");
+            Assert.IsFalse(Atteignable(Bouton("Action_attacher")));
+            Assert.IsFalse(Atteignable(Bouton("Action_donner_un_ordre")));
+        }
+
+        private static RosterRow Rang(string id, string role) => new RosterRow
+        {
+            lieutenant_id = id, name = id, archetype = role, op_state_band = "IDLE", rule_count_band = "NONE", tenure_bucket = "FRESH",
+        };
+
         [UnityTest]
         public IEnumerator A5_SansGrosBras_LeSousTitreEstAbsent_AvecUn_Present()
         {

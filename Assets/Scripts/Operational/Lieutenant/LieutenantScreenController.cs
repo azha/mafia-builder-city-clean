@@ -1953,6 +1953,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (recrutementDeplie) StartCoroutine(RafraichirBlocageRecrutement());   // TD-878 : les bandes du moment, à l'ouverture du panneau
         }
 
+        private bool detailMontre;   // le détail est-il à l'écran (posé par `MajVisibiliteDetail`)
+
         /// <summary>Montre ou cache les sections de détail selon qu'un lieutenant est ouvert.
         ///
         /// ⚠️ ELLES RESTENT ACTIVES, VOLONTAIREMENT. Un `SetActive(false)` les retirerait de
@@ -1963,11 +1965,19 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private void MajVisibiliteDetail()
         {
             bool detail = !string.IsNullOrEmpty(LastRecruitedId);
+            detailMontre = detail;
+            // Le rôle du lieutenant OUVERT : la rangée du roster le dit dès le toucher ; `CurrentBands` porte encore le précédent
+            // jusqu'au retour du GET (et pour toujours si le GET échoue).
+            string role = CurrentArchetype;
+            if (CurrentRoster != null)
+                foreach (var rang in CurrentRoster)
+                    if (rang != null && rang.lieutenant_id == LastRecruitedId) { role = rang.archetype; break; }
+            bool palette = RuleModel.AUnePalette(role);
             foreach (RectTransform sec in sectionsDetail)
             {
                 if (sec == null) continue;
                 // Pas d'éditeur de règles pour un rôle sans palette (le gros bras) : il n'aurait à offrir que les champs du cuisinier.
-                bool ouvert = detail && (sec != builderSection || RuleModel.AUnePalette(CurrentArchetype));
+                bool ouvert = detail && (palette || (sec != builderSection && sec != donnerOrdreSection));
                 CanvasGroup cg = sec.GetComponent<CanvasGroup>();
                 if (cg == null) cg = sec.gameObject.AddComponent<CanvasGroup>();
                 cg.alpha = ouvert ? 1f : 0f;
@@ -3558,7 +3568,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (promouvoirButton != null) promouvoirButton.gameObject.SetActive(ordre && b.standing_order.promotion_suggested);
             // « Donner un ordre » sème une règle de l'éditeur : sans palette, ce serait une règle de cuisinier signée pour un gros bras.
             if (donnerOrdreSection != null) donnerOrdreSection.gameObject.SetActive(b != null && fraicheur == "NONE" && RuleModel.AUnePalette(b.archetype));
-            MajVisibiliteDetail();   // les bandes viennent d'arriver : le rôle affiché peut avoir changé
+            if (detailMontre) MajVisibiliteDetail();   // les bandes viennent d'arriver : le rôle peut avoir changé (n'OUVRE jamais le détail)
             RenderPlans();
             // La fiabilité de chaque repère, à côté de lui, là où elle éclaire le choix (atelier 42 : « l’état du terrain · fiable »).
             foreach (var kv in repereButtons)
