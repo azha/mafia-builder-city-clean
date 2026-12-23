@@ -2951,6 +2951,7 @@ namespace MafiaCleanCity.CityMap
         {
             if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }   // détaché : pas deux panneaux le temps d'une image
             achatRoot = null; achatSortie = null; achatCta = null;
+            MontrerLEntreeDAchat(true);
             choixLe = null; choixContenu = null;
         }
 
@@ -2993,8 +2994,20 @@ namespace MafiaCleanCity.CityMap
             ConstruireAchat(AchatDuLocal.Etat.Choix);
         }
 
+        /// <summary>Juge visuel 23/12, B4 : l'entrée « Acheter un local » dépassait en pleine lumière au-dessus de son propre panneau. Elle s'efface tant qu'il est ouvert
+        /// (sans quitter la mise en page de la tête).</summary>
+        private void MontrerLEntreeDAchat(bool montree)
+        {
+            if (achatEntree == null) return;
+            CanvasGroup g = achatEntree.GetComponent<CanvasGroup>();
+            if (g == null) g = achatEntree.AddComponent<CanvasGroup>();
+            g.alpha = montree ? 1f : 0f;
+            g.blocksRaycasts = montree;
+        }
+
         private void ConstruireAchat(AchatDuLocal.Etat etat)
         {
+            MontrerLEntreeDAchat(false);
             // La position de la liste SURVIT à la reconstruction (toucher la 30ᵉ parcelle ne renvoie pas en haut) : lue avant de détruire.
             float positionGardee = choixContenu != null ? choixContenu.anchoredPosition.y : 0f;
             choixLe = null; choixContenu = null;

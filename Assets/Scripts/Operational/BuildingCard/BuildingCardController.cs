@@ -2167,6 +2167,20 @@ namespace MafiaCleanCity.Operational
             ajusteur.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             ajusteur.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
 
+            // Juge visuel 23/12, B2 : la feuille était un rectangle brut ; coins arrondis et liseré d'or, comme les autres plaques.
+            Image fondDeFeuille = card.GetComponent<Image>();
+            fondDeFeuille.sprite = ProceduralUI.RoundedRectMask(RayonDeLaFeuille);
+            fondDeFeuille.type = Image.Type.Sliced;
+            GameObject lisere = NewUI("Lisere", card.transform);
+            lisere.AddComponent<LayoutElement>().ignoreLayout = true;
+            Stretch((RectTransform)lisere.transform, Vector2.zero, Vector2.zero);
+            Image trait = lisere.AddComponent<Image>();
+            trait.sprite = ProceduralUI.RoundedRectOutline(RayonDeLaFeuille, 3f, Color.white);
+            trait.type = Image.Type.Sliced;
+            trait.color = DesignTokens.Current.hudHairlineGold;
+            trait.raycastTarget = false;
+
+            CouvrirLaFiche(root, card, cardRt);
             cardContent = cardRt;
 
             // ⛔ CENTRÉS — le canon en fait une PLAQUE, pas une ligne de texte. Mesuré par un juge
@@ -2567,6 +2581,33 @@ namespace MafiaCleanCity.Operational
             return text;
         }
 
+        private const int RayonDeLaFeuille = 24;
+
+        /// <summary>Juge visuel 23/12, B1 : ouverte depuis la fiche ① d'un bâtiment, la feuille était plus BASSE qu'elle et en laissait une bande au titre tranché.
+        /// Elle monte au moins jusqu'au haut de la fiche encore ouverte dessous.</summary>
+        private static void CouvrirLaFiche(Transform root, GameObject card, RectTransform cardRt)
+        {
+            var parent = root as RectTransform;
+            var fiche = root.Find("DistrictInteriorRoot/FicheBatiment") as RectTransform;
+            if (parent == null || fiche == null || !fiche.gameObject.activeInHierarchy) return;
+            var coins = new Vector3[4];
+            fiche.GetWorldCorners(coins);
+            float hautDeLaFiche = parent.InverseTransformPoint(coins[1]).y - parent.rect.yMin;
+            card.AddComponent<LayoutElement>().minHeight = Mathf.Max(0f, hautDeLaFiche - cardRt.anchoredPosition.y);
+        }
+
+        /// <summary>Juge visuel 23/12, B3 : le geste du pupitre était un filet de 34 u au corps 15. Il prend la taille et la forme d'un bouton.</summary>
+        private static void HabillerLeGeste(Button b)
+        {
+            b.GetComponent<LayoutElement>().minHeight = HauteurDuGesteDuPupitre;
+            TextMeshProUGUI mot = b.GetComponentInChildren<TextMeshProUGUI>();
+            mot.fontSize = CorpsDuGesteDuPupitre;
+            MafiaCleanCity.Shell.PiedDEcran.StylerLeBouton(b.gameObject, mot);
+        }
+
+        public const float HauteurDuGesteDuPupitre = 110f;
+        public const float CorpsDuGesteDuPupitre = 34f;
+
         private Button AddActionButton(Transform parent, string idStable, string label, UnityEngine.Events.UnityAction onClick)
         {
             GameObject btn = NewUI("Action_" + idStable, parent);
@@ -2688,8 +2729,8 @@ namespace MafiaCleanCity.Operational
                             "Le prix n’est pas arrivé. Pas de commande sans prix.", null));
                         break;
                     }
-                    AddActionButton(actionBar, "commander", CommanderLabel(precurseur),
-                        () => StartCoroutine(OrderPrecursor(precurseur, UnitesDuPupitre)));
+                    HabillerLeGeste(AddActionButton(actionBar, "commander", CommanderLabel(precurseur),
+                        () => StartCoroutine(OrderPrecursor(precurseur, UnitesDuPupitre))));
                     AddLigneDuGeste("Bloc", PhraseDuPrix(montant));
                     AddLigneDuGeste("Bloc", Cle("bloc", "il en faut avant de rallumer"));
                     break;
@@ -2708,8 +2749,8 @@ namespace MafiaCleanCity.Operational
                         if (avecReplique) AddReplique(Cle("replique", "«\u00A0L’étagère est refaite. Dites-moi combien de passes, et j’allume.\u00A0»"));
                         AddRefiningPassesSelector(actionBar);
                     }
-                    AddActionButton(actionBar, "allumer_le_feu", Cle("action", "Allumer le feu"),
-                        () => StartCoroutine(ash ? StartCookAsh() : StartCook()));
+                    HabillerLeGeste(AddActionButton(actionBar, "allumer_le_feu", Cle("action", "Allumer le feu"),
+                        () => StartCoroutine(ash ? StartCookAsh() : StartCook())));
                     if (ash) AddLigneDuGeste("Bloc", Cle("bloc", "ça consomme un lot de lys de verre"));
                     break;
                 case GesteDuPupitre.EnCuisson:
@@ -2729,8 +2770,8 @@ namespace MafiaCleanCity.Operational
                         AddLigneDuGeste("Bloc", Cle("bloc", "Vous n’avez pas de coin de vente où l’envoyer."));
                     else
                     {
-                        AddActionButton(actionBar, "faire_sortir_la_marchandise", Cle("action", "Faire sortir la marchandise"),
-                            () => StartCoroutine(FaireSortirLaMarchandise()));
+                        HabillerLeGeste(AddActionButton(actionBar, "faire_sortir_la_marchandise", Cle("action", "Faire sortir la marchandise"),
+                            () => StartCoroutine(FaireSortirLaMarchandise())));
                         AddLigneDuGeste("Bloc", Cle("bloc", "vers le coin de vente"));
                     }
                     break;
