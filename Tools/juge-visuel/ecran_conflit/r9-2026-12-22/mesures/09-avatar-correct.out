@@ -1,0 +1,65 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+ref  cercle x[89..211] y[679..800]  px dans le cercle=9840
+ref  teinte dominante DU DISQUE = (221, 211, 192)  (71.2 % du disque)
+ref  AIRE de la silhouette = 2627 px  (26.7 % du disque)
+ref  bbox silhouette x[29..94] y[34..111] (coordonnees relatives au cercle)
+ref  profil : rangee -> [x min..x max] relatif, nb de morceaux
+   y=  0  -
+   y=  5  -
+   y= 10  -
+   y= 15  -
+   y= 20  -
+   y= 25  -
+   y= 30  -
+   y= 35  x[ 54.. 69] larg= 16  px= 16  morceaux=1
+   y= 40  x[ 50.. 73] larg= 24  px= 24  morceaux=1
+   y= 45  x[ 48.. 75] larg= 28  px= 28  morceaux=1
+   y= 50  x[ 48.. 75] larg= 28  px= 28  morceaux=1
+   y= 55  x[ 48.. 75] larg= 28  px= 28  morceaux=1
+   y= 60  x[ 49.. 74] larg= 26  px= 26  morceaux=1
+   y= 65  x[ 53.. 70] larg= 18  px= 18  morceaux=1
+   y= 70  -
+   y= 75  x[ 52.. 71] larg= 20  px= 10  morceaux=2
+   y= 80  x[ 50.. 73] larg= 24  px= 24  morceaux=1
+   y= 85  x[ 41.. 82] larg= 42  px= 42  morceaux=1
+   y= 90  x[ 36.. 87] larg= 52  px= 52  morceaux=1
+   y= 95  x[ 32.. 91] larg= 60  px= 60  morceaux=1
+   y=100  x[ 30.. 93] larg= 64  px= 64  morceaux=1
+   y=105  x[ 29.. 94] larg= 66  px= 66  morceaux=1
+   y=110  x[ 35.. 87] larg= 53  px= 53  morceaux=1
+   y=115  -
+   y=120  -
+ref  CONTROLE NEGATIF : parchemin nu a droite du cercle -> 0/300 px d'encre (attendu 0)
+
+cap  cercle x[90..212] y[750..871]  px dans le cercle=9840
+cap  teinte dominante DU DISQUE = (221, 211, 192)  (66.9 % du disque)
+cap  AIRE de la silhouette = 2977 px  (30.3 % du disque)
+cap  bbox silhouette x[30..93] y[32..114] (coordonnees relatives au cercle)
+cap  profil : rangee -> [x min..x max] relatif, nb de morceaux
+   y=  0  -
+   y=  5  -
+   y= 10  -
+   y= 15  -
+   y= 20  -
+   y= 25  -
+   y= 30  -
+   y= 35  x[ 54.. 68] larg= 15  px= 15  morceaux=1
+   y= 40  x[ 51.. 73] larg= 23  px= 23  morceaux=1
+   y= 45  x[ 45.. 76] larg= 32  px= 32  morceaux=1
+   y= 50  x[ 42.. 80] larg= 39  px= 27  morceaux=2
+   y= 55  x[ 41.. 81] larg= 41  px= 18  morceaux=2
+   y= 60  x[ 39.. 83] larg= 45  px= 23  morceaux=2
+   y= 65  x[ 39.. 82] larg= 44  px= 21  morceaux=2
+   y= 70  x[ 38.. 84] larg= 47  px= 26  morceaux=2
+   y= 75  x[ 37.. 85] larg= 49  px= 31  morceaux=2
+   y= 80  x[ 38.. 84] larg= 47  px= 41  morceaux=2
+   y= 85  x[ 38.. 84] larg= 47  px= 47  morceaux=1
+   y= 90  x[ 39.. 84] larg= 46  px= 46  morceaux=1
+   y= 95  x[ 34.. 88] larg= 55  px= 55  morceaux=1
+   y=100  x[ 31.. 91] larg= 61  px= 61  morceaux=1
+   y=105  x[ 30.. 93] larg= 64  px= 64  morceaux=1
+   y=110  x[ 35.. 87] larg= 53  px= 53  morceaux=1
+   y=115  -
+   y=120  -
+cap  CONTROLE NEGATIF : parchemin nu a droite du cercle -> 0/300 px d'encre (attendu 0)

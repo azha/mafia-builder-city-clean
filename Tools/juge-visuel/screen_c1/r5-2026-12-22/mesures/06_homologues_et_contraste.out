@@ -1,0 +1,50 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+
+== 1. 'CE MATIN' en-tete de CARTE (homologue strict : meme conteneur, cran fresh) ==
+  REF125  bbox = (840, 891, 958, 905)
+  CAP2400 bbox = (844, 968, 963, 982)
+  (bord droit de la carte : REF ~997, CAP ~1001)
+  rappel breve : REF 'CE MATIN' et CAP 'CE MATIN' — meme conteneur breve
+  REF125  breve bbox = (848, 1245, 997, 1271)
+  CAP2400b breve bbox = (851, 1828, 1001, 1855)
+
+== 2. REMBOURRAGE DE CARTE : le +5 px est-il systematique ? ==
+  CAP2400 carte bord_bas=926 -> nom dore bbox=(115, 961, 478, 980)  pad_haut=34
+  CAP2400 carte bord_bas=1210 -> nom dore bbox=(115, 1245, 478, 1264)  pad_haut=34
+  CAP2400 carte bord_bas=1543 -> nom dore bbox=(115, 1578, 629, 1597)  pad_haut=34
+  REF125  carte bord_bas=856 -> nom dore bbox=(118, 886, 633, 906)  pad_haut=29
+
+== 3. MASQUE DE LA LISTE : encre sous le bord bas du conteneur ? ==
+  CAP2400  pixels > 45 entre le bord bas (1931) et le CTA (1964) : 0
+  CAP1920  pixels > 45 entre le bord bas (1451) et le CTA (1484) : 0
+  REF125   meme bande (1870..1900) : 0  (temoin)
+
+== 4. CENTRAGE : artefact d'interlettrage (ink centre vs centre du panneau) ==
+  panneau : REF centre 539.5 (21..1058) | CAP centre 539.5 (18..1061)
+  titre       [REF125  ] bbox=(307, 513, 762, 573) largeur=456 centre=534.5
+  titre       [CAP2400 ] bbox=(313, 585, 768, 644) largeur=456 centre=540.5
+  sous-titre  [REF125  ] bbox=(299, 589, 771, 608) largeur=473 centre=535.0
+  sous-titre  [CAP2400 ] bbox=(303, 660, 775, 680) largeur=473 centre=539.0
+  CTA texte   [REF125  ] bbox=(325, 1930, 748, 1958) largeur=424 centre=536.5
+  CTA texte   [CAP2400 ] bbox=(325, 1993, 751, 2021) largeur=427 centre=538.0
+  note        [REF125  ] bbox=(104, 2018, 975, 2041) largeur=872 centre=539.5
+  note        [CAP2400 ] bbox=(104, 2078, 975, 2101) largeur=872 centre=539.5
+
+== 5. CONTRASTES WCAG (encre mesuree par 04 / fond mesure par 04-05) ==
+  cas                                    REF     CAP  delta
+  titre or / fond de plaque            11.84   11.90  +0.06
+  sous-titre / fond de plaque           8.39    8.44  +0.05
+  chiffre cyan / fond de tuile         10.69   10.47  -0.22
+  libelle / fond de tuile               6.06    5.94  -0.12
+  nom du journal / fond de carte       11.32   11.55  +0.23
+  titre de carte / fond de carte       13.57   13.85  +0.28
+  quartier / fond de carte              4.63    4.73  +0.10
+  CE MATIN / fond de carte             11.32   11.55  +0.23
+  fading / fond de carte                8.02    8.19  +0.17
+  CTA texte / fond du bouton           11.22   11.44  +0.22
+  note grise / fond du panneau          6.55    6.47  -0.08
+  note doree / fond du panneau         12.52   12.34  -0.18
+  CONTROLE NEGATIF : titre creme vs quartier gris sur fond de carte -> 13.57 vs 4.63

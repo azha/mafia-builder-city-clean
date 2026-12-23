@@ -41,7 +41,8 @@ namespace MafiaCleanCity.Operational.Exceptions
         private static Color Creme2 => DesignTokens.Current.hudCremeSecondary;
         private static Color OrVif => DesignTokens.Current.hudMoneyGold;
 
-        /// <summary>La rangée `.parle{display:flex; gap:10px; align-items:flex-end}` — la bulle s'étire sur sa hauteur.</summary>
+        /// <summary>La rangée `.parle{display:flex; gap:10px; align-items:flex-end}` — chaque écran règle ensuite l'expansion verticale
+        /// (⑨ : coupée après construction ; ⑩ : `EpouserLeTexte`).</summary>
         public RectTransform ConstruireRangee(Transform parent, float ecartCss)
         {
             RectTransform rangee = (RectTransform)NewUI("Parle", parent).transform;
@@ -54,7 +55,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         }
 
         /// <summary>⑩ (relecture f1 §I.6, planche A2 de 20260926-044215) : la bulle ÉPOUSE son texte au lieu d'être étirée sur la
-        /// hauteur de la rangée — « un grand vide sous la réplique ». La rangée de ⑨ garde l'étirement (`.parle{align-items:flex-end}`,
+        /// hauteur de la rangée — « un grand vide sous la réplique ». ⑨ garde la bulle en bas (`.parle{align-items:flex-end}`,
         /// cadre 14) ; ⑩ n'est pas un comptoir : le haut de la carte porte la parole, les options suivent. Pur sur la rangée.</summary>
         public static void EpouserLeTexte(RectTransform rangee)
         {
@@ -86,8 +87,8 @@ namespace MafiaCleanCity.Operational.Exceptions
             Image verreImg = verre.AddComponent<Image>();
             verreImg.sprite = ProceduralUI.LinearGradient(64, 160f, VerreBulleHaut, VerreBulleBas);
             verreImg.raycastTarget = false;
-            Filet(bulle.transform, "Bord", 0f, PxI(14f), Mathf.Max(1f, Px(1f)), Hex("#ffffff2a"));
-            Queue(rangee, bulle.transform.GetSiblingIndex());
+            Filet(bulle.transform, "Bord", 0f, PxI(14f), Mathf.Max(1f, Px(1f)), BordBulle);
+            Queue(rangee);
 
             VerticalLayoutGroup v = bulle.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxI(12f), PxI(12f), PxI(9f), PxI(9f));
@@ -125,6 +126,8 @@ namespace MafiaCleanCity.Operational.Exceptions
             TextMeshProUGUI dit = Texte(bulle.transform, "Replique", replique, 13f, Creme);
             dit.font = DesignTokens.Current.hudSerifFont;
             dit.enableWordWrapping = true;
+            // `.bulle p{line-height:1.3}` : TMP AJOUTE des centièmes de cadratin à l'interligne naturel de la police (juge r2 C5).
+            dit.lineSpacing = (1.3f - dit.font.faceInfo.lineHeight / dit.font.faceInfo.pointSize) * 100f;
             // ⚠️ Texte du PRODUCTEUR : chrome, suivi au composant et pas au corpus (il peut porter des chiffres — en-tête R2.2).
             return bulle;
         }
@@ -151,9 +154,10 @@ namespace MafiaCleanCity.Operational.Exceptions
 
         /// <summary>`.bulle::before{left:-7px; bottom:10px; 12×12; rotate(45deg)}` — la queue qui pointe vers le médaillon, de la
         /// couleur du bas du verre. Elle DÉBORDE de la bulle (qui masque ses enfants) : elle vit donc dans la rangée `.parle`,
-        /// hors mise en page, JUSTE AVANT la bulle, placée par ancres depuis la CSS — médaillon 60 + écart 10 − 7 px de
-        /// débord, 10 px du bas (la rangée étire la bulle sur sa hauteur : leurs bas coïncident).</summary>
-        private void Queue(Transform rangee, int rangBulle)
+        /// hors mise en page, JUSTE APRÈS la bulle — un `::before` se peint PAR-DESSUS le bord de son porteur : dessous, le liseré
+        /// barrait la jonction (juge r2 B7). Elle porte ses deux bords sortants, placée par ancres depuis la CSS — médaillon 60 + écart 10 − 7 px de
+        /// débord, 10 px du bas (la bulle est posée au bas de la rangée : leurs bas coïncident).</summary>
+        private void Queue(Transform rangee)
         {
             GameObject q = NewUI("QueueBulle", rangee);
             q.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -166,7 +170,35 @@ namespace MafiaCleanCity.Operational.Exceptions
             Image img = q.AddComponent<Image>();
             img.color = VerreBulleBas;
             img.raycastTarget = false;
-            q.transform.SetSiblingIndex(rangBulle);
+            // CSS `border-left` + `border-bottom` sous `rotate(45deg)` horaire ; ici la rotation est ANTI-horaire : gauche + HAUT.
+            float trait = Mathf.Max(1f, Px(1f));
+            BordDeQueue(q.transform, "FiletGauche", Vector2.zero, new Vector2(0f, 1f), new Vector2(trait, 0f));
+            BordDeQueue(q.transform, "FiletHaut", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, trait));
+        }
+
+        private static void BordDeQueue(Transform queue, string nom, Vector2 ancreMin, Vector2 ancreMax, Vector2 taille)
+        {
+            GameObject go = NewUI(nom, queue);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = ancreMin; rt.anchorMax = ancreMax;
+            rt.pivot = ancreMin;                                       // gauche : pivot en bas à gauche ; haut : en haut à gauche
+            if (ancreMin.y > 0f) rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = taille;
+            rt.anchoredPosition = Vector2.zero;
+            Image img = go.AddComponent<Image>();
+            img.color = BordBulle;
+            img.raycastTarget = false;
+        }
+
+        /// <summary>`border:1px solid #ffffff2a` sur le verre de la bulle : l'opacité CSS est en sRGB, Unity compose en linéaire
+        /// (juge r2 B6 : recopiée, elle sortait 1,7× trop claire). Fond : le milieu du dégradé du verre.</summary>
+        private static Color BordBulle
+        {
+            get
+            {
+                Color fond = Color.Lerp(Hex("#1c283c"), DesignTokens.Current.hudBarGlassBottom, 0.5f);
+                return new Color(1f, 1f, 1f, ProceduralUI.AlphaSrgbVersLineaire(Color.white, fond, 0x2a / 255f));
+            }
         }
 
         /// <summary>Le « B » or-vif de la ville (`.ville-b`, Georgia gras), dans un médaillon sans buste.</summary>

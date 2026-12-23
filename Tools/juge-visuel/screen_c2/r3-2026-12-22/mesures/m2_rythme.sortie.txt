@@ -1,0 +1,45 @@
+
+===== REF140 — cadre140-1080x2102.png — 1080x2102 =====
+  cerne : (21,452)-(1058,2078)  W=1038  H=1627
+  -- filets #2a3648 (boîtes internes) --
+     y   481..483    dy_cerne=   29  =   2.79 % de W
+     y   679..681    dy_cerne=  227  =  21.87 % de W
+     y   790..792    dy_cerne=  338  =  32.56 % de W
+     y   825..827    dy_cerne=  373  =  35.93 % de W
+     y  1611..1613   dy_cerne= 1159  = 111.66 % de W
+     y  1647..1649   dy_cerne= 1195  = 115.13 % de W
+     y  1917..1919   dy_cerne= 1465  = 141.14 % de W
+  -- filets #b08d3e (règle sous l'enseigne, cadre du CTA) --
+     y   640..646    dy_cerne=  188  =  18.11 % de W
+     y  1952..1954   dy_cerne= 1500  = 144.51 % de W
+     y  2044..2046   dy_cerne= 1592  = 153.37 % de W
+
+===== CAP2400 — E10_Filire_1080x2400.png — 1080x2400 =====
+  cerne : (18,522)-(1061,2133)  W=1044  H=1612
+  -- filets #2a3648 (boîtes internes) --
+     y   551..553    dy_cerne=   29  =   2.78 % de W
+     y   750..752    dy_cerne=  228  =  21.84 % de W
+     y   862..864    dy_cerne=  340  =  32.57 % de W
+     y   897..900    dy_cerne=  375  =  35.92 % de W
+     y  1651..1654   dy_cerne= 1129  = 108.14 % de W
+     y  1687..1689   dy_cerne= 1165  = 111.59 % de W
+     y  1925..1928   dy_cerne= 1403  = 134.39 % de W
+  -- filets #b08d3e (règle sous l'enseigne, cadre du CTA) --
+     y   710..716    dy_cerne=  188  =  18.01 % de W
+     y  1961..1963   dy_cerne= 1439  = 137.84 % de W
+     y  2053..2055   dy_cerne= 1531  = 146.65 % de W
+
+===== CAP1920 — E10_Filire_1080x1920.png — 1080x1920 =====
+  cerne : (18,421)-(1061,1653)  W=1044  H=1233
+  -- filets #2a3648 (boîtes internes) --
+     y   450..452    dy_cerne=   29  =   2.78 % de W
+     y   648..651    dy_cerne=  227  =  21.74 % de W
+     y   760..763    dy_cerne=  339  =  32.47 % de W
+     y   796..798    dy_cerne=  375  =  35.92 % de W
+     y  1171..1174   dy_cerne=  750  =  71.84 % de W
+     y  1207..1209   dy_cerne=  786  =  75.29 % de W
+     y  1445..1448   dy_cerne= 1024  =  98.08 % de W
+  -- filets #b08d3e (règle sous l'enseigne, cadre du CTA) --
+     y   608..615    dy_cerne=  187  =  17.91 % de W
+     y  1481..1483   dy_cerne= 1060  = 101.53 % de W
+     y  1573..1575   dy_cerne= 1152  = 110.34 % de W

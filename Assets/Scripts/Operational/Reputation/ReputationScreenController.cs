@@ -126,6 +126,7 @@ namespace MafiaCleanCity.Operational
         private const float CssPannTexte     = 6.6f;
         private const float CssCtaPad        = 8f;
         private const float CssCtaCorps      = 8.5f;
+        private const float CssCtaBord       = 1f;     // `.cta6{border:1px}` : la boîte CSS = 8,5 + 2×8 + 2×1
         private const float CssPiedHaut      = 9f;
 
         // ── HAUTEURS DE BLOC, lues à la source : `H_FIXE` et `H_MIROIR` de
@@ -135,7 +136,7 @@ namespace MafiaCleanCity.Operational
         //    faisaient plus du double de leur hauteur et le bloc portrait laissait un grand vide.
         //    Une garde structurelle ne voit pas ça — c'est l'angle mort A3, « l'effet des
         //    espacements n'est pas vérifié », et il ressort une deuxième fois.
-        private const float CssHEnseigne  = 51f;
+        private const float CssHEnseigne  = 52.8f;   // filet bas mesuré à 190 px de la référence (×3,6)
         // ⚠️ 32 et non 42, et c'est l'IMAGE qui tranche, pas la constante. `H_FIXE['compteurs']`
         //    vaut 42, mais le juge visuel a mesuré la rangée à 32,0 px CSS sur la référence pour
         //    42,2 en jeu (+31,9 %), avec un padding bas de 13,6 contre 5,3 — la signature d'un bloc
@@ -153,7 +154,9 @@ namespace MafiaCleanCity.Operational
         //    51 + 42 + 188 + 74 + 52 = 407, + 34 = 441 ≤ 462. Avec 172, le contenu du portrait
         //    (8 + 12,3 + 119 + 16,75 + 8,25 + 9 = 173,3 px CSS) ne rentrait pas dans sa propre
         //    boîte et le buste passait par-dessus le verdict.
-        private const float CssHMiroir    = 188f;
+        // 22/12 (campagne pixel) : 213 et non 188. 8 + 182,7 (`CssHCarteMiroir`) + 8 = 198,7 > 188, la carte sortait du panneau ;
+        // la référence donne 767 px / 3,6 = 213. Somme : 13 + 52,8 + 32 + 213 + 74 + 40,5 (pied) + 36 (gouttières) = 461,3 ≤ 462.
+        private const float CssHMiroir    = 213f;
         private const float CssHCarteMiroir = 182.7f;  // le contenu du bloc, mesuré sur la maquette
         private const float CssPiedPadHaut =  9f;   // `.pied{padding:9px 13px 14px}`
         private const float CssPiedPadBas  = 14f;
@@ -165,8 +168,6 @@ namespace MafiaCleanCity.Operational
         /// Elle n'est pas dérivée d'un padding CSS : elle est lue sur l'image ratifiée.</summary>
         private const float CssMargeBasseCadre = 24f / 3.6f;
         private const float CssEnseignePadX = 11f;  // `.enseigne{padding:7px 11px 8px}`
-        private const float CssRefletY    = 62f;   // 34,7 % de la course de `%(p)s-scan`
-        private const float CssRefletHaut =  2f;   // `.elast::after{height:2px}`
         private const float CssVerdictTitre   = 10f;   // `.verdict b`  — serif 700
         private const float CssVerdictLegende = 6.4f;  // `.verdict span`
         private const float CssVerdictEcart   = 8f;    // `.verdict` gap
@@ -1121,42 +1122,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(go, ReputationResolvers.Fond2);
             Contour(go, ReputationResolvers.Lisere);
 
-            // ⛔ LE REFLET — c'est lui qui fait de ce panneau une GLACE, et donc qui justifie le
-            // titre « Le miroir ». Il manquait entièrement : le juge visuel l'a mesuré à 6,6 % de
-            // score de détection contre 67,7 % sur la référence, aux deux résolutions.
-            // ★ « L'écran s'appelle Le miroir et ne montre plus de miroir » — un élément d'IDENTITÉ
-            //   ne se remarque pas dans une revue de code, seulement dans l'image.
-            //
-            // La maquette l'anime (`.elast::after`, chassis6.py:129-131) : une ligne de scan qui
-            // descend de -6 px à 190 px en 7,5 s, opacité 0,45 entre 12 % et 88 % de la course.
-            // Le rendu de référence est FIGÉ par `animation-delay:-2.6s`, soit 34,7 % de course :
-            //     -6 + 0,347 × (190 + 6) = 62 px CSS sous le haut du bloc
-            // — ce que le juge retrouve indépendamment à y=301,7 dans l'image entière.
-            // ⚠️ On pose donc un filet STATIQUE à cette position, et non une animation : cet écran
-            // est vérifié « 0 pixel différent entre T et T+1 s » (prouvé, 2 073 600 pixels), et
-            // animer casserait cette garde pour un gain que la référence ne montre pas.
-            GameObject reflet = NouveauUI("Reflet", go.transform);
-            Image refImg = reflet.AddComponent<Image>();
-            refImg.sprite = ProceduralUI.HorizontalFade(256, 0.5f, 0f);
-            Color cyanReflet = ReputationResolvers.Cyan;
-            // 0,45 est l'opacité de la CSS, mais le rendu mesuré sortait à +118,7 de surcroît pour
-            // +73 en maquette, soit 1,6× — le trait se lisait « comme une affordance d'interface
-            // inexistante » plutôt que comme un reflet. Le mélange n'est pas le même que celui du
-            // navigateur ; on cale donc sur l'EFFET mesuré et on le dit, plutôt que de garder une
-            // valeur juste sur le papier qui rend faux à l'écran.
-            cyanReflet.a = 0.45f * (73f / 118.7f);
-            refImg.color = cyanReflet;
-            refImg.raycastTarget = false;
-            // Décor : jamais une colonne du HorizontalLayoutGroup — c'est la classe que la garde
-            // B3S3 ferme, et elle avait déjà trouvé cinq instances de ce défaut sur cet écran.
-            reflet.AddComponent<LayoutElement>().ignoreLayout = true;
-            RectTransform rrt = (RectTransform)reflet.transform;
-            rrt.anchorMin = new Vector2(0f, 1f); rrt.anchorMax = new Vector2(1f, 1f);
-            rrt.pivot = new Vector2(0.5f, 1f);
-            rrt.offsetMin = new Vector2(0f, 0f); rrt.offsetMax = new Vector2(0f, 0f);
-            rrt.anchoredPosition = new Vector2(0f, -Px(CssRefletY));
-            rrt.sizeDelta = new Vector2(0f, Px(CssRefletHaut));
-
+            // Pas de reflet : la maquette a retiré le balayage cyan `.elast::after` (atelier 9469d5a, ruling du 07/10).
 
             // ⛔ LE NIVEAU `.mir6` MANQUAIT, et c'est lui qui décide OÙ va le mou de la page.
             // La maquette empile deux conteneurs, pas un :
@@ -1261,10 +1227,11 @@ namespace MafiaCleanCity.Operational
             hv.childControlWidth = true; hv.childControlHeight = true;
             hv.childForceExpandWidth = false; hv.childForceExpandHeight = false;
             hv.childAlignment = TextAnchor.LowerLeft;   // `align-items:baseline`, au plus près
+            hv.padding = new RectOffset(0, 0, PxTrait(2f), 0);   // `.verdict{margin-top:2px}`
 
             verdictTitre = NouveauTexte(verdictGo.transform, "Titre", "",
                 CssVerdictTitre, ReputationResolvers.Muet, DesignTokens.Current.hudSerifFont,
-                1f);  // interligne maquette — .verdict b{font:700 10px/1}
+                1.2f);  // interligne maquette — .rep6 .verdict b{font:700 10px/1.2}
             verdictTitre.fontStyle = TMPro.FontStyles.Bold;   // maquette : .verdict b, 700 10px
 
             // La légende ne dépend d'AUCUN état : c'est la même phrase dans les six vues de la
@@ -1272,21 +1239,10 @@ namespace MafiaCleanCity.Operational
             // futur oublie de la réécrire et laisse une colonne sans son explication.
             NouveauTexte(verdictGo.transform, "Legende", Lib("ce qu’il a absorbé de vos règles"),
                 CssVerdictLegende, ReputationResolvers.Muet, DesignTokens.Current.primaryFont,
-                1.2f);  // interligne maquette — .pcle{font:5.2px/1.2}
+                1.3f);  // interligne maquette — .rep6 .verdict span{font:6.4px/1.3}
 
             for (int i = 0; i < 4; i++)
                 voyants[i] = TellVoyant.Construire(lect.transform, this);
-
-            // ⛔ LE REFLET REMONTE AU-DESSUS DE TOUT — ICI, et pas à sa création.
-            // ⚠️ Je l'avais déjà « corrigé » au tour précédent par un `SetAsLastSibling()` posé
-            // juste après sa création… c'est-à-dire AVANT que `Mir6` et la carte du portrait
-            // n'existent. Il était donc bien dernier — d'une fratrie qui n'avait pas encore ses
-            // autres membres. Le juge l'a mesuré : reflet strictement NUL de x=118 à x=470, toute
-            // la largeur de la carte, par deux instruments indépendants.
-            // ★ `SetAsLastSibling` ordonne au moment où on l'appelle, pas au moment du rendu. Un
-            //   correctif d'ORDRE dépend de l'instant où il s'exécute — c'est la même famille que
-            //   la conversion d'échelle faite avant que le canvas ait sa taille.
-            reflet.transform.SetAsLastSibling();
         }
 
         private TextMeshProUGUI pannSurTitre, pannTitre, pannTexte;
@@ -1375,8 +1331,8 @@ namespace MafiaCleanCity.Operational
             Etirer(lrt, Px(CssCtaPad));
 
             LayoutElement le = cta.AddComponent<LayoutElement>();
-            le.minHeight = Px(CssCtaCorps + 2f * CssCtaPad);
-            le.preferredHeight = Px(CssCtaCorps + 2f * CssCtaPad);
+            le.minHeight = Px(CssCtaCorps + 2f * (CssCtaPad + CssCtaBord));
+            le.preferredHeight = le.minHeight;
             // Le PIED lui-même doit réserver sa hauteur au layout de `corps`, sinon il se réduit
             // à zéro et le CTA déborde hors du cadre — mesuré sur la capture du run 14.
             // ⛔ LE PADDING DU PIED EST ASYMÉTRIQUE : `.pied{padding:9px 13px 14px}` — 9 au-dessus
@@ -1388,7 +1344,7 @@ namespace MafiaCleanCity.Operational
             // ★ Le bloc avait pourtant la BONNE hauteur (52). C'est sa garniture interne qui
             //   manquait — une hauteur juste ne dit rien de ce qui se passe à l'intérieur.
             LayoutElement pied = go.AddComponent<LayoutElement>();
-            pied.minHeight = Px(CssCtaCorps + 2f * CssCtaPad + CssPiedPadBas);
+            pied.minHeight = Px(CssCtaCorps + 2f * (CssCtaPad + CssCtaBord) + CssPiedPadBas);
             pied.preferredHeight = pied.minHeight;
             pied.flexibleHeight = 0f;
             VerticalLayoutGroup vp = go.AddComponent<VerticalLayoutGroup>();

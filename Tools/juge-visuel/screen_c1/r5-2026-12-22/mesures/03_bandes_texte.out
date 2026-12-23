@@ -1,0 +1,57 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT REF170    reference-fraicheurs-1080x2102.png   (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+
+-- TITRE+SOUS-TITRE ref  [REF125] x280..800 y470..640 seuil=110
+     y 513..573  h=61
+     y 589..608  h=20
+-- TITRE+SOUS-TITRE cap  [CAP2400] x280..800 y540..710 seuil=110
+     y 585..644  h=60
+     y 660..680  h=21
+-- COMPTEURS ref  [REF125] x60..1020 y660..800 seuil=110
+     y 701..739  h=39
+     y 757..758  h=2
+     y 761..774  h=14
+-- COMPTEURS cap  [CAP2400] x60..1020 y730..870 seuil=110
+     y 772..810  h=39
+     y 828..830  h=3
+     y 832..845  h=14
+-- CARTE ref (nom+titre+quartier+puce)  [REF125] x110..980 y860..1190 seuil=90
+     y 886..906  h=21
+     y 926..928  h=3
+     y 957..990  h=34
+     y 1008..1049  h=42
+     y 1066..1085  h=20
+     y 1121..1135  h=15
+-- CARTE cap (nom+titre+quartier)  [CAP2400] x110..980 y930..1195 seuil=90
+     y 961..982  h=22
+     y 1001..1004  h=4
+     y 1032..1073  h=42
+     y 1086..1122  h=37
+     y 1138..1152  h=15
+-- BREVE selec ref  [REF125] x150..980 y1205..1310 seuil=90
+     y 1205..1205  h=1
+     y 1229..1283  h=55
+     y 1308..1309  h=2
+-- BREVE selec cap_bas  [CAP2400b] x150..980 y1790..1892 seuil=90
+     y 1790..1790  h=1
+     y 1814..1847  h=34
+     y 1850..1867  h=18
+     y 1890..1891  h=2
+-- CTA ref  [REF125] x320..760 y1905..1995 seuil=110
+     y 1930..1933  h=4
+     y 1935..1958  h=24
+     y 1993..1994  h=2
+-- CTA cap  [CAP2400] x320..760 y1967..2056 seuil=110
+     y 1967..1967  h=1
+     y 1993..2021  h=29
+     y 2054..2055  h=2
+-- NOTE ref  [REF125] x100..990 y2000..2070 seuil=80
+     y 2018..2041  h=24
+-- NOTE cap  [CAP2400] x100..990 y2060..2125 seuil=80
+     y 2078..2101  h=24
+
+== CONTROLE POSITIF (01) : plaque de titre + filet d'or ==
+  REF125  x=540 y=483 -> (42, 54, 72)  y=643 -> (176, 141, 62)
+  CAP2400 x=540 y=553 -> (42, 53, 73)  y=713 -> (176, 141, 61)

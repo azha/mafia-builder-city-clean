@@ -1,0 +1,16 @@
+md5 reference commitée : 0de544bca29d47d8f376db84b0594ed5
+md5 cadre 137 rendu    : 0de544bca29d47d8f376db84b0594ed5   (identiques ⇒ pipeline de rendu validé)
+== cadre 137  taille=1080x2102  rangées or larges : [(452, 454), (640, 646), (1902, 1904), (1993, 1995), (2076, 2078)]
+== cadre 140  taille=1080x2102  rangées or larges : [(452, 454), (640, 646), (1952, 1954), (2044, 2046), (2076, 2078)]
+== cadre 141  taille=1080x2102  rangées or larges : [(452, 454), (640, 646), (2076, 2078)]
+== capture 2400  taille=1080x2400  rangées or larges : [(522, 525), (680, 687), (1958, 1960), (2049, 2052)]
+
+2e compteur, lignes d'encre :
+  cadre 140 : [(701, 739), (760, 775)]
+  cadre 141 : [(701, 741), (760, 775)]
+  capture   : [(744, 781), (797, 811)]
+
+2e compteur, largeur d'encre du libellé (min, max, largeur) :
+  cadre 140 : (480, 597, 118)
+  cadre 141 : (423, 654, 232)
+  capture   : (481, 598, 118)

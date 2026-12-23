@@ -1,0 +1,26 @@
+histo (1080, 2400)  cadre63 (1080, 2102)
+
+=== (a1) BOITE DES PASTILLES (fenetre 1980..2142, gouttiere = (23,18,19)) ===
+  gouttiere entre pastilles (x=425, y=2090) = (23, 18, 19)
+  pastille 1 x=80 : boite y[1980..2140] hauteur=161 ; pli a 2142 -> BOITE TRANCHEE PAR LE PLI
+  pastille 3 x=460 : boite y[1980..2140] hauteur=161 ; pli a 2142 -> BOITE TRANCHEE PAR LE PLI
+  pastille 4 x=690 : boite y[1980..2140] hauteur=161 ; pli a 2142 -> BOITE TRANCHEE PAR LE PLI
+
+=== (a2) LIGNES DE TEXTE DANS CHAQUE PASTILLE (encre > 60 sur fond (34,42,46)) ===
+  pastille 1 « leurs gros bras »: 2 ligne(s) -> y[2061..2086] h=26 x[82..211] | y[2092..2112] h=21 x[119..173]
+  pastille 2 « leur argent »: 2 ligne(s) -> y[2061..2081] h=21 x[311..360] | y[2094..2117] h=24 x[292..377]
+  pastille 3 « leurs informateurs »: 3 ligne(s) -> y[2061..2081] h=21 x[508..570] | y[2092..2112] h=21 x[462..618] | y[2129..2135] h=7 x[534..543]
+  pastille 4 « leurs installations »: 3 ligne(s) -> y[2061..2081] h=21 x[742..804] | y[2092..2112] h=21 x[701..844] | y[2129..2135] h=7 x[768..777]
+  pastille 5 « leur tete »: 2 ligne(s) -> y[2061..2081] h=21 x[939..988] | y[2091..2112] h=22 x[936..987]
+
+=== (b1) RANGEES « un envoi » : bord et rayon ===
+  jeu rangee 1 y[1227..1332] : profil x[45..64] a mi-hauteur =
+       30  30  30  30  30  30  34  34  34  34  34  34  34  34  34  34  34  34  34  34   (canal R)
+      bord gauche de la boite, 14 1res rangees : [51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51]
+  maq63 rangee 1 y[1005..1131] : profil x[45..64] a mi-hauteur =
+       31  31  32  31  32  51  51  51  27  27  27  27  27  27  27  27  27  27  27  27   (canal R)
+      bord gauche de la boite, 14 1res rangees : [56, 55, 53, 52, 52, 51, 50, 50, 50, 50, 50, 50, 50, 50]
+
+=== (b2) LIGNE DE COUT (« ca nous a coute … / la ville a chauffe … ») ===
+  jeu: 2 ligne(s) -> y[1150..1155] x[320..325] largeur=6 | y[1178..1202] x[53..639] largeur=587
+  maq63: 2 ligne(s) -> y[889..912] x[51..666] largeur=616 | y[953..959] x[52..633] largeur=582

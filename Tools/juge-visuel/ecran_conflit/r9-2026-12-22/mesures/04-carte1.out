@@ -1,0 +1,39 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== BORDS DE LA CARTE 1 : profil horizontal sur la rangee du bord haut ===
+ref  y=922  bord dore de x=57 a x=1022  (largeur 966 px)
+cap  y=997  bord dore de x=59 a x=1020  (largeur 962 px)
+
+=== EPAISSEUR DU BORD DORE (colonne x=540, haut de carte) ===
+ref  rangees dorees : [922, 923, 924]  -> epaisseur 3 px
+cap  rangees dorees : [997, 998, 999, 1000]  -> epaisseur 4 px
+
+=== COULEUR DU BORD DORE (mediane de 40 px au centre du trait) ===
+ref  y=922  mediane=(138, 106, 34)
+cap  y=999  mediane=(138, 106, 34)
+
+=== FOND DE LA CARTE 1 (mediane d'une fenetre vide, loin des bords) ===
+ref  fenetre x700-780 y1040-1070  mediane=(46, 33, 20)
+cap  fenetre x700-780 y1110-1140  mediane=(46, 34, 22)
+
+=== ECUSSON (medaillon C) : bbox de l'encre ===
+ref  bbox=(85, 950, 219, 1057)  largeur=135 hauteur=108
+cap  bbox=(87, 1024, 219, 1131)  largeur=133 hauteur=108
+
+=== TEXTES DE LA CARTE 1 : segments d'encre par bande de rangees ===
+ref  nom 'La Coil'       x[212..344] larg=133  y[957..983] haut=27
+cap  nom 'La Coil'       x[214..346] larg=133  y[1033..1059] haut=27
+ref  sous-titre          x[212..459] larg=248  y[1000..1051] haut=52
+cap  sous-titre          x[214..355] larg=142  y[1078..1127] haut=50
+ref  statut (1 ligne)    x[453..790] larg=338  y[997..1019] haut=23
+cap  statut (2 lignes)   x[502..809] larg=308  y[1055..1100] haut=46
+
+=== PASTILLE (CE SOIR / EN COURS) : cadre et encre interieure ===
+ref CE SOIR   cadre bbox=(780, 975, 1029, 1034)  largeur=250 hauteur=60
+              libelle encre x[786..1023] y[981..1028]  marge gauche=6 px  marge droite=6 px  marge haut=6 bas=6
+cap EN COURS  cadre bbox=(807, 1045, 1028, 1114)  largeur=222 hauteur=70
+              libelle encre x[813..992] y[1054..1101]  marge gauche=6 px  marge droite=36 px  marge haut=9 bas=13
+
+=== ARITHMETIQUE DU RETOUR A LA LIGNE (carte 1) ===
+ref carte 2  'on n'a jamais croise leur route' sur 1 ligne : x[656..993] largeur=338
+cap carte 2  'on n'a jamais croise leur route' sur 1 ligne : x[654..991] largeur=338

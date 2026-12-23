@@ -1,0 +1,18 @@
+=== REF48  reference-1080x2102.png  1080x2102
+  médaillon + tout ce qui est doré en x 380..700, y<400 : bbox x 443..636  y 25..218
+  paquets de lignes dorées : [(25, 218)]
+     y 25..218 (194 px de haut)  x 443..636  (4179 px dorés)
+=== REF154  cadre-154.png  1080x2102
+  médaillon + tout ce qui est doré en x 380..700, y<400 : bbox x 443..636  y 25..218
+  paquets de lignes dorées : [(25, 218)]
+     y 25..218 (194 px de haut)  x 443..636  (4179 px dorés)
+=== CAP2400  E03_Chanedappro_1080x2400.png  1080x2400
+  médaillon + tout ce qui est doré en x 380..700, y<400 : bbox x 380..699  y 18..231
+  paquets de lignes dorées : [(18, 201), (215, 231)]
+     y 18..201 (184 px de haut)  x 380..699  (3244 px dorés)
+     y 215..231 (17 px de haut)  x 531..548  (162 px dorés)
+=== CAP1920  E03_Chanedappro_1080x1920.png  1080x1920
+  médaillon + tout ce qui est doré en x 380..700, y<400 : bbox x 380..699  y 18..231
+  paquets de lignes dorées : [(18, 201), (215, 231)]
+     y 18..201 (184 px de haut)  x 380..699  (3237 px dorés)
+     y 215..231 (17 px de haut)  x 531..548  (162 px dorés)

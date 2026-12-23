@@ -33,3 +33,7 @@
 
 ## Ce que ce dossier ne fournit pas
 - aucune capture prise pour ce mandat ; aucun rapport précédent lu ; pas de 2ᵉ résolution.
+
+## Écarts ASSUMÉS (arbitrage du 24/09, maintenu par f2 le 22/12 — TD-1493)
+- Tuile ENFREINTES absente (2 tuiles au lieu de 3) : le back ne projette pas ce compte.
+- Kicker « PAS JUGEABLE » N’EST PAS « MOYEN » et les 3 lignes d’explication absents : textes non servis.

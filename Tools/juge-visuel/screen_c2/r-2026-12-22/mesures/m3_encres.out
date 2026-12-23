@@ -1,0 +1,38 @@
+== REF cadre140  taille=1080x2102
+   [plaque] boîte x 60..1020 y 484..639  fond médian=(14, 19, 29) (L=35)
+      ligne y 511..560  h= 50  x 326..740 (larg 415, centre 533)  encre=(242, 201, 107)  contraste 11.81:1
+      ligne y 589..606  h= 18  x 248..822 (larg 575, centre 535)  encre=(185, 173, 146)  contraste 8.37:1
+   [compteur1] boîte x 52..359 y 682..789  fond médian=(12, 19, 27) (L=35)
+      ligne y 701..739  h= 39  x 170..238 (larg  69, centre 204)  encre=(127, 212, 217)  contraste 10.96:1
+      ligne y 757..774  h= 18  x 157..251 (larg  95, centre 204)  encre=(138, 151, 156)  contraste 6.21:1
+   [chaine] boîte x 60..1020 y 828..1610  fond médian=(13, 15, 16) (L=35)
+      ligne y 1185..1213  h= 29  x 365..713 (larg 349, centre 539)  encre=(122, 131, 141)  contraste 4.99:1
+      ligne y 1228..1256  h= 29  x 319..757 (larg 439, centre 538)  encre=(122, 131, 141)  contraste 4.99:1
+   [note] boîte x 60..1020 y 1650..1916  fond médian=(16, 23, 34) (L=35)
+      ligne y 1676..1698  h= 23  x 90..412 (larg 323, centre 251)  encre=(138, 151, 156)  contraste 5.98:1
+      ligne y 1721..1769  h= 49  x 90..984 (larg 895, centre 537)  encre=(234, 224, 200)  contraste 13.70:1
+      ligne y 1790..1813  h= 24  x 91..881 (larg 791, centre 486)  encre=(242, 201, 107)  contraste 11.43:1
+      ligne y 1823..1846  h= 24  x 91..953 (larg 863, centre 522)  encre=(185, 173, 146)  contraste 8.10:1
+      ligne y 1856..1875  h= 20  x 91..228 (larg 138, centre 159)  encre=(185, 173, 146)  contraste 8.10:1
+   [geste] boîte x 60..1020 y 1955..2043  fond médian=(22, 25, 27) (L=35)
+      ligne y 1985..2013  h= 29  x 450..627 (larg 178, centre 538)  encre=(242, 201, 107)  contraste 11.22:1
+   [pied-panneau] boîte x 60..1020 y 2047..2075  fond médian=(17, 23, 25) (L=35)
+== CAP 2400  taille=1080x2400
+   [plaque] boîte x 60..1020 y 543..679  fond médian=(13, 19, 29) (L=35)
+      ligne y 572..622  h= 51  x 349..730 (larg 382, centre 539)  encre=(242, 201, 106)  contraste 11.82:1
+      ligne y 640..657  h= 18  x 328..750 (larg 423, centre 539)  encre=(185, 173, 146)  contraste 8.38:1
+   [compteur1] boîte x 48..358 y 723..831  fond médian=(13, 13, 22) (L=35)
+      ligne y 744..781  h= 38  x 171..235 (larg  65, centre 203)  encre=(127, 212, 217)  contraste 11.34:1
+      ligne y 794..811  h= 18  x 156..251 (larg  96, centre 203)  encre=(138, 151, 156)  contraste 6.43:1
+   [chaine] boîte x 60..1020 y 871..1647  fond médian=(13, 13, 13) (L=35)
+      ligne y 1231..1258  h= 28  x 178..904 (larg 727, centre 541)  encre=(122, 131, 141)  contraste 5.05:1
+      ligne y 1264..1286  h= 23  x 474..598 (larg 125, centre 536)  encre=(122, 131, 141)  contraste 5.05:1
+   [note] boîte x 60..1020 y 1688..1921  fond médian=(13, 22, 34) (L=35)
+      ligne y 1716..1737  h= 22  x 83..424 (larg 342, centre 253)  encre=(138, 151, 156)  contraste 6.05:1
+      ligne y 1759..1794  h= 36  x 81..925 (larg 845, centre 503)  encre=(234, 224, 200)  contraste 13.85:1
+      ligne y 1819..1842  h= 24  x 83..969 (larg 887, centre 526)  encre=(185, 173, 146)  contraste 8.19:1
+      ligne y 1848..1866  h= 19  x 84..280 (larg 197, centre 182)  encre=(185, 173, 146)  contraste 8.19:1
+   [geste] boîte x 60..1020 y 1961..2048  fond médian=(22, 22, 28) (L=35)
+      ligne y 1992..2016  h= 25  x 437..644 (larg 208, centre 540)  encre=(242, 201, 106)  contraste 11.44:1
+   [pied-panneau] boîte x 60..1020 y 2053..2192  fond médian=(17, 23, 26) (L=35)
+      ligne y 2073..2096  h= 24  x 317..763 (larg 447, centre 540)  encre=(138, 151, 156)  contraste 6.02:1

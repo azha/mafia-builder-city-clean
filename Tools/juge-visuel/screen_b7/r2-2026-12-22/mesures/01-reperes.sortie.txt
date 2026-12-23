@@ -1,0 +1,20 @@
+reference-1080x2102.png                                            (1080, 2102)
+reference-vocabulaire-1080x2102.png                                (1080, 2102)
+E12_Dossier_Vide_1080x2400.png                                     (1080, 2400)
+E12_Dossier_Vide_1080x1920.png                                     (1080, 1920)
+E12_Dossier_Pistes_1080x2400.png                                   (1080, 2400)
+E12_Dossier_Pistes_1080x1920.png                                   (1080, 1920)
+E12_Dossier_Acteurs_1080x2400.png                                  (1080, 2400)
+E12_Dossier_Acteurs_1080x1920.png                                  (1080, 1920)
+
+reference-1080x2102.png                      cerne bbox=(21,452,1058,2078)  L=1038  H=1627  marge_g=21 marge_d=21
+E12_Dossier_Vide_1080x2400.png               cerne NON TROUVE (None, 141, None, 721)
+E12_Dossier_Pistes_1080x2400.png             cerne NON TROUVE (None, 141, None, 914)
+E12_Dossier_Acteurs_1080x2400.png            cerne NON TROUVE (None, 141, None, 869)
+
+NOTE : sur les CAPTURES le detecteur ne borne pas le cerne, parce qu'il cherche
+un rectangle dore FERME ; les captures n'ont pas de trait dore BAS (voir 12-C).
+Les montants verticaux, eux, sont trouves : voir 02-structure.py et 12-C.
+CONTROLE POSITIF : toutes les images font 1080 px de large.
+CONTROLE NEGATIF : hauteur ref 2102 != hauteur captures 2400/1920 (doit differer).
+Echelle reference : 1080 px = 300 px CSS  =>  x3.600

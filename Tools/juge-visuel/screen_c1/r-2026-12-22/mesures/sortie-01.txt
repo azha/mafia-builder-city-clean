@@ -1,0 +1,112 @@
+==============================================================================
+A. REGLES OR PLEINE LARGEUR (le .cerne haut/bas, la regle de l'enseigne, le CTA)
+-- REFERENCE (cadre 125) --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    regles OR pleine largeur : 8
+      y 452-454  (3 px)
+      y 640-646  (7 px)
+      y 926-928  (3 px)
+      y 1203-1205  (3 px)
+      y 1308-1310  (3 px)
+      y 1902-1904  (3 px)
+      y 1993-1995  (3 px)
+      y 2076-2078  (3 px)
+-- CAPTURE 1080x2400 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+    regles OR pleine largeur : 7
+      y 522-525  (4 px)
+      y 716-723  (8 px)
+      y 1046-1048  (3 px)
+      y 1375-1378  (4 px)
+      y 1705-1707  (3 px)
+      y 1928-1930  (3 px)
+      y 2018-2020  (3 px)
+-- CAPTURE 1080x1920 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+    regles OR pleine largeur : 6
+      y 421-424  (4 px)
+      y 616-622  (7 px)
+      y 945-948  (4 px)
+      y 1275-1277  (3 px)
+      y 1448-1450  (3 px)
+      y 1538-1540  (3 px)
+
+==============================================================================
+B. BORDS VERTICAUX sur la ligne des COMPTEURS
+-- REFERENCE  y=735 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+      x 21-23  (3 px)  OR
+      x 50-52  (3 px)  BORD
+      x 174-174  (1 px)  BORD
+      x 196-196  (1 px)  BORD
+      x 211-211  (1 px)  BORD
+      x 359-361  (3 px)  BORD
+      x 384-386  (3 px)  BORD
+      x 508-508  (1 px)  BORD
+      x 530-530  (1 px)  BORD
+      x 693-695  (3 px)  BORD
+      x 718-720  (3 px)  BORD
+      x 842-842  (1 px)  BORD
+      x 864-864  (1 px)  BORD
+      x 880-880  (1 px)  BORD
+      x 902-902  (1 px)  BORD
+      x 1027-1029  (3 px)  BORD
+      x 1056-1058  (3 px)  OR
+-- CAPTURE 2400  y=835 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+      x 18-21  (4 px)  OR
+      x 46-49  (4 px)  BORD
+      x 333-336  (4 px)  BORD
+      x 358-361  (4 px)  BORD
+      x 705-708  (4 px)  BORD
+      x 730-733  (4 px)  BORD
+      x 1030-1033  (4 px)  BORD
+      x 1058-1061  (4 px)  OR
+-- CAPTURE 1920  y=735 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+      x 18-21  (4 px)  OR
+      x 46-49  (4 px)  BORD
+      x 333-336  (4 px)  BORD
+      x 358-361  (4 px)  BORD
+      x 705-708  (4 px)  BORD
+      x 730-733  (4 px)  BORD
+      x 1030-1033  (4 px)  BORD
+      x 1058-1061  (4 px)  OR
+
+==============================================================================
+C. BORDS VERTICAUX sur la ligne du CTA (bord haut)
+-- REFERENCE  y=1903 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+      x 21-23  (3 px)  OR
+      x 50-1029  (980 px)  OR
+      x 1056-1058  (3 px)  OR
+-- CAPTURE 2400  y=1929 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+      x 18-21  (4 px)  OR
+      x 93-986  (894 px)  OR
+      x 1058-1061  (4 px)  OR
+-- CAPTURE 1920  y=1449 --
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+      x 18-21  (4 px)  OR
+      x 93-986  (894 px)  OR
+      x 1058-1061  (4 px)  OR
+
+==============================================================================
+D. CONTROLE POSITIF — teinte du laiton, mediane 13x13 au coeur d'une regle
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    REFERENCE  regle de l'enseigne y=643 x=540 : (176, 141, 62)
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+    CAPTURE24  regle de l'enseigne y=719 x=540 : (176, 141, 61)
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+    CAPTURE19  regle de l'enseigne y=619 x=540 : (176, 141, 61)
+
+==============================================================================
+E. LAITON BAS — la regle qui FERME le cadre existe-t-elle sous le CTA ?
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    REFERENCE : regles OR pleine largeur sous le CTA -> [(2076, 2078)]
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+    CAPTURE24 : regles OR pleine largeur sous le CTA -> AUCUNE
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x1920.png  ->  1080x1920
+    CAPTURE19 : regles OR pleine largeur sous le CTA -> AUCUNE
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x2400.png  ->  1080x2400
+    CAPTURE24_bas : regles OR pleine largeur sous le CTA -> AUCUNE

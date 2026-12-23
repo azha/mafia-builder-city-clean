@@ -1,0 +1,14 @@
+REF-nominal    reference-1080x2102.png                              taille=(1080, 2102)
+REF-derive     reference-derive-1080x2102.png                       taille=(1080, 2102)
+REF-indet      reference-indetermine-1080x2102.png                  taille=(1080, 2102)
+JEU-2400       002-screen-b3-reputation-1080x2400.png               taille=(1080, 2400)
+JEU-1920       002-screen-b3-reputation-1080x1920.png               taille=(1080, 1920)
+JEU-1920-t1s   004-screen-b3-reputation-t1s-1080x1920.png           taille=(1080, 1920)
+
+--- liseré or du panneau (colonnes extremes a forte densite d'or) ---
+REF-nominal    panneau x=[21,1058] larg=1038  premiere/derniere ligne or dense y=[452,2078] haut=1627
+REF-derive     panneau x=[21,1058] larg=1038  premiere/derniere ligne or dense y=[452,2078] haut=1627
+REF-indet      panneau x=[21,1058] larg=1038  premiere/derniere ligne or dense y=[452,2078] haut=1627
+JEU-2400       panneau x=[18,1061] larg=1044  premiere/derniere ligne or dense y=[731,2357] haut=1627
+JEU-1920       panneau x=[18,1061] larg=1044  premiere/derniere ligne or dense y=[251,1877] haut=1627
+JEU-1920-t1s   panneau x=[18,1061] larg=1044  premiere/derniere ligne or dense y=[251,1877] haut=1627

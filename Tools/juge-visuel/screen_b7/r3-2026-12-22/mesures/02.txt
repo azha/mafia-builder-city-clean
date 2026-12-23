@@ -1,0 +1,73 @@
+  ouvert reference-1080x2102.png                    1080x2102
+  ouvert E12_Dossier_Pistes_1080x2400.png           1080x2400
+
+=== les crans, colonne par colonne, de HAUT en BAS (fenêtre bornée au bloc `.crans`) ===
+  --- REF 131 (y 956..1093) ---
+    col1 la comptabilité       cran 1 y=977..997  h=21 px (21.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  —
+    col1 la comptabilité       cran 2 y=1006..1026  h=21 px (21.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  écart 9 px
+    col1 la comptabilité       cran 3 y=1034..1055  h=22 px (22.0 px-réf)  RGB=(242, 201, 107)  #f2c96b or (Δmax=0)  écart 8 px
+    col1 la comptabilité       cran 4 y=1063..1084  h=22 px (22.0 px-réf)  RGB=(242, 201, 107)  #f2c96b or (Δmax=0)  écart 8 px
+    col2 ce qui sort des cuves cran 1 y=977..997  h=21 px (21.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  —
+    col2 ce qui sort des cuves cran 2 y=1006..1026  h=21 px (21.0 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 9 px
+    col2 ce qui sort des cuves cran 3 y=1034..1055  h=22 px (22.0 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 8 px
+    col2 ce qui sort des cuves cran 4 y=1063..1084  h=22 px (22.0 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 8 px
+    col3 le train de vie       cran 1 y=977..997  h=21 px (21.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  —
+    col3 le train de vie       cran 2 y=1006..1026  h=21 px (21.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  écart 9 px
+    col3 le train de vie       cran 3 y=1034..1055  h=22 px (22.0 px-réf)  RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)  écart 8 px
+    col3 le train de vie       cran 4 y=1063..1084  h=22 px (22.0 px-réf)  RGB=(125, 179, 106)  #7db36a vert (Δmax=0)  écart 8 px
+  --- CAP Pistes (y 1055..1196) ---
+    col1 la comptabilité       cran 1 y=1077..1097  h=21 px (20.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  —
+    col1 la comptabilité       cran 2 y=1106..1126  h=21 px (20.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  écart 9 px
+    col1 la comptabilité       cran 3 y=1134..1155  h=22 px (21.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  écart 8 px
+    col1 la comptabilité       cran 4 y=1163..1184  h=22 px (21.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  écart 8 px
+    col2 ce qui sort des cuves cran 1 y=1077..1097  h=21 px (20.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  —
+    col2 ce qui sort des cuves cran 2 y=1106..1126  h=21 px (20.9 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 9 px
+    col2 ce qui sort des cuves cran 3 y=1134..1155  h=22 px (21.9 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 8 px
+    col2 ce qui sort des cuves cran 4 y=1163..1184  h=22 px (21.9 px-réf)  RGB=(255, 158, 61)  #ff9e3d orange (Δmax=0)  écart 8 px
+    col3 le train de vie       cran 1 y=1077..1097  h=21 px (20.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  —
+    col3 le train de vie       cran 2 y=1106..1126  h=21 px (20.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  écart 9 px
+    col3 le train de vie       cran 3 y=1134..1155  h=22 px (21.9 px-réf)  RGB=(42, 53, 73)  #2a3648 cran éteint (Δmax=1)  écart 8 px
+    col3 le train de vie       cran 4 y=1163..1184  h=22 px (21.9 px-réf)  RGB=(125, 179, 106)  #7db36a vert (Δmax=0)  écart 8 px
+
+=== aplats (médiane 9×9) ===
+  --- REF 131 ---
+    fond `.pi` col1                    RGB=(17, 24, 35)  #111823 fond pi/pann (Δmax=0)
+    fond `.elast` sous les colonnes    RGB=(13, 15, 16)  #0d0f10 fond elast (Δmax=0)
+    fond `.fen` col1                   RGB=(9, 14, 22)  #0a0e16 fond fen (Δmax=1)
+    fond `.pann`                       RGB=(17, 24, 35)  #111823 fond pi/pann (Δmax=0)
+  --- CAP Pistes ---
+    fond `.pi` col1                    RGB=(13, 22, 34)  #111823 fond pi/pann (Δmax=4)
+    fond `.elast` sous les colonnes    RGB=(13, 13, 13)  #0d0f10 fond elast (Δmax=3)
+    fond `.fen` col1                   RGB=(13, 13, 22)  #0a0e16 fond fen (Δmax=3)
+    fond `.pann`                       RGB=(13, 22, 34)  #111823 fond pi/pann (Δmax=4)
+
+=== les trois fenêtres `.fen` : liseré, chiffre, libellé ===
+  --- REF 131 ---
+    liseré haut col1                       RGB=(41, 54, 73)  #2a3648 cran éteint (Δmax=1)
+    liseré haut col3                       RGB=(42, 55, 74)  #2a3648 cran éteint (Δmax=2)
+    liseré gauche col3                     RGB=(42, 54, 72)  #2a3648 cran éteint (Δmax=0)
+    sous le chiffre col1 (soulignement ?)  RGB=(24, 28, 32)  #111823 fond pi/pann (Δmax=7)
+    fen 1 : chiffre (127, 212, 217) #7fd4d9 cyan (Δmax=0)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+    fen 2 : chiffre (127, 212, 217) #7fd4d9 cyan (Δmax=0)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+    fen 3 : chiffre (127, 212, 217) #7fd4d9 cyan (Δmax=0)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+  --- CAP Pistes ---
+    liseré haut col1                       RGB=(42, 54, 74)  #2a3648 cran éteint (Δmax=2)
+    liseré haut col3                       RGB=(176, 141, 62)  #b08d3e liseré (Δmax=0)
+    liseré gauche col3                     RGB=(176, 141, 61)  #b08d3e liseré (Δmax=1)
+    sous le chiffre col1 (soulignement ?)  RGB=(242, 201, 107)  #f2c96b or (Δmax=0)
+    fen 1 : chiffre (127, 212, 217) #7fd4d9 cyan (Δmax=0)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+    fen 2 : chiffre (127, 212, 217) #7fd4d9 cyan (Δmax=0)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+    fen 3 : chiffre (242, 201, 106) #f2c96b or (Δmax=1)  |  libellé (138, 151, 156) #8a979c gris clair (Δmax=0)
+
+=== gras des colonnes 2 et 3 (teinte d'état) ===
+  REF 131     col2 : (255, 158, 61)  #ff9e3d orange (Δmax=0)
+  REF 131     col3 : (125, 179, 106)  #7db36a vert (Δmax=0)
+  CAP Pistes  col2 : (255, 158, 61)  #ff9e3d orange (Δmax=0)
+  CAP Pistes  col3 : (125, 179, 106)  #7db36a vert (Δmax=0)
+
+=== contrôles ===
+  [PASS] POSITIF — l'instrument retrouve les jetons CSS dans la RÉFÉRENCE : #111823 et #0d0f10 retrouvés à ≤ 2/255
+  [PASS] NÉGATIF — l'instrument sépare un cran éteint d'un cran allumé : Δmax = 213/255
+  [PASS] POSITIF — ordre de remplissage des crans identique (col2 et col3) : col2 ['#2a3648', '#ff9e3d', '#ff9e3d', '#ff9e3d'] vs ['#2a3648', '#ff9e3d', '#ff9e3d', '#ff9e3d'] ; col3 ['#2a3648', '#2a3648', '#2a3648', '#7db36a'] vs ['#2a3648', '#2a3648', '#2a3648', '#7db36a']
+  [PASS] POSITIF — hauteurs et écarts des crans identiques : h [21, 21, 22, 22] / écarts [9, 8, 8]
+  (4 contrôle(s), tous PASS)

@@ -42,10 +42,10 @@ namespace MafiaCleanCity.Tests.PlayMode
             { "㊵", new[] { "Cta6", "Cuve", "Elast", "Et6", "Et6Alerte", "MailFlou", "MailTenu", "Mano", "N", "N_2" } },
             // ㊳ (08/10) — Une, Brv, Angle : MÊME recette que `Evt` (1 px #2a3648, 4 côtés), que le contrôleur pose sur chaque Ligne ; le
             //   client n'a qu'une sorte de carte (cadre 125 : une / brève / angle). EvtPerm : la carte `permanent` (servie) garde le
-            //   Contour(AccentVif) de CLIENT-1 — la mesure dit accentDanger, écart de teinte à classer au juge. Elast : la boîte de la
-            //   Liste (ListeDefilante, CLIENT-1, non touchée). Cta6, Cta6Eteint : le pied (`PiedDEcran`, CLIENT-1). Cpl, CplVide6 (cadre
+            //   Contour(AccentVif) de CLIENT-1 — la mesure dit accentDanger, écart de teinte à classer au juge. Elast : BRANCHÉE le 22/12
+            //   (campagne pixel, plaque parente de la Liste). Cta6, Cta6Eteint : le pied (`PiedDEcran`, CLIENT-1). Cpl, CplVide6 (cadre
             //   128), Jrn (cadre 125), Mano (cadran) : éléments que le contrôleur ne construit pas — à classer au juge.
-            { "㊳", new[] { "Angle", "Brv", "Cpl", "CplVide6", "Cta6", "Cta6Eteint", "Elast", "EvtPerm", "Jrn", "Mano", "Une" } },
+            { "㊳", new[] { "Angle", "Brv", "Cpl", "CplVide6", "Cta6", "Cta6Eteint", "EvtPerm", "Jrn", "Mano", "Une" } },
             // ⑱ (22/12) — Bureau, Picto, PlaqueBureau, SousMain BRANCHÉES (mise en page des cadres 20-21). TagLaiton(_2) : les compteurs de
             //   laiton, non affichés (aucune donnée lue par le menu) ; Mano : le cadran, au bandeau du shell.
             { "⑱", new[] { "Mano", "TagLaiton", "TagLaiton_2" } },
@@ -95,10 +95,10 @@ namespace MafiaCleanCity.Tests.PlayMode
             //   — non construits (CLIENT-1). PlTete, PlBas, PlGeste*, PlVitre, PlAv, Mano : en-tête, pied, vitre, avatar, cadran —
             //   blocs de CLIENT-1, à déléguer à Filets.
             { "㉛", new[] { "Mano", "PlAlerte", "PlAv", "PlBas", "PlGeste", "PlGesteRouge", "PlItem", "PlItemLache", "PlTete", "PlVitre" } },   // PlRien, Tag, Tag_2, Tag_3 RETIRÉES le 08/10 (CLIENT-2, créneau du dossier) : le cumul (5e430bb5, CLIENT-1) les branche — D6b rougissait sur le cumul
-            // ㉟ (08/10) — Enseigne et Fen posées. Dl/DlMort/DlPris/DlPrisMort (les rangées de points de vente), Gd, Pann/Pann_2 (le
-            //   panneau d'état) : déjà tracés par `ProceduralUI` dans le contrôleur (rangées, pastilles) — à migrer vers Filets ; Elast
-            //   (la boîte), Cta6/Cta6Eteint (le pied), Mano (le cadran) : à classer au juge.
-            { "㉟", new[] { "Cta6", "Cta6Eteint", "Dl", "DlMort", "DlPris", "DlPrisMort", "Elast", "Gd", "Mano", "Pann", "Pann_2" } },
+            // ㉟ (08/10) — Enseigne et Fen posées. DlMort/DlPrisMort (les rangées mortes), Gd : déjà tracés par `ProceduralUI` dans le
+            //   contrôleur — à migrer vers Filets ; Dl, DlPris, Elast, Pann, Pann_2, Cta6 et Cta6Eteint BRANCHÉES le 22/12 (campagne
+            //   pixel). Mano (le cadran) : à classer au juge.
+            { "㉟", new[] { "DlMort", "DlPrisMort", "Gd", "Mano" } },
             // ㉚ (08/10) — L posée (les filets pointillés du bon). Le reste : en-tête (EnteteDEcran), pied (PiedDEcran), chaîne
             //   (nœuds, tuyaux, pics, états, gestes, rien, cadran) — blocs de CLIENT-1, à déléguer à Filets.
             //   12/11 (tri de la suite) : Entete et Noeud RETIRÉES — branchées par ㉚ (ed92bfab et suivants), D6b les dit posées.

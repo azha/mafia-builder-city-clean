@@ -452,10 +452,9 @@ namespace MafiaCleanCity.Operational
         /// classe) + LA FICELLE ET SON ÉPINGLE (TD-558, voir `DistributionFicelleGraphic`) + les 3
         /// lignes en pointillés, résolues depuis la PREMIÈRE route de la projection (aucun
         /// sélecteur dans la maquette — un seul panneau à la fois).
-        /// ⛔ La ficelle relie le coin BAS-GAUCHE de l'étiquette de départ (alignée à gauche, comme
-        /// « D'OÙ ÇA PART ») au coin HAUT-DROIT de l'étiquette d'arrivée (alignée à droite, comme
-        /// « OÙ ÇA VA ») — c'est la MÊME asymétrie que `ConstruireEtiquette` porte déjà dans ses
-        /// alignements, filée jusqu'à la géométrie. Les deux coins sont lus sur les VRAIS
+        /// ⛔ La ficelle relie le coin BAS-GAUCHE de l'étiquette de départ (punaisée à gauche,
+        /// `.fiche.gauche`) au coin HAUT-DROIT de l'étiquette d'arrivée (punaisée à droite,
+        /// `.fiche.droite`) — la MÊME asymétrie, filée jusqu'à la géométrie. Les deux coins sont lus sur les VRAIS
         /// `RectTransform`, jamais des constantes recopiées de la maquette : ils bougent avec la
         /// résolution. Sa FORME (droite/serpente, marques de franchissement, trait
         /// continu/interrompu) est intégralement dérivée des 3 bandes de la route via
@@ -480,7 +479,7 @@ namespace MafiaCleanCity.Operational
             vp.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(14f), PxTrait(14f));
             vp.spacing = Px(24f);
             vp.childControlWidth = true; vp.childControlHeight = true;
-            vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
+            vp.childForceExpandWidth = false; vp.childForceExpandHeight = false;   // chaque fiche est taillée à son texte (`.fiche` sans largeur)
             vp.childAlignment = TextAnchor.UpperLeft;
 
             // ⛔⛔ LA FICELLE — premier enfant du panneau, `ignoreLayout` (ce n'est pas une rangée
@@ -507,10 +506,17 @@ namespace MafiaCleanCity.Operational
             }
 
             GameObject etiquetteDepart = ConstruireEtiquette(panneau.transform, "EtiquetteDepart",
-                FromLabel ?? "?", "D'OÙ ÇA PART", TextAlignmentOptions.Left);
-            GameObject etiquetteArrivee = ConstruireEtiquette(panneau.transform, "EtiquetteArrivee",
+                FromLabel ?? "?", "D'OÙ ÇA PART", InclinaisonFicheGaucheDeg);
+            // `.fiche.droite{right:14px}` : une rangée à elle, qui la range à droite sans l'étirer.
+            GameObject rangeeArrivee = NouveauUI("RangeeArrivee", panneau.transform);
+            AddLayoutElement(rangeeArrivee, flexibleWidth: 1);
+            HorizontalLayoutGroup hr = rangeeArrivee.AddComponent<HorizontalLayoutGroup>();
+            hr.childControlWidth = true; hr.childControlHeight = true;
+            hr.childForceExpandWidth = false; hr.childForceExpandHeight = false;
+            hr.childAlignment = TextAnchor.UpperRight;
+            GameObject etiquetteArrivee = ConstruireEtiquette(rangeeArrivee.transform, "EtiquetteArrivee",
                 ToLabel ?? Libelle.De("distribution", "bloc", "destination à déterminer"),
-                "OÙ ÇA VA", TextAlignmentOptions.Right);
+                "OÙ ÇA VA", InclinaisonFicheDroiteDeg);
 
             if (ficelle != null)
             {
@@ -591,14 +597,19 @@ namespace MafiaCleanCity.Operational
             };
         }
 
+        /// <summary>`.fiche.gauche{rotate(-2.4deg)}` / `.fiche.droite{rotate(1.8deg)}` — CSS tourne vers la droite ; Unity, positif = vers la gauche.</summary>
+        private const float InclinaisonFicheGaucheDeg = 2.4f, InclinaisonFicheDroiteDeg = -1.8f;
+
         /// <summary>Rend le `GameObject` de la fiche — TD-558 : `RendreCorkboard` lit ses
         /// coordonnées réelles APRÈS coup pour y ancrer la ficelle, jamais des constantes.</summary>
         private GameObject ConstruireEtiquette(Transform parent, string nom, string titreBrut,
-            string sousTitreLitteral, TextAlignmentOptions alignement)
+            string sousTitreLitteral, float inclinaisonDeg)
         {
             GameObject chip = NouveauUI(nom, parent);
-            AjouterFond(chip, Creme);
-            AddLayoutElement(chip, preferredHeight: Px(34f), flexibleWidth: 1);
+            AjouterFond(chip, PapierDeFiche);
+            // `flexibleWidth: 0` écrase celui que le `VerticalLayoutGroup` de la fiche annonce : la largeur reste celle du texte (bornée par le panneau).
+            AddLayoutElement(chip, preferredHeight: Px(34f), flexibleWidth: 0);
+            chip.transform.localRotation = Quaternion.Euler(0f, 0f, inclinaisonDeg);
             VerticalLayoutGroup v = chip.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(6f), PxTrait(6f));
             v.childControlWidth = true; v.childControlHeight = true;
@@ -606,18 +617,18 @@ namespace MafiaCleanCity.Operational
 
             // `titreBrut` = donnée DÉCOUVERTE (nom de bâtiment réel), jamais passée par
             // `Libelle.De` — ce n'est pas une phrase fermée d'interface, c'est du contenu.
-            TextMeshProUGUI titre = NouveauTexteFiche(chip.transform, "Titre", titreBrut, 9.5f, EncreSombre, true);
+            TextMeshProUGUI titre = NouveauTexteFiche(chip.transform, "Titre", titreBrut, 9.5f, EncreDeFiche, true);
             // F3 (juge d'ensemble r4, 09/10) : `.lieg6 .fiche b{font:700 9px 'DejaVu Serif'}` — le titre de la fiche est SERIF BOLD ; `NouveauTexteFiche` pose la police
             // du texte courant (DejaVu Sans, indice d'empattement 1,00 mesuré contre 1,57 sur la référence). La cause est la police DEMANDÉE, pas une substitution : les deux sont embarquées.
             titre.font = DesignTokens.Current.hudSerifFont;
-            titre.alignment = alignement;
+            titre.alignment = TextAlignmentOptions.Left;   // `.fiche` sans `text-align`, à gauche des deux côtés
             titre.enableWordWrapping = true;
             TrackText(titre.text);
 
             TextMeshProUGUI sous = NouveauTexteFiche(chip.transform, "SousTitre",
-                Libelle.De("distribution", "bloc", sousTitreLitteral), 6.5f, EncreSombre, false);
-            sous.characterSpacing = 2f;
-            sous.alignment = alignement;
+                Libelle.De("distribution", "bloc", sousTitreLitteral), 6.2f, EncreDuRole, false);   // `.fiche i{font:6.2px; color:#6d6250; letter-spacing:.9px}`
+            sous.characterSpacing = 14.5f;   // .9 px sur un corps de 6,2, en centièmes de cadratin
+            sous.alignment = TextAlignmentOptions.Left;
             TrackText(sous.text);
             return chip;
         }
@@ -722,7 +733,7 @@ namespace MafiaCleanCity.Operational
             hba.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
             hba.childAlignment = TextAnchor.MiddleCenter;
             hba.childControlWidth = true; hba.childControlHeight = true;
-            AddLayoutElement(boutonAchat, preferredHeight: Px(26f), flexibleHeight: 0);
+            AddLayoutElement(boutonAchat, preferredHeight: Px(29.5f), flexibleHeight: 0);   // `.geste` : 9+9,5+9 et le cerne
 
             TextMeshProUGUI libAchat = NouveauTexteFiche(boutonAchat.transform, "Libelle",
                 Libelle.De("distribution", "bouton", "ACHETER UN VÉLO"), 9.5f,
@@ -926,7 +937,7 @@ namespace MafiaCleanCity.Operational
             h.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
             h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = true; h.childControlHeight = true;
-            AddLayoutElement(bouton, preferredHeight: Px(26f), flexibleHeight: 0);
+            AddLayoutElement(bouton, preferredHeight: Px(29.5f), flexibleHeight: 0);   // `.geste` : 9+9,5+9 et le cerne
             TextMeshProUGUI lib = NouveauTexteFiche(bouton.transform, "Libelle",
                 Libelle.Gabarit("distribution.geste.acheter_un_relais", "Acheter un relais"), 9.5f,
                 DesignTokens.Current.onSurfacePrimary, true);
@@ -1023,13 +1034,13 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(vide, preferredHeight: Px(120f), flexibleHeight: 0);
             VerticalLayoutGroup vv = vide.AddComponent<VerticalLayoutGroup>();
             vv.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(14f), PxTrait(14f));
-            vv.childAlignment = TextAnchor.UpperCenter;
+            vv.childAlignment = TextAnchor.UpperLeft;   // `.fiche.gauche{left:14px}`
             vv.childControlWidth = true; vv.childControlHeight = true;
-            vv.childForceExpandWidth = true; vv.childForceExpandHeight = false;
+            vv.childForceExpandWidth = false; vv.childForceExpandHeight = false;
             // F6 (juge d'ensemble r2) : la ligne 1 d'une fiche est la SOURCE (cadre 54 : le nom du bâtiment) ; il n'y en a pas, et le titre de l'état est déjà au bandeau, juste au-dessus. On y
             // dit ce que l'écran sait de la route — la phrase DÉJÀ servie de l'état sans route (`AucuneRoute`, ci-dessus, absente de l'écran dans cet état : aucune répétition).
             ConstruireEtiquette(vide.transform, "EtiquetteVide", Libelle.De("distribution", "bloc", "Aucune route tendue pour l’instant."),
-                                "D'OÙ ÇA PART", TextAlignmentOptions.Center);
+                                "D'OÙ ÇA PART", InclinaisonFicheGaucheDeg);
             // F5-a (juge d'ensemble r2) : la planche EST la plaque ; le reste de la page redevient la scène (précédent ㊲ : `SuivreLeCadre`). Un `Support` pleine page sous une plaque de 120 px CSS
             // laissait 28 à 44 % de la hauteur en liège nu.
             decorPose.SuivreLeCadre((RectTransform)vide.transform);
@@ -1066,7 +1077,7 @@ namespace MafiaCleanCity.Operational
         {
             // ⚠️ `cargo_grams: 1` — pis-aller minimal, AUCUNE UI de quantité dans la maquette
             // (m-54..m-58 : un bouton, zéro sélecteur) — même idiome que `ChaineDApproScreenController.
-            // PasserCommandeCoroutine` (`quantity_units: 1`).
+            // PasserCommandeCoroutine` avant L2-a (là-bas, `units_per_batch` servi depuis le 23/12).
             var body = new PostOperationalDistributionDispatchBody
             {
                 from_building_id = FromBuildingId,
@@ -1149,7 +1160,7 @@ namespace MafiaCleanCity.Operational
             // §5.6 du design : l'en-tête commence SOUS max(barre, bande de scène 21 %), comme le panneau de la maquette.
             DecorDeScene.ReserverLaBande(EnteteDEcran.PoserLaPile(racine, 0, (int)ShellChrome.BottomInsetPx), decor, 0f);
             var (titreDuBandeau, sousTitreDuBandeau) = EnteteDEcran.Construire(racine.transform, EnteteDEcran.Distribution, Px,
-                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, DesignTokens.Current.onSurfaceSecondary, 7f);
+                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, EnteteDEcran.SousTitreDistribution, 7f);
             GameObject corpsGo = NouveauUI("Corps", racine.transform);
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
             corpsLe.flexibleHeight = 1f; corpsLe.minHeight = 0f;
@@ -1232,7 +1243,10 @@ namespace MafiaCleanCity.Operational
 
         // ═══ Palette — locale, patron ㉚ (aucun token `DesignTokens` dédié à une fiche crème/liège
         // n'existe — ceux qui existent servent un AUTRE consommateur mesuré). ═══════════════════
-        private static Color Creme => DesignTokens.Current.hudCreme;
+        // `.fiche{background:#efe6d4;color:#241f1c}` et `.fiche i{color:#6d6250}` — aucun jeton à moins de 4.
+        private static readonly Color PapierDeFiche = Hex("#efe6d4");
+        private static readonly Color EncreDeFiche = Hex("#241f1c");
+        private static readonly Color EncreDuRole = Hex("#6d6250");
         private static Color EncreSombre => DesignTokens.Current.ficheCtaOrEncre;
         private static Color Or => DesignTokens.Current.hudMoneyUnderlineGold;
         /// <summary>`.lieg6 .lecture{background:#1a1108}` (cadres 54-57, lu dans `ecrans-brennar-6.html` de l'atelier master 5240cec).</summary>
@@ -1240,7 +1254,7 @@ namespace MafiaCleanCity.Operational
         // ⛔⛔ TD-558 — la ficelle et l'épingle du panneau de liège. MESURÉES au pixel sur
         // `Tools/juge-visuel/v6/m-54.png` (python3/PIL, couleur la plus fréquente dans un carré
         // échantillon posé sur le trait / le cœur de l'épingle) — pas « estimées visuellement »
-        // comme `Creme` ci-dessus : le cordage rend (201,189,160) de façon quasi uniforme
+        // : le cordage rend (201,189,160) de façon quasi uniforme
         // le long du trait, la tête de l'épingle (196,65,58) dans son cœur.
         private static readonly Color CordeClaire = Hex("#c9bda0");
         private static readonly Color EpingleRouge = Hex("#c4413a");

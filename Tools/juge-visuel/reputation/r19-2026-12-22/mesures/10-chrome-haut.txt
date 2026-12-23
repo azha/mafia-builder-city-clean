@@ -1,0 +1,10 @@
+REF-nominal                      taille=(1080, 2102) bande y=[0,420] encre=  3835/113400 ( 3.38%) lum_max=224
+JEU-2400 (㊲)                     taille=(1080, 2400) bande y=[0,420] encre=     0/113400 ( 0.00%) lum_max=13
+JEU-1920 (㊲)                     taille=(1080, 1920) bande y=[0,241] encre=     0/ 65340 ( 0.00%) lum_max=37
+autre ecran 039 'sous chrome'    taille=(1080, 2400) bande y=[0,420] encre=  4833/113400 ( 4.26%) lum_max=224
+autre ecran 013 c1               taille=(1080, 2400) bande y=[0,420] encre=     0/113400 ( 0.00%) lum_max=13
+autre ecran 017 la famille       taille=(1080, 2400) bande y=[0,420] encre=  4377/113400 ( 3.86%) lum_max=224
+autre ecran 026 revue du jour    taille=(1080, 2400) bande y=[0,420] encre= 54678/113400 (48.22%) lum_max=224
+
+--- controle negatif : bande de decor seul (y 230..430) de la reference ---
+REF decor seul : encre=0/54000 (0.00%) lum_max=66

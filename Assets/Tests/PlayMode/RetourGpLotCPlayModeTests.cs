@@ -714,7 +714,8 @@ namespace MafiaCleanCity.Tests
                     new BatimentPossedeDto { building = "b-2", block_id = 2, district_id = 1, district_name = "La Lisière", operational_type = PointsDeVente.TypePointDeVente },
                 };
                 ecran.RendrePourTest(dealers, possedes, "s-1");
-                Monte(canvas, "dealer et point de vente", "RAMASSER (:441)", b => SousParent(b, "Dealer_d-1") && b.name == "Ramasser" && b.interactable);
+                ecran.Choisir("d-1");   // cadre 108 : RAMASSER naît au pied de la carte choisie
+                Monte(canvas, "dealer et point de vente", "RAMASSER au pied", b => SousParent(b, "Pied") && b.name == "Ramasser" && b.interactable);
                 Monte(canvas, "dealer et point de vente", "Poster un dealer (:503)", b => b.name == "Poster" && b.interactable);
                 lignes = Relever("Selling", "un dealer avec planque, un point de vente sans dealer", canvas);
             }

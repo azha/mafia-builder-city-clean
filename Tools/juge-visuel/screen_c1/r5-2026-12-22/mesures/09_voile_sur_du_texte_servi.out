@@ -1,0 +1,34 @@
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+OUVERT CAP1920b  E01_Journal_bas_1080x1920.png        (1080, 1920)
+
+== CAP2400 : carte 1 (pleine valeur) vs carte 4 (dans le voile) ==
+  fenetre de liste : bord interieur bas = 1928
+  carte 1 : bord haut 924 | nom 961..980 | filet 1001..1004
+  carte 4 : bord haut 1825 | nom et filet attendus a +37 et +77
+   nom carte 1 (y 961..981)   : ((242, 201, 106), 2577)   a 947 px du bas
+   nom carte 4 (y 1862..1882) : ((226, 188, 99), 2567)   a 46 px du bas
+   filet carte 1 (y 1001..1005), x 200..900 : ((176, 141, 61), 2800)
+   filet carte 4 (y 1902..1906), x 200..900 : ((38, 31, 17), 700)
+   'CE MATIN' carte 1 (y 968..983) : ((242, 201, 106), 812)
+   'CE MATIN' carte 4 (y 1869..1884): ((218, 181, 95), 846)
+
+== CAP1920 : la carte 2 est ENTIEREMENT dans la fenetre (1107..1422 < 1448) ==
+   bord bas carte 1 (y 1089..1091, x=90) : [(42, 53, 73), (42, 53, 73), (42, 53, 73)]  a 357 px du bas
+   bord bas carte 2 (y 1421..1423, x=90) : [(13, 13, 15), (14, 16, 18), (13, 13, 13)]  a 25 px du bas
+   bord DROIT carte 2 (x=1000) a y=1380 / 1400 / 1418 : (40, 51, 70) (34, 42, 59) (20, 24, 32)
+   bord DROIT carte 1 (x=1000) a y=1000 : (42, 53, 73)
+
+== HAUT DE FENETRE : profil fin (le voile est-il symetrique ?) ==
+  CAP2400b bord interieur haut = 899
+     +0:(13, 13, 13) | +5:(13, 13, 13) | +10:(13, 13, 13) | +15:(13, 13, 13) | +20:(13, 13, 13) | +25:(13, 13, 13) | +30:(13, 13, 13) | +35:(13, 13, 13) | +40:(13, 22, 34) | +45:(13, 22, 34)
+  CAP1920b bord interieur haut = 798
+     +0:(13, 13, 13) | +5:(13, 13, 13) | +10:(13, 13, 13) | +15:(13, 13, 13) | +20:(13, 13, 13) | +25:(13, 22, 34) | +30:(13, 22, 34) | +35:(13, 22, 34) | +40:(13, 22, 34) | +45:(13, 22, 34)
+  (rappel bas, CAP2400 : -27 px = efface, -62 px = pleine valeur)
+
+== AUCUN GLYPHE A MOITIE DESSINE SOUS LE BORD DU CONTENEUR ==
+  CAP2400   pixels > 45 sur 30 px sous le bord bas : 0
+  CAP1920   pixels > 45 sur 30 px sous le bord bas : 0
+  CAP2400b  pixels > 45 sur 30 px sous le bord bas : 0
+  CAP1920b  pixels > 45 sur 30 px sous le bord bas : 0

@@ -1,0 +1,39 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+
+== CONTROLE POSITIF : largeur et centre du panneau (cerne) ==
+  REF125   y=1265 cerne x=[(21, 23), (1056, 1058)]  largeur=1038  centre=539.5
+  CAP2400  y=1327 cerne x=[(18, 21), (1058, 1061)]  largeur=1044  centre=539.5
+  CAP1920  y=1037 cerne x=[(18, 21), (1058, 1061)]  largeur=1044  centre=539.5
+
+== 1. REMBOURRAGE BAS DE CARTE sur un quartier a JAMBAGE ('p') ==
+  REF125  carte1 quartier 'Depot-Est' ink = (118, 1066, 215, 1085)  bord bas carte = 1185
+  CAP2400 carte2 quartier 'Place des Comptes' ink = (116, 1471, 304, 1489)  bord bas carte = 1523
+  (REF : sous le quartier vient la pastille ANGLE 1106..1152, puis 1185)
+
+== 2. PLAQUE DE TITRE : boite complete + filet d'or (etendue x) ==
+  REF125   bord haut y=481 x=50..1029 (l=980) | filet d'or y=643 x=21..1058 (l=1038)
+  CAP2400  bord haut y=551 x=46..1033 (l=988) | filet d'or y=713 x=20..1059 (l=1040)
+  CAP1920  bord haut y=450 x=46..1033 (l=988) | filet d'or y=611 x=20..1059 (l=1040)
+
+== 3. REPERES EN % DE LA HAUTEUR DU PANNEAU ==
+  REF125   hauteur du panneau = 1625 px
+     cerne haut=0.0%  plaque haut=1.8%  filet d'or=11.6%  tuile haut=14.0%  tuile bas=20.9%  liste haut=23.0%  liste bas=87.1%  CTA haut=89.2%  CTA bas=95.0%  note=96.4%  cerne bas=100.0%
+  CAP2400  hauteur du panneau = 1611 px
+     cerne haut=0.0%  plaque haut=1.8%  filet d'or=11.7%  tuile haut=14.2%  tuile bas=21.2%  liste haut=23.2%  liste bas=87.3%  CTA haut=89.5%  CTA bas=95.2%  note=96.6%  cerne bas=100.0%
+  CAP1920  hauteur du panneau = 1232 px
+     cerne haut=0.0%  plaque haut=2.4%  filet d'or=15.2%  tuile haut=18.4%  tuile bas=27.6%  liste haut=30.4%  liste bas=83.4%  CTA haut=86.3%  CTA bas=93.8%  note=95.5%  cerne bas=100.0%
+
+  CONTROLE NEGATIF : y absolus differents (cerne haut 452 / 522 / 421) ;
+  les % ci-dessus doivent se rapprocher pour l'en-tete et s'ecarter pour la liste
+  (la liste est la seule zone elastique : c'est elle qui absorbe la hauteur).
+
+== 4. EN-TETE EN PX (zone NON elastique) : haut du cerne comme origine ==
+  REF125   cerne haut=+0  plaque haut=+29  filet d'or=+188  tuile haut=+227  tuile bas=+340
+  CAP2400  cerne haut=+0  plaque haut=+29  filet d'or=+188  tuile haut=+228  tuile bas=+341
+  CAP1920  cerne haut=+0  plaque haut=+29  filet d'or=+187  tuile haut=+227  tuile bas=+340
+== 5. PIED EN PX : bas du cerne comme origine ==
+  REF125   liste haut=-1252  liste bas=-210  CTA haut=-175  CTA bas=-82  note=-59  cerne bas=-0
+  CAP2400  liste haut=-1237  liste bas=-204  CTA haut=-169  CTA bas=-77  note=-55  cerne bas=-0
+  CAP1920  liste haut=-858  liste bas=-204  CTA haut=-169  CTA bas=-77  note=-55  cerne bas=-0

@@ -48,6 +48,73 @@ namespace MafiaCleanCity.Operational.Selling.Tests
             return null;
         }
 
+        private static Rect Monde(Component c)
+        {
+            var coins = new Vector3[4];
+            ((RectTransform)c.transform).GetWorldCorners(coins);
+            return Rect.MinMaxRect(coins[0].x, coins[0].y, coins[2].x, coins[2].y);
+        }
+
+        /// ㉟, juge r3 du 22/12 (A1-A5, B4) : la géométrie RÉSOLUE de la carte, du titre et des compteurs, sur un écran de 1280 × 2845.
+        [UnityTest]
+        public IEnumerator R3_LaCarteEnTroisColonnes_LeTitreAuDessusDuFilet_LesCompteursEgaux()
+        {
+            var canvasGo = new GameObject("CanvasVente", typeof(Canvas));
+            hote = new GameObject("EcranVente", typeof(RectTransform));
+            hote.transform.SetParent(canvasGo.transform, false);
+            var rt = (RectTransform)hote.transform;
+            rt.sizeDelta = new Vector2(1280f, 2845f);
+            var ecran = hote.AddComponent<SellingScreenController>();
+            ecran.RendrePourTest(new[]
+            {
+                new DealerDto
+                {
+                    dealer = "d-1", dealer_spot_id = "b-1", activity_band = "WORKING", cash_band = "FULL", substance = "BRINDLE", margin_band = "STANDARD",
+                    district_name = "La Lisière", lek_band = "HIGH", lane_band = "FAST",
+                },
+            }, null, "s-1");
+            yield return null;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+            yield return null;
+
+            Transform Noeud(string nom)
+            {
+                foreach (Transform t in hote.GetComponentsInChildren<Transform>(true))
+                    if (t.name == nom) return t;
+                Assert.Fail("nœud absent : " + nom);
+                return null;
+            }
+
+            // le titre : le sous-titre finit au moins 6 px CSS au-dessus du bas de la plaque (le filet or en occupe 2)
+            float css = 1280f / 300f * rt.lossyScale.x;
+            Assert.Greater(Monde(Noeud("SousTitre")).yMin - Monde(Noeud("Enseigne")).yMin, 6f * css, "sous-titre assis sur le filet");
+
+            // … et chaque ligne tient dans son parent : l'interlettrage (.34em, .16em) élargit l'encre, pas la boîte
+            foreach (TMPro.TextMeshProUGUI t in hote.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+                if (t.name == "SousTitre" || (t.name == "Lib" && t.transform.parent.name == "Fen"))
+                    Assert.LessOrEqual(t.preferredWidth, ((RectTransform)t.transform.parent).rect.width, "déborde : " + t.text);
+
+            // les compteurs : trois tiers égaux
+            Transform compteurs = Noeud("Compteurs");
+            Assert.AreEqual(3, compteurs.childCount);
+            for (int i = 1; i < 3; i++)
+                Assert.AreEqual(Monde(compteurs.GetChild(0)).width, Monde(compteurs.GetChild(i)).width, css, "tuiles inégales");
+
+            // la carte : nom, lieu et écoulement alignés à droite de la pastille ; statut et caisse calés à droite ; une LIGNE, pas une pile
+            Rect carte = Monde(Noeud("Dealer_d-1")), pastille = Monde(Noeud("Substance"));
+            float x = Monde(Noeud("Nom")).xMin;
+            Assert.Greater(x, pastille.xMax, "le nom est dans la colonne de droite de la pastille");
+            Assert.AreEqual(x, Monde(Noeud("Lieu")).xMin, css, "lieu désindenté");
+            Assert.AreEqual(x, Monde(Noeud("Suite")).xMin, css, "écoulement désindenté");
+            Rect jauge = Monde(Noeud("Caisse").Find("Crans"));
+            Assert.AreEqual(carte.xMax - 9f * css, jauge.xMax, 2f * css, "la caisse n'est pas calée à droite");
+            Assert.AreEqual(carte.xMax - 9f * css, Monde(Noeud("Activite")).xMax, 2f * css, "le statut n'est pas calé à droite");
+            Assert.Greater(jauge.xMin, Monde(Noeud("Lieu")).xMax - css, "la caisse chevauche la colonne du nom");
+            Assert.Less(carte.height, 55f * css, "la carte est une ligne (149 px sur 1080 à la maquette), pas un formulaire");
+            foreach (Button b in Noeud("Dealer_d-1").GetComponentsInChildren<Button>(true))
+                Assert.AreNotEqual("Ramasser", b.name, "aucun geste de ramassage dans la carte");
+        }
+
         [UnityTest]
         public IEnumerator B1_LeCerneCouvreLeChassis_ApresReconstructionDuLayout()
         {

@@ -1,0 +1,116 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+  ouvert : E03_Chanedappro_1080x1920.png  1080x1920  sha256 31f708322d4b2348…
+
+### A. cadre du geste — le 04 le lisait sur sa LIGNE DE BORD (où l'arrondi rentre le bord)
+    ⇒ relecture à MI-HAUTEUR, là où l'arrondi n'intervient plus.
+  ref48   bord du cadre : au ras du haut (y=1946) (50, 1029, 980) ; à mi-hauteur (y=1990) (50, 1029, 980)
+  cap2400 bord du cadre : au ras du haut (y=2002) (51, 1028, 978) ; à mi-hauteur (y=2045) (51, 1028, 978)
+  ⇒ si les deux images donnent la même plage à mi-hauteur, l'« écart de largeur » du 04
+    n'était que l'arrondi du coin déjà compté ailleurs.
+
+### B. ombre portée du papier — le 07 prenait son « fond loin » (+120) DANS la plaque suivante.
+    ⇒ on compare le pixel au ras du bas du papier au fond de page MESURÉ AILLEURS, hors boîte.
+  fond de page hors boîte : ref48 (20, 18, 17) (y=1600) · cap2400 (20, 18, 17) (y=1825)
+  ref48   sous le papier : +2:17,16,13  +6:17,16,13  +10:18,16,14  +16:19,17,15  +22:20,18,15  +30:21,19,16
+          Δ vs fond de page : +2:-3,-2,-4  +6:-3,-2,-4  +10:-2,-2,-3  +16:-1,-1,-2  +22:+0,+0,-2  +30:+1,+1,-1
+  cap2400 sous le papier : +2:23,22,20  +6:23,22,20  +10:23,22,20  +16:23,22,20  +22:23,22,20  +30:23,22,20
+          Δ vs fond de page : +2:+3,+4,+3  +6:+3,+4,+3  +10:+3,+4,+3  +16:+3,+4,+3  +22:+3,+4,+3  +30:+3,+4,+3
+  témoin interne : une carte de maillon ne déclare AUCUNE ombre ; son dessous doit être au fond.
+  ref154 c1 sous la carte (+5) = (25, 23, 20) ; Δ vs fond = -4,-3,-2
+  cap2400 c1 sous la carte (+5) = (21, 20, 17) ; Δ vs fond = +1,+2,+0
+
+### C. voile de bas de liste — le 07 annonçait « 18 px » (seuil trop lâche) et le rapport 50 px.
+    ⇒ étendue du voile, ET l'encre qui tombe dedans (lisibilité : C ou B).
+  cap2400 aplat de carte hors voile=34 ; le voile commence à y=1761 ; dernier pixel de carte y=1805 ((20, 18, 17)) ⇒ étendue 45 px (12.5 CSS)
+  cap2400 encre de la dernière carte, par ligne (max de la ligne sur x 148..690 = le nom) :
+      y=1737 : nom max R=239  pilule max G=181
+      y=1743 : nom max R=239  pilule max G=181
+      y=1749 : nom max R=238  pilule max G=180
+      y=1755 : nom max R= 33  pilule max G=177
+      y=1761 : nom max R=229  pilule max G=173
+      y=1767 : nom max R=221  pilule max G=167
+      y=1773 : nom max R=209  pilule max G=158
+      y=1779 : nom max R=195  pilule max G= 23
+      y=1785 : nom max R= 25  pilule max G= 21
+      y=1791 : nom max R= 22  pilule max G= 19
+      y=1797 : nom max R= 18  pilule max G= 16
+      y=1803 : nom max R= 20  pilule max G= 18
+  cap1920 aplat de carte hors voile=34 ; le voile commence à y=1332 ; dernier pixel de carte y=1375 ((42, 53, 64)) ⇒ étendue 44 px (12.2 CSS)
+  cap1920 encre de la dernière carte, par ligne (max de la ligne sur x 148..690 = le nom) :
+      y=1308 : nom max R=239  pilule max G=181
+      y=1314 : nom max R= 34  pilule max G=181
+      y=1320 : nom max R=238  pilule max G=180
+      y=1326 : nom max R=234  pilule max G=177
+      y=1332 : nom max R=228  pilule max G=173
+      y=1338 : nom max R=220  pilule max G=167
+      y=1344 : nom max R= 30  pilule max G= 24
+      y=1350 : nom max R= 28  pilule max G= 23
+      y=1356 : nom max R= 25  pilule max G= 21
+      y=1362 : nom max R= 22  pilule max G= 19
+      y=1368 : nom max R= 17  pilule max G= 16
+      y=1374 : nom max R= 42  pilule max G= 53
+  témoin hors voile : carte 1 — nom (239,230,212), pilule/texte (143,181,154).
+  CONTRASTE de l'encre la plus assombrie (fond de carte lu à x=706, hors de toute encre) :
+    cap2400 y=1779 : encre=(195, 187, 173) sur fond de carte (28, 23, 26) ⇒ 9.30:1
+    cap1920 y=1340 : encre=(208, 200, 184) sur fond de carte (31, 26, 27) ⇒ 10.34:1
+    témoin hors voile : (239,230,212) sur (34,28,28) ⇒ 13.54:1
+    ⇒ plancher de doctrine 4,5:1 : largement tenu même au plus sombre du voile.
+
+### D. période du pointillé — le 03 donnait « période » d'après les DEUX PREMIERS tirets.
+    ⇒ période moyenne sur toute la longueur du filet.
+  ref48   y=750 : 151 tirets de x 89 à 990 ; largeur médiane du tiret = 3 px ; période MOYENNE = 5.99 px (1.66 CSS)
+  cap2400 y=820 : 134 tirets de x 90 à 989 ; largeur médiane du tiret = 3 px ; période MOYENNE = 6.75 px (1.88 CSS)
+
+### E. barre de défilement — chercher les DEUX plages x aux DEUX résolutions
+    (une barre dans la gouttière et une barre sur la carte ne sont pas le même objet).
+  cap2400 sur la carte (x 1005..1030) : x 1020..1023 (l=4) sur y 1430..1610 ; couleur=(131, 122, 103)
+  cap2400 gouttière (x 1035..1079) : AUCUNE
+  cap1920 sur la carte (x 1005..1030) : x 1005..1028 (l=24) sur y 600..1000 ; couleur=(239, 231, 214)
+  cap1920 gouttière (x 1035..1079) : x 1071..1074 (l=4) sur y 600..1020 ; couleur=(130, 122, 102)
+
+### F. rythme vertical aux frontières (filet de plaque → papier, papier → plaque 2)
+    — non mesuré jusqu'ici ; la maquette donne la valeur due.
+  ref48   filet de plaque → haut du papier = 36 px (10.0 CSS) ; (pas de 2ᵉ plaque)
+  cap2400 filet de plaque → haut du papier = 37 px (10.3 CSS) ; bas du papier → plaque 2 = 37 px (10.3 CSS)
+  cap1920 filet de plaque → haut du papier = 14 px (3.9 CSS) ; bas du papier → plaque 2 = 14 px (3.9 CSS)
+
+### G. bande basse : pas des lignes de la voix, et voix → geste
+    — le 11 imprimait « même gabarit » en DUR, sans rien mesurer.
+  ref48   lignes de la voix : [(1825, 1856), (1876, 1899)] ; pas = [51] px ; bas de la voix → haut du geste = 39 px
+  cap2400 lignes de la voix : [(1897, 1928), (1941, 1964)] ; pas = [44] px ; bas de la voix → haut du geste = 30 px
+  cap1920 lignes de la voix : [(1417, 1448), (1461, 1484)] ; pas = [44] px ; bas de la voix → haut du geste = 30 px
+
+### H. perforation : hauteur de la bande de dents (le 04 donnait 80/46, faux : il balayait ±40
+    autour d'un y pris au hasard).
+  ref48   colonne de dent x=55 : dents de y 1209 à 1226 ⇒ hauteur 18 px (5.0 CSS)
+  cap2400 colonne de dent x=55 : dents de y 1110 à 1127 ⇒ hauteur 18 px (5.0 CSS)
+
+### I. losange doré sous la jauge (bandeau — hors périmètre, mais chiffré).
+  ref48   x 515..564 y 209..218 (50×10 px), 345 px dorés
+  cap2400 x 521..558 y 200..231 (38×32 px), 226 px dorés
+
+### J. bords d'écran : d'où viennent les lignes claires collées au bord, aux DEUX résolutions.
+  cap2400 bord gauche : 13 lignes > 40, aux y [673, 674, 675, 1327]…[1857, 1858, 1859, 1860] ; couleur (59, 53, 42)  (= filet de bas de plaque, pleine largeur)
+          bas d'écran : max=18
+  cap1920 bord gauche : 14 lignes > 40, aux y [572, 573, 574, 575]…[1377, 1378, 1379, 1380] ; couleur (59, 53, 42)  (= filet de bas de plaque, pleine largeur)
+          bas d'écran : max=18
+
+### K. carte unique à 1920 : hauteur de la BOÎTE (bord compris), pas du seuil.
+  cap1920 bord gauche de la carte (x=52) : y 1256..1379 ⇒ 124 px (gabarit plein = 122 px) ; bande basse à y=1374
+
+### L. fond du CORPS (le bon témoin de l'ASSUMÉ « aplat #0d0d0d » = (13,13,13)) —
+    le 09 citait la bande de DÉCOR du bandeau, qui n'est pas le fond du corps.
+  ref48   (540,1300)=(22, 20, 17)  (200,1500)=(21, 19, 16)  (880,1700)=(19, 18, 18)
+  ref154  (540,1460)=(21, 19, 16)  (200,1470)=(21, 19, 16)  (880,1480)=(21, 19, 16)
+  cap2400 (540,1820)=(20, 18, 17)  (200,1825)=(20, 18, 17)  (880,1830)=(20, 18, 17)
+  cap1920 (540,1230)=(21, 20, 17)  (200,1230)=(21, 20, 17)  (880,1230)=(21, 20, 17)
+  aplat #0d0d0d = (13,13,13) : aucune des mesures ci-dessus ne s'en approche.
+
+### M. reprises de la reprise — quatre chiffres que les blocs C et K avaient encore faux.
+  M1 carte unique à 1920, bord lu à x=540 : haut de boîte y=1252 ; bande basse à y=1374 ⇒ **122 px visibles** sur un gabarit de 122 px (le bloc K lisait x=52, c'est-à-dire DANS l'arrondi du coin : il donnait 1256).
+  M2 voile 2400 : y 1761..1802 = **42 px** (11.7 CSS), dernier pixel de carte (13, 13, 22) (le bloc C comptait une ligne de FOND à 2400 et le FILET de bande basse à 1920 : il donnait 45 et 44).
+  M2 voile 1920 : y 1332..1373 = **42 px** (11.7 CSS), dernier pixel de carte (13, 13, 22) (le bloc C comptait une ligne de FOND à 2400 et le FILET de bande basse à 1920 : il donnait 45 et 44).
+  M3 papier du bon à 2400 : y 713..1127 ⇒ **415 px** (bornes comprises). Référence : y 643..1226 ⇒ 584 px. Écart 169 px = le bloc « pénurie ».
+  M4 à 1920, l'encre de la carte visible finit vers y=1341 et la bande basse commence à y=1374. Rendre aux DEUX gouttières leurs 36 px (soit +44 px) porterait cette encre à y=1385 ⇒ SOUS la bande basse. ⇒ la compression libère bel et bien de la place visible : ne pas écrire le contraire.

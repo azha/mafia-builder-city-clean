@@ -1,0 +1,41 @@
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+
+ancrage Y zone chaîne : cap_y = ref_y + 730  (plaque « La chaîne » ref154 434 / cap 1164)
+
+=== plaque « La chaîne » ===
+  ref154  aplat plaque (30, 27, 22)
+  cap2400 aplat plaque (28, 28, 22)
+  ref154  titre « La chaîne »: encre y 477..512 h=36 px (10.0 CSS) couleur≈(240, 223, 196)
+  cap2400 titre « La chaîne »: encre y 1209..1244 h=36 px (10.0 CSS) couleur≈(240, 223, 196)
+  ref154  sous-titre: encre y 543..566 h=24 px couleur≈(154, 143, 120)
+  cap2400 sous-titre: encre y 1272..1296 h=25 px couleur≈(154, 143, 120)
+
+=== intitulé « LES MAILLONS » ===
+  ref154 : encre y 644..661 h=18 px ; x 52..301 ; couleur≈(138, 128, 105)
+  cap2400: encre y 1371..1389 h=19 px ; x 53..302 ; couleur≈(138, 128, 105)
+
+=== cartes de maillon : bbox, aplat, rayon, écart ===
+  ref154  5 cartes : y 692..813(h=122), y 828..930(h=103), y 946..1104(h=159), y 1120..1277(h=158), y 1292..1413(h=122)
+          écart entre cartes : [14, 15, 15, 14] px
+          1re carte : x 0..1079 (l=1080, 300.0 CSS) ; aplat=(34, 31, 26)
+          retrait du coin haut-gauche par ligne : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  cap2400 3 cartes : y 1420..1541(h=122), y 1556..1677(h=122), y 1692..1769(h=78)
+          écart entre cartes : [14, 14] px
+          1re carte : x 51..1028 (l=978, 271.7 CSS) ; aplat=(34, 28, 28)
+          retrait du coin haut-gauche par ligne : [6, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+=== TÉMOIN : 5ᵉ carte du 154 (verte) contre les cartes de la capture ===
+  pastille ronde :
+    ref154 c5 (verte)  bbox x 85..117 y 1337..1368 Ø=33×32 ; centre=(143, 181, 154)
+    ref154 c1 (rouge)  bbox x 85..117 y 737..768 Ø=33×32 ; centre=(217, 122, 106)
+    cap2400 c1 (verte) bbox x 87..118 y 1465..1496 Ø=32×32 ; centre=(143, 181, 154)
+  étiquette « Rien ne bloque » :
+    ref154 c5  bbox x 728..994 (l=267) y 1326..1379 (h=54) ; bord=(143, 181, 154)
+    ref154 c5  texte : h=26 px (7.2 CSS) couleur≈(143, 181, 154) ; fond de l'étiquette=(34, 31, 26)
+    cap2400 c1 bbox x 724..992 (l=269) y 1454..1506 (h=53) ; bord=(143, 181, 154)
+    cap2400 c1 texte : h=26 px (7.2 CSS) couleur≈(143, 181, 154) ; fond de l'étiquette=(34, 28, 28)
+
+  nom du maillon (sérif gras) :
+    ref154 c5  encre y 1319..1380 ; x min=151 ; couleur≈(239, 230, 212)
+    cap2400 c1 encre y 1449..1509 ; x min=153 ; couleur≈(239, 230, 212)

@@ -1,0 +1,39 @@
+    [ouvre] /home/erutheone/project/atelier3d-mafia/ecrans-brennar-6.html  ->  2748891 octets
+  CONTROLE POSITIF : .cadre = 177  ·  .etiquette = 177  -> OK
+
+========================================================================================
+1. POLICES
+   page entiere :
+        69 x  Georgia,serif
+        69 x  'DejaVu Sans',sans-serif
+         1 x  Georgia,
+   regles prefixees .jrn6 : 119  ·  declarations font-family dedans : 2
+         2 x  'DejaVu Sans',sans-serif
+
+========================================================================================
+2. ANIMATION
+   @keyframes dans toute la page : 292 (33 noms distincts) — aucun n'est appele par cet ecran
+   regles .jrn6 portant 'animation' : 0 / 119
+   occurrences de 'animation' DANS le bloc HTML du cadre 125 : 0
+   -> la maquette ne declare aucune animation pour cet ecran : rien a exiger, rien a situer.
+
+========================================================================================
+3. CADRES DU GROUPE — relus PAR LEUR TEXTE
+   cadre 125 : Le journal — ce qui se dit ce matin
+   cadre 126 : Ce qui arrive à la ville
+   cadre 127 : La rivière ne se retirera pas
+   cadre 128 : Ce que vous avez compris
+   cadre 129 : Rien ce matin
+   cadre 130 : Ce qui manque encore
+   cadre 145 : Les onze crans, tous
+   cadre 155 : Le journal — après « Y PRÊTER ATTENTION » · bande full
+   cadre 156 : Le journal — après « Y PRÊTER ATTENTION » · bande reduced
+   cadre 157 : Le journal — après « Y PRÊTER ATTENTION » · bande minimal
+   cadre 158 : Le journal — après « Y PRÊTER ATTENTION » · bande none
+   cadre 170 : Le journal — les trois fraîcheurs
+
+   homologue d'etat de la capture (compte NEUF, charge, 05/05/00) : le cadre 125 lui-meme
+   (meme sous-titre, memes trois compteurs a la une / dans la rue / en cours, meme CTA).
+   129 = etat vide 00/00/00 · 126-128 = autre vue (en cours/definitif/compris)
+   130 = planche de maillons manquants (compteurs 01/04/03) · 155-158 = APRES le geste
+   170 = temoin de fraicheur (CE MATIN / HIER / LA SEMAINE PASSEE)

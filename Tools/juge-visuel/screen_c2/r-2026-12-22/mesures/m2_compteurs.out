@@ -1,0 +1,20 @@
+== REF cadre140  taille=1080x2102
+   bords verticaux sur la rangée du bord haut : [(50, 361), (384, 695), (718, 1029)]
+   hauteur de boîte : 114
+   boîte 0: x 50..361  largeur 312
+      fond (bande gauche, 18x102) = (13, 20, 28)
+   boîte 1: x 384..695  largeur 312
+      fond (bande gauche, 18x102) = (13, 20, 28)
+   boîte 2: x 718..1029  largeur 312
+      fond (bande gauche, 18x102) = (13, 20, 28)
+   profil L à y=707 dans la boîte 0 (pas de 10) : [56, 23, 19, 17, 16, 15, 15, 15, 15, 15, 18, 25, 35, 185, 185, 45, 45, 185, 185, 33, 23, 17, 15, 15, 15, 15, 15, 16, 17, 19, 22, 56]
+== CAP 2400  taille=1080x2400
+   bords verticaux sur la rangée du bord haut : [(46, 360), (383, 696), (719, 1033)]
+   hauteur de boîte : 115
+   boîte 0: x 46..360  largeur 315
+      fond (bande gauche, 18x103) = (13, 13, 22)
+   boîte 1: x 383..696  largeur 314
+      fond (bande gauche, 18x103) = (13, 13, 22)
+   boîte 2: x 719..1033  largeur 315
+      fond (bande gauche, 18x103) = (13, 13, 22)
+   profil L à y=748 dans la boîte 0 (pas de 10) : [56, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 185, 16, 133, 16, 185, 185, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]

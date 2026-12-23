@@ -1,0 +1,8 @@
+=== decor au-dessus du panneau
+   REF (maquette, aplats)                 taille=(1080, 2102) y=[230,445] lum_max=66 >40 :  0.56% | >70 :  0.00% | chauds :  0.00%
+   JEU-2400 (㊲)                           taille=(1080, 2400) y=[300,724] lum_max=55 >40 :  0.18% | >70 :  0.00% | chauds :  0.00%
+   JEU-1920 (㊲)                           taille=(1080, 1920) y=[0,244] lum_max=38 >40 :  0.00% | >70 :  0.00% | chauds :  0.00%
+   CONTROLE- 013 (autre ecran seul)       taille=(1080, 2400) y=[300,724] lum_max=202 >40 :  7.75% | >70 :  3.92% | chauds :  3.48%
+=== controle+ : bande du panneau (du contenu des deux cotes)
+   REF panneau 0..108                     taille=(1080, 2102) y=[452,560] lum_max=202 >40 : 11.52% | >70 :  7.87% | chauds :  7.89%
+   JEU panneau 0..108                     taille=(1080, 2400) y=[731,839] lum_max=202 >40 : 11.80% | >70 :  7.75% | chauds :  7.77%

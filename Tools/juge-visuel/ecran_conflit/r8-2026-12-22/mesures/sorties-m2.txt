@@ -1,0 +1,56 @@
+== m2 — couleurs ==
+
+-- aplats (médiane de fenêtre) --
+   partie                           RÉFÉRENCE        JEU              delta max/canal
+   [ouvert] reference-1080x2102.png                                        (1080, 2102)
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   panneau crème (réplique)         (242, 236, 224)  (242, 236, 224)  0 
+   disque avatar                    (221, 211, 192)  (221, 211, 192)  0 
+   fond de corps (haut)             (38, 27, 18)     (39, 28, 19)     1 
+   fond de corps (bas)              (24, 19, 18)     (25, 19, 18)     1 
+   bande de titre                   (32, 24, 15)     (34, 22, 13)     2 
+   carte 1 (choisie) fond           (46, 33, 20)     (46, 34, 22)     2 
+   carte 2 (normale) fond           (36, 28, 20)     (34, 28, 22)     2 
+   écusson c1 fond                  (74, 54, 24)     (73, 53, 22)     2 
+   écusson c2 fond                  (58, 45, 32)     (59, 46, 34)     2 
+   barre basse fond                 (20, 26, 33)     (22, 28, 34)     2 
+   bouton d'envoi fond              (36, 28, 17)     (34, 28, 13)     4 
+
+-- bords (médiane sur le trait) --
+   bord carte 1 (choisie)           (138, 106, 34)   (138, 106, 34)   0 
+   bord carte 2 (normale)           (61, 48, 36)     (61, 48, 36)     0 
+   bord haut du badge               (138, 106, 34)   (138, 106, 34)   0 
+   bord haut du bouton d'envoi      (90, 74, 42)     (90, 74, 42)     0 
+   filet sous la bande de titre     (61, 48, 36)     (61, 49, 34)     2 
+   filet haut de la barre basse     (44, 54, 64)     (42, 53, 64)     2 
+
+-- encres (cœur de glyphe) --
+   titre                            (240, 223, 196)  (240, 223, 196)  0 
+   sous-titre de l'écran            (154, 138, 106)  (154, 138, 106)  0 
+   intitulé de section              (138, 127, 107)  (138, 127, 106)  1 
+   nom de famille (c2)              (239, 230, 212)  (239, 230, 212)  0 
+   quartier (c2)                    (144, 133, 112)  (144, 133, 112)  0 
+   statut rival (c2)                (144, 133, 112)  (144, 133, 112)  0 
+   libellé du badge                 (217, 171, 78)   (217, 171, 77)   1 
+   citation du lieutenant           (205, 214, 224)  (205, 214, 224)  0 
+   libellé du bouton                (217, 171, 78)   (217, 171, 77)   1 
+   note du bouton                   (154, 138, 106)  (154, 138, 106)  0 
+   texte de la réplique             (42, 33, 24)     (42, 34, 22)     2 
+
+-- contrastes mesurés SUR LA CAPTURE (doctrine : >=4,5:1 petit, >=3:1 grand) --
+   titre / bande                encre (240, 223, 196)  fond (34, 22, 13)     = 13.51:1  seuil 3.0  OK
+   sous-titre / bande           encre (154, 138, 106)  fond (34, 22, 13)     =  5.23:1  seuil 4.5  OK
+   intitulé section / corps     encre (138, 127, 106)  fond (25, 19, 18)     =  4.66:1  seuil 4.5  OK
+   nom famille / carte          encre (239, 230, 212)  fond (34, 28, 22)     = 13.60:1  seuil 3.0  OK
+   quartier / carte             encre (144, 133, 112)  fond (34, 28, 22)     =  4.64:1  seuil 4.5  OK
+   statut rival / carte         encre (144, 133, 112)  fond (34, 28, 22)     =  4.64:1  seuil 4.5  OK
+   badge / carte choisie        encre (217, 171, 77)   fond (46, 34, 22)     =  7.29:1  seuil 4.5  OK
+   citation / barre basse       encre (205, 214, 224)  fond (22, 28, 34)     = 11.68:1  seuil 4.5  OK
+   libellé bouton / bouton      encre (217, 171, 77)   fond (34, 28, 13)     =  7.97:1  seuil 3.0  OK
+   note bouton / bouton         encre (154, 138, 106)  fond (34, 28, 13)     =  5.01:1  seuil 4.5  OK
+   réplique / crème             encre (42, 34, 22)     fond (242, 236, 224)  = 13.33:1  seuil 4.5  OK
+
+-- contrôles --
+   fond de corps (jeton recopié)                  attendu (39, 28, 19)       obtenu (39, 28, 19)       tol 6    -> OK
+   bord de carte normale (jeton)                  attendu (61, 48, 36)       obtenu (61, 48, 36)       tol 6    -> OK
+   contrôle NÉGATIF encre/fond du titre : (240, 223, 196) vs (34, 22, 13), écart 206/255 -> DISCRIMINE

@@ -1,0 +1,24 @@
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+  [CAP1920] E10_Filire_1080x1920.png  1080x1920
+
+== largeur du cerne (doit être IDENTIQUE aux deux résolutions) ==
+  CAP2400  y=1340  cerne x 18..1061  largeur 1044 px = 290.0 px CSS = 96.67 % de l'écran
+  CAP1920  y=1000  cerne x 18..1061  largeur 1044 px = 290.0 px CSS = 96.67 % de l'écran
+
+== confinement : rien ne touche les bords de l'écran ==
+  CAP2400  marge gauche du cerne 18 px (5.0 CSS) ; marge droite 18 px (5.0 CSS)
+  CAP1920  marge gauche du cerne 18 px (5.0 CSS) ; marge droite 18 px (5.0 CSS)
+
+== les trois fenêtres de compteur : largeurs et écarts (en % de l'écran) ==
+  CAP2400  y=806  bords verticaux détectés aux x : [46, 358, 383, 694, 719, 1030]
+  CAP1920  y=706  bords verticaux détectés aux x : [46, 358, 383, 694, 719, 1030]
+
+== l'italique de l'état vide reste-t-il dans .elast ? ==
+  CAP2400  .elast y 900..1651 ; encre y 1241..1311 (marge haute 341 px, basse 340 px) ; x 317..756 (marges 293 / 300)
+           nombre de lignes d'encre : 2 (la maquette en pose 2)
+  CAP1920  .elast y 798..1171 ; encre y 950..1020 (marge haute 152 px, basse 151 px) ; x 317..756 (marges 293 / 300)
+           nombre de lignes d'encre : 2 (la maquette en pose 2)
+
+== bas de l'image : y a-t-il de l'encre coupée par le bord ? ==
+  CAP2400  dernière ligne : 0 px clairs ; avant-dernière : 0  (attendu 0 / 0)
+  CAP1920  dernière ligne : 0 px clairs ; avant-dernière : 0  (attendu 0 / 0)

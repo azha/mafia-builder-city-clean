@@ -1,0 +1,26 @@
+  ouvert reference-1080x2102.png                    1080x2102
+  ouvert E12_Dossier_Pistes_1080x2400.png           1080x2400
+
+=== (a) fond du panneau `.dos6` : profil VERTICAL dans la gouttière gauche ===
+    (entre le liseré d'or et le bord des boîtes — aucune boîte n'y passe)
+    2 dégradés radiaux rgba + 1 dégradé linéaire s'y composent
+  REF 131     x=35 : 17,24,35 16,23,33 15,22,31 15,21,29 14,19,27 13,18,25 12,17,23 12,16,22 12,16,21 12,17,21 14,18,22 15,19,21
+              en % de la hauteur : 1% 9% 17% 26% 34% 42% 50% 59% 67% 75% 84% 92%
+  CAP Pistes  x=32 : 15,22,34 14,21,32 14,20,30 13,18,29 12,17,27 11,16,26 11,15,24 10,14,22 10,14,21 11,14,20 12,16,21 13,18,21
+              en % de la hauteur : 1% 9% 17% 26% 34% 42% 51% 59% 67% 76% 84% 92%
+
+=== (b) `.fen` col2 : profil HORIZONTAL à mi-hauteur du chiffre ===
+    (ombre interne `inset 0 0 10px #7fd4d91f` sur les bords + halo du text-shadow)
+  REF 131     y=742 : 42,54,72 13,21,29 11,16,24 9,14,22 10,14,22 10,14,22 10,14,22 10,14,22 10,14,22 9,14,22 13,20,28 20,31,40 127,212,217 34,57,65 127,212,217 35,59,65 127,212,217 36,60,67 127,212,217 24,38,46 15,24,31 11,16,24 10,14,22 10,14,22 10,14,22 10,14,22 10,14,22 10,14,22 10,15,23 11,17,25 14,22,30 36,36,35
+  CAP Pistes  y=820 : 42,53,73 17,24,30 15,19,27 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 15,19,27 18,27,33 50,86,89 82,138,142 33,55,59 103,174,178 127,212,217 32,54,59 127,212,217 23,37,42 17,25,31 15,19,27 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 13,13,22 15,19,27 17,24,30 42,53,73
+
+=== (c) halo du chiffre (`text-shadow: 0 0 8px #7fd4d999`) : profil VERTICAL ===
+    juste au-dessus du chiffre de la fenêtre 2, qui est cyan des DEUX côtés
+  REF 131     x=540 : 700:36,39,36 703:42,55,74 706:16,27,35 709:16,28,37 712:19,30,38 715:20,32,41 718:22,35,43 721:22,39,46 724:26,42,51 727:28,45,54
+  CAP Pistes  x=540 : 776:37,37,36 779:42,54,74 782:20,30,36 785:19,28,34 788:20,31,36 791:20,32,37 794:20,32,38 797:23,37,43 800:26,42,47 803:28,46,51
+
+=== contrôles ===
+  [PASS] NÉGATIF — le fond de `.dos6` VARIE le long du profil (REF 131) : étendue de luminance 0.0039
+  [PASS] NÉGATIF — le fond de `.dos6` VARIE le long du profil (CAP Pistes) : étendue de luminance 0.0036
+  [PASS] POSITIF — les deux profils de fond se suivent à ≤ 10/255 par canal : Δmax par point : [2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 2, 2] (pire 3/255)
+  (3 contrôle(s), tous PASS)

@@ -1,0 +1,35 @@
+OUVERTURES
+  REF125 (cadre 125)   reference-1080x2102.png                (1080, 2102)
+  REF155 (cadre 155)   reference-apres-geste-1080x2102.png    (1080, 2102)
+  REF170 (cadre 170)   reference-fraicheurs-1080x2102.png     (1080, 2102)
+  REF145 (cadre 145)   reference-vocabulaire-1080x2102.png    (1080, 2102)
+  CAP2400              E01_Journal_1080x2400.png              (1080, 2400)
+
+== LES QUATRE REFERENCES ==
+  REF125 (cadre 125)
+     (a) conteneur : haut=(825, 827) bas=(1867, 1869)
+     (b) encre a <= 5 px du bord interieur (1866) : 0 px
+     (c) pouce en x=1022 : AUCUN
+     (d) fond a x=90 en remontant : -2:(8, 10, 10) -10:(9, 10, 11) -20:(9, 11, 12) -30:(10, 11, 12) -40:(10, 12, 13) -60:(11, 13, 14) -80:(11, 13, 14)
+  REF155 (cadre 155)
+     (a) conteneur : haut=(825, 827) bas=(1867, 1869)
+     (b) encre a <= 5 px du bord interieur (1866) : 0 px
+     (c) pouce en x=1022 : AUCUN
+     (d) fond a x=90 en remontant : -2:(8, 10, 10) -10:(9, 10, 11) -20:(9, 11, 12) -30:(10, 11, 12) -40:(10, 12, 13) -60:(11, 13, 14) -80:(11, 13, 14)
+  REF170 (cadre 170)
+     (a) conteneur : haut=(825, 827) bas=(1867, 1869)
+     (b) encre a <= 5 px du bord interieur (1866) : 0 px
+     (c) pouce en x=1022 : AUCUN
+     (d) fond a x=90 en remontant : -2:(8, 10, 10) -10:(9, 10, 11) -20:(9, 11, 12) -30:(10, 11, 12) -40:(10, 12, 13) -60:(11, 13, 14) -80:(11, 13, 14)
+  REF145 (cadre 145)
+     (a) conteneur : haut=(825, 827) bas=(1770, 1772)
+     (b) encre a <= 5 px du bord interieur (1769) : 0 px
+     (c) pouce en x=1022 : [(1734, 1736)]
+     (d) fond a x=90 en remontant : -2:(14, 19, 23) -10:(14, 19, 22) -20:(14, 19, 22) -30:(14, 19, 22) -40:(17, 24, 35) -60:(17, 24, 35) -80:(17, 24, 35)
+
+== CONTROLE POSITIF : la capture, elle, deborde ==
+  CAP2400 (liste pleine)
+     (a) conteneur : haut=(860, 863) bas=(1929, 1931)
+     (b) encre a <= 5 px du bord interieur (1928) : 0 px
+     (c) pouce en x=1022 : [(896, 898), (931, 1135)]
+     (d) fond a x=90 en remontant : -2:(13, 13, 13) -10:(13, 13, 13) -20:(13, 13, 13) -30:(13, 14, 18) -40:(13, 17, 24) -60:(13, 20, 31) -80:(13, 22, 34)

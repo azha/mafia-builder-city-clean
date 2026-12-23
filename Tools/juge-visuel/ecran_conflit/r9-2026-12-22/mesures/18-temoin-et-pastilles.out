@@ -1,0 +1,41 @@
+ref59   (1080, 2102)
+c59     (1080, 2102)
+ref64   (1080, 2102)
+c64     (1080, 2102)
+c63     (1080, 2102)
+histo   (1080, 2400)
+
+=== (a1) CONTROLES DE DISCRIMINATION (l'instrument separe-t-il deux cadres differents ?) ===
+  ref59 vs ref64  (deux cadres differents) : 276977/567540 = 48.803 %
+  c59   vs c63    (deux cadres differents) : 249939/567540 = 44.039 %
+  ref59 vs c59    (meme cadre, deux copies) : 3496/567540 = 0.616 %
+  ref64 vs c64    (meme cadre, deux copies) : 3496/567540 = 0.616 %
+
+=== (a2) ref59 vs c59 : profil par rangee DANS le bandeau bas ===
+  y[2030..2039] : 7/5400 px =   0.1 %
+  y[2040..2049] : 14/5400 px =   0.3 %
+  y[2050..2059] : 6/5400 px =   0.1 %
+  y[2080..2089] : 2519/5400 px =  46.6 %
+  y[2090..2099] : 4876/5400 px =  90.3 %
+  y[2100..2109] : 57/1080 px =   5.3 %
+
+=== (a3) ref59 vs c59 : ou en x, sur une rangee qui differe ===
+  y=1990 : aucun px different
+  y=2050 : 6 px differents, x de 1074 a 1079 ; ref=(198, 191, 176) c59=(20, 25, 34)
+  y=2090 : 997 px differents, x de 41 a 1038 ; ref=(26, 33, 43) c59=(11, 16, 22)
+
+=== (b) PASTILLES DE CIBLE : boite, encre, pli ===
+  pli (haut du bandeau bas) = y 2142 — meme valeur que dans l'etat « coup choisi »
+  couleur de la gouttiere entre pastilles (x=425) = (23, 18, 19)
+  pastille 3 « leurs informateurs »: boite x=460 de y=2000 a y=2140 (h=141) ; entiere
+  pastille 4 « leurs installations »: boite x=690 de y=2000 a y=2140 (h=141) ; entiere
+  pastille 1 « leurs gros bras »: boite x=80 de y=2000 a y=2140 (h=141) ; entiere
+
+=== (b2) LIGNES DE TEXTE DE LA PASTILLE 3 (x 435..645) ===
+  ligne 1: y[2061..2080] h=20  x[508..570] largeur=63
+  ligne 2: y[2092..2111] h=20  x[462..618] largeur=157
+  pli a y=2142 : la derniere ligne est entiere (hauteur 20 px contre 20 px pour la 1re)
+
+=== (b3) CONTROLE : meme mesure sur la pastille 1 (mot non coupe) ===
+  pastille 1 « leurs gros bras » : 2 ligne(s) de texte [(2061, 2086), (2092, 2111)]
+  pastille 3 « leurs informateurs » : 2 ligne(s) de texte

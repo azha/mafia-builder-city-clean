@@ -1,0 +1,41 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+OUVERT CAP1920b  E01_Journal_bas_1080x1920.png        (1080, 1920)
+
+== CTA : fenetre corrigee ==
+  REF125    filets_h=[(1902, 1904), (1993, 1995), (2076, 2078)]  hauteur_boite=176
+  CAP2400   filets_h=[(1964, 1967), (2054, 2056)]  hauteur_boite=92
+  CAP1920   filets_h=[(1484, 1487), (1574, 1576)]  hauteur_boite=92
+  CAP2400b  filets_h=[(1964, 1967), (2054, 2056)]  hauteur_boite=92
+
+== BREVE SELECTIONNEE 'Un tramway en panne' : cerne dore ==
+  REF125    h=[(1203, 1205), (1308, 1310)] (haut=108)  v a y~1256: [(82, 91), (995, 997)]
+  CAP2400b  h=[(1788, 1790), (1890, 1892)] (haut=105)  v a y~1840: [(78, 85), (998, 1001)]
+  CAP1920b  h=[(1308, 1310), (1410, 1412)] (haut=105)  v a y~1360: [(78, 85), (998, 1001)]
+
+== CONTROLE NEGATIF : breve NON selectionnee (REF125 ligne 2, y~1320-1430) ==
+  filets_h = []  (attendu : vide)
+
+== BREVE : puce ronde doree (bbox de l'encre doree a gauche) ==
+  REF125    bbox=(113, 1235, 130, 1252)  d=18x18
+  CAP2400b  bbox=(111, 1819, 128, 1836)  d=18x18
+  CAP1920b  bbox=(111, 1339, 128, 1356)  d=18x18
+
+== CARTE DE PRESSE : filet dore sous le nom du journal ==
+  REF125    [(926, 928)]
+  CAP2400   [(1001, 1004)]
+  CAP1920   [(900, 903)]
+  CAP2400b  [(1013, 1016)]
+
+== CARTE DE PRESSE : bords de la carte (x=90 colonne, bleu) ==
+  REF125    x=90 -> [(854, 856), (1185, 1187)]
+  CAP2400   x=90 -> [(924, 926), (1190, 1192), (1208, 1209)]
+  CAP1920   x=90 -> [(823, 825), (1089, 1091)]
+
+== ASCENSEUR (scroll) : colonne claire a droite dans la liste ==
+  CAP2400   colonnes>60 dans [1005..1034] : [(1021, 206), (1022, 206), (1023, 206), (1024, 206), (1030, 1030), (1031, 1030), (1032, 1030), (1033, 1030)]
+  CAP1920   colonnes>60 dans [1005..1034] : [(1021, 78), (1022, 78), (1023, 78), (1024, 78), (1030, 650), (1031, 650), (1032, 650), (1033, 650)]
+  CAP2400b  colonnes>60 dans [1005..1034] : [(1021, 206), (1022, 206), (1023, 206), (1024, 206), (1030, 1030), (1031, 1030), (1032, 1030), (1033, 1030)]
+  REF125    colonnes>60 dans [1005..1034] : [(1027, 1035), (1028, 1035), (1029, 1035)]

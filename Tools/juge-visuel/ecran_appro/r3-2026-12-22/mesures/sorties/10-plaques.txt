@@ -1,0 +1,20 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+  ouvert : E03_Chanedappro_1080x1920.png  1080x1920  sha256 31f708322d4b2348…
+  ref48   plaque « Commander… » : haut=434 ; filet à y=604 (ép.≈3 px, (58, 53, 44)) ⇒ hauteur de plaque = 170 px (47.2 CSS)
+  ref154  plaque « La chaîne »   : haut=434 ; filet à y=604 (ép.≈3 px, (58, 53, 44)) ⇒ hauteur de plaque = 170 px (47.2 CSS)
+  cap2400 plaque « Commander… » : haut=504 ; filet à y=673 (ép.≈3 px, (59, 53, 42)) ⇒ hauteur de plaque = 169 px (46.9 CSS)
+  cap2400 plaque « La chaîne »   : haut=1164 ; filet à y=1327 (ép.≈3 px, (59, 53, 42)) ⇒ hauteur de plaque = 163 px (45.3 CSS)
+  cap1920 plaque « Commander… » : haut=403 ; filet à y=589 (ép.≈1 px, (239, 231, 214)) ⇒ hauteur de plaque = 186 px (51.7 CSS)
+
+=== bord gauche du filet (traverse-t-il toute la largeur ?) ===
+  ref48   y=605 : x 0..1079 (l=1080) couleur=(58, 53, 44)
+  ref154  y=605 : x 0..1079 (l=1080) couleur=(58, 53, 44)
+  cap2400 p1 y=674 : x 0..1079 (l=1080) couleur=(59, 53, 42)
+  cap2400 p2 y=1328 : x 0..1079 (l=1080) couleur=(59, 53, 42)
+
+=== aplat des plaques et du fond, à 3 px de tout bord ===
+  ref48   y460=(30, 27, 22)  y580=(30, 27, 22)
+  ref154  y460=(30, 27, 22)  y580=(30, 27, 22)
+  cap2400 y530=(28, 28, 22)  y650=(28, 28, 22)  y1190=(28, 28, 22)  y1310=(28, 28, 22)

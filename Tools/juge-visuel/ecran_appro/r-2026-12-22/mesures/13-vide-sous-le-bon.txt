@@ -1,0 +1,5 @@
+CAP2400 — entre le bon et la bande     (1080, 2400)  y 1232..1855  encre       0 px / 672840 ( 0.00 %)
+CAPBAS  — entre le bon et la bande     (1080, 2400)  y 1232..1855  encre   42792 px / 672840 ( 6.36 %)
+CAP1920 — entre le bon et la bande     (1080, 1920)  y 1125..1374  encre    8966 px / 268920 ( 3.33 %)
+CAP2400 — le bon (contrôle positif)    (1080, 2400)  y 737..1226  encre  105044 px / 528120 (19.89 %)
+CAP1920 — le bon (contrôle positif)    (1080, 1920)  y 635..1119  encre  105069 px / 522720 (20.10 %)

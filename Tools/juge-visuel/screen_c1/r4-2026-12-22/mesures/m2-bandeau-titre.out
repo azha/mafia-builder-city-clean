@@ -1,0 +1,55 @@
+== m2 : bandeau-titre ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   TITRE      x 307..761 (larg 455, centre 534.0) y 514..572 | cap du L = 44 px (larg du L 38) | encre RGB (242, 201, 107) (688 px)
+   SOUS-TITRE x 300..770 (larg 471) y 589..608 | cap = 20 px | encre RGB (185, 173, 146)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.45:1
+   positions  cap du titre a 57..115 px sous le cerne haut ; reglet a 183 px
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   TITRE      x 313..768 (larg 456, centre 540.5) y 585..644 | cap du L = 45 px (larg du L 38) | encre RGB (242, 201, 106) (712 px)
+   SOUS-TITRE x 303..775 (larg 473) y 660..680 | cap = 21 px | encre RGB (185, 173, 146)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.45:1
+   positions  cap du titre a 59..118 px sous le cerne haut ; reglet a 184 px
+  ouvert CAP090   passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x2400.png         (1080, 2400)
+   TITRE      x 313..768 (larg 456, centre 540.5) y 585..644 | cap du L = 45 px (larg du L 38) | encre RGB (242, 201, 106) (712 px)
+   SOUS-TITRE x 303..775 (larg 473) y 660..680 | cap = 21 px | encre RGB (185, 173, 146)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.45:1
+   positions  cap du titre a 59..118 px sous le cerne haut ; reglet a 184 px
+  ouvert CAP130   passe-complete-2026-12-22/130-e01-journal-nominal-1080x2400.png          (1080, 2400)
+   TITRE      x 313..768 (larg 456, centre 540.5) y 585..644 | cap du L = 45 px (larg du L 38) | encre RGB (242, 201, 106) (712 px)
+   SOUS-TITRE x 303..775 (larg 473) y 660..680 | cap = 21 px | encre RGB (185, 173, 146)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.45:1
+   positions  cap du titre a 59..118 px sous le cerne haut ; reglet a 184 px
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   TITRE      x 426..653 (larg 228, centre 539.5) y 544..573 | cap du L = 22 px (larg du L 20) | encre RGB (242, 201, 106) (184 px)
+   SOUS-TITRE x 472..607 (larg 136) y 582..591 | cap = 10 px | encre RGB (185, 173, 146)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.45:1
+   positions  cap du titre a 18..47 px sous le cerne haut ; reglet a 76 px
+  ouvert CAP013b  passe-complete-2026-12-22/013-screen-c1-1080x1920.png                    (1080, 1920)
+   TITRE      x 426..653 (larg 228, centre 539.5) y 443..472 | cap du L = 23 px (larg du L 20) | encre RGB (242, 201, 106) (197 px)
+   SOUS-TITRE x 472..607 (larg 136) y 481..490 | cap = 10 px | encre RGB (184, 172, 145)
+   plaque     fond RGB (12, 18, 28) | contraste titre/fond 11.92:1 | sous-titre/fond 8.35:1
+   positions  cap du titre a 17..46 px sous le cerne haut ; reglet a 76 px
+
+== controle POSITIF : largeur du glyphe « L » ==
+  REF125   larg L = 38 px (ref 38, delta +0)
+  CAP073   larg L = 38 px (ref 38, delta +0)
+  CAP090   larg L = 38 px (ref 38, delta +0)
+  CAP130   larg L = 38 px (ref 38, delta +0)
+  CAP013a  larg L = 20 px (ref 38, delta -18)
+  CAP013b  larg L = 20 px (ref 38, delta -18)
+
+== controle NEGATIF : largeur du sous-titre ==
+  REF125   larg sous-titre = 471 px (ref 471, delta +0)
+  CAP073   larg sous-titre = 473 px (ref 471, delta +2)
+  CAP090   larg sous-titre = 473 px (ref 471, delta +2)
+  CAP130   larg sous-titre = 473 px (ref 471, delta +2)
+  CAP013a  larg sous-titre = 136 px (ref 471, delta -335)
+  CAP013b  larg sous-titre = 136 px (ref 471, delta -335)
+
+== recapitulatif cap de capitale ==
+  REF125   titre 44 px | sous-titre 20 px
+  CAP073   titre 45 px | sous-titre 21 px
+  CAP090   titre 45 px | sous-titre 21 px
+  CAP130   titre 45 px | sous-titre 21 px
+  CAP013a  titre 22 px | sous-titre 10 px
+  CAP013b  titre 23 px | sous-titre 10 px

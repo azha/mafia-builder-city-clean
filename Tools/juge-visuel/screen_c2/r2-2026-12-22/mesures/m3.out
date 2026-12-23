@@ -1,0 +1,135 @@
+== images ouvertes ==
+  [REF140] ref-140-1080.png  1080x2102
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+
+== aplats appariés (médiane d'une fenêtre 13x13, ≥3 px de tout bord) ==
+  fond .enseigne  (#0b111b/0d131e)   REF (12, 18, 28)    CAP (11, 17, 27)    Δ (-1, -1, -1)     ÉGAL
+  fond .fen       (#0a0e16)          REF (10, 14, 22)    CAP (13, 13, 22)    Δ (3, -1, 0)       ÉGAL
+  fond .elast     (#0d0f10)          REF (13, 15, 16)    CAP (13, 13, 13)    Δ (0, -2, -3)      ÉGAL
+  fond .pann      (#111823)          REF (14, 21, 30)    CAP (13, 22, 34)    Δ (-1, 1, 4)       ÉGAL
+  fond .cta6      (#16191b)          REF (22, 25, 27)    CAP (22, 22, 28)    Δ (0, -3, 1)       ÉGAL
+  chiffre 00      (#7fd4d9)          REF (127, 212, 217) CAP (127, 212, 217) Δ (0, 0, 0)        ÉGAL
+  or du cerne     (#b08d3e)          REF (176, 141, 62)  CAP (176, 141, 62)  Δ (0, 0, 0)        ÉGAL
+
+  CONTRÔLE POSITIF — jetons recopiés de la CSS :
+    #7fd4d9 = (127, 212, 217)  mesuré REF (127, 212, 217)  CAP (127, 212, 217)
+    #b08d3e = (176, 141, 62)  mesuré REF (176, 141, 62)  CAP (176, 141, 62)
+  CONTRÔLE NÉGATIF — .elast vs .pann dans la MÊME image (doivent différer) :
+    REF (13, 15, 16) vs (14, 21, 30)  | CAP (13, 13, 13) vs (13, 22, 34)
+
+== effet 1 — l'intérieur d'une fenêtre de compteur (profil X sur la ligne du 00) ==
+  la CSS ne pose qu'un voile rentrant uniforme : box-shadow:inset 0 0 10px #7fd4d91f
+       x REF140 y=720       CAP2400 y=791     
+      56 (15, 23, 30)       (17, 24, 30)      
+      70 (11, 17, 25)       (15, 19, 27)      
+      84 (9, 14, 22)        (13, 13, 22)      
+      98 (10, 14, 22)       (13, 13, 22)      
+     112 (10, 14, 22)       (13, 13, 22)      
+     126 (10, 14, 22)       (13, 13, 22)      
+     140 (9, 13, 22)        (13, 13, 22)      
+     154 (14, 22, 30)       (17, 24, 30)      
+     168 (25, 41, 48)       (26, 43, 48)      
+     182 (34, 57, 65)       (39, 66, 70)      
+     196 (127, 212, 217)    (127, 212, 217)   
+     210 (127, 212, 217)    (127, 212, 217)   
+     224 (36, 59, 66)       (39, 66, 70)      
+     238 (92, 153, 160)     (27, 44, 49)      
+     252 (15, 24, 31)       (17, 24, 30)      
+     266 (9, 14, 22)        (13, 13, 22)      
+     280 (10, 14, 22)       (13, 13, 22)      
+     294 (10, 14, 22)       (13, 13, 22)      
+     308 (10, 14, 22)       (13, 13, 22)      
+     322 (10, 14, 22)       (13, 13, 22)      
+     336 (10, 15, 23)       (15, 19, 27)      
+     350 (13, 21, 29)       (17, 24, 30)      
+
+  amplitude bord→centre du voile, hors chiffre (x=70 vs x=120) :
+    REF140   bord (11, 17, 25)  centre (10, 14, 22)  Δlum -2.3
+    CAP2400  bord (15, 19, 27)  centre (13, 13, 22)  Δlum -4.3
+
+== effet 2 — ce qui occupe les 5 px CSS entre le bord du panneau et le cerne ==
+  (bande gauche, mi-hauteur du panneau ; la CSS n'y met que le fond de .bln6)
+       x REF140 y=1300      CAP2400 y=1340        Δ lum
+       2 (58, 67, 86)       (30, 30, 28)          -41.0
+       4 (15, 19, 23)       (31, 31, 28)           11.0
+       6 (16, 20, 23)       (32, 32, 29)           11.3
+       8 (17, 20, 23)       (34, 33, 29)           12.0
+      10 (18, 21, 22)       (34, 33, 29)           11.7
+      12 (19, 22, 23)       (35, 34, 29)           11.3
+      14 (20, 23, 23)       (35, 34, 29)           10.7
+      16 (20, 23, 23)       (35, 34, 29)           10.7
+      18 (21, 23, 24)       (176, 141, 62)        103.7
+  famille de teinte : REF bleu (b>r) / CAP ?  —  REF b−r = 4 ; CAP b−r = -6
+
+== contrastes des textes principaux (WCAG, sur l'art réel) ==
+  titre La filière / fond .enseigne    REF 11.92:1   CAP 12.01:1
+  sous-titre / fond .enseigne          REF 8.45:1   CAP 8.52:1
+  label ÉTAPES / fond .fen             REF 6.43:1   CAP 6.43:1
+  italique .rien / fond .elast         REF 4.99:1   CAP 5.05:1
+
+== géométrie horizontale du cerne et du panneau (contrôle positif de largeur) ==
+  REF140   cerne x 21..1058  largeur 1038 px = 288.3 px CSS
+  CAP2400  cerne x 18..1061  largeur 1044 px = 290.0 px CSS
+  attendu CSS : 300 − 2×5 (inset) = 290 px CSS de bord extérieur à bord extérieur
+
+== effet 1 bis — profil VERTICAL dans une fenêtre de compteur (x=100, hors chiffre) ==
+     y REF REF140             |    y CAP CAP2400           
+       681 (42, 54, 72)       |      752 (42, 53, 73)      
+       688 (14, 22, 30)       |      759 (17, 24, 30)      
+       695 (12, 18, 26)       |      766 (15, 19, 27)      
+       702 (10, 16, 24)       |      773 (15, 19, 27)      
+       709 (9, 14, 22)        |      780 (13, 13, 22)      
+       716 (10, 14, 22)       |      787 (13, 13, 22)      
+       723 (10, 14, 22)       |      794 (13, 13, 22)      
+       730 (10, 14, 22)       |      801 (13, 13, 22)      
+       737 (10, 14, 22)       |      808 (13, 13, 22)      
+       744 (10, 14, 22)       |      815 (13, 13, 22)      
+       751 (10, 14, 22)       |      822 (13, 13, 22)      
+       758 (9, 13, 21)        |      829 (13, 13, 22)      
+       765 (10, 15, 23)       |      836 (14, 17, 25)      
+       772 (11, 17, 25)       |      843 (15, 19, 27)      
+       779 (13, 20, 28)       |      850 (16, 21, 28)      
+       786 (15, 23, 30)       |      857 (17, 24, 30)      
+
+== fond du panneau DANS le cerne, en 4 points, loin de tout bloc ==
+  entre enseigne et compteurs    REF (15, 22, 32)    CAP (14, 20, 31)    Δ (-1, -2, -1)
+  entre compteurs et .elast      REF (14, 21, 30)    CAP (13, 19, 30)    Δ (-1, -2, 0)
+  entre .elast et .pann          REF (12, 16, 21)    CAP (10, 14, 21)    Δ (-2, -2, 0)
+  entre .pann et le CTA          REF (15, 19, 21)    CAP (12, 16, 21)    Δ (-3, -3, 0)
+  écart maximal sur les 4 points et les 3 canaux : 3/255 ⇒ le FOND du panneau est ÉGAL
+
+== effet 2 bis — AMPLITUDE de la lueur extérieure du cerne, à distances CSS APPARIÉES ==
+  La référence et la capture n'ont pas la même origine en X (bordure du `.tel`, cf. m7 §1) :
+  on indexe donc le profil par la DISTANCE au bord intérieur du cerne, en px CSS.
+  Bord extérieur du cerne : REF x=21 / CAP x=18 (gauche) ; REF x=1058 / CAP x=1061 (droite).
+  La CSS pose `box-shadow: inset 0 0 0 1px #0b1016, 0 0 12px #b08d3e26` : la lueur est DEHORS.
+  — côté gauche —
+     d (CSS) REF140 y=1300      CAP2400 y=1340        Δ lum
+         0.5 (23, 25, 25)       (35, 34, 29)            8.3
+         1.0 (22, 24, 24)       (35, 34, 29)            9.3
+         1.5 (20, 23, 23)       (35, 34, 29)           10.7
+         2.0 (20, 23, 23)       (34, 33, 29)           10.0
+         2.5 (19, 22, 23)       (34, 33, 29)           10.7
+         3.0 (18, 21, 22)       (33, 32, 29)           11.0
+         3.5 (17, 20, 23)       (32, 31, 28)           10.3
+         4.0 (18, 21, 24)       (31, 31, 28)            9.0
+    témoin 5 CSS DEDANS (pas de lueur) : REF (12, 17, 23)  CAP (11, 16, 24)
+    amplitude à 1 CSS : REF Δ(10, 7, 1)  CAP Δ(24, 18, 5)  rapport ['2.4', '2.6', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 2 CSS : REF Δ(8, 6, 0)  CAP Δ(23, 17, 5)  rapport ['2.9', '2.8', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 3 CSS : REF Δ(6, 4, -1)  CAP Δ(22, 16, 5)  rapport ['3.7', '4.0', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 4 CSS : REF Δ(6, 4, 1)  CAP Δ(20, 15, 4)  rapport ['3.3', '3.8', 'n/s']   (n/s = REF < 3/255)
+  — côté droite —
+     d (CSS) REF140 y=1300      CAP2400 y=1340        Δ lum
+         0.5 (22, 24, 24)       (35, 34, 29)            9.3
+         1.0 (21, 24, 23)       (35, 34, 29)           10.0
+         1.5 (20, 23, 24)       (35, 33, 29)           10.0
+         2.0 (21, 24, 24)       (34, 33, 29)            9.0
+         2.5 (19, 22, 24)       (34, 32, 29)           10.0
+         3.0 (18, 22, 23)       (33, 32, 29)           10.3
+         3.5 (17, 20, 24)       (32, 31, 28)           10.0
+         4.0 (17, 20, 23)       (31, 30, 28)            9.7
+    témoin 5 CSS DEDANS (pas de lueur) : REF (11, 16, 22)  CAP (11, 15, 24)
+    amplitude à 1 CSS : REF Δ(10, 8, 1)  CAP Δ(24, 19, 5)  rapport ['2.4', '2.4', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 2 CSS : REF Δ(10, 8, 2)  CAP Δ(23, 18, 5)  rapport ['2.3', '2.2', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 3 CSS : REF Δ(7, 6, 1)  CAP Δ(22, 17, 5)  rapport ['3.1', '2.8', 'n/s']   (n/s = REF < 3/255)
+    amplitude à 4 CSS : REF Δ(6, 4, 1)  CAP Δ(20, 15, 4)  rapport ['3.3', '3.8', 'n/s']   (n/s = REF < 3/255)

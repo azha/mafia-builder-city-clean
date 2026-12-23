@@ -260,6 +260,7 @@ namespace MafiaCleanCity.Operational
             DerniereErreur = null;
             PhraseDuRefus = null;
             DernierCodeErreur = 0;
+            SoldeApresCommande = null;
 
             string buildingId = null;
             string errBuilding = null;
@@ -419,7 +420,37 @@ namespace MafiaCleanCity.Operational
             RendreTitre(dto, enCours, arrivee);
             RendreFiche(dto, enCours, arrivee);
             RendrePied(dto, enCours, arrivee);
+            RendreSolde();
         }
+
+        /// <summary>`cash_cents_after` de la dernière commande passée sur cet écran, ou `null`.</summary>
+        public string SoldeApresCommande { get; private set; }
+
+        private void OublierLeSolde()
+        {
+            SoldeApresCommande = null;
+            Transform ligne = piedRoot != null ? piedRoot.Find("Solde") : null;
+            if (ligne == null) return;
+            renderedTexts.Remove(ligne.GetComponent<TextMeshProUGUI>().text);
+            ligne.gameObject.SetActive(false);
+            Destroy(ligne.gameObject);
+        }
+
+        /// <summary>« Il vous reste {montant}. », sous le pied, après une commande.</summary>
+        private void RendreSolde()
+        {
+            if (string.IsNullOrEmpty(SoldeApresCommande)) return;
+            TextMeshProUGUI reste = NouveauTexteFiche(piedRoot, "Solde",
+                Libelle.GabaritExigeant("appro.bloc.il_vous_reste", "Il vous reste {montant}.", Montant(SoldeApresCommande), "montant"), 8.6f,
+                DesignTokens.Current.onSurfaceSecondary, false);
+            reste.enableWordWrapping = true;
+            TrackText(reste.text);
+        }
+
+        /// <summary>Le paramètre `{montant}` : des centimes SERVIS, formatés.</summary>
+        private static System.Collections.Generic.Dictionary<string, string> Montant(string centimes) =>
+            new System.Collections.Generic.Dictionary<string, string>
+                { { "montant", Argent.DepuisCentimes(centimes, ChaineDApproFeuille.LocaleDArgent()) } };
 
         private void RendreTitre(GetOperationalPrecursorsResponseDto dto, bool enCours, bool arrivee)
         {
@@ -458,17 +489,20 @@ namespace MafiaCleanCity.Operational
             HorizontalLayoutGroup h = entete.AddComponent<HorizontalLayoutGroup>();
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = true; h.childForceExpandHeight = false;
-            AddLayoutElement(entete, preferredHeight: Px(20f));
+            // `.bon h4{margin:0 0 8px;font:700 10px/1.15}` : la ligne, puis sa marge basse ; la mention s'aligne en bas avec le nom (`align-items:baseline`)
+            h.childAlignment = TextAnchor.LowerLeft;
+            h.padding = new RectOffset(0, 0, 0, PxTrait(8f));
+            AddLayoutElement(entete, preferredHeight: Px(11.5f) + PxTrait(8f));
 
             string titrePrecurseur = ChaineDApproResolvers.TitreLisible(dto.precursor_type);
-            TextMeshProUGUI nom = NouveauTexteFiche(entete.transform, "Nom", titrePrecurseur, 15f, EncreSombre, true);
+            TextMeshProUGUI nom = TexteSerif(entete.transform, "Nom", titrePrecurseur, 10f, EncreSombre);
             AddLayoutElement(nom.gameObject, flexibleWidth: 1);
             TrackText(nom.text);
 
             TextMeshProUGUI bon = NouveauTexteFiche(entete.transform, "Bon",
-                Libelle.De("appro", "bloc", "BON DE COMMANDE"), 8f, EncreDuTitreDuBon, false);
+                Libelle.De("appro", "bloc", "BON DE COMMANDE"), 6.2f, EncreDuTitreDuBon, false);
             bon.alignment = TextAlignmentOptions.Right;
-            bon.characterSpacing = 6f;
+            bon.characterSpacing = Espacement(1.1f, 6.2f);
             TrackText(bon.text);
 
             // ⛔ « À QUOI ÇA SERT » — AUCUNE SOURCE DANS LE CORPS (9 clés mesurées, aucune ne
@@ -486,7 +520,11 @@ namespace MafiaCleanCity.Operational
             ConstruireLigne(ficheRoot, "ce_qu_il_en_reste", "CE QU'IL EN RESTE", valeurStock,
                 dto.stock_band == "NONE" ? RougeDuBon : EncreSombre);
 
-            ConstruireLigne(ficheRoot, "le_prix", "LE PRIX", ChaineDApproResolvers.TextePrix(dto.price_trend_bucket),
+            // le prix d'une unité à côté de la tendance (L2-a ; placement provisoire, TD-1565)
+            string valeurPrix = ChaineDApproResolvers.TextePrix(dto.price_trend_bucket);
+            if (!string.IsNullOrEmpty(dto.unit_price_cents))
+                valeurPrix += " · " + Argent.DepuisCentimes(dto.unit_price_cents, ChaineDApproFeuille.LocaleDArgent());
+            ConstruireLigne(ficheRoot, "le_prix", "LE PRIX", valeurPrix,
                 ChaineDApproResolvers.CouleurPrix(dto.price_trend_bucket, RougeDuBon, VertBon, EncreSombre));
 
             ConstruireLigne(ficheRoot, "le_fournisseur", "LE FOURNISSEUR",
@@ -498,21 +536,24 @@ namespace MafiaCleanCity.Operational
 
             if (dto.scarcity_active)
             {
+                AddLayoutElement(NouveauUI("MargePenurie", ficheRoot), preferredHeight: Px(8f));   // `.penurie{margin-top:8px}`
                 GameObject banniere = NouveauUI("Penurie", ficheRoot);
                 banniere.AddComponent<Image>().color = RougeMauvais;
                 VerticalLayoutGroup v = banniere.AddComponent<VerticalLayoutGroup>();
-                v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
+                v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(5f), PxTrait(5f));
                 v.spacing = Px(2f);
                 v.childControlWidth = true; v.childControlHeight = true;
                 v.childForceExpandWidth = true; v.childForceExpandHeight = false;
                 AddLayoutElement(banniere, flexibleHeight: 0);
 
                 TextMeshProUGUI ptitre = NouveauTexteFiche(banniere.transform, "Titre",
-                    Libelle.De("appro", "bloc", "Il y a une pénurie en ville"), 11f, Color.white, true);
+                    Libelle.De("appro", "bloc", "Il y a une pénurie en ville"), 7.4f, EncreDeLaPenurie, true);
+                ptitre.characterSpacing = Espacement(0.5f, 7.4f);
                 TrackText(ptitre.text);
                 TextMeshProUGUI psous = NouveauTexteFiche(banniere.transform, "Sous",
                     Libelle.De("appro", "bloc", "Tout le monde en cherche en même temps. Ça se paiera plus cher, et plus tard."),
-                    8.5f, new Color(1f, 1f, 1f, 0.85f), false);
+                    6.4f, EncreDouceDeLaPenurie, false);
+                psous.characterSpacing = Espacement(0.5f, 6.4f);
                 psous.enableWordWrapping = true;
                 TrackText(psous.text);
             }
@@ -527,16 +568,17 @@ namespace MafiaCleanCity.Operational
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = true; h.childForceExpandHeight = false;
             // F9 (juge d'ensemble r1) : `.bon .l{padding:4px 0}` — sans lui le filet pointillé touchait le haut des capitales (3 px au lieu de ~21) ; la hauteur vient du padding + de la ligne de texte
-            h.padding = new RectOffset(0, 0, PxTrait(4f), PxTrait(4f));
+            h.padding = new RectOffset(0, 0, PxTrait(5f), PxTrait(4f));   // 4 px + le pixel du filet (`border-top:1px`)
+            h.spacing = Px(9f);
             AddLayoutElement(ligne, flexibleHeight: 0);
 
             TextMeshProUGUI lib = NouveauTexteFiche(ligne.transform, "Libelle",
-                Libelle.De("appro", "bloc", libelleLitteral), 7.5f, EncreFaibleDuBon, false);
+                Libelle.De("appro", "bloc", libelleLitteral), 6.5f, EncreFaibleDuBon, false);
             AddLayoutElement(lib.gameObject, flexibleWidth: 1);
-            lib.characterSpacing = 3f;
+            lib.characterSpacing = Espacement(0.9f, 6.5f);
             TrackText(lib.text);
 
-            TextMeshProUGUI val = NouveauTexteFiche(ligne.transform, "Valeur", valeur, 9.5f, couleurValeur, true);
+            TextMeshProUGUI val = NouveauTexteFiche(ligne.transform, "Valeur", valeur, 8.4f, couleurValeur, true);
             val.alignment = TextAlignmentOptions.Right;
             TrackText(val.text);
         }
@@ -594,7 +636,8 @@ namespace MafiaCleanCity.Operational
                 // y mettre {nom} aurait changé la clé. Elle est donc FIGÉE (`CleRepliqueNestor`), et {nom} = le lieutenant RÉEL du labo
                 // (le premier de ses lieutenants servis présent au roster) ; aucun ⇒ la réplique ne s'affiche pas.
                 string replique = null;
-                if (estPyralin)
+                if (dto.stock_band != "NONE") { /* TD-1598 : « l'étagère est vide » ne se dit que vide */ }
+                else if (estPyralin)
                 {
                     string nom = LieutenantDuLabo(Roster, LieutenantsDuLabo);
                     if (nom != null)
@@ -607,23 +650,30 @@ namespace MafiaCleanCity.Operational
                     replique = Libelle.De("appro", "bloc", "Votre lieutenant\u00A0: «\u00A0On en a besoin, et il n\u2019y en a plus.\u00A0»");   // repli = valeur FR servie, à l'octet (@70ea6e07) ; slug inchangé
                 if (replique != null)
                 {
-                    TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique", replique, 9.5f, DesignTokens.Current.onSurfaceSecondary, false);
-                    q.fontStyle = FontStyles.Italic;
+                    // `.appr6 .dit` : serif italique #cdd6e0, 8,6 CSS ; le nom (`.dit b`) droit, gras, #eef3f9
+                    int guillemet = replique.IndexOf('«');
+                    string affiche = guillemet > 0
+                        ? "<b><color=#EEF3F9>" + replique.Substring(0, guillemet).TrimEnd(' ', '\u00A0') + "</color></b> <i>" + replique.Substring(guillemet) + "</i>"
+                        : "<i>" + replique + "</i>";
+                    TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique", affiche, 8.6f, new Color32(0xcd, 0xd6, 0xe0, 255), false);
+                    q.font = DesignTokens.Current.hudSerifFont;
                     q.enableWordWrapping = true;
-                    TrackText(q.text);
+                    TrackText(replique);
                 }
             }
 
             // cause 3 (CLIENT-3 ㉚ M4, 07/10) : « CTA sombre cerné d'or, libellé or / aplat or plein, encre sombre — gros bouton jaune » : la forme `.geste` de SON cadre (`.appr6 .geste` : fond #241c11,
             // cerne #5a4a2a, libellé #d9ab4e) — pas la `.cta6` des écrans de lecture. ㉚ B3 (juge du 07/10) : et sa LÉGENDE `small` à droite (cadre 48 :
             // « ça part du compte tout de suite ») — `PiedDEcran.Geste` pose les deux, comme ㉞ Carnet.
+            bool commandable = CorpsDeCommande(dto) != null;   // sans quantité ni devis : bouton mort, aucun montant
             Button b = PiedDEcran.Geste(piedRoot, Px, DesignTokens.Current.primaryFont,
                 Libelle.De("appro", "bouton", "EN COMMANDER"),
-                Libelle.De("appro", "bouton", "ça part du compte tout de suite"),
-                PiedDEcran.Etat.Allume, PasserCommande);
+                commandable ? Libelle.GabaritExigeant("appro.bloc.commande_part_du_compte", "{montant} partent du compte.", Montant(dto.order_cost_cents_for_batch), "montant") : null,
+                commandable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Mort, commandable ? PasserCommande : (System.Action)null);
             TextMeshProUGUI libBouton = b.transform.Find("Libelle").GetComponent<TextMeshProUGUI>();
             TrackText(libBouton.text);
-            TrackText(b.transform.Find("Legende").GetComponent<TextMeshProUGUI>().text);
+            Transform legende = b.transform.Find("Legende");
+            if (legende != null) TrackText(legende.GetComponent<TextMeshProUGUI>().text);
             boutonCommanderTexte = libBouton;
             boutonCommander = b;
         }
@@ -687,6 +737,9 @@ namespace MafiaCleanCity.Operational
                 Titron(contenu, "TitronRoutes", Libelle.Gabarit("appro.titre.les_routes", "Les routes"), maillons.Count > 0 || liaisons.Count > 0 ? 9f : 0f);
                 foreach (ChaineDApproGraphe.Route r in routes) ConstruireRoute(contenu, r);
             }
+            // le titron de tête et sa première ligne : ce que `CorpsAuMoinsPlein` garde entier à l'ouverture
+            corps.TitronDeTete = (RectTransform)contenu.GetChild(0);
+            corps.PremiereLigne = (RectTransform)contenu.GetChild(1);
         }
 
         // ── les pièces du cadre 154 (CSS `.appr6 .entete`, `.titron`, `.noeud.gr30-n`, `.gr30-l`, `.etat`, recopié du cadre @4ae50cca) ──
@@ -724,10 +777,18 @@ namespace MafiaCleanCity.Operational
         private void ConstruireEnteteDeChaine()
         {
             GameObject go = NouveauUI("EnteteChaine", chaineRoot);
-            AjouterFond(go, FondEntete);
-            Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.ChaineDAppro.Entete);
+            // F11 (juge ㉚ r2 22/12) : `.entete` est pleine largeur, son texte à la marge de l'écran (x 51, comme « Les maillons »). La plaque déborde donc des 14 px de marge de
+            // la pile (enfant hors mise en page), et le texte ne se retrait plus une seconde fois.
+            GameObject plaque = NouveauUI("Plaque", go.transform);
+            plaque.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rtp = (RectTransform)plaque.transform;
+            Etirer(rtp);
+            rtp.offsetMin = new Vector2(-PxTrait(14f), 0f); rtp.offsetMax = new Vector2(PxTrait(14f), 0f);
+            AjouterFond(plaque, FondEntete);
+            Filets.Poser(rtp, DecorsDeScene.Filets.ChaineDAppro.Entete);
+            corps.Entete = (RectTransform)go.transform;
             VerticalLayoutGroup v = go.AddComponent<VerticalLayoutGroup>();
-            v.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(11f), PxTrait(9f));
+            v.padding = new RectOffset(0, 0, PxTrait(11f), PxTrait(9f));
             v.spacing = Px(4f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
@@ -748,8 +809,10 @@ namespace MafiaCleanCity.Operational
         {
             GameObject fenetre = NouveauUI("FenetreChaine", chaineRoot);
             LayoutElement le = fenetre.AddComponent<LayoutElement>();
-            le.flexibleHeight = 1f; le.minHeight = 0f; le.preferredHeight = 0f;
+            le.flexibleHeight = 1f; le.minHeight = Px(FenetreChaineMinCss); le.preferredHeight = 0f;
             fenetre.AddComponent<RectMask2D>();
+            corps.Fenetre = (RectTransform)fenetre.transform;
+            corps.TitronDeTete = null; corps.PremiereLigne = null;
 
             GameObject contenu = NouveauUI("ContenuChaine", fenetre.transform);
             RectTransform rtc = (RectTransform)contenu.transform;
@@ -763,7 +826,9 @@ namespace MafiaCleanCity.Operational
             // Le contenu se dimensionne sur ses enfants : c'est ce qui donne une course au ScrollRect.
             contenu.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
+            fenetre.AddComponent<DefilementEffacable>();   // posé AVANT `Equiper`, qui le reprend comme `ScrollRect`
             ListeDefilante.Equiper((RectTransform)fenetre.transform, rtc, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
+            corps.ContenuFenetre = v;
             return rtc;
         }
 
@@ -788,7 +853,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Etat", parent);
             Filets.Poser((RectTransform)go.transform, FiletEtat(teinte));
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(5f), PxTrait(5f), PxTrait(3f), PxTrait(3f));
+            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(3f), PxTrait(3f));   // F15 : la pilule au cadre (54 px, 60 mesurés)
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             AddLayoutElement(go, flexibleWidth: 0);
@@ -797,14 +862,21 @@ namespace MafiaCleanCity.Operational
             TrackText(t.text);
         }
 
+        /// <summary>F9 : le fond suit l'arrondi de son filet (`border-radius:3px`) — carré, il dépassait aux quatre coins.</summary>
+        private void ArrondirLeFond(Image fond)
+        {
+            fond.sprite = ProceduralUI.RoundedRectMask(Mathf.Max(1, Mathf.RoundToInt(Px(3f))));
+            fond.type = Image.Type.Sliced;
+        }
+
         /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot.</summary>
         private void ConstruireMaillon(Transform parent, ChaineDApproGraphe.Maillon m)
         {
             GameObject go = NouveauUI("Maillon", parent);
-            AjouterFond(go, FondMaillon);
+            ArrondirLeFond(AjouterFond(go, FondMaillon));
             Filets.Poser((RectTransform)go.transform, DecorsDeScene.Filets.ChaineDAppro.Noeud);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(6f), PxTrait(6f));
+            h.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(7f), PxTrait(7f));   // `.gr30-n{padding:6px 9px}` + 1 de cerne
             h.spacing = Px(9f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -822,7 +894,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(4f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(n, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(n, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);   // A2 : le reste, jamais au détriment de la pastille
             TextMeshProUGUI nom = TexteSerif(n.transform, "Nom", m.Nom, 8.4f, EncreNomMaillon);
             nom.enableWordWrapping = true;
             TrackText(nom.text);
@@ -859,6 +931,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Liaison", parent);
             if (l.Contournee) go.name = "LiaisonContournee";   // nom d'objet (gardes) — sans ternaire à deux littéraux (garde N3)
             Image fondDeLaLigne = AjouterFond(go, FondLiaison);
+            ArrondirLeFond(fondDeLaLigne);
             Filets.Poser((RectTransform)go.transform, l.Contournee ? FiletLiaisonContournee : FiletLiaison);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(5f), PxTrait(5f));
@@ -876,7 +949,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(2f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TextMeshProUGUI origine = NouveauTexteFiche(t.transform, "Origine", l.Origine, 7.4f, EncreNomLiaison, false);
             origine.enableWordWrapping = true;
             TrackText(origine.text);
@@ -892,7 +965,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(fleche.gameObject, flexibleWidth: 0);
             TextMeshProUGUI destination = NouveauTexteFiche(vers.transform, "Destination", l.Destination, 7.4f, EncreNomLiaison, false);
             destination.enableWordWrapping = true;
-            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TrackText(destination.text);
 
             GameObject dr = NouveauUI("Droite", go.transform);
@@ -927,6 +1000,7 @@ namespace MafiaCleanCity.Operational
             GameObject go = NouveauUI("Route", parent);
             if (r.EnReconstruction) go.name = "RouteEnReconstruction";   // nom d'objet (gardes) — sans ternaire à deux littéraux (garde N3)
             Image fondDeLaLigne = AjouterFond(go, FondLiaison);
+            ArrondirLeFond(fondDeLaLigne);
             Filets.Poser((RectTransform)go.transform, FiletLiaison);
             HorizontalLayoutGroup h = go.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(5f), PxTrait(5f));
@@ -943,7 +1017,7 @@ namespace MafiaCleanCity.Operational
             v.spacing = Px(2f);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(t, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TextMeshProUGUI origine = NouveauTexteFiche(t.transform, "Origine", r.Origine, 7.4f, EncreNomLiaison, false);
             origine.enableWordWrapping = true;
             TrackText(origine.text);
@@ -959,7 +1033,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(fleche.gameObject, flexibleWidth: 0);
             TextMeshProUGUI destination = NouveauTexteFiche(vers.transform, "Destination", r.Destination, 7.4f, EncreNomLiaison, false);
             destination.enableWordWrapping = true;
-            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0);
+            AddLayoutElement(destination.gameObject, flexibleWidth: 1, minWidth: 0, preferredWidth: 0);
             TrackText(destination.text);
 
             // `.gr30-bandes{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:3px;font:6.6px/1.2}` : UN texte qui revient à la ligne, chaque mot dans sa couleur (la bande de l'échelle du cadre 154 ;
@@ -1022,6 +1096,7 @@ namespace MafiaCleanCity.Operational
             sousTitreTexte.text = PhraseDuRefus ?? Libelle.De("appro", "sous_titre", "Réessayez dans un instant.");
             TrackText(titreTexte.text);
             TrackText(sousTitreTexte.text);
+            RendreSolde();   // l'argent est parti même si la relecture échoue
         }
 
         // ═══ Le geste « EN COMMANDER » ═══════════════════════════════════════════════════════════
@@ -1038,29 +1113,53 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `PasserCommande()`.</summary>
         public IEnumerator PasserCommandeEtRecharger() => PasserCommandeCoroutine();
 
+        /// <summary>Le corps de la commande : de quoi faire UNE cuisson (`units_per_batch`, la maquette n'a pas de sélecteur).
+        /// `null` sans quantité ou sans devis servi ⇒ aucun envoi : jamais un 422, jamais un débit non annoncé. Pure.</summary>
+        public static PostOperationalPrecursorsOrderBody CorpsDeCommande(GetOperationalPrecursorsResponseDto dto)
+        {
+            // le devis doit être LISIBLE, pas seulement non vide : « — partent du compte. » serait un débit non annoncé
+            if (dto == null || dto.units_per_batch < 1
+                || Argent.DepuisCentimes(dto.order_cost_cents_for_batch, "fr") == Argent.Absent) return null;
+            return new PostOperationalPrecursorsOrderBody
+            {
+                building_id = dto.building,
+                precursor_type = dto.precursor_type,
+                quantity_units = dto.units_per_batch,
+            };
+        }
+
+        /// <summary>Une commande est partie et l'écran n'a pas fini de la relire : un second appui ne commande pas
+        /// (chaque POST porte une clé d'idempotence neuve ⇒ deux appuis seraient deux débits).</summary>
+        private bool commandeEnCours;
+
+        /// <summary>`order_cost_cents` de la dernière commande : ce que le serveur dit avoir débité.</summary>
+        public string DernierDebitCommande { get; private set; }
+
         private IEnumerator PasserCommandeCoroutine()
         {
-            // ⚠️ `quantity_units` — AUCUNE UI de quantité dans la maquette (m-48..m-53 : un seul
-            // bouton, zéro sélecteur). Pis-aller : 1 unité, la plus petite commande possible —
-            // voir `PostOperationalPrecursorsOrderBody` et implementation-notes.md § Deviations.
-            var body = new PostOperationalPrecursorsOrderBody
+            if (commandeEnCours) yield break;
+            PostOperationalPrecursorsOrderBody body = CorpsDeCommande(DernierChargement);
+            if (body == null) yield break;
+            commandeEnCours = true;
+            try
             {
-                building_id = BuildingIdDecouvert,
-                precursor_type = DernierChargement.precursor_type,
-                quantity_units = 1,
-            };
             string erreur = null;
+            string solde = null;
             yield return client.PostOperationalPrecursorsOrder(token, body,
-                dto => { /* réponse = seulement order_id (mesuré) — on relit la route 1 pour l'état */ },
+                dto => { solde = dto?.cash_cents_after; DernierDebitCommande = dto?.order_cost_cents; },
                 (code, msg) => erreur = $"{code}: {msg}");
             if (erreur != null)
             {
                 DerniereErreur = erreur;
                 yield break;
             }
+            SoldeApresCommande = solde;          // rendu par `RendreSolde`, après la relecture qui vide le pied
+            RelectureDuPortefeuille.Demander();  // la barre du haut relit ; hors shell, personne n'écoute
             // « Puis re-lit la route 1 » (brief §2) — pas `Charger()` : le bâtiment est déjà connu,
             // re-découvrir coûterait 1 à 2 appels inutiles.
             yield return RechargerPrecurseurs();
+            }
+            finally { commandeEnCours = false; }
         }
 
         // ═══ ㉚ « Les deux gestes » — entretenir une liaison, reconstruire une route ═══════════════════
@@ -1122,6 +1221,8 @@ namespace MafiaCleanCity.Operational
         {
             FermerLaFeuille();
             if (mode != null && mode.Structurel) JetonDeStructure.DepenseLocalement();
+            OublierLeSolde();                    // ce geste a payé aussi : « Il vous reste … » serait faux
+            RelectureDuPortefeuille.Demander();
         }
 
         /// <summary>Un refus n'est QUE la phrase servie (`RefusServi.Phrase`, lue par le client) : `responseCode == 0` (réseau, corps vide) n'est PAS un refus — la feuille reste ouverte, sans phrase (G-D5).
@@ -1207,36 +1308,57 @@ namespace MafiaCleanCity.Operational
             // §5.6 du design : l'en-tête commence SOUS max(barre, bande de scène 21 %), comme `.appr6` sous la scène de la maquette.
             DecorDeScene.ReserverLaBande(EnteteDEcran.PoserLaPile(racine, 0, (int)ShellChrome.BottomInsetPx), decor, 0f);
             var (titreDuBandeau, sousTitreDuBandeau) = EnteteDEcran.Construire(racine.transform, EnteteDEcran.Appro, Px,
-                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, DesignTokens.Current.onSurfaceSecondary, 7f);
+                DesignTokens.Current.hudSerifFont, DesignTokens.Current.primaryFont, EnteteDEcran.SousTitreAppro, 7f);
             GameObject corpsGo = NouveauUI("Corps", racine.transform);
             LayoutElement corpsLe = corpsGo.AddComponent<LayoutElement>();
             corpsLe.flexibleHeight = 1f; corpsLe.minHeight = 0f;
 
-            VerticalLayoutGroup pile = corpsGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(16f), PxTrait(16f), PxTrait(14f), PxTrait(14f));
-            pile.spacing = Px(12f);
+            // A1 (juge ㉚ r-22/12) : à 1080×1920 le bon et l'en-tête de la chaîne prenaient toute la hauteur — 51 px restaient à la fenêtre, aucune
+            // carte n'était atteignable. Le corps DÉFILE alors (la chaîne garde une fenêtre d'au moins `FenetreChaineMinCss`) ; quand tout
+            // tient, son contenu a la hauteur du corps et rien ne bouge (`CorpsAuMoinsPlein`).
+            corpsLe.preferredHeight = 0f;
+            corpsGo.AddComponent<RectMask2D>();
+            corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
+            GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
+            var contenuCorps = (RectTransform)contenuGo.transform;
+            corps.Contenu = contenuCorps;
+            contenuCorps.anchorMin = new Vector2(0f, 1f); contenuCorps.anchorMax = Vector2.one; contenuCorps.pivot = new Vector2(0.5f, 1f);
+            contenuCorps.offsetMin = Vector2.zero; contenuCorps.offsetMax = Vector2.zero;
+            ListeDefilante.Equiper((RectTransform)corpsGo.transform, contenuCorps, DecorsDeScene.ChaineDAppro.Support.CouleurDuBas);
+
+            VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));
+            pile.spacing = Px(10f);
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             pile.childAlignment = TextAnchor.UpperCenter;
+            corps.Pile = pile;
+            corps.MargeDeTete = PxTrait(10f); corps.Ecart = Px(10f); corps.MargeDeFenetre = PxTrait(10f); corps.Plancher = PxTrait(3f);
+
+            // les marges du cadre 48 (`.entete{padding:11px 13px 9px}` + 1 de cerne de chaque côté et le filet bas) — celles de ㉚ seul
+            VerticalLayoutGroup bandeau = titreDuBandeau.transform.parent.GetComponent<VerticalLayoutGroup>();
+            bandeau.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(11f), PxTrait(10f));
+            bandeau.spacing = Px(4f);
 
             titreTexte = titreDuBandeau;
             sousTitreTexte = sousTitreDuBandeau;
 
             // La fiche crème « BON DE COMMANDE » — un fond, un layout, contenu rempli par
             // `RendreFiche` (appelée à chaque `AppliquerEtat`).
-            GameObject ficheGo = NouveauUI("Fiche", corpsGo.transform);
+            GameObject ficheGo = NouveauUI("Fiche", contenuGo.transform);
             ficheGo.AddComponent<Image>().color = PlaqueDuBon;
             VerticalLayoutGroup vf = ficheGo.AddComponent<VerticalLayoutGroup>();
-            vf.padding = new RectOffset(PxTrait(12f), PxTrait(12f), PxTrait(10f), PxTrait(10f));
-            vf.spacing = Px(5f);
+            vf.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(10f), PxTrait(11f));   // `.bon{padding:10px 11px 11px}`
+            vf.spacing = 0f;   // les rangs se touchent : filet, 4 px, texte, 4 px
             vf.childControlWidth = true; vf.childControlHeight = true;
             vf.childForceExpandWidth = true; vf.childForceExpandHeight = false;
             AddLayoutElement(ficheGo, flexibleHeight: 0);
             ficheRoot = ficheGo.transform;
+            corps.Fiche = (RectTransform)ficheGo.transform;
 
             // « La chaîne » (cadre 154) — squelette persistant (§3), contenu rempli par `AppliquerChaine`. Elle prend la hauteur RESTANTE
             // sous le bon (ruling f2 (A), 11/11) : sa fenêtre défile dedans. L'en-tête et la fenêtre se touchent (`.entete` puis `.abody`).
-            GameObject chaineGo = NouveauUI("Chaine", corpsGo.transform);
+            GameObject chaineGo = NouveauUI("Chaine", contenuGo.transform);
             VerticalLayoutGroup vc = chaineGo.AddComponent<VerticalLayoutGroup>();
             vc.spacing = 0f;
             vc.childControlWidth = true; vc.childControlHeight = true;
@@ -1248,6 +1370,8 @@ namespace MafiaCleanCity.Operational
             // C-c (juge groupé du 07/10, f2 ; A4) : le pied est la BANDE BASSE `.bas` de la maquette — plaque #141a21 pleine largeur + filet haut 2 px, ANCRÉE EN PIED de la pile (le corps, flexible, la pousse en bas) ;
             // il flottait dans la colonne, sous la chaîne, sans plaque ni filet.
             GameObject bande = PiedDEcran.Bande(racine.transform, Px);
+            VerticalLayoutGroup margesDeBande = bande.GetComponent<VerticalLayoutGroup>();   // F14 : le geste à x 50, comme le bon
+            margesDeBande.padding.left = margesDeBande.padding.right = PxTrait(14f);
             GameObject piedGo = NouveauUI("Pied", bande.transform);
             VerticalLayoutGroup vp = piedGo.AddComponent<VerticalLayoutGroup>();
             vp.spacing = Px(8f);
@@ -1258,6 +1382,10 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform ficheRoot, chaineRoot, piedRoot;
+        private CorpsAuMoinsPlein corps;
+        /// <summary>La hauteur minimale (px CSS) de la fenêtre de la chaîne : son titron et une carte entière, avec la suite qui s'annonce.</summary>
+        private const float FenetreChaineMinCss = 80f;
+
         private TextMeshProUGUI titreTexte, sousTitreTexte, boutonCommanderTexte;
         private Button boutonCommander;
 
@@ -1275,11 +1403,8 @@ namespace MafiaCleanCity.Operational
         private static Color EncreFaibleDuBon => new Color32(0x72, 0x65, 0x52, 0xFF);
         private static Color EncreDuTitreDuBon => new Color32(0x6F, 0x66, 0x56, 0xFF);
         private static Color PlaqueDuBon => new Color32(0xEF, 0xE7, 0xD6, 0xFF);
-        // ⚠️ ESTIMÉ VISUELLEMENT SUR LA MAQUETTE, NON ÉCHANTILLONNÉ AU PIXEL — aucun outil de
-        // lecture de pixel n'était disponible cette passe. À corriger par une sonde dédiée (patron
-        // `Tools/mesure-geometrie-*.py`) avant tout jugement `juge-visuel`. Voir
-        // implementation-notes.md § Deviations.
-        private static Color EncreSombre => DesignTokens.Current.ficheCtaOrEncre;
+        /// <summary>F10 : l'encre du papier (`.bon` #2a2118) ; `ficheCtaOrEncre` (#241804) est celle de la pilule or.</summary>
+        private static Color EncreSombre => new Color32(0x2a, 0x21, 0x18, 255);
         private static Color Or => DesignTokens.Current.hudMoneyUnderlineGold;
         private static Color RougeMauvais => DesignTokens.Current.accentDanger;
         /// <summary>A2 (juge groupé du 07/10, f2) : le rouge des valeurs SUR LE PAPIER du bon — `.bon .l b.rouge` `#a8402f` (4,96:1 sur le papier) ; `accentDanger` `#ff5a4d` (pensé pour le fond sombre) n'y fait que 2,34:1,
@@ -1288,6 +1413,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>`.bon::after` : le créneau de la perforation (#cbbfa4) — à 31/255 du jeton le plus proche (hudCremeSecondary) : une couleur du cadre, pas une recopie.</summary>
         private static Color PerforationDuBon => new Color32(0xcb, 0xbf, 0xa4, 255);
         private static Color VertBon => DesignTokens.Current.accentSuccess;
+        /// <summary>`.appr6 .penurie` : encres `#f6efe2` (titre) et `#f1dcd3` (détail).</summary>
+        private static Color EncreDeLaPenurie => Hex("#f6efe2");
+        private static Color EncreDouceDeLaPenurie => Hex("#f1dcd3");
 
         internal static Color Hex(string h)
         {
@@ -1401,6 +1529,82 @@ namespace MafiaCleanCity.Operational
             rt.offsetMin = new Vector2(marge, marge);
             rt.offsetMax = new Vector2(-marge, -marge);
         }
+    }
+
+    /// <summary>Le contenu du corps de ㉚ a la plus grande des deux hauteurs : celle du corps (la chaîne prend alors le reste, sa fenêtre défile) ou celle qu'il
+    /// demande (le corps défile). Quand le corps défile, la fenêtre de la chaîne prend TOUT son contenu et son défilement s'éteint : un seul défilement, jamais deux
+    /// imbriqués (juge ㉚ r2 F1). Et si la première ligne de la chaîne passe de peu sous le bas du corps, les trois blancs qui la précèdent se resserrent pour qu'elle
+    /// s'ouvre entière. Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte jusqu'ici), sans `LateUpdate` (G10, liste
+    /// fermée).</summary>
+    public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
+    {
+        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, PremiereLigne;
+        public VerticalLayoutGroup Pile, ContenuFenetre;
+        /// <summary>Les blancs de la maquette (unités du canvas) et le plancher sous lequel on ne les resserre pas.</summary>
+        public float MargeDeTete, Ecart, MargeDeFenetre, Plancher;
+
+        public void SetLayoutHorizontal() { }
+
+        public void SetLayoutVertical()
+        {
+            if (Contenu == null) return;
+            float vue = ((RectTransform)transform).rect.height;
+            float demande = LayoutUtility.GetPreferredHeight(Contenu);
+            Resserrer(vue);
+            float h = Mathf.Max(vue, demande);
+            if (Fenetre != null && ContenuFenetre != null)
+            {
+                bool leCorpsDefile = demande > vue + 0.5f;
+                if (leCorpsDefile)
+                    h += Mathf.Max(0f, LayoutUtility.GetPreferredHeight((RectTransform)ContenuFenetre.transform) - LayoutUtility.GetPreferredHeight(Fenetre));
+                // jamais `enabled = false` ici : `ScrollRect.OnDisable` pendant la passe de mise en page lève une erreur (`CanvasUpdateRegistry`)
+                DefilementEffacable interieur = Fenetre.GetComponent<DefilementEffacable>();
+                if (interieur != null)
+                {
+                    interieur.Eteint = leCorpsDefile;
+                    if (leCorpsDefile) ((RectTransform)ContenuFenetre.transform).anchoredPosition = Vector2.zero;
+                }
+            }
+            Contenu.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, h);
+        }
+
+        /// <summary>Calculé depuis les blancs NOMINAUX (jamais depuis ceux déjà posés) : deux passes donnent le même résultat. Rien ne se resserre si la ligne tient, ni
+        /// si le resserrement ne suffirait pas à la faire tenir.</summary>
+        private void Resserrer(float vue)
+        {
+            if (Pile == null || ContenuFenetre == null) return;
+            bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
+            float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
+                        + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
+            float manque = bas - vue;
+            float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
+            float part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            Pile.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeTete, Plancher, part));
+            Pile.spacing = Mathf.Lerp(Ecart, Plancher, part);
+            ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
+        }
+    }
+
+    /// <summary>La fenêtre de la chaîne : un `ScrollRect` qui, ÉTEINT, rend le glissé et la molette à la page qui le porte (un `ScrollRect` sans course les avalerait, et la page
+    /// ne bougerait plus sous le doigt posé sur la chaîne).</summary>
+    public sealed class DefilementEffacable : ScrollRect
+    {
+        public bool Eteint;
+
+        private void Rendre<T>(BaseEventData e, ExecuteEvents.EventFunction<T> geste) where T : IEventSystemHandler
+        {
+            if (transform.parent != null) ExecuteEvents.ExecuteHierarchy(transform.parent.gameObject, e, geste);
+        }
+
+        public override void OnInitializePotentialDrag(PointerEventData e)
+        {
+            if (Eteint) Rendre(e, ExecuteEvents.initializePotentialDrag); else base.OnInitializePotentialDrag(e);
+        }
+
+        public override void OnBeginDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.beginDragHandler); else base.OnBeginDrag(e); }
+        public override void OnDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.dragHandler); else base.OnDrag(e); }
+        public override void OnEndDrag(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.endDragHandler); else base.OnEndDrag(e); }
+        public override void OnScroll(PointerEventData e) { if (Eteint) Rendre(e, ExecuteEvents.scrollHandler); else base.OnScroll(e); }
     }
 
     /// <summary>ecran_appro — les correspondances « valeur du domaine → apparence », chacune en

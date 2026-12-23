@@ -635,6 +635,7 @@ namespace MafiaCleanCity.Shell.Tests
             "Operational/Forensic/ForensicScreenController.cs",
             "Operational/Lieutenant/LieutenantScreenController.cs",
             "Operational/Loi/LoiScreenController.cs",
+            "Operational/Selling/SellingScreenController.cs",   // AJOUTÉ NOMMÉMENT 22/12 (voir le compte 44 → 45 ci-dessous)
             "Shell/ExceptionQueuePanelController.cs",
             "ShellContracts/HeatBucketResolver.cs",
         };
@@ -689,7 +690,11 @@ namespace MafiaCleanCity.Shell.Tests
         // monochrome (maquette `ecrans-brennar-6.html` cadres 25-30) : ses 2 accès (`accentSuccess`, `accentDanger`) disparaissent avec la carte sombre.
         // RE-AMENDÉ NOMMÉMENT 42 → 43 (2026-12-23, ㉞, juge r2-pixel, f940baef) : `Operational/Carnet/CarnetScreenController.cs` ENTRE dans
         // l'allowlist — le disque « interdit » rouge de la citation (maquette du carnet), `accentDanger`, aucun littéral de bucket.
-        private const int ExpectedSeverityTokenTotal = 43;
+        // RE-AMENDÉ NOMMÉMENT 44 → 45 (2026-12-22, campagne pixel ㉟, M6) : `Operational/Selling/SellingScreenController.cs` ENTRE dans l'allowlist avec
+        // UN accès à `accentDanger` (la propriété `Danger` : le statut « grillé » et « la clientèle a décroché », #ff5a4d à la maquette). Gravité, pas
+        // un bucket de chaleur (motif 2 inchangé).
+        // Intégration 23/12 : les deux amendements s'additionnent, 44 − 2 (㉔) + 1 (㉞) + 1 (㉟) = 44.
+        private const int ExpectedSeverityTokenTotal = 44;
 
         // ── motif 2 — littéraux de bucket (ferme l'angle mort du motif 1, IMPORTANT-2) ──────
         private static readonly string[] BucketLiterals = { "\"COLD\"", "\"WARM\"", "\"HOT\"", "\"BURNING\"" };

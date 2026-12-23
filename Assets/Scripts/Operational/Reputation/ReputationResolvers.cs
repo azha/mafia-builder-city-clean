@@ -100,7 +100,7 @@ namespace MafiaCleanCity.Operational
         public static Color Creme        => DesignTokens.Current.hudCreme;              // #eae0c8
         public static Color Creme2       => DesignTokens.Current.hudCremeSecondary;     // #b9ad92
         public static Color Muet         => DesignTokens.Current.onSurfaceSecondary;    // #8a979c
-        public static Color Eteint       => DesignTokens.Current.onSurfaceDisabled;     // #6b737d
+        public static Color Eteint       => new Color32(0x7a, 0x83, 0x8d, 255);        // #7a838d, `.tl small` (4,5:1 sur Panneau) — aucun jeton à moins de 4/255
         public static Color Or           => DesignTokens.Current.hudMoneyUnderlineGold; // #d9ab4e
         public static Color OrVif        => DesignTokens.Current.hudMoneyGold;          // #f2c96b
         public static Color OrFilet      => DesignTokens.Current.hudHairlineGold;       // #b08d3e

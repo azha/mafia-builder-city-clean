@@ -1,0 +1,80 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP1920   E01_Journal_1080x1920.png            (1080, 1920)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+OUVERT CAP1920b  E01_Journal_bas_1080x1920.png        (1080, 1920)
+
+== CONTROLE POSITIF : fond et bord droit de carte LOIN du bas ==
+  CAP2400  y=1100  fond(x=90)=(13, 22, 34)  bord_droit=(42, 53, 73)
+  CAP1920  y=1000  fond(x=90)=(13, 22, 34)  bord_droit=(42, 53, 73)
+  REF125   y=1100  fond(x=90)=(17, 24, 35)  bord_droit=(42, 54, 72)
+
+== PROFIL DU VOILE : fond de carte (x=90) en remontant depuis le bas ==
+  CAP2400 (bord interieur bas = 1928)
+     -  0 px -> y=1928  (13, 13, 13)
+     -  5 px -> y=1923  (13, 13, 13)
+     - 10 px -> y=1918  (13, 13, 13)
+     - 15 px -> y=1913  (13, 13, 13)
+     - 20 px -> y=1908  (13, 13, 13)
+     - 25 px -> y=1903  (13, 13, 13)
+     - 30 px -> y=1898  (13, 14, 18)
+     - 35 px -> y=1893  (13, 16, 21)
+     - 40 px -> y=1888  (13, 17, 24)
+     - 45 px -> y=1883  (13, 18, 26)
+     - 50 px -> y=1878  (13, 19, 28)
+     - 60 px -> y=1868  (13, 20, 31)
+     - 80 px -> y=1848  (13, 22, 34)
+  CAP1920 (bord interieur bas = 1448)
+     -  0 px -> y=1448  (13, 13, 13)
+     -  5 px -> y=1443  (13, 13, 13)
+     - 10 px -> y=1438  (13, 13, 13)
+     - 15 px -> y=1433  (13, 13, 13)
+     - 20 px -> y=1428  (13, 13, 13)
+     - 25 px -> y=1423  (13, 13, 13)
+     - 30 px -> y=1418  (13, 14, 18)
+     - 35 px -> y=1413  (13, 16, 21)
+     - 40 px -> y=1408  (13, 17, 24)
+     - 45 px -> y=1403  (13, 18, 26)
+     - 50 px -> y=1398  (13, 19, 28)
+     - 60 px -> y=1388  (13, 20, 31)
+     - 80 px -> y=1368  (13, 22, 34)
+
+== PROFIL EN HAUT DE FENETRE : y a-t-il un voile symetrique ? ==
+  CAP2400b (bord interieur haut = 899)
+     +  0 px -> y=899  (13, 13, 13)
+     +  5 px -> y=904  (13, 13, 13)
+     + 10 px -> y=909  (13, 13, 13)
+     + 15 px -> y=914  (13, 13, 13)
+     + 20 px -> y=919  (13, 13, 13)
+     + 25 px -> y=924  (13, 13, 13)
+     + 30 px -> y=929  (13, 13, 13)
+     + 40 px -> y=939  (13, 22, 34)
+     + 50 px -> y=949  (13, 22, 34)
+  CAP1920b (bord interieur haut = 798)
+     +  0 px -> y=798  (13, 13, 13)
+     +  5 px -> y=803  (13, 13, 13)
+     + 10 px -> y=808  (13, 13, 13)
+     + 15 px -> y=813  (13, 13, 13)
+     + 20 px -> y=818  (13, 13, 13)
+     + 25 px -> y=823  (13, 22, 34)
+     + 30 px -> y=828  (13, 22, 34)
+     + 40 px -> y=838  (13, 22, 34)
+     + 50 px -> y=848  (13, 22, 34)
+
+== TEXTE SERVI ETEINT PAR LE VOILE ? ==
+  Temoin : quartier 'Place des Comptes' de la carte 2.
+   au 2400 (loin du bas, y 1471..1489) : ((122, 131, 141), 925)
+   au 1920 (dans le voile, y ~1371..1389) : ((120, 129, 139), 941)
+  Reference, meme classe de texte (quartier de carte) : ((122, 131, 141), 639)
+
+  Temoin 2 : le TITRE de la carte 2, 3e ligne 'bruyant'.
+   au 2400 (y ~1425..1455) : ((234, 224, 200), 2314)
+   au 1920 (y ~1325..1355) : ((234, 224, 200), 2280)
+
+== OU COMMENCE LE VOILE : derniere ligne a pleine valeur (fond de carte) ==
+  CAP2400  pleine valeur retrouvee a -62 px du bord bas => voile sur ~62 px
+  CAP1920  pleine valeur retrouvee a -62 px du bord bas => voile sur ~62 px
+
+== REFERENCE : la maquette deborde-t-elle ? (sinon : aucun homologue) ==
+  REF125 conteneur 828..1866 ; derniere breve finit a 1529 ; fond sous elle (x=90) : (11, 13, 14) (11, 13, 14) (8, 10, 11)
+  => la liste de la maquette n'est jamais pleine : le voile n'a PAS d'homologue.

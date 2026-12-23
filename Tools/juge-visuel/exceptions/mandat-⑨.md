@@ -61,3 +61,7 @@ montrant ⑨. La garde de la planche : `ApresPresent` et `ApresCachet` non vide 
 ⚠️ CORRIGÉ le 23/09 : cette planche n'est PAS produite par l'étape 8 — sa catégorie est `MutationDeCarte`, choisie pour n'être le préfixe
 de rien et qu'aucune liste de l'étape 8 n'emporte. Elle se lance SEULE, À DESSEIN, après avoir prévenu (elle résout une carte du compte
 de capture), avec la paire. Première production due à ce lancement dédié.
+
+## Écarts ASSUMÉS (arbitrage user D36 du 07/09, maintenu par f2 le 22/12 — TD-1496)
+- Zinc sous la file (le médaillon ne chevauche pas un rail d’or).
+- Étiquette « nom · métier » sur une ligne, sans les bandes gravité/urgence sous le nom (servies dans les pastilles de la bulle).

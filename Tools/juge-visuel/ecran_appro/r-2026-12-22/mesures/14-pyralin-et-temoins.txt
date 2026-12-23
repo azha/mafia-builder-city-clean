@@ -1,0 +1,16 @@
+« Pyralin »
+   maquette reference-1080x2102.png (1080, 2102)  bbox (91, 684, 232, 718, 1721)
+   jeu      E03_Chanedappro_1080x2400.png (1080, 2400)  bbox (105, 783, 308, 834, 3579)
+   largeur 142 → 204 px (+43.7 %)   hauteur 35 → 52 px (+48.6 %)   densité d'encre 1721 → 3579 px (+108.0 %)
+« pour le brindle »
+   maquette reference-1080x2102.png (1080, 2102)  bbox (741, 770, 988, 798, 2507)
+   jeu      E03_Chanedappro_1080x2400.png (1080, 2400)  bbox (698, 883, 977, 915, 2836)
+   largeur 248 → 280 px (+12.9 %)   hauteur 29 → 33 px (+13.8 %)   densité d'encre 2507 → 2836 px (+13.1 %)
+« il vous prend encore au sérieux »
+   maquette cadre-49.png (1080, 2102)  bbox (456, 974, 989, 1003, 5061)
+   jeu      E03_Chanedappro_1080x2400.png (1080, 2400)  bbox (375, 1141, 978, 1175, 5713)
+   largeur 534 → 604 px (+13.1 %)   hauteur 30 → 35 px (+16.7 %)   densité d'encre 5061 → 5713 px (+12.9 %)
+« BON DE COMMANDE »
+   maquette reference-1080x2102.png (1080, 2102)  bbox (704, 694, 984, 710, 1320)
+   jeu      E03_Chanedappro_1080x2400.png (1080, 2400)  bbox (662, 779, 976, 799, 1767)
+   largeur 281 → 315 px (+12.1 %)   hauteur 17 → 21 px (+23.5 %)   densité d'encre 1320 → 1767 px (+33.9 %)

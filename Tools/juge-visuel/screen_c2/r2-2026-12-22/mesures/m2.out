@@ -1,0 +1,35 @@
+== images ouvertes ==
+  [REF140] ref-140-1080.png  1080x2102
+  [REF137] ref-137-1080.png  1080x2102
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+  [CAP1920] E10_Filire_1080x1920.png  1080x1920
+
+== bords mesurés (bandes OR pleine largeur, seuil 450) ==
+  REF140   CTA bandes (1952, 1954, 493) (2044, 2046, 493) | cerne bas (2076, 2078, 513) | bord ext. CTA 2047  cerne 2079
+           encre sous le CTA (bandes y) : AUCUNE
+  REF137   CTA bandes (1902, 1904, 493) (1993, 1995, 493) | cerne bas (2076, 2078, 513) | bord ext. CTA 1996  cerne 2079
+           encre sous le CTA (bandes y) : [(2018, 2041)]
+  CAP2400  CTA bandes (1961, 1963, 498) (2053, 2055, 498) | cerne bas (2130, 2133, 519) | bord ext. CTA 2056  cerne 2134
+           encre sous le CTA (bandes y) : [(2077, 2100)]
+  CAP1920  CTA bandes (1481, 1483, 498) (1573, 1575, 498) | cerne bas (1650, 1653, 519) | bord ext. CTA 1576  cerne 1654
+           encre sous le CTA (bandes y) : [(1597, 1620)]
+
+== l'espace demandé ==
+  image    mesure                                   px     px CSS
+  REF140   CTA (bord ext.) → cerne (bord ext.)       32       8.89
+  REF137   CTA (bord ext.) → cerne (bord ext.)       83      23.06
+           note (bas d'encre) → cerne ext.          37      10.28
+  CAP2400  CTA (bord ext.) → cerne (bord ext.)       78      21.67
+           note (bas d'encre) → cerne ext.          33       9.17
+  CAP1920  CTA (bord ext.) → cerne (bord ext.)       78      21.67
+           note (bas d'encre) → cerne ext.          33       9.17
+
+  CONTRÔLE POSITIF — REF140 (pas de note, dernier bloc = CTA) attendu 9,00 px CSS : 8.89
+  CONTRÔLE NÉGATIF — CAP2400 CTA→cerne, note intercalée, doit être ≫ 9 : 21.67 px CSS
+  HOMOLOGUE      — REF137 (pied AVEC note) note→cerne 10.28 px CSS ; CAP2400 9.17 ; Δ -1.11
+  HOMOLOGUE      — REF137 CTA→cerne 23.06 px CSS ; CAP2400 21.67 ; Δ -1.39
+
+== la note est-elle rendue proprement ? (centrage + contraste WCAG) ==
+  REF137   encre x 265..814 (centre 539.5, centre image 540) ; fond (21, 29, 30) ; encre (138, 151, 156) ; contraste 5.70:1
+  CAP2400  encre x 318..763 (centre 540.5, centre image 540) ; fond (18, 26, 28) ; encre (138, 151, 156) ; contraste 5.87:1
+  CAP1920  encre x 318..763 (centre 540.5, centre image 540) ; fond (17, 24, 27) ; encre (138, 151, 156) ; contraste 5.97:1

@@ -1,0 +1,45 @@
+=== MAQUETTE cadre 48  reference-1080x2102.png  1080x2102   zone de contenu y 434..2057 (1752840 px)
+    (239, 231, 214)    23.74 %
+    (22, 20, 17)       21.38 %
+    (30, 27, 22)       16.90 %
+    (19, 17, 17)       16.35 %
+    (20, 22, 25)       10.20 %
+    (110, 58, 45)       8.85 %
+    luminance moyenne : 82.4/255
+    densité (part de l'aire à L > 60 : papier + encre claire) : 35.12 %
+=== JEU 1080x2400 (haut)  E03_Chanedappro_1080x2400.png  1080x2400   zone de contenu y 504..2152 (1779840 px)
+    (239, 231, 214)    24.86 %
+    (21, 19, 17)       21.34 %
+    (22, 20, 18)       17.50 %
+    (25, 23, 20)       15.84 %
+    (22, 28, 34)       11.85 %
+    (34, 31, 22)        6.13 %
+    luminance moyenne : 78.7/255
+    densité (part de l'aire à L > 60 : papier + encre claire) : 28.21 %
+=== JEU 1080x2400 (bas)  E03_Chanedappro_bas_1080x2400.png  1080x2400   zone de contenu y 504..2152 (1779840 px)
+    (28, 28, 22)       26.23 %
+    (239, 231, 214)    26.17 %
+    (23, 21, 19)       16.38 %
+    (34, 28, 24)       15.83 %
+    (22, 28, 34)       11.86 %
+    (142, 136, 118)     3.28 %
+    luminance moyenne : 84.3/255
+    densité (part de l'aire à L > 60 : papier + encre claire) : 30.28 %
+=== JEU 1080x1920  E03_Chanedappro_1080x1920.png  1080x1920   zone de contenu y 403..1672 (1370520 px)
+    (29, 28, 20)       31.44 %
+    (239, 231, 214)    30.69 %
+    (23, 21, 18)       16.86 %
+    (22, 28, 34)       15.56 %
+    (151, 139, 120)     3.07 %
+    (238, 231, 213)     1.61 %
+    luminance moyenne : 97.2/255
+    densité (part de l'aire à L > 60 : papier + encre claire) : 36.93 %
+=== MAQUETTE cadre 154  cadre-154.png  1080x2102   zone de contenu y 434..2057 (1752840 px)
+    (34, 31, 26)       31.72 %
+    (29, 26, 22)       30.59 %
+    (22, 21, 19)       17.57 %
+    (30, 27, 22)        9.90 %
+    (134, 119, 98)      5.86 %
+    (35, 31, 26)        3.69 %
+    luminance moyenne : 36.1/255
+    densité (part de l'aire à L > 60 : papier + encre claire) : 6.65 %

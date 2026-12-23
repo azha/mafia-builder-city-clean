@@ -135,6 +135,15 @@ namespace MafiaCleanCity.Operational.Tests
             panneau.GetWorldCorners(cp); etiquette.GetWorldCorners(ce);
             Assert.GreaterOrEqual(ce[0].y, cp[0].y - 0.5f, "l'étiquette est DANS le panneau (bas)");
             Assert.LessOrEqual(ce[2].y, cp[2].y + 0.5f, "l'étiquette est DANS le panneau (haut)");
+            // r-22/12 B1-B3 : une note punaisée — penchée de 2,4°, taillée à son texte, calée à gauche, rôle en gris.
+            Assert.AreEqual(2.4f, Mathf.DeltaAngle(0f, etiquette.localEulerAngles.z), 0.05f, "B1 : `.fiche.gauche{rotate(-2.4deg)}`");
+            Assert.AreEqual(LayoutUtility.GetPreferredWidth(etiquette), etiquette.rect.width, 1f, "B3 : le papier est taillé à son texte");
+            Assert.Less(etiquette.rect.width, 0.85f * panneau.rect.width, "B3 : il n'est pas étiré au panneau");
+            Assert.Less(etiquette.TransformPoint(etiquette.rect.center).x, panneau.TransformPoint(panneau.rect.center).x, "B3 : punaisé à gauche");
+            TMPro.TextMeshProUGUI role = chip.Find("SousTitre").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.AreEqual(TMPro.TextAlignmentOptions.Left, role.alignment, "B3 : le rôle est calé à gauche");
+            Assert.AreEqual((Color32)new Color32(0x6d, 0x62, 0x50, 255), (Color32)role.color, "B2 : le rôle n'est pas à l'encre du nom");
+            Assert.AreNotEqual((Color32)titreFiche.color, (Color32)role.color, "B2 : deux encres");
         }
 
         /// <summary>㉘ F3 + F5-a (juge d'ensemble r2, 08/10) : (F3) la plaque du panneau n'a plus de fond — l'aplat opaque recouvrait la planche (grain) — et porte le `.cadre-b` (`Filets`) ; (F5-a) dans l'état « aucun relais »

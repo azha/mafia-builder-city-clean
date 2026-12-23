@@ -1,0 +1,49 @@
+  [REF140] ref-140-1080.png  1080x2102
+  [CAP2400] E10_Filire_1080x2400.png  1080x2400
+
+  Largeurs comparées APRÈS correction du repère en X (×1.00671, cf. m7 §1).
+  texte                                  REF (x0..x1, larg) CAP (x0..x1, larg)    Δ larg      Δ %
+  titre « La filière »          (.2em)         326..740 415       333..746 414      -3.8    -0.9%
+  sous-titre VOUS N’EN…        (.34em)         248..822 575       294..784 491     -87.9   -15.2%
+  label « ÉTAPES »             (.16em)          157..251 95        156..251 96       0.4     0.4%
+  chiffre « 00 » fenêtre 1     (.06em)          170..238 69        169..237 69      -0.5    -0.7%
+  eyebrow PAR OÙ ÇA COMMENCE   (.19em)          90..412 323        87..345 259     -66.2   -20.3%
+  titre .pann « Injecter… »     (aucun)         90..985 896        87..984 898      -4.0    -0.4%
+  italique « Votre planque… »   (aucun)        365..713 349       366..710 345      -6.3    -1.8%
+  HUD « ARGENT »       (chrome)                 46..187 142        44..150 107     -36.0   -25.2%
+  HUD « CHALEUR »      (chrome)                452..626 175       456..623 168      -8.2    -4.6%
+
+== hauteur d'encre des mêmes lignes (hauteur de capitale, à l'anticrénelage près) ==
+  titre « La filière »          (.2em)   REF  50 px (13.9 CSS)   CAP  50 px (13.9 CSS)   Δ +0 px
+  sous-titre VOUS N’EN…        (.34em)   REF  18 px (5.0 CSS)   CAP  18 px (5.0 CSS)   Δ +0 px
+  label « ÉTAPES »             (.16em)   REF  19 px (5.3 CSS)   CAP  18 px (5.0 CSS)   Δ -1 px
+  chiffre « 00 » fenêtre 1     (.06em)   REF  39 px (10.8 CSS)   CAP  42 px (11.7 CSS)   Δ +3 px
+  eyebrow PAR OÙ ÇA COMMENCE   (.19em)   REF  23 px (6.4 CSS)   CAP  23 px (6.4 CSS)   Δ +0 px
+  titre .pann « Injecter… »     (aucun)  REF  49 px (13.6 CSS)   CAP  49 px (13.6 CSS)   Δ +0 px
+  italique « Votre planque… »   (aucun)  REF  29 px (8.1 CSS)   CAP  30 px (8.3 CSS)   Δ +1 px
+  HUD « ARGENT »       (chrome)          REF  21 px (5.8 CSS)   CAP  19 px (5.3 CSS)   Δ -2 px
+  HUD « CHALEUR »      (chrome)          REF  28 px (7.8 CSS)   CAP  29 px (8.1 CSS)   Δ +1 px
+
+== suivi : largeur moyenne des taches d'encre vs écart moyen entre elles ==
+  (si la tache est la même et l'écart plus petit, c'est le SUIVI qui manque, pas la chasse)
+  titre « La filière »          (.2em)   REF n=11 tache 23.09 écart 16.10 | CAP n=11 tache 22.18 écart 17.00 | Δécart +0.90 px = +0.25 CSS
+  sous-titre VOUS N’EN…        (.34em)   REF n=21 tache 15.19 écart 12.80 | CAP n=21 tache 14.81 écart  9.00 | Δécart -3.80 px = -1.06 CSS
+  label « ÉTAPES »             (.16em)   REF n= 6 tache 12.50 écart  4.00 | CAP n= 6 tache 12.33 écart  4.40 | Δécart +0.40 px = +0.11 CSS
+  chiffre « 00 » fenêtre 1     (.06em)   REF n= 2 tache 31.00 écart  7.00 | CAP n= 2 tache 30.50 écart  8.00 | Δécart +1.00 px = +0.28 CSS
+  eyebrow PAR OÙ ÇA COMMENCE   (.19em)   REF n=15 tache 14.20 écart  7.86 | CAP n=15 tache 13.80 écart  3.71 | Δécart -4.14 px = -1.15 CSS
+  titre .pann « Injecter… »     (aucun)  REF n=29 tache 26.48 écart  4.54 | CAP n=28 tache 27.32 écart  4.93 | Δécart +0.39 px = +0.11 CSS
+  italique « Votre planque… »   (aucun)  REF n=17 tache 16.88 écart  3.88 | CAP n= 9 tache 35.78 écart  2.88 | Δécart -1.00 px = -0.28 CSS
+  HUD « ARGENT »       (chrome)          REF n= 6 tache 16.67 écart  8.40 | CAP n= 6 tache 14.83 écart  3.60 | Δécart -4.80 px = -1.33 CSS
+  HUD « CHALEUR »      (chrome)          REF n= 7 tache 20.71 écart  5.00 | CAP n= 9 tache 16.11 écart  2.88 | Δécart -2.12 px = -0.59 CSS
+
+== graisse : aire d'encre à contenu et hauteur de capitale égaux ==
+  (seuls les textes de CONTENU identique sont comparables ; le reste est marqué n/c)
+  titre « La filière »          (.2em)   REF   5148 px  CAP   5024 px  Δ   -2.4 %
+  sous-titre VOUS N’EN…        (.34em)   REF   3678 px  CAP   3471 px  Δ   -5.6 %
+  label « ÉTAPES »             (.16em)   REF    727 px  CAP    679 px  Δ   -6.6 %
+  chiffre « 00 » fenêtre 1     (.06em)   REF   1505 px  CAP   1445 px  Δ   -4.0 %
+  eyebrow PAR OÙ ÇA COMMENCE   (.19em)   REF   2196 px  CAP   2070 px  Δ   -5.7 %
+  titre .pann « Injecter… »     (aucun)  REF  12830 px  CAP  13359 px  Δ   +4.1 %
+  italique « Votre planque… »   (aucun)  REF   2330 px  CAP   2878 px  Δ  +23.5 %
+  HUD « ARGENT »       (chrome)          REF    946 px  CAP    744 px  Δ  -21.4 %
+  HUD « CHALEUR »      (chrome)          REF   1269 px  CAP   1162 px  Δ   -8.4 %

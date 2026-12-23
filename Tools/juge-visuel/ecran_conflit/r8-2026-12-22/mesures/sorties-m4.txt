@@ -1,0 +1,81 @@
+== m4 — écussons et avatar ==
+
+-- boîte englobante et masse du trait --
+   [ouvert] reference-1080x2102.png                                        (1080, 2102)
+   c1 La Coil (choisie)   réf  x 85..178 (l=94)  y 950..1057 (h=108)  pixels or = 1499
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   c1 La Coil (choisie)   jeu  x 87..180 (l=94)  y 1024..1131 (h=108)  pixels or = 1979
+   c2 Tarcum              réf  x 85..178 (l=94)  y 1133..1240 (h=108)  pixels or = 1329
+   c2 Tarcum              jeu  x 87..180 (l=94)  y 1204..1311 (h=108)  pixels or = 1655
+   c3 Gorge-de-Fer        réf  x 85..178 (l=94)  y 1315..1422 (h=108)  pixels or = 1419
+   c3 Gorge-de-Fer        jeu  x 87..180 (l=94)  y 1384..1491 (h=108)  pixels or = 1742
+   c4 Saltline            réf  x 85..178 (l=94)  y 1498..1604 (h=107)  pixels or = 1380
+   c4 Saltline            jeu  x 87..180 (l=94)  y 1564..1671 (h=108)  pixels or = 1708
+
+-- continuité du contour : rangées SANS aucun pixel or, dans la hauteur de l'écusson --
+   c1 La Coil (choisie)   réf  rangées interrompues : aucune
+   c1 La Coil (choisie)   jeu  rangées interrompues : [1044, 1045]
+   c2 Tarcum              réf  rangées interrompues : aucune
+   c2 Tarcum              jeu  rangées interrompues : [1223, 1224, 1225]
+   c3 Gorge-de-Fer        réf  rangées interrompues : aucune
+   c3 Gorge-de-Fer        jeu  rangées interrompues : [1403, 1404, 1405]
+   c4 Saltline            réf  rangées interrompues : aucune
+   c4 Saltline            jeu  rangées interrompues : [1583, 1584, 1585]
+
+-- profil du haut de l'écusson c1 : segments or par rangée --
+   réf :
+      dy=0   [(92, 171)]
+      dy=3   [(88, 95), (168, 175)]
+      dy=6   [(86, 89), (174, 177)]
+      dy=10  [(85, 87), (175, 178)]
+      dy=14  [(85, 87), (176, 178)]
+      dy=18  [(85, 87), (176, 178)]
+      dy=20  [(85, 87), (176, 178)]
+      dy=22  [(85, 87), (176, 178)]
+      dy=26  [(85, 87), (176, 178)]
+      dy=34  [(85, 87), (176, 178)]
+   jeu :
+      dy=0   [(94, 101), (109, 158), (165, 173)]
+      dy=3   [(89, 105), (109, 158), (161, 177)]
+      dy=6   [(87, 92), (103, 105), (161, 163), (174, 179)]
+      dy=10  [(87, 90), (105, 105), (162, 162), (176, 180)]
+      dy=14  [(87, 91), (104, 105), (161, 163), (175, 180)]
+      dy=18  [(89, 97), (99, 105), (161, 168), (170, 177)]
+      dy=20  []
+      dy=22  [(87, 90), (177, 180)]
+      dy=26  [(87, 90), (177, 180)]
+      dy=34  [(87, 90), (177, 180)]
+
+-- avatar de la réplique : disque et silhouette --
+   réf centre (150,740)  aire de silhouette (r=52) = 2582 px
+      dy=-24  étendue -9..10 (20 px large)  encre 20 px  -> PLEIN
+      dy=-18  étendue -13..13 (27 px large)  encre 27 px  -> PLEIN
+      dy=-12  étendue -14..15 (30 px large)  encre 30 px  -> PLEIN
+      dy=-6   étendue -13..14 (28 px large)  encre 28 px  -> PLEIN
+      dy=0    étendue -12..13 (26 px large)  encre 26 px  -> PLEIN
+      dy=6    étendue -6..7 (14 px large)  encre 14 px  -> PLEIN
+      dy=12   étendue -8..9 (18 px large)  encre 6 px  -> CREUX
+      dy=18   étendue -11..12 (24 px large)  encre 24 px  -> PLEIN
+      dy=24   étendue -21..22 (44 px large)  encre 44 px  -> PLEIN
+      dy=30   étendue -27..28 (56 px large)  encre 56 px  -> PLEIN
+      dy=36   étendue -30..31 (62 px large)  encre 62 px  -> PLEIN
+      dy=42   étendue -30..30 (61 px large)  encre 61 px  -> PLEIN
+      dy=48   étendue -20..20 (41 px large)  encre 41 px  -> PLEIN
+   jeu centre (151,811)  aire de silhouette (r=52) = 2877 px
+      dy=-24  étendue -10..10 (21 px large)  encre 21 px  -> PLEIN
+      dy=-18  étendue -15..15 (31 px large)  encre 31 px  -> PLEIN
+      dy=-12  étendue -18..18 (37 px large)  encre 30 px  -> PLEIN
+      dy=-6   étendue -20..20 (41 px large)  encre 22 px  -> CREUX
+      dy=0    étendue -22..22 (45 px large)  encre 23 px  -> CREUX
+      dy=6    étendue -23..23 (47 px large)  encre 26 px  -> CREUX
+      dy=12   étendue -24..24 (49 px large)  encre 30 px  -> CREUX
+      dy=18   étendue -23..24 (48 px large)  encre 39 px  -> PLEIN
+      dy=24   étendue -23..23 (47 px large)  encre 47 px  -> PLEIN
+      dy=30   étendue -24..24 (49 px large)  encre 49 px  -> PLEIN
+      dy=36   étendue -29..29 (59 px large)  encre 59 px  -> PLEIN
+      dy=42   étendue -30..30 (61 px large)  encre 61 px  -> PLEIN
+      dy=48   étendue -20..20 (41 px large)  encre 41 px  -> PLEIN
+
+-- contrôles --
+   gabarit de l'écusson (l,h)                     attendu (94, 108)          obtenu (94, 108)          tol 2    -> OK
+   contrôle NÉGATIF masse du trait : réf 1499 vs jeu 1979 (+32 %) -> DISCRIMINE

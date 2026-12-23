@@ -1,0 +1,22 @@
+A. LE CREUX bas du bon → haut de la bande (bornes de 03, 06 et 10)
+   MAQUETTE cadre 48        (1080, 2102)  y 1227..1787 = 560 px = 26.6 % de la hauteur
+   JEU 1080x2400            (1080, 2400)  y 1227..1861 = 634 px = 26.4 % de la hauteur
+   JEU 1080x2400 « bas »    (1080, 2400)  y 1227..1861 = 634 px = 26.4 % de la hauteur
+   JEU 1080x1920            (1080, 1920)  y 1120..1375 = 255 px = 13.3 % de la hauteur
+   ⇒ le creux du jeu à 2400 (26,4 %) est celui de la maquette (26,6 %) : ÉGAL.
+
+B. 1080×1920 — sous la plaque « La chaîne »
+   E03_Chanedappro_1080x1920.png (1080, 1920)  filet bas de la plaque : y 1321..1323
+   encre entre le filet et la bande (y 1324..1374) : 0 px sur 55080
+   CONTRÔLE NÉGATIF — même mesure SUR la plaque (y 1164..1323) : 8852 px sur 171720
+   pour mémoire, une carte de maillon mesure 107-108 px de haut (script 11)
+
+C. PERFORATION du bas du papier
+   MAQUETTE cadre 48    (1080, 2102)  y=1218 : 33 dents, période médiane 29 px, largeur médiane 14 px, teinte des dents L=192 sur papier L=231
+   JEU 1080x2400        (1080, 2400)  y=1218 : 33 dents, période médiane 29 px, largeur médiane 14 px, teinte des dents L=192 sur papier L=231
+
+D. ASCENSEUR de la liste (planche « bas »)
+   E03_Chanedappro_bas_1080x2400.png (1080, 2400)
+   curseur y 1626..1796 = 171 px ; fenêtre de liste y 1437..1796 = 360 px ⇒ le curseur occupe 48 % de la glissière
+   ⇒ contenu ≈ 758 px, soit ≈ 6 cartes de 129 px (107 de carte + 22 d'air) — et le curseur est EN FIN DE COURSE (bas).
+   ⇒ on peut donc dire « au moins 3 maillons visibles », pas « trois maillons ».

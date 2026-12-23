@@ -1000,7 +1000,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             Stretch((RectTransform)bord.transform, Vector2.zero, Vector2.zero);
             bord.AddComponent<LayoutElement>().ignoreLayout = true;
             Image bordImg = bord.AddComponent<Image>();
-            bordImg.sprite = ProceduralUI.RoundedRectOutline(PxI(10f), Mathf.Max(1f, Px(1f)), Blanc(0x2a));
+            bordImg.sprite = ProceduralUI.RoundedRectOutline(PxI(10f), Mathf.Max(1f, Px(1f)), Blanc(0x2a, DecorAuComptoir.Nuit));
             bordImg.type = Image.Type.Sliced;
             bordImg.raycastTarget = false;
 
@@ -1030,7 +1030,9 @@ namespace MafiaCleanCity.Operational.Exceptions
             NouveauTexteMaquette(l.transform, "Fleche", "›", 14f, OrVif);
         }
 
-        private static Color Blanc(int alphaCss) => new Color(1f, 1f, 1f, alphaCss / 255f);
+        /// <summary>Un blanc translucide CSS posé sur `fond` : l'opacité du navigateur (sRGB) convertie pour le mélange linéaire.</summary>
+        private static Color Blanc(int alphaCss, Color fond) =>
+            new Color(1f, 1f, 1f, ProceduralUI.AlphaSrgbVersLineaire(Color.white, fond, alphaCss / 255f));
 
         private void RenderError()
         {
@@ -1162,6 +1164,9 @@ namespace MafiaCleanCity.Operational.Exceptions
             BuildApres(comptoirGo.transform);
 
             parleRoot = Parleur().ConstruireRangee(comptoirGo.transform, CssParleEcart);   // ⑩-1 — le code partagé avec ⑩
+            // `.parle{align-items:flex-end}` : le médaillon GARDE ses 60×60, posé en bas ; étiré sur la bulle il faisait une pilule
+            // (juge r2 B2). La rangée a la hauteur de la bulle (son plus haut enfant), qui reste donc pleine.
+            parleRoot.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = false;
 
             tamponRoot = (RectTransform)NewUI("Tampon", comptoirGo.transform).transform;
             AddLayoutElement(tamponRoot.gameObject, preferredHeight: Px(CssTamponHaut), minHeight: Px(CssTamponHaut));
@@ -1202,6 +1207,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                 (1.00f, DecorAuComptoir.Voile(DecorAuComptoir.Nuit, 0xff)),
             },
             HauteurZinc = ZincFile, HauteurDos = DosFile,
+            BouteillesEnSrgb = true,
         };
 
         public const string CheminBar = "Scenes/sprite_environment_bar_nuit";
@@ -1260,7 +1266,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         private const float CssFileEcart     = 10f;   // `.file{gap:10px}`
         private const float CssFileHaut      = 74f;   // le premier attendant fait 74px de large
         private const float CssParleEcart    = 10f;   // `.parle{gap:10px}`
-        private const float CssTamponHaut    = 46f;   // `.tampon{padding:10px 12px}` + 2 lignes
+        private const float CssTamponHaut    = 58f;   // `.tampon{padding:10px 12px}` + 2 lignes : 209 px ×3,6 sur la référence
         private const float CssLienHaut      = 34f;   // `.filet{padding:7px}` + sa légende
 
         private float Px(float css) =>

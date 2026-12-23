@@ -1,0 +1,28 @@
+A. ASCENSEUR
+   JEU « bas » E03_Chanedappro_bas_1080x2400.png (1080, 2400)  fenêtre x 1005..1029, y 1430..1800
+      855 px : bbox x 1013..1017 (largeur 5), y 1626..1796 (hauteur 171)
+   MAQUETTE 154 cadre-154.png (1080, 2102)  fenêtre x 1005..1029, y 690..1420
+      0 px — aucun ascenseur
+   bord droit de la carte à y=1700 : x max 1018  ⇒ l'ascenseur (x 1013..1017) est POSÉ SUR la carte
+
+B. LA COUPE DU 1ᵉʳ RANG
+   E03_Chanedappro_bas_1080x2400.png (1080, 2400)
+      y=1428  x=300 (28, 28, 22)   x=800 (28, 28, 22)
+      y=1429  x=300 (28, 28, 22)   x=800 (28, 28, 22)
+      y=1430  x=300 (28, 28, 22)   x=800 (28, 28, 22)
+      y=1431  x=300 (28, 28, 22)   x=800 (28, 28, 22)
+      y=1432  x=300 (28, 28, 22)   x=800 (28, 28, 22)
+      y=1433  x=300 (59, 53, 42)   x=800 (59, 53, 42)
+      y=1434  x=300 (59, 53, 42)   x=800 (59, 53, 42)
+      y=1435  x=300 (59, 53, 42)   x=800 (59, 53, 42)
+      y=1436  x=300 (59, 53, 42)   x=800 (59, 53, 42)
+      y=1437  x=300 (34, 28, 28)   x=800 (34, 28, 28)
+      y=1438  x=300 (34, 28, 28)   x=800 (34, 28, 28)
+      y=1439  x=300 (34, 28, 28)   x=800 (34, 28, 28)
+      y=1440  x=300 (34, 28, 28)   x=800 (141, 179, 152)
+      y=1441  x=300 (102, 97, 89)   x=800 (143, 181, 154)
+      y=1442  x=300 (239, 230, 212)   x=800 (143, 181, 154)
+      y=1443  x=300 (239, 230, 212)   x=800 (140, 177, 150)
+   lecture : plaque de l'en-tête (28,28,22) jusqu'à 1432 ; filet (59,53,42) sur 1433-1436 ;
+   fond de carte (34,28,28) dès 1437 ; encre du rang dès 1440. La coupe est NETTE et le
+   filet de l'en-tête est INTACT ⇒ bord de zone défilante, pas un élément posé par-dessus.

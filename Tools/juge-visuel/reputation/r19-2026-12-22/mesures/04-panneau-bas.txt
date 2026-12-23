@@ -1,0 +1,41 @@
+=== REF-nominal taille=(1080, 2102) panneau y0=452
+  liserés horizontaux (y_panneau) : [(1500, 1502), (1592, 1594)]
+  bandes de texte (y0,y1,x0,x1,pic d'encre) :
+      (1228, 1243, 91, 675, 127)  hauteur=16
+      (1271, 1307, 91, 703, 211)  hauteur=37
+      (1339, 1361, 91, 951, 250)  hauteur=23
+      (1372, 1394, 91, 963, 263)  hauteur=23
+      (1404, 1427, 91, 835, 220)  hauteur=24
+      (1527, 1531, 51, 1029, 9)  hauteur=5
+      (1533, 1556, 51, 1029, 181)  hauteur=24
+  interieur de la boite d'explication y_panneau[1505,1589] : encre=3789 soit 9.04% de l'aire echantillonnee
+
+=== REF-derive taille=(1080, 2102) panneau y0=452
+  liserés horizontaux (y_panneau) : [(1500, 1502), (1592, 1594)]
+  bandes de texte (y0,y1,x0,x1,pic d'encre) :
+      (1175, 1190, 91, 341, 68)  hauteur=16
+      (1215, 1263, 91, 831, 239)  hauteur=49
+      (1271, 1307, 91, 327, 90)  hauteur=37
+      (1339, 1357, 89, 893, 242)  hauteur=19
+      (1371, 1394, 91, 989, 251)  hauteur=24
+      (1405, 1427, 91, 923, 241)  hauteur=23
+      (1527, 1531, 51, 1029, 6)  hauteur=5
+      (1533, 1556, 51, 1029, 121)  hauteur=24
+  interieur de la boite d'explication y_panneau[1505,1589] : encre=2571 soit 6.13% de l'aire echantillonnee
+
+=== JEU-2400 taille=(1080, 2400) panneau y0=731
+  liserés horizontaux (y_panneau) : [(1496, 1499), (1588, 1591)]
+  bandes de texte (y0,y1,x0,x1,pic d'encre) :
+      (1249, 1284, 84, 692, 214)  hauteur=36
+      (1526, 1530, 46, 1032, 10)  hauteur=5
+      (1532, 1554, 46, 1032, 183)  hauteur=23
+  interieur de la boite d'explication y_panneau[1502,1585] : encre=3970 soit 9.53% de l'aire echantillonnee
+
+=== JEU-1920 taille=(1080, 1920) panneau y0=251
+  liserés horizontaux (y_panneau) : [(1496, 1499), (1588, 1591)]
+  bandes de texte (y0,y1,x0,x1,pic d'encre) :
+      (1249, 1284, 84, 692, 214)  hauteur=36
+      (1526, 1530, 46, 1032, 10)  hauteur=5
+      (1532, 1554, 46, 1032, 183)  hauteur=23
+  interieur de la boite d'explication y_panneau[1502,1585] : encre=3970 soit 9.53% de l'aire echantillonnee
+

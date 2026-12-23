@@ -1,0 +1,57 @@
+=== 01-chrome ===
+REFERENCE reference-1080x2102.png (1080, 2102)
+  medaillon : bbox (443, 25, 636, 218) diam x 194 diam y 194 centre x 539.5 centre y 121.5
+  filet or pleine largeur : (None, 0)   marche basse du bandeau : None
+  bloc gauche (x40-300, seuil 130) : [(42, 61, 20), (77, 117, 41)]
+  bloc droit  (x760-1050, seuil 150) : [(42, 66, 25), (76, 128, 53)]
+  'P' de Plein (x777-783, fut de la capitale) : [(78, 116, 39)]
+  HAUTEURS DE CAPITALE isolees sur une lettre sans jambage :
+    'A' d'ARGENT (x47-70) : [(42, 61, 20)]    'O' de JOUR (x897-915) : [(42, 61, 20)]
+    (le run 42-66 de 'JOUR 12' inclut la jambe du J : il ne donne PAS la hauteur de capitale)
+  etendue ARGENT : (47, 187, 141)  montant : (50, 268, 219)  JOUR : (884, 1024, 141)
+  couleurs : or du montant (242, 201, 107)  label ARGENT (185, 173, 146)  serif du moment (234, 224, 200)
+  fond du bandeau (x700-900, y10-130) mediane : (64, 72, 84)    decor juste dessous (y150-210) : (86, 96, 111)
+CAPTURE 034 comptoir-vide 2400 034-revue-du-jour-comptoir-vide-1080x2400.png (1080, 2400)
+  medaillon : bbox (449, 19, 630, 201) diam x 182 centre x 539.5
+  filet or pleine largeur : (141, 334)   marche basse du bandeau : (139, 28.0, 142.7)
+  bloc gauche (x30-230, seuil 130) : [(28, 45, 18), (71, 97, 27)]
+  bloc droit  (x880-1050, seuil 150) : [(29, 48, 20), (70, 98, 29)]
+  etendue ARGENT : (45, 149, 105)  montant : (60, 191, 132)  JOUR : (955, 1033, 79)
+    'A' d'ARGENT (x45-66) : [(28, 45, 18)]    'O' de JOUR (x965-980) : [(28, 44, 17)]
+  couleurs : or du montant (242, 201, 106)  label ARGENT (185, 173, 146)  serif du moment (234, 224, 200)
+  fond du bandeau (x700-900, y10-130) mediane : (17, 22, 32)    decor juste dessous (y150-210) : (94, 104, 118)
+  fioriture a gauche du montant : rugosite (x2-40) — CAPTURE y55-85 : 34.2  / CAPTURE y100-130 (temoin vide) : 0.7  / REFERENCE y60-110 (homologue) : 16.8
+  fioriture : bbox des px lum>45 (fond navy ~21) x 12 - 55  y 65 - 94  n = 202  (commence au bord x=0 de l'ecran)
+CAPTURE 026 planche 2400 026-la-revue-du-jour-1080x2400.png (1080, 2400)
+  medaillon : bbox (449, 19, 630, 231) diam x 182 centre x 539.5
+  filet or pleine largeur : (141, 334)   marche basse du bandeau : (139, 28.0, 142.7)
+  bloc gauche (x30-230, seuil 130) : [(28, 45, 18), (71, 97, 27)]
+  bloc droit  (x880-1050, seuil 150) : [(29, 48, 20), (70, 98, 29)]
+  etendue ARGENT : (45, 149, 105)  montant : (60, 191, 132)  JOUR : (955, 1033, 79)
+    'A' d'ARGENT (x45-66) : [(28, 45, 18)]    'O' de JOUR (x965-980) : [(28, 44, 17)]
+  couleurs : or du montant (242, 201, 106)  label ARGENT (185, 173, 146)  serif du moment (234, 224, 200)
+  fond du bandeau (x700-900, y10-130) mediane : (17, 22, 32)    decor juste dessous (y150-210) : (94, 104, 118)
+  fioriture a gauche du montant : rugosite (x2-40) — CAPTURE y55-85 : 34.2  / CAPTURE y100-130 (temoin vide) : 0.7  / REFERENCE y60-110 (homologue) : 16.8
+  fioriture : bbox des px lum>45 (fond navy ~21) x 12 - 55  y 65 - 94  n = 202  (commence au bord x=0 de l'ecran)
+CAPTURE 080 m6 2400 080-m6-la-revue-du-jour-1080x2400.png (1080, 2400)
+  medaillon : bbox (449, 19, 630, 231) diam x 182 centre x 539.5
+  filet or pleine largeur : (141, 334)   marche basse du bandeau : (139, 28.0, 142.7)
+  bloc gauche (x30-230, seuil 130) : [(28, 45, 18), (71, 97, 27)]
+  bloc droit  (x880-1050, seuil 150) : [(29, 48, 20), (70, 98, 29)]
+  etendue ARGENT : (45, 149, 105)  montant : (60, 191, 132)  JOUR : (955, 1033, 79)
+    'A' d'ARGENT (x45-66) : [(28, 45, 18)]    'O' de JOUR (x965-980) : [(28, 44, 17)]
+  couleurs : or du montant (242, 201, 106)  label ARGENT (185, 173, 146)  serif du moment (234, 224, 200)
+  fond du bandeau (x700-900, y10-130) mediane : (17, 22, 32)    decor juste dessous (y150-210) : (94, 104, 118)
+  fioriture a gauche du montant : rugosite (x2-40) — CAPTURE y55-85 : 34.2  / CAPTURE y100-130 (temoin vide) : 0.7  / REFERENCE y60-110 (homologue) : 16.8
+  fioriture : bbox des px lum>45 (fond navy ~21) x 12 - 55  y 65 - 94  n = 202  (commence au bord x=0 de l'ecran)
+CAPTURE 080 m6 1920 080-m6-la-revue-du-jour-1080x1920.png (1080, 1920)
+  medaillon : bbox (449, 19, 630, 231) diam x 182 centre x 539.5
+  filet or pleine largeur : (141, 335)   marche basse du bandeau : (139, 29.8, 142.7)
+  bloc gauche (x30-230, seuil 130) : [(28, 45, 18), (71, 97, 27)]
+  bloc droit  (x880-1050, seuil 150) : [(29, 48, 20), (70, 98, 29)]
+  etendue ARGENT : (45, 149, 105)  montant : (60, 191, 132)  JOUR : (955, 1033, 79)
+    'A' d'ARGENT (x45-66) : [(28, 45, 18)]    'O' de JOUR (x965-980) : [(28, 44, 17)]
+  couleurs : or du montant (242, 201, 106)  label ARGENT (185, 173, 146)  serif du moment (234, 224, 200)
+  fond du bandeau (x700-900, y10-130) mediane : (18, 22, 32)    decor juste dessous (y150-210) : (99, 109, 123)
+  fioriture a gauche du montant : rugosite (x2-40) — CAPTURE y55-85 : 34.0  / CAPTURE y100-130 (temoin vide) : 0.7  / REFERENCE y60-110 (homologue) : 16.8
+  fioriture : bbox des px lum>45 (fond navy ~21) x 12 - 55  y 65 - 94  n = 202  (commence au bord x=0 de l'ecran)

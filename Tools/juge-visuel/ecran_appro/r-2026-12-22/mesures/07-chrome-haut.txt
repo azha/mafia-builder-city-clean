@@ -1,0 +1,23 @@
+— maquette (contrôle négatif : aucune ligne dorée pleine largeur attendue) —
+  cadre-154.png    (1080, 2102)  lignes : []
+  cadre-159.png    (1080, 2102)  lignes : []
+  cadre-160.png    (1080, 2102)  lignes : []
+  cadre-161.png    (1080, 2102)  lignes : []
+  cadre-162.png    (1080, 2102)  lignes : []
+  cadre-163.png    (1080, 2102)  lignes : []
+  cadre-48.png     (1080, 2102)  lignes : []
+  cadre-49.png     (1080, 2102)  lignes : []
+  cadre-50.png     (1080, 2102)  lignes : []
+  cadre-51.png     (1080, 2102)  lignes : []
+  cadre-52.png     (1080, 2102)  lignes : []
+  cadre-53.png     (1080, 2102)  lignes : []
+  reference-1080x2102.png (1080, 2102)  lignes : []
+— jeu —
+  E03_Chanedappro_1080x2400.png      (1080, 2400)  lignes : [141, 142]
+  E03_Chanedappro_1080x1920.png      (1080, 1920)  lignes : [141, 142]
+  E03_Chanedappro_bas_1080x2400.png  (1080, 2400)  lignes : [141, 142]
+
+— le losange et le crochet : NE SONT PAS mesurés ici. Un comptage « même zone dans la maquette »
+  y tombait sur le bas du médaillon (558 px « dorés » qui n'ont rien d'un losange) : la zone
+  n'est pas l'homologue. Ils sont mesurés par 08 (losange, par les paquets de lignes dorées)
+  et par 12 (crochet, par un détecteur GRIS disjoint du détecteur DORÉ).

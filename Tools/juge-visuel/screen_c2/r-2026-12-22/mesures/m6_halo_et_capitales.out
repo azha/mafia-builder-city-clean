@@ -1,0 +1,18 @@
+== REF cadre140 taille=1080x2102
+   halo des chiffres « 00 » du compteur 1 (bande y 707..733, encre x 161..238)
+      L (3e quartile) par distance d au glyphe : [(0, 185), (4, 35), (8, 30), (12, 25), (16, 22), (24, 16), (32, 15), (44, 15)]
+   libellé du geste, BBOX DE LIGNE : y 1985..2013 = 29 px — mais la ligne de la référence contient le jambage du J de INJECTER : cette hauteur-là ne se compare pas.
+== CAP 2400 taille=1080x2400
+   halo des chiffres « 00 » du compteur 1 (bande y 750..775, encre x 156..250)
+      L (3e quartile) par distance d au glyphe : [(0, 185), (4, 16), (8, 16), (12, 16), (16, 16), (24, 16), (32, 16), (44, 16)]
+   libellé du geste, BBOX DE LIGNE : y 1992..2016 = 25 px — mais la ligne de la référence contient le jambage du J de INJECTER : cette hauteur-là ne se compare pas.
+
+-- hauteurs de CAPITALE ISOLÉE (seuil 60, au-dessus de tout halo) --
+   REF cadre140 (1080x2102)
+      1re capitale du geste (I de INJECTER / B de BLANCHIR) : (1985, 2007, 23)
+      L de « La filière »                                  : (515, 559, 45)
+      dessin du L : jambage à mi-hauteur [12] ; empattement bas [38]
+   CAP 2400 (1080x2400)
+      1re capitale du geste (I de INJECTER / B de BLANCHIR) : (1992, 2016, 25)
+      L de « La filière »                                  : (577, 622, 46)
+      dessin du L : jambage à mi-hauteur [12] ; empattement bas [39, 16]
