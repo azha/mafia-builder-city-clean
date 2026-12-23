@@ -51,6 +51,15 @@ namespace MafiaCleanCity.Mouvements.Tests
             "ShellContracts/LongPressButton.cs:Update",                      // minuterie, aucune écriture visuelle
             "ShellContracts/ListeDefilante.cs:LateUpdate",                   // fondu et ascenseur d'une liste : fonction de la position, pas du temps
             "ShellContracts/SuiviDuCadre.cs:LateUpdate",                     // suit le cadre : ancres de mise en page
+            // AJOUT NOMMÉ, décision f2 du 23/12 (intégration de la campagne pixel) : huit `LateUpdate` de MISE EN PAGE, aucun n'anime. Conversion : TD-1650.
+            "CityMap/CityMapController.cs:LateUpdate",                       // ③ : recalcule le décalage d'approche quand la peinture change de taille
+            "CitySim/Inspection/InspectionScreenController.cs:LateUpdate",   // ⑮ : pose le support et date le registre une fois le rect résolu et l'horloge répondue
+            "CitySim/Precinct/PrecinctScreenController.cs:LateUpdate",       // ⑰ : le liège commence sous max(barre, bande)
+            "CoreLoops/Compression/CompressionScreenController.cs:LateUpdate", // ㉜ : hauteur de la tôle ancrée en bas = celle de son contenu
+            "Operational/Autonomy/AutonomyInboxController.cs:LateUpdate",    // ㉔ : le boîtier commence sous max(barre, bande)
+            "Operational/Delegation/DelegationScreenController.cs:LateUpdate", // la bande de scène cède avant que la liste soit coupée
+            "Operational/Horizon/HorizonScreenController.cs:LateUpdate",     // ㊱ : le halo suit l'encre du chiffre (`textBounds`)
+            "Shell/AppShell.cs:LateUpdate",                                  // `RepliDeLaTete` : la tête n'est montrée que si elle tient
         };
 
         /// <summary>Les coroutines admises à ÉCRIRE du visuel : AUCUNE. La minuterie du bandeau reste une coroutine (l'attente n'est pas une
