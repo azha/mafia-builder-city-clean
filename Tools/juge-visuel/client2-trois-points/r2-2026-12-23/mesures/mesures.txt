@@ -1,0 +1,64 @@
+g5_revue_vide_1080x1920 (1080, 1920)
+ cadre or y= 1205 | encre surtitre y= 1184 .. 1205
+g5_revue_vide_1080x1920 (1080, 1920)
+g5_revue_vide_1080x2400 (1080, 2400)
+ cadre or y= 1473 | encre surtitre y= 1452 .. 1472
+g5_revue_vide_1080x2400 (1080, 2400)
+g6_filiere_feuille_1080x1920 (1080, 1920)
+ traits or (x=300): [(1434, (242, 201, 106)), (1435, (242, 201, 106)), (1436, (242, 201, 106)), (1437, (242, 201, 106)), (1445, (176, 141, 61)), (1446, (176, 141, 61)), (1447, (176, 141, 61)), (1528, (58, 47, 32)), (1529, (47, 39, 31))]
+   y 1434 contraste/fond 11.44
+   y 1435 contraste/fond 11.44
+   y 1436 contraste/fond 11.44
+   y 1437 contraste/fond 11.44
+   y 1445 contraste/fond 5.77
+   y 1446 contraste/fond 5.77
+   y 1447 contraste/fond 5.77
+   y 1528 contraste/fond 1.38
+   y 1529 contraste/fond 1.23
+g6_filiere_feuille_1080x1920 (1080, 1920)
+ Annuler encre (122, 131, 141) fond (22, 22, 28) contraste 4.68
+g6_filiere_feuille_1080x2400 (1080, 2400)
+ traits or (x=300): [(1914, (242, 201, 106)), (1915, (242, 201, 106)), (1916, (242, 201, 106)), (1917, (242, 201, 106)), (1925, (176, 141, 61)), (1926, (176, 141, 61)), (1927, (176, 141, 61)), (2008, (58, 47, 32)), (2009, (47, 39, 31))]
+   y 1914 contraste/fond 11.44
+   y 1915 contraste/fond 11.44
+   y 1916 contraste/fond 11.44
+   y 1917 contraste/fond 11.44
+   y 1925 contraste/fond 5.77
+   y 1926 contraste/fond 5.77
+   y 1927 contraste/fond 5.77
+   y 2008 contraste/fond 1.38
+   y 2009 contraste/fond 1.23
+g6_filiere_feuille_1080x2400 (1080, 2400)
+ Annuler encre (122, 131, 141) fond (22, 22, 28) contraste 4.68
+g2_acheter_1080x1920 (1080, 1920)
+g2_acheter_1080x2400 (1080, 2400)
+g0_district_1080x1920 (1080, 1920)
+--- controles
+cr blanc/noir 21.0
+g1_famille_1080x1920 (1080, 1920)
+g0_district_1080x1920 (1080, 1920)
+ retour vs g1: ecart moyen 0.0, pixels >40 : 0/2209
+g0_district_1080x2400 (1080, 2400)
+ retour vs g1: ecart moyen 0.0, pixels >40 : 0/2209
+g1_famille_1080x2400 (1080, 2400)
+ retour vs g1: ecart moyen 0.0, pixels >40 : 0/2209
+g5_revue_vide_1080x1920 (1080, 1920)
+ retour vs g1: ecart moyen 0.0, pixels >40 : 0/2209
+g5_revue_vide_1080x2400 (1080, 2400)
+ retour vs g1: ecart moyen 0.0, pixels >40 : 0/2209
+captures/g2_acheter_1080x1920.png 99464840596daf87
+captures/g2_acheter_1080x2400.png cd48358ab156d4fd
+captures/g2_acheter_bas_1080x1920.png 6ee2b790d2d80d59
+captures/g2_acheter_bas_1080x2400.png cd48358ab156d4fd
+g2_acheter_1080x1920 (1080, 1920)
+g2_acheter_1080x1920 (1080, 1920)
+ panneau y (265, 1638) ; haut du dock (ronds) y= 1700 (lu a l oeil)
+g2_acheter_1080x2400 (1080, 2400)
+g2_acheter_1080x2400 (1080, 2400)
+ panneau y (306, 2118) ; haut du dock (ronds) y= 2180 (lu a l oeil)
+g6_filiere_feuille_1080x1920 (1080, 1920)
+g6_filiere_feuille_1080x1920 (1080, 1920)
+ traits horizontaux (x=300): [(927, 929), (1017, 1019), (1031, 1033), (1121, 1124), (1135, 1138), (1226, 1228), (1240, 1242), (1330, 1332), (1445, 1447), (1528, 1529)]
+g6_filiere_feuille_1080x2400 (1080, 2400)
+g6_filiere_feuille_1080x2400 (1080, 2400)
+ traits horizontaux (x=300): [(1175, 1177), (1304, 1306), (1407, 1409), (1497, 1499), (1511, 1513), (1601, 1604), (1615, 1618), (1706, 1708), (1720, 1722), (1810, 1812), (1925, 1927), (2008, 2009)]
