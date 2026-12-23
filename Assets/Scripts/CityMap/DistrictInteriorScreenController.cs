@@ -2797,7 +2797,7 @@ namespace MafiaCleanCity.CityMap
         //   · UN point d'entrée, dans la TÊTE de l'écran (sous le titre du district, souligné comme la tête de la fiche) : il n'existe QUE si le back sert
         //     `purchase_options` (forme G) — clé absente ⇒ l'arbre d'avant, octet pour octet, que les suites de cet écran mesurent ;
         //   · un panneau en SURIMPRESSION (patron `ficheRoot` : dernier frère de la racine, construit à l'ouverture et détruit à la fermeture — la racine
-        //     garde ses nœuds nommés tant qu'il est fermé) : le TYPE (nom `building.type.*`) + sa BANDE de prix, puis les parcelles libres par leurs `x,y` ;
+        //     garde ses nœuds nommés tant qu'il est fermé) : le TYPE (nom `building.type.*`) + sa BANDE de prix, puis les parcelles libres par leur numéro d'îlot ;
         //   · ⛔ AUCUNE cellule de parcelle sur le diorama (TD-1229) : la géométrie que 38 suites mesurent n'est pas touchée ;
         //   · l'achat passe par le CONTRAT `IAcheteurDeLocal` (le shell lance `BuildingCardClient`, que `CityMap` ne voit pas) ;
         //   · le coût est DIT avant l'appui (argent propre + la décision de structure du jour), sans montant (R2.2).
@@ -3089,8 +3089,9 @@ namespace MafiaCleanCity.CityMap
                 AjouterHauteur(b.gameObject, FD(AchatLigneCss));
             }
 
-            // ── les parcelles LIBRES, par leurs `x,y` (celles du diorama) — nommées par le mot que l'écran donne déjà à un bloc non bâti (`TypeLabel`, servi) ──
-            NouveauTexteDAchat("LibelleParcelles", liste.transform, TypeLabel(null), AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
+            // ── les parcelles LIBRES, par leur numéro d'ÎLOT (O13) : celui que portera le local acheté (« … , îlot {n} ») ; `x,y` désignait une grille que rien ne montre ──
+            NouveauTexteDAchat("LibelleParcelles", liste.transform, MafiaCleanCity.I18n.Libelle.Gabarit("immobilier.parcelle.titre", "Terrains vagues, par numéro d’îlot"),
+                               AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
             GameObject grille = NewUI("Parcelles", liste.transform);
             GridLayoutGroup g = grille.AddComponent<GridLayoutGroup>();
             g.cellSize = new Vector2(FD(AchatPuceLargeurCss), FD(AchatPuceHauteurCss));
@@ -3099,10 +3100,9 @@ namespace MafiaCleanCity.CityMap
             g.constraintCount = AchatColonnes;
             foreach (int blockId in AchatDuLocal.BlocsLibres(dernierRendu, PossedesDuPanneau()))
             {
-                DistrictInteriorBlockDto bloc = AchatDuLocal.Bloc(dernierRendu, blockId);
                 bool choisie = blockId == achatBloc;
                 int vise = blockId;
-                NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, bloc.x + "," + bloc.y, AchatTailleCorpsCss, TextAlignmentOptions.Center,
+                NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, blockId.ToString(System.Globalization.CultureInfo.InvariantCulture), AchatTailleCorpsCss, TextAlignmentOptions.Center,
                                     choisie ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
                                     () => ChoisirLaParcelle(vise), EtatDAchat(choisie));
             }
