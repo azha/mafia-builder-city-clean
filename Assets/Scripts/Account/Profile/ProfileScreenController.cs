@@ -199,9 +199,9 @@ namespace MafiaCleanCity.Account.Profile
             Section(liste, Lib("Le compte"), 0f);
             bool adresse = !string.IsNullOrEmpty(Profil.email);
             if (adresse)
-                Tiroir(liste, "Adresse", Lib("Une adresse au dossier"), Lib("de quoi vous retrouver si vous perdez la clé"), Masquer(Profil.email), TiroirValeur, false);
+                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.une_adresse_au_dossier", "Une adresse enregistrée"), Lib("de quoi vous retrouver si vous perdez la clé"), Masquer(Profil.email), TiroirValeur, false);
             else
-                Tiroir(liste, "Adresse", Lib("Aucune adresse au dossier"), Lib("personne ne peut vous rendre le coffre si vous perdez la clé"), Inconnu, TiroirSous, true);
+                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.aucune_adresse_au_dossier", "Aucune adresse enregistrée"), Lib("personne ne peut vous rendre le coffre si vous perdez la clé"), Inconnu, TiroirSous, true);
             Espace(liste, Px(5f));
             // La bande servie : seuls les deux états DESSINÉS ont un mot ; tout autre (dont UNLOCKED) reste « — ».
             string bande = Palier == null ? null : Palier.progress_to_next;

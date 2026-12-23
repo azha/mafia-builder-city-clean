@@ -46,12 +46,9 @@ namespace MafiaCleanCity.Operational.Tests
             // ⚠️ COUPE du 2026-09-26 (créneau CLIENT-1, cumul 9e9704e1) contre la pile reconstruite sur main 256de0f8 (bundle fr 1996
             // clés) : la règle (2) a rougi, 37 des 43 clés de la dette SONT servies (vente.vide, accueil.suite ligne E, filiere.etat, ㉞…)
             // — retirées. Restent 6 clés, non servies à 256de0f8 (7 avec E2a, ci-dessous) :
-            "filiere.bloc.blanchir",       // le mot du bouton de ㊵ (clé dérivée) — demandé à l'atelier
-            "building.action.blanchir",
             // B5 (table 79 @f81ad7cb) : la ligne de ㉒. (Les trois `demarrage.echec.*` de l'écran d'échec de démarrage ne sont plus une dette : `RepliVoulu`, 12/11.)
             // E2a (08/10) : la ligne « Mouvement réduit » de ⑲ (REUSE du canon `screen_14`, mot du canon « Mouvement réduit ») — clé dérivée,
             // non servie à 83b4f291 ; voir `Tools/juge-donnees/i18n/cles-neuves-e2a-2026-10-08.md`.
-            "reglages.bloc.mouvement_reduit",
             // ⚠️ COUPE du 2026-10-08 (créneau CLIENT-2, pile dev avec le lot de mots de f2) : la règle (2) a rougi, 28 clés de la dette SONT servies — retirées : COLLECTE `vente.caisse.bande.*` (6),
             // ㉓ VITRINE `boutique.bloc.*` (2), ⑭ `compression.tension.calm` / `compression.semaine.none`, ㉛ `loi.bouton.lui_trouver_un_avocat` / `loi.bloc.le_commis_d_office_fait_ce_qu_il_peut`,
             // ㉚ `appro.bouton.ca_part_du_compte_tout_de_suite`, et 15 clés `forensic.bloc.*` de ㊴. Restent, non servies : celles ci-dessous.
@@ -74,16 +71,10 @@ namespace MafiaCleanCity.Operational.Tests
             // + les 4 que la garde VOIT à l'arrivée (un rapport monté : en-tête et deux boutons) — mesuré au run1 du 12/11 : `age.cycles`, `entete.de_nom_age`, `bouton.choisir_a`, `bouton.choisir_b`.
             // ㊴ LE DOSSIER (CLIENT-2, 08/10 ; DESIGN v5.2, cadres 150-151-135) : une clé restante, non servie à la pile du 08/10 (les 15 autres le sont : retirées ci-dessus). Les statuts et types d'acteur
             // sont lus par la VALEUR servie (`forensic.statut.*`, `forensic.acteur.lawyer|clerk`).
-            "forensic.enseigne.rien_a_votre_nom",   // le sous-titre de l'enseigne du cadre 135 (sans point) : son rôle propre, la clé bloc.* est celle du texte `.rien`
             // ㊴ TD-988 « ACHETER DU RENSEIGNEMENT » (12/11, CLIENT-1, design `Tools/acheter-renseignement-39/DESIGN.md` §4 ; mots RATIFIÉS par f2, à servir par le
             // back : `scratchpad/relance-fraiche/fusionneur/MOTS-A-SERVIR-par-le-back.md`) : 8 clés NEUVES, 0 servie. Le FR à l'octet est le repli. LEVÉE : la
             // règle (2) rougit le jour où la pile les sert. (REUSE servis, PAS ici : `forensic.bloc.acheter_du_renseignement`,
             // `forensic.bloc.sur_un_acteur_pas_sur_une_piste_on_n_achete_pas_un_dossier`, la phrase « on ne sait pas », `error.payment.required`.)
-            "forensic.bloc.le_renseignement_coute_montant_par_acteur",
-            "forensic.renseignement.silent", "forensic.renseignement.watching", "forensic.renseignement.investigating", "forensic.renseignement.revealing",
-            "forensic.bloc.ce_que_vous_venez_d_apprendre_ne_sera_pas_redit_notez_le",
-            "forensic.bloc.personne_n_a_rien_a_dire_sur_lui",
-            "forensic.bloc.vous_n_avez_pas_de_quoi_le_payer",
             // ㉚ CADRE 154 « La chaîne vue du graphe » (11/11, CLIENT-1, décision f2) : 18 clés, 0 servie sur back main 6040a213 (mesuré dans
             // `string_table.ts`). 11 sont servies par BACK-1 (`lot/chaine-bandes-2` @1845e0e8 : les 8 bandes et les 3 du fournisseur) ; les 7 de
             // structure (noms FIGÉS par BACK-1, design a7df3592) ne le sont pas encore — code BACK-1 en cours. À RETIRER quand la règle (2) rougit.
@@ -108,25 +99,20 @@ namespace MafiaCleanCity.Operational.Tests
             // 4 clés du Journal (spec du Journal back, lot/journal-38 de BACK-4) : panneau « sans texte » et quartier sans nom — DetteDatee, levée au service (ruling f2 12/11).
             // Écran Loi (LoiResolvers.TexteBoutonRetainer) : « LIBÉRER », bouton d'un avocat sous rétention — AFFICHÉ, ni servi ni en dette (trouvé par la garde de population, B1). Mot RATIFIÉ par f2 le 12/11 : FR = le littéral du code à l'octet,
             // EN « RELEASE » (symétrique de « PUT ON RETAINER » / « METTRE SOUS RÉTENTION », majuscules) ; versé au lot de mots du back. DetteDatee, levée au service sur la pile.
-            "loi.bouton.liberer",
             // ㊱ étiquettes d'état des cartes (juge visuel 22/12, E3 ; mots de la maquette `.etiq`) : non servies à 64537793 — DetteDatee, levée au service sur la pile (règle (2)).
             // ㊱ l'unité du prix d'une carte (A4, f2 22/12 : le coût servi `adoption_cost` se dessine comme sur la référence) : DetteDatee.
             // ③ carte de pied et légende (cadres ③·22/23/24, juge visuel r5 du 22/12) : non servies à 64537793 — DetteDatee, TD-1440.
             "carte.pied.legende",   // les six `carte.panneau.*` sont servis (main back 18101ae6)
             // ㉒ la porte du coffre (juge visuel du 22/12, cadre 95) : mots de la maquette, non servis — DetteDatee, levée au service sur la pile.
-            "profil.bloc.le_compte", "profil.bloc.aucune_adresse_au_dossier", "profil.bloc.personne_ne_peut_vous_rendre_le_coffre_si_vous_perdez_la_cle",
-            "profil.bloc.une_adresse_au_dossier", "profil.bloc.de_quoi_vous_retrouver_si_vous_perdez_la_cle", "profil.bloc.ce_qui_s_ouvre_ensuite",
-            "profil.bloc.les_mots_que_la_maison_vous_laissera_employer", "profil.bloc.verrouille", "profil.bloc.en_cours", "profil.bloc.argent", "profil.bloc.marks",
-            "profil.bloc.extras", "profil.bloc.palier", "profil.bloc.jour_n_votre_coffre",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
             // ㉔ LE BIPEUR (2026-12-22, juge visuel r-pixel : cadres 25-30) : 49 clés NEUVES, mots de la maquette (+ phrases d'archétype, catégories et cases de
             // marge écrites par le client), 0 servie à 18101ae6. À ratifier et servir ; LEVÉE : la règle (2) rougit et les retire.
             // ㊴ PRIX EXACTS (23/12, CLIENT-3) : le cumul de `declared_cut_cents` — phrase neuve, à servir. EN proposé : « Your accountants have taken {montant} since the start. »
-            "forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
             // ⑨/⑩ PRIX EXACTS (23/12, CLIENT-2) : le coût d'une issue payante (`cost_cents`), phrase neuve à servir. EN : « Cost: {montant} ».
             "exception_detail.cost.montant",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
+            // COUPE du 23/12 (CLIENT-2, instantané @02964179) : règle (2), 28 clés SERVIES retirées (㊴ forensic, ㉒ profil.bloc, Blanchir, loi « LIBÉRER », Mouvement réduit).
         };
 
         /// <summary>REPLI VOULU (décision f2 du 12/11/2026, TD-1068) — des clés dont le repli FR est l'état NORMAL et définitif, pas une dette :
