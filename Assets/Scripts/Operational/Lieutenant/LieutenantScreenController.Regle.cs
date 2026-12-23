@@ -97,6 +97,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private readonly HashSet<string> optionsCochees = new HashSet<string>();
         private bool composeurOuvert, modeAvance, rosterLu, feuilleDemandee, personne, defilerVersLaFeuille;
         private string refusDeLaPhrase;
+        private string retraitASaisir;    // la tranche dont la saisie de retrait est ouverte (null : aucune)
+        private bool saisieDeRetraitAActiver;
         private Retour_ retour;           // l'état B : ce qui vient d'être pris
 
         private sealed class Retour_
@@ -166,6 +168,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 composeurOuvert = modeAvance = false;
                 retour = null;
                 refusDeLaPhrase = null;
+                retraitASaisir = null;
             }
             ViderLaFeuille();
 
@@ -440,8 +443,62 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 bool offert = !BudgetStructurelDepense && RegleSource.Retirer(CurrentBands.script_source, tranche) != null;
                 Button b = Geste(rang.transform, "feuille_retirer_" + i, Libelle.Gabarit("regle.action.retirer", "Retirer"), () => { });
                 GriserBouton(b, !offert);
-                if (offert) b.gameObject.AddComponent<LongPressButton>().OnLongPressCompleted += () => StartCoroutine(RetirerLaRegle(tranche));
+                if (!offert) continue;
+                LongPressButton appui = b.gameObject.AddComponent<LongPressButton>();
+                appui.OnLongPressCompleted += () => StartCoroutine(RetirerLaRegle(tranche));
+                // Canon (global_conventions_core.md:135-138) : l'alternative par saisie est obligatoire, un appui court ne retire jamais.
+                appui.OnShortTap += () => RevelerLeRetraitParSaisie(tranche);
+                if (retraitASaisir == tranche) RendreLaSaisieDeRetrait(rang.transform, tranche);
             }
+        }
+
+        /// <summary>Le mot-clé : le libellé MÊME du geste, en capitales, dans la langue de l'interface.</summary>
+        public static string MotCleDeRetrait => Libelle.Gabarit("regle.action.retirer", "Retirer").ToUpperInvariant();
+
+        private void RevelerLeRetraitParSaisie(string tranche)
+        {
+            retraitASaisir = retraitASaisir == tranche ? null : tranche;   // un second appui court la referme
+            saisieDeRetraitAActiver = retraitASaisir != null;
+            RendreLaFeuille();
+        }
+
+        private void RendreLaSaisieDeRetrait(Transform rang, string tranche)
+        {
+            GameObject go = NewUI("RegleSaisieDeRetrait", rang);
+            go.AddComponent<CanvasRenderer>();
+            Image fond = go.AddComponent<Image>();
+            fond.color = DesignTokens.Current.lieutenantMutedDeep;
+            AddLayoutElement(go, minHeight: 44, flexibleHeight: 0);
+            go.AddComponent<RectMask2D>();
+            TextMeshProUGUI texte = NewText("Texte", go.transform, string.Empty, 15, TextAlignmentOptions.Left);
+            texte.richText = false;
+            Stretch(texte.rectTransform, new Vector2(10, 2), new Vector2(-10, -2));
+            TextMeshProUGUI invite = NewText("Invite", go.transform, Libelle.Gabarit("accueil.carte.tapez_mot", "tapez {mot}",
+                new Dictionary<string, string> { { "mot", MotCleDeRetrait } }), 15, TextAlignmentOptions.Left);
+            invite.color = DesignTokens.Current.onSurfaceSecondaryAlt;
+            invite.fontStyle = FontStyles.Italic;
+            Stretch(invite.rectTransform, new Vector2(10, 2), new Vector2(-10, -2));
+            TMP_InputField champ = go.AddComponent<TMP_InputField>();
+            champ.targetGraphic = fond;
+            champ.textViewport = (RectTransform)go.transform;
+            champ.textComponent = texte;
+            champ.placeholder = invite;
+            champ.lineType = TMP_InputField.LineType.SingleLine;
+            champ.onSubmit.AddListener(mot => ConfirmerLeRetraitParSaisie(tranche, mot));
+            if (saisieDeRetraitAActiver) champ.ActivateInputField();
+            saisieDeRetraitAActiver = false;
+        }
+
+        /// <summary>L'alternative par saisie : le mot exact (casse et blancs ignorés) retire, par le MÊME chemin que l'appui long ;
+        /// tout autre mot ne retire rien. Rend vrai si le retrait est demandé. PUBLIC : la garde le pilote.</summary>
+        public bool ConfirmerLeRetraitParSaisie(string tranche, string mot)
+        {
+            if (retraitASaisir != tranche || BudgetStructurelDepense) return false;
+            if (!string.Equals((mot ?? "").Trim(), MotCleDeRetrait, StringComparison.OrdinalIgnoreCase)) return false;
+            retraitASaisir = null;
+            RendreLaFeuille();
+            StartCoroutine(RetirerLaRegle(tranche));
+            return true;
         }
 
         /// <summary>Retire la règle dont le script porte `tranche` : le script RELU, privé d'elle. PUBLIC : la garde le pilote.</summary>

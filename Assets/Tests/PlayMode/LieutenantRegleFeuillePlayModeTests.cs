@@ -23,6 +23,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F3  les trois chemins (feuille, avancé, sortie du mode ordre) partent du script servi, entier et dans l'ordre
     //   F4  une ORPHELINE et une AVANCEE sans texte ⇒ un seul avertissement, numéro de l'orpheline
     //   F5  deux attaches de suite ⇒ la règle neuve n'est postée qu'une fois
+    //   F8  un appui court ne retire jamais ; le mot tapé, si
     //   F6  « Retirer » ôte la seule tranche de la rangée
     //   F7  l'Accueil ouvre le premier lieutenant sans règle QUI A des mots
     [Category("EcranRegleLieutenant")]
@@ -299,6 +300,35 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(Bouton(ctl, "feuille_retirer_1").interactable);
             Assert.IsNotNull(Bouton(ctl, "feuille_retirer_1").GetComponent<MafiaCleanCity.Shell.LongPressButton>(), "appui long");
             yield return ctl.RetirerLaRegle(L1);
+            Assert.AreEqual(L0 + "\n\n" + L2, Postes().Single());
+        }
+
+        private static TMPro.TMP_InputField SaisieDeRetrait(LieutenantScreenController ctl) =>
+            ctl.GetComponentsInChildren<TMPro.TMP_InputField>().SingleOrDefault(c => c.name == "RegleSaisieDeRetrait");
+
+        [UnityTest]
+        public IEnumerator F8_Retirer_AppuiCourt_PuisMotTape()
+        {
+            script = Servi;
+            rangees = TroisRangees();
+            LieutenantScreenController ctl = Monter();
+            yield return Ouvrir(ctl);
+            Assert.IsNull(SaisieDeRetrait(ctl), "rien n'est ouvert au repos");
+            Assert.IsFalse(ctl.ConfirmerLeRetraitParSaisie(L1, "RETIRER"), "aucune saisie ouverte : rien");
+
+            Bouton(ctl, "feuille_retirer_1").GetComponent<MafiaCleanCity.Shell.LongPressButton>().SimulateShortTap();
+            yield return null;
+            Assert.IsEmpty(Postes(), "un appui court ne retire jamais");
+            TMPro.TMP_InputField champ = SaisieDeRetrait(ctl);
+            Assert.IsNotNull(champ, "la saisie");
+            Assert.AreEqual("tapez RETIRER", ((TMPro.TextMeshProUGUI)champ.placeholder).text);
+
+            champ.onSubmit.Invoke("retire");
+            yield return null;
+            Assert.IsEmpty(Postes(), "un autre mot ne retire rien");
+
+            champ.onSubmit.Invoke(" retirer ");
+            yield return Attendre(() => Postes().Length == 1 && !ctl.GesteDeRegleEnCours, "le retrait");
             Assert.AreEqual(L0 + "\n\n" + L2, Postes().Single());
         }
 
