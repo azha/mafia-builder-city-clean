@@ -74,6 +74,7 @@ namespace MafiaCleanCity.Shell.Tests
                 Assert.IsTrue(ecran.FicheBlanchirActif, "une façade : BLANCHIR actif");
                 ecran.OuvrirFiche(Typee("lab", "NOTHING"));
                 Assert.IsFalse(ecran.FicheCollecterActif, "un labo : COLLECTER estompé");
+                Assert.IsTrue(ecran.FicheCuireActif, "un labo : la même case porte « Cuire », active");
                 Assert.IsFalse(ecran.FicheBlanchirActif, "un labo : BLANCHIR estompé (§G : « BLANCHIR sur un labo »)");
                 ecran.OuvrirFiche(Typee("dealer_spot_front", "FULL"));
                 Assert.IsTrue(ecran.FicheCollecterActif, "un point de vente plein : COLLECTER actif");
@@ -86,6 +87,115 @@ namespace MafiaCleanCity.Shell.Tests
             }
             finally { UnityEngine.Object.DestroyImmediate(hote); }
         }
+
+        // ── « Cuire » sur la 1ʳᵉ case de la fiche ① ──────────────────────────────────────────────────────────────────
+
+        private static readonly string[] CinqTypes = { "lab", "specialized_lab", "dealer_spot_front", "front_shop", "money_holding" };
+
+        private sealed class FauxOuvreur : MafiaCleanCity.Shell.IOuvreurDeFicheOperationnelle
+        {
+            public readonly List<string> Ids = new List<string>();
+            public bool OuvrirFicheOperationnelle(string buildingId) { Ids.Add(buildingId); return true; }
+        }
+
+        private static DistrictInteriorBuildingDto Fiche(string type, string recolte = "NOTHING") => new DistrictInteriorBuildingDto
+        {
+            building = System.Guid.NewGuid().ToString(), block_id = 0, operational_type = type, conversion_band = "OPERATIONAL", shell_state = "STANDING",
+            condition_band = "SOUND", revenue_band = "IDLE", revenue_chain = "UNWIRED", activity_band = "IDLE", harvest_band = recolte,
+            lapse_phase_bucket = "WITHIN_WINDOW", maintenance_in_progress = false, lieutenant_ids = new string[0],
+        };
+
+        /// <summary>Un écran de district rendu, détruit après `corps`.</summary>
+        private static void AvecEcran(System.Action<DistrictInteriorScreenController> corps)
+        {
+            var hote = new UnityEngine.GameObject("District_Cuire", typeof(UnityEngine.RectTransform));
+            DistrictInteriorScreenController ecran = null;
+            try
+            {
+                ecran = hote.AddComponent<DistrictInteriorScreenController>();
+                ecran.Render(new DistrictInteriorDto
+                {
+                    district = "district-1", district_id = 1, profile = "lattice", name_canonical = "Test", bank_side = "north",
+                    grid = new DistrictInteriorGridDto { width = 1, height = 1 }, day_phase = "NIGHT",
+                    blocks = new[] { new DistrictInteriorBlockDto { block_id = 0, x = 0, y = 0 } }, buildings = new[] { Fiche("lab") },
+                });
+                corps(ecran);
+            }
+            finally
+            {
+                if (ecran != null && ecran.ScreenRoot != null) UnityEngine.Object.DestroyImmediate(ecran.ScreenRoot.gameObject);
+                UnityEngine.Object.DestroyImmediate(hote);
+            }
+        }
+
+        private static UnityEngine.UI.Button Case(DistrictInteriorScreenController e, string nom) =>
+            e.ScreenRoot.GetComponentsInChildren<UnityEngine.UI.Button>(true).First(x => x.gameObject.name == nom);
+
+        private static string Mot(UnityEngine.UI.Button b) => b.GetComponentInChildren<TMPro.TextMeshProUGUI>(true).text;
+
+        [Test]
+        public void Cuire_B1_B2_LeMotEtLeGeste_SuiventChaqueOuverture() => AvecEcran(e =>
+        {
+            var ouvreur = new FauxOuvreur();
+            e.OuvreurPourTest = ouvreur;
+            DistrictInteriorBuildingDto labo = Fiche("lab");
+            e.OuvrirFiche(labo);
+            UnityEngine.UI.Button premiere = Case(e, "Btn_COLLECTER");
+            Assert.AreEqual(Libelle.Gabarit("accueil.suite.cuire", "Cuire"), Mot(premiere));
+            Assert.IsTrue(premiere.interactable);
+            Assert.AreEqual(1f, premiere.GetComponent<UnityEngine.CanvasGroup>().alpha, 0.001f);
+            e.OuvrirFiche(Fiche("dealer_spot_front"));
+            Assert.AreEqual("COLLECTER", Mot(premiere), "le mot suit la fiche, pas la construction");
+            Assert.IsFalse(premiere.interactable);
+            e.OuvrirFiche(labo);
+            premiere.onClick.Invoke();
+            CollectionAssert.AreEqual(new[] { labo.building }, ouvreur.Ids, "un clic, un appel, avec le bâtiment de la fiche");
+        });
+
+        [Test]
+        public void Cuire_B3_B5_LesDeuxRolesSExcluent_EtLaListeEstCelleDuPupitre() => AvecEcran(e =>
+        {
+            foreach (string type in CinqTypes)
+            {
+                Assert.AreEqual(MafiaCleanCity.Operational.BuildingCardController.APupitre(type), DistrictInteriorScreenController.CuirePossible(type),
+                    $"{type} : parité avec le pupitre");
+                e.OuvrirFiche(Fiche(type, "FULL"));
+                Assert.IsFalse(e.FicheCollecterActif && e.FicheCuireActif, $"{type} : un seul rôle à la fois");
+                Assert.AreEqual(DistrictInteriorScreenController.CuirePossible(type), e.FicheCuireActif, $"{type} : « Cuire »");
+                Assert.AreEqual(type == "dealer_spot_front", e.FicheCollecterActif, $"{type} : COLLECTER");
+            }
+        });
+
+        [Test]
+        public void Cuire_B4_AmeliorerResteMasqueSurUnLabo_MontreSurUnLaboSpecialise() => AvecEcran(e =>
+        {
+            var attendu = new Dictionary<string, bool>
+            {
+                { "lab", false }, { "specialized_lab", true }, { "dealer_spot_front", false }, { "front_shop", false }, { "money_holding", true },
+            };
+            foreach (string type in CinqTypes)
+            {
+                e.OuvrirFiche(Fiche(type));
+                Assert.AreEqual(attendu[type], Case(e, "Btn_AMÉLIORER").gameObject.activeSelf, type);
+            }
+        });
+
+        [Test]
+        public void Cuire_B6_B7_SansOuvreur_UnePhraseDansLaLangue_JamaisUnIdentifiant() => AvecEcran(e =>
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "accueil.suite.cuire", "Cook" }, { "district.fiche.cuisson_indisponible_fiche", "§cooking" },
+            });
+            DistrictInteriorBuildingDto labo = Fiche("lab");
+            e.OuvrirFiche(labo);
+            UnityEngine.UI.Button premiere = Case(e, "Btn_COLLECTER");
+            Assert.AreEqual("Cook", Mot(premiere));
+            premiere.onClick.Invoke();
+            var textes = e.ScreenRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+            CollectionAssert.Contains(textes, "§cooking");
+            Assert.IsFalse(textes.Any(t => t.Contains(labo.building)), "jamais l'identifiant à l'écran");
+        });
 
         [Test]
         public void B2_PlanqueVide_LeMotDeLaTable63()

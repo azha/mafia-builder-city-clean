@@ -2018,12 +2018,18 @@ namespace MafiaCleanCity.CityMap
         // COLLECTER sur « Rien » : il reste à sa place du canon, estompé et sans effet.
         //   · COLLECTER : un point de vente (`dealer_spot_front`) qui a de quoi ramasser ;
         //   · BLANCHIR  : un commerce de façade (`front_shop`) — la planque vide est dite au geste (table 63) ;
-        //   · « cuire »  : AUCUN geste sur ① (le canon n'en a pas) : la cuisson vit sur le pupitre de ② (maquette, cadres 45-47),
-        //                  atteint par la TÊTE de la fiche (B1), désormais signalée (titre souligné, voir BuildFiche).
+        //   · « Cuire »   : sur un labo, la PREMIÈRE case change de rôle et mène au pupitre de ② (décision f2 du 23/12, AR-4). Elle ne
+        //                  dépend que du type : l'état de la cuisson n'est pas connu de ① (seul `harvest_band` l'est).
         private GameObject ficheBoutonCollecter, ficheBoutonBlanchir;
         public const float CollecterEstompe = 0.35f;
-        /// <summary>Vrai si COLLECTER est actif (interactif, plein) sur la fiche ouverte.</summary>
-        public bool FicheCollecterActif => Actif(ficheBoutonCollecter);
+        private TextMeshProUGUI ficheCollecterLibelle;
+        /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE COLLECTER sur la fiche ouverte.</summary>
+        public bool FicheCollecterActif => Actif(ficheBoutonCollecter) && !CuirePossible(ficheOperationalType);
+        /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE « Cuire » sur la fiche ouverte.</summary>
+        public bool FicheCuireActif => Actif(ficheBoutonCollecter) && CuirePossible(ficheOperationalType);
+        /// <summary>Les types qui ont un pupitre. Copie de `BuildingCardController.APupitre` (assembly `Operational`, qui référence `CityMap` :
+        /// le cycle interdit l'appel) ; la parité est gardée par un test.</summary>
+        public static bool CuirePossible(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
         /// <summary>Vrai si BLANCHIR est actif sur la fiche ouverte.</summary>
         public bool FicheBlanchirActif => Actif(ficheBoutonBlanchir);
         private static bool Actif(GameObject go) => go != null && go.GetComponent<Button>() != null && go.GetComponent<Button>().interactable;
@@ -2291,6 +2297,7 @@ namespace MafiaCleanCity.CityMap
             ficheBoutonAmeliorer = btnAmeliorer != null ? btnAmeliorer.gameObject : null;
             Transform btnCollecter = corps.transform.Find("Btn_COLLECTER");
             ficheBoutonCollecter = btnCollecter != null ? btnCollecter.gameObject : null;
+            ficheCollecterLibelle = btnCollecter != null ? btnCollecter.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
             Transform btnBlanchir = corps.transform.Find("Btn_BLANCHIR");
             ficheBoutonBlanchir = btnBlanchir != null ? btnBlanchir.gameObject : null;
 
@@ -2591,7 +2598,10 @@ namespace MafiaCleanCity.CityMap
             ficheStatLibelles[2].text = MafiaCleanCity.I18n.Libelle.De("district", "fiche", "CHALEUR LOCALE");
             ficheStatValeurs[0].text = ValeurACollecter(b.harvest_band);
             ficheStatValeurs[0].color = TeinteACollecter(b.harvest_band);
-            PoserAction(ficheBoutonCollecter, CollecterPossible(b.operational_type, b.harvest_band));   // §G P4 : ni sur « Rien », ni hors d'un point de vente
+            bool cuire = CuirePossible(b.operational_type);
+            // Le mot se repose à CHAQUE ouverture ; celui de « Cuire » est la clé de l'Accueil (`LaSuite`).
+            if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : "COLLECTER";
+            PoserAction(ficheBoutonCollecter, cuire || CollecterPossible(b.operational_type, b.harvest_band));   // §G P4 : ni sur « Rien », ni hors d'un point de vente
             PoserAction(ficheBoutonBlanchir, BlanchirPossible(b.operational_type));                     // §G P4 : le geste suit le type
             ficheStatValeurs[1].text = ValeurRevenus(b.revenue_band);
             ficheStatValeurs[1].color = DesignTokens.Current.hudCreme;
@@ -2716,6 +2726,11 @@ namespace MafiaCleanCity.CityMap
             switch (laquelle)
             {
                 case "COLLECTER":
+                    if (CuirePossible(ficheOperationalType))   // la même case, sur un labo : « Cuire »
+                    {
+                        DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.cuisson_indisponible_fiche", "La cuisson ne s\u2019ouvre pas ici."));
+                        break;
+                    }
                     if (ficheOperationalType != "dealer_spot_front")
                     {
                         ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.collecte_choisissez_un_point_de_vente", "Pour ramasser, choisissez d\u2019abord un point de vente.");
