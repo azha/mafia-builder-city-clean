@@ -25,7 +25,7 @@ namespace MafiaCleanCity.Operational.Tests
     //   4. exercises a deposit + a withdraw (SERVER-AUTHORITATIVE: the amount goes to the server, which enforces capacity /
     //      funds and returns 409 — the UI reflects the verdict) and asserts the capacity band reflects the changed hold;
     //   5. asserts a deposit BEYOND the tier capacity is REFUSED server-side (409 OVER_CAPACITY — the UI does not pre-decide);
-    //   6. asserts NO raw scalar leaks client-side (only qualitative bands / categorical labels / glyphs / booleans — R2.2).
+    //   6. asserts NO raw scalar leaks client-side (only qualitative bands / categorical labels / glyphs / booleans — R2.2 ; exception : les montants exacts de la planque, design L2 TD-1565).
     //
     // ORDER-INDEPENDENT: this fixture self-seeds its precondition in OneTimeSetUp (the operational seeder re-creates the
     // money_holding + a fresh MODERATE hold + an armed forfeiture on every run), so the seed→use is atomic per fixture and a
@@ -100,10 +100,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.IsAuthenticated, "controller signed in (Bearer acquired)");
         }
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, BuildingCardController fiche)
         {
             foreach (string t in texts)
             {
+                if (BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;   // montants servis, par égalité
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -113,7 +114,7 @@ namespace MafiaCleanCity.Operational.Tests
 
         // The money_holding card renders the vault surface: money_holding_tier_band=MEDIUM, held_band=MODERATE, capacity_band=
         // BUSY, yield_band=EARNING, the forfeiture WARNING (PENDING), and the Upgrade-holding-tier affordance (the seeded
-        // wallet is FLUSH → affordable). R2.2: bands + categorical labels only — no raw held cents / tier int / yield rate / tick.
+        // wallet is FLUSH → affordable). R2.2: bands + categorical labels, plus les montants exacts de la planque (L2) — no tier int / yield rate / tick.
         [UnityTest]
         public IEnumerator MoneyHoldingCard_RendersVaultSurface_TierHeldCapacityYield_AndForfeitureWarning()
         {
@@ -146,7 +147,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == "Taille de la banque"), "holding-tier row label rendered");
             Assert.IsTrue(texts.Any(t => t == "Moyen"), "holding-tier band value 'Medium' rendered");
             Assert.IsTrue(texts.Any(t => t == "En dépôt"), "held row label rendered");
-            Assert.IsTrue(texts.Any(t => t == "Moderate"), "held band value 'Moderate' rendered");
+            Assert.IsNotEmpty(card.held_cents, "le back sert le pot exact");
+            Assert.IsTrue(texts.Any(t => t == BuildingCardController.HeldLabel(card.held_band) + " · " + MafiaCleanCity.Shell.Argent.Servi(card.held_cents)),
+                "held row : le mot de la bande, puis le montant servi");
             Assert.IsTrue(texts.Any(t => t == "Capacité"), "capacity row label rendered");
             Assert.IsTrue(texts.Any(t => t == "Occupée"), "capacity band value 'Busy' rendered");
             Assert.IsTrue(texts.Any(t => t == "Rendement"), "yield row label rendered");
@@ -171,8 +174,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == "Retirer"), "withdraw button label rendered");
             Assert.IsTrue(texts.Any(t => t.StartsWith("MONTANT DU TRANSFERT")), "transfer-amount selector section rendered");
 
-            // R2.2: no raw scalar leaks client-side (no held cents / tier int / yield rate / tick / forfeiture tick).
-            AssertNoRawScalar(texts);
+            // R2.2: no raw scalar leaks client-side (hors montants exacts L2 ; no tier int / yield rate / tick / forfeiture tick).
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[MoneyHoldingE2E] vault card — tier={card.money_holding_tier_band} held={card.held_band} cap={card.capacity_band} yield={card.yield_band} forfeiture={card.forfeiture_band}");
         }
@@ -214,7 +217,7 @@ namespace MafiaCleanCity.Operational.Tests
                 $"a withdraw within the held balance should succeed (2xx). Got http={withdraw.HttpStatus} msg={withdraw.Message}");
             Assert.AreEqual("MODERATE", controller.CurrentCard.held_band, "after withdrawing the deposit the held band returns to MODERATE");
 
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
             Debug.Log($"[MoneyHoldingE2E] deposit→withdraw — depositOk={deposit.Ok} withdrawOk={withdraw.Ok} held={controller.CurrentCard.held_band}");
         }
 
@@ -253,7 +256,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(sawOverCapacity, "a deposit beyond the tier capacity was refused server-side (409 OVER_CAPACITY)");
 
             // R2.2: even the refusal message carries no raw scalar in the RENDERED card texts.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
             Debug.Log($"[MoneyHoldingE2E] over-capacity — refused http={last.HttpStatus} msg={last.Message}");
         }
 
@@ -290,7 +293,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(controller.WithdrawActionShown, "no withdraw action on a non-vault card");
 
             // R2.2: no raw scalar leaks client-side on the non-vault card either.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
             Debug.Log($"[MoneyHoldingE2E] non-vault control — type={card.operational_type} tier={card.money_holding_tier_band} held={card.held_band} forfeiture={card.forfeiture_band}");
         }
 

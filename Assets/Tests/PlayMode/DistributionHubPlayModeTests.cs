@@ -84,10 +84,11 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.IsAuthenticated, "controller signed in (Bearer acquired)");
         }
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, BuildingCardController fiche)
         {
             foreach (string t in texts)
             {
+                if (BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;   // montants servis, par égalité
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -144,7 +145,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t.StartsWith("ENVOYER UN VÉHICULE")), "vehicle selector section rendered");
 
             // R2.2: no raw scalar leaks client-side (no hub_tier int / shift count / cap / vehicle speed).
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[DistributionHubE2E] hub card — hub_tier={card.hub_tier_band} roster={card.roster_band} vehicles={string.Join(",", card.available_vehicles)}");
         }
@@ -185,7 +186,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.RosterShown, "the roster row is shown after dispatch");
 
             // R2.2: no raw scalar leaks client-side.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
 
             Debug.Log($"[DistributionHubE2E] dispatch — ok={dispatch.Ok} courier={dispatch.ResultId} roster={controller.CurrentCard.roster_band}");
         }
@@ -219,7 +220,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(controller.VehicleSelectorShown, "no vehicle selector on a non-hub card");
 
             // R2.2: no raw scalar leaks client-side on the non-hub card either.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
 
             Debug.Log($"[DistributionHubE2E] non-hub control — type={card.operational_type} hub_tier={card.hub_tier_band} roster={card.roster_band}");
         }

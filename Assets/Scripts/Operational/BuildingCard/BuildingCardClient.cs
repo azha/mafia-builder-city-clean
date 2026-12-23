@@ -324,7 +324,7 @@ namespace MafiaCleanCity.Operational
         /// pool. SERVER-AUTHORITATIVE: the server enforces the tier capacity (held + amount &gt; capacity → 409
         /// OVER_CAPACITY, nothing moved) + sufficient funds (409 INSUFFICIENT_FUNDS); a non-positive amount → 422. 200
         /// { deposited: true }. The UI passes the player-entered amount and reflects the server verdict (it does NOT
-        /// pre-decide). The raw new balances NEVER cross the wire (R2.2).
+        /// pre-decide). Both new balances are served (prix exacts, `LireLesMontants`).
         /// </summary>
         public IEnumerator DepositCash(string buildingId, int amountCents, string bearer, Action<ActionOutcome> done)
         {
@@ -338,7 +338,7 @@ namespace MafiaCleanCity.Operational
         /// POST /v1/operational/building/:id/withdraw-cash { amount_cents } — move clean cash from the money_holding pool
         /// back to the wallet. SERVER-AUTHORITATIVE: held &lt; amount → 409 INSUFFICIENT_HELD (nothing moved); a non-positive
         /// amount → 422. 200 { withdrawn: true }. The UI passes the player-entered amount and reflects the server verdict.
-        /// The raw new balances NEVER cross the wire (R2.2).
+        /// Both new balances are served (prix exacts, `LireLesMontants`).
         /// </summary>
         public IEnumerator WithdrawCash(string buildingId, int amountCents, string bearer, Action<ActionOutcome> done)
         {

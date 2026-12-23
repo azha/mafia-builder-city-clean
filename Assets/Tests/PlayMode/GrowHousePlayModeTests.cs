@@ -87,10 +87,11 @@ namespace MafiaCleanCity.Operational.Tests
         // band depends on the city's accumulated heat (the operational loop drives it high), so assert it is a KNOWN band.
         private static readonly string[] RaidRiskBands = { "LOW", "ELEVATED", "HIGH", "IMMINENT" };
 
-        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts)
+        private static void AssertNoRawScalar(System.Collections.Generic.IReadOnlyList<string> texts, BuildingCardController fiche)
         {
             foreach (string t in texts)
             {
+                if (BuildingCardPlayModeTests.MontantAttendu(t, fiche)) continue;   // montants servis, par égalité
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side, but rendered text was: '{t}'");
             }
@@ -148,7 +149,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == "Soigner la culture"), "Tend button label rendered");
 
             // R2.2: no raw scalar leaks client-side (no tend_count / grams / ticks / heat / stage int).
-            AssertNoRawScalar(texts);
+            AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[GrowHouseE2E] grow card — stage={grow.grow_stage_band} husbandry={grow.husbandry_band} tend_due={grow.tend_due} raid_risk={card.raid_risk}");
         }
@@ -196,7 +197,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(string.IsNullOrEmpty(second.Message), "the rejected tend still carries a readable message (F2)");
 
             // R2.2: no raw scalar leaks client-side.
-            AssertNoRawScalar(controller.RenderedTexts);
+            AssertNoRawScalar(controller.RenderedTexts, controller);
 
             Debug.Log($"[GrowHouseE2E] tend lifecycle — tended={tend.Ok} husbandry={controller.CurrentGrow.husbandry_band} tend_due={controller.CurrentGrow.tend_due}");
         }

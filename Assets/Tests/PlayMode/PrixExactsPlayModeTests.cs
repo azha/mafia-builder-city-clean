@@ -383,5 +383,178 @@ namespace MafiaCleanCity.CityMap.Tests
                 foreach (char c in DixMille + "·$,")
                     Assert.IsTrue(f.HasCharacter(c, searchFallbacks: true, tryAddCharacter: true), $"{f.name} : U+{(int)c:X4}");
         }
+
+        // ───────────────────────────── ② planque et devis d'entretien (montants à l'écran, design 2026-12-23, lot L2) ─────────────────────────────
+
+        private const string Banque = "\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"cover_band\":\"STANDARD\",\"operational\":true,"
+            + "\"operational_type\":\"money_holding\",\"structural_state\":\"OPERATIONAL\",\"raid_risk\":\"LOW\",\"money_holding_tier_band\":\"MEDIUM\","
+            + "\"held_band\":\"MODERATE\",\"capacity_band\":\"BUSY\",\"yield_band\":\"EARNING\",\"forfeiture_band\":\"NONE\","
+            + "\"lapse_phase_bucket\":\"WITHIN_WINDOW\",\"days_until_maintenance_due\":5";
+
+        private static string Montant(string unites) => unites.Replace(" ", Fine) + Fine + "€";
+
+        /// <summary>La banque, lue du corps BRUT (une faute de nom de champ rougit) puis rendue ; jamais de `Start` (il se connecterait).</summary>
+        private BuildingCardController RendreLaBanque(string champs, Transform parent = null, string url = "http://127.0.0.1:9")
+        {
+            var hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            if (parent != null) hote.transform.SetParent(parent, false);
+            var h = (RectTransform)hote.transform;
+            if (parent != null) { h.anchorMin = Vector2.zero; h.anchorMax = Vector2.one; h.offsetMin = h.offsetMax = Vector2.zero; }
+            var fiche = hote.AddComponent<BuildingCardController>();
+            fiche.SetBaseUrl(url);
+            fiche.SetMountParent(hote.transform);
+            fiche.BuildingId = "b";
+            fiche.enabled = false;
+            fiche.RendrePourTest(BuildingCardClient.LireFiche(Corps(Banque + champs)));
+            return fiche;
+        }
+
+        private TextMeshProUGUI Valeur(string rangee) => montes.Last(g => g != null).GetComponentsInChildren<TextMeshProUGUI>(true)
+            .Single(t => t.name == "Value" && t.transform.parent.name == "Row_" + rangee);
+
+        private TextMeshProUGUI DuTransfert() => montes.Last(g => g != null).GetComponentsInChildren<TextMeshProUGUI>(true)
+            .Last(t => t.name == "TransferAmountValue");   // le dernier : l'ancien n'est détruit qu'à la fin de la trame
+
+        [Test]
+        public void P14_Banque_AbsentRienNeChange_ZeroEstUnMontant()
+        {
+            RendreLaBanque("");
+            Assert.AreEqual("Dans 5 j", Valeur("entretien").text, "devis absent : l'échéance d'avant, caractère pour caractère");
+            Assert.AreEqual(BuildingCardController.HeldLabel("MODERATE"), Valeur("en_depot").text, "pot absent : le mot d'avant");
+
+            RendreLaBanque(",\"held_cents\":\"0\",\"maintenance_cost_cents\":\"0\"");
+            Assert.AreEqual("Dans 5 j · " + Montant("0"), Valeur("entretien").text);
+            Assert.AreEqual(BuildingCardController.HeldLabel("MODERATE") + " · " + Montant("0"), Valeur("en_depot").text);
+
+            RendreLaBanque(",\"held_cents\":\"5000000\",\"capacity_cents\":\"500000000\",\"maintenance_cost_cents\":\"120000\"");
+            Assert.AreEqual("Dans 5 j · " + Montant("1 200"), Valeur("entretien").text);
+            Assert.AreEqual(BuildingCardController.HeldLabel("MODERATE") + " · " + Montant("50 000"), Valeur("en_depot").text);
+        }
+
+        [UnityTest]
+        public IEnumerator P15_Banque_LeCranDuTransfertDitSonMontant()
+        {
+            BuildingCardController fiche = RendreLaBanque("");
+            Assert.AreEqual("Small · " + Montant("10 000"), DuTransfert().text);
+            fiche.SetTransferAmount(10_000_000);
+            yield return null;
+            Assert.AreEqual("Medium · " + Montant("100 000"), DuTransfert().text, "le montant suit le cran choisi");
+        }
+
+        [Test]
+        public void P16_LesClesDeLaPlanque_DeclareesEtPasDAutres()
+        {
+            string[] Cents(System.Type t) => t.GetFields().Select(f => f.Name).Where(n => n.Contains("_cents")).OrderBy(n => n, System.StringComparer.Ordinal).ToArray();
+            CollectionAssert.AreEqual(new[] { "capacity_cents", "held_cents", "maintenance_cost_cents" }, Cents(typeof(BuildingCardDto)));
+            CollectionAssert.AreEqual(new[] { "acquisition_price_cents", "cash_cents_after", "conversion_cost_cents", "held_cents_after", "order_cost_cents" },
+                Cents(typeof(MontantsServisDto)));
+            string depot = Corps("\"deposited\":true,\"cash_cents_after\":\"880000\",\"held_cents_after\":\"6000000\"");
+            Assert.AreEqual("6000000", JsonUtility.FromJson<MontantsServisEnvelope>(depot).payload.data.held_cents_after);
+            var issue = new ActionOutcome { Ok = true };
+            BuildingCardClient.LireLesMontants(depot, issue);
+            Assert.AreEqual(((string)null, "880000"), (issue.DebitCents, issue.SoldeApresCents), "le pot d'après n'est ni un débit ni le solde");
+        }
+
+        /// <summary>Les montants servis de la banque ne font que passer par `Argent.Suivi` : aucun calcul ; `stash_held_cents` (planque de ①) n'entre
+        /// pas sur ②.</summary>
+        [Test]
+        public void P17_Banque_AucunCalculSurLesMontantsServis()
+        {
+            var cle = new System.Text.RegularExpressions.Regex(@"\b(held_cents|held_cents_after|capacity_cents|maintenance_cost_cents)\b");
+            var calcul = new System.Text.RegularExpressions.Regex(@"_cents(_after)?\s*[-+*/]|[-+*/]\s*(\w+\.)?\w*_cents");
+            int usages = 0;
+            foreach (string fichier in System.IO.Directory.GetFiles(Application.dataPath + "/Scripts/Operational/BuildingCard", "*.cs"))
+            {
+                string code = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText(fichier), @"//[^\r\n]*", "");
+                StringAssert.DoesNotContain("stash_held_cents", code, fichier);
+                foreach (string instruction in code.Split(';').Where(i => cle.IsMatch(i)))
+                {
+                    if (instruction.Contains("public string ")) continue;   // la déclaration
+                    usages++;
+                    StringAssert.Contains("Argent.Suivi(", instruction, fichier);
+                    Assert.IsFalse(calcul.IsMatch(instruction), fichier + " : " + instruction.Trim());
+                }
+            }
+            Assert.AreEqual(2, usages, "anti-vacuité : la ligne d'entretien et la ligne « En dépôt »");
+        }
+
+        /// <summary>G1 — l'EFFET : chaque chiffre des trois lignes dessine des pixels (un texte `Truncate` trop étroit les mangerait en premier,
+        /// et l'égalité sur `.text` ne le verrait pas).</summary>
+        [UnityTest]
+        public IEnumerator P18_Banque_LesChiffresSontPeints()
+        {
+            const int W = 640, H = 1280;
+            var rt = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            var camGo = new GameObject("fiche_cam"); montes.Add(camGo);
+            Camera cam = camGo.AddComponent<Camera>();
+            cam.targetTexture = rt; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.orthographic = true; cam.enabled = false;
+            var canGo = new GameObject("fiche_canvas", typeof(Canvas), typeof(CanvasScaler)); montes.Add(canGo);
+            Canvas canvas = canGo.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = cam;
+            CanvasScaler cs = canGo.GetComponent<CanvasScaler>();
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; cs.scaleFactor = W / 1280f;
+
+            Color32[] Photo()
+            {
+                Canvas.ForceUpdateCanvases(); cam.Render();
+                RenderTexture avant = RenderTexture.active; RenderTexture.active = rt;
+                var t = new Texture2D(W, H, TextureFormat.RGB24, false);
+                t.ReadPixels(new Rect(0, 0, W, H), 0, 0); t.Apply(); RenderTexture.active = avant;
+                Color32[] p = t.GetPixels32(); Object.DestroyImmediate(t);
+                return p;
+            }
+
+            RendreLaBanque(",\"held_cents\":\"5000000\",\"maintenance_cost_cents\":\"120000\"", canGo.transform);
+            yield return null;
+            yield return null;
+            var lignes = new[] { (Valeur("entretien"), "1200"), (Valeur("en_depot"), "50000"), (DuTransfert(), "10000") };
+            foreach ((TextMeshProUGUI texte, string chiffres) in lignes)
+            {
+                Color32[] avec = Photo();
+                texte.enabled = false;
+                Color32[] sans = Photo();
+                texte.enabled = true;
+                Canvas.ForceUpdateCanvases(); texte.ForceMeshUpdate();
+                var peints = new System.Text.StringBuilder();
+                var c = (RectTransform)canGo.transform;
+                for (int i = 0; i < texte.textInfo.characterCount; i++)
+                {
+                    TMP_CharacterInfo g = texte.textInfo.characterInfo[i];
+                    if (i <= texte.text.IndexOf('·') || !g.isVisible || !char.IsDigit(g.character)) continue;   // après le point médian : le montant, pas « 5 j »
+                    Vector2 bas = c.InverseTransformPoint(texte.transform.TransformPoint(g.bottomLeft));
+                    Vector2 haut = c.InverseTransformPoint(texte.transform.TransformPoint(g.topRight));
+                    int x0 = Mathf.Max(0, Mathf.FloorToInt((bas.x - c.rect.xMin) / c.rect.width * W)), x1 = Mathf.Min(W - 1, Mathf.CeilToInt((haut.x - c.rect.xMin) / c.rect.width * W));
+                    int y0 = Mathf.Max(0, Mathf.FloorToInt((bas.y - c.rect.yMin) / c.rect.height * H)), y1 = Mathf.Min(H - 1, Mathf.CeilToInt((haut.y - c.rect.yMin) / c.rect.height * H));
+                    bool encre = false;
+                    for (int y = y0; y <= y1 && !encre; y++)
+                        for (int x = x0; x <= x1 && !encre; x++)
+                            encre = !avec[y * W + x].Equals(sans[y * W + x]);
+                    if (encre) peints.Append(g.character);
+                }
+                Assert.AreEqual(chiffres, peints.ToString(), $"« {texte.text} » : les chiffres peints");
+            }
+            cam.targetTexture = null; rt.Release(); Object.DestroyImmediate(rt);
+        }
+
+        /// <summary>Le dépôt de bout en bout : le corps servi est lu, la fiche relue dit le nouveau pot, la barre du haut relit.</summary>
+        [UnityTest]
+        public IEnumerator P19_Banque_ApresLeDepot_LePotReluEtLaBarreSollicitee()
+        {
+            LogAssert.ignoreFailingMessages = true;   // les routes hors sujet répondent 503
+            string url = Servir(new Dictionary<string, string>
+            {
+                ["/v1/operational/building/b/deposit-cash"] = Corps("\"deposited\":true,\"cash_cents_after\":\"880000\",\"held_cents_after\":\"6000000\""),
+                ["/v1/operational/building/b"] = Corps(Banque + ",\"held_cents\":\"6000000\""),
+            });
+            BuildingCardController fiche = RendreLaBanque(",\"held_cents\":\"5000000\"", url: url);
+            int relectures = 0;
+            System.Action avant = RelectureDuPortefeuille.Abonne;
+            RelectureDuPortefeuille.Abonne = () => relectures++;
+            try { yield return fiche.DepositCash(); }
+            finally { RelectureDuPortefeuille.Abonne = avant; }
+            yield return null;   // l'ancienne fiche est détruite en fin de trame
+            StringAssert.Contains("\"amount_cents\":1000000", corpsRecu);
+            Assert.AreEqual(BuildingCardController.HeldLabel("MODERATE") + " · " + Montant("60 000"), Valeur("en_depot").text);
+            Assert.AreEqual(1, relectures, "la barre du haut relit");
+        }
     }
 }

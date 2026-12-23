@@ -205,10 +205,15 @@ namespace MafiaCleanCity.Operational.Tests
         internal static bool EcheanceEnJours(string t) =>
             Regex.IsMatch(t, @"^(Dans \d+ j|En retard de \d+ j)$");
 
+        // Montants à l'écran (design 2026-12-23) : l'échéance avec son devis, le pot avec son montant, le cran du transfert — par ÉGALITÉ
+        // avec la phrase que la fiche compose.
         // Prix exacts : la fiche ② dit deux montants SERVIS — le prix avant la commande, le solde après. Exemption par ÉGALITÉ avec ces deux
         // phrases composées des valeurs lues, jamais « tout texte qui contient un montant ».
         internal static bool MontantAttendu(string t, BuildingCardController fiche)
         {
+            BuildingCardDto carte = fiche.CurrentCard;
+            if (carte != null && (t == BuildingCardController.LigneEntretien(carte) || t == BuildingCardController.LigneEnDepot(carte))) return true;
+            if (t == BuildingCardController.LigneMontantDuTransfert(fiche.TransferAmountCents)) return true;
             string prix = MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentPrecursors?.order_cost_cents_for_ten_units);
             if (prix != null && t == BuildingCardController.PhraseDuPrix(prix)) return true;
             ActionOutcome o = fiche.LastActionOutcome;
