@@ -123,7 +123,7 @@ namespace MafiaCleanCity.Shell
 
         public static readonly SpecDecor Horizon = District("㊱", "HorizonScreenController", 0.24f, 0.21f, SupportA());
 
-        public static readonly SpecDecor Delegation = District("㉜", "DelegationScreenController", 0.18f, 0.21f,
+        public static readonly SpecDecor Delegation = District("㉜", "DelegationScreenController", 0.25f, 0.21f,
             Lin3(180f, Teinte.Hex("#1d2229"), 0.58f, Teinte.Hex("#161a20"), Dialogue));
 
         public static readonly SpecDecor ChaineDAppro = District("㉚", "ChaineDApproScreenController", 0.20f, 0.21f,

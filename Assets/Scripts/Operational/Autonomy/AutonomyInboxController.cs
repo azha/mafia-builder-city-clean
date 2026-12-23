@@ -532,6 +532,19 @@ namespace MafiaCleanCity.Operational.Autonomy
         private static Color OkCentre => Teinte6("#5a616a");
         private static Color OkBord => Plein(DesignTokens.Current.surfaceRow);   // à d < 4 du littéral de la maquette : par le jeton (TD-612)
 
+        private MafiaCleanCity.Shell.DecorPose decorDuBipeur;
+
+        /// <summary>Le boîtier commence sous max(barre, bande), comme le bipeur lui-même : à 1080×1920 la bande (10 %) finit AU-DESSUS de
+        /// la barre et le boîtier laissait une bande grise entre les deux (juge r2-pixel 22/12, B5 ; même règle que ⑰).</summary>
+        private void LateUpdate()
+        {
+            if (decorDuBipeur == null || decorDuBipeur.Spec == null) return;
+            float h = ((RectTransform)decorDuBipeur.transform).rect.height, e = decorDuBipeur.Echelle;
+            if (h < 1f || e <= 1e-4f) return;
+            float haut = Mathf.Max(MafiaCleanCity.Shell.ShellChrome.TopInsetPx, decorDuBipeur.Spec.Bande * h);
+            decorDuBipeur.FixerLaHauteurDuSupport((h - haut) / e);
+        }
+
         private RectTransform racine;       // le bipeur, entre le bandeau et les onglets : la mesure de toutes les tailles
         private RectTransform rowsArea;     // le corps de l'écran LCD (défile)
         private RectTransform corps;
@@ -575,7 +588,7 @@ namespace MafiaCleanCity.Operational.Autonomy
             // LE DÉCOR DE SCÈNE (CLIENT-2, design `Tools/decor-de-scene-2026-10-07/DESIGN.md`) : la scène du district à 0,45, le voile,
             // et le support B du `burner` (#3a3f47 → #22262b 40 % → #15181c) — DÉCLARÉS au catalogue, à la place de l'aplat
             // `surfaceBase` ; `Decor/Capteur` garde le bloqueur de raycast que portait cet aplat.
-            MafiaCleanCity.Shell.DecorDeScene.Poser(backdrop.transform, MafiaCleanCity.Shell.DecorsDeScene.AutonomyInbox);
+            decorDuBipeur = MafiaCleanCity.Shell.DecorDeScene.Poser(backdrop.transform, MafiaCleanCity.Shell.DecorsDeScene.AutonomyInbox);
 
             // Le bipeur : ce que le bandeau et les onglets laissent (le FOND, lui, garde son plein écran — contrat `ShellChrome`).
             racine = (RectTransform)NewUI("AutonomyInboxSheet", root).transform;

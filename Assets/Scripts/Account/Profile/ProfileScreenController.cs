@@ -32,7 +32,7 @@ namespace MafiaCleanCity.Account.Profile
     // FORME (juge du 22/12, `compte/r-pixel-2026-12-22`) : la porte `.cofr6` du cadre 95 — cadre riveté, plaque d'identité au cadran, quatre tuiles (argent, Marks, extras, palier),
     // tiroirs « Le compte » et « Le jeu », la bascule « On vous explique encore » (juge r2-pixel du 22/12, A2). Le levier « Fermer le coffre » reste à ⑲ seul (décision du 23/09 maintenue, f2 22/12 : pas de second chemin vers le signout).
     // La bascule vit AUSSI dans ⑲ LES RÉGLAGES : même route par le même client (`TutorialClient` + `BasculeTutoriels`), aucun HTTP neuf.
-    // Les lignes « mot de passe » et « double authentification » (non dessinées, aucun geste) sont retirées ; « Vos dossiers » reste (seul endroit qui dit que l'achat n'ouvre rien).
+    // Les lignes « mot de passe » et « double authentification » (non dessinées, aucun geste) et « Vos dossiers » (hors cadre 95, TD-1632) sont retirées.
     // Ci-dessus, S10-b est DATÉ : la langue se change dans les réglages.
     // ⚠️ MAQUETTE « LE COFFRE » v6 (cadres 45-47) non ratifiée au 2026-09-02.
     // ⛔ NON REVU — jalon 2026-09-05.
@@ -216,8 +216,6 @@ namespace MafiaCleanCity.Account.Profile
                 Espace(liste, Px(5f));
                 Explications(liste, BasculeTutoriels.Allumee(Tutoriels.tutorials_opt_out));
             }
-            Espace(liste, Px(5f));
-            Tiroir(liste, "Dossiers", Lib("Vos dossiers"), Lib("pas encore\u00A0: un second dossier s’achète à la vitrine, mais aucun ne s’ouvre encore ici"), null, TiroirValeur, false);
 
             // Les rivets PAR-DESSUS la plaque et les tiroirs (les pseudo-éléments positionnés de la feuille).
             CadreRivete(corps);

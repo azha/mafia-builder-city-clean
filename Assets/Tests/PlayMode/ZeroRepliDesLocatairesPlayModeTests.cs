@@ -117,8 +117,7 @@ namespace MafiaCleanCity.Operational.Tests
             "profil.bloc.le_compte", "profil.bloc.aucune_adresse_au_dossier", "profil.bloc.personne_ne_peut_vous_rendre_le_coffre_si_vous_perdez_la_cle",
             "profil.bloc.une_adresse_au_dossier", "profil.bloc.de_quoi_vous_retrouver_si_vous_perdez_la_cle", "profil.bloc.ce_qui_s_ouvre_ensuite",
             "profil.bloc.les_mots_que_la_maison_vous_laissera_employer", "profil.bloc.verrouille", "profil.bloc.en_cours", "profil.bloc.argent", "profil.bloc.marks",
-            "profil.bloc.extras", "profil.bloc.palier", "profil.bloc.jour_n_votre_coffre", "profil.bloc.vos_dossiers",
-            "profil.bloc.pas_encore_un_second_dossier_s_achete_a_la_vitrine_mais_aucun_ne_s_ouvre_encore_ici",
+            "profil.bloc.extras", "profil.bloc.palier", "profil.bloc.jour_n_votre_coffre",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
             // ㉔ LE BIPEUR (2026-12-22, juge visuel r-pixel : cadres 25-30) : 49 clés NEUVES, mots de la maquette (+ phrases d'archétype, catégories et cases de
