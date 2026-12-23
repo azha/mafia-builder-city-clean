@@ -335,6 +335,7 @@ namespace MafiaCleanCity.Operational.Tests
                 yield return null;
 
                 var ecran = MonterEcran();
+                hostGo.transform.SetParent(canvasGo.transform, false);   // le shell parente l'hôte ; `SetMountParent` l'étire, il ne le parente pas
                 ecran.SetMountParent(canvasGo.transform);
                 ecran.PoserLaPlanquePourTest("FULL", "facade", "planque");
                 ecran.RendrePourTest(new LaunderingPipelineDto { stages = new LaunderingStageDto[0] });
