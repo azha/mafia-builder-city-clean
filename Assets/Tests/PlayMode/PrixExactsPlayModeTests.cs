@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -36,6 +38,9 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
+            if (ecouteur != null) { ecouteur.Close(); ecouteur = null; }
+            LogAssert.ignoreFailingMessages = false;
+            AdresseDuBack.Oublier();
             GameObject reste = GameObject.Find("DistributionRoot");
             while (reste != null) { Object.DestroyImmediate(reste); reste = GameObject.Find("DistributionRoot"); }
             JetonDeStructure.OublierPourTest();
@@ -159,6 +164,86 @@ namespace MafiaCleanCity.CityMap.Tests
             AucunMontant(sans, "㉟");
         }
 
+        // P5b / P6b — le CHEMIN de lecture : l'écran se charge contre un écouteur local, et le prix lu est celui de SON type, dans LE quartier du geste.
+        private HttpListener ecouteur;
+
+        /// <summary>Un « back » local : route exacte ⇒ corps, le reste ⇒ 503. Rend son adresse.</summary>
+        private string Servir(Dictionary<string, string> routes)
+        {
+            var libre = new TcpListener(IPAddress.Loopback, 0);
+            libre.Start();
+            string url = "http://127.0.0.1:" + ((IPEndPoint)libre.LocalEndpoint).Port;
+            libre.Stop();
+            var l = new HttpListener();
+            l.Prefixes.Add(url + "/");
+            l.Start();
+            ecouteur = l;
+            void Suivante() { try { l.BeginGetContext(Repondre, null); } catch (System.Exception) { } }   // écouteur fermé : fin du test
+            void Repondre(System.IAsyncResult ar)
+            {
+                try
+                {
+                    HttpListenerContext ctx = l.EndGetContext(ar);
+                    Suivante();
+                    bool connue = routes.TryGetValue(ctx.Request.Url.AbsolutePath, out string corps);
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? corps : "");
+                    ctx.Response.StatusCode = connue ? 200 : 503;
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                }
+                catch (System.Exception) { }   // une réponse perdue se voit au test : le montant n'arrive pas
+            }
+            Suivante();
+            return url;
+        }
+
+        private static string Interieur(int quartier, string relais, string coin) => Corps("\"district_id\":" + quartier
+            + ",\"blocks\":[{\"block_id\":" + quartier + "9,\"x\":1,\"y\":1}],\"purchase_options\":["
+            + "{\"building_type\":\"distribution_hub\",\"acquisition_price_band\":\"MODERATE\",\"acquisition_price_cents\":\"" + relais + "\"},"
+            + "{\"building_type\":\"dealer_spot_front\",\"acquisition_price_band\":\"MINOR\",\"acquisition_price_cents\":\"" + coin + "\"}]");
+
+        /// <summary>Le joueur est au quartier 1 ; un relais ne s'ouvre qu'au quartier 2. Quatre prix distincts : un mauvais type ou un mauvais quartier rougit.</summary>
+        private string ServirDeuxQuartiers() => Servir(new Dictionary<string, string>
+        {
+            ["/v1/me/buildings"] = Corps("\"buildings\":[{\"building\":\"b\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"}]"),
+            ["/v1/world/districts"] = Corps("\"districts\":[{\"id\":1,\"profile\":\"lattice\",\"openable_types\":[\"lab\"]},{\"id\":2,\"profile\":\"stack\",\"openable_types\":[\"distribution_hub\"]}]"),
+            ["/v1/city/district/1/interior"] = Interieur(1, "110000", "120000"),
+            ["/v1/city/district/2/interior"] = Interieur(2, "210000", "220000"),
+            ["/v1/operational/dealers"] = Corps("\"dealers\":[]"),
+        });
+
+        [UnityTest]
+        public IEnumerator P5b_LePrixDuRelais_VientDuQuartierOuIlSOuvre()
+        {
+            LogAssert.ignoreFailingMessages = true;   // les routes hors sujet répondent 503
+            AdresseDuBack.PoserPourTest(ServirDeuxQuartiers());
+            var hote = new GameObject("DistributionScreen", typeof(RectTransform)); montes.Add(hote);
+            var ecran = hote.AddComponent<DistributionScreenController>();
+            ecran.SetToken("jeton");
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (ecran.PrixDuRelaisCents == null && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.AreEqual((2, "210000"), (ecran.QuartierDAchatDeRelais, ecran.PrixDuRelaisCents));
+            while (!ecran.ProposeAchatTermine && Time.realtimeSinceStartup < fin) yield return null;
+            yield return null;
+            Assert.AreEqual(1, Textes(GameObject.Find("DistributionRoot").transform).Count(t => t == "Acheter un relais · 2" + Fine + "100" + Fine + "€"));
+        }
+
+        [UnityTest]
+        public IEnumerator P6b_LePrixDuCoinDeVente_VientDuQuartierDuJoueur()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            string url = ServirDeuxQuartiers();
+            var hote = new GameObject("Vente", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<SellingScreenController>();
+            ecran.SetBaseUrl(url);
+            ecran.SetToken("jeton");
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (ecran.PrixDuPointDeVenteCents == null && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.AreEqual("120000", ecran.PrixDuPointDeVenteCents);
+            yield return null;
+            Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "Acheter un coin de vente · 1" + Fine + "200" + Fine + "€"));
+        }
+
         [Test]
         public void P7_Ouvrir_LeDevisDuTypeAchete()
         {
@@ -207,6 +292,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotEmpty(nue);
             Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D("")), "clé absente : la note d'avant");
             Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"0\"")), "rien versé : rien à dire");
+            Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"40\"")), "quelques centimes : jamais « 0 € »");
         }
 
         [Test]

@@ -334,7 +334,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(c.DernierVisible, $"le {n}ᵉ site entre dans la fenêtre au bout de la course");
         }
 
-        // ═══ TD-1661 — jeton dépensé : AUCUN chemin ne lance la prise ═══════════════════════════════════════════════════════
+        // ═══ TD-1661 — les offres après une démolition : prenables, et gardées après un refus ═══
 
         private static GetFrictionReplacementOptionsResponseDto DeuxOffres(string prixUn = null, string prixDeux = null) =>
             new GetFrictionReplacementOptionsResponseDto
@@ -357,22 +357,128 @@ namespace MafiaCleanCity.Operational.Tests
         private Button[] TouchesDesOffres() => RacineEcran().GetComponentsInChildren<Button>(true)
             .Where(b => b.transform.parent != null && b.transform.parent.name.StartsWith("Offre_")).ToArray();
 
-        /// <summary>La carte d'offre se touchait encore après une démolition, qui dépense le jeton : la prise partait vers un refus certain et,
-        /// avant le correctif du back, fermait les deux offres. Contrôle positif dans le même test : jeton libre ⇒ deux cartes touchables.</summary>
+        private const string RaisonDuJeton = "votre jeton de structure est déjà dépensé aujourd'hui";
+
+        private bool RaisonDite() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.text == RaisonDuJeton);
+
+        private static GetFrictionReplacementOptionsResponseDto Exemptees()
+        {
+            var offres = DeuxOffres();
+            foreach (ReplacementOptionDto o in offres.options) o.pick_exempt_from_structural_cap = true;
+            return offres;
+        }
+
+        /// <summary>Jeton dépensé : la clé décide offre par offre, le geste ET sa raison. Absente ⇒ éteint ; exemptée ⇒ prenable, sans la raison qui le nie.</summary>
         [UnityTest]
         [Category("EcranDemolition")]
-        public IEnumerator Offres_JetonDepense_AucuneCarteNeSeTouche_JetonLibre_LesDeux()
+        public IEnumerator Offres_JetonDepense_LaCleDecideOffreParOffre()
         {
             var ecran = MonterParcelle(true, DeuxOffres());
             yield return null;
-            Assert.AreEqual(2, RacineEcran().GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("Offre_")),
-                "anti-vacuité : les deux offres restent MONTRÉES");
-            Assert.AreEqual(0, TouchesDesOffres().Length, "jeton dépensé : la carte ne se touche pas");
-            Assert.IsEmpty(RacineEcran().GetComponentsInChildren<Button>(true), "et le pied n'offre aucun autre chemin");
+            Assert.IsEmpty(RacineEcran().GetComponentsInChildren<Button>(true), "clé absente : ni carte ni pied ne se touchent");
+            Assert.IsTrue(RaisonDite(), "et l'écran dit pourquoi");
 
-            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: DeuxOffres(), jetonDepense: false);
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: Exemptees(), jetonDepense: true);
             yield return null;
-            Assert.AreEqual(2, TouchesDesOffres().Length, "contrôle positif : jeton libre, les deux cartes se touchent");
+            Assert.AreEqual(2, TouchesDesOffres().Length, "offres exemptées : les deux cartes se touchent");
+            Assert.AreEqual(3, RacineEcran().GetComponentsInChildren<Button>(true).Length, "et le geste du pied");
+            Assert.IsFalse(RaisonDite(), "un geste actif ne porte pas la raison qui le nie");
+
+            var mixte = Exemptees();
+            mixte.options[0].pick_exempt_from_structural_cap = false;
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: mixte, jetonDepense: true);
+            yield return null;
+            Assert.AreEqual("Offre_", TouchesDesOffres().Single().transform.parent.name.Substring(0, 6), "seule l'offre exemptée se touche");
+            Assert.IsTrue(RaisonDite(), "le pied vise la première, qui ne l'est pas");
+
+            var aucune = new GetFrictionReplacementOptionsResponseDto { options = new ReplacementOptionDto[0] };
+            Assert.DoesNotThrow(() => ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: aucune, jetonDepense: true), "aucune offre");
+        }
+
+        [Test]
+        [Category("EcranDemolition")]
+        public void Offres_LaCleDExemption_SeLit_EtSonAbsenceEstNonExempte()
+        {
+            ReplacementOptionDto Lire(string cle) => JsonUtility.FromJson<GetFrictionReplacementOptionsEnvelope>(
+                "{\"payload\":{\"data\":{\"options\":[{\"id\":\"o1\"" + cle + "}]}}}").payload.data.options[0];
+            Assert.IsTrue(Lire(",\"pick_exempt_from_structural_cap\":true").pick_exempt_from_structural_cap);
+            Assert.IsFalse(Lire(",\"pick_exempt_from_structural_cap\":false").pick_exempt_from_structural_cap);
+            Assert.IsFalse(Lire("").pick_exempt_from_structural_cap);
+        }
+
+        /// <summary>La garde vit aussi dans la prise : un bouton né AVANT la dépense du jeton ne lance rien APRÈS.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Offres_BoutonNeAvantLaDepense_NeLancePasLaPrise()
+        {
+            var ecran = MonterParcelle(false, DeuxOffres());
+            yield return null;
+            Button perime = TouchesDesOffres()[0];
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: DeuxOffres(), jetonDepense: true);
+            perime.onClick.Invoke();   // l'ancien bouton n'est détruit qu'en fin de frame
+            Assert.AreEqual(0, ecran.PrisesTentees, "aucune prise ne part");
+        }
+
+        /// <summary>Un refus garde les offres à l'écran, encore prenables, et s'affiche. Le refus vient d'un port fermé (hors pile) : la relecture
+        /// échoue aussi, donc les offres connues restent. Deux appuis immédiats : une seule prise.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Offres_UnRefus_GardeLesOffres_EtSAffiche()
+        {
+            var ecran = MonterParcelle(true, Exemptees());
+            var client = (DemolitionClient)typeof(DemolitionScreenController)
+                .GetField("client", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(ecran);
+            client.BaseUrl = "http://127.0.0.1:9";
+            yield return null;
+            bool Refuse() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.text.Contains("Refusé"));
+            Assert.IsFalse(Refuse(), "contrôle : aucun refus avant l'appui");
+            Button carte = TouchesDesOffres()[0];
+            carte.onClick.Invoke();
+            carte.onClick.Invoke();
+            Assert.AreEqual(1, ecran.PrisesTentees, "le second appui immédiat est ignoré");
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (!Refuse() && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.IsTrue(Refuse(), "le refus est dit");
+            yield return null;   // les objets de l'ancien rendu sont détruits en fin de frame
+            Assert.AreEqual(DemolitionScreenController.EtatEcran.Parcelle, ecran.EtatCourant, "pas « Cette offre est fermée »");
+            Assert.AreEqual(2, TouchesDesOffres().Length, "les deux offres restent, prenables");
+        }
+
+        [Test]
+        [Category("EcranDemolition")]
+        public void Offres_ApresUnRefus_FermeeSeulementSiLOffreADisparu()
+        {
+            var deux = DeuxOffres();
+            Assert.AreEqual(DemolitionScreenController.EtatEcran.Parcelle, DemolitionScreenController.EtatApresRefus(deux.options[0], deux));
+            var reste = new GetFrictionReplacementOptionsResponseDto { options = new[] { deux.options[1] } };
+            Assert.AreEqual(DemolitionScreenController.EtatEcran.Fermee, DemolitionScreenController.EtatApresRefus(deux.options[0], reste));
+            Assert.AreEqual(DemolitionScreenController.EtatEcran.Fermee, DemolitionScreenController.EtatApresRefus(deux.options[0], null));
+        }
+
+        /// <summary>« Raser un site » : le coût exact sur la fiche puis sur la confirmation, AVANT le geste ; clé absente, le mot de la bande.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Raser_PrixExact_SurLaFicheEtLaConfirmation_SinonLaBande()
+        {
+            string prix = "10" + MafiaCleanCity.Shell.Argent.EspaceFine + "000" + MafiaCleanCity.Shell.Argent.EspaceFine + "€";
+            GetFrictionNodesResponseDto Fiche(string cle) => JsonUtility.FromJson<GetFrictionNodesEnvelope>(
+                "{\"payload\":{\"data\":{\"output_value_bucket\":\"medium\",\"friction_load_bucket\":\"light\",\"output_to_friction_ratio_bucket\":\"good\","
+                + "\"decommission_cost_bucket\":\"expensive\"" + cle + ",\"neighbor_count\":0}}}").payload.data;
+            string[] Textes() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+            var site = new[] { new DistrictBuildingDto { building = "b", block_id = 7 } };
+            var ecran = MonterEcran();
+            foreach (bool servi in new[] { true, false })
+            {
+                ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" },
+                    fiche: Fiche(servi ? ",\"decommission_cost_cents\":\"1000000\"" : ""), batiments: site, jetonDepense: false);
+                ecran.AllerA(DemolitionScreenController.EtatEcran.Fiche);
+                yield return null;
+                CollectionAssert.Contains(Textes(), servi ? prix : DemolitionResolvers.PhraseDeCout("expensive"), "la fiche");
+                ecran.AllerA(DemolitionScreenController.EtatEcran.Demolir);
+                yield return null;
+                CollectionAssert.Contains(Textes(), servi ? "et libérer la parcelle · " + prix : "et libérer la parcelle", "la confirmation");
+                if (!servi) Assert.IsEmpty(Textes().Where(t => t.Contains("€")).ToArray(), "clé absente : aucun montant");
+            }
         }
 
         /// <summary>Prix exacts (22/12) : le montant est sur la carte et sur le geste AVANT la prise ; non servi, aucun montant.</summary>
@@ -390,27 +496,6 @@ namespace MafiaCleanCity.Operational.Tests
             ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, offres: DeuxOffres(), jetonDepense: false);
             yield return null;
             Assert.IsEmpty(Montants(), "clé absente : aucun montant");
-        }
-
-        /// <summary>La garde vit dans la prise elle-même : un bouton né AVANT la dépense du jeton ne lance rien APRÈS.</summary>
-        [UnityTest]
-        [Category("EcranDemolition")]
-        public IEnumerator Offres_BoutonNeAvantLaDepense_NeLancePasLaPrise()
-        {
-            var ecran = MonterParcelle(false, DeuxOffres());
-            // hors réseau : la prise du contrôle positif part vers un port fermé, jamais vers la pile
-            var client = (DemolitionClient)typeof(DemolitionScreenController)
-                .GetField("client", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(ecran);
-            client.BaseUrl = "http://127.0.0.1:9";
-            yield return null;
-            Button perime = TouchesDesOffres()[0];
-            ecran.PoserLeJetonPourTest(true);
-            perime.onClick.Invoke();
-            Assert.AreEqual(0, ecran.PrisesTentees, "jeton dépensé entre-temps : aucune prise ne part");
-            ecran.PoserLeJetonPourTest(false);
-            perime.onClick.Invoke();
-            perime.onClick.Invoke();
-            Assert.AreEqual(1, ecran.PrisesTentees, "contrôle positif : jeton libre, une prise part ; le second appui immédiat est ignoré");
         }
     }
 }

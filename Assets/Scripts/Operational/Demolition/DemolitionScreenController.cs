@@ -400,14 +400,11 @@ namespace MafiaCleanCity.Operational
             Rendre();
         }
 
-        /// <summary>Pose l'état du jeton SANS redessiner — réservé aux tests : un bouton né avant la dépense doit rester sans effet.</summary>
-        public void PoserLeJetonPourTest(bool depense) { JetonDepenseConnu = true; JetonDepense = depense; }
-
         public void AllerA(EtatEcran etat)
         {
             EtatCourant = etat;
             refusAffiche = null;
-            SoldeApresPriseCents = null;
+            SoldeApresGesteCents = null;
             Rendre();
         }
 
@@ -670,7 +667,7 @@ namespace MafiaCleanCity.Operational
             {
                 EcrireDit(pied, "Une fois rasé, ", "on ne le remet pas",
                           ". La parcelle restera libre le temps de choisir quoi y mettre.");
-                ConstruireGeste(pied, "CONFIRMER — LE RASER", "et libérer la parcelle", false, true,
+                ConstruireGeste(pied, "CONFIRMER — LE RASER", Argent.Suivi("et libérer la parcelle", DerniereFiche?.decommission_cost_cents), false, true,
                                 () => StartCoroutine(Raser()));
             }
             else
@@ -741,7 +738,7 @@ namespace MafiaCleanCity.Operational
                          DemolitionResolvers.PhraseDeRapport(f.output_to_friction_ratio_bucket),
                          DemolitionResolvers.CouleurDeRapport(f.output_to_friction_ratio_bucket), true);
             LigneDeFiche(go.transform, "le_raser_couterait", "LE RASER COÛTERAIT",
-                         DemolitionResolvers.PhraseDeCout(f.decommission_cost_bucket),
+                         Argent.Servi(f.decommission_cost_cents) ?? DemolitionResolvers.PhraseDeCout(f.decommission_cost_bucket),
                          DemolitionResolvers.CouleurDeCout(f.decommission_cost_bucket), true);
             LigneDeFiche(go.transform, "voisins_touches", "VOISINS TOUCHÉS",
                          f.neighbor_count.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -871,38 +868,17 @@ namespace MafiaCleanCity.Operational
                 foreach (ReplacementOptionDto o in offres) ConstruireOffre(o, fermee && o.rank == 1);
             }
 
-            bool jetonPris = !JetonDisponible;
-
             if (fermee)
             {
                 Dit(pied, "demolition.dit.trop_tard_pour_celle_la", "{nom}\u00A0: «\u00A0Trop tard pour celle-là.\u00A0»", Locuteur(Roster, null, DerniereFriction?.speaker));
-            // ⛔⛔⛔ D9 — LE GESTE EST ÉTEINT QUAND LE JETON EST DÉPENSÉ, ET CE N'EST PAS UNE
-            //    PRUDENCE : sans ça, l'écran propose au joueur la SEULE séquence où il est CERTAIN
-            //    de perdre. Mesuré par un juge ⊥ de bout en bout :
-            //        décommission                  200 OK
-            //        puis « PRENDRE LA PREMIÈRE »   409 STRUCTURAL_CAP_EXHAUSTED
-            //        résultat                       options: []  ET aucun bâtiment
-            //    ⇒ *Le joueur suit exactement le chemin que l'écran lui propose, et il perd sa
-            //      parcelle ET ses deux offres.* Ce n'est pas un défaut d'affichage, c'est une
-            //      perte de biens provoquée par l'interface.
-            //
-            // ⛔ ET LA PRÉCONDITION ÉTAIT DÉJÀ LÀ, NOMMÉE. `JetonDisponible` existe depuis le
-            //    premier jour de cet écran, l'en-tête du fichier écrit noir sur blanc « (c) une
-            //    démolition réussie fait passer `structural_budget` à `{used:1, cap_reached:true}` »,
-            //    et `Raser()` pose lui-même `JetonDepenseConnu = true; JetonDepense = true`.
-            //    ⇒ **L'écran détenait la réponse et ne se posait pas la question.** *Le correctif
-            //      n'est pas de GÉRER le 409 : c'est de ne pas le PROVOQUER.*
-            //
-            // ⚠️ ET LE GESTE MORT DIT POURQUOI. Un bouton grisé sans raison se lit comme une panne ;
-            //    ici la raison est connue, servie, et elle appartient au joueur : son jeton de
-            //    structure est déjà dépensé pour aujourd'hui. *Éteindre sans dire est la moitié du
-            //    correctif.*
+            // ⛔ D9 — jeton dépensé, une offre non exemptée est un refus CERTAIN (409 STRUCTURAL_CAP_EXHAUSTED, mesuré par un juge ⊥ ; il fermait les deux
+            //    offres avant le correctif du back) : le geste s'éteint, et sa RAISON suit le même prédicat, par offre (`JetonManque`).
                 ReplacementOptionDto autre = PremiereOffreOuverte(offres, 2);
                 ConstruireGeste(pied, "PRENDRE L'AUTRE",
-                                jetonPris ? "votre jeton de structure est déjà dépensé aujourd'hui"
+                                JetonManque(autre) ? "votre jeton de structure est déjà dépensé aujourd'hui"
                                 : autre != null ? Argent.Suivi("tant qu'elle est encore là", autre.acquisition_price_cents) : "il n'en reste aucune",
-                                autre == null || jetonPris, false,
-                                autre != null && !jetonPris
+                                autre == null || JetonManque(autre), false,
+                                autre != null && !JetonManque(autre)
                                     ? (System.Action)(() => StartCoroutine(Prendre(autre))) : null);
                 ConstruireRien(pied, "se ferme",
                     " — prise, expirée, ou retirée. Ce n'est pas une liste qui attend.",
@@ -914,15 +890,15 @@ namespace MafiaCleanCity.Operational
                     "{nom}\u00A0: «\u00A0Deux propositions. La première est mieux placée. Elles ne resteront pas sur la table.\u00A0»", Locuteur(Roster, null, DerniereFriction?.speaker));
                 ReplacementOptionDto premiere = PremiereOffreOuverte(offres, 1);
                 ConstruireGeste(pied, "PRENDRE LA PREMIÈRE",
-                                jetonPris ? "votre jeton de structure est déjà dépensé aujourd'hui"
+                                JetonManque(premiere) ? "votre jeton de structure est déjà dépensé aujourd'hui"
                                 : premiere != null
                                     ? Argent.Suivi(DemolitionResolvers.NomDeType(premiere.candidate_building_type), premiere.acquisition_price_cents)
                                     : "il n'en reste aucune",
-                                premiere == null || jetonPris, false,
-                                premiere != null && !jetonPris
+                                premiere == null || JetonManque(premiere), false,
+                                premiere != null && !JetonManque(premiere)
                                     ? (System.Action)(() => StartCoroutine(Prendre(premiere))) : null);
             }
-            string reste = Argent.AvecLeReste(null, SoldeApresPriseCents);
+            string reste = Argent.AvecLeReste(null, SoldeApresGesteCents);
             if (reste != null) ConstruireRien(pied, reste, "");
 
             if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
@@ -1022,10 +998,8 @@ namespace MafiaCleanCity.Operational
             tt.fontStyle = FontStyles.Bold;
             tt.characterSpacing = 12f;   // .tag{letter-spacing:.8px} sur 6,6px
 
-            // TD-1661 : la carte suit la MÊME règle que les gestes du pied. Le jeton dépensé (c'est le cas juste après une démolition, qui
-            // ouvre ces offres), le back refuse à coup sûr. Pas de voile : l'offre n'est pas fermée, et le pied dit pourquoi rien ne part.
             if (fermee) Voiler(go);
-            else if (JetonDisponible) RendreCliquable(go, () => StartCoroutine(Prendre(o)));
+            else if (!JetonManque(o)) RendreCliquable(go, () => StartCoroutine(Prendre(o)));   // même règle que les gestes du pied (TD-1661)
         }
 
         /// <summary>`.dm-offre.close{opacity:.45}` : couleurs PRÉ-MÉLANGÉES au fond de l'écran en sRGB (un alpha uGUI composé en linéaire éteindrait bien davantage).</summary>
@@ -1078,6 +1052,8 @@ namespace MafiaCleanCity.Operational
             if (r != null && r.decommissioned)
             {
                 blocLibere = r.freed_block_id;
+                SoldeApresGesteCents = r.cash_cents_after;
+                RelectureDuPortefeuille.Demander();   // la démolition vient de débiter
                 // Une démolition consomme le jeton du jour — mesuré. On l'inscrit tout de suite
                 // pour que ㉜ et ㉞ le voient sans rouvrir de session : la source reste unique.
                 JetonDeStructure.Publier(1, true);
@@ -1093,15 +1069,14 @@ namespace MafiaCleanCity.Operational
         /// <summary>Prises PARTIES vers le serveur — crochet de test : un appui interdit n'en lance aucune.</summary>
         public int PrisesTentees { get; private set; }
         private bool priseEnCours;
-        /// <summary>`cash_cents_after` de la dernière prise réussie, ou null (jamais affiché alors).</summary>
-        public string SoldeApresPriseCents { get; private set; }
+        /// <summary>`cash_cents_after` du dernier geste réussi (démolition ou prise), ou null (jamais affiché alors).</summary>
+        public string SoldeApresGesteCents { get; private set; }
 
-        /// <summary>⛔ LA GARDE EST ICI, pas seulement sur les boutons : trois sites appellent (la carte, « PRENDRE LA PREMIÈRE »,
-        /// « PRENDRE L'AUTRE ») et un seul oublié suffisait à perdre les deux offres. Une prise à la fois : le second appui recevrait
-        /// un refus et afficherait « fermée » une offre qu'on vient d'obtenir.</summary>
+        /// <summary>Une prise à la fois, pour les trois sites qui appellent : le second appui recevrait un refus et dirait « fermée » une offre
+        /// qu'on vient d'obtenir.</summary>
         private IEnumerator Prendre(ReplacementOptionDto o)
         {
-            if (o == null || !JetonDisponible || priseEnCours) yield break;
+            if (o == null || JetonManque(o) || priseEnCours) yield break;
             priseEnCours = true;
             PrisesTentees++;
             try { yield return PrendreCoroutine(o); }
@@ -1111,26 +1086,41 @@ namespace MafiaCleanCity.Operational
         private IEnumerator PrendreCoroutine(ReplacementOptionDto o)
         {
             refusAffiche = null;
-            SoldeApresPriseCents = null;
+            SoldeApresGesteCents = null;
             bool ok = false;
             yield return client.PostFrictionReplacementOptionsPick(token, o.id,
-                recu => { ok = true; SoldeApresPriseCents = recu?.cash_cents_after; },
+                recu => { ok = true; SoldeApresGesteCents = recu?.cash_cents_after; },
                 refus => refusAffiche = refus.AAfficher);
 
             if (ok)
             {
-                JetonDeStructure.DepenseLocalement();   // une prise est un achat : la décision de structure est prise (même règle que ㉒)
+                if (!o.pick_exempt_from_structural_cap)   // une prise ordinaire est un achat : elle dépense la décision de structure (même règle que ㉒)
+                {
+                    JetonDeStructure.DepenseLocalement();
+                    JetonDepenseConnu = true; JetonDepense = true;
+                }
                 RelectureDuPortefeuille.Demander();
             }
 
             // L'état réel se relit sur les offres, jamais sur ce qu'on croit que `pick` a rendu :
             // le corps de succès de cette route n'a jamais été observé (TD-533).
             yield return client.GetFrictionReplacementOptions(token, d => DernieresOffres = d, _ => { });
-            if (!ok) EtatCourant = EtatEcran.Fermee;
+            if (!ok) EtatCourant = EtatApresRefus(o, DernieresOffres);
             Rendre();
         }
 
+        /// <summary>Après un refus : l'offre visée est encore servie ⇒ la parcelle, ses offres et la phrase du refus ; sinon elle est fermée.</summary>
+        public static EtatEcran EtatApresRefus(ReplacementOptionDto visee, GetFrictionReplacementOptionsResponseDto relues)
+        {
+            if (visee != null && relues?.options != null)
+                foreach (ReplacementOptionDto o in relues.options) if (o != null && o.id == visee.id) return EtatEcran.Parcelle;
+            return EtatEcran.Fermee;
+        }
+
         // ═══ Lectures dérivées ═══════════════════════════════════════════════════════════════
+
+        /// <summary>Cette offre est-elle bloquée par le jeton dépensé ? Une offre exemptée ne l'est jamais ; `null` (aucune offre) non plus.</summary>
+        private bool JetonManque(ReplacementOptionDto o) => o != null && !JetonDisponible && !o.pick_exempt_from_structural_cap;
 
         private bool JetonDisponible => !JetonDepenseConnu || !JetonDepense;
 

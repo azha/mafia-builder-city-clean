@@ -65,6 +65,8 @@ namespace MafiaCleanCity.Operational
         public string output_to_friction_ratio_bucket;
         /// <summary>`cheap` · `moderate` · `expensive` · `very_expensive`.</summary>
         public string decommission_cost_bucket;
+        /// <summary>Le coût EXACT, en centimes (chaîne BigInt ; ruling 22/12, servi depuis le back 67a6a9eb). Vide ⇒ la bande seule.</summary>
+        public string decommission_cost_cents;
         /// <summary>⚠️ LE SEUL NOMBRE BRUT DE CET ÉCRAN, et il est servi tel quel. Tout le reste
         /// est en bandes fermées (R2.2) ; celui-ci se compte, donc il se montre.</summary>
         public int neighbor_count;
@@ -101,6 +103,8 @@ namespace MafiaCleanCity.Operational
         /// le lien entre les deux moitiés de l'écran.</summary>
         public int freed_block_id;
         public int neighbor_count;
+        public string decommission_cost_cents;   // centimes débités (chaîne BigInt)
+        public string cash_cents_after;          // solde après le débit
     }
 
     [Serializable] public class PostFrictionNodesDecommissionPayload { public PostFrictionNodesDecommissionResponseDto data; }
@@ -131,6 +135,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le prix EXACT que la prise débitera, en centimes (chaîne BigInt ; ruling 22/12). Absent d'un back antérieur, et `null` pour
         /// un type que l'achat refuse : vide ⇒ aucun montant affiché, jamais un repli.</summary>
         public string acquisition_price_cents;
+        /// <summary>Vrai : la prise ne réclame pas de second jeton de structure (l'offre naît d'une démolition de la session en cours). Clé ABSENTE d'un back
+        /// antérieur ⇒ `false` par JsonUtility ⇒ le jeton dépensé éteint l'offre, comme avant : l'absence est le cas sûr (design « pick sans jeton », D7).</summary>
+        public bool pick_exempt_from_structural_cap;
     }
 
     /// <summary>Ce que l'offre PROJETTE — deux bandes, jamais un chiffre.</summary>

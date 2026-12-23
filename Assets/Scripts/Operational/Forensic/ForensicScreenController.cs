@@ -477,7 +477,7 @@ namespace MafiaCleanCity.Operational
         {
             string note = Lib("Les livres\u00A0: personne ne regarde par là. Pour l’instant.");   // TD-935 : clé servie `forensic.bloc.les_livres_personne_ne_regarde_par_la_pour_l_instant` (cumul back 9b401fdd)
             string montant = Argent.Servi(d?.declared_cut_cents);
-            if (montant == null || d.declared_cut_cents == "0") return note;
+            if (montant == null || montant == Argent.Servi("0")) return note;   // le montant AFFICHÉ décide : quelques centimes diraient « 0 € »
             return note + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
                 "Vos comptables ont touché {montant} depuis le début.", new Dictionary<string, string> { ["montant"] = montant });
         }
