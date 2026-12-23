@@ -64,7 +64,9 @@ namespace MafiaCleanCity.Operational.Tests
             {
                 TextMeshProUGUI tmp = t.GetComponent<TextMeshProUGUI>();
                 tmp.ForceMeshUpdate();
-                Assert.AreSame(MafiaCleanCity.Theme.DesignTokens.Current.hudSerifFont, tmp.textInfo.characterInfo[0].fontAsset, t.name);
+                // `.entete h3` et `.env .q b` sont gras : TMP rend la face « -Bold » de la même sérif, pas l'asset maigre.
+                Assert.AreEqual(MafiaCleanCity.Theme.DesignTokens.Current.hudSerifFont.name.Replace(" SDF", "-Bold SDF"),
+                    tmp.textInfo.characterInfo[0].fontAsset.name, t.name);
             }
             yield return Capturer(racine, "Assets/Screenshots/conflit_historique_sans_rang_deterministe.png", RangeeEtTitrePeints);
         }
