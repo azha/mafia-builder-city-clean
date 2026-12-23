@@ -17,10 +17,15 @@ namespace MafiaCleanCity.Shell.Tests
         private static int callsignSeq;
         private GameObject hostGo;
 
+        // Ce banc asserte des phrases FRANÇAISES servies par le vrai bundle : il épingle `fr` (lue dans `Amorcer`).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
+
         [TearDown]
         public void TearDown()
         {
             if (hostGo != null) Object.Destroy(hostGo);
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
         }
 
         private static IEnumerator SignUp(System.Action<string, string> onTokenAndCallsign)

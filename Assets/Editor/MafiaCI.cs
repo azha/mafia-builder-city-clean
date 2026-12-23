@@ -616,6 +616,9 @@ public static class MafiaCI
         {
             if (test.IsSuite) return;
             MafiaCleanCity.I18n.I18nCatalog.ContexteCourant = test.FullName;   // attribution des chargements (TD-576)
+            // LA LANGUE VOULUE, MÊME CROCHET (23/12) — tout boot d'un vrai shell l'écrit depuis `GET /v1/me` et `Oublier()` ne la remet pas :
+            // sans ce point unique, un `Amorcer` direct dépendrait du compte du test d'avant. Avant le `SetUp`, donc un banc peut la reposer.
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             if (test.Categories != null)
                 foreach (string c in test.Categories) categoriesVues.Add(c);
             Debug.Log($"MafiaCI: RUN {test.FullName}");

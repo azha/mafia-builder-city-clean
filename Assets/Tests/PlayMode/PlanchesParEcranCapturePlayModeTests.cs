@@ -71,6 +71,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();   // TD-576 : le shell amorce le catalogue, la classe le rend
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();   // inconditionnel : une itération arrêtée sur une exception laisserait la sienne
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             CibleDuParcours.Restaurer(urlAvant);
         }
 
@@ -428,11 +430,11 @@ namespace MafiaCleanCity.Capture.Tests
             for (int k = 0; k < cs.Length; k++)
                 foreach (string langue in k == 3 ? new[] { "fr" } : new[] { "fr", "en" })
                 {
-                    // L'ANGLAIS se pose AVANT le shell : le shell code le français (ruling fiction) et ne se re-rend pas quand le catalogue change (le HUD resterait « Aube » : la garde d'encre du banc le refuse).
-                    // On charge donc le bundle EN SERVI (`GET /v1/i18n/bundle?locale=en`, route publique) ; l'amorçage du shell devient un no-op (`Amorcer` sort si `Charge`) et tout l'écran naît en anglais.
+                    // Le shell ne se re-rendait pas quand le catalogue changeait ; depuis l'événement du catalogue, il le fait, et il lit la langue du COMPTE au boot.
+                    // ⇒ C'est l'ÉPINGLE, lue dans `Amorcer`, qui choisit le bundle de chaque itération : le shell amorce lui-même la bonne langue. `Oublier()` ne la lève pas,
+                    // donc chaque itération RE-POSE la sienne, et la lève après ses écritures.
                     MafiaCleanCity.I18n.I18nCatalog.Oublier();
-                    if (langue == "en")
-                        yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(new MafiaCleanCity.I18n.I18nClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url, Locale = "en" }, null);
+                    MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue(langue);
                     yield return OuvrirSous(cs[k].Trim());
                     Assert.AreEqual(langue, MafiaCleanCity.I18n.I18nCatalog.Locale, $"le catalogue n'est pas le bundle {langue} servi");
                     if (!signe) { yield return Signer(); signe = true; }
@@ -480,9 +482,10 @@ namespace MafiaCleanCity.Capture.Tests
                         }
                     var d = ecran.DernierChargement;
                     Noter("E13", $"㊴ Le dossier — {etats[k]} — {langue.ToUpperInvariant()}",
-                          $"ForensicScreenController · vue {ecran.Vue} · SERVI par la pile (vrai shell, compte jetable {DemoIdentityResolver.Empreinte(cs[k].Trim())}, bundle {langue} servi posé AVANT le shell) : audit {d.audit_risk_bucket} · effluent {d.effluent_visibility_bucket} · train de vie {d.lifestyle_alarm_bucket} · nom « {d.lifestyle_lieutenant_name} » · clé du mot {d.lifestyle_alarm_label_key} — {poses[k]}",
+                          $"ForensicScreenController · vue {ecran.Vue} · SERVI par la pile (vrai shell, compte jetable {DemoIdentityResolver.Empreinte(cs[k].Trim())}, bundle {langue} servi, épinglé avant le shell) : audit {d.audit_risk_bucket} · effluent {d.effluent_visibility_bucket} · train de vie {d.lifestyle_alarm_bucket} · nom « {d.lifestyle_lieutenant_name} » · clé du mot {d.lifestyle_alarm_label_key} — {poses[k]}",
                           "Tools/juge-donnees/dossier-39-nom-lieutenant/maquette-r2-392643c3/reference/ (cadre 152 piste nommée, cadre 153 nom null ; atelier b2ceebeb)");
                     FermerLeShell();
+                    MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
                     yield return null;
                 }
             Assert.IsEmpty(echecsNotes, "vue(s) non photographiée(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
