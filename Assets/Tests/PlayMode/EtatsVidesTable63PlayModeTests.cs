@@ -195,6 +195,13 @@ namespace MafiaCleanCity.Shell.Tests
             var textes = e.ScreenRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
             CollectionAssert.Contains(textes, "§cooking");
             Assert.IsFalse(textes.Any(t => t.Contains(labo.building)), "jamais l'identifiant à l'écran");
+
+            // la clé absente de la table : c'est le REPLI qui parle — une phrase, jamais l'identifiant passé à sa place
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string> { { "accueil.suite.cuire", "Cook" } });
+            premiere.onClick.Invoke();
+            textes = e.ScreenRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+            CollectionAssert.Contains(textes, "La cuisson ne s\u2019ouvre pas ici.");
+            Assert.IsFalse(textes.Any(t => t.Contains(labo.building)), "le repli n'est pas l'identifiant");
         });
 
         [Test]

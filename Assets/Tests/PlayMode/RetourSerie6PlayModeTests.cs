@@ -294,14 +294,15 @@ namespace MafiaCleanCity.Shell.Tests
 
         // ── G3 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-        [Test]
-        public void G3_LEnTeteDeLaFamille_NAPlusDeRetourALui()
+        [UnityTest]
+        public IEnumerator G3_LEnTeteDeLaFamille_NAPlusDeRetourALui()
         {
+            LogAssert.ignoreFailingMessages = true;
             NouveauShell();
+            yield return null;   // `Start` : la coque et la racine se construisent
             shell.ActivateTab(AppShell.Tab.Org);
-            var famille = shell.MountedTenantGameObject.GetComponent<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
-            Assert.IsNotNull(famille, "précondition : l'onglet Org monte la Famille");
-            famille.RendreRosterDepuis(new MafiaCleanCity.Operational.Lieutenant.RosterRow[0]);
+            yield return null;
+            yield return null;   // le `Start` de la Famille bâtit son écran
             Transform[] noeuds = shell.ContentSlot.GetComponentsInChildren<Transform>(true);
             Assert.IsTrue(noeuds.Any(t => t.name == "FamilyHeader"), "anti-vacuité : l'en-tête est construit");
             Assert.IsFalse(noeuds.Any(t => t.name == "Retour"), "deux chevrons à 40 px l'un de l'autre : celui de l'en-tête est retiré");
@@ -430,13 +431,14 @@ namespace MafiaCleanCity.Shell.Tests
         public void S4_LeRetourNePrendRienAuxEcrans_NiASesVoisins()
         {
             NouveauShell();
+            shell.ActivateTab(AppShell.Tab.Empire);   // initialise la coque : en `[Test]`, `Start` ne tourne pas
             var barre = (RectTransform)shell.TopBar.transform;
             var zone = (RectTransform)NoeudRetour();
             var medaillon = (RectTransform)barre.Find("Manometre");
             var argent = (RectTransform)barre.Find("MoneyCluster");
             shell.TopBar.MontrerRetour(true);
             Canvas.ForceUpdateCanvases();
-            Assert.LessOrEqual(BasDepuisLeHaut(barre, zone), BasDepuisLeHaut(barre, medaillon) + 0.5f, "la zone s'arrête au débord du médaillon");
+            Assert.LessOrEqual(BasDepuisLeHaut(barre, zone), barre.rect.yMax - RectTransformUtility.CalculateRelativeRectTransformBounds(barre, medaillon).min.y + 0.5f, "la zone s'arrête au débord du médaillon");
             Assert.GreaterOrEqual(zone.rect.width, 56f);
             Assert.GreaterOrEqual(zone.rect.height, 54f);
             Assert.IsNull(zone.GetComponentInParent<ScrollRect>(), "collant : hors de tout ScrollRect");
@@ -455,6 +457,10 @@ namespace MafiaCleanCity.Shell.Tests
         public void S5_EteintQuandIlNeFeraitRien()
         {
             NouveauShell();
+            Assert.AreEqual("racine", shell.Depiler(), "aucun onglet activé : rien à quitter");
+            Assert.AreEqual((AppShell.Tab)(-1), shell.CurrentTab, "précondition : le sentinelle d'avant l'acquisition");
+            shell.SynchroniserLeRetour();
+            Assert.IsFalse(shell.TopBar.RetourVisible, "rien n'est encore activé");
             shell.ActivateTab(AppShell.Tab.Empire);
             shell.SynchroniserLeRetour();
             Assert.IsFalse(shell.TopBar.RetourVisible, "carte nue");

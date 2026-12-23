@@ -2726,7 +2726,9 @@ namespace MafiaCleanCity.CityMap
             switch (laquelle)
             {
                 case "COLLECTER":
-                    if (CuirePossible(ficheOperationalType))   // la même case, sur un labo : « Cuire »
+                    // La même case, sur un labo : « Cuire ». L'écouteur posé à la construction n'est PAS re-posé à chaque ouverture : il relit le
+                    // type de la fiche au toucher, donc rien ne peut se cumuler (la fiche survit à `ClearContent`, construite une seule fois).
+                    if (CuirePossible(ficheOperationalType))
                     {
                         DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.cuisson_indisponible_fiche", "La cuisson ne s\u2019ouvre pas ici."));
                         break;
