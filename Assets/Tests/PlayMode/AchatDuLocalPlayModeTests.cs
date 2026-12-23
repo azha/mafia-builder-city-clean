@@ -10,6 +10,7 @@ using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Operational.Selling;
 using MafiaCleanCity.Shell;
+using MafiaCleanCity.Tests;   // TelephoneDebout, ProductionClickSupport
 using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.CityMap.Tests
@@ -592,6 +593,283 @@ namespace MafiaCleanCity.CityMap.Tests
             cam.targetTexture = null;
             rt.Release();
             Object.DestroyImmediate(rt);
+        }
+
+        // ───────────────────────────── B : le panneau sur un TÉLÉPHONE (spec « panneau borné », 23/12) ─────────────────────────
+        // Le monde réel a 33 à 79 parcelles et 6 à 9 types par quartier : la feuille dépasse l'écran vers le HAUT. Trois mondes :
+        // 35 × 7 (le joueur neuf), 63 × 9, 77 × 6. Les nœuds du correctif (`Choix`, `ChoixContenu`) sont cherchés PAR LEUR NOM.
+
+        private static readonly string[] TypesDuMonde =
+            { "grow_house", "lab", "distribution_hub", "money_holding", "front_shop", "cash_safehouse", "dealer_spot_front", "stash", "workshop" };
+
+        /// <summary>`n` parcelles sur la grille servie (10 colonnes), aucun bâtiment, `t` types distincts.</summary>
+        private static DistrictInteriorDto Quartier(int n, int t) => new DistrictInteriorDto
+        {
+            district = "district-1", district_id = 1, profile = "lattice", name_canonical = "Test", bank_side = "north", day_phase = "NIGHT",
+            grid = new DistrictInteriorGridDto { width = 10, height = (n + 9) / 10 },
+            blocks = Enumerable.Range(1, n).Select(i => new DistrictInteriorBlockDto { block_id = i, x = (i - 1) % 10, y = (i - 1) / 10 }).ToArray(),
+            buildings = new DistrictInteriorBuildingDto[0],
+            purchase_options = TypesDuMonde.Take(t).Select(x => Option(x, "MODERATE")).ToArray(),
+            PurchaseOptionsServies = true,
+        };
+
+        private static DistrictInteriorScreenController MonterSur(TelephoneDebout tel, DistrictInteriorDto dto)
+        {
+            DistrictInteriorScreenController e = tel.Monter<DistrictInteriorScreenController>();
+            e.Render(dto);
+            return e;
+        }
+
+        private static RectTransform Feuille(DistrictInteriorScreenController e)
+        {
+            Transform f = e.ScreenRoot.Find("AchatDuLocal");
+            Assert.IsNotNull(f, "le panneau d'achat est ouvert");
+            return (RectTransform)f;
+        }
+
+        private static RectTransform Noeud(Transform sous, string nom)
+        {
+            RectTransform t = sous.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(x => x.name == nom);
+            Assert.IsNotNull(t, "nœud « " + nom + " » introuvable sous « " + sous.name + " »");
+            return t;
+        }
+
+        /// <summary>(bas, haut) de `element` depuis le BAS de la racine de l'écran, en unités.</summary>
+        private static (float bas, float haut) Bornes(DistrictInteriorScreenController e, RectTransform element)
+        {
+            var racine = (RectTransform)e.ScreenRoot;
+            var coins = new Vector3[4];
+            element.GetWorldCorners(coins);
+            return (racine.InverseTransformPoint(coins[0]).y - racine.rect.yMin, racine.InverseTransformPoint(coins[1]).y - racine.rect.yMin);
+        }
+
+        /// <summary>B1 — tout est entre les deux marges du chrome, et le bouton d'achat reçoit le doigt.</summary>
+        private static void ToutEstDansLEcran(DistrictInteriorScreenController e, string monde)
+        {
+            RectTransform feuille = Feuille(e);
+            float plafond = ((RectTransform)e.ScreenRoot).rect.height - ShellChrome.TopInsetPx;
+            Assert.LessOrEqual(Bornes(e, feuille).haut, plafond + 1f, $"B1 ({monde}) : le haut de la feuille passe sous le bandeau ou sort de l'écran");
+            foreach (string nom in new[] { "Titre", "Cout", "Btn_AcheterLeLocal" })
+            {
+                (float bas, float haut) = Bornes(e, Noeud(feuille, nom));
+                Assert.GreaterOrEqual(bas, ShellChrome.BottomInsetPx - 1f, $"B1 ({monde}) : « {nom} » passe sous le dock");
+                Assert.LessOrEqual(haut, plafond + 1f, $"B1 ({monde}) : « {nom} » passe sous le bandeau ou sort de l'écran");
+            }
+            RectTransform cta = Noeud(feuille, "Btn_AcheterLeLocal");
+            GameObject touche = TelephoneDebout.PremierTouche(TelephoneDebout.Centre(cta));
+            Assert.IsNotNull(touche, $"B1 ({monde}) : rien au centre du bouton d'achat");
+            Assert.IsTrue(touche.transform.IsChildOf(cta), $"B1 ({monde}) : le premier touché au centre du bouton d'achat est « {touche.name} »");
+        }
+
+        private static (ScrollRect defilement, RectTransform fenetre, RectTransform contenu) Choix(DistrictInteriorScreenController e)
+        {
+            RectTransform fenetre = Noeud(Feuille(e), "Choix");
+            ScrollRect sr = fenetre.GetComponent<ScrollRect>();
+            Assert.IsNotNull(sr, "« Choix » défile (ScrollRect)");
+            return (sr, fenetre, Noeud(fenetre, "ChoixContenu"));
+        }
+
+        /// <summary>Le point d'écran au milieu du vide entre le 1ᵉʳ et le 2ᵉ bouton de type.</summary>
+        private static Vector2 EntreDeuxTypes(DistrictInteriorScreenController e)
+        {
+            RectTransform a = Noeud(Feuille(e), "Type_" + TypesDuMonde[0]), b = Noeud(Feuille(e), "Type_" + TypesDuMonde[1]);
+            var ca = new Vector3[4]; var cb = new Vector3[4];
+            a.GetWorldCorners(ca); b.GetWorldCorners(cb);
+            return new Vector2(TelephoneDebout.Centre(a).x, (ca[0].y + cb[1].y) * 0.5f);
+        }
+
+        private static void GlisserToutLeCache(TelephoneDebout tel, ScrollRect sr, RectTransform fenetre, RectTransform contenu, float sens)
+        {
+            float cache = contenu.rect.height - fenetre.rect.height;
+            Assert.Greater(cache, 0f, "anti-vacuité : la liste déborde de sa fenêtre");
+            ProductionClickSupport.Glisser(sr, new Vector2(0f, sens * (cache * tel.Toile.scaleFactor + 2f)));
+            Canvas.ForceUpdateCanvases();
+        }
+
+        /// <summary>La puce est entière dans la fenêtre et reçoit le doigt ; rend son bouton.</summary>
+        private static Button Atteignable(DistrictInteriorScreenController e, string nom)
+        {
+            var (_, fenetre, _) = Choix(e);
+            RectTransform puce = Noeud(fenetre, nom);
+            Assert.IsTrue(TelephoneDebout.DansLaFenetre(fenetre, puce), $"« {nom} » n'est pas entier dans la fenêtre");
+            GameObject touche = TelephoneDebout.PremierTouche(TelephoneDebout.Centre(puce));
+            Assert.IsNotNull(touche, $"rien au centre de « {nom} »");
+            Assert.IsTrue(touche.transform.IsChildOf(puce), $"le premier touché au centre de « {nom} » est « {touche.name} »");
+            return puce.GetComponent<Button>();
+        }
+
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B1_LePanneau_TientDansLeTelephone([Values(1920, 2400)] int hauteur, [Values(0, 1, 2)] int monde)
+        {
+            var (n, t) = Mondes[monde];
+            using (var tel = new TelephoneDebout(hauteur))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(n, t));
+                yield return null; yield return null;
+                tel.AssertPose("DistrictInteriorRoot");
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                ToutEstDansLEcran(e, $"{n} × {t} à {hauteur}");
+                if (hauteur != 1920) yield break;
+                var (_, fenetre, contenu) = Choix(e);
+                Assert.Greater(contenu.rect.height, fenetre.rect.height, "B1, anti-vacuité : à 1920 la fenêtre `Choix` déborde");
+                RectTransform feuille = Feuille(e);
+                var racine = (RectTransform)e.ScreenRoot;
+                float libre = racine.rect.height - ShellChrome.TopInsetPx - ShellChrome.BottomInsetPx - 2f * EchelleMaquette.Px(12f, racine);
+                float reste = feuille.rect.height - fenetre.rect.height;
+                Assert.Less(reste, libre, "B1, anti-vacuité : ce qui ne défile pas tient à l'écran");
+            }
+        }
+
+        private static readonly (int n, int t)[] Mondes = { (35, 7), (63, 9), (77, 6) };
+
+        /// <summary>B2 — tout s'atteint au doigt (là où la liste déborde : les trois mondes à 1920, les deux grands à 2400).</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B2_ToutSAtteintAuDoigt([Values(1920, 2400)] int hauteur, [Values(0, 1, 2)] int monde)
+        {
+            var (n, t) = Mondes[monde];
+            if (hauteur == 2400 && monde == 0) yield break;   // 35 × 7 tient à 2400 : un glissé n'y prouverait rien
+            using (var tel = new TelephoneDebout(hauteur))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(n, t));
+                yield return null; yield return null;
+                tel.AssertPose("DistrictInteriorRoot");
+                e.OuvrirAchat();
+                e.ChoisirLeType(TypesDuMonde[1]);   // le 1ᵉʳ type n'est plus le choisi : le retour en haut devra le rechoisir
+                yield return null; yield return null;
+
+                var (sr, fenetre, contenu) = Choix(e);
+                Assert.AreSame(fenetre.gameObject, TelephoneDebout.QuiGlisse(EntreDeuxTypes(e)), "B2 : un glissé parti d'entre deux types fait défiler la liste");
+                GlisserToutLeCache(tel, sr, fenetre, contenu, 1f);
+                ProductionClickSupport.Click(Atteignable(e, "Parcelle_" + n));
+                Assert.AreEqual(n, e.AchatBlocChoisi, "B2 : la dernière parcelle se choisit");
+                yield return null; yield return null;
+
+                (sr, fenetre, contenu) = Choix(e);
+                GlisserToutLeCache(tel, sr, fenetre, contenu, -1f);
+                ProductionClickSupport.Click(Atteignable(e, "Type_" + TypesDuMonde[0]));
+                Assert.AreEqual(TypesDuMonde[0], e.AchatTypeChoisi, "B2 : le premier type se choisit");
+            }
+        }
+
+        /// <summary>B3 — le choix ne renvoie pas en haut de la liste.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B3_LeChoix_GardeLaPosition([Values(1920, 2400)] int hauteur, [Values(0, 1, 2)] int monde)
+        {
+            var (n, t) = Mondes[monde];
+            if (hauteur == 2400 && monde == 0) yield break;
+            using (var tel = new TelephoneDebout(hauteur))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(n, t));
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                var (sr, fenetre, contenu) = Choix(e);
+                GlisserToutLeCache(tel, sr, fenetre, contenu, 1f);
+                float avant = contenu.anchoredPosition.y;
+                Assert.Greater(avant, 1f, "B3, anti-vacuité : la liste a bien défilé");
+                ProductionClickSupport.Click(Atteignable(e, "Parcelle_" + n));
+                yield return null; yield return null;
+
+                (sr, fenetre, contenu) = Choix(e);
+                Assert.AreEqual(avant, contenu.anchoredPosition.y, 1f, "B3 : la position du contenu survit au choix");
+                Atteignable(e, "Parcelle_" + n);
+            }
+        }
+
+        /// <summary>B4 — un petit monde ne change pas : ni course, ni indice, la feuille à sa hauteur préférée.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B4_UnPetitMonde_NeChangePas()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(2, 2));
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                var (_, fenetre, _) = Choix(e);
+                ListeDefilante l = fenetre.GetComponent<ListeDefilante>();
+                Assert.IsNotNull(l, "B4 : la fenêtre porte la ListeDefilante");
+                l.Rafraichir();
+                Assert.IsNotNull(l.Fondu);
+                Assert.IsNotNull(l.Pouce);
+                Assert.IsFalse(l.ContenuDepasse, "B4 : deux parcelles et deux types tiennent");
+                Assert.AreEqual(0f, l.OpaciteCourante, "B4 : aucun fondu");
+                RectTransform feuille = Feuille(e);
+                Assert.AreEqual(LayoutUtility.GetPreferredHeight(feuille), feuille.rect.height, 1f, "B4 : la feuille a la hauteur de son contenu");
+            }
+        }
+
+        /// <summary>B5 — la phrase de refus (longue) tient : la borne suit le contenu APRÈS la construction.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B5_UnLongRefus_TientDansLeTelephone()
+        {
+            const string cle = "error.core_loops.structural_cap_exhausted";
+            string phrase = string.Join(" ", Enumerable.Repeat("refus servi", 17)).Substring(0, 200);
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { cle, phrase } });
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(35, 7));
+                e.AcheteurPourTest = new FauxAcheteur { Reponse = new ResultatDAchat { Reussi = false, CleI18n = cle } };
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                ProductionClickSupport.Click(Noeud(Feuille(e), "Btn_AcheterLeLocal").GetComponent<Button>());
+                Assert.AreEqual(phrase, e.AchatPhrase, "B5, précondition : la longue phrase est à l'écran");
+                yield return null; yield return null;
+                ToutEstDansLEcran(e, "35 × 7 après un refus");
+            }
+        }
+
+        /// <summary>B6 — la 5ᵉ colonne de puces est entière.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B6_LaCinquiemeColonne_EstEntiere()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(35, 7));
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                var (_, fenetre, _) = Choix(e);
+                var coins = new Vector3[4];
+                Noeud(fenetre, "Parcelle_5").GetWorldCorners(coins);
+                Assert.LessOrEqual(fenetre.InverseTransformPoint(coins[2]).x, fenetre.rect.xMax + 0.5f, "B6 : le masque tranche la 5ᵉ puce");
+            }
+        }
+
+        /// <summary>B7 — la ville ne bouge pas sous la liste : un glissé parti entre deux boutons appartient à l'UI.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator B7_LaVilleNeBougePas_SousLaListe()
+        {
+            System.Reflection.MethodInfo surLUI = typeof(DistrictMapNavigation).GetMethod("IsOverInteractiveUI",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(surLUI, "B7 : DistrictMapNavigation.IsOverInteractiveUI introuvable");
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                DistrictInteriorScreenController e = MonterSur(tel, Quartier(35, 7));
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+
+                Vector2 point = EntreDeuxTypes(e);
+                Assert.IsTrue((bool)surLUI.Invoke(null, new object[] { point }), "B7 : entre deux types, le geste appartient à l'UI");
+                e.FermerAchat();
+                yield return null;
+                Assert.IsFalse((bool)surLUI.Invoke(null, new object[] { point }), "B7, contrôle : panneau fermé, la ville est saisissable au même point");
+            }
         }
     }
 }
