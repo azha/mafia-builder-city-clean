@@ -2969,7 +2969,14 @@ namespace MafiaCleanCity.CityMap
         public void BornerLAchat()
         {
             if (achatRoot == null || choixLe == null || choixContenu == null || root == null) return;
-            float libre = root.rect.height - MafiaCleanCity.Shell.ShellChrome.TopInsetPx - MafiaCleanCity.Shell.ShellChrome.BottomInsetPx - 2f * FD(12f);
+            float plafond = root.rect.height - MafiaCleanCity.Shell.ShellChrome.TopInsetPx;
+            if (titreDistrictGroupe != null)   // juge r2 : le haut du panneau coupait le nom du quartier à mi-hauteur
+            {
+                var coins = new Vector3[4];
+                ((RectTransform)titreDistrictGroupe.transform).GetWorldCorners(coins);
+                plafond = Mathf.Min(plafond, root.InverseTransformPoint(coins[0]).y - root.rect.yMin);
+            }
+            float libre = plafond - MafiaCleanCity.Shell.ShellChrome.BottomInsetPx - 2f * FD(12f);
             float reste = LayoutUtility.GetPreferredHeight(achatRoot) - choixLe.preferredHeight;
             float voulue = Mathf.Clamp(libre - reste, 0f, LayoutUtility.GetPreferredHeight(choixContenu));
             if (Mathf.Abs(voulue - choixLe.preferredHeight) > 0.5f) choixLe.preferredHeight = voulue;

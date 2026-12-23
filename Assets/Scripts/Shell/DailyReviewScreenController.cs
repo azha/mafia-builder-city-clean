@@ -368,6 +368,7 @@ namespace MafiaCleanCity.Shell
                     : Lib("bloc", "Vos lieutenants ont tenu la ligne — rien ne réclame votre parole");
                 if (versLaFamille != null) versLaFamille.interactable = RienATenir;
                 if (cadreDuGeste != null) cadreDuGeste.SetActive(RienATenir);
+                emptyStateText.margin = new Vector4(0f, RienATenir ? Px(5f) : 0f, 0f, 0f);   // l'air entre le contour et ses mots
                 // ⑯ (§G de la passe UX, 26/09) : UN état, UNE phrase. Sans rien à tenir, le registre (« La routine, tenue sans vous ·
                 // rien n'a dévié · 0 ») contredisait la plaque juste au-dessus — il se retire ; il revient dès qu'une routine attend.
                 if (registreRoot != null) registreRoot.gameObject.SetActive(!RienATenir);
@@ -1145,7 +1146,7 @@ namespace MafiaCleanCity.Shell
             cadreDuGeste.transform.SetParent(emptyStateText.transform, false);
             RectTransform cadreRt = (RectTransform)cadreDuGeste.transform;
             cadreRt.anchorMin = Vector2.zero; cadreRt.anchorMax = Vector2.one;
-            cadreRt.offsetMin = new Vector2(-Px(5f), -Px(4f)); cadreRt.offsetMax = new Vector2(Px(5f), Px(4f));
+            cadreRt.offsetMin = new Vector2(-Px(5f), -Px(4f)); cadreRt.offsetMax = new Vector2(Px(5f), 0f);   // juge r2 : au-dessus, il barrait le surtitre
             LaSuitePanelController.Lisere(cadreDuGeste.transform, LaSuitePanelController.RayonBloc, OrVif);
             cadreDuGeste.SetActive(false);
 

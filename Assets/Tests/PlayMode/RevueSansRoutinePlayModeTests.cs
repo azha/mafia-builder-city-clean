@@ -34,6 +34,12 @@ namespace MafiaCleanCity.Shell.Tests
             var e = Ecran();
             e.AppliquerRevue(new FlagReviewResponseDto { cards = new FlagCardDto[0], routine_pending_count = 0 });
             Assert.IsTrue(e.RienATenir);
+            Canvas.ForceUpdateCanvases();
+            var coins = new Vector3[4];
+            e.PlaqueDuMatinTitre.transform.Find("CadreDuGeste").GetComponent<RectTransform>().GetWorldCorners(coins);
+            float hautDuCadre = coins[1].y;
+            e.PlaqueDuMatinSurtitre.rectTransform.GetWorldCorners(coins);
+            Assert.LessOrEqual(hautDuCadre, coins[0].y + 0.5f, "le contour du geste ne barre pas le surtitre");
             // U+00A0 avant « : », à l'octet de la table 63 v2 (mesuré au créneau du 26/09 : l'espace ordinaire du littéral rougissait)
             Assert.AreEqual("Vos lieutenants n’ont encore rien à tenir\u00A0: donnez-leur une première règle.", e.PlaqueDuMatinTitre.text);
             e.OuvrirLaFamille();

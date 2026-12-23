@@ -649,6 +649,7 @@ namespace MafiaCleanCity.CityMap.Tests
             RectTransform feuille = Feuille(e);
             float plafond = ((RectTransform)e.ScreenRoot).rect.height - ShellChrome.TopInsetPx;
             Assert.LessOrEqual(Bornes(e, feuille).haut, plafond + 1f, $"B1 ({monde}) : le haut de la feuille passe sous le bandeau ou sort de l'écran");
+            Assert.LessOrEqual(Bornes(e, feuille).haut, Bornes(e, Noeud((RectTransform)e.ScreenRoot, "DistrictTitle")).bas + 1f, $"B1 ({monde}) : la feuille recouvre le nom du quartier");
             foreach (string nom in new[] { "Titre", "Cout", "Btn_AcheterLeLocal" })
             {
                 (float bas, float haut) = Bornes(e, Noeud(feuille, nom));
