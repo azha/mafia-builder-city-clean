@@ -104,6 +104,8 @@ namespace MafiaCleanCity.Operational.Tests
             // ㊱ étiquettes d'état des cartes (juge visuel 22/12, E3 ; mots de la maquette `.etiq`) : non servies à 64537793 — DetteDatee, levée au service sur la pile (règle (2)).
             // ㊱ l'unité du prix d'une carte (A4, f2 22/12 : le coût servi `adoption_cost` se dessine comme sur la référence) : DetteDatee.
             // ③ carte de pied et légende (cadres ③·22/23/24, juge visuel r5 du 22/12) : non servies à 64537793 — DetteDatee, TD-1440.
+            // ① le nom d'une parcelle libre (23/12) : servi par lot/nom-parcelle-2026-12-23 @b5731504, non fusionné ; levée au service sur la pile.
+            "game.fiction.block.name",
             "carte.pied.legende",   // les six `carte.panneau.*` sont servis (main back 18101ae6)
             // ㉒ la porte du coffre (juge visuel du 22/12, cadre 95) : mots de la maquette, non servis — DetteDatee, levée au service sur la pile.
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,

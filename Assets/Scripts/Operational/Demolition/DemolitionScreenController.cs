@@ -1157,8 +1157,10 @@ namespace MafiaCleanCity.Operational
         public static string LieuDuSite(DistrictBuildingDto b)
         {
             if (b?.name_i18n?.@params == null || string.IsNullOrEmpty(b.name_i18n.@params.enseigne)) return "";
-            if (string.IsNullOrEmpty(b.district_name)) return $"îlot {b.block_id}";
-            return $"{b.district_name}, îlot {b.block_id}";
+            // le même numéro que le nom du bâtiment : le lot servi dans `params.block`, à défaut l'id du bloc
+            string ilot = string.IsNullOrEmpty(b.name_i18n.@params.block) ? b.block_id.ToString() : b.name_i18n.@params.block;
+            if (string.IsNullOrEmpty(b.district_name)) return $"îlot {ilot}";
+            return $"{b.district_name}, îlot {ilot}";
         }
 
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════

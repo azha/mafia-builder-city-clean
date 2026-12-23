@@ -247,6 +247,53 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.AreEquivalent(new[] { "4,7", "6,7" }, Textes(f).Where(x => x.Contains(",") && x.Length == 3).ToArray());
         }
 
+        // ───────────────────────────── N : le nom de la parcelle ─────────────────────────────
+
+        // Corps DÉDUIT de `lot/nom-parcelle-2026-12-23` @b5731504 (non fusionné), pas mesuré sur une pile. Bloc 1506 = la première puce libre de
+        // Verge-A sur un compte frais (le kit occupe 1501..1505). `{0}` = la clé `name_i18n` du bloc.
+        private const string CoqueParcelle =
+            "{\"payload\":{\"data\":{\"district\":\"district-16\",\"district_id\":16,\"profile\":\"verge\",\"day_phase\":\"NIGHT\","
+            + "\"grid\":{\"width\":10,\"height\":4},\"blocks\":[{\"block_id\":1506,\"x\":5,\"y\":0{0}}],\"buildings\":[],"
+            + "\"purchase_options\":[{\"building_type\":\"lab\",\"acquisition_price_band\":\"MODERATE\"}]}}}";
+
+        private TextMeshProUGUI PremierePuce(string nameI18n, Transform sous = null)
+        {
+            DistrictInteriorScreenController e = Monter(CityProjectionsClient.LireInterieur(CoqueParcelle.Replace("{0}", nameI18n)), sous);
+            Ouvrir(e);
+            return Bouton(e, "Parcelle_1506").GetComponentInChildren<TextMeshProUGUI>();
+        }
+
+        [Test]
+        public void N1_LaPuceDitLeNomServi()
+        {
+            Assert.AreEqual("Sille 6", PremierePuce(",\"name_i18n\":{\"key\":\"game.fiction.block.name\",\"params\":{\"rue\":\"Sille\",\"lot\":\"6\"}}").text);
+        }
+
+        [TestCase("")]
+        [TestCase(",\"name_i18n\":null")]
+        public void N2_SansNomServi_LaPuceGardeXY(string nameI18n)
+        {
+            Assert.AreEqual("5,0", PremierePuce(nameI18n).text, "ni blanc ni accolades : les coordonnées");
+        }
+
+        /// <summary>La plus longue étiquette de chacune des 18 rues (design §3) tient dans la puce, aux deux hauteurs de capture.</summary>
+        [TestCase(1920)]
+        [TestCase(2400)]
+        public void N3_LesPiresEtiquettes_TiennentDansLaPuce(int hauteurPx)
+        {
+            using (var tel = new TelephoneDebout(hauteurPx))
+            {
+                TextMeshProUGUI t = PremierePuce("", tel.Cadre);
+                GridLayoutGroup grille = t.GetComponentInParent<GridLayoutGroup>();
+                var r = (RectTransform)t.transform;
+                float utile = grille.cellSize.x - r.offsetMin.x + r.offsetMax.x;
+                Assert.Greater(utile, 0f);
+                foreach (string s in new[] { "Brill 37", "Iton 44", "Tille 51", "Pike 58", "Mott 65", "Krell 72", "Tarn 79", "Firle 35", "Prell 42",
+                                             "Esk 49", "Pitt 56", "Firth 63", "Vire 70", "Trel 77", "Epte 33", "Sille 40", "Tirel 47", "Stell 54" })
+                    Assert.LessOrEqual(t.GetPreferredValues(s).x, utile, $"« {s} » passe à la ligne dans la puce ({hauteurPx})");
+            }
+        }
+
         // ───────────────────────────── A : le geste ─────────────────────────────
 
         [Test]

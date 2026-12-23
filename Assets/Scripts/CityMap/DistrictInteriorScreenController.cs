@@ -2496,6 +2496,16 @@ namespace MafiaCleanCity.CityMap
                                                        "{type} · {district}, îlot {block}, n° {rang}", p);
         }
 
+        /// <summary>Le mot d'une puce de parcelle : le nom servi (« Sille 12 »), sinon les coordonnées « x,y ». Le prédicat porte sur CHAQUE
+        /// param : un objet imbriqué non nul à champs vides imprimerait « {rue} {lot} ».</summary>
+        public static string NomDeParcelle(DistrictInteriorBlockDto bloc)
+        {
+            BlockNameParamsDto pr = bloc.name_i18n != null ? bloc.name_i18n.@params : null;
+            if (pr == null || string.IsNullOrEmpty(pr.rue) || string.IsNullOrEmpty(pr.lot)) return bloc.x + "," + bloc.y;
+            var p = new Dictionary<string, string> { { "rue", pr.rue }, { "lot", pr.lot } };
+            return MafiaCleanCity.I18n.Libelle.Gabarit("game.fiction.block.name", "{rue} {lot}", p);
+        }
+
         private static string ResoudreNomBatiment(DistrictInteriorBuildingDto b)
         {
             if (b.name_i18n == null || string.IsNullOrEmpty(b.name_i18n.key))
@@ -2808,6 +2818,7 @@ namespace MafiaCleanCity.CityMap
         private const float AchatPuceLargeurCss = 62f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
         private const float AchatTailleTitreCss = 14f, AchatTailleCorpsCss = 12f, AchatTaillePetiteCss = 10f;
         private const int AchatColonnes = 5;
+        private const float AchatPuceEncocheCss = 6f;
 
         private DistrictInteriorDto dernierRendu;
         private RectTransform achatRoot;
@@ -3102,9 +3113,12 @@ namespace MafiaCleanCity.CityMap
                 DistrictInteriorBlockDto bloc = AchatDuLocal.Bloc(dernierRendu, blockId);
                 bool choisie = blockId == achatBloc;
                 int vise = blockId;
-                NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, bloc.x + "," + bloc.y, AchatTailleCorpsCss, TextAlignmentOptions.Center,
+                Button puce = NouveauBoutonDAchat(grille.transform, "Parcelle_" + blockId, NomDeParcelle(bloc), AchatTailleCorpsCss, TextAlignmentOptions.Center,
                                     choisie ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
                                     () => ChoisirLaParcelle(vise), EtatDAchat(choisie));
+                // Encoche propre à la puce (6 et non 8) : à 62 de large il faut 46,56 px CSS pour la plus longue étiquette (« Firth 63 »).
+                Stretch((RectTransform)puce.GetComponentInChildren<TextMeshProUGUI>().transform,
+                        new Vector2(FD(AchatPuceEncocheCss), 0f), new Vector2(-FD(AchatPuceEncocheCss), 0f));
             }
 
             // ── le COÛT, dit AVANT l'appui (argent propre + la décision de structure du jour ; aucun montant) ──

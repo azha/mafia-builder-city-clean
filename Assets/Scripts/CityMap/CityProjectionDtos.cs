@@ -110,6 +110,24 @@ namespace MafiaCleanCity.CityMap
         public int block_id;
         public int x;
         public int y;
+        /// <summary>Le NOM de la parcelle (`game.fiction.block.name`, « Sille 12 ») — ADDITIF, servi par `lot/nom-parcelle-2026-12-23`
+        /// (b5731504, non fusionné au 23/12). Absent ou `null` ⇒ la puce garde « x,y ».</summary>
+        public BlockNameI18nDto name_i18n;
+    }
+
+    /// <summary>`rue` et `lot` en CHAÎNES (le back sert les params ainsi ; un `int` serait rejeté en silence par JsonUtility).</summary>
+    [Serializable]
+    public class BlockNameParamsDto
+    {
+        public string rue;
+        public string lot;
+    }
+
+    [Serializable]
+    public class BlockNameI18nDto
+    {
+        public string key;
+        public BlockNameParamsDto @params;
     }
 
     [Serializable]
