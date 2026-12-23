@@ -143,7 +143,7 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual(liveWallet.wallet_band, topBar.CurrentWallet.wallet_band,
                 "TopBar's OWN fetch matches the independently-fetched live wallet_band");
 
-            string expectedRender = TopBarController.FormatCash(liveWallet.cash_cents, topBar.CurrentMe?.locale);
+            string expectedRender = TopBarController.FormatCash(liveWallet.cash_cents, MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
             Assert.AreEqual(expectedRender, topBar.RenderedCashText, "the rendered cash text derives from the REAL fetched value");
         }
 

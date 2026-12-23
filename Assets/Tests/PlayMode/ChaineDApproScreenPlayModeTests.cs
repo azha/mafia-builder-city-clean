@@ -400,7 +400,7 @@ namespace MafiaCleanCity.Operational.Tests
                 CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");
 
                 string attendu = MafiaCleanCity.Shell.TopBarController.FormatCash(ecran.SoldeApresCommande,
-                    barre.CurrentMe != null ? barre.CurrentMe.locale : null);
+                    MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
                 Assert.AreNotEqual(attendu, avant, "prémisse : le débit change le texte du HUD");
                 float fin = Time.realtimeSinceStartup + 10f;
                 while (barre.RenderedCashText != attendu && Time.realtimeSinceStartup < fin) yield return null;
