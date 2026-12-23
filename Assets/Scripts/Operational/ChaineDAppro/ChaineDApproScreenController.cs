@@ -426,6 +426,16 @@ namespace MafiaCleanCity.Operational
         /// <summary>`cash_cents_after` de la dernière commande passée sur cet écran, ou `null`.</summary>
         public string SoldeApresCommande { get; private set; }
 
+        private void OublierLeSolde()
+        {
+            SoldeApresCommande = null;
+            Transform ligne = piedRoot != null ? piedRoot.Find("Solde") : null;
+            if (ligne == null) return;
+            renderedTexts.Remove(ligne.GetComponent<TextMeshProUGUI>().text);
+            ligne.gameObject.SetActive(false);
+            Destroy(ligne.gameObject);
+        }
+
         /// <summary>« Il vous reste {montant}. », sous le pied, après une commande.</summary>
         private void RendreSolde()
         {
@@ -1086,6 +1096,7 @@ namespace MafiaCleanCity.Operational
             sousTitreTexte.text = PhraseDuRefus ?? Libelle.De("appro", "sous_titre", "Réessayez dans un instant.");
             TrackText(titreTexte.text);
             TrackText(sousTitreTexte.text);
+            RendreSolde();   // l'argent est parti même si la relecture échoue
         }
 
         // ═══ Le geste « EN COMMANDER » ═══════════════════════════════════════════════════════════
@@ -1106,7 +1117,9 @@ namespace MafiaCleanCity.Operational
         /// `null` sans quantité ou sans devis servi ⇒ aucun envoi : jamais un 422, jamais un débit non annoncé. Pure.</summary>
         public static PostOperationalPrecursorsOrderBody CorpsDeCommande(GetOperationalPrecursorsResponseDto dto)
         {
-            if (dto == null || dto.units_per_batch < 1 || string.IsNullOrEmpty(dto.order_cost_cents_for_batch)) return null;
+            // le devis doit être LISIBLE, pas seulement non vide : « — partent du compte. » serait un débit non annoncé
+            if (dto == null || dto.units_per_batch < 1
+                || Argent.DepuisCentimes(dto.order_cost_cents_for_batch, "fr") == Argent.Absent) return null;
             return new PostOperationalPrecursorsOrderBody
             {
                 building_id = dto.building,
@@ -1115,14 +1128,25 @@ namespace MafiaCleanCity.Operational
             };
         }
 
+        /// <summary>Une commande est partie et l'écran n'a pas fini de la relire : un second appui ne commande pas
+        /// (chaque POST porte une clé d'idempotence neuve ⇒ deux appuis seraient deux débits).</summary>
+        private bool commandeEnCours;
+
+        /// <summary>`order_cost_cents` de la dernière commande : ce que le serveur dit avoir débité.</summary>
+        public string DernierDebitCommande { get; private set; }
+
         private IEnumerator PasserCommandeCoroutine()
         {
+            if (commandeEnCours) yield break;
             PostOperationalPrecursorsOrderBody body = CorpsDeCommande(DernierChargement);
             if (body == null) yield break;
+            commandeEnCours = true;
+            try
+            {
             string erreur = null;
             string solde = null;
             yield return client.PostOperationalPrecursorsOrder(token, body,
-                dto => solde = dto?.cash_cents_after,
+                dto => { solde = dto?.cash_cents_after; DernierDebitCommande = dto?.order_cost_cents; },
                 (code, msg) => erreur = $"{code}: {msg}");
             if (erreur != null)
             {
@@ -1134,6 +1158,8 @@ namespace MafiaCleanCity.Operational
             // « Puis re-lit la route 1 » (brief §2) — pas `Charger()` : le bâtiment est déjà connu,
             // re-découvrir coûterait 1 à 2 appels inutiles.
             yield return RechargerPrecurseurs();
+            }
+            finally { commandeEnCours = false; }
         }
 
         // ═══ ㉚ « Les deux gestes » — entretenir une liaison, reconstruire une route ═══════════════════
@@ -1195,6 +1221,8 @@ namespace MafiaCleanCity.Operational
         {
             FermerLaFeuille();
             if (mode != null && mode.Structurel) JetonDeStructure.DepenseLocalement();
+            OublierLeSolde();                    // ce geste a payé aussi : « Il vous reste … » serait faux
+            RelectureDuPortefeuille.Demander();
         }
 
         /// <summary>Un refus n'est QUE la phrase servie (`RefusServi.Phrase`, lue par le client) : `responseCode == 0` (réseau, corps vide) n'est PAS un refus — la feuille reste ouverte, sans phrase (G-D5).

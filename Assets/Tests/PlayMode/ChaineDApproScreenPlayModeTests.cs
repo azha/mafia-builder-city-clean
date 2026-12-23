@@ -281,6 +281,7 @@ namespace MafiaCleanCity.Operational.Tests
                 supplier_pressure_bucket = pressionBucket,
                 units_per_batch = 2,
                 order_cost_cents_for_batch = "12000",
+                unit_price_cents = "6000",
             };
         }
 
@@ -297,11 +298,31 @@ namespace MafiaCleanCity.Operational.Tests
             dto.units_per_batch = 3;
             Assert.AreEqual(3, ChaineDApproScreenController.CorpsDeCommande(dto).quantity_units, "la quantité SUIT la clé");
             Assert.AreEqual("PYRALIN", ChaineDApproScreenController.CorpsDeCommande(dto).precursor_type);
+            Assert.AreEqual(dto.building, ChaineDApproScreenController.CorpsDeCommande(dto).building_id);
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(null));
             dto.units_per_batch = 0;
             Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans quantité : aucun envoi");
             dto.units_per_batch = 2;
             dto.order_cost_cents_for_batch = "";
             Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans devis : aucun envoi");
+            dto.order_cost_cents_for_batch = "douze";
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "devis illisible : aucun envoi");
+        }
+
+        /// <summary>Deux appels pendant qu'une commande est en vol ⇒ un seul part. Les coroutines sont avancées à la main
+        /// jusqu'à leur premier `yield` (l'appel réseau), jamais jusqu'au serveur.</summary>
+        [Test]
+        public void EcranApproL1b_UneSeuleCommandeEnVol()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(CorpsFabrique());
+            IEnumerator premiere = ecran.PasserCommandeEtRecharger();
+            Assert.IsTrue(premiere.MoveNext(), "contrôle positif : la première part");
+            Assert.IsFalse(ecran.PasserCommandeEtRecharger().MoveNext(), "la seconde ne part pas");
+            ((System.IDisposable)premiere).Dispose();
+            IEnumerator suivante = ecran.PasserCommandeEtRecharger();
+            Assert.IsTrue(suivante.MoveNext(), "la première finie, on peut recommander");
+            ((System.IDisposable)suivante).Dispose();
         }
 
         [UnityTest]
@@ -348,7 +369,9 @@ namespace MafiaCleanCity.Operational.Tests
             yield return OuvrirJoueurFrais();
             var ecran = MonterEcran();
             ecran.SetToken(token);
-            yield return ecran.Charger();
+            // l'écran se charge lui-même au montage : un `Charger()` de plus ici referait la course contre lui
+            float limite = Time.realtimeSinceStartup + 20f;
+            while (ecran.DernierChargement == null && Time.realtimeSinceStartup < limite) yield return null;
             Assert.IsNotNull(ecran.DernierChargement, "la fiche n'est pas chargée : " + ecran.DerniereErreur);
             if (ChaineDApproScreenController.CorpsDeCommande(ecran.DernierChargement) == null)
                 Assert.Ignore("pile sans prix-exacts P3 : ni units_per_batch ni devis servis — L2-a NON vérifié de bout en bout");
@@ -359,9 +382,17 @@ namespace MafiaCleanCity.Operational.Tests
                 var barre = hote.AddComponent<MafiaCleanCity.Shell.TopBarController>();
                 yield return barre.Load(token, false, 1);
                 string avant = barre.RenderedCashText;
+                string soldeAvant = null;
+                yield return new DashboardClient { BaseUrl = BaseUrl }.GetWallet(token, w => soldeAvant = w.cash_cents,
+                    (c, m) => Debug.LogWarning($"wallet {c} {m}"));
+                Assert.IsNotNull(soldeAvant, "le portefeuille d'avant le geste n'est pas lu");
+                string devis = ecran.DernierChargement.order_cost_cents_for_batch;
 
                 yield return ecran.PasserCommandeEtRecharger();
                 Assert.IsNotEmpty(ecran.SoldeApresCommande, "pas de cash_cents_after : " + ecran.DerniereErreur);
+                Assert.AreEqual(devis, ecran.DernierDebitCommande, "le débit n'est pas le devis annoncé (le cours a-t-il bougé entre les deux ?)");
+                Assert.AreEqual(decimal.Parse(soldeAvant) - decimal.Parse(ecran.DernierDebitCommande), decimal.Parse(ecran.SoldeApresCommande),
+                    "solde avant − débit ≠ solde rendu");
                 CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");
 
                 string attendu = MafiaCleanCity.Shell.TopBarController.FormatCash(ecran.SoldeApresCommande,
@@ -384,7 +415,7 @@ namespace MafiaCleanCity.Operational.Tests
             // Les quatre valeurs de la fiche (m-48), le bouton, et la pénurie (scarcity_active).
             CollectionAssert.Contains(ecran.RenderedTexts, "il n’y a plus rien · 0 L",
                 "ligne CE QU'IL EN RESTE absente ou mal composée");
-            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte", "résolveur prix (UP) muet");
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte · " + Montant("6000"), "résolveur prix (UP) muet");
             CollectionAssert.Contains(ecran.RenderedTexts, "il vous fait attendre exprès",
                 "résolveur fournisseur (STRAINED) muet");
             CollectionAssert.Contains(ecran.RenderedTexts, "EN COMMANDER",
