@@ -2035,6 +2035,7 @@ namespace MafiaCleanCity.Shell
         {
             TutorialScreenController ctrl = MonterLocataireEnSurimpression<TutorialScreenController>();
             GameObject host = ctrl.gameObject;
+            ctrl.PoserSurLAccueil();
             ctrl.PoserEtatServi(etat);
             ctrl.ALaFermeture = () => { if (host != null) Destroy(host); };
             OuverturesAutoDuTutoriel++;

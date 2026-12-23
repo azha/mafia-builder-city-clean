@@ -65,6 +65,37 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("—", TutorialScreenController.TexteDuTutoriel(null));
         }
 
+        /// <summary>D-2 et D-3 (lot D de `geste-visible`) : depuis le menu Plus (aucun `PoserSurLAccueil`), le voile reste plein et la plaque n'ajoute ni fond ni marge ; les textes
+        /// et le bouton sont ses descendants, là comme sur l'Accueil. D-3 est rouge avant le lot à la lecture (pas de `Plaque`) ; D-2 en est le contrôle.</summary>
+        [Test]
+        public void D2_D3_LaPlaque_SansEffetDepuisPlus_PorteLesTextesEtLeBouton()
+        {
+            const string carte = "tutorial.city_map_heat_intro";
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { carte, "La carte montre la chaleur par îlot." } });
+            TutorialScreenController e = Ecran(new TutorielData
+                { next_tutorial_id = carte, eligible_tutorial_ids = new[] { carte }, shown_tutorial_ids = new string[0] });
+
+            Assert.AreEqual(1f, e.GetComponent<Image>().color.a, "D-2 : depuis Plus, le voile est plein");
+            Transform plaque = e.transform.Find("Plaque");
+            Assert.IsNotNull(plaque);
+            Assert.IsNull(plaque.GetComponent<Image>(), "D-2 : aucun fond ajouté");
+            Assert.AreEqual(0, plaque.GetComponent<VerticalLayoutGroup>().padding.horizontal + plaque.GetComponent<VerticalLayoutGroup>().padding.vertical, "D-2 : aucune marge ajoutée");
+
+            void Descendants()
+            {
+                TextMeshProUGUI[] textes = e.GetComponentsInChildren<TextMeshProUGUI>(true);
+                Assert.Greater(textes.Length, 3, "anti-vacuité : titre, texte, bouton, bascule");
+                Assert.IsTrue(textes.All(x => x.transform.IsChildOf(plaque)), "D-3 : tout texte est sur la plaque");
+                Assert.IsTrue(e.GetComponentsInChildren<Transform>(true).First(x => x.name == "B_Compris").IsChildOf(plaque), "D-3 : « Compris » aussi");
+            }
+            Descendants();
+
+            e.PoserSurLAccueil();
+            Assert.That(e.GetComponent<Image>().color.a, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.AreEqual(1f, plaque.GetComponent<Image>().color.a);
+            Descendants();
+        }
+
         [Test]
         public void U2_NullNeVeutPasDireFini()
         {

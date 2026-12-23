@@ -151,6 +151,14 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(o[0].EtatVide, "l'état lu est TRANSMIS au locataire (D3-bis) : jamais le voile vide");
             Assert.IsNotNull(o[0].ALaFermeture, "le rappel de fermeture est posé");
             Assert.IsTrue(o[0].GetComponentsInChildren<Transform>(true).Any(x => x.name == "B_Compris"));
+            // D-1 (lot D de `geste-visible`) : sur l'Accueil, le voile est translucide et la plaque opaque. Rouge avant le lot à la lecture : voile `surfaceBase` plein, pas de `Plaque`.
+            var voile = o[0].GetComponent<UnityEngine.UI.Image>();
+            Assert.That(voile.color.a, Is.GreaterThan(0f).And.LessThan(1f), "D-1 : le voile laisse voir l'Accueil");
+            var plaque = o[0].transform.Find("Plaque");
+            Assert.IsNotNull(plaque, "D-1 : la plaque");
+            Assert.IsNotNull(plaque.GetComponent<UnityEngine.UI.Image>(), "D-1 : la plaque a un fond");
+            Assert.AreEqual(1f, plaque.GetComponent<UnityEngine.UI.Image>().color.a, "D-1 : ce fond est opaque");
+            Assert.IsTrue(o[0].GetComponentsInChildren<Transform>(true).First(x => x.name == "B_Compris").IsChildOf(plaque), "D-3 : « Compris » est sur la plaque");
             int montees = shell.SurimpressionsMontees;
             o[0].ALaFermeture();
             yield return null;
