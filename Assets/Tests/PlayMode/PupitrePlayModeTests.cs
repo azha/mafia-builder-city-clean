@@ -4,7 +4,9 @@ using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Shell;
@@ -24,6 +26,9 @@ namespace MafiaCleanCity.CityMap.Tests
     //       remplit les trois échelles depuis `lab/:id`, `precursors?building_id` et `storage/:id`, et chaque échelle dit la VALEUR
     //       que le back sert (vérité terrain lue À PART, par une connexion et trois GET indépendants). Aucune mutation, aucune semence.
     //   P6  RÉEL, compte NEUF (il cuit) : « Allumer le feu » relit la fiche, et « Cuisson lancée » reste affichée
+    //   P7  RÉEL, compte NEUF, les deux gestes du labo de bout en bout, déclenchés par LEURS BOUTONS : cuire, puis DONE ⇒ commander
+    //       et RECUIRE (seconde cuisson) ; DONE ⇒ FAIRE SORTIR au coin de vente, l'expédition relue côté serveur. Le temps passe par
+    //       le harnais `_test/citysim/advance` (aucune route joueur) ; tout le reste par les routes joueur.
     //       (P5) + ② lots 2-3 : les charges (`meta/task-categories`) lues à part aussi, et le geste posé est celui de l'état servi.
     [Category("FicheBatiment")]
     public class PupitrePlayModeTests
@@ -197,6 +202,141 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("Cuisson lancée", host.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text,
                 "la phrase de l'action survit à la relecture");
             CollectionAssert.Contains(fiche.RenderedTexts, "Cuisson lancée");
+        }
+
+        // Ticks d'horloge = minutes de jeu. Cuisson Brindle : 4 étapes × 30 (back `production-tunables.ts`) = 120.
+        private const int TicksDUneCuisson = 130;
+        // Livraison du Pyralin : 1 jour (`precursors.pyralin_lead_time_days_min`) × 1440 minutes.
+        private const int TicksDUneLivraison = 1441;
+
+        private static IEnumerator Avancer(string playerId, int ticks)
+        {
+            string url = $"{BaseUrl}/v1/_test/citysim/advance?ticks={ticks}&player_id={playerId}";
+            using (var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
+            {
+                req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes("{}"));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                MafiaCleanCity.ClientHttp.Json(req);
+                MafiaCleanCity.ClientHttp.Idempotent(req);
+                MafiaCleanCity.ClientHttp.Delai(req, 300);   // un jour de ticks : ~50 s mesurées le 23/12
+                yield return req.SendWebRequest();
+                Assert.AreEqual(UnityWebRequest.Result.Success, req.result,
+                    $"advance({ticks}) : {req.responseCode} {req.error} {req.downloadHandler.text}");
+            }
+        }
+
+        /// <summary>Le bouton de la fiche, touché ; puis l'issue NEUVE (jamais celle du geste d'avant) et la fiche RELUE.</summary>
+        private static IEnumerator Toucher(BuildingCardController fiche, Transform racine, string id)
+        {
+            Button bouton = racine.GetComponentsInChildren<Button>(true).SingleOrDefault(b => b.name == "Action_" + id);
+            Assert.IsNotNull(bouton, $"le geste « {id} » est posé (geste {fiche.GesteDuPupitreAffiche}, second {fiche.SecondGesteAffiche})");
+            Assert.IsTrue(bouton.interactable, $"« {id} » se touche");
+            ActionOutcome avant = fiche.LastActionOutcome;
+            BuildingCardDto carte = fiche.CurrentCard;
+            MafiaCleanCity.Tests.ProductionClickSupport.Click(bouton);
+            float limite = Time.realtimeSinceStartup + 60f;
+            while ((ReferenceEquals(fiche.LastActionOutcome, avant) || !fiche.CardLoaded || ReferenceEquals(fiche.CurrentCard, carte))
+                   && Time.realtimeSinceStartup < limite)
+                yield return null;
+            Assert.AreNotSame(avant, fiche.LastActionOutcome, $"« {id} » : rien n'est parti");
+            Assert.IsTrue(fiche.LastActionOutcome.Ok,
+                $"« {id} » refusé : {fiche.LastActionOutcome.HttpStatus} {fiche.LastActionOutcome.Message}");
+            Assert.IsTrue(fiche.CardLoaded && !ReferenceEquals(fiche.CurrentCard, carte), $"« {id} » : la fiche est relue ({fiche.CardError})");
+            yield return null;   // la phrase est reposée, l'ancienne barre d'actions détruite
+            yield return null;
+        }
+
+        private static string Phrase(Transform racine) =>
+            racine.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text;
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator P7_Reel_CompteNeuf_Recuire_PuisFaireSortir_ParLesBoutons()
+        {
+            var auth = new AuthClient { BaseUrl = BaseUrl };
+            string jeton = null, err = null;
+            string callsign = MafiaCleanCity.Tests.SeederSupport.SafeCallsign("sortir", ref callsignSeq);
+            yield return auth.SignUp(callsign, "sortir-pw", t => jeton = t, e => err = e);
+            Assert.IsNull(err, $"inscription : {err}");
+            SessionOpenDto ouverture = null;
+            yield return new SessionClient { BaseUrl = BaseUrl }.OpenSession(jeton, "e2e-sortir", d => ouverture = d, (c, m) => err = $"{c}: {m}");
+            Assert.IsNotNull(ouverture, $"session/open octroie le kit de départ : {err}");
+            BatimentPossedeDto[] possedes = null;
+            yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(jeton, b => possedes = b, (c, m) => err = $"{c}: {m}");
+            BatimentPossedeDto labo = possedes?.FirstOrDefault(b => b != null && b.operational_type == "lab");
+            Assert.IsNotNull(labo, $"le kit de départ tient un labo ({err})");
+            Assert.IsFalse(possedes.Any(b => b.operational_type == "distribution_hub"), "précondition « sans relais » : aucun distribution_hub");
+            GetLieutenantsResponseDto roster = null;
+            yield return new DelegationClient { BaseUrl = BaseUrl }.GetLieutenants(jeton, d => roster = d, refus => err = refus.message);
+            Assert.IsNotNull(roster, $"GET /v1/lieutenants : {err}");
+            CollectionAssert.IsSubsetOf(roster.lieutenants.Select(l => l.archetype).ToArray(), new[] { "COOK" },
+                "précondition « sans lieutenant » pour l'envoi : le kit n'a que des cuisiniers, aucun ne transporte");
+            WalletDto bourse = null;
+            yield return new DashboardClient { BaseUrl = BaseUrl }.GetWallet(jeton, d => bourse = d, (c, m) => err = $"{c}: {m}");
+            Assert.IsFalse(string.IsNullOrEmpty(bourse?.player_id), $"player_id (pour l'horloge) : {err}");
+            MafiaCleanCity.Tests.SeederSupport.RefuserMutationSurCompteGele(callsign, "citysim/advance");
+
+            var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));
+            montes.Add(host);
+            var fiche = host.AddComponent<BuildingCardController>();
+            fiche.enabled = false;
+            fiche.SetBaseUrl(BaseUrl);
+            fiche.SetMountParent(host.transform);
+            fiche.SetToken(jeton);
+            Transform r = host.transform;
+            yield return fiche.LoadBuilding(labo.building);
+            yield return null;
+            Assert.AreEqual("IDLE", fiche.CurrentLab?.cook_stage_band, "avant : rien n'a encore cuit");
+
+            // ----- la première cuisson, jusqu'à DONE
+            yield return Toucher(fiche, r, "allumer_le_feu");
+            string premiereCuisson = fiche.LastActionOutcome.ResultId;
+            Assert.IsFalse(string.IsNullOrEmpty(premiereCuisson), "la première cuisson a un identifiant");
+            Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band);
+            yield return Avancer(bourse.player_id, TicksDUneCuisson);
+            yield return fiche.LoadBuilding(labo.building);
+            yield return null;
+            Assert.AreEqual("DONE", fiche.CurrentLab?.cook_stage_band, $"après {TicksDUneCuisson} ticks, la cuisson est tirée");
+            Assert.AreEqual("NONE", fiche.CurrentPrecursors?.stock_band, "le lot du kit est consommé");
+
+            // ----- (1) RECUIRE : la commande, sa livraison, le geste revient, une SECONDE cuisson part
+            yield return Toucher(fiche, r, "commander");
+            yield return Avancer(bourse.player_id, TicksDUneLivraison);
+            yield return fiche.LoadBuilding(labo.building);
+            yield return null;
+            Assert.AreEqual("DONE", fiche.CurrentLab?.cook_stage_band, "personne n'a rallumé à la place du joueur");
+            Assert.AreNotEqual("NONE", fiche.CurrentPrecursors?.stock_band, "la commande est livrée");
+            yield return Toucher(fiche, r, "allumer_le_feu");
+            Assert.IsFalse(string.IsNullOrEmpty(fiche.LastActionOutcome.ResultId), "la seconde cuisson a un identifiant");
+            Assert.AreNotEqual(premiereCuisson, fiche.LastActionOutcome.ResultId, "une SECONDE cuisson");
+            Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band, "la fiche relue dit la cuve qui tourne");
+            Assert.AreEqual(BuildingCardController.GesteDuPupitre.EnCuisson, fiche.GesteDuPupitreAffiche);
+            Assert.AreEqual("Cuisson lancée", Phrase(r));
+            yield return Avancer(bourse.player_id, TicksDUneCuisson);
+            yield return fiche.LoadBuilding(labo.building);
+            yield return null;
+
+            // ----- (2) FAIRE SORTIR : du labo au coin de vente du kit, sans lieutenant ni relais
+            Assert.AreEqual(BuildingCardController.GesteDuPupitre.FaireSortir, fiche.GesteDuPupitreAffiche,
+                $"cuisson {fiche.CurrentLab?.cook_stage_band}, caisses {fiche.CurrentStorage?.product_band}");
+            Assert.AreEqual(BuildingCardController.EtatCoins.Disponibles, fiche.EtatDesCoins, "le kit tient un vendeur à son coin");
+            Assert.IsTrue(possedes.Any(b => b.operational_type == "dealer_spot_front" && b.building == fiche.CoinDeVente.dealer_spot_id),
+                "la destination est le coin de vente du joueur");
+            var distribution = new DistributionClient { BaseUrl = BaseUrl };
+            GetOperationalCouriersResponseDto coursiers = null;
+            yield return distribution.GetOperationalCouriers(jeton, d => coursiers = d, (c, m) => err = $"{c}: {m}");
+            Assert.IsNotNull(coursiers, $"GET couriers : {err}");
+            Assert.IsEmpty(coursiers.couriers, "avant : aucune expédition");
+            string quartier = fiche.CoinDeVente.district_name;
+
+            yield return Toucher(fiche, r, "faire_sortir_la_marchandise");
+            string coursier = fiche.LastActionOutcome.ResultId;
+            Assert.AreEqual(BuildingCardController.PhraseDeDepart(quartier), Phrase(r));
+            coursiers = null;
+            yield return distribution.GetOperationalCouriers(jeton, d => coursiers = d, (c, m) => err = $"{c}: {m}");
+            Assert.IsNotNull(coursiers, $"GET couriers : {err}");
+            CollectionAssert.AreEqual(new[] { (coursier, "FOOT", "IN_TRANSIT") },
+                coursiers.couriers.Select(c => (c.courier, c.vehicle_type, c.transit_band)).ToArray(),
+                "le serveur tient UNE expédition à pied, celle du geste, en route");
         }
 
         [Test]
