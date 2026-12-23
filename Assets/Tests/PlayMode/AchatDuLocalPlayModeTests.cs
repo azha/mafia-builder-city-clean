@@ -256,9 +256,12 @@ namespace MafiaCleanCity.CityMap.Tests
             + "\"grid\":{\"width\":10,\"height\":4},\"blocks\":[{\"block_id\":1506,\"x\":5,\"y\":0{0}}],\"buildings\":[],"
             + "\"purchase_options\":[{\"building_type\":\"lab\",\"acquisition_price_band\":\"MODERATE\"}]}}}";
 
-        private TextMeshProUGUI PremierePuce(string nameI18n, Transform sous = null)
+        private static DistrictInteriorDto CorpsParcelle(string nameI18n) => CityProjectionsClient.LireInterieur(CoqueParcelle.Replace("{0}", nameI18n));
+
+        private TextMeshProUGUI PremierePuce(string nameI18n) => PremierePuce(Monter(CorpsParcelle(nameI18n)));
+
+        private static TextMeshProUGUI PremierePuce(DistrictInteriorScreenController e)
         {
-            DistrictInteriorScreenController e = Monter(CityProjectionsClient.LireInterieur(CoqueParcelle.Replace("{0}", nameI18n)), sous);
             Ouvrir(e);
             return Bouton(e, "Parcelle_1506").GetComponentInChildren<TextMeshProUGUI>();
         }
@@ -276,21 +279,21 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("5,0", PremierePuce(nameI18n).text, "ni blanc ni accolades : les coordonnées");
         }
 
-        /// <summary>La plus longue étiquette de chacune des 18 rues (design §3) tient dans la puce, aux deux hauteurs de capture.</summary>
-        [TestCase(1920)]
-        [TestCase(2400)]
-        public void N3_LesPiresEtiquettes_TiennentDansLaPuce(int hauteurPx)
+        /// <summary>La plus longue étiquette de chacune des 18 rues (design §3) tient dans la puce, à la largeur du téléphone de test (la largeur
+        /// d'une puce ne dépend pas de la hauteur : une seule résolution suffit).</summary>
+        [Test]
+        public void N3_LesPiresEtiquettes_TiennentDansLaPuce()
         {
-            using (var tel = new TelephoneDebout(hauteurPx))
+            using (var tel = new TelephoneDebout(1920))
             {
-                TextMeshProUGUI t = PremierePuce("", tel.Cadre);
+                TextMeshProUGUI t = PremierePuce(MonterSur(tel, CorpsParcelle("")));
                 GridLayoutGroup grille = t.GetComponentInParent<GridLayoutGroup>();
                 var r = (RectTransform)t.transform;
                 float utile = grille.cellSize.x - r.offsetMin.x + r.offsetMax.x;
                 Assert.Greater(utile, 0f);
                 foreach (string s in new[] { "Brill 37", "Iton 44", "Tille 51", "Pike 58", "Mott 65", "Krell 72", "Tarn 79", "Firle 35", "Prell 42",
                                              "Esk 49", "Pitt 56", "Firth 63", "Vire 70", "Trel 77", "Epte 33", "Sille 40", "Tirel 47", "Stell 54" })
-                    Assert.LessOrEqual(t.GetPreferredValues(s).x, utile, $"« {s} » passe à la ligne dans la puce ({hauteurPx})");
+                    Assert.LessOrEqual(t.GetPreferredValues(s).x, utile, $"« {s} » passe à la ligne dans la puce");
             }
         }
 
