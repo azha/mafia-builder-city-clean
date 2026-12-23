@@ -1079,8 +1079,76 @@ namespace MafiaCleanCity.Shell
             BuildNotificationHook();
             BuildVolutes(transform);
             Bandeau = BandeauEphemere.Construire(transform);   // ①-3 — dernier frère : il passe sur l'art, jamais sous lui
+            BuildRetourDuShell();   // APRÈS le bandeau éphémère : prioritaire au toucher là où l'annonce passe
 
             RepositionMoneyCluster();
+        }
+
+        // Le retour de la coque, en CSS de maquette, origine en haut à gauche de la barre : dans la bande libre sous le
+        // bandeau, à gauche du médaillon. Hors de tout `ScrollRect`, donc collant ; aucun écran ne bouge.
+        private const float RetourZoneX = 3f, RetourZoneY = 30f, RetourZoneLargeur = 56f, RetourZoneHauteur = 54f;
+        private const float RetourDisqueDiametre = 30f, RetourCentreX = 31f, RetourCentreY = 67f, RetourChevronCorps = 20f;
+        private const int RetourTexturePx = 128;
+        private GameObject retourGo;
+
+        public bool RetourVisible { get; private set; }
+        public event System.Action RetourTouche;
+
+        public void MontrerRetour(bool visible)
+        {
+            if (visible == RetourVisible) return;
+            RetourVisible = visible;
+            if (retourGo != null) retourGo.SetActive(visible);
+        }
+
+        private void BuildRetourDuShell()
+        {
+            retourGo = new GameObject("RetourDuShell", typeof(RectTransform), typeof(CanvasRenderer));
+            retourGo.transform.SetParent(transform, false);
+            RectTransform zone = (RectTransform)retourGo.transform;
+            zone.anchorMin = zone.anchorMax = zone.pivot = new Vector2(0f, 1f);
+            zone.anchoredPosition = new Vector2(RetourZoneX, -RetourZoneY);
+            zone.sizeDelta = new Vector2(RetourZoneLargeur, RetourZoneHauteur);
+            Image toucher = retourGo.AddComponent<Image>();
+            toucher.color = Color.clear;   // ne dessine rien : reçoit le clic
+
+            Color fond = DesignTokens.Current.hudBarGlassTop; fond.a = 1f;   // opaque : derrière, la ville peut être claire
+            Image disque = NoeudDuRetour("Disque").gameObject.AddComponent<Image>();
+            disque.sprite = ProceduralUI.RadialDisc(RetourTexturePx, fond, fond);
+            disque.color = Color.white;
+            disque.raycastTarget = false;
+
+            Image jonc = NoeudDuRetour("Jonc").gameObject.AddComponent<Image>();
+            jonc.sprite = ProceduralUI.Ring(RetourTexturePx, RetourTexturePx / RetourDisqueDiametre, DesignTokens.Current.hudHairlineGold);
+            jonc.color = Color.white;
+            jonc.raycastTarget = false;
+
+            TextMeshProUGUI chevron = NoeudDuRetour("Chevron").gameObject.AddComponent<TextMeshProUGUI>();
+            chevron.font = DesignTokens.Current.primaryFont;
+            chevron.text = "\u2039";
+            chevron.fontSize = RetourChevronCorps;
+            chevron.alignment = TextAlignmentOptions.Center;
+            chevron.color = DesignTokens.Current.hudCreme;
+            chevron.raycastTarget = false;
+
+            Button b = Retour.NouveauBouton(retourGo);
+            // Le CHEVRON, jamais le disque : sa `color` est blanche alors que son rendu est sombre ⇒ l'appui ne se verrait pas.
+            b.targetGraphic = chevron;
+            b.onClick.AddListener(() => RetourTouche?.Invoke());
+            retourGo.SetActive(false);
+        }
+
+        /// <summary>Un des trois dessins du retour, centré sur le disque.</summary>
+        private RectTransform NoeudDuRetour(string nom)
+        {
+            var go = new GameObject(nom, typeof(RectTransform), typeof(CanvasRenderer));
+            go.transform.SetParent(retourGo.transform, false);
+            RectTransform r = (RectTransform)go.transform;
+            r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
+            r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = new Vector2(RetourCentreX - RetourZoneX, -(RetourCentreY - RetourZoneY));
+            r.sizeDelta = new Vector2(RetourDisqueDiametre, RetourDisqueDiametre);
+            return r;
         }
 
         /// <summary>`hudHairlineGold`, REUSE exact `--laiton` (hud-brennar.html:5). Root cause du

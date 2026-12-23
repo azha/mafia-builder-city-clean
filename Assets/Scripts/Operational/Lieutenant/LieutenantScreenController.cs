@@ -1755,32 +1755,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
         //   .tete h3   : Georgia 28px, letter-spacing .16em, majuscules, --or-vif   ⇒ 15pt ici
         //   .tete .sous: 16.8px, .14em, majuscules, --creme-2                        ⇒  9pt ici
         //   le filet   : linear-gradient(90deg, transparent, --laiton 30%, --laiton 70%, transparent)
-        //   le bouton  : rond, 28px de police, fond #ffffff08
+        //   (le bouton rond de la maquette n'est pas ici : le retour est dans la coque, `TopBarController`)
         private const float RefFamilleTitreTaille = 28f;      // .tete h3 : 28
         private const float RefFamilleSousTitreTaille = 17f;  // .tete .sous : 16,8
-        private const float RefFamilleRetourDiametre = 56f;   // .retour : 56
 
-        /// <summary>L'en-tête de l'écran : retour rond, titre serif espacé, sous-titre d'état, fermé
+        /// <summary>L'en-tête de l'écran : titre serif espacé, sous-titre d'état, fermé
         /// par un filet laiton qui S'ESTOMPE aux deux bouts — la maquette l'écrit littéralement
         /// (`transparent, laiton 30%, laiton 70%, transparent`), et le dépôt sait déjà le faire
         /// depuis le bandeau haut (`ProceduralUI.HorizontalFade`).</summary>
-        /// <summary>G3 (passe UX, 2026-09-26) — le « ‹ » de l'en-tête était DÉCORATIF (aucun `Button`). Il fait désormais le geste du
-        /// retour du système (`IRetourDuShell` → `AppShell.Depiler`) : la Famille à la racine de son onglet revient à la carte ; montée
-        /// en surimpression (Conflit › Recruter), elle revient à l'écran d'en dessous. Aucun changement visuel : transition nulle, la
-        /// cible de toucher est le disque déjà dessiné. Hors shell (aucun `IRetourDuShell` vivant), le toucher ne fait rien.</summary>
-        public static Button BrancherRetourDuShell(GameObject retour, Graphic cible, Graphic graphicDuBouton = null)
-        {
-            cible.raycastTarget = true;
-            Button b = Retour.NouveauBouton(retour);
-            b.transition = Selectable.Transition.None;
-            // GP (11/11) : le disque est un VOILE à 3 % (#ffffff08) dont `color` est blanche : le classement (paramètres) le tenait pour une matière
-            // (cas 2) alors que son rendu ne bouge que 11 px (< 12). `graphicDuBouton` = un Graphic qui n'est pas une matière (le chevron, un texte)
-            // ⇒ le classement tombe sur le voile du bouton (cas 3), seul retour visible ici. Le toucher reste le disque (`cible.raycastTarget`).
-            b.targetGraphic = graphicDuBouton != null ? graphicDuBouton : cible;
-            b.onClick.AddListener(() => MafiaCleanCity.Shell.RetourDuShellLocator.Find()?.Depiler());
-            return b;
-        }
-
         private void BuildFamilyHeader(Transform parent)
         {
             // ⛔⛔ LE FILET PAYAIT LA GOUTTIÈRE DE `.corps`, ET C'EST LÀ QUE PASSAIT LE SURPLUS.
@@ -1863,39 +1845,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
             voileTeteImg.color = Color.white;
             voileTeteImg.raycastTarget = false;
             voileTete.transform.SetAsFirstSibling();
-
-            // Le retour rond. `ProceduralUI.RadialDisc` avec la MÊME couleur aux deux stops donne un
-            // disque plat aux bords propres — la maquette le veut à peine plus clair que le fond
-            // (#ffffff08), donc un voile, pas un bouton plein.
-            GameObject retour = NewUI("Retour", tete.transform);
-            AddLayoutElement(retour, minHeight: FX(RefFamilleRetourDiametre), flexibleHeight: 0);
-            LayoutElement leRetour = retour.GetComponent<LayoutElement>();
-            leRetour.preferredWidth = FX(RefFamilleRetourDiametre);
-            leRetour.preferredHeight = FX(RefFamilleRetourDiametre);
-            // ⚠️ RAPPORT INVERSÉ (juge ⊥) : la référence donne un remplissage À PEINE visible
-            // (`#ffffff08`, excès +7 sur le fond) et un JONC marqué (`#ffffff26`, excès +39) — un
-            // rapport jonc/remplissage de 5,6. Le mien rendait 0,5 : disque plein et chaud, jonc
-            // discret. C'est le bouton entier qui changeait de nature, d'un contour léger à une
-            // pastille.
-            Color voile = Css(Color.white, 0.031f, SurfaceBg);   // #ffffff08
-            Image disque = retour.AddComponent<Image>();
-            disque.sprite = MafiaCleanCity.Shell.ProceduralUI.RadialDisc(64, voile, voile);
-            disque.color = Color.white;
-            disque.raycastTarget = false;
-
-            // m2 du juge ⊥ : mon jonc rendait 37 % de l'encre de la référence — presque invisible.
-            Color jonc = Css(Color.white, 0.149f, SurfaceBg);    // #ffffff26
-            GameObject joncGo = NewUI("Jonc", retour.transform);
-            Stretch((RectTransform)joncGo.transform);
-            joncGo.AddComponent<LayoutElement>().ignoreLayout = true;
-            Image joncImg = joncGo.AddComponent<Image>();
-            joncImg.sprite = MafiaCleanCity.Shell.ProceduralUI.Ring(128, 128f / RefFamilleRetourDiametre, jonc);
-            joncImg.color = Color.white;
-            joncImg.raycastTarget = false;
-            TextMeshProUGUI chevron = NewText("Chevron", retour.transform, "\u2039", FX(28), TextAlignmentOptions.Center);
-            chevron.color = DesignTokens.Current.hudCremeSecondary;
-            Stretch((RectTransform)chevron.transform);
-            BrancherRetourDuShell(retour, disque, chevron);   // G3 : le « ‹ » n'est plus décoratif
 
             // Le bloc titre + sous-titre.
             GameObject bloc = NewUI("Titres", tete.transform);

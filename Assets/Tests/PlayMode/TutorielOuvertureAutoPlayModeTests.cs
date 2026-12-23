@@ -158,5 +158,46 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual(montees, shell.SurimpressionsMontees, "aucun compteur décrémenté");
             Assert.IsTrue(shell.SurimpressionOuverte, "l'Accueil reste ouvert dessous");
         }
+
+        // S2 (c, d) du retour de la coque — la leçon ouverte d'office se ferme SEULE ; sous une surimpression montée après elle, non.
+        [UnityTest]
+        public IEnumerator F7_LeRetourFermeLaLeconSeule_PuisLAccueil()
+        {
+            AppShell shell = null;
+            yield return MonterAvecLecon(x => shell = x);
+            Assert.AreEqual("lecon", shell.Depiler());
+            yield return null;
+            Assert.AreEqual(0, Overlays(shell).Length, "la leçon est partie");
+            Assert.IsTrue(shell.SurimpressionOuverte, "l'Accueil reste");
+            Assert.AreEqual("surimpression", shell.Depiler());
+            yield return null;
+            Assert.AreEqual("racine", shell.Depiler());
+        }
+
+        [UnityTest]
+        public IEnumerator F8_UneSurimpressionAuDessusDeLaLecon_JamaisLecon()
+        {
+            AppShell shell = null;
+            yield return MonterAvecLecon(x => shell = x);
+            shell.MonterLocataireEnSurimpression<DailyReviewScreenController>();
+            yield return null;
+            Assert.AreEqual("surimpression", shell.Depiler());
+        }
+
+        private IEnumerator MonterAvecLecon(System.Action<AppShell> rendre)
+        {
+            LogAssert.ignoreFailingMessages = true;
+            MafiaCleanCity.AdresseDuBack.PoserPourTest("http://127.0.0.1:9");
+            go = new GameObject("AppShell_TutoRetour");
+            var shell = go.AddComponent<AppShell>();
+            shell.RegimeAppareilPourTest = true;
+            shell.AuthDuComptePourTest = new AuthFactice();
+            shell.StockageDuComptePourTest = new Stockage();
+            shell.SourceDuTutorielPourTest = new SourceFixe { Corps = CorpsNeuf };
+            yield return Attendre(() => shell.OuverturesAutoDuTutoriel > 0, 20f);
+            Assert.AreEqual(1, shell.OuverturesAutoDuTutoriel, "précondition : la leçon s'est ouverte d'office");
+            yield return null;
+            rendre(shell);
+        }
     }
 }

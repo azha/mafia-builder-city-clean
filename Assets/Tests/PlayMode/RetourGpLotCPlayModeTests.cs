@@ -188,7 +188,6 @@ namespace MafiaCleanCity.Tests
             LieutenantScreenController ecran = MonterLieutenant(out Canvas canvas);
             ecran.RendreRosterDepuis(new RosterRow[0]);
             yield return Attendre();
-            Monte(canvas, "organigramme vide", "le retour de l'en-tête (:1606)", b => b.name == "Retour");
             Monte(canvas, "organigramme vide", "le CTA « Recruter un nouveau lieutenant » (:2887)", b => b.name == "RecruterCta");
             Verifier("Lieutenant/organigramme vide", Relever("Lieutenant", "organigramme vide", canvas));
         }

@@ -83,6 +83,8 @@ namespace MafiaCleanCity.CityMap
         private TMP_FontAsset font;
 
         private GameObject detailPanel;
+        /// <summary>Un quartier est choisi : sa carte de pied est montrée (le retour de la coque la referme).</summary>
+        public bool QuartierOuvert => detailPanel != null && detailPanel.activeSelf;
         private TextMeshProUGUI detailTitle;
         private TextMeshProUGUI detailProse;
         private TextMeshProUGUI entrerMot;

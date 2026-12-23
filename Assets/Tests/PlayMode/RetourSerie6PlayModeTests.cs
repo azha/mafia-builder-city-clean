@@ -26,7 +26,8 @@ namespace MafiaCleanCity.Shell.Tests
     //       l'ordre attendu ; et le toucher de l'Empire y mène en un geste. Aucun état ne rend la flèche.
     //   R2  toucher l'onglet actif, surimpression ouverte, ramène à la racine de CET onglet (pas à la carte)
     //   R3  garde de source : aucun `SetLeadingAction(…BackToMap…)` dans le code de production (contrôle positif fabriqué)
-    //   G3  le « ‹ » de l'en-tête Famille fait le retour du shell (`IRetourDuShell`) ; hors shell, rien ; l'en-tête l'appelle (source)
+    //   G3  l'en-tête Famille n'a plus de « ‹ » à lui : le retour est dans la coque
+    //   S1-S5 (passe v3 n°8) le retour DESSINÉ dans la coque : montré si et seulement si un appui ferait quelque chose, et il le fait
     //   G2  sur un district rendu : re-toucher le bâtiment ouvert referme (un autre bascule) ; toucher le sol referme ; toucher la
     //       fiche ne referme pas (les deux sens de `EstLeSol`)
     // R1-R3 sont SYNCHRONES (`[Test]`, une frame) : aucun `Start()` ne tourne, donc aucun locataire ne signe ni ne charge ; le seul
@@ -134,6 +135,18 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsTrue(d.FicheOuverte, "précondition : la fiche est ouverte");
         }
 
+        private void OuvrirLAchatDuDistrict()
+        {
+            DistrictInteriorScreenController d = DistrictMonte();
+            Assert.IsNotNull(d, "précondition : le district est monté");
+            DistrictInteriorDto dto = Verge(Batiment("b-r1", 0));
+            dto.purchase_options = new PurchaseOptionDto[0];   // servie et vide : le panneau s'ouvre et le dit
+            dto.PurchaseOptionsServies = true;
+            d.Render(dto);
+            d.OuvrirAchat();
+            Assert.IsTrue(d.AchatOuvert, "précondition : le panneau d'achat est ouvert");
+        }
+
         private bool SurLaCarte =>
             shell.MountedTenantType == typeof(CityMapController) && shell.CityTabDistrictId == -1
             && !shell.SurimpressionOuverte && shell.CurrentTab == AppShell.Tab.Empire;
@@ -164,6 +177,7 @@ namespace MafiaCleanCity.Shell.Tests
             }, new[] { "surimpression", "onglet", "racine" }));
             etats.Add(("district", () => shell.EnterDistrict(16), new[] { "district", "racine" }));
             etats.Add(("district + fiche", () => { shell.EnterDistrict(16); OuvrirLaFicheDuDistrict(); }, new[] { "fiche", "district", "racine" }));
+            etats.Add(("district + achat", () => { shell.EnterDistrict(16); OuvrirLAchatDuDistrict(); }, new[] { "achat", "district", "racine" }));
             etats.Add(("district + surimpression", () => { shell.EnterDistrict(16); shell.MonterLocataireEnSurimpression<DailyReviewScreenController>(); },
                        new[] { "surimpression", "district", "racine" }));
 
@@ -280,44 +294,177 @@ namespace MafiaCleanCity.Shell.Tests
 
         // ── G3 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-        private class FauxRetour : MonoBehaviour, IRetourDuShell
+        [Test]
+        public void G3_LEnTeteDeLaFamille_NAPlusDeRetourALui()
         {
-            public int Appels;
-            public string Depiler() { Appels++; return "onglet"; }
+            NouveauShell();
+            shell.ActivateTab(AppShell.Tab.Org);
+            var famille = shell.MountedTenantGameObject.GetComponent<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
+            Assert.IsNotNull(famille, "précondition : l'onglet Org monte la Famille");
+            famille.RendreRosterDepuis(new MafiaCleanCity.Operational.Lieutenant.RosterRow[0]);
+            Transform[] noeuds = shell.ContentSlot.GetComponentsInChildren<Transform>(true);
+            Assert.IsTrue(noeuds.Any(t => t.name == "FamilyHeader"), "anti-vacuité : l'en-tête est construit");
+            Assert.IsFalse(noeuds.Any(t => t.name == "Retour"), "deux chevrons à 40 px l'un de l'autre : celui de l'en-tête est retiré");
+        }
+
+        // ── S1-S5 : le retour dessiné dans la coque ──────────────────────────────────────────────────────────────────────
+
+        private Transform NoeudRetour() => shell.TopBar.transform.Find("RetourDuShell");
+
+        [Test]
+        public void S1_CeQuiSeVoitEstCeQuiSeFait()
+        {
+            NouveauShell();
+            var ecarts = new List<string>();
+            bool vuMontre = false, vuEteint = false;
+            foreach ((string nom, Action arriver, string[] attendus) in Etats())
+            {
+                arriver();
+                for (int appui = 0; appui < 8; appui++)
+                {
+                    int montages = shell.MontagesEffectues;
+                    string prevu = shell.ProchainRetour();
+                    if (shell.ProchainRetour() != prevu || shell.MontagesEffectues != montages) ecarts.Add($"{nom} : ProchainRetour a un effet");
+                    shell.SynchroniserLeRetour();
+                    bool voulu = prevu != "racine";
+                    vuMontre |= voulu; vuEteint |= !voulu;
+                    if (shell.TopBar.RetourVisible != voulu || NoeudRetour().gameObject.activeInHierarchy != voulu)
+                        ecarts.Add($"{nom} : prochain « {prevu} », retour visible = {shell.TopBar.RetourVisible}");
+                    string fait = shell.Depiler();
+                    if (fait != prevu) ecarts.Add($"{nom} : prévu « {prevu} », fait « {fait} »");
+                    if (fait == "racine") break;
+                }
+            }
+            Assert.IsTrue(vuMontre && vuEteint, "anti-vacuité : le retour a été observé montré ET éteint");
+            Assert.IsEmpty(ecarts, string.Join("\n", ecarts));
         }
 
         [Test]
-        public void G3_LeChevronDeLaFamille_FaitLeRetourDuShell_EtRienHorsShell()
+        public void S2_UnQuartierChoisi_LeRetourLeReferme()
         {
-            if (EventSystem.current == null) new GameObject("EventSystem_G3", typeof(EventSystem));   // rendu au TearDown (racine neuve)
-            hote = new GameObject("Retour_G3", typeof(RectTransform));
-            var retourGo = new GameObject("Retour", typeof(RectTransform));
-            retourGo.transform.SetParent(hote.transform, false);
-            Image disque = retourGo.AddComponent<Image>();
-            disque.raycastTarget = false;   // l'état de l'en-tête AVANT le branchement : un disque décoratif
-            Button b = MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController.BrancherRetourDuShell(retourGo, disque);
-            Assert.IsTrue(disque.raycastTarget, "le disque reçoit le toucher");
-            Assert.AreEqual(Selectable.Transition.None, b.transition, "aucun changement visuel");
+            if (EventSystem.current == null) new GameObject("EventSystem_S2", typeof(EventSystem));
+            NouveauShell();
+            shell.ActivateTab(AppShell.Tab.Empire);
+            CityMapController carte = shell.MountedTenantGameObject.GetComponent<CityMapController>();
+            carte.MonterPourTest(new List<DistrictDto> { new DistrictDto
+            {
+                id = 1, profile = "verge", index = "1", name_canonical = "Verge-A", name = "La Lisière", block_count = 40,
+                bank_side = "south", control_state = "UNCONTESTED",
+            } });
+            DistrictCellView cellule = carte.VillePeinteRect.GetComponentsInChildren<DistrictCellView>(true).First(v => v.Model.id == 1);
+            ProductionClickSupport.Click(cellule.GetComponent<Button>());
+            Assert.IsTrue(carte.QuartierOuvert, "précondition : le quartier est choisi");
+            Assert.AreEqual("quartier", shell.Depiler());
+            Assert.IsFalse(carte.QuartierOuvert);
+            Assert.AreEqual("racine", shell.Depiler());
+        }
 
-            // contrôle négatif : aucun IRetourDuShell vivant ⇒ le toucher ne fait rien (et ne lève rien)
-            ProductionClickSupport.Click(b);
+        /// <summary>Le premier touché en `p` est le retour ou un de ses descendants.</summary>
+        private bool LeRetourRecoit(Vector2 p)
+        {
+            List<RaycastResult> t = Touches(p);
+            return t.Count > 0 && t[0].gameObject.transform.IsChildOf(NoeudRetour());
+        }
 
-            FauxRetour faux = hote.AddComponent<FauxRetour>();
-            ProductionClickSupport.Click(b);
-            Assert.AreEqual(1, faux.Appels, "le « ‹ » fait UN retour du shell par toucher");
+        // ⚠️ À la résolution du lanceur seulement : ni 1920 ni 2400 ne se posent depuis un test (`ChromeMultiResolutionPlayModeTests`).
+        [UnityTest]
+        public IEnumerator S3_LeRetourRecoitLeToucher_SansAppelDeSynchronisation()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            NouveauShell();
+            yield return null;   // le `Start` du shell lance l'acquisition (port fermé)
+            var mondes = new (string nom, Action arriver)[]
+            {
+                ("la Famille", () => shell.ActivateTab(AppShell.Tab.Org)),
+                ("une entrée de Plus + surimpression", () =>
+                {
+                    shell.ActivateTab(AppShell.Tab.More);
+                    ProductionClickSupport.Click(EntreeDuMenu(0));
+                    shell.MonterLocataireEnSurimpression<DailyReviewScreenController>();
+                }),
+                ("le district", () => shell.EnterDistrict(16)),
+                // l'annonce, assez longue pour occuper la largeur, passe SOUS le retour
+                ("une annonce affichée", () =>
+                {
+                    shell.ActivateTab(AppShell.Tab.Org);
+                    shell.TopBar.Bandeau.Annoncer(AnnonceDuBandeau.ParPriorite(true, "s3", null, null, null)[0], null);
+                }),
+            };
+            foreach ((string nom, Action arriver) in mondes)
+            {
+                arriver();
+                yield return null;
+                yield return null;
+                Assert.IsTrue(shell.TopBar.RetourVisible, $"{nom} : montré par `Update`, sans appel du test");
+                var zone = (RectTransform)NoeudRetour();
+                var coins = new Vector3[4];
+                zone.GetWorldCorners(coins);
+                if (shell.TopBar.Bandeau.Visible)
+                {
+                    var a = new Vector3[4];
+                    ((RectTransform)shell.TopBar.Bandeau.transform).GetWorldCorners(a);
+                    Assert.IsTrue(a[0].x < coins[2].x && a[0].y < coins[2].y && a[2].y > coins[0].y, "précondition : l'annonce recouvre la zone");
+                }
+                else Assert.AreNotEqual("une annonce affichée", nom, "précondition : l'annonce est à l'écran");
+                Vector2 bas = RectTransformUtility.WorldToScreenPoint(null, coins[0]), haut = RectTransformUtility.WorldToScreenPoint(null, coins[2]);
+                float marge = 2f * (haut.x - bas.x) / zone.rect.width;   // 2 px CSS
+                foreach (Vector2 p in new[] { (bas + haut) * 0.5f, new Vector2(bas.x + marge, bas.y + marge), new Vector2(haut.x - marge, bas.y + marge),
+                    new Vector2(bas.x + marge, haut.y - marge), new Vector2(haut.x - marge, haut.y - marge) })
+                    Assert.IsTrue(LeRetourRecoit(p), $"{nom} : le toucher en {p} n'arrive pas au retour");
+                string prevu = shell.ProchainRetour();
+                int montages = shell.MontagesEffectues;
+                ProductionClickSupport.Click(NoeudRetour().GetComponent<Button>());
+                yield return null;
+                Assert.AreNotEqual(montages, shell.MontagesEffectues, $"{nom} : le clic n'a rien dépilé (« {prevu} »)");
+            }
+        }
+
+        private static float BasDepuisLeHaut(RectTransform barre, RectTransform noeud)
+        {
+            var coins = new Vector3[4];
+            noeud.GetWorldCorners(coins);
+            return barre.rect.yMax - barre.InverseTransformPoint(coins[0]).y;
         }
 
         [Test]
-        public void G3_LEnTeteDeLaFamille_BrancheSonChevron()
+        public void S4_LeRetourNePrendRienAuxEcrans_NiASesVoisins()
         {
-            string source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Operational", "Lieutenant", "LieutenantScreenController.cs"));
-            string sansCommentaires = Regex.Replace(source, @"//[^\n]*", "");
-            int debut = sansCommentaires.IndexOf("private void BuildFamilyHeader(", StringComparison.Ordinal);
-            Assert.GreaterOrEqual(debut, 0, "BuildFamilyHeader introuvable : l'en-tête Famille a changé de forme, relire G3");
-            int fin = sansCommentaires.IndexOf("\n        private ", debut + 1, StringComparison.Ordinal);
-            string corps = fin > debut ? sansCommentaires.Substring(debut, fin - debut) : sansCommentaires.Substring(debut);
-            Assert.AreEqual(1, Regex.Matches(corps, @"BrancherRetourDuShell\s*\(").Count,
-                "l'en-tête Famille doit brancher son « ‹ » sur le retour du shell (sinon il redevient décoratif)");
+            NouveauShell();
+            var barre = (RectTransform)shell.TopBar.transform;
+            var zone = (RectTransform)NoeudRetour();
+            var medaillon = (RectTransform)barre.Find("Manometre");
+            var argent = (RectTransform)barre.Find("MoneyCluster");
+            shell.TopBar.MontrerRetour(true);
+            Canvas.ForceUpdateCanvases();
+            Assert.LessOrEqual(BasDepuisLeHaut(barre, zone), BasDepuisLeHaut(barre, medaillon) + 0.5f, "la zone s'arrête au débord du médaillon");
+            Assert.GreaterOrEqual(zone.rect.width, 56f);
+            Assert.GreaterOrEqual(zone.rect.height, 54f);
+            Assert.IsNull(zone.GetComponentInParent<ScrollRect>(), "collant : hors de tout ScrollRect");
+            var d = new Vector3[4];
+            var m = new Vector3[4];
+            ((RectTransform)zone.Find("Disque")).GetWorldCorners(d);
+            medaillon.GetWorldCorners(m);
+            Assert.Less(d[2].x, m[0].x, "le disque ne recouvre pas le médaillon");
+            float x = argent.anchoredPosition.x;
+            shell.TopBar.MontrerRetour(false);
+            Canvas.ForceUpdateCanvases();
+            Assert.AreEqual(x, argent.anchoredPosition.x, 1e-3f, "§C.14 : ARGENT ne bouge pas");
+        }
+
+        [Test]
+        public void S5_EteintQuandIlNeFeraitRien()
+        {
+            NouveauShell();
+            shell.ActivateTab(AppShell.Tab.Empire);
+            shell.SynchroniserLeRetour();
+            Assert.IsFalse(shell.TopBar.RetourVisible, "carte nue");
+            shell.ActivateTab(AppShell.Tab.Org);
+            shell.SynchroniserLeRetour();
+            Assert.IsTrue(shell.TopBar.RetourVisible, "contrôle : sur la Famille, il est montré");
+            shell.CoffreFerme();
+            Assert.IsTrue(shell.CoffreFermeAffiche, "précondition : le coffre est fermé");
+            shell.SynchroniserLeRetour();
+            Assert.IsFalse(shell.TopBar.RetourVisible, "coffre fermé");
         }
 
         // ── F1 (fusion du 26/09 avec B4 de CLIENT-2) ────────────────────────────────────────────────────────────────────

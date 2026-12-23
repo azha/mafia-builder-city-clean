@@ -330,6 +330,24 @@ namespace MafiaCleanCity.Tests
             yield break;
         }
 
+        [UnityTest]
+        public IEnumerator GP_TopBar_RetourDeLaCoque()
+        {
+            List<LigneGp> lignes;
+            try
+            {
+                var barre = MonterSousCanvas<TopBarController>("TopBarGpRetour", out Canvas canvas);
+                barre.MontrerRetour(true);
+                var retour = barre.transform.Find("RetourDuShell").GetComponent<Button>();
+                // S6 : l'appui se VOIT — le voile du bouton, jamais un disque assombri sur lui-même
+                Assert.AreEqual(CasRetour.VoileDuBouton, Retour.Decider(retour, null).Cas);
+                lignes = Relever("TopBar", "retour de la coque", barre.gameObject, canvas);
+            }
+            finally { DetruireMontes(); }
+            Verifier("TopBar/retour de la coque", lignes);
+            yield break;
+        }
+
         // ------------------------------------------------------------------------------ Journal : le pied allumé, puis éteint
         [UnityTest]
         public IEnumerator GP_Journal_PiedAllume()

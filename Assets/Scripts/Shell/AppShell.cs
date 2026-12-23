@@ -564,7 +564,7 @@ namespace MafiaCleanCity.Shell
 
         /// <summary>⛔ GESTE MORT fermé (f2 08/10 nuit, instruit par CLIENT-1) : une décision ACCEPTÉE depuis la carte de tête ou depuis ⑤
         /// (`OnDecisionTranchee`) laissait l'écran tel quel. Le shell referme ce qui est ouvert (⑤ et l'Accueil se dépilent ENSEMBLE vers la
-        /// carte, `Depiler`) puis ROUVRE l'Accueil comme le toucher d'EMPIRE (`RouvrirLAccueil` : relecture de `session/open`, qui ne sert
+        /// carte) puis ROUVRE l'Accueil comme le toucher d'EMPIRE (`RouvrirLAccueil` : relecture de `session/open`, qui ne sert
         /// plus la carte tranchée — terminale côté back). Une frame d'écart : la coroutine du locataire qui annonce finit avant le démontage.</summary>
         public void RelireLAccueilApresUneDecision() { if (this != null) StartCoroutine(RelireLAccueilApresUneDecisionCo()); }
 
@@ -576,7 +576,7 @@ namespace MafiaCleanCity.Shell
             yield return null;
             if (this == null) yield break;
             RelecturesApresDecision++;
-            if (SurimpressionOuverte) Depiler();
+            if (SurimpressionOuverte) DemonterLesSurimpressions();
             yield return null;
             if (SurLaCarteSansRienDessus) RouvrirLAccueil();
         }
@@ -594,7 +594,7 @@ namespace MafiaCleanCity.Shell
         {
             yield return null;   // la coroutine du locataire qui annonce finit avant le démontage (patron de `RelireLAccueilApresUneDecisionCo`)
             if (this == null) yield break;
-            if (SurimpressionOuverte) Depiler();   // ④ et ⑤ se dépilent ENSEMBLE vers la carte
+            if (SurimpressionOuverte) DemonterLesSurimpressions();   // ④ et ⑤ se dépilent ENSEMBLE vers la carte
             yield return null;
             if (this == null) yield break;
             switch (NavigationApresGeste.Pour(ecranServi))
@@ -625,26 +625,69 @@ namespace MafiaCleanCity.Shell
             return detail;
         }
 
-        /// <summary>Geste (2) : dépile UN niveau. Rend ce qui a été dépilé — `surimpression`, `fiche`, `district`, `entree` (du menu
-        /// Plus), `onglet` — ou `racine` quand on est déjà sur la carte (et rien n'est fait).</summary>
+        /// <summary>Geste (2) : dépile UN niveau. Rend ce qui a été dépilé — `lecon`, `surimpression`, `achat`, `fiche`, `district`,
+        /// `entree` (du menu Plus), `onglet`, `quartier` — ou `racine` quand il n'y a rien à quitter (et rien n'est fait).
+        /// ⛔ AUCUNE condition d'état ici : `ProchainRetour` décide seule, sinon le retour visible et le retour fait divergent.</summary>
         public string Depiler()
         {
             EnsureInitialized();
-            if (CoffreFermeAffiche) return "racine";   // la barre d'onglets est éteinte : le seul geste est « Rouvrir le coffre »
-            DistrictInteriorScreenController district = MountedTenantType == typeof(DistrictInteriorScreenController) && MountedTenantGameObject != null
-                ? MountedTenantGameObject.GetComponent<DistrictInteriorScreenController>() : null;
-            if (SurimpressionOuverte)
+            string r = ProchainRetour();
+            switch (r)
             {
-                if (remonterLaRacine != null) remonterLaRacine(); else ExitToCityMap();
-                return "surimpression";
+                case "lecon":
+                    TutorialScreenController lecon = tutorielAuto.GetComponent<TutorialScreenController>();
+                    tutorielAuto = null;   // `Destroy` est différé : un second appui dans la même image ne doit pas la revoir
+                    lecon.ALaFermeture?.Invoke();
+                    break;
+                case "surimpression": DemonterLesSurimpressions(); break;
+                case "achat": DistrictMonte().FermerAchat(); break;
+                case "fiche": DistrictMonte().FermerFiche(); break;
+                case "district": ExitToCityMap(); break;
+                case "entree": ActivateTab(Tab.More); break;   // le menu lui-même ne monte aucun locataire
+                case "onglet": ExitToCityMap(); break;
+                case "quartier": CarteMontee().HideDetail(); break;
             }
-            if (district != null && district.FicheOuverte) { district.FermerFiche(); return "fiche"; }
-            if (district != null || CityTabDistrictId >= 0) { ExitToCityMap(); return "district"; }
-            if (CurrentTab == Tab.More && MountedTenantType != null) { ActivateTab(Tab.More); return "entree"; }   // le menu lui-même ne monte aucun locataire
+            return r;
+        }
+
+        /// <summary>Le nom du niveau que `Depiler` va dépiler, SANS effet (appelée à chaque image par `SynchroniserLeRetour`).</summary>
+        public string ProchainRetour()
+        {
+            if (CoffreFermeAffiche) return "racine";   // la barre d'onglets est éteinte : le seul geste est « Rouvrir le coffre »
+            // La leçon ouverte d'office, tant que rien n'a été monté au-dessus d'elle : elle se ferme seule, l'Accueil reste.
+            // `SurimpressionOuverte` : après un changement d'onglet, `Destroy` est différé et l'hôte vit encore une image.
+            if (SurimpressionOuverte && tutorielAuto != null && SurimpressionsMontees == rangDuTutorielAuto) return "lecon";
+            if (SurimpressionOuverte) return "surimpression";
+            DistrictInteriorScreenController district = DistrictMonte();
+            if (district != null && district.AchatOuvert) return "achat";
+            if (district != null && district.FicheOuverte) return "fiche";
+            if (district != null || CityTabDistrictId >= 0) return "district";
+            if (CurrentTab == Tab.More && MountedTenantType != null) return "entree";
             // Sentinelle `(Tab)(-1)` : rien n'est encore activé (acquisition en cours) — le retour n'y monte rien, sinon il
             // court-circuiterait la garde d'acquisition (l'Accueil ne se poserait plus).
-            if (CurrentTab != Tab.Empire && CurrentTab != (Tab)(-1)) { ExitToCityMap(); return "onglet"; }
+            if (CurrentTab != Tab.Empire && CurrentTab != (Tab)(-1)) return "onglet";
+            CityMapController carte = CarteMontee();
+            if (carte != null && carte.QuartierOuvert) return "quartier";
             return "racine";
+        }
+
+        private DistrictInteriorScreenController DistrictMonte() =>
+            MountedTenantType == typeof(DistrictInteriorScreenController) && MountedTenantGameObject != null
+                ? MountedTenantGameObject.GetComponent<DistrictInteriorScreenController>() : null;
+
+        private CityMapController CarteMontee() =>
+            MountedTenantType == typeof(CityMapController) && MountedTenantGameObject != null
+                ? MountedTenantGameObject.GetComponent<CityMapController>() : null;
+
+        private void DemonterLesSurimpressions()
+        {
+            if (remonterLaRacine != null) remonterLaRacine(); else ExitToCityMap();
+        }
+
+        /// <summary>Le retour dessiné dans la coque n'est montré que s'il ferait quelque chose. Publique pour les gardes.</summary>
+        public void SynchroniserLeRetour()
+        {
+            if (TopBar != null) TopBar.MontrerRetour(ProchainRetour() != "racine");
         }
 
         /// <summary>Le pied de la carte (bascule « Chaleur ») n'est montré que sur la carte NUE : une surimpression (l'Accueil, un détail) le recouvre sans le
@@ -659,6 +702,7 @@ namespace MafiaCleanCity.Shell
         private void Update()
         {
             SynchroniserLePiedDeLaCarte();
+            SynchroniserLeRetour();
             // TD-956, le filet : la piste de `shell.entree` a disparu par un autre chemin (détachée, libérée hors champ) sans `quandFini` ⇒ ContentSlot ne reste JAMAIS sourd.
             if (appuisBloques && !RegieMouvement.EstVivant(entreeOnglet)) RendreLesAppuisAuContenu();
             // Le retour du système Android arrive en `Escape` (Input System) ; `Escape` au clavier dans l'éditeur.
@@ -1987,7 +2031,12 @@ namespace MafiaCleanCity.Shell
             ctrl.PoserEtatServi(etat);
             ctrl.ALaFermeture = () => { if (host != null) Destroy(host); };
             OuverturesAutoDuTutoriel++;
+            tutorielAuto = host;
+            rangDuTutorielAuto = SurimpressionsMontees;   // APRÈS le montage, qui l'a incrémenté
         }
+
+        private GameObject tutorielAuto;
+        private int rangDuTutorielAuto;
 
         /// <summary>Test hook (patron `SurimpressionsMontees`) : nombre d'ouvertures automatiques du tutoriel au lancement.</summary>
         public int OuverturesAutoDuTutoriel { get; private set; }
@@ -2665,6 +2714,7 @@ namespace MafiaCleanCity.Shell
             topBarContentGo.transform.SetParent(echelleGo.transform, false);
             TopBar = topBarContentGo.AddComponent<TopBarController>();
             TopBar.Bandeau.VisibiliteChangee += CederLeTitreDuDistrict;   // ①-3 (r9 M11)
+            TopBar.RetourTouche += () => Depiler();   // le geste d'Android, rien d'autre
 
             // 3) TabBarRoot — the bottom nav strip, LAST sibling (topmost render order).
             BuildTabBar();
