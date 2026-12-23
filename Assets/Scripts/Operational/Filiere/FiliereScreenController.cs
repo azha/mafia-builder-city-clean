@@ -461,13 +461,13 @@ namespace MafiaCleanCity.Operational
                 ? MafiaCleanCity.I18n.Libelle.De("filiere", "sous_titre", "la filière s’écarte de son profil")
                 : Lib("LA CHAÎNE, DE LA TÊTE À LA SORTIE");
 
-            MajCompteur(0, etapes.Length, Lib("ÉTAPES"));
+            MajCompteur(0, etapes.Length);
             // ㊵ B1 (f2 08/10) : le libellé suit l'état que dessine le cadre, selon que le back SERT ou non le compte des étapes
             // propres. MESURÉ (back a0a7672b, `laundering.projection.service.ts`) : `…/pipeline` ne sert que `stages[]` (bande,
             // `terminal`, `has_cash`) — aucun compte. ⇒ la forme des cadres 142/143/145 : « 01 PROPRES », les étapes dont la bande
             // servie est CLEAN, sans dénominateur (plus « 01/4 PROPRE AU BOUT », la forme du seul cadre 146).
-            MajCompteur(1, propres, Lib("PROPRES"));
-            MajCompteur(2, ecarts, Lib("ÉCARTS"));
+            MajCompteur(1, propres);
+            MajCompteur(2, ecarts);
             EcartsAffiches = ecarts;
 
             for (int i = 0; i < etapes.Length; i++)
@@ -645,9 +645,9 @@ namespace MafiaCleanCity.Operational
         {
             ViderListe();
             sousTitre.text = Lib("LA FILIÈRE N'A PAS RÉPONDU");
-            MajCompteurInconnu(0, Lib("ÉTAPES"));
-            MajCompteurInconnu(1, Lib("PROPRES"));
-            MajCompteurInconnu(2, Lib("ÉCARTS"));
+            MajCompteurInconnu(0);
+            MajCompteurInconnu(1);
+            MajCompteurInconnu(2);
             MajPanneau(Lib("CE QU'ON SAIT VRAIMENT"), Lib("Pas de réponse"),
                 Lib("on n'a pas eu de réponse. Ce n'est pas « la filière est vide »\u00A0: c'est « on "
                     + "ne sait pas où elle en est »."));
@@ -697,9 +697,8 @@ namespace MafiaCleanCity.Operational
             sousTitre.text = PlanqueTrouvee
                 ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.vous_n_en_avez_pas_encore", "vous n’en avez pas encore")
                 : MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.aucune_filiere", "aucune filière");
-            MajCompteur(0, 0, Lib("ÉTAPES"));
-            MajCompteur(1, 0, Lib("PROPRES"));
-            MajCompteur(2, 0, Lib("ÉCARTS"));
+            // O13 — une chaîne qui n'existe pas n'a pas de comptes : trois zéros au-dessus de « Aucune filière montée » ne disaient rien.
+            if (bandeDesCompteurs != null) bandeDesCompteurs.SetActive(false);
 
             // ⛔ ÉTAT VIDE FAUX (passe UX 2026-09-26) : « Obtenir une planque » et « il faut une planque » étaient dits à TOUT joueur
             // sans nœud — or le kit de départ DONNE une planque (welcome grant). Quand elle est servie : ce qui est VRAI (table 63,
@@ -1239,9 +1238,9 @@ namespace MafiaCleanCity.Operational
         private void RendreEtatInitial()
         {
             sousTitre.text = Lib("EN ATTENTE");
-            MajCompteurInconnu(0, Lib("ÉTAPES"));
-            MajCompteurInconnu(1, Lib("PROPRES"));
-            MajCompteurInconnu(2, Lib("ÉCARTS"));
+            MajCompteurInconnu(0);
+            MajCompteurInconnu(1);
+            MajCompteurInconnu(2);
             MajPanneau(Lib("CE QU'ON SAIT POUR L'INSTANT"),
                 Lib("La filière n'a pas encore été interrogée"),
                 Lib("ce n'est ni « elle est vide » ni « elle ne répond pas », c'est « pas encore »."));
@@ -1253,6 +1252,7 @@ namespace MafiaCleanCity.Operational
             for (int i = listeRoot.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(listeRoot.GetChild(i).gameObject);
             DireLaChaineVide(null);
+            if (bandeDesCompteurs != null) bandeDesCompteurs.SetActive(true);
             if (pied == null) return;
             for (int i = pied.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(pied.GetChild(i).gameObject);
@@ -1261,21 +1261,30 @@ namespace MafiaCleanCity.Operational
             resultatAccrocher = null;
         }
 
-        private void MajCompteur(int i, int valeur, string libelle)
+        /// <summary>O13 — les trois compteurs nomment des ÉTAPES, accordés au nombre affiché. `=0` : le français dit « étape » à zéro aussi.</summary>
+        private static string LibelleDeCompteur(int i, int n)
+        {
+            var p = new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } };
+            if (i == 0) return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.compteur.etapes", "{n, plural, =0 {étape} one {étape} other {étapes}}", p);
+            if (i == 1) return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.compteur.propres", "{n, plural, =0 {étape propre} one {étape propre} other {étapes propres}}", p);
+            return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.compteur.ecarts", "{n, plural, =0 {étape en écart} one {étape en écart} other {étapes en écart}}", p);
+        }
+
+        private void MajCompteur(int i, int valeur)
         {
             if (compteurNombre[i] == null) return;
             halosDeChiffre[i].SetActive(true);
             compteurNombre[i].text = valeur < 100 ? valeur.ToString("00") : valeur.ToString();
-            compteurLibelle[i].text = libelle;
+            compteurLibelle[i].text = LibelleDeCompteur(i, valeur);
         }
 
         /// <summary>Aucune réponse (ou pas encore) : un tiret, pas « 00 » — un zéro affirme « aucun ».</summary>
-        private void MajCompteurInconnu(int i, string libelle)
+        private void MajCompteurInconnu(int i)
         {
             if (compteurNombre[i] == null) return;
             halosDeChiffre[i].SetActive(false);   // la lueur a la forme d'un chiffre, pas d'un tiret
             compteurNombre[i].text = "—";
-            compteurLibelle[i].text = libelle;
+            compteurLibelle[i].text = LibelleDeCompteur(i, 2);   // inconnu : le pluriel
         }
 
         private void MajPanneau(string sur, string titre, string texte)
@@ -1297,6 +1306,7 @@ namespace MafiaCleanCity.Operational
         private readonly TextMeshProUGUI[] compteurNombre = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] compteurLibelle = new TextMeshProUGUI[3];
         private readonly GameObject[] halosDeChiffre = new GameObject[3];
+        private GameObject bandeDesCompteurs;   // éteinte sur la chaîne vide, rallumée par tout autre rendu (`ViderListe`)
         private TextMeshProUGUI pannSur, pannTitre, pannTexte;
 
         /// <summary>Item 0.6 — les littéraux statiques de ㊵ passent par `filiere.bloc.<slug>`.</summary>
@@ -1362,6 +1372,7 @@ namespace MafiaCleanCity.Operational
 
             // Les trois compteurs
             GameObject bande = NouveauUI("Compteurs", racine.transform);
+            bandeDesCompteurs = bande;
             // ⛔ HAUTEUR DONNÉE À LA BANDE — omise à la première écriture, et la capture l'a
             // montrée tout de suite : les trois compteurs s'étiraient sur 600 px. Leur
             // `HorizontalLayoutGroup` a `childForceExpandHeight`, donc sans hauteur propre la
