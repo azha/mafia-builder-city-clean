@@ -2497,12 +2497,13 @@ namespace MafiaCleanCity.CityMap
                                                        "{type} · {district}, îlot {block}, n° {rang}", p);
         }
 
-        /// <summary>Le mot d'une puce de parcelle : le nom servi (« Sille 12 »), sinon les coordonnées « x,y ». Le prédicat porte sur CHAQUE
+        /// <summary>Le mot d'une puce de parcelle : le nom servi (« Sille 12 »), sinon le numéro d'îlot (`block_id`), jamais « x,y ». Le prédicat porte sur CHAQUE
         /// param : un objet imbriqué non nul à champs vides imprimerait « {rue} {lot} ».</summary>
         public static string NomDeParcelle(DistrictInteriorBlockDto bloc)
         {
             BlockNameParamsDto pr = bloc.name_i18n != null ? bloc.name_i18n.@params : null;
-            if (pr == null || string.IsNullOrEmpty(pr.rue) || string.IsNullOrEmpty(pr.lot)) return bloc.x + "," + bloc.y;
+            if (pr == null || string.IsNullOrEmpty(pr.rue) || string.IsNullOrEmpty(pr.lot))
+                return bloc.block_id.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var p = new Dictionary<string, string> { { "rue", pr.rue }, { "lot", pr.lot } };
             return MafiaCleanCity.I18n.Libelle.Gabarit("game.fiction.block.name", "{rue} {lot}", p);
         }
@@ -2808,7 +2809,7 @@ namespace MafiaCleanCity.CityMap
         //   · UN point d'entrée, dans la TÊTE de l'écran (sous le titre du district, souligné comme la tête de la fiche) : il n'existe QUE si le back sert
         //     `purchase_options` (forme G) — clé absente ⇒ l'arbre d'avant, octet pour octet, que les suites de cet écran mesurent ;
         //   · un panneau en SURIMPRESSION (patron `ficheRoot` : dernier frère de la racine, construit à l'ouverture et détruit à la fermeture — la racine
-        //     garde ses nœuds nommés tant qu'il est fermé) : le TYPE (nom `building.type.*`) + sa BANDE de prix, puis les parcelles libres par leur numéro d'îlot ;
+        //     garde ses nœuds nommés tant qu'il est fermé) : le TYPE (nom `building.type.*`) + sa BANDE de prix, puis les parcelles libres par leur nom servi, sinon leur numéro d'îlot ;
         //   · ⛔ AUCUNE cellule de parcelle sur le diorama (TD-1229) : la géométrie que 38 suites mesurent n'est pas touchée ;
         //   · l'achat passe par le CONTRAT `IAcheteurDeLocal` (le shell lance `BuildingCardClient`, que `CityMap` ne voit pas) ;
         //   · le coût est DIT avant l'appui (argent propre + la décision de structure du jour), sans montant (R2.2).
@@ -3101,7 +3102,7 @@ namespace MafiaCleanCity.CityMap
                 AjouterHauteur(b.gameObject, FD(AchatLigneCss));
             }
 
-            // ── les parcelles LIBRES, par leur numéro d'ÎLOT (O13) : celui que portera le local acheté (« … , îlot {n} ») ; `x,y` désignait une grille que rien ne montre ──
+            // ── les parcelles LIBRES, par leur NOM servi, sinon leur numéro d'ÎLOT (O13) : celui que portera le local acheté (« … , îlot {n} ») ; `x,y` désignait une grille que rien ne montre ──
             NouveauTexteDAchat("LibelleParcelles", liste.transform, MafiaCleanCity.I18n.Libelle.Gabarit("immobilier.parcelle.titre", "Terrains vagues, par numéro d’îlot"),
                                AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
             GameObject grille = NewUI("Parcelles", liste.transform);

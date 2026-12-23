@@ -293,9 +293,9 @@ namespace MafiaCleanCity.CityMap.Tests
 
         [TestCase("")]
         [TestCase(",\"name_i18n\":null")]
-        public void N2_SansNomServi_LaPuceGardeXY(string nameI18n)
+        public void N2_SansNomServi_LaPuceDitLeNumeroDIlot(string nameI18n)
         {
-            Assert.AreEqual("5,0", PremierePuce(nameI18n).text, "ni blanc ni accolades : les coordonnées");
+            Assert.AreEqual("1506", PremierePuce(nameI18n).text, "ni blanc, ni accolades, ni coordonnées « 5,0 » : le numéro d'îlot");
         }
 
         /// <summary>La plus longue étiquette de chacune des 18 rues (design §3) tient dans la puce, à la largeur du téléphone de test (la largeur

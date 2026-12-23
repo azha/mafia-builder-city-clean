@@ -111,7 +111,7 @@ namespace MafiaCleanCity.CityMap
         public int x;
         public int y;
         /// <summary>Le NOM de la parcelle (`game.fiction.block.name`, « Sille 12 ») — ADDITIF, servi par `lot/nom-parcelle-2026-12-23`
-        /// (b5731504, non fusionné au 23/12). Absent ou `null` ⇒ la puce garde « x,y ».</summary>
+        /// (b5731504, non fusionné au 23/12). Absent ou `null` ⇒ la puce dit le numéro d'îlot (`block_id`).</summary>
         public BlockNameI18nDto name_i18n;
     }
 
