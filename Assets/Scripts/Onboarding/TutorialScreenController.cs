@@ -168,6 +168,9 @@ namespace MafiaCleanCity.Onboarding
 
         /// <summary>L'opacité CSS du voile de la leçon posée SUR l'Accueil : ce dont elle parle doit rester lisible dessous.</summary>
         private const float OpaciteCssDuVoileSurLAccueil = 0.70f;
+        /// <summary>Le fond sur lequel l'opacité est convertie pour le mélange linéaire : la ville de l'Accueil, presque partout entre 16 et 40 sur 255 (mesuré sur planche). L'ajustement « fond quelconque »
+        /// vise l'écart maximal, donc les fonds clairs : ici il rendait la ville indistincte de la plaque (juge visuel, B2).</summary>
+        private static readonly Color FondSombreDeLAccueil = new Color(40f / 255f, 40f / 255f, 40f / 255f);
 
         /// <summary>Ouverture AUTOMATIQUE seulement (le shell l'appelle avant `PoserEtatServi`) : le voile devient translucide et la `Plaque` reçoit son fond opaque et son
         /// filet or. Le toucher reste capté par le voile : deux écrans touchables à la fois, non.</summary>
@@ -175,7 +178,7 @@ namespace MafiaCleanCity.Onboarding
         {
             Init();
             Color c = DesignTokens.Current.surfaceBase;
-            c.a = ProceduralUI.AlphaVoileSurFondQuelconque(c, OpaciteCssDuVoileSurLAccueil, out _);
+            c.a = ProceduralUI.AlphaSrgbVersLineaire(c, FondSombreDeLAccueil, OpaciteCssDuVoileSurLAccueil);
             voile.color = c;
             if (plaque.GetComponent<Image>() != null) return;
 
@@ -345,7 +348,7 @@ namespace MafiaCleanCity.Onboarding
                 bool premiereLecon = PremiereLecon(Etat);
                 TextMeshProUGUI sur = Texte(corps, "Titre2",
                       premiereLecon ? MafiaCleanCity.I18n.Libelle.Gabarit("tutoriel.vide.une_premiere_lecon_vous_attend", "Une première leçon vous attend.") : Lib("À découvrir"),
-                      Px(7.5f), Eteint, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+                      Px(7.5f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);   // `Eteint` tombait à 4,34:1 sur la plaque (juge visuel, B3)
                 sur.characterSpacing = premiereLecon ? 0f : 14f;
                 sur.fontStyle = premiereLecon ? FontStyles.Normal : FontStyles.UpperCase;
                 // Le TEXTE servi du tutoriel (D10-h close) — jamais l'identifiant.
