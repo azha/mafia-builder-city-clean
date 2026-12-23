@@ -259,6 +259,8 @@ namespace MafiaCleanCity.Shell
             RefusRendu = client.DernierePhraseDeRefus
                          ?? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.la_decision_n_a_pas_ete_prise", "La décision n\u2019a pas été prise.");
             if (stateText != null) { stateText.text = RefusRendu; Track(RefusRendu); Visibilites(); }
+            // Le refus du plafond se PUBLIE (patron ㉜) : les autres écrans à jeton s'éteignent sans attendre leur propre refus. Ici, et non dans `LeverLApres` : la carte des rapports passe par ce commit sans lever d'après-geste.
+            if (client.DerniereCleDeRefus == JetonDeStructure.CleRefusDuCap) JetonDeStructure.Publier(JetonDeStructure.Utilises, true);
             // le back a SERVI la clé du refus : c'est un cadre d'après-geste (carte qui reste, déjà tranchée, disparue, rien à agir) — le shell le monte dans ⑤
             if (leverLApresSurRefus) LeverLApres(new ApresGesteHl.IssueDuGeste { Carte = CurrentCard, CleDeRefus = client.DerniereCleDeRefus, PhraseDeRefus = client.DernierePhraseDeRefus });
         }
@@ -280,8 +282,6 @@ namespace MafiaCleanCity.Shell
         private bool LeverLApres(ApresGesteHl.IssueDuGeste issue)
         {
             DerniereVue = null;
-            // Le refus du plafond se PUBLIE (patron ㉜) : les autres écrans à jeton s'éteignent sans attendre leur propre refus.
-            if (issue.CleDeRefus == JetonDeStructure.CleRefusDuCap) JetonDeStructure.Publier(JetonDeStructure.Utilises, true);
             ApresGesteHl.VueApres vue = ApresGesteHl.Vue(issue, CurrentCard != null ? CurrentCard.target_count : 0, FileEnAttente, budgetServi);
             if (vue == null) return false;
             DerniereVue = vue;

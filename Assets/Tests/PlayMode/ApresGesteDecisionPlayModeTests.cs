@@ -382,7 +382,11 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsEmpty(fautes, "le tampon coupe le titre :\n" + string.Join("\n", fautes));
         }
 
-        /// <summary>E-2 — le mot du tampon tient sur UNE ligne, dans les deux langues (mot servi).</summary>
+        /// <summary>La plus grande largeur du tampon, avant rotation, en px CSS : la boîte prévue par le design (≈ 109 × 59 une fois tournée de 18°) en fait ≈ 106.</summary>
+        private const float LargeurMaxDuTamponCss = 110f;
+
+        /// <summary>E-2 — le mot du tampon tient sur UNE ligne, dans les deux langues (mot servi), DANS la largeur prévue. Le compte de lignes seul ne suffit pas : le retour à la ligne est éteint et la
+        /// boîte s'élargit avec le mot, un mot trop long ferait donc un tampon trop large, jamais deux lignes. Contrôle : un mot deux fois plus long dépasse.</summary>
         [UnityTest]
         public IEnumerator E2_LeMotDuTamponTientSurUneLigne()
         {
@@ -396,6 +400,13 @@ namespace MafiaCleanCity.Shell.Tests
                 mot.ForceMeshUpdate();
                 Assert.AreEqual(langue == "fr" ? TamponFr : TamponEn, mot.text, "le mot servi de la langue");
                 Assert.AreEqual(1, mot.textInfo.lineCount, langue);
+                RectTransform boite = (RectTransform)e.CarteRect.Find("TamponDiag");
+                float LargeurCss() { LayoutRebuilder.ForceRebuildLayoutImmediate(boite); return boite.rect.width * 300f / 1280f; }
+                float servie = LargeurCss();
+                Assert.Greater(servie, 40f, langue + " : la boîte est mise en page (anti-vacuité)");
+                Assert.LessOrEqual(servie, LargeurMaxDuTamponCss, langue + " : le mot servi tient dans la largeur prévue");
+                mot.text = mot.text + mot.text;
+                Assert.Greater(LargeurCss(), LargeurMaxDuTamponCss, langue + " : CONTRÔLE, un mot trop long doit dépasser");
             }
         }
 

@@ -73,7 +73,7 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual(ApresGesteHl.EtatDuJeton.Libre, Vue(AutreCle).Jeton, "CONTRÔLE : même budget, autre refus ⇒ libre");
         }
 
-        /// <summary>A-2, ④. Le refus passe par `RequestCommit` → `LeverLApres` : le test ne publie que l'état d'AVANT.</summary>
+        /// <summary>A-2, ④. Le refus passe par `RequestCommit` → `Commettre` : le test ne publie que l'état d'AVANT.</summary>
         [UnityTest]
         public IEnumerator A2_LeRefusDuPlafond_SePublie_ParLaCarteDeTete()
         {
