@@ -14,12 +14,12 @@ namespace MafiaCleanCity.Operational.Selling
     // ⛔⛔ LE PLUS GROS TROU MESURÉ DU CORPUS : on cuit, on convoie, on se fait arrêter — et AUCUN
     // écran ne permettait de vendre. C'est le bout de la chaîne, là où l'argent rentre.
     //
-    // MATIÈRE — sept clés, TOUTES DES BANDES (R2.2, zéro scalaire) :
+    // MATIÈRE — les valeurs de sim sont des BANDES ; la caisse sert AUSSI son montant exact (`float_cents`, P6), écrit dans la fiche :
     // · la marchandise en pastille (`substance`) · la caisse en JAUGE À CRANS (`cash_band`) ·
     // · la marge en QUATRE TRAITS (`margin_band`) · l'activité en état (`activity_band`).
     // ⚠️ La jauge est à CRANS et pas continue, et ce n'est pas un choix graphique : les paliers du
     // back sont DISCRETS (NONE|LOW|MODERATE|HIGH|FULL). *Une barre continue mentirait sur la
-    // précision de la donnée* — elle laisserait croire à un montant là où il n'y a qu'un palier.
+    // précision de la donnée* — le palier reste le palier, le montant s'écrit à côté, en chiffres.
     //
     // ⛔⛔ ÉNONCÉ PÉRIMÉ, RETIRÉ LE 2026-09-07. Ce bloc affirmait que la table des planques
     // n'avait aucun écrivain de production. Re-mesuré dans le back : le don de bienvenue en crée

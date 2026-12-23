@@ -63,7 +63,7 @@ namespace MafiaCleanCity.Operational.Selling
     [System.Serializable] public class DealerNomParamsDto { public string prenom; }
     [System.Serializable] public class DealerNomI18nDto { public string key; public DealerNomParamsDto @params; }
 
-    /// <summary>La RÉPONSE de la collecte — 7 clés depuis P6 (`selling.controller.ts`, `collected_cents` / `remaining_cents` en chaînes) : `dealer_id`, `safehouse_id`, `collected_band`, `remaining_band` (`DealerCashBand`, liste fermée
+    /// <summary>La RÉPONSE de la collecte — 7 clés depuis P6 (`selling.controller.ts`), dont `collected_cents` / `remaining_cents` en chaînes ; les 5 autres : `dealer_id`, `safehouse_id`, `collected_band`, `remaining_band` (`DealerCashBand`, liste fermée
     /// NONE|LOW|MODERATE|HIGH|FULL, FRACTIONS DU PLAFOND DU DEALER, jamais un montant), `dealer_name_i18n`. Forme G : déclarées
     /// AVANT d'être servies ; un back antérieur au lot ne sert que `safehouse_id` — les bandes arrivent alors à null et l'écran garde
     /// sa phrase d'avant.</summary>
