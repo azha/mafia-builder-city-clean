@@ -227,15 +227,22 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsNotEmpty(violations, "CONTRÔLE POSITIF : sans `preferredWidth = 0`, un texte long à gauche fait glisser la couture et la garde le voit");
         }
 
+        /// <summary>Un mot témoin, distinct du repli « Lire maintenant » : sans quoi le test ne départagerait pas le servi du repli.</summary>
+        private const string MotServiDesRapports = "Passer les rapports en revue (témoin)";
+
         [UnityTest]
         public System.Collections.IEnumerator Etat3_LaCarteDesRapportsEstReconnue()
         {
             var hl = Monter<HighestLeverageCardController>();
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "hl.option.autonomy_reports.review_now", MotServiDesRapports }, { "hl.option.autonomy_reports.leave_pending", "Laisser en attente (témoin)" },
+            });
             var carte = Carte("AUTONOMY_REPORTS_PENDING", "hl.option.autonomy_reports.review_now", "hl.option.autonomy_reports.leave_pending");
             hl.SetPayload(null, carte, null);
             Assert.IsTrue(hl.EstCarteDesRapports);
             // Table 45 : [Lire maintenant] OUVRE les rapports (pas le tampon, caché). [Laisser en attente] (= skip) est RETIRÉ (f2 08/10 nuit).
-            Assert.AreEqual(MafiaCleanCity.I18n.Libelle.Gabarit(carte.options[0].label, "—"), hl.LibelleLire);
+            Assert.AreEqual(MotServiDesRapports, hl.LibelleLire, "le mot SERVI de l'option 0");
             CollectionAssert.DoesNotContain(hl.LibellesDesBoutons.ToList(), MafiaCleanCity.I18n.Libelle.Gabarit(carte.options[1].label, "—"),
                 "[Laisser en attente] n'est plus un bouton");
             Assert.IsFalse(hl.TamponVisible, "la carte des rapports ne se tamponne pas d'ici");
@@ -257,10 +264,19 @@ namespace MafiaCleanCity.Shell.Tests
         public void Etat3b_LaCarteDesRapportsSansOptions_LeGesteDitQuandMemeCeQuIlFait()
         {
             var hl = Monter<HighestLeverageCardController>();
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "hl.option.autonomy_reports.review_now", MotServiDesRapports }, { "hl.option.autonomy_reports.leave_pending", "Laisser en attente (témoin)" },
+            });
             var avec = Carte("AUTONOMY_REPORTS_PENDING", "hl.option.autonomy_reports.review_now", "hl.option.autonomy_reports.leave_pending");
             hl.SetPayload(null, avec, null);
-            string servi = MafiaCleanCity.I18n.Libelle.Gabarit(avec.options[0].label, "—");
+            string servi = MotServiDesRapports;
             Assert.AreEqual(servi, hl.LibelleLire, "avec ses deux options, le geste porte l'option servie (inchangé)");
+
+            // Option présente mais mot NON servi : le repli nommé, jamais un tiret (O21, producteur unique `GestesDeLaCarte`).
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            hl.SetPayload(null, avec, null);
+            Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("accueil", "carte", "Lire maintenant"), hl.LibelleLire, "mot non servi : « Lire maintenant »");
 
             // Sans options (carte fabriquée du harnais, ou back qui n'en sert pas) : jamais une pilule SANS mot (planche A01 du 08/10).
             var sans = Carte("AUTONOMY_REPORTS_PENDING", "a", "b");

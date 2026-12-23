@@ -796,6 +796,7 @@ namespace MafiaCleanCity.Shell
             // ── « laisser » : la ligne d'or AU-DESSUS de la plaque (cadre 5) — le second geste, à appui long. Un nœud à elle : la ligne-or de
             // l'après-geste répond au toucher simple et ramène à l'Accueil.
             laisser = LigneDOr("Laisser", out laisserLibelle, out laisserSous);
+            laisser.SetActive(false);   // posée par `PoserLesGestes`, et seulement s'il y a un second geste
             laisserLibelle.enableWordWrapping = true;
             BoutonLaisser = laisser.AddComponent<LongPressButton>();
             BoutonLaisser.OnLongPressCompleted += () => Choisir(1);
@@ -924,7 +925,7 @@ namespace MafiaCleanCity.Shell
             dj.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             LayoutElement dle = dj.AddComponent<LayoutElement>();
             dle.flexibleHeight = 0f;
-            // le MOT est posé par `AfficherApresGeste` (jamais à la construction : ⑤ est monté « avant », et un `Libelle.De` ici compterait un repli à l'ARRIVÉE — garde ZeroRepli)
+            // le MOT est posé par `AfficherApresGeste`, pas à la construction : tant qu'aucun geste n'a eu lieu, la pastille n'a rien à dire
             TextMeshProUGUI djTexte = Texte(dj.transform, "Mot", "", Px(6.5f), Rouge,
                                             DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             djTexte.fontStyle |= FontStyles.UpperCase;

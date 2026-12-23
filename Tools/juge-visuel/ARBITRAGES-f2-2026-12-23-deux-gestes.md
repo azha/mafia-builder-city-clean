@@ -5,3 +5,5 @@
   Un écart de TEXTE entre maquette et capture sur ces deux gestes est ASSUMÉ. La forme (plaque, ligne d'or, ordre, matière) reste jugée.
 - La maquette ne dessine qu'une carte : les cartes à un seul geste (rapports, « Prendre acte ») n'ont pas de ligne d'or.
 - Design : `docs/superpowers/specs/2026-12-23-decision-deux-gestes.md` (dépôt back).
+- Déviation du lot : sur ④ aussi, la pilule de la carte des rapports dit « Lire maintenant » quand le mot de l'option n'est pas servi (un tiret avant).
+  C'est le repli de la table du design §1.1, partagé par les deux écrans.

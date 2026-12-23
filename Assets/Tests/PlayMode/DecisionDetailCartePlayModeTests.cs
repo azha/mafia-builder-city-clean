@@ -520,6 +520,9 @@ namespace MafiaCleanCity.Shell.Tests
         [Category("DecisionCarte")]
         public IEnumerator F7_LeGestePrincipal_EstLaPlaqueLaiton_OrAuMilieu_EncreSombre_RenduSurLesPixels()
         {
+            // la plaque à DEUX lignes, comme en jeu : sans conséquence servie elle n'en aurait qu'une, et les bandes mesurées plus bas viseraient autre chose
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+                { { "hl.option.autonomy_reports.review_now.projected_consequence", "Vous ouvrez les rapports : chaque point attend votre choix, rien n’est tranché à votre place." } });
             var banc = new Banc(540, 960);
             Texture2D t = null;
             try

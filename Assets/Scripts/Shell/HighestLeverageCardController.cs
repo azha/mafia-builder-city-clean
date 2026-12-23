@@ -419,8 +419,8 @@ namespace MafiaCleanCity.Shell
                 else
                 {
                     if (surtitreText != null) surtitreText.text = Lib("carte", "Ce qu’on peut faire");
-                    if (agirLabel != null) agirLabel.text = agir;
-                    if (laisserLabel != null) laisserLabel.text = laisser;
+                    if (agirLabel != null) agirLabel.text = gestes[0].Libelle;
+                    if (laisserLabel != null) laisserLabel.text = gestes[1].Libelle;
                     if (consequenceRecommandationText != null) consequenceRecommandationText.text = gestes[0].Consequence;
                     if (consequenceAlternativeText != null) consequenceAlternativeText.text = gestes[1].Consequence;
                     Track(consequenceRecommandationText != null ? consequenceRecommandationText.text : null);

@@ -261,9 +261,8 @@ namespace MafiaCleanCity.Shell.Tests
             float fin = Time.realtimeSinceStartup + 15f;
             while (e.DerniereErreur == null && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsNotNull(e.DerniereErreur, "prémisse : le port fermé a échoué");
-            yield return null;
-            // CONTRÔLE : après l'échec, un nouvel appel compte
-            e.StartCoroutine(e.Commit(HlCardClient.OptionAgir));
+            // CONTRÔLE : après l'échec, un nouvel appel compte. L'erreur est posée par la coroutine fille ; la mère rend le verrou quelques images plus tard au plus.
+            for (int i = 0; i < 10 && e.CommitCount < 2; i++) { yield return null; e.StartCoroutine(e.Commit(HlCardClient.OptionAgir)); }
             Assert.AreEqual(2, e.CommitCount);
         }
 
