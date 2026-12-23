@@ -348,19 +348,33 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
+        // ⚠️ AMENDÉ (23/12, CLIENT-2) : à 1920 la bande de scène CÈDE (`CederLaScene`, f940baef) et les quatre plaques tiennent entières ;
+        //    l'écran ne défile plus. La garde dit les deux choses : à 1920 la dernière plaque se voit sans geste ; sur un téléphone plus
+        //    COURT (1080×1700), où la cession ne suffit plus, la liste défile au doigt.
         [UnityEngine.TestTools.UnityTest, Timeout(120000)]
-        public System.Collections.IEnumerator L6c_CeQueVousAvezConfie_Jour1_A1920_LeDoigtFaitDefilerJusquALaDernierePlaque()
+        public System.Collections.IEnumerator L6c_CeQueVousAvezConfie_Jour1_A1920_ToutTientSansGlisser()
         {
             using (var tel = new TelephoneDebout(1920))
             {
                 yield return null;
-                DelegationScreenController ecran = tel.Monter<DelegationScreenController>();
-                ecran.RendrePourTest(new GetMetaTaskCategoriesResponseDto
-                {
-                    task_categories = DelegationCatalogue.Live.Select(c => new TaskCategoryRowDto
-                        { category_key = c.cle, mastery_bucket = "NASCENT", delegation_state = "SELF" }).ToArray(),
-                    delegated = new DelegatedSummaryDto[0],
-                }, null, jetonDepense: false);
+                MonterLaDelegationDuJour1(tel);
+                yield return null; yield return null;
+
+                tel.AssertPose("DelegationRoot");
+                ListeDefilante l = LaListe(tel);
+                RectTransform derniere = LePlusBas(tel, "Plaque_", DelegationCatalogue.Live.Length);
+                Assert.IsFalse(l.ContenuDepasse, "à 1920 la scène cède : rien à faire défiler");
+                Assert.IsTrue(TelephoneDebout.DansLaFenetre((RectTransform)l.Defilement.transform, derniere), "la dernière plaque est entière dans la fenêtre");
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest, Timeout(120000)]
+        public System.Collections.IEnumerator L6c_CeQueVousAvezConfie_Jour1_EcranCourt_LeDoigtFaitDefilerJusquALaDernierePlaque()
+        {
+            using (var tel = new TelephoneDebout(1700))
+            {
+                yield return null;
+                MonterLaDelegationDuJour1(tel);
                 yield return null; yield return null;
 
                 tel.AssertPose("DelegationRoot");
@@ -369,6 +383,17 @@ namespace MafiaCleanCity.CityMap.Tests
                 LeDoigtPuisLaCourse(tel, l, derniere, "délégation", null);
                 LeControle(l, "délégation", null);
             }
+        }
+
+        private static void MonterLaDelegationDuJour1(TelephoneDebout tel)
+        {
+            DelegationScreenController ecran = tel.Monter<DelegationScreenController>();
+            ecran.RendrePourTest(new GetMetaTaskCategoriesResponseDto
+            {
+                task_categories = DelegationCatalogue.Live.Select(c => new TaskCategoryRowDto
+                    { category_key = c.cle, mastery_bucket = "NASCENT", delegation_state = "SELF" }).ToArray(),
+                delegated = new DelegatedSummaryDto[0],
+            }, null, jetonDepense: false);
         }
 
         private static ReputationScreenController MonterLeMiroir(TelephoneDebout tel)
@@ -409,7 +434,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private static void LeDoigtPuisLaCourse(TelephoneDebout tel, ListeDefilante l, RectTransform dernier, string ecran, RectTransform bouton)
         {
             RectTransform fenetre = (RectTransform)l.Defilement.transform;
-            Assert.IsTrue(l.ContenuDepasse, $"N°1 ({ecran}, anti-vacuité) : à 1920 le contenu dépasse la fenêtre");
+            Assert.IsTrue(l.ContenuDepasse, $"N°1 ({ecran}, anti-vacuité) : à cette hauteur le contenu dépasse la fenêtre");
 
             var sourds = new List<string>();
             foreach (Vector2 p in Grille(fenetre))
