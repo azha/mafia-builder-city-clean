@@ -165,7 +165,7 @@ namespace MafiaCleanCity.Operational.Tests
     /// <summary>A-2 sur la pile, PAR LES BOUTONS : compte neuf → ㉙ → « Recruter un nouveau lieutenant » → le bouton de recrutement du
     /// panneau → la liste servie compte un gros bras → ㉙ rechargé le propose et les familles se choisissent. Un `client.Recruit("MUSCLE")`
     /// direct ne prouverait rien : c'est ainsi que le trou est passé (`ConflitReel`).</summary>
-    [Category("GrosBrasReel")]
+    [Category("RecrueReelle")]
     public class GrosBrasReelPlayModeTests
     {
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;
