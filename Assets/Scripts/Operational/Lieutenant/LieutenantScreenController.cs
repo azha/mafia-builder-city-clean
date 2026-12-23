@@ -861,39 +861,25 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 });
         }
 
-        /// <summary>Serialize the authored rules and ATTACH them (POST .../behavior-script). On 200 → outcome
-        /// "Attaché ✓", clear diagnostics, and RefreshBands() so the status updates (rule_count_band → FEW +
-        /// script_source round-trips); on a non-2xx → RenderDiagnostics. No-ops when nothing has been recruited.</summary>
+        /// <summary>ATTACH the authored rules. Le `source` posté est le `script_source` RELU, entier, plus les règles de l'éditeur
+        /// (`RegleSource.Ajouter`) — attacher n'efface jamais une règle servie (design 2026-12-22 §6.2). 200 → « Attaché ✓ », l'éditeur se
+        /// vide (sinon la 2ᵉ attache reposterait la même règle), relecture ; refus → RenderDiagnostics.</summary>
         public IEnumerator AttachRules()
         {
             EnsureInitialized();
             if (!IsAuthenticated) { SetOutcome(Lib("Connectez-vous d'abord."), AccentSevere); yield break; }
             if (string.IsNullOrEmpty(LastRecruitedId)) { SetOutcome(Lib("Recrutez d'abord un lieutenant."), AccentModerate); yield break; }
 
-            string source = RuleModel.SerializeRules(rules);
-            bool attached = false;
-            yield return client.AttachScript(LastRecruitedId, source, Token,
-                onAttached: () =>
+            string neuves = RuleModel.SerializeRules(rules);
+            yield return PosterDepuisLeSourceServi(
+                servies => RegleSource.Ajouter(servies.script_source, neuves),
+                onAttache: () =>
                 {
-                    if (Destroyed) return;
-                    attached = true;
                     ClearDiagnostics();
                     SetOutcome(Lib("Attaché ✓"), AccentMild);
+                    SetRules(null);
                 },
-                onInvalid: (code, details, msg) =>
-                {
-                    if (Destroyed) return;
-                    Debug.LogError($"[Lieutenant] attach rejected ({code}): {msg}");
-                    RenderDiagnostics(details, client.DernierePhraseDeRefus);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
-                });
-
-            // The POST is a network round-trip; bail before any further UI/coroutine if torn down by a teardown.
-            if (Destroyed) yield break;
-
-            // On a successful attach, pull the fresh bands so the Status section reflects the new script (rule_count_band
-            // → FEW + the script_source round-trips). RefreshBands has its own auth/recruit/Destroyed guards.
-            if (attached) yield return RefreshBands();
-            if (attached && !Destroyed) yield return RafraichirBlocageRecrutement();   // TD-878 : cette attache a pu dépenser le budget du jour
+                onRefus: (code, details) => RenderDiagnostics(details, client.DernierePhraseDeRefus));   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran
         }
 
         // Render the structured DSL diagnostics (the 422 `details`) as readable lines in the diagnostics area, plus the
@@ -3490,7 +3476,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             EnsureInitialized();
             ModeOrdre = !ModeOrdre;
-            if (ModeOrdre) SetRules(new List<RuleRow> { NewDefaultRule() });
+            // Entrer sème UNE règle par défaut ; sortir la retire — sinon « Attacher », ré-affiché, l'ajouterait au script (design §6.5).
+            SetRules(ModeOrdre ? new List<RuleRow> { NewDefaultRule() } : null);
             MajModeOrdre();
         }
 
@@ -3540,6 +3527,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (decisionsRefusText != null) decisionsRefusText.text = "";
             ClearDiagnostics();
             ModeOrdre = false;
+            SetRules(null);   // la règle de l'ordre n'est pas une règle à attacher (design §6.5)
             MajModeOrdre();
             // Signer engage le premier cycle (TD-1330). Un refus du plan n'annule pas l'ordre : il se dit à part, l'ordre reste signé.
             if (!string.IsNullOrEmpty(ordreId)) yield return CreerLePlan(ordreId, apresSignature: true);

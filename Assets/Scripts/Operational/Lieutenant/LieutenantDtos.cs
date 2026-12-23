@@ -63,6 +63,47 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public string target_building_id;  // dispatch destination on the new assignment
     }
 
+    // `rule_vocabulary` (design 2026-12-22 §3 ; back `rule-vocabulary.ts`). `kind` est lu en CHAÎNE : une valeur inconnue dégrade, elle ne jette pas.
+    [Serializable]
+    public class RegleVocabulaireDto
+    {
+        public string phrase_key;
+        public RegleSituationDto[] situations;
+        public RegleGesteDto[] gestes;
+        public RegleRangeeDto[] rules;
+    }
+
+    [Serializable]
+    public class RegleSituationDto
+    {
+        public string key;
+        public string label_key;
+        public string trigger_kind;     // STATE | EVENT
+        public string comparator;
+        public string value;            // composé dans le DSL, JAMAIS affiché (D3)
+        public string requires_geste;   // "" = situation de la phrase principale
+    }
+
+    [Serializable]
+    public class RegleGesteDto
+    {
+        public string key;
+        public string label_key;
+        public int priority;
+        public string[] situations;
+    }
+
+    [Serializable]
+    public class RegleRangeeDto
+    {
+        public int index;
+        public string kind;             // PHRASE | AVANCEE | ORPHELINE | INDETERMINE
+        public string situation_key;
+        public string geste_key;
+        public int priority;
+        public string source_text;      // la tranche du script qui écrit la rangée ; vide quand elle n'est pas prouvée
+    }
+
     // POST /v1/lieutenants/:id/behavior-script[/validate]  { source }  (the player-authored DSL text — T3).
     [Serializable]
     public class BehaviorScriptRequest
@@ -119,6 +160,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public string op_state_band;    // PAUSED | ACTIVE | IDLE — the delegated operational state band
         public string rule_count_band;  // NONE | FEW | MANY — the behavior-script rule count as a band (never the raw count)
         public string script_source;    // the player-authored DSL text (the ONE explicitly-allowed non-band field; "" if none)
+        /// <summary>« Écrire une règle » (design back 2026-12-22 §3, B1) : les mots servis + une rangée par règle stockée. Un back d'avant le lot
+        /// ne sert pas la clé : objet absent et tableaux vides se lisent pareil (« pas de feuille, pas de liste »).</summary>
+        public RegleVocabulaireDto rule_vocabulary;
         // ----- Phase-11 tenure-inertia bands (NEW; A5 backend contract — closed-domain band STRINGS, never a raw scalar) -----
         public string tenure_bucket;          // FRESH | ACCLIMATED | SEASONED | SENIOR | ENTRENCHED — DERIVED from the BO-only streak (raw tenure_score NEVER escapes)
         public string script_revision_cost;   // COST_1 | COST_2 | COST_3 | COST_MAX — how expensive re-scripting is (the inertia COST), DERIVED from the bucket
