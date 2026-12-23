@@ -519,7 +519,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 for (int i = 0; i < texte.textInfo.characterCount; i++)
                 {
                     TMP_CharacterInfo g = texte.textInfo.characterInfo[i];
-                    if (!g.isVisible || !char.IsDigit(g.character)) continue;
+                    if (i <= texte.text.IndexOf('·') || !g.isVisible || !char.IsDigit(g.character)) continue;   // après le point médian : le montant, pas « 5 j »
                     Vector2 bas = c.InverseTransformPoint(texte.transform.TransformPoint(g.bottomLeft));
                     Vector2 haut = c.InverseTransformPoint(texte.transform.TransformPoint(g.topRight));
                     int x0 = Mathf.Max(0, Mathf.FloorToInt((bas.x - c.rect.xMin) / c.rect.width * W)), x1 = Mathf.Min(W - 1, Mathf.CeilToInt((haut.x - c.rect.xMin) / c.rect.width * W));
