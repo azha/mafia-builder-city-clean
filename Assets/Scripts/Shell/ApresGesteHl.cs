@@ -164,7 +164,8 @@ namespace MafiaCleanCity.Shell
                         Issue = Issue.CarteReste, Grave = Lib("carte", "La carte reste sur la table"), Mot = phrase != null ? Lib("carte", AmorceDuRefus) + " " + phrase : repli, MotRouge = true,
                         CarteTranchee = false, Tampon = false, Deja = false,
                         Action = Lib("carte", "Retour à l’accueil"), SousLigne = Lib("carte", "La carte vous attend encore."),
-                        Jeton = Jeton(budget, false),
+                        // Le refus du PLAFOND dit « est prise » : le jeton vaut `Pris`, quel que soit le budget lu à l'ouverture (périmé), y compris `used` = 0.
+                        Jeton = g.CleDeRefus == JetonDeStructure.CleRefusDuCap ? EtatDuJeton.Pris : Jeton(budget, false),
                     };
             }
         }

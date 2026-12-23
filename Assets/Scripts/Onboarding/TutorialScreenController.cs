@@ -166,6 +166,44 @@ namespace MafiaCleanCity.Onboarding
         /// <summary>Couture de test : rend un état fabriqué, sans réseau.</summary>
         public void RendrePourTest(TutorielData etat) => PoserEtatServi(etat);
 
+        /// <summary>L'opacité CSS du voile de la leçon posée SUR l'Accueil : ce dont elle parle doit rester lisible dessous.</summary>
+        private const float OpaciteCssDuVoileSurLAccueil = 0.70f;
+        /// <summary>Le fond sur lequel l'opacité est convertie pour le mélange linéaire : la ville de l'Accueil, presque partout entre 16 et 40 sur 255 (mesuré sur planche). L'ajustement « fond quelconque »
+        /// vise l'écart maximal, donc les fonds clairs : ici il rendait la ville indistincte de la plaque (juge visuel, B2).</summary>
+        private static readonly Color FondSombreDeLAccueil = new Color(40f / 255f, 40f / 255f, 40f / 255f);
+
+        /// <summary>Ouverture AUTOMATIQUE seulement (le shell l'appelle avant `PoserEtatServi`) : le voile devient translucide et la `Plaque` reçoit son fond opaque et son
+        /// filet or. Le toucher reste capté par le voile : deux écrans touchables à la fois, non.</summary>
+        public void PoserSurLAccueil()
+        {
+            Init();
+            Color c = DesignTokens.Current.surfaceBase;
+            c.a = ProceduralUI.AlphaSrgbVersLineaire(c, FondSombreDeLAccueil, OpaciteCssDuVoileSurLAccueil);
+            voile.color = c;
+            if (plaque.GetComponent<Image>() != null) return;
+
+            // La marge intérieure n'existe qu'avec le fond : sans elle le texte toucherait le filet.
+            plaque.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(10f), (int)Px(10f));
+            Image fond = plaque.gameObject.AddComponent<Image>();
+            fond.sprite = ProceduralUI.RoundedRectMask((int)Px(9f));
+            fond.type = Image.Type.Sliced;
+            fond.color = DesignTokens.Current.surfaceBase;
+            fond.raycastTarget = false;
+
+            GameObject filet = new GameObject("Contour", typeof(RectTransform), typeof(CanvasRenderer));
+            filet.transform.SetParent(plaque, false);
+            filet.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = (RectTransform)filet.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            Image trait = filet.AddComponent<Image>();
+            trait.sprite = ProceduralUI.RoundedRectOutline((int)Px(9f), Px(1f), Or);
+            trait.type = Image.Type.Sliced;
+            trait.raycastTarget = false;
+        }
+
         private const float K = 1280f / 300f;
         private static float Px(float cssPx) => cssPx * K;
 
@@ -185,6 +223,8 @@ namespace MafiaCleanCity.Onboarding
         private bool initialise;
         private Transform mountParent;
         private RectTransform corps;
+        private RectTransform plaque;
+        private Image voile;
         private TextMeshProUGUI videTexte;
 
         private void Awake() => Init();
@@ -308,7 +348,7 @@ namespace MafiaCleanCity.Onboarding
                 bool premiereLecon = PremiereLecon(Etat);
                 TextMeshProUGUI sur = Texte(corps, "Titre2",
                       premiereLecon ? MafiaCleanCity.I18n.Libelle.Gabarit("tutoriel.vide.une_premiere_lecon_vous_attend", "Une première leçon vous attend.") : Lib("À découvrir"),
-                      Px(7.5f), Eteint, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+                      Px(7.5f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);   // `Eteint` tombait à 4,34:1 sur la plaque (juge visuel, B3)
                 sur.characterSpacing = premiereLecon ? 0f : 14f;
                 sur.fontStyle = premiereLecon ? FontStyles.Normal : FontStyles.UpperCase;
                 // Le TEXTE servi du tutoriel (D10-h close) — jamais l'identifiant.
@@ -447,14 +487,21 @@ namespace MafiaCleanCity.Onboarding
             v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.MiddleCenter;
 
-            TextMeshProUGUI titre = Texte(transform, "Titre", "LA PREMIÈRE FOIS", Px(13f), Or,
+            // La PLAQUE porte le contenu (mêmes réglages de groupe que la racine, sans fond ni marge : depuis le menu Plus le rendu ne bouge pas) ;
+            // sur l'Accueil seulement, `PoserSurLAccueil` lui donne un fond et un filet.
+            GameObject p = Bloc("Plaque", transform, false, Px(10f));
+            p.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
+            plaque = (RectTransform)p.transform;
+            this.voile = voile;
+
+            TextMeshProUGUI titre = Texte(plaque, "Titre", "LA PREMIÈRE FOIS", Px(13f), Or,
                                           DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             titre.characterSpacing = 18f;
 
-            GameObject c = Bloc("Corps", transform, false, Px(9f));
+            GameObject c = Bloc("Corps", plaque, false, Px(9f));
             corps = (RectTransform)c.transform;
 
-            videTexte = Texte(transform, "Vide", "", Px(11f), Creme2,
+            videTexte = Texte(plaque, "Vide", "", Px(11f), Creme2,
                               DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             videTexte.enableWordWrapping = true;
             videTexte.gameObject.SetActive(false);

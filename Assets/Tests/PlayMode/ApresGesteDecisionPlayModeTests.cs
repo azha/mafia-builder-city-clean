@@ -41,7 +41,7 @@ namespace MafiaCleanCity.Shell.Tests
             ecranGo = canGo = camGo = null; rt = null;
         }
 
-        private int W = 540, H = 960;   // un test de PIXELS fins (titre sous la plaque) monte à 1080×1920
+        private int W = 540, H = 960;   // un test de PIXELS fins ou de géométrie pose 1080×1920 (ou ×2400)
         private Camera cam;
 
         private DecisionDetailScreenController Monter()
@@ -267,53 +267,148 @@ namespace MafiaCleanCity.Shell.Tests
         private TMPro.TextMeshProUGUI Texte(DecisionDetailScreenController e, string chemin) =>
             e.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).First(t => t.transform.parent != null && (t.transform.parent.name + "/" + t.name) == chemin);
 
-        /// <summary>F1 — la plaque du tampon est TRANSLUCIDE (`#efe4c6aa`) : le titre se lit À TRAVERS. Maquette : 32 % de pixels de texte sous la plaque, jeu avant correction 2,9 %. La garde compte, dans la
-        /// fenêtre du TITRE ∩ la plaque, les pixels qui ne sont NI la plaque NI la brique du tampon (encre du titre, vue à travers) ; le CONTRÔLE POSITIF rend la plaque OPAQUE (alpha 1) et le compte doit s'effondrer.</summary>
-        [UnityTest]
-        public IEnumerator F1_LaPlaqueDuTampon_EstTranslucide_LeTitreSeLitATravers_ControlePlaqueOpaque()
+        /// <summary>Les titres `decision.type.*` (cle, FR, EN) et le mot du tampon TELS QUE LE BACK LES SERT — recopiés à l'octet de `string_table.ts` @6bcd38c6, pas réécrits.</summary>
+        private static readonly (string cle, string fr, string en)[] TitresDeDecision =
         {
-            W = 1080; H = 1920;
-            DecisionDetailScreenController e = Monter();
-            yield return Stabiliser();
-            e.AfficherApresGeste(Carte(), Tranchee());
-            yield return Stabiliser();
-            TMPro.TextMeshProUGUI titre = e.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).First(t => t.name == "Titre");
-            titre.text = "Des routes coupées";
-            titre.ForceMeshUpdate();
-            yield return Stabiliser();
-            Image corps = e.GetComponentsInChildren<Image>(true).First(i => i.name == "Corps" && i.transform.parent.name == "TamponDiag");
-            Assert.IsTrue(e.TamponDiagVisible);
-            Assert.Less(corps.color.a, 0.95f, "la plaque porte un alpha < 1 (paramètre : la garde d'EFFET suit)");
+            ("DAMAGED_BUILDING_REPAIR", "{n, plural, one {Un local à remettre en état} other {Des locaux à remettre en état}}", "{n, plural, one {A building needs repair} other {Buildings need repair}}"),
+            ("SEVERED_ROUTE_REBUILD", "{n, plural, one {Une route coupée} other {Des routes coupées}}", "{n, plural, one {A route is cut} other {Routes are cut}}"),
+            ("ESCALATION_BACKLOG_REVIEW", "Des remontées en attente", "Escalations are waiting"),
+            ("AUTONOMY_REPORTS_PENDING", "Des rapports à lire", "Reports are waiting to be read"),
+            ("LEGAL_CASE_DECISION", "Une affaire chez le juge", "A case before the judge"),
+            ("BACKPRESSURE_CRITICAL_TRACE", "Un engorgement critique", "A critical bottleneck"),
+            ("MYCELIAL_STRESSED_LEG", "{n, plural, one {Un maillon sous tension} other {Des maillons sous tension}}", "{n, plural, one {A link under strain} other {Links under strain}}"),
+            ("CUE_CASCADE_FALLOUT", "Une cascade de signaux", "A cascade of signals"),
+            ("BUILDING_ACQUISITION", "Acquisition d’un local", "Acquiring a building"),
+            ("BUILDING_CONVERT", "Reconversion d’un local", "Converting a building"),
+            ("LIEUTENANT_RECRUIT", "Recrutement d’un lieutenant", "Recruiting a lieutenant"),
+            ("LIEUTENANT_ROLE_REASSIGN", "Changement de poste", "Reassigning a post"),
+            ("BEHAVIOR_SCRIPT_REPLACE", "Nouvelles consignes permanentes", "New standing orders"),
+            ("AUTONOMY_TIER_CHANGE", "Relèvement du plafond d’autonomie", "Raising the autonomy ceiling"),
+            ("TASK_RETIREMENT", "Passation définitive d’une tâche", "Handing over a task for good"),
+            ("TASK_RECALL", "Reprise en main d’une tâche", "Taking a task back"),
+            ("ORG_TOPOLOGY_CHANGE", "Remaniement de l’organigramme", "Reshaping the org chart"),
+            ("SINUOSITY_FULL_RESET", "Refonte complète d’un tracé", "Rebuilding a route from scratch"),
+            ("MYCELIAL_STRUCTURAL_REINFORCE", "Renforcement de fond du réseau", "Reinforcing the network"),
+            ("NODE_DECOMMISSION", "Mise hors service d’un point", "Decommissioning a node"),
+            ("SUBSTANCE_UNLOCK", "Ouverture d’un nouveau produit", "Opening a new line"),
+            ("RECRUITMENT_FINALIZE", "Embauche définitive", "Confirming a hire"),
+            ("NAMED_SEQUENCE_SAVE", "Enregistrement d’une séquence", "Saving a named sequence"),
+            ("CAPABILITY_ADOPT", "Adoption d’un savoir-faire", "Adopting a capability"),
+        };
+        private const string TamponFr = "TRANCHÉE", TamponEn = "DECIDED";
 
-            int Encre()
-            {
-                Texture2D t = Rendre();
-                RectInt tf = Fenetre((RectTransform)corps.transform), ti = Fenetre((RectTransform)titre.transform);
-                int x0 = Mathf.Max(tf.xMin, ti.xMin) + 2, x1 = Mathf.Min(tf.xMax, ti.xMax) - 2, y0 = Mathf.Max(tf.yMin, ti.yMin) + 2, y1 = Mathf.Min(tf.yMax, ti.yMax) - 2;
-                Assert.Greater((x1 - x0) * (y1 - y0), 400, "fenêtre titre ∩ plaque non vide (anti-vacuité)");
-                // la plaque nue : le pixel le plus FRÉQUENT de la fenêtre
-                var freq = new System.Collections.Generic.Dictionary<int, int>();
-                Color32[] px = new Color32[(x1 - x0) * (y1 - y0)]; int k = 0;
-                for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { Color32 c = t.GetPixel(x, y); px[k++] = c; int key = (c.r << 16) | (c.g << 8) | c.b; freq[key] = freq.TryGetValue(key, out int n) ? n + 1 : 1; }
-                int best = 0, bestN = -1; foreach (var kv in freq) if (kv.Value > bestN) { best = kv.Key; bestN = kv.Value; }
-                Color32 plaque = new Color32((byte)(best >> 16), (byte)((best >> 8) & 255), (byte)(best & 255), 255);
-                int texte = 0;
-                foreach (Color32 c in px)
+        private static void ChargerLaLangue(string langue)
+        {
+            var d = new System.Collections.Generic.Dictionary<string, string> { { "accueil.carte.tranchee", langue == "fr" ? TamponFr : TamponEn } };
+            foreach (var t in TitresDeDecision) d["decision.type." + t.cle] = langue == "fr" ? t.fr : t.en;
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest(langue, d);
+        }
+
+        /// <summary>Les quatre coins d'un rectangle tourné, dans le repère de `repere`.</summary>
+        private static Vector2[] Coins(RectTransform r, RectTransform repere)
+        {
+            var monde = new Vector3[4]; r.GetWorldCorners(monde);
+            return monde.Select(w => (Vector2)repere.InverseTransformPoint(w)).ToArray();
+        }
+
+        /// <summary>L'encre RENDUE du titre (`textBounds`, pas la boîte élastique), dans le repère de `repere`.</summary>
+        private static Vector2[] CoinsDeLEncre(TMPro.TextMeshProUGUI t, RectTransform repere)
+        {
+            t.ForceMeshUpdate();
+            Bounds b = t.textBounds;
+            Assert.Greater(b.size.x * b.size.y, 1f, "anti-vacuité : le titre a de l'encre — " + t.text);
+            return new[] { new Vector3(b.min.x, b.min.y), new Vector3(b.min.x, b.max.y), new Vector3(b.max.x, b.max.y), new Vector3(b.max.x, b.min.y) }
+                .Select(p => (Vector2)repere.InverseTransformPoint(t.transform.TransformPoint(p))).ToArray();
+        }
+
+        /// <summary>Séparation d'axes sur deux quadrilatères convexes : ils se coupent si AUCUNE des normales de leurs côtés ne les sépare.</summary>
+        private static bool SeCoupent(Vector2[] a, Vector2[] b)
+        {
+            foreach (Vector2[] poly in new[] { a, b })
+                for (int i = 0; i < poly.Length; i++)
                 {
-                    bool brique = Mathf.Abs(c.r - 147) <= 40 && Mathf.Abs(c.g - 64) <= 40 && Mathf.Abs(c.b - 44) <= 40;
-                    bool pasLaPlaque = Mathf.Abs(c.r - plaque.r) + Mathf.Abs(c.g - plaque.g) + Mathf.Abs(c.b - plaque.b) > 30;
-                    if (!brique && pasLaPlaque) texte++;
+                    Vector2 cote = poly[(i + 1) % poly.Length] - poly[i];
+                    var axe = new Vector2(-cote.y, cote.x);
+                    if (a.Max(p => Vector2.Dot(p, axe)) <= b.Min(p => Vector2.Dot(p, axe)) || b.Max(p => Vector2.Dot(p, axe)) <= a.Min(p => Vector2.Dot(p, axe))) return false;
                 }
-                Object.DestroyImmediate(t);
-                return texte * 100 / Mathf.Max(1, px.Length);
+            return true;
+        }
+
+        /// <summary>E-1 (`geste-visible`, lot E) — écart VOULU au cadre 6 : le tampon ne couvre plus le titre. Sur les 24 titres servis (les 3 pluriels dans leurs DEUX branches), FR et EN,
+        /// 1080×1920 et 1080×2400. Rouge avant le lot à la lecture : le tampon était au CENTRE de la carte, là où est le titre. Contrôle : remis au centre, il coupe.</summary>
+        [UnityTest]
+        public IEnumerator E1_LeTamponNeCouvrePasLeTitre_VingtQuatreTitres_DeuxLangues_DeuxTailles()
+        {
+            int cas = 0, coupesAuCentre = 0;
+            var fautes = new System.Collections.Generic.List<string>();
+            foreach (int hauteur in new[] { 1920, 2400 })
+            {
+                W = 1080; H = hauteur;
+                ChargerLaLangue("fr");
+                DecisionDetailScreenController e = Monter();
+                foreach (string langue in new[] { "fr", "en" })
+                    foreach (var t in TitresDeDecision)
+                        foreach (int cibles in t.fr.StartsWith("{", StringComparison.Ordinal) ? new[] { 1, 2 } : new[] { 2 })
+                        {
+                            ChargerLaLangue(langue);
+                            HlCardDto carte = Carte(); carte.decision_type_key = t.cle; carte.target_count = cibles;
+                            e.AfficherApresGeste(carte, Tranchee());
+                            yield return Stabiliser();
+                            string ou = $"{t.cle} {langue} n={cibles} {W}x{H}";
+                            Assert.IsTrue(e.TamponDiagVisible, ou);
+                            RectTransform repere = e.CarteRect;
+                            TMPro.TextMeshProUGUI titre = repere.Find("Titre").GetComponent<TMPro.TextMeshProUGUI>();
+                            var tampon = (RectTransform)repere.Find("TamponDiag");
+                            Assert.AreEqual(LibellesDecision.Type(t.cle, cibles), titre.text, ou);
+                            Assert.IsNotEmpty(titre.text, ou);
+                            Assert.IsNotEmpty(tampon.GetComponentInChildren<TMPro.TextMeshProUGUI>().text, ou);
+                            Vector2[] encre = CoinsDeLEncre(titre, repere);
+                            if (SeCoupent(Coins(tampon, repere), encre)) fautes.Add(ou);
+
+                            Vector2 min = tampon.anchorMin, max = tampon.anchorMax, pos = tampon.anchoredPosition;
+                            tampon.anchorMin = tampon.anchorMax = new Vector2(0.5f, 0.5f); tampon.anchoredPosition = Vector2.zero;
+                            if (SeCoupent(Coins(tampon, repere), encre)) coupesAuCentre++;
+                            tampon.anchorMin = min; tampon.anchorMax = max; tampon.anchoredPosition = pos;
+                            cas++;
+                        }
+                Object.DestroyImmediate(ecranGo); Object.DestroyImmediate(canGo); Object.DestroyImmediate(camGo);
+                rt.Release(); Object.DestroyImmediate(rt);
+                ecranGo = canGo = camGo = null; rt = null;
             }
-            int translucide = Encre();
-            Color avant = corps.color; corps.color = new Color(avant.r, avant.g, avant.b, 1f);
-            yield return Stabiliser();
-            int opaque = Encre();
-            corps.color = avant;
-            Assert.Greater(translucide, 8, $"le titre doit se lire à travers la plaque ({translucide} % de pixels de texte ; maquette 32 %, jeu opaque {opaque} %)");
-            Assert.Less(opaque, translucide - 5, $"CONTRÔLE POSITIF : une plaque OPAQUE efface le titre ({opaque} % contre {translucide} %) — sinon la garde ne voit rien");
+            Debug.Log($"[E-1] {cas} cas · coupés au centre (contrôle) : {coupesAuCentre} · coupés en place : {fautes.Count}");
+            Assert.AreEqual(24, TitresDeDecision.Length, "24 titres servis");
+            Assert.AreEqual((24 + 3) * 2 * 2, cas, "anti-vacuité : (24 titres + 3 branches `one`) × 2 langues × 2 tailles");
+            Assert.Greater(coupesAuCentre, 0, "CONTRÔLE POSITIF : remis au centre, le tampon coupe le titre");
+            Assert.IsEmpty(fautes, "le tampon coupe le titre :\n" + string.Join("\n", fautes));
+        }
+
+        /// <summary>La plus grande largeur admise du tampon, avant rotation, halo compris : les deux tiers de la carte (176 px CSS). Le design donnait ≈ 106 par CALCUL, sans le halo ; le rendu fait 113 en
+        /// français. Ce plafond n'est pas la garde du titre (c'est E-1) : il dit qu'un mot plus long, dans une autre langue, ne doit pas barrer toute la carte.</summary>
+        private const float LargeurMaxDuTamponCss = 176f * 2f / 3f;
+
+        /// <summary>E-2 — le mot du tampon tient sur UNE ligne, dans les deux langues (mot servi), DANS la largeur prévue. Le compte de lignes seul ne suffit pas : le retour à la ligne est éteint et la
+        /// boîte s'élargit avec le mot, un mot trop long ferait donc un tampon trop large, jamais deux lignes. Contrôle : un mot deux fois plus long dépasse.</summary>
+        [UnityTest]
+        public IEnumerator E2_LeMotDuTamponTientSurUneLigne()
+        {
+            DecisionDetailScreenController e = Monter();
+            foreach (string langue in new[] { "fr", "en" })
+            {
+                ChargerLaLangue(langue);
+                e.AfficherApresGeste(Carte(), Tranchee());
+                yield return Stabiliser();
+                TMPro.TextMeshProUGUI mot = e.CarteRect.Find("TamponDiag").GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                mot.ForceMeshUpdate();
+                Assert.AreEqual(langue == "fr" ? TamponFr : TamponEn, mot.text, "le mot servi de la langue");
+                Assert.AreEqual(1, mot.textInfo.lineCount, langue);
+                RectTransform boite = (RectTransform)e.CarteRect.Find("TamponDiag");
+                float LargeurCss() { LayoutRebuilder.ForceRebuildLayoutImmediate(boite); return boite.rect.width * 300f / 1280f; }
+                float servie = LargeurCss();
+                Assert.Greater(servie, 40f, langue + " : la boîte est mise en page (anti-vacuité)");
+                Assert.LessOrEqual(servie, LargeurMaxDuTamponCss, langue + " : le mot servi tient dans la largeur prévue");
+                mot.text = mot.text + mot.text;
+                Assert.Greater(LargeurCss(), LargeurMaxDuTamponCss, langue + " : CONTRÔLE, un mot trop long doit dépasser");
+            }
         }
 
         /// <summary>F2-F4 — le disque rouge est le CACHET DE CIRE de l'écran avant le geste ; les cadres 6-7 ne le dessinent pas. Structure ET pixels (rouge vif `#c9432c`, absent du tampon `#93402c`).</summary>

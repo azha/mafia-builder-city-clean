@@ -107,7 +107,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
     {
         public const string BandeBudgetDepense = "SPENT", BandeEquipePleine = "FULL";
         /// <summary>La clé servie (registre d'erreurs du back) de la phrase « décision de structure prise » ; celle du roster plein n'est pas servie (refus générique).</summary>
-        public const string CleBudgetDepense = "error.core_loops.structural_cap_exhausted";
+        public const string CleBudgetDepense = MafiaCleanCity.Shell.JetonDeStructure.CleRefusDuCap;
         /// <summary>La clé du libellé de la bande FULL, telle que le back la sert dans `roster_room_label_key` (lot/equipe-pleine @ff076d49) : « Votre équipe est au complet. » / « Your crew is full. ».
         /// Le client lit la clé SERVIE ; cette constante n'est que le témoin des tests (jamais une source de lecture).</summary>
         public const string CleEquipePleine = "famille.rosterroom.votre_equipe_est_au_complet";
