@@ -188,6 +188,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.minWidth = le.preferredWidth = Px(4f);
             le.minHeight = le.preferredHeight = Px(4f);
+            if (go.GetComponent<CanvasRenderer>() == null) go.AddComponent<CanvasRenderer>();   // sans lui rien ne dessine, et la console se tait
             Image img = go.AddComponent<Image>();
             if (plein) img.sprite = ProceduralUI.RadialDisc(PxI(4f), Creme2, Creme2);
             else img.sprite = ProceduralUI.Ring(PxI(4f), Mathf.Max(1f, Px(1f)), Creme2);
