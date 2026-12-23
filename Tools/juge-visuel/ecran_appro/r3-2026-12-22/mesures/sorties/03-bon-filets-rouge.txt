@@ -1,0 +1,30 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+
+=== filets pointillés : lignes couvrant > 300 px de la largeur du papier ===
+  ref48  filets y = [749, 817, 848, 885, 953, 981]  (n=6)
+          pas : [68, 31, 37, 68, 28]
+          1er filet y=750 : x 89..990 ; 151 tirets de 3 px, période 5 px ; couleur du tiret (195, 183, 158) / médiane (195, 183, 158)
+  cap2400 filets y = [819, 886, 953, 1021, 1050, 1063]  (n=6)
+          pas : [67, 67, 68, 29, 13]
+          1er filet y=820 : x 90..989 ; 134 tirets de 4 px, période 7 px ; couleur du tiret (195, 183, 158) / médiane (195, 183, 158)
+
+  CONTRÔLE NÉGATIF (ligne de pleine marge du papier, sans encre) :
+    ref48  y=735 : 0 px d'encre (attendu 0)
+    cap2400 y=805 : 0 px d'encre (attendu 0)
+
+=== perforation basse : dents du bord inférieur ===
+
+=== bandeau rouge « Il y a une pénurie en ville » (ASSUMÉ absent en jeu) ===
+  ref48  bbox rouge = (89,1000)-(990,1187) h=188 ; aplat=(168, 64, 47) ; n=117458
+  cap2400 aucun pixel de bandeau rouge dans y 1070..1130 (n=0)
+
+=== le ROUGE de la valeur « le prix monte » (même texte des deux côtés = bon témoin) ===
+  ref48   cœur du glyphe (médiane de 120 px) = (168, 64, 47)
+  cap2400 cœur du glyphe (médiane de 120 px) = (168, 64, 46)
+
+=== autres valeurs du bon : couleur (DONNÉE : la teinte dépend de l'état servi) ===
+  ref48   'il n'y a plus rien · 11-50 L' = (168, 64, 47)
+  cap2400 'il en reste peu · 1-10 L'     = (42, 34, 22)
+  ref48   'il vous fait attendre exprès' = (168, 64, 47)
+  cap2400 'il vous prend encore au sérieux' = (42, 34, 22)

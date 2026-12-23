@@ -1,0 +1,58 @@
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+  ouvert : E03_Chanedappro_bas_1080x2400.png  1080x2400  sha256 762f9438a496b750…
+
+=== bbox des cartes, liseré du téléphone exclu (x ∈ [20,1060]) ===
+  ref154 c5 (témoin vert) y=1350 : x 50..1029 (l=980, 272.2 CSS) ; aplat=(34, 31, 26)
+  ref154 c1 y=752 : x 50..1029 (l=980, 272.2 CSS) ; aplat=(34, 31, 26)
+  cap2400 c1 y=1480 : x 51..1028 (l=978, 271.7 CSS) ; aplat=(34, 28, 28)
+
+  CONTRÔLE NÉGATIF (ligne dans l'écart entre deux cartes) :
+    ref154  y=820 : VIDE (attendu : vide ou très étroit)
+    cap2400 y=1548 : (1020, 1023, 4) (attendu : vide ou très étroit)
+
+=== rayon d'arrondi du coin haut-gauche d'une carte ===
+  ref154 c5 bord hors coin x=50 ; retrait par ligne : [7, 5, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0]
+  cap2400 c1 bord hors coin x=51 ; retrait par ligne : [6, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+=== fenêtre de la liste (2400) : la seule bande qui bouge entre la capture et sa version défilée ===
+  bbox des pixels qui changent : (51, 1330, 1029, 1803)
+  lignes qui changent : 1330..1802  ⇒ fenêtre de 473 px (19.7 % de la hauteur d'écran)
+  le reste de l'écran (plaque, bon, plaque « La chaîne », bande basse) est IDENTIQUE au pixel.
+
+=== bas de la fenêtre : la 3ᵉ carte est-elle coupée, et par quoi ? ===
+  profil du bord gauche de la carte 3 (x=60), y 1750..1815 :
+    y=1750 : (34, 28, 28)  (x=600 : (34, 28, 28))
+    y=1753 : (33, 27, 28)  (x=600 : (33, 27, 28))
+    y=1756 : (33, 27, 27)  (x=600 : (33, 27, 27))
+    y=1759 : (33, 27, 27)  (x=600 : (33, 27, 27))
+    y=1762 : (32, 27, 27)  (x=600 : (32, 27, 27))
+    y=1765 : (32, 26, 27)  (x=600 : (32, 26, 27))
+    y=1768 : (31, 26, 27)  (x=600 : (31, 26, 27))
+    y=1771 : (30, 25, 27)  (x=600 : (30, 25, 27))
+    y=1774 : (29, 24, 26)  (x=600 : (29, 24, 26))
+    y=1777 : (28, 24, 26)  (x=600 : (28, 24, 26))
+    y=1780 : (27, 23, 26)  (x=600 : (27, 23, 26))
+    y=1783 : (26, 22, 25)  (x=600 : (26, 22, 25))
+    y=1786 : (25, 21, 25)  (x=600 : (25, 21, 25))
+    y=1789 : (23, 20, 24)  (x=600 : (23, 20, 24))
+    y=1792 : (21, 18, 24)  (x=600 : (21, 18, 24))
+    y=1795 : (19, 17, 23)  (x=600 : (19, 17, 23))
+    y=1798 : (17, 15, 22)  (x=600 : (17, 15, 22))
+    y=1801 : (14, 13, 22)  (x=600 : (14, 13, 22))
+    y=1804 : (20, 18, 17)  (x=600 : (20, 18, 17))
+    y=1807 : (20, 18, 17)  (x=600 : (20, 18, 17))
+    y=1810 : (20, 18, 17)  (x=600 : (20, 18, 17))
+    y=1813 : (20, 18, 17)  (x=600 : (20, 18, 17))
+
+=== barre de défilement : x et couleur ===
+  cap2400      colonnes claires x 1000..1028 (l=29) ; couleur=(34, 28, 28)
+  cap2400_bas  colonnes claires x 1020..1028 (l=9) ; couleur=(34, 28, 28)
+
+  la barre passe-t-elle SUR la carte ? (carte droite = x 1028)
+    cap2400     y=1480 : x1015=(34, 28, 28) x1020=(131, 122, 103) x1025=(34, 28, 28) x1030=(22, 20, 17) x1040=(22, 20, 17)
+    cap2400     y=1600 : x1015=(34, 28, 28) x1020=(131, 122, 103) x1025=(34, 28, 28) x1030=(21, 19, 16) x1040=(21, 19, 16)
+    cap2400     y=1720 : x1015=(34, 28, 28) x1020=(34, 28, 28) x1025=(34, 28, 28) x1030=(21, 19, 16) x1040=(21, 19, 16)
+    cap2400_bas y=1480 : x1015=(34, 28, 28) x1020=(34, 28, 28) x1025=(34, 28, 28) x1030=(22, 20, 17) x1040=(22, 20, 17)
+    cap2400_bas y=1600 : x1015=(34, 28, 28) x1020=(131, 122, 103) x1025=(34, 28, 28) x1030=(21, 19, 16) x1040=(21, 19, 16)
+    cap2400_bas y=1720 : x1015=(34, 28, 28) x1020=(131, 122, 103) x1025=(34, 28, 28) x1030=(21, 19, 16) x1040=(21, 19, 16)
