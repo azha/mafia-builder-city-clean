@@ -5,7 +5,7 @@ using UnityEngine.Networking;
 
 namespace MafiaCleanCity.Operational.Marche
 {
-    /// <summary>㉑ — UNE lecture : `GET /v1/me/market/lanes` (JWT ; `market.controller.ts:104-106` @ef8be64e). La route par lane
+    /// <summary>㉑ — UNE lecture : `GET /v1/me/market/lanes` (JWT ; `market.controller.ts` @2ef113bb). La route par lane
     /// (`…/lanes/:districtId/:substanceType`, même type) n'est PAS appelée : la bande d'une case servie est déjà dans la liste, et une case
     /// sans ligne y rendrait 404 — ce que la liste dit par omission.</summary>
     public class MarcheClient
@@ -19,7 +19,7 @@ namespace MafiaCleanCity.Operational.Marche
         /// par le MÊME chemin de lecture que la réponse réseau — seul le transport est remplacé.</summary>
         public Func<(long statut, string corps)> ReponsePourTest;
 
-        public IEnumerator GetLanes(string bearer, Action<LaneConfidenceRowDto[]> onOk, Action<long, string> onErr)
+        public IEnumerator GetLanes(string bearer, Action<LaneConfidenceRowDto[], PrixDuGrammeDto[]> onOk, Action<long, string> onErr)
         {
             long statut; string texte; bool succes;
             if (ReponsePourTest != null)
@@ -45,7 +45,7 @@ namespace MafiaCleanCity.Operational.Marche
             try { dto = JsonUtility.FromJson<LanesEnvelope>(texte)?.payload?.data; }
             catch (Exception ex) { onErr?.Invoke(statut, "parse error: " + ex.Message); yield break; }
             if (dto == null || dto.lanes == null) { onErr?.Invoke(statut, "corps sans `payload.data.lanes`"); yield break; }
-            onOk?.Invoke(dto.lanes);
+            onOk?.Invoke(dto.lanes, dto.prices ?? new PrixDuGrammeDto[0]);   // back antérieur : pas de `prices`, aucun prix, aucune erreur
         }
     }
 }

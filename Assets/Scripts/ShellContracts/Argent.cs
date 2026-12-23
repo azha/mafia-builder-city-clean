@@ -44,6 +44,30 @@ namespace MafiaCleanCity.Shell
             return montant == Absent ? null : montant;
         }
 
+        /// <summary>Un prix AU GRAMME : comme `Servi`, mais les centimes non nuls s'affichent (« 37,50 € », « $37.50 » ; « 25 € »), car un montant
+        /// tronqué n'est pas un prix exact (ruling 22/12). null quand la clé est absente ou illisible.</summary>
+        public static string AuCentime(string centimesServis) => AuCentime(centimesServis, LocaleCourante);
+
+        public static string AuCentime(string centimesServis, string locale)
+        {
+            if (string.IsNullOrEmpty(centimesServis)) return null;
+            if (!decimal.TryParse(centimesServis, NumberStyles.Integer | NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out decimal centimes))
+                return null;
+            decimal unites = centimes / 100m;
+            if (unites == decimal.Truncate(unites)) return Montant(unites, locale);
+            string signe = unites < 0m ? "-" : "";   // porté à part : le format monétaire négatif de `en-US` dépend du runtime
+            decimal absolu = System.Math.Abs(unites);
+            if (locale == Francais)
+            {
+                var nfi = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
+                nfi.NumberGroupSeparator = EspaceFine;
+                nfi.NumberDecimalSeparator = ",";
+                return signe + absolu.ToString("#,0.00", nfi) + EspaceFine + "€";
+            }
+            return signe + absolu.ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+        }
+
         /// <summary>Un libellé suivi de son montant servi (« Laboratoire · 10 000 € ») ; sans montant servi, le libellé seul.</summary>
         public static string Suivi(string libelle, string centimesServis)
         {

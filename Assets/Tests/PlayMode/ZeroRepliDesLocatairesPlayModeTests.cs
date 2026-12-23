@@ -118,6 +118,10 @@ namespace MafiaCleanCity.Operational.Tests
             // ⑰ les six commissariats (23/12) : le pied quand le tableau n'est pas complet ou qu'un commissariat dort. Ajoutée au lot de mots back
             // (design `dire-comment-agir` §5), pas sur main ; levée au service sur la pile (règle (2)).
             "police.bloc.n_vous_chassent",
+            // ㉑ le prix au gramme (23/12, design `2026-12-23-marche.md` §3) : six clés neuves, servies par le lot back 2ef113bb, ni fusionné ni
+            // déployé. LEVÉE : son déploiement (la règle (2) rougit alors et les retire).
+            "marche.colonne.au_gramme_au_depart", "marche.legende.jamais_ouverte", "marche.legende.hors_du_tableau",
+            "marche.pied.prix_ferme", "marche.pied.prix_mobile", "marche.pied.premiere_vente",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
             // COUPE du 23/12 (CLIENT-2, instantané @02964179) : règle (2), 28 clés SERVIES retirées (㊴ forensic, ㉒ profil.bloc, Blanchir, loi « LIBÉRER », Mouvement réduit).
         };

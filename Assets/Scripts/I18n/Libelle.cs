@@ -56,6 +56,24 @@ namespace MafiaCleanCity.I18n
             clesEnRepli.Clear();
         }
 
+        /// <summary>Lire des libellés pour les MESURER, sans les afficher : à la fin du bloc `using`, les compteurs reviennent à leur état
+        /// d'avant. Sans lui, la garde « zéro repli » accuse l'écran d'afficher des clés que le joueur ne voit pas. ⛔ Jamais autour d'un texte affiché.</summary>
+        public static System.IDisposable SansCompter() => new CompteursGeles();
+
+        private sealed class CompteursGeles : System.IDisposable
+        {
+            private readonly int appels = NbAppels, replis = NbReplis;
+            private readonly string dernier = DernierRepli;
+            private readonly string[] cles = new List<string>(clesEnRepli).ToArray();
+
+            public void Dispose()
+            {
+                NbAppels = appels; NbReplis = replis; DernierRepli = dernier;
+                clesEnRepli.Clear();
+                clesEnRepli.UnionWith(cles);
+            }
+        }
+
         public static string De(string domaine, string role, string litteral)
         {
             if (string.IsNullOrEmpty(litteral)) return litteral;
@@ -130,15 +148,18 @@ namespace MafiaCleanCity.I18n
         }
 
         /// <summary>UN GABARIT EXIGEANT, en OPT-IN par site (f2 26/09) : comme `Gabarit`, mais une valeur servie qui ne porte PAS le
-        /// trou `trouRequis` compte comme NON servie — le repli s'affiche (et se compte). Pour les répliques NOMMÉES de la table 64 :
+        /// trou demandé (ou, s'il y en a plusieurs, auquel il en manque un seul) compte comme NON servie — le repli s'affiche (et se compte). Pour les répliques NOMMÉES de la table 64 :
         /// le back sert encore « Nestor : … », « Lt. Hara — … », un nom écrit DANS la valeur ; le client fournit `{nom}` = le vrai
         /// lieutenant. Quand le back servira la valeur réécrite (avec `{nom}`), elle reprendra la main toute seule.
         /// ⚠️ Jamais global : ailleurs, un paramètre peut être facultatif dans la valeur servie.</summary>
-        public static string GabaritExigeant(string cle, string repli, IDictionary<string, string> parametres, string trouRequis)
+        public static string GabaritExigeant(string cle, string repli, IDictionary<string, string> parametres, params string[] trousRequis)
         {
             if (string.IsNullOrEmpty(cle)) return Remplir(repli, parametres);
-            if (string.IsNullOrEmpty(trouRequis) || !I18nCatalog.Connait(cle) || I18nCatalog.PorteLeTrou(cle, trouRequis))
-                return Gabarit(cle, repli, parametres);
+            bool manque = false;
+            if (trousRequis != null && I18nCatalog.Connait(cle))
+                foreach (string trou in trousRequis)
+                    manque |= !string.IsNullOrEmpty(trou) && !I18nCatalog.PorteLeTrou(cle, trou);
+            if (!manque) return Gabarit(cle, repli, parametres);
             NbAppels++;
             NbReplis++;
             DernierRepli = cle;

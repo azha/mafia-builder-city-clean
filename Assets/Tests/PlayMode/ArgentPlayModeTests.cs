@@ -12,6 +12,7 @@ namespace MafiaCleanCity.CityMap.Tests
     // Point 10 (arbitrages du 07/09, ratifié) — « 9 627 820 € », sans centimes, espace fine insécable :
     //   A1  la VALEUR, octet par octet (U+202F entre les milliers ET avant le symbole), tronquée, jamais arrondie
     //   A2  au-delà de 2^53 le montant survit sans perte ; « — » pour une valeur absente ou illisible ; la barre délègue
+    //   A4  le prix au gramme garde ses centimes non nuls (ruling 22/12) ; absent ou illisible ⇒ null
     //   A3  AUCUN autre formateur d'argent dans `Assets/Scripts` que `Argent` (garde structurelle, contrôles positif et négatif)
     [Category("EcranDistrict")]
     public class ArgentPlayModeTests
@@ -45,6 +46,24 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("—", Argent.DepuisCentimes("douze", "fr"));
             Assert.AreEqual(Argent.DepuisCentimes("2485000", "fr"), TopBarController.FormatCash("2485000", "fr"),
                 "la barre ne formate pas elle-même : elle délègue");
+        }
+
+        [Test]
+        public void A4_AuCentime_GardeLesCentimesNonNuls()
+        {
+            const string fine = Argent.EspaceFine;
+            Assert.AreEqual("37,50" + fine + "€", Argent.AuCentime("3750", "fr"));
+            Assert.AreEqual("$37.50", Argent.AuCentime("3750", "en"));
+            Assert.AreEqual("25" + fine + "€", Argent.AuCentime("2500", "fr"), "sans centimes quand ils sont nuls");
+            Assert.AreEqual("$25", Argent.AuCentime("2500", "en"));
+            Assert.AreEqual("0" + fine + "€", Argent.AuCentime("0", "fr"), "un « 0 » servi est un montant");
+            Assert.AreEqual("-0,50" + fine + "€", Argent.AuCentime("-50", "fr"), "le signe survit à une partie entière nulle");
+            Assert.AreEqual("-37,50" + fine + "€", Argent.AuCentime("-3750", "fr"));
+            Assert.AreEqual("9" + fine + "007" + fine + "199" + fine + "254" + fine + "740" + fine + "993" + fine + "123,45" + fine + "€",
+                Argent.AuCentime("900719925474099312345", "fr"), "au-delà de 2^53, sans perte");
+            Assert.IsNull(Argent.AuCentime(null, "fr"));
+            Assert.IsNull(Argent.AuCentime("", "fr"), "un `null` servi, lu vide par `JsonUtility`");
+            Assert.IsNull(Argent.AuCentime("douze", "fr"));
         }
 
         // Les formes d'un formateur d'argent : un spécificateur monétaire `C` (ToString / interpolation / String.Format), le

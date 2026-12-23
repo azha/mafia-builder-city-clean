@@ -117,6 +117,8 @@ CASE VIDE EST UN RENSEIGNEMENT, PAS UN TROU »).
 de la série 2 que l'aside réfute (`:5664`).
 
 ## 5. Les mots — 29 entrées RATIFIÉES par f2 (v1.1)
+⚠️ Table REMPLACÉE par `docs/superpowers/specs/2026-12-23-marche.md` §3 (dépôt back) : 37 clés, prix au gramme exact. Les phrases ci-dessous ne sont plus à coder.
+
 Mesuré : `string_table.ts` @`main 2ed39589` ne sert **aucune** clé `marche.*`/`market.*` (`grep -nE "'(marche|market)\."` ⇒
 **0**) ⇒ le client code **clé dérivée + repli COMPTÉ** sur les textes exacts ci-dessous (BACK-3 servira les clés `marche.*`),
 régime de TD-938 (b) pour `accueil.carte.*`. Source : `/home/erutheone/project/mafia-clean-city/scratchpad/MOTS-MARCHE-21.md`
