@@ -268,7 +268,7 @@ namespace MafiaCleanCity.CityMap.Tests
             GetLieutenantsResponseDto roster = null;
             yield return new DelegationClient { BaseUrl = BaseUrl }.GetLieutenants(jeton, d => roster = d, refus => err = refus.message);
             Assert.IsNotNull(roster, $"GET /v1/lieutenants : {err}");
-            CollectionAssert.IsSubsetOf(roster.lieutenants.Select(l => l.archetype).ToArray(), new[] { "COOK" },
+            CollectionAssert.AreEqual(new[] { "COOK" }, roster.lieutenants.Select(l => l.archetype).Distinct().ToArray(),
                 "précondition « sans lieutenant » pour l'envoi : le kit n'a que des cuisiniers, aucun ne transporte");
             WalletDto bourse = null;
             yield return new DashboardClient { BaseUrl = BaseUrl }.GetWallet(jeton, d => bourse = d, (c, m) => err = $"{c}: {m}");
