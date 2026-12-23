@@ -15,7 +15,7 @@ namespace MafiaCleanCity.Operational
         public EngagementDto[] engagements;
     }
 
-    /// <summary>Un envoi — `EngagementView`, 7 clés (back `combat.service.ts:95-103`, lu le 2026-09-23 ; forme G :
+    /// <summary>Un envoi — `EngagementView`, 10 clés (back `combat.service.ts`, forme G :
     /// chaque clé servie est DÉCLARÉE, une clé servie non déclarée serait jetée en silence par JsonUtility).
     /// Pas de corps non vide mesuré sur la pile (aucun compte sondé n'a d'envoi) : la forme vient de l'interface
     /// du back, et la garde de valeur (`EcranConflitL1_*`) désérialise un corps de CETTE forme.
@@ -26,9 +26,9 @@ namespace MafiaCleanCity.Operational
     ///   · `heat_increment_bucket` : `string | null` côté type ; seul `medium` est produit aujourd'hui
     ///     (`ASSAULT_HEAT_INCREMENT_BUCKET`, provisoire) — les mots couvrent low/medium/high (table 40) ;
     ///   · `target_axis_i18n`, `lieutenant` et `strike_index` : SERVIS par le lot conflit de BACK-3 (`lot/conflit-seq` @59564b70,
-    ///     `combat.service.ts:104-115`, recopié V15 le 11/11 : `strike_index: number` (rang dans la famille, ≥ 1), `target_axis_i18n:
-    ///     I18nRef | null` (`{key: 'conflit.axe.<axe>', params: {}}`), `lieutenant: {id, name} | null`) — forme fermée à 10 clés. Déclarés
-    ///     avant d'être servis (forme G) ; absents (back antérieur), ils se lisent `key` vide / `name` vide / 0, et rien ne s'affiche.
+    ///     `combat.service.ts:105-116`, recopié V15 le 11/11 : `strike_index: number` (rang dans la famille, ≥ 1), `target_axis_i18n:
+    ///     I18nRef | null` (`{key: 'conflit.axe.<axe>', params: {}}`), `lieutenant: {id, name} | null`) — forme fermée à 10 clés.
+    ///     Absents (back antérieur), ils se lisent `key` vide / `name` vide / 0, et l'écran omet ce qui manque.
     ///   · `heat_increment_bucket` servi en BANDE `low | medium | high` (`engagement-projection.ts:41`) ; lu insensible à la casse
     ///     (`ConflitResolvers.Chaleur`).
     /// ⚠️ JsonUtility rend `""` pour une chaîne `null` servie, et une INSTANCE VIDE pour un objet `null` :
@@ -45,8 +45,8 @@ namespace MafiaCleanCity.Operational
         public string heat_increment_bucket;
         public AxeI18nDto target_axis_i18n;          // `{key: "conflit.axe.<axe>", params: {}}` | null (aucun axe visé)
         public EngagementLieutenantDto lieutenant;   // `{id, name}` | null (soft-ref sans FK : un lieutenant disparu ⇒ null)
-        // `strike_index` — le rang de l'envoi chez SA famille (entier ≥ 1, départage monotone côté serveur) : PAS ENCORE SERVI
-        // (petit lot conflit du back, annoncé par l'orchestrateur le 23/09). Absent ⇒ 0 (JsonUtility) ⇒ AUCUN « Coup n° ».
+        // `strike_index` — SERVI : le rang de l'envoi chez SA famille (entier ≥ 1, départage monotone côté serveur), rendu
+        // sous la ligne d'historique. Absent ⇒ 0 (JsonUtility) ⇒ AUCUN « Coup n° ».
         // ⛔ Jamais dérivé de l'ordre de la liste : `created_at_minute DESC, id DESC` départage au hasard (uuid v4) deux envois
         // de la même minute de jeu (combat.repository.ts:22-23, conflict_combat.ts:149).
         public int strike_index;

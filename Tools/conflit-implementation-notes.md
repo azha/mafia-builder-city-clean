@@ -182,3 +182,10 @@ Script EXIT=0.
 **Toutes les 5 commandes : EXIT=0, avec contrôle positif qui rougit comme attendu quand la sonde
 est armée.** Aucun test PlayMode n'a été exécuté (éditeur non lancé, consigne du brief) : la
 preuve est UNIQUEMENT la compilation.
+
+## Deviations — lot R2, historique du conflit (2026-12-23)
+
+- `ConflitClient.cs` amendé aussi (compte de clés périmé d'un commentaire) : cinquième fichier, le design en citait quatre.
+- `LigneDEnvoi` passe par `TexteSecondDEnvoi`, partagé avec la sous-ligne (un seul gabarit, aucun site de couleur en plus).
+- Le PNG suivi est renommé `conflit_historique_deterministe` et montre encore l'ancien rendu tant que le test n'est pas rejoué ;
+  les références datées de `Tools/juge-visuel` gardent l'ancien nom.

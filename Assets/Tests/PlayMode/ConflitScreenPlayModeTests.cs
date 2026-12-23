@@ -578,13 +578,21 @@ namespace MafiaCleanCity.Operational.Tests
                 "l'issue est le badge bordé de la maquette, pas une colonne de texte nue");
             Assert.AreEqual("un envoi", TexteSous("Historique_r0", "Libelle"));
             Assert.AreEqual("Percée", TexteSous("Historique_r0", "Issue"));
+            Assert.AreEqual("Lt. Dorne", TexteSous("Historique_r0", "SousLigne"), "rang absent : l'homme seul");
+            Assert.IsNull(TexteSous("Historique_r1", "SousLigne"), "ni rang ni homme : aucune sous-ligne");
+            // L'EFFET : la sous-ligne occupe une hauteur, et sa rangée est plus haute que celle qui n'en a pas.
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)RacineEcran().transform);
+            var avec = (RectTransform)GameObject.Find("Historique_r0").transform;
+            var sans = (RectTransform)GameObject.Find("Historique_r1").transform;
+            Assert.Greater(((RectTransform)avec.Find("Qui/SousLigne")).rect.height, 0f, "sous-ligne écrasée");
+            Assert.Greater(avec.rect.height, sans.rect.height, "la rangée grandit avec sa sous-ligne");
             Assert.AreEqual(new Color32(0x98, 0x79, 0x79, 0xff), CouleurSous("Historique_r1", "Issue"),
                 "Rien obtenu garde l'encre sourde exacte de la maquette");
             Assert.AreEqual(new Color32(0xe0, 0x66, 0x4a, 0xff), CouleurSous("Historique_r0", "Issue"),
                 "Percée garde la braise exacte de la maquette");
             Assert.IsNull(TexteSous("Historique_p1", "Libelle"), "un envoi encore parti n'entre pas dans l'historique");
             foreach (string t in ecran.RenderedTexts)
-                StringAssert.DoesNotContain("Coup n°", t, "aucun rang tant que `strike_index` n'est pas servi");
+                StringAssert.DoesNotContain("Coup n°", t, "corps sans `strike_index` : aucun « Coup n° »");
         }
 
         [UnityTest]
@@ -608,6 +616,133 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [UnityTest]
+        public IEnumerator EcranConflitR2_1_QuatreEnvoisChezLaMemeFamille_QuatreCouplesDistincts()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto
+                {
+                    engagements = new[]
+                    {
+                        Historique("a4", 4, "muscle", "Lt. Voss"),
+                        Historique("a3", 3, "finance", "Lt. Dorne"),
+                        Historique("a2", 2, "intel", "Lt. Kest"),
+                        Historique("a1", 1, "leadership", "Lt. Brun"),
+                    },
+                });
+            yield return null;
+
+            var attendus = new[]
+            {
+                ("a4", "Leurs gros bras", "Coup n°4 · Lt. Voss"),
+                ("a3", "Leur argent", "Coup n°3 · Lt. Dorne"),
+                ("a2", "Leurs informateurs", "Coup n°2 · Lt. Kest"),
+                ("a1", "Leur tête", "Coup n°1 · Lt. Brun"),
+            };
+            var couples = new HashSet<(string, string)>();
+            foreach (var (id, ligne, sous) in attendus)
+            {
+                Assert.AreEqual(ligne, TexteSous("Historique_" + id, "Libelle"), id);
+                Assert.AreEqual(sous, TexteSous("Historique_" + id, "SousLigne"), id);
+                couples.Add((TexteSous("Historique_" + id, "Libelle"), TexteSous("Historique_" + id, "SousLigne")));
+            }
+            Assert.AreEqual(4, couples.Count, "quatre envois différents, quatre lignes qu'on distingue");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, "un envoi", "chaque envoi a un axe servi");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranConflitR2_2_SansAxeNiRangNiHomme_UnEnvoiSansSousLigne()
+        {
+            var ecran = MonterEcran();
+            // Par JsonUtility, comme en production : un objet `null` servi devient une INSTANCE VIDE, pas une référence nulle.
+            EngagementDto nu = Premier(CorpsRentre
+                .Replace("\"target_axis_i18n\":{\"key\":\"conflit.axe.finance\",\"params\":{}}", "\"target_axis_i18n\":null")
+                .Replace("\"strike_index\":4,", "")
+                .Replace("\"lieutenant\":{\"id\":\"9d2f0000-0000-4000-8000-000000000002\",\"name\":\"Lt. Voss\"}", "\"lieutenant\":null"));
+            nu.engagement_id = "nu";
+            Assert.IsTrue(string.IsNullOrEmpty(nu.target_axis_i18n?.key) && string.IsNullOrEmpty(nu.lieutenant?.name),
+                "le corps de ce cas n'a ni axe ni homme");
+            Assert.AreEqual(0, nu.strike_index);
+
+            // Témoins de la même famille : sans eux, l'absence d'une sous-ligne serait vraie aussi sur un nom de nœud faux.
+            EngagementDto rangSeul = Historique("rang", 3, null, null);
+            EngagementDto hommeSeul = Historique("homme", 0, null, "Lt. Dorne");
+            foreach (EngagementDto e in new[] { rangSeul, hommeSeul })
+            {
+                e.target_rival_key = nu.target_rival_key;
+                e.target_rival_name_i18n = nu.target_rival_name_i18n;
+            }
+            ecran.RendrePourTest(new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto { engagements = new[] { nu, rangSeul, hommeSeul } });
+            yield return null;
+
+            Assert.AreEqual("Coup n°3", TexteSous("Historique_rang", "SousLigne"), "pas d'homme : le rang seul");
+            Assert.AreEqual("Lt. Dorne", TexteSous("Historique_homme", "SousLigne"), "rang 0 : l'homme seul");
+            Assert.AreEqual("un envoi", TexteSous("Historique_nu", "Libelle"), "axe nul : « un envoi », sans capitale");
+            Assert.IsNull(GameObject.Find("Historique_nu").transform.Find("Qui/SousLigne"), "ni rang ni homme : aucun nœud");
+            foreach (string t in ecran.RenderedTexts)
+                StringAssert.DoesNotContain("n°0", t, "le rang 0 n'est jamais écrit");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranConflitR2_3_ListeMelangee_ChaqueLigneGardeSonRangServi()
+        {
+            var ecran = MonterEcran();
+            // Des rangs sans ordre : aucun calcul sur la position, montant ou descendant, ne les retrouve tous.
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                new GetEngagementsResponseDto
+                {
+                    engagements = new[]
+                    {
+                        Historique("m7", 7, "intel", null),
+                        Historique("m2", 2, "leadership", null),
+                        Historique("m9", 9, "muscle", null),
+                        Historique("m5", 5, "infrastructure", null),
+                        Historique("mx", 6, "logistique", null),
+                    },
+                });
+            yield return null;
+
+            Assert.AreEqual("Coup n°7", TexteSous("Historique_m7", "SousLigne"));
+            Assert.AreEqual("Coup n°2", TexteSous("Historique_m2", "SousLigne"));
+            Assert.AreEqual("Coup n°9", TexteSous("Historique_m9", "SousLigne"));
+            Assert.AreEqual("Coup n°5", TexteSous("Historique_m5", "SousLigne"));
+            Assert.AreEqual("Leurs installations", TexteSous("Historique_m5", "Libelle"), "l'axe suit son envoi");
+            Assert.AreEqual("Type inconnu", TexteSous("Historique_mx", "Libelle"), "axe hors des 5");
+            foreach (string t in ecran.RenderedTexts)
+                StringAssert.DoesNotContain("logistique", t, "jamais la clé brute");
+        }
+
+        [Test]
+        public void EcranConflitR2_MajusculeInitiale_SurLeMotResolu()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr",
+                new Dictionary<string, string> { { "conflit.axe.finance", "éCAILLES du Port" } });
+            try
+            {
+                Assert.AreEqual("ÉCAILLES du Port",
+                    ConflitResolvers.MajusculeInitiale(ConflitResolvers.AxeDeValeur("finance")),
+                    "la capitale porte sur le mot SERVI, le reste est intact");
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+            Assert.AreEqual("Type inconnu", ConflitResolvers.MajusculeInitiale(
+                ConflitResolvers.Axe(new AxeI18nDto { key = "conflit.axe.logistique" })), "jamais la clé brute");
+            Assert.IsNull(ConflitResolvers.MajusculeInitiale(null));
+            Assert.AreEqual("", ConflitResolvers.MajusculeInitiale(""));
+        }
+
+        /// <summary>Un envoi rentré chez La Coil, pour l'historique : rang, axe (null ⇒ aucun) et homme (null ⇒ aucun).</summary>
+        private static EngagementDto Historique(string id, int rang, string axe, string lieutenant)
+        {
+            EngagementDto e = Envoi(id, "coil", "La Coil", "resolved", "hold", "", "");
+            e.strike_index = rang;
+            if (axe != null) e.target_axis_i18n = new AxeI18nDto { key = "conflit.axe." + axe };
+            return AvecLieutenant(e, lieutenant);
+        }
+
+        [UnityTest]
         public IEnumerator EcranConflitE7_AucunEnvoi_NiEnCoursNiRentre()
         {
             var ecran = MonterEcran();
@@ -624,9 +759,8 @@ namespace MafiaCleanCity.Operational.Tests
         {
             Assert.IsNull(ConflitResolvers.CoupN(0), "`strike_index` absent (0) : aucun « Coup n° »");
             Assert.AreEqual("Coup n°4", ConflitResolvers.CoupN(4));
-            Assert.AreEqual(0, Premier(CorpsRentre).strike_index, "pas encore servi ⇒ 0");
-            Assert.AreEqual(7, Premier(CorpsRentre.Replace("\"status\"", "\"strike_index\":7,\"status\"")).strike_index,
-                "servi ⇒ la valeur arrive dans le DTO (forme G)");
+            Assert.AreEqual(4, Premier(CorpsRentre).strike_index, "servi ⇒ la valeur arrive dans le DTO (forme G)");
+            Assert.AreEqual(0, Premier(CorpsRentre.Replace("\"strike_index\":4,", "")).strike_index, "corps sans la clé ⇒ 0");
 
             Assert.AreEqual("Une personne dehors.", ConflitResolvers.HommesDehors(1));
             Assert.AreEqual("2 personnes dehors.", ConflitResolvers.HommesDehors(2));
@@ -933,7 +1067,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(0, ConflitScreenController.CompterRentres(null).Count);
         }
 
-        /// <summary>Un envoi à 7 clés servies (forme `EngagementView`), pour les états pilotés par la donnée.</summary>
+        /// <summary>Un envoi (forme `EngagementView`) sans axe, rang ni lieutenant : chaque cas pose ceux qu'il mesure.</summary>
         private static EngagementDto Envoi(string id, string famille, string nom, string status,
                                            string issue, string cout, string chaleur) =>
             new EngagementDto
@@ -948,8 +1082,8 @@ namespace MafiaCleanCity.Operational.Tests
 
         // ═══ L1 — forme G et gardes de VALEUR (㉙, 23/09) ═══════════════════════════════════════
         //
-        // Un envoi porte 7 clés servies (`EngagementView`, back `combat.service.ts:95-103`) et 2 annoncées pour après le gate
-        // (`target_axis_i18n`, `lieutenant`, noms figés par l'orchestrateur). Aucun corps NON VIDE n'a été mesuré sur la pile :
+        // Un envoi porte 10 clés servies (`EngagementView`, back `combat.service.ts`), dont `target_axis_i18n`, `lieutenant`
+        // et `strike_index`. Aucun corps NON VIDE n'a été mesuré sur la pile :
         // les corps ci-dessous sont FABRIQUÉS à la forme du back, et désérialisés par le MÊME appel que `ConflitClient`
         // (JsonUtility sur l'enveloppe). Mots attendus : table 40 de l'atelier (997d6ab4), octet pour octet.
 
@@ -959,6 +1093,7 @@ namespace MafiaCleanCity.Operational.Tests
             "\"target_rival_name_i18n\":{\"key\":\"game.fiction.rival.name\",\"params\":{\"nom\":\"Gorge-de-Fer\"}}," +
             "\"status\":\"resolved\",\"outcome_bucket\":\"breakthrough\",\"friction_consumed_bucket\":\"high\"," +
             "\"heat_increment_bucket\":\"medium\"," +
+            "\"strike_index\":4," +
             "\"target_axis_i18n\":{\"key\":\"conflit.axe.finance\",\"params\":{}}," +
             "\"lieutenant\":{\"id\":\"9d2f0000-0000-4000-8000-000000000002\",\"name\":\"Lt. Voss\"}}]}}}";
 
@@ -967,13 +1102,13 @@ namespace MafiaCleanCity.Operational.Tests
             "\"target_rival_key\":\"saltline\"," +
             "\"target_rival_name_i18n\":{\"key\":\"game.fiction.rival.name\",\"params\":{\"nom\":\"Saltline\"}}," +
             "\"status\":\"scheduled\",\"outcome_bucket\":null,\"friction_consumed_bucket\":null," +
-            "\"heat_increment_bucket\":null,\"target_axis_i18n\":null,\"lieutenant\":null}]}}}";
+            "\"heat_increment_bucket\":null,\"strike_index\":1,\"target_axis_i18n\":null,\"lieutenant\":null}]}}}";
 
         private static EngagementDto Premier(string corps) =>
             JsonUtility.FromJson<GetEngagementsEnvelope>(corps).payload.data.engagements[0];
 
         [Test]
-        public void EcranConflitL1_LesNeufClesArriventDansLeDto()
+        public void EcranConflitL1_LesDixClesArriventDansLeDto()
         {
             EngagementDto e = Premier(CorpsRentre);
             Assert.AreEqual("7c1e0a52-0000-4000-8000-000000000001", e.engagement_id);
@@ -987,6 +1122,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("conflit.axe.finance", e.target_axis_i18n.key);
             Assert.AreEqual("9d2f0000-0000-4000-8000-000000000002", e.lieutenant.id);
             Assert.AreEqual("Lt. Voss", e.lieutenant.name);
+            Assert.AreEqual(4, e.strike_index);
 
             // Contrôle positif : une clé MAL NOMMÉE n'arrive pas — l'égalité ci-dessus mesure bien la déclaration du champ.
             EngagementDto mal = Premier(CorpsRentre.Replace("\"outcome_bucket\"", "\"outcome\""));
@@ -1001,7 +1137,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNull(ConflitResolvers.Issue(e.outcome_bucket), "pas encore rentré : aucune issue, pas de ligne");
             Assert.IsNull(ConflitResolvers.Cout(e.friction_consumed_bucket), "coût null : pas de ligne « ça nous a coûté »");
             Assert.IsNull(ConflitResolvers.Chaleur(e.heat_increment_bucket), "chaleur null : pas de ligne « la ville a chauffé »");
-            Assert.IsNull(ConflitResolvers.Axe(e.target_axis_i18n), "axe null (ou pas encore servi) : aucun axe deviné");
+            Assert.IsNull(ConflitResolvers.Axe(e.target_axis_i18n), "axe null (ou clé absente) : aucun axe deviné");
             Assert.IsNull(ConflitResolvers.NomDuLieutenant(e.lieutenant), "lieutenant null (disparu) : le nom s’omet, sans repli");
             Assert.AreEqual("Saltline", ConflitResolvers.NomServi(e.target_rival_name_i18n));
 
