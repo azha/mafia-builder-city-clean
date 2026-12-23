@@ -3,12 +3,12 @@ using System.Collections.Generic;
 namespace MafiaCleanCity.I18n
 {
     /// <summary>COLLECTE (client, 07/10) — LES MOTS du ramassage de la caisse d'un dealer, UNE source pour ㉟ (`SellingScreenController`) et ①
-    /// (`DistrictInteriorScreenController`, via `CityProjectionsClient`) : les deux écrans disaient chacun leur littéral, et le back ne sert
-    /// plus de montant brut (R2.2, `selling.controller.ts:19`) mais des BANDES.
+    /// (`DistrictInteriorScreenController`, via `CityProjectionsClient`) : les deux écrans disaient chacun leur littéral, et le back sert des
+    /// BANDES, plus les montants exacts depuis P6 (ruling « montants exacts » du 22/12, qui remplace R2.2 pour l'argent).
     ///
     /// Contrat lu dans le code du back (BACK-1, `lot/boucle-argent` @615ca764, pas déployé au 07/10) :
     ///   · `POST /v1/operational/dealer/:id/collect`, corps `{ "safehouse_id": uuid }` (tout champ inconnu est REJETÉ) ;
-    ///   · réponse, EXACTEMENT 5 clés : `dealer_id`, `safehouse_id`, `collected_band`, `remaining_band` (`DealerCashBand`, liste FERMÉE
+    ///   · réponse, 7 clés : `dealer_id`, `safehouse_id`, `collected_cents`, `remaining_cents` (chaînes), `collected_band`, `remaining_band` (`DealerCashBand`, liste FERMÉE
     ///     `NONE|LOW|MODERATE|HIGH|FULL`), `dealer_name_i18n` (`{key, params}`) ;
     ///   · la bande est une FRACTION DU PLAFOND DU DEALER (pas de la planque) ; une bande de COLLECTE et une bande de JAUGE n'ont pas le
     ///     même `g` : ne jamais les comparer ;
@@ -50,15 +50,17 @@ namespace MafiaCleanCity.I18n
 
         /// <summary>La phrase de SUCCÈS (table 75 n° 1, 1b, 2). `prenom` null/vide ⇒ la forme SANS nom (« chez le dealer »). Une bande
         /// `collected_band` ou `remaining_band` ABSENTE (un back antérieur au lot) ⇒ null : l'appelant garde sa phrase d'avant.
-        /// `remaining_band` = NONE ⇒ « Tout est ramassé : … » ; `collected_band` n'est jamais NONE (le back refuse alors `SELLING_CASH_EMPTY`).</summary>
-        public static string PhraseDeSucces(string collectedBand, string remainingBand, string prenom)
+        /// `remaining_band` = NONE ⇒ « Tout est ramassé : … » ; `collected_band` n'est jamais NONE (le back refuse alors `SELLING_CASH_EMPTY`).
+        /// MONTANTS (design montants L3) : `montantCollecte` / `montantReste` sont DÉJÀ formatés par l'appelant (`Argent.Servi`, que cette assembly
+        /// ne référence pas) ; null ⇒ le MOT de la bande, grandeur par grandeur — jamais un trou `{…}` ni un blanc. Les bandes décident seules de la forme.</summary>
+        public static string PhraseDeSucces(string collectedBand, string remainingBand, string prenom, string montantCollecte, string montantReste)
         {
             if (string.IsNullOrEmpty(collectedBand) || string.IsNullOrEmpty(remainingBand)) return null;
-            string collecte = Bande(collectedBand);
+            string collecte = montantCollecte ?? Bande(collectedBand);
             if (remainingBand == "NONE")
                 return Libelle.Gabarit("vente.geste.tout_est_ramasse_collecte", "Tout est ramassé : {collecte}.",
                     new Dictionary<string, string> { { "collecte", collecte } });
-            string reste = Bande(remainingBand);
+            string reste = montantReste ?? Bande(remainingBand);
             if (string.IsNullOrWhiteSpace(prenom))
                 return Libelle.Gabarit("vente.geste.ramasse_collecte_encore_chez_le_dealer_reste",
                     "Ramassé : {collecte}. Encore chez le dealer : {reste}.",

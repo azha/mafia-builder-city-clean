@@ -18,7 +18,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   C4  GARDE : les clés `vente.bloc.*` de CAISSE ne sont plus lues (la jauge se dit par `vente.caisse.bande.<valeur>`)
     //   C5  le `code` du refus se lit dans `payload.error`, jamais dans un `code` imbriqué
     //   C6  le 409 GÉNÉRIQUE seul se réessaie, une fois, en silence
-    //   C7  les DTO : la réponse a EXACTEMENT 5 clés ; le CORPS de la requête n'en porte qu'une (le back rejette tout champ inconnu)
+    //   C7  les DTO : la réponse a EXACTEMENT 7 clés (P6 : les deux montants) ; le CORPS de la requête n'en porte qu'une (le back rejette tout champ inconnu)
     //   C8  les deux écrans disent la phrase de succès par `CollecteMots`, et plus par leurs littéraux d'avant
     [Category("CollecteMots")]
     public class CollecteMotsPlayModeTests
@@ -51,16 +51,34 @@ namespace MafiaCleanCity.CityMap.Tests
         public void C2_LaPhraseDeSucces_AvecNom_SansNom_ToutRamasse_SansBandes()
         {
             Assert.AreEqual("Ramassé" + Nbsp + ": une grosse somme. Encore chez Dov" + Nbsp + ": une petite somme.",
-                CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov"));
+                CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov", null, null));
             Assert.AreEqual("Ramassé" + Nbsp + ": une grosse somme. Encore chez le dealer" + Nbsp + ": une somme correcte.",
-                CollecteMots.PhraseDeSucces("HIGH", "MODERATE", null), "sans nom servi : « chez le dealer »");
-            Assert.AreEqual(CollecteMots.PhraseDeSucces("HIGH", "MODERATE", null), CollecteMots.PhraseDeSucces("HIGH", "MODERATE", "  "));
+                CollecteMots.PhraseDeSucces("HIGH", "MODERATE", null, null, null), "sans nom servi : « chez le dealer »");
+            Assert.AreEqual(CollecteMots.PhraseDeSucces("HIGH", "MODERATE", null, null, null), CollecteMots.PhraseDeSucces("HIGH", "MODERATE", "  ", null, null));
             Assert.AreEqual("Tout est ramassé" + Nbsp + ": tout ce qu’elle peut tenir.",
-                CollecteMots.PhraseDeSucces("FULL", "NONE", "Dov"), "remaining_band = NONE ⇒ « Tout est ramassé »");
-            Assert.IsNull(CollecteMots.PhraseDeSucces(null, "LOW", "Dov"), "un back antérieur au lot ne sert pas les bandes");
-            Assert.IsNull(CollecteMots.PhraseDeSucces("LOW", "", "Dov"));
-            StringAssert.DoesNotContain("€", CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov"), "jamais un montant (R2.2)");
-            Assert.IsFalse(Regex.IsMatch(CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov"), @"\d"), "jamais un nombre");
+                CollecteMots.PhraseDeSucces("FULL", "NONE", "Dov", null, null), "remaining_band = NONE ⇒ « Tout est ramassé »");
+            Assert.IsNull(CollecteMots.PhraseDeSucces(null, "LOW", "Dov", null, null), "un back antérieur au lot ne sert pas les bandes");
+            Assert.IsNull(CollecteMots.PhraseDeSucces("LOW", "", "Dov", null, null));
+            StringAssert.DoesNotContain("€", CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov", null, null), "aucun montant servi ⇒ aucun montant écrit");
+            Assert.IsFalse(Regex.IsMatch(CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov", null, null), @"\d"), "aucun montant servi ⇒ aucun nombre");
+        }
+
+        /// <summary>Design montants L3, gardes G2 (absent ⇒ le mot d'avant, grandeur par grandeur) et G3 (« 0 » servi EST un montant).</summary>
+        [Test]
+        public void C2b_LesMontantsServis_RemplacentLeMot_GrandeurParGrandeur()
+        {
+            string dix = MafiaCleanCity.Shell.Argent.Servi("1000000"), zero = MafiaCleanCity.Shell.Argent.Servi("0");
+            Assert.IsNotNull(dix);
+            Assert.IsNotNull(zero, "« 0 » servi est un montant");
+            Assert.IsNull(MafiaCleanCity.Shell.Argent.Servi(null), "clé absente : aucun montant");
+            Assert.AreEqual("Ramassé" + Nbsp + ": " + dix + ". Encore chez Dov" + Nbsp + ": " + zero + ".",
+                CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov", dix, zero));
+            Assert.AreEqual("Ramassé" + Nbsp + ": " + dix + ". Encore chez Dov" + Nbsp + ": une petite somme.",
+                CollecteMots.PhraseDeSucces("HIGH", "LOW", "Dov", dix, null), "le reste non servi garde SON mot");
+            Assert.AreEqual("Ramassé" + Nbsp + ": une grosse somme. Encore chez le dealer" + Nbsp + ": " + zero + ".",
+                CollecteMots.PhraseDeSucces("HIGH", "LOW", null, null, zero), "le ramassé non servi garde SON mot");
+            Assert.AreEqual("Tout est ramassé" + Nbsp + ": " + dix + ".", CollecteMots.PhraseDeSucces("FULL", "NONE", "Dov", dix, zero));
+            Assert.IsNull(CollecteMots.PhraseDeSucces(null, "LOW", "Dov", dix, zero), "sans bandes, la phrase d'avant : la garde sur les bandes reste le filet");
         }
 
         [Test]
@@ -181,9 +199,9 @@ namespace MafiaCleanCity.CityMap.Tests
         // ── C7 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
         [Test]
-        public void C7_LesDto_LaReponseACinqCles_LeCorpsEnPorteUne()
+        public void C7_LesDto_LaReponseASeptCles_LeCorpsEnPorteUne()
         {
-            const string reponse = "{\"payload\":{\"data\":{\"dealer_id\":\"d1\",\"safehouse_id\":\"s1\",\"collected_band\":\"HIGH\",\"remaining_band\":\"LOW\"," +
+            const string reponse = "{\"payload\":{\"data\":{\"dealer_id\":\"d1\",\"safehouse_id\":\"s1\",\"collected_band\":\"HIGH\",\"remaining_band\":\"LOW\",\"collected_cents\":\"850000\",\"remaining_cents\":\"0\"," +
                                    "\"dealer_name_i18n\":{\"key\":\"game.fiction.dealer.name\",\"params\":{\"prenom\":\"Dov\"}}}}}";
             CollectData d = JsonUtility.FromJson<CollectEnvelope>(reponse).payload.data;
             Assert.AreEqual("d1", d.dealer_id);
@@ -191,15 +209,20 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("HIGH", d.collected_band);
             Assert.AreEqual("LOW", d.remaining_band);
             Assert.AreEqual("Dov", d.Prenom);
-            Assert.AreEqual(5, typeof(CollectData).GetFields(BindingFlags.Public | BindingFlags.Instance).Length,
-                "EXACTEMENT les 5 clés du contrat (selling.controller.ts:125-131) : une sixième déclarée serait servie par personne");
+            Assert.AreEqual("850000", d.collected_cents);
+            Assert.AreEqual("0", d.remaining_cents);
+            Assert.AreEqual(7, typeof(CollectData).GetFields(BindingFlags.Public | BindingFlags.Instance).Length,
+                "EXACTEMENT les 7 clés du contrat (selling.controller.ts, P6) : une huitième déclarée serait servie par personne");
 
             var dCityMap = JsonUtility.FromJson<DistrictCollectEnvelope>(reponse).payload.data;
             Assert.AreEqual("HIGH", dCityMap.collected_band);
+            Assert.AreEqual("850000", dCityMap.collected_cents);
+            Assert.AreEqual("0", dCityMap.remaining_cents);
             Assert.AreEqual("Dov", dCityMap.dealer_name_i18n.@params.prenom);
 
             CollectData ancien = JsonUtility.FromJson<CollectEnvelope>("{\"payload\":{\"data\":{\"safehouse_id\":\"s1\"}}}").payload.data;
             Assert.IsNull(ancien.collected_band, "un back antérieur au lot : pas de bande");
+            Assert.IsNull(ancien.collected_cents, "un back antérieur à P6 : pas de montant (null, jamais « 0 »)");
             Assert.IsNull(ancien.Prenom);
 
             Assert.AreEqual("{\"safehouse_id\":\"s1\"}", JsonUtility.ToJson(new CollectRequestDto { safehouse_id = "s1" }),
@@ -238,6 +261,12 @@ namespace MafiaCleanCity.CityMap.Tests
             string clientFiche = File.ReadAllText(Path.Combine(racine, "CityMap", "CityProjectionsClient.cs"));
             StringAssert.Contains("CollecteMots.PhraseDeSucces(", vente);
             StringAssert.Contains("CollecteMots.PhraseDeSucces(", fiche);
+            // design montants L3 — témoins de SOURCE : chaque écran passe les DEUX montants, ① les reçoit de son client, ㉟ chiffre la caisse
+            StringAssert.Contains("Argent.Servi(resultat.collected_cents), Argent.Servi(resultat.remaining_cents)", vente);
+            StringAssert.Contains("Argent.Servi(outcome.CollectedCents), MafiaCleanCity.Shell.Argent.Servi(outcome.RemainingCents)", fiche);
+            StringAssert.Contains("outcome.CollectedCents = lu?.collected_cents;", clientFiche);
+            StringAssert.Contains("outcome.RemainingCents = lu?.remaining_cents;", clientFiche);
+            StringAssert.Contains("Argent.Suivi(Caisse(d.cash_band), d.float_cents)", vente);
             StringAssert.Contains("CollecteMots.PhraseFinaleDeRefus(", vente, "n1 : ㉟ passe par la phrase finale (409 générique forcé, prénom, servie, code)");
             StringAssert.Contains("CollecteMots.PhraseDeRefus(", clientFiche);
             StringAssert.Contains("ReessayerEnSilence(", clientFiche, "① réessaie le 409 générique, comme ㉟");
