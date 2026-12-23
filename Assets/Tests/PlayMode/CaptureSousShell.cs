@@ -626,7 +626,8 @@ namespace MafiaCleanCity.Shell.Tests
         /// ⚠️ Pas d'identité ici : l'appelant pose la sienne (paire de capture, ou compte neuf) et sa garde d'EFFET
         /// (`ShellConnecteOuEchoue`) AVANT d'appeler.</summary>
         public static IEnumerator CapturerLeShell(AppShell shell, int largeur, int hauteur, string chemin,
-                                                  bool rebatirAccueil = false, System.Action avantRendu = null)
+                                                  bool rebatirAccueil = false, System.Action avantRendu = null,
+                                                  bool bandeauSousVoile = false)
         {
             // ⛔⛔ LE BANDEAU AVANT LE RENDU — la course mesurée le 2026-09-06 sur quatre runs
             //    identiques de `CaptureCarte` (trois états du bandeau : vide / alimenté sans
@@ -795,6 +796,7 @@ namespace MafiaCleanCity.Shell.Tests
             //   barre et son échelle. On la PRÉDIT depuis la géométrie du shell et on la LIT dans
             //   l'image ; le désaccord des deux est exactement le facteur cherché.
             // ⚠️ `ReadPixels` a son origine EN BAS : la ligne image `y` vaut `hauteur - 1 - y` ici.
+            if (!bandeauSousVoile)   // une feuille modale assombrit le bandeau à dessein : ni filet doré ni capitale à lire
             {
                 float facteur = shell.ShellCanvas.scaleFactor;
                 (float topSafe, _) = (0f, 0f);

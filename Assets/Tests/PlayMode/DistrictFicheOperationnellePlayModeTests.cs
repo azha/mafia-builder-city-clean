@@ -109,6 +109,7 @@ namespace MafiaCleanCity.CityMap.Tests
             ameliorer.onClick.Invoke();
             CollectionAssert.AreEqual(new[] { "b-hub" }, ouvreur.Demandes, "le bâtiment AFFICHÉ, pas un autre");
             Assert.AreEqual("b-hub", ecran.DerniereFicheOperationnelleDemandee);
+            Assert.IsFalse(ecran.FicheOuverte, "la fiche ① se ferme quand la feuille ② s'ouvre");
         }
 
         [Test]

@@ -1,0 +1,90 @@
+==============================================================================
+A. HAUT REEL DU PANNEAU « Acheter un local » (g2)
+   Methode : 1re ligne ou g0 (sans panneau) et g2 (avec) different sur x 200..880.
+   Le decor est pixel-identique partout ailleurs (08) : la 1re difference EST le panneau.
+   CONTROLE POSITIF : sous cette ligne, la difference doit persister sans interruption.
+   CONTROLE NEGATIF : au-dessus, 0 difference sur au moins 50 lignes.
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g2_acheter_1080x2400.png ouverte en (1080, 2400)]
+  2400 : HAUT du panneau y=306 ; BAS y=2118 ; hauteur=1813 px = 75.5 % de l'ecran
+     CONTROLE POSITIF 200 lignes continues sous le haut : OK
+     CONTROLE NEGATIF 60 lignes au-dessus : 0 ligne(s) differente(s)
+     largeur a y=386 : x 33..1046 = 1014 px = 93.9 %
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g2_acheter_1080x1920.png ouverte en (1080, 1920)]
+  1920 : HAUT du panneau y=265 ; BAS y=1638 ; hauteur=1374 px = 71.6 % de l'ecran
+     CONTROLE POSITIF 200 lignes continues sous le haut : OK
+     CONTROLE NEGATIF 60 lignes au-dessus : 0 ligne(s) differente(s)
+     largeur a y=345 : x 33..1046 = 1014 px = 93.9 %
+
+==============================================================================
+B. BOUTON « ACHETER UN LOCAL » DU QUARTIER : bbox par LIGNES PLEINES d'aplat sombre
+   (l'ancienne bbox de 09 partait du bord de la fenetre de recherche : elle gonflait.)
+   Une ligne du bouton = au moins 300 px consecutifs de luma < 30 dans x 0..560.
+   CONTROLE POSITIF : largeur constante sur le corps du bouton.
+   CONTROLE NEGATIF : 0 ligne pleine 60 px au-dessus du bouton.
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g2_acheter_1080x2400.png ouverte en (1080, 2400)]
+  2400 : BOUTON y 230..381 (h=152) ; largeur mediane=496 px a partir de x=17
+     CONTROLE NEGATIF 60 lignes au-dessus : 0 ligne(s) pleine(s)
+     encore DECOUVERT avec le panneau ouvert : 38912/75392 = 51.6 %
+     lignes du bouton majoritairement visibles : 76 sur 152 (y 230..305)
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g2_acheter_1080x1920.png ouverte en (1080, 1920)]
+  1920 : BOUTON y 279..381 (h=103) ; largeur mediane=496 px a partir de x=17
+     CONTROLE NEGATIF 60 lignes au-dessus : 0 ligne(s) pleine(s)
+     encore DECOUVERT avec le panneau ouvert : 1648/51088 = 3.2 %
+     lignes du bouton majoritairement visibles : 0 sur 103
+
+==============================================================================
+C. ETIQUETTE « La Lisiere » : est-elle COUPEE par le panneau ?
+   Encre de l'etiquette = px clairs (luma>120) sur x 10..400 dans la bande sous le bandeau.
+   CONTROLE POSITIF : dans g0 (sans panneau) la bande d'encre doit exister entiere.
+   CONTROLE NEGATIF : 30 px plus haut (dans le bandeau) -> pas de bande d'encre.
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g2_acheter_1080x2400.png ouverte en (1080, 2400)]
+  2400 g0 (sans panneau)      : encre y 220..286 (h=67 px, 1326 px)
+  2400 g2 (panneau ouvert)    : encre y 220..286 (h=67 px, 1326 px)
+     CONTROLE NEGATIF bande du bandeau y 150..185 : 6 ligne(s) d'encre
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g2_acheter_1080x1920.png ouverte en (1080, 1920)]
+  1920 g0 (sans panneau)      : encre y 200..275 (h=76 px, 3491 px)
+  1920 g2 (panneau ouvert)    : encre y 200..268 (h=69 px, 3077 px)
+     CONTROLE NEGATIF bande du bandeau y 150..185 : 35 ligne(s) d'encre
+
+==============================================================================
+D. FICHE DU LABO (g3) : haut et bas pris AU CENTRE, pas dans un coin arrondi
+   Une ligne appartient a la fiche si >80 % de x 120..960 a une luma < 60.
+   CONTROLE POSITIF : les deux resolutions doivent rendre la MEME hauteur.
+   CONTROLE NEGATIF : 80 px au-dessus du haut trouve, 0 ligne de fiche.
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+  2400 : FICHE y 2160..2323  hauteur=164 px = 6.8 % de l'ecran
+     CONTROLE NEGATIF 80 lignes au-dessus : 39
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+     PUPITRE y 1708..2130 hauteur=423 px = 17.6 %
+     >> bande orpheline au-dessus = -452 px ; debord sous la fiche = -193 px ; ecart de hauteur = +259 px
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+  1920 : FICHE y 1756..1843  hauteur=88 px = 4.6 % de l'ecran
+     CONTROLE NEGATIF 80 lignes au-dessus : 0
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+     PUPITRE y 1228..1650 hauteur=423 px = 22.0 %
+     >> bande orpheline au-dessus = -528 px ; debord sous la fiche = -193 px ; ecart de hauteur = +335 px
+
+==============================================================================
+E. TITRES : hauteur de CAPITALE seule (le souligne de la fiche est exclu)
+   CONTROLE POSITIF : la ligne vide qui separe les lettres du souligne doit etre trouvee.
+   CONTROLE NEGATIF : hauteur mesuree identique aux deux resolutions.
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+  2400 g3 « SOUDURE VARNE » : lettres y 1706..1736 = 31 px
+       souligne y 1738..1739 (2 px) ; ligne(s) vide(s) entre les deux : [1737] -> CONTROLE POSITIF OK
+  2400 g4 titre du pupitre : encre totale y 1725..1742 (18 px, virgule comprise)
+       capitale « S » (x 344..369) : y 1727..1740 = 14 px
+       titre de la FICHE encore visible dans g4 : y 1706..1707 = 2 px, soit 6 % des lettres
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+  1920 g3 « SOUDURE VARNE » : lettres y 1226..1256 = 31 px
+       souligne y 1258..1259 (2 px) ; ligne(s) vide(s) entre les deux : [1257] -> CONTROLE POSITIF OK
+  1920 g4 titre du pupitre : encre totale y 1245..1262 (18 px, virgule comprise)
+       capitale « S » (x 344..369) : y 1247..1260 = 14 px
+       titre de la FICHE encore visible dans g4 : y 1226..1227 = 2 px, soit 6 % des lettres

@@ -1,0 +1,20 @@
+
+==== 2400 : g3 ouverte en (1080, 2400) ; g4 ouverte en (1080, 2400) ; fenetre y 1600..2400
+  PUPITRE aplat(22,22,28) : bbox=(35, 1708, 1044, 2130)  1010x423 px  (93.5 % de large)  178223 px
+  CONTROLE NEGATIF meme aplat dans g3, meme fenetre : 0 px -> 0
+  FICHE bord dore g3 : bbox=(330, 1652, 749, 1654) (1260 px)
+  FICHE meme bord voile g4 : bbox=(319, 1652, 760, 1654) (1326 px)
+  CONTROLE POSITIF ligne du bord : g3 y=1652  g4 y=1652  ecart=0 px
+  FICHE (g3) etendue x du bord dore : 330..749  largeur=420 px = 38.9 % de l'ecran
+  >> BANDE ORPHELINE (haut du pupitre - haut de la fiche) = 56 px = 2.33 % de la hauteur
+  >> PUPITRE deborde-t-il la fiche ? pupitre x 35..1044 vs fiche x 330..749  (gauche -295 px, droite +295 px)
+
+==== 1920 : g3 ouverte en (1080, 1920) ; g4 ouverte en (1080, 1920) ; fenetre y 1120..1920
+  PUPITRE aplat(22,22,28) : bbox=(35, 1125, 1046, 1650)  1012x526 px  (93.7 % de large)  178226 px
+  CONTROLE NEGATIF meme aplat dans g3, meme fenetre : 0 px -> 0
+  FICHE bord dore g3 : bbox=(330, 1172, 749, 1174) (1260 px)
+  FICHE meme bord voile g4 : bbox=(319, 1172, 760, 1174) (1326 px)
+  CONTROLE POSITIF ligne du bord : g3 y=1172  g4 y=1172  ecart=0 px
+  FICHE (g3) etendue x du bord dore : 330..749  largeur=420 px = 38.9 % de l'ecran
+  >> BANDE ORPHELINE (haut du pupitre - haut de la fiche) = -47 px = -2.45 % de la hauteur
+  >> PUPITRE deborde-t-il la fiche ? pupitre x 35..1046 vs fiche x 330..749  (gauche -295 px, droite +297 px)

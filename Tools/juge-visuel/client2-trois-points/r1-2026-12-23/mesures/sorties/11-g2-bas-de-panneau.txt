@@ -1,0 +1,22 @@
+
+== 2400 (panneau entier) : g2_acheter_1080x2400.png ouverte en (1080, 2400)
+   derniere rangee de grille finit a y=1838
+   bande d'encre y 1864..1892 (h=29)
+   bande d'encre y 1897..1924 (h=28)
+   bande d'encre y 1947..1979 (h=33)
+   ecart derniere rangee -> 1re ligne de legende = 26 px
+   CTA « Acheter un local » : y 1947..2057 (h=111) , x 72..1007 (l=936)
+      bas du CTA a 342 px du bas de l'ecran (14.2 %)
+   fond du panneau encore present jusqu'a y=2118 ; bas d'ecran=2399
+   CONTROLE NEGATIF gouttiere y=1285 : 0 ligne(s) d'encre
+
+== 1920 bas : g2_acheter_bas_1080x1920.png ouverte en (1080, 1920)
+   derniere rangee de grille finit a y=1358
+   bande d'encre y 1384..1412 (h=29)
+   bande d'encre y 1417..1444 (h=28)
+   bande d'encre y 1467..1499 (h=33)
+   ecart derniere rangee -> 1re ligne de legende = 26 px
+   CTA « Acheter un local » : y 1467..1577 (h=111) , x 72..1007 (l=936)
+      bas du CTA a 342 px du bas de l'ecran (17.8 %)
+   fond du panneau encore present jusqu'a y=1638 ; bas d'ecran=1919
+   CONTROLE NEGATIF gouttiere y=993 : 3 ligne(s) d'encre

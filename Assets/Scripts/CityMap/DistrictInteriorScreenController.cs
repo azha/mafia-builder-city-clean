@@ -2787,7 +2787,9 @@ namespace MafiaCleanCity.CityMap
                 return;
             }
             DerniereFicheOperationnelleDemandee = FicheBuildingId;
-            ouvreur.OuvrirFicheOperationnelle(FicheBuildingId);
+            // Juge visuel 23/12, B1 : la fiche ① laissait une bande au titre tranché sous la feuille ②. Elle se ferme quand ② s'ouvre
+            // (fermer ② remonte la racine du district, qui ne la rouvre pas) ; un refus d'ouvrir la laisse.
+            if (ouvreur.OuvrirFicheOperationnelle(FicheBuildingId)) FermerFiche();
         }
 
         // ══════════════════════════════════════════════════════════════════════════════════════
@@ -2951,6 +2953,7 @@ namespace MafiaCleanCity.CityMap
         {
             if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }   // détaché : pas deux panneaux le temps d'une image
             achatRoot = null; achatSortie = null; achatCta = null;
+            MontrerLEntreeDAchat(true);
             choixLe = null; choixContenu = null;
         }
 
@@ -2966,7 +2969,14 @@ namespace MafiaCleanCity.CityMap
         public void BornerLAchat()
         {
             if (achatRoot == null || choixLe == null || choixContenu == null || root == null) return;
-            float libre = root.rect.height - MafiaCleanCity.Shell.ShellChrome.TopInsetPx - MafiaCleanCity.Shell.ShellChrome.BottomInsetPx - 2f * FD(12f);
+            float plafond = root.rect.height - MafiaCleanCity.Shell.ShellChrome.TopInsetPx;
+            if (titreDistrictGroupe != null)   // juge r2 : le haut du panneau coupait le nom du quartier à mi-hauteur
+            {
+                var coins = new Vector3[4];
+                ((RectTransform)titreDistrictGroupe.transform).GetWorldCorners(coins);
+                plafond = Mathf.Min(plafond, root.InverseTransformPoint(coins[0]).y - root.rect.yMin);
+            }
+            float libre = plafond - MafiaCleanCity.Shell.ShellChrome.BottomInsetPx - 2f * FD(12f);
             float reste = LayoutUtility.GetPreferredHeight(achatRoot) - choixLe.preferredHeight;
             float voulue = Mathf.Clamp(libre - reste, 0f, LayoutUtility.GetPreferredHeight(choixContenu));
             if (Mathf.Abs(voulue - choixLe.preferredHeight) > 0.5f) choixLe.preferredHeight = voulue;
@@ -2993,8 +3003,20 @@ namespace MafiaCleanCity.CityMap
             ConstruireAchat(AchatDuLocal.Etat.Choix);
         }
 
+        /// <summary>Juge visuel 23/12, B4 : l'entrée « Acheter un local » dépassait en pleine lumière au-dessus de son propre panneau. Elle s'efface tant qu'il est ouvert
+        /// (sans quitter la mise en page de la tête).</summary>
+        private void MontrerLEntreeDAchat(bool montree)
+        {
+            if (achatEntree == null) return;
+            CanvasGroup g = achatEntree.GetComponent<CanvasGroup>();
+            if (g == null) g = achatEntree.AddComponent<CanvasGroup>();
+            g.alpha = montree ? 1f : 0f;
+            g.blocksRaycasts = montree;
+        }
+
         private void ConstruireAchat(AchatDuLocal.Etat etat)
         {
+            MontrerLEntreeDAchat(false);
             // La position de la liste SURVIT à la reconstruction (toucher la 30ᵉ parcelle ne renvoie pas en haut) : lue avant de détruire.
             float positionGardee = choixContenu != null ? choixContenu.anchoredPosition.y : 0f;
             choixLe = null; choixContenu = null;

@@ -1,0 +1,22 @@
+
+== 2400 : g4 ouverte en (1080, 2400) ; g3 ouverte en (1080, 2400)
+   lignes pleines d'aplat (22,22,28) dans g4 : 138  de y=1708 a y=2130
+   CONTROLE NEGATIF dans g3 : 0 ligne(s)
+   a y=1738 le pupitre occupe x 35..1044  largeur=1010 px = 93.5 % de l'ecran
+   haut du pupitre y=1708  bas y=2130  hauteur=423 px = 17.6 % de la hauteur d'ecran
+      y=1709 (haut+1) : x 35..1044 (1010 px) -> coin CARRE
+      y=1710 (haut+2) : x 35..1044 (1010 px) -> coin CARRE
+      y=1712 (haut+4) : x 35..1044 (1010 px) -> coin CARRE
+      y=1716 (haut+8) : x 35..1044 (1010 px) -> coin CARRE
+      y=1738 (haut+30) : x 35..1044 (1010 px) -> coin CARRE
+
+== 1920 : g4 ouverte en (1080, 1920) ; g3 ouverte en (1080, 1920)
+   lignes pleines d'aplat (22,22,28) dans g4 : 138  de y=1228 a y=1650
+   CONTROLE NEGATIF dans g3 : 0 ligne(s)
+   a y=1258 le pupitre occupe x 35..1044  largeur=1010 px = 93.5 % de l'ecran
+   haut du pupitre y=1228  bas y=1650  hauteur=423 px = 22.0 % de la hauteur d'ecran
+      y=1229 (haut+1) : x 35..1044 (1010 px) -> coin CARRE
+      y=1230 (haut+2) : x 35..1044 (1010 px) -> coin CARRE
+      y=1232 (haut+4) : x 35..1044 (1010 px) -> coin CARRE
+      y=1236 (haut+8) : x 35..1044 (1010 px) -> coin CARRE
+      y=1258 (haut+30) : x 35..1044 (1010 px) -> coin CARRE

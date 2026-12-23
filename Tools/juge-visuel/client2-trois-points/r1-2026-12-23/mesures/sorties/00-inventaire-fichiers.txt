@@ -1,0 +1,21 @@
+g0_district_1080x1920.png          taille=(1080, 1920) mode=RGB md5=843d4e2d4934
+g0_district_1080x2400.png          taille=(1080, 2400) mode=RGB md5=052f01b12914
+g1_famille_1080x1920.png           taille=(1080, 1920) mode=RGB md5=73ab136b43a7
+g1_famille_1080x2400.png           taille=(1080, 2400) mode=RGB md5=1ef97ca64558
+g2_acheter_1080x1920.png           taille=(1080, 1920) mode=RGB md5=94e01f46f72d
+g2_acheter_1080x2400.png           taille=(1080, 2400) mode=RGB md5=52ab9024dd56
+g2_acheter_bas_1080x1920.png       taille=(1080, 1920) mode=RGB md5=7176d8782946
+g2_acheter_bas_1080x2400.png       taille=(1080, 2400) mode=RGB md5=52ab9024dd56
+g3_fiche_labo_1080x1920.png        taille=(1080, 1920) mode=RGB md5=4b3e095d055c
+g3_fiche_labo_1080x2400.png        taille=(1080, 2400) mode=RGB md5=80d94a65077f
+g4_apres_cuire_1080x1920.png       taille=(1080, 1920) mode=RGB md5=0ef7c25bbd7c
+g4_apres_cuire_1080x2400.png       taille=(1080, 2400) mode=RGB md5=c4b9379cda86
+
+-- controle positif : largeur 1080 partout, hauteur 1920 ou 2400 --
+OK {}
+
+-- controle negatif : planches differentes => md5 differents --
+g1_famille vs g0_district 1920 : DIFFERENT (instrument discrimine)
+
+-- doublons d'octets parmi TOUTES les captures --
+  IDENTIQUES : g2_acheter_1080x2400.png, g2_acheter_bas_1080x2400.png md5= 52ab9024dd5614ae6a8969a192e7f3e2

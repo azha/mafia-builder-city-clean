@@ -993,7 +993,40 @@ namespace MafiaCleanCity.Operational
             choixAccrocher = buildingId;
             foreach (KeyValuePair<string, GameObject> c in confirmations) c.Value.SetActive(c.Key == buildingId);
             foreach (KeyValuePair<string, Image> f in fondsDeRangee)
-                f.Value.color = f.Key == buildingId ? DesignTokens.Current.surfaceRaised : DesignTokens.Current.surfaceCard;
+            {
+                bool choisie = f.Key == buildingId;
+                f.Value.color = choisie ? DesignTokens.Current.surfaceRaised : DesignTokens.Current.surfaceCard;
+                // Passe UI/UX v3, O5 (B-Ha) : 1,33:1 entre les deux fonds. Le choix se lit aussi à une BARRE et à un cerne d'or.
+                PiedDEcran.Cerner(f.Value.transform, choisie ? DesignTokens.Current.hudMoneyGold : BordDeChaine, Mathf.Max(1f, PxTrait(1f)));
+                Transform marque = f.Value.transform.Find(NomMarqueDeChoix);
+                if (marque != null) marque.gameObject.SetActive(choisie);
+            }
+            AmenerEnVue((RectTransform)confirmations[buildingId].transform.parent);
+        }
+
+        public const string NomMarqueDeChoix = "MarqueDeChoix";
+
+        /// <summary>O6 (B-Hb) : la confirmation s'ouvre SOUS la rangée ; sur une rangée basse elle tombait sous le masque. La liste remonte de ce qui manque.</summary>
+        private static void AmenerEnVue(RectTransform rangee)
+        {
+            var contenu = (RectTransform)rangee.parent;
+            var fenetre = (RectTransform)contenu.parent;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(contenu);
+            var coins = new Vector3[4];
+            rangee.GetWorldCorners(coins);
+            float manque = fenetre.rect.yMin - fenetre.InverseTransformPoint(coins[0]).y;
+            if (manque > 0f) contenu.anchoredPosition += new Vector2(0f, manque);
+        }
+
+        /// <summary>O6 (B-Hc) : la feuille est modale — son voile et elle passent AU-DESSUS du chrome du shell, dock compris.</summary>
+        private void PoserAuDessusDuChrome(GameObject go, int rang)
+        {
+            Canvas racine = racinePleinEcran.GetComponentInParent<Canvas>();
+            Canvas c = go.AddComponent<Canvas>();
+            c.overrideSorting = true;
+            c.sortingOrder = (racine != null ? racine.rootCanvas.sortingOrder : 0) + rang;
+            if (racine != null) c.additionalShaderChannels = racine.rootCanvas.additionalShaderChannels;
+            go.AddComponent<GraphicRaycaster>();
         }
 
         private void ConstruireLaFeuille()
@@ -1049,7 +1082,9 @@ namespace MafiaCleanCity.Operational
             GameObject cadre = NouveauUI("Liste", feuillePanneau.transform);
             var lcadre = cadre.AddComponent<LayoutElement>();
             lcadre.flexibleHeight = 0f; lcadre.flexibleWidth = 1f;
-            lcadre.minHeight = lcadre.preferredHeight = Px(FeuilleRangeeCss) * Mathf.Min(candidats.Length, FeuilleRangeesVisibles) + Px(FeuilleConfirmationCss);
+            int visibles = Mathf.Min(candidats.Length, FeuilleRangeesVisibles);
+            // O6 (B-Hb) : les espacements (3 entre rangées, 2 sous la rangée choisie) manquaient à la hauteur — la confirmation était rognée d'autant.
+            lcadre.minHeight = lcadre.preferredHeight = Px(FeuilleRangeeCss) * visibles + Px(3f) * Mathf.Max(0, visibles - 1) + Px(2f) + Px(FeuilleConfirmationCss);
             cadre.AddComponent<RectMask2D>();
             GameObject contenu = NouveauUI("Contenu", cadre.transform);
             var rtc = (RectTransform)contenu.transform;
@@ -1083,6 +1118,8 @@ namespace MafiaCleanCity.Operational
             // EN DERNIERS enfants de la racine : au-dessus du pied et de tout (la racine est une pile, la feuille la survole — `ignoreLayout`)
             feuilleVoile.transform.SetAsLastSibling();
             feuillePanneau.transform.SetAsLastSibling();
+            PoserAuDessusDuChrome(feuilleVoile, 10);
+            PoserAuDessusDuChrome(feuillePanneau, 11);
         }
 
         /// <summary>Une rangée : le bouton de choix (« enseigne · district ») et, dessous, SA confirmation « Accrocher ici » — cachée tant que la rangée n'est pas choisie.</summary>
@@ -1112,6 +1149,15 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             nom.enableWordWrapping = true;
             PiedDEcran.Cerner(choix.transform, BordDeChaine, Mathf.Max(1f, PxTrait(1f)));
+            GameObject marque = NouveauUI(NomMarqueDeChoix, choix.transform);
+            marque.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform mrt = (RectTransform)marque.transform;
+            mrt.anchorMin = Vector2.zero; mrt.anchorMax = new Vector2(0f, 1f);
+            mrt.offsetMin = Vector2.zero; mrt.offsetMax = new Vector2(Px(3f), 0f);
+            Image barre = AjouterImage(marque);
+            barre.color = DesignTokens.Current.hudMoneyGold;
+            barre.raycastTarget = false;
+            marque.SetActive(false);
 
             GameObject confirmer = NouveauUI("Confirmer", rangee.transform);
             Image fondConfirmer = AjouterImage(confirmer);

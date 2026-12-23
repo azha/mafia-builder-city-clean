@@ -1,0 +1,36 @@
+==============================================================================
+F. FICHE DU LABO : bande de lignes dont >=85 % de x 40..1040 est sombre (luma<60).
+   CONTROLE POSITIF : meme hauteur aux deux resolutions.
+   CONTROLE NEGATIF : la meme mesure dans g0 (pas de fiche) doit rendre 0 ligne.
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+  2400 FICHE : y 2160..2399  hauteur=240 px = 10.0 % de l'ecran
+     CONTROLE NEGATIF meme mesure dans g0 : 231 lignes y 2160..2399
+     PUPITRE : y 1708..2130 hauteur=423 px = 17.6 %
+     >> le pupitre descend -269 px sous la fiche ; il est +183 px plus haut/court qu'elle
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+  1920 FICHE : y 1175..1373  hauteur=199 px = 10.4 % de l'ecran
+     CONTROLE NEGATIF meme mesure dans g0 : 154 lignes y 1757..1919
+     PUPITRE : y 1228..1650 hauteur=423 px = 22.0 %
+     >> le pupitre descend +277 px sous la fiche ; il est +224 px plus haut/court qu'elle
+
+==============================================================================
+G. GRANDEURS AFFIRMEES SANS COMPTE — on les compte.
+[g2_acheter_1080x2400.png ouverte en (1080, 2400)]
+  G1 grille « Terrain vague » : y 1199..1838 = 640 px ; panneau y 306..2118 = 1813 px
+      -> la grille occupe 35.3 % de la hauteur du panneau (et non « plus de la moitie »)
+  G2 rangees de types au-dessus de la grille : 7 -> ['412..494', '517..598', '621..703', '726..808', '831..912', '936..1017', '1040..1122']
+  G3 case (y0=1293) largeur selon la profondeur : [(1, 188), (2, 188), (3, 188), (5, 188), (8, 188), (12, 188), (20, 188), (30, 188)]
+      -> largeur pleine 188 px atteinte a +1 px : rayon d'arrondi mesure ~1 px
+[g2_acheter_1080x1920.png ouverte en (1080, 1920)]
+[g2_acheter_bas_1080x1920.png ouverte en (1080, 1920)]
+  G4 pouce haut : 674 px, y 378..1051 ; pouce bas : 674 px, y 678..1351
+      glissiere = y 378..1351 = 974 px ; course du pouce = 300 px
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+  G5 rond du dock a x~258 : luma min/max sur une corde = 21.5/35.1
+  G5 rond du dock a x~446 : luma min/max sur une corde = 20.4/35.1
+  G5 rond du dock a x~634 : luma min/max sur une corde = 20.4/35.1
+  G5 rond du dock a x~822 : luma min/max sur une corde = 20.4/35.1

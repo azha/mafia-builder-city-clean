@@ -1,0 +1,20 @@
+
+======== 2400 — g3 ouverte en (1080, 2400) ; g4 ouverte en (1080, 2400)
+  FICHE a y=1712 : x 33..1079  largeur=1047 px = 96.9 %
+  FICHE a x=540 : y 1652..1706  hauteur=55 px = 2.3 % de l'ecran
+  CASE « Cuire » (aplat dore) : x 80..367 (288 px) , y 1970..2073 (104 px)
+     = 26.7 % de large x 4.33 % de haut
+  libelle « Cuire » : encre y 2010..2032 -> hauteur d'encre = 23 px
+  BARRE « Allumer le feu » (aplat 42,46,56) : y 2066..2093  hauteur=28 px = 1.17 % de l'ecran
+     x 50..1029  largeur=980 px = 90.7 %
+  libelle « Allumer le feu » : encre y 2074..2084 -> hauteur d'encre = 11 px
+
+======== 1920 — g3 ouverte en (1080, 1920) ; g4 ouverte en (1080, 1920)
+  FICHE a y=1232 : x 33..1046  largeur=1014 px = 93.9 %
+  FICHE a x=540 : y 1172..1226  hauteur=55 px = 2.9 % de l'ecran
+  CASE « Cuire » (aplat dore) : x 80..367 (288 px) , y 1490..1593 (104 px)
+     = 26.7 % de large x 5.42 % de haut
+  libelle « Cuire » : encre y 1530..1552 -> hauteur d'encre = 23 px
+  BARRE « Allumer le feu » (aplat 42,46,56) : y 1586..1613  hauteur=28 px = 1.46 % de l'ecran
+     x 50..1029  largeur=980 px = 90.7 %
+  libelle « Allumer le feu » : encre y 1594..1604 -> hauteur d'encre = 11 px

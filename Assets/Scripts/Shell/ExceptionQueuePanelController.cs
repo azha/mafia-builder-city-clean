@@ -262,7 +262,11 @@ namespace MafiaCleanCity.Shell
             mot.raycastTarget = false;
             RectTransform motRt = (RectTransform)mot.transform;
             motRt.anchorMin = Vector2.zero; motRt.anchorMax = Vector2.one; motRt.offsetMin = motRt.offsetMax = Vector2.zero;
+            // Passe UI/UX v3, O5 (A-22b) : un mot nu ne se voit pas comme un geste. Un CONTOUR, jamais un aplat.
+            PiedDEcran.Cerner(trancherGo.transform, OrDuGeste, PiedDEcran.EpaisseurDuCerne);
         }
+
+        private const float AirDuContour = 40f;
 
         /// <summary>La ligne de l'Accueil : « {nom} attend vos ordres » sur la GRAVITÉ en capitales, TRANCHER en or à droite.</summary>
         private void AddLigneDeLAccueil(ExceptionCardDto card)
@@ -353,13 +357,14 @@ namespace MafiaCleanCity.Shell
             mot.fontStyle = FontStyles.Bold;
             mot.characterSpacing = 10;
             mot.color = DesignTokens.Current.ficheCtaOrHaut;   // F13 : UN or sur ④ (cadre 4 : (231,192,102)) ; la liste garde OrDuGeste
-            mot.alignment = TextAlignmentOptions.MidlineRight;
+            mot.alignment = TextAlignmentOptions.Center;   // centré dans son contour (O5)
             // R2 → r5 : à 36 u, gras, interlettrage 10, « TRANCHER » est plus large que la boîte FIXE de 220 u et le retour à la ligne le coupait lettre par lettre (« TRANCHE / R », planche
             // « après r4 », relevé par 86 AVANT la capture). Plus de retour à la ligne, et la boîte est celle du MOT MESURÉ avec la vraie police (jamais moins de 220 u).
             mot.enableWordWrapping = false;
             mot.overflowMode = TextOverflowModes.Overflow;
             float largeurDuMot = mot.GetPreferredValues(mot.text).x;
-            btnLe.minWidth = btnLe.preferredWidth = LargeurDuTrancher(largeurDuMot);
+            btnLe.minWidth = btnLe.preferredWidth = LargeurDuTrancher(largeurDuMot) + AirDuContour;   // O5 : le contour ne serre pas les lettres
+            LaSuitePanelController.Lisere(trancherGo.transform, LaSuitePanelController.RayonBloc, DesignTokens.Current.ficheCtaOrHaut);   // O5 (A-22b) : le contour dit « bouton »
             RectTransform motRt = (RectTransform)mot.transform;
             motRt.anchorMin = Vector2.zero; motRt.anchorMax = Vector2.one; motRt.offsetMin = motRt.offsetMax = Vector2.zero;
         }

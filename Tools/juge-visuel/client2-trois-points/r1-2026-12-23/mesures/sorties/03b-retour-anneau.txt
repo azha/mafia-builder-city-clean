@@ -1,0 +1,50 @@
+
+== g0_district_1080x1920.png ouverte en (1080, 1920)
+   composante doree : 486 px  bbox=(45,144,125,224)  81x81  centre=(85.0,184.0)  carre? |w-h|=0
+   composante doree : 374 px  bbox=(73,141,259,142)  187x2  centre=(166.0,141.5)  carre? |w-h|=185
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
+
+== g0_district_1080x2400.png ouverte en (1080, 2400)
+   composante doree : 531 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
+
+== g1_famille_1080x1920.png ouverte en (1080, 1920)
+   composante doree : 529 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 2 composante(s) [(796, (90, 512, 223, 599)), (74, (223, 446, 259, 447))]
+
+== g1_famille_1080x2400.png ouverte en (1080, 2400)
+   composante doree : 529 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 2 composante(s) [(793, (90, 512, 223, 599)), (74, (223, 446, 259, 447))]
+
+== g2_acheter_1080x1920.png ouverte en (1080, 1920)
+   composante doree : 486 px  bbox=(45,144,125,224)  81x81  centre=(85.0,184.0)  carre? |w-h|=0
+   composante doree : 374 px  bbox=(73,141,259,142)  187x2  centre=(166.0,141.5)  carre? |w-h|=185
+   CONTROLE NEGATIF (x0..260, y430..600) : 1 composante(s) [(796, (72, 430, 259, 453))]
+
+== g2_acheter_1080x2400.png ouverte en (1080, 2400)
+   composante doree : 531 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 7 composante(s) [(919, (72, 430, 259, 494)), (223, (136, 440, 154, 465)), (205, (231, 441, 247, 465)), (178, (210, 441, 225, 465)), (176, (117, 448, 134, 465)), (173, (96, 441, 114, 465)), (158, (158, 448, 174, 465))]
+
+== g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)
+   composante doree : 486 px  bbox=(45,144,125,224)  81x81  centre=(85.0,184.0)  carre? |w-h|=0
+   composante doree : 374 px  bbox=(73,141,259,142)  187x2  centre=(166.0,141.5)  carre? |w-h|=185
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
+
+== g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)
+   composante doree : 531 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
+
+== g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)
+   composante doree : 528 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 368 px  bbox=(76,141,259,142)  184x2  centre=(167.5,141.5)  carre? |w-h|=182
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
+
+== g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)
+   composante doree : 531 px  bbox=(44,144,125,225)  82x82  centre=(84.5,184.5)  carre? |w-h|=0
+   composante doree : 366 px  bbox=(77,141,259,142)  183x2  centre=(168.0,141.5)  carre? |w-h|=181
+   CONTROLE NEGATIF (x0..260, y430..600) : 0 composante(s) -> 0
