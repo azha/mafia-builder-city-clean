@@ -2862,6 +2862,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             TrackText(etatLbl, etatLibelle);
 
             string id = row.lieutenant_id;
+            rang.transform.Find("Panneau/Plaque").GetComponent<Image>().raycastTarget = true;   // sans elle, le doigt traverse le rang
             Button b = Retour.NouveauBouton(rang);
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => OpenLieutenant(id));

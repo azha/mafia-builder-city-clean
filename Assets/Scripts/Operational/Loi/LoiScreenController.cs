@@ -236,7 +236,7 @@ namespace MafiaCleanCity.Operational
             if (!GesteDeBasOffert(roster)) return;
 
             GameObject bouton = NouveauUI("BoutonDuPied", basRoot);
-            AjouterFond(bouton, PiedDEcran.Couleurs(PiedDEcran.Forme.Geste, PiedDEcran.Etat.Allume).fond);
+            AjouterFond(bouton, PiedDEcran.Couleurs(PiedDEcran.Forme.Geste, PiedDEcran.Etat.Allume).fond).raycastTarget = true;
             Button b = Retour.NouveauBouton(bouton);
             b.targetGraphic = bouton.GetComponent<Image>();
             b.onClick.AddListener(AllerAuRecrutement);
@@ -406,7 +406,7 @@ namespace MafiaCleanCity.Operational
                 TrackText(affaires.text);
 
                 GameObject bouton = NouveauUI("BoutonRetainer", bloc.transform);
-                AjouterFond(bouton, DesignTokens.Current.surfaceRaised);
+                AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
                 string lawyerId = avocat.lawyerId;
                 bool nouvelEtat = !avocat.retainer;
                 Button b = Retour.NouveauBouton(bouton);
@@ -555,6 +555,7 @@ namespace MafiaCleanCity.Operational
 
             if (tier == null) return;   // « Commis d'office » — informatif seul, aucune route.
 
+            fondCarte.raycastTarget = true;   // seule une carte qui recrute se touche
             Button b = Retour.NouveauBouton(carte);
             b.targetGraphic = carte.GetComponent<Image>();
             b.onClick.AddListener(() => RecruterAvocat(tier));

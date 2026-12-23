@@ -725,7 +725,7 @@ namespace MafiaCleanCity.Operational
             // câbler `POST .../vehicles/purchase` (mesurée en SUCCÈS RÉEL, voir DistributionDtos)
             // — pis-aller de véhicule fixé à "bike" (aucun sélecteur dans la maquette).
             GameObject boutonAchat = NouveauUI("BoutonAcheterVehicule", couriersRoot);
-            AjouterFond(boutonAchat, DesignTokens.Current.surfaceRaised);
+            AjouterFond(boutonAchat, DesignTokens.Current.surfaceRaised).raycastTarget = true;
             Button ba = Retour.NouveauBouton(boutonAchat);
             ba.targetGraphic = boutonAchat.GetComponent<Image>();
             ba.onClick.AddListener(AcheterVehicule);
@@ -834,7 +834,7 @@ namespace MafiaCleanCity.Operational
             }
 
             GameObject bouton = NouveauUI("BoutonEnvoyer", piedRoot);
-            AjouterFond(bouton, Or);
+            AjouterFond(bouton, Or).raycastTarget = true;
             Button b = Retour.NouveauBouton(bouton);
             b.targetGraphic = bouton.GetComponent<Image>();
             b.onClick.AddListener(EnvoyerCeSoir);
@@ -932,7 +932,7 @@ namespace MafiaCleanCity.Operational
             TrackText(cout.text);
 
             GameObject bouton = NouveauUI("BoutonAcheterRelais", piedRoot);
-            AjouterFond(bouton, DesignTokens.Current.surfaceRaised);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
             Button b = Retour.NouveauBouton(bouton);
             b.targetGraphic = bouton.GetComponent<Image>();
             b.onClick.AddListener(() => StartCoroutine(AcheterUnRelais()));

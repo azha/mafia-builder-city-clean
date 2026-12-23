@@ -752,7 +752,7 @@ namespace MafiaCleanCity.Operational
         {
             pied.gameObject.SetActive(true);
             GameObject bouton = NouveauUI("BoutonBlanchir", pied);
-            AjouterFond(bouton, DesignTokens.Current.surfaceRaised);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
             Button b = Retour.NouveauBouton(bouton);
             b.targetGraphic = bouton.GetComponent<Image>();
             b.onClick.AddListener(() => StartCoroutine(Blanchir()));
