@@ -917,6 +917,7 @@ namespace MafiaCleanCity.Operational
             //
             // ⚠️ Les jours et le DEVIS servi (prix exacts, `maintenance_cost_cents`) : les deux seuls nombres de cette ligne.
             // La heat reste une jauge (R2.2).
+            // ⚠️ TD-1747 : ligne non rendue sous pupitre (lab) ou écrin — le devis servi n’a alors aucun hôte.
                 AddStatusRow("entretien", "Entretien", LigneEntretien(card), LapseAccent(card.lapse_phase_bucket));
 
             // ----- Phase-2b raid / repair / risk surface (a11y F2: glyph + text, never colour-only; R2.2: bands only) -----

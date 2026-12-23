@@ -25,7 +25,7 @@ namespace MafiaCleanCity.Operational.Tests
     //   4. exercises a deposit + a withdraw (SERVER-AUTHORITATIVE: the amount goes to the server, which enforces capacity /
     //      funds and returns 409 — the UI reflects the verdict) and asserts the capacity band reflects the changed hold;
     //   5. asserts a deposit BEYOND the tier capacity is REFUSED server-side (409 OVER_CAPACITY — the UI does not pre-decide);
-    //   6. asserts NO raw scalar leaks client-side (only qualitative bands / categorical labels / glyphs / booleans — R2.2).
+    //   6. asserts NO raw scalar leaks client-side (only qualitative bands / categorical labels / glyphs / booleans — R2.2 ; exception : les montants exacts de la planque, design L2 TD-1565).
     //
     // ORDER-INDEPENDENT: this fixture self-seeds its precondition in OneTimeSetUp (the operational seeder re-creates the
     // money_holding + a fresh MODERATE hold + an armed forfeiture on every run), so the seed→use is atomic per fixture and a
@@ -114,7 +114,7 @@ namespace MafiaCleanCity.Operational.Tests
 
         // The money_holding card renders the vault surface: money_holding_tier_band=MEDIUM, held_band=MODERATE, capacity_band=
         // BUSY, yield_band=EARNING, the forfeiture WARNING (PENDING), and the Upgrade-holding-tier affordance (the seeded
-        // wallet is FLUSH → affordable). R2.2: bands + categorical labels only — no raw held cents / tier int / yield rate / tick.
+        // wallet is FLUSH → affordable). R2.2: bands + categorical labels, plus les montants exacts de la planque (L2) — no tier int / yield rate / tick.
         [UnityTest]
         public IEnumerator MoneyHoldingCard_RendersVaultSurface_TierHeldCapacityYield_AndForfeitureWarning()
         {
@@ -174,7 +174,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == "Retirer"), "withdraw button label rendered");
             Assert.IsTrue(texts.Any(t => t.StartsWith("MONTANT DU TRANSFERT")), "transfer-amount selector section rendered");
 
-            // R2.2: no raw scalar leaks client-side (no held cents / tier int / yield rate / tick / forfeiture tick).
+            // R2.2: no raw scalar leaks client-side (hors montants exacts L2 ; no tier int / yield rate / tick / forfeiture tick).
             AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[MoneyHoldingE2E] vault card — tier={card.money_holding_tier_band} held={card.held_band} cap={card.capacity_band} yield={card.yield_band} forfeiture={card.forfeiture_band}");
