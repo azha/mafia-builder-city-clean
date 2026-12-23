@@ -1,0 +1,8 @@
+2400 : g0 ouverte en (1080, 2400) ; g2 ouverte en (1080, 2400)
+   y 2130..2399 bande du dock                            : 100.0 % identiques
+   y 1900..1999 bande du panneau (CONTROLE NEGATIF)      : 6.1 % identiques
+   bas reel de ce que le panneau couvre : y=2118 ; haut du dock intact a partir de y=2119
+1920 : g0 ouverte en (1080, 1920) ; g2 ouverte en (1080, 1920)
+   y 1650..1919 bande du dock                            : 100.0 % identiques
+   y 1400..1499 bande du panneau (CONTROLE NEGATIF)      : 6.1 % identiques
+   bas reel de ce que le panneau couvre : y=1638 ; haut du dock intact a partir de y=1639

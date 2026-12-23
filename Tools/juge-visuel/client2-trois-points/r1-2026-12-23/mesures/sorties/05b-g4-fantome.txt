@@ -1,0 +1,28 @@
+
+==== g4 2400 — g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)
+  -- FANTOME (entre bord du panneau et titre blanc)  x 260..820, y 1665..1715, filtre chaud=8
+     encre : y 1706..1707  hauteur=2 px  total=237 px
+     fond median de la bande = 15.2 ; echantillon d'encre = (79, 65, 35)
+     lignes : 1706:13 1707:224
+  -- CONTROLE POSITIF titre blanc du pupitre  x 260..820, y 1715..1760, filtre chaud=None
+     encre : y 1725..1742  hauteur=18 px  total=2500 px
+     fond median de la bande = 22.4 ; echantillon d'encre = (222, 225, 226)
+     lignes : 1725:6 1726:28 1727:82 1728:84 1729:71 1730:175 1731:206 1732:222 1733:173 1734:214 1735:209 1736:197 1737:186 1738:241 1739:225 1740:175 1741:3 1742:3
+  -- CONTROLE NEGATIF bande vide du panneau  x 260..820, y 1790..1820, filtre chaud=None
+     encre : y 1797..1819  hauteur=23 px  total=628 px
+     fond median de la bande = 31.8 ; echantillon d'encre = (185, 211, 224)
+     lignes : 1797:23 1798:23 1799:23 1800:23 1801:23 1802:23 1803:23 1804:23 1805:23 1806:23 1807:23 1808:23 1809:23 1810:23 1811:23 1812:23 1813:23 1814:23 1815:23 1816:33 1817:33 1818:61 1819:64
+
+==== g4 1920 — g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)
+  -- FANTOME (entre bord du panneau et titre blanc)  x 260..820, y 1185..1235, filtre chaud=8
+     encre : y 1226..1227  hauteur=2 px  total=237 px
+     fond median de la bande = 15.2 ; echantillon d'encre = (79, 65, 35)
+     lignes : 1226:13 1227:224
+  -- CONTROLE POSITIF titre blanc du pupitre  x 260..820, y 1235..1280, filtre chaud=None
+     encre : y 1245..1262  hauteur=18 px  total=2500 px
+     fond median de la bande = 22.4 ; echantillon d'encre = (222, 225, 226)
+     lignes : 1245:6 1246:28 1247:82 1248:84 1249:71 1250:175 1251:206 1252:222 1253:173 1254:214 1255:209 1256:197 1257:186 1258:241 1259:225 1260:175 1261:3 1262:3
+  -- CONTROLE NEGATIF bande vide du panneau  x 260..820, y 1310..1340, filtre chaud=None
+     encre : y 1317..1339  hauteur=23 px  total=628 px
+     fond median de la bande = 31.8 ; echantillon d'encre = (185, 211, 224)
+     lignes : 1317:23 1318:23 1319:23 1320:23 1321:23 1322:23 1323:23 1324:23 1325:23 1326:23 1327:23 1328:23 1329:23 1330:23 1331:23 1332:23 1333:23 1334:23 1335:23 1336:33 1337:33 1338:61 1339:64

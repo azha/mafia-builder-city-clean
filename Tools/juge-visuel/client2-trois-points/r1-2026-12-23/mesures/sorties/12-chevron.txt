@@ -1,0 +1,18 @@
+gabarit pris dans g1_famille_1080x2400.png, ouverte en (1080, 2400)
+  chevron : bbox=(79, 176, 90, 198)  12x23 px ; hauteur = 0.96 % de la hauteur d'ecran
+  g1_famille_1080x2400.png ouverte en (1080, 2400) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g1_famille_1080x1920.png ouverte en (1080, 1920) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g0_district_1080x2400.png ouverte en (1080, 2400) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g0_district_1080x1920.png ouverte en (1080, 1920) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g2_acheter_1080x2400.png ouverte en (1080, 2400) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g3_fiche_labo_1080x2400.png ouverte en (1080, 2400) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  g4_apres_cuire_1080x2400.png ouverte en (1080, 2400) : 1 occurrence(s) du gabarit, aux coins [(79, 176)]
+  CONTROLE NEGATIF g1 recadree sans le coin ((880, 2400)) : 0 occurrence(s)
+
+--- (b) la bande qui porte le retour ---
+  g0_district_1080x1920.png ouverte en (1080, 1920) : bande a droite de l'anneau=(68, 82, 101) ; 40 px plus bas=(33, 43, 56)
+  g0_district_1080x2400.png ouverte en (1080, 2400) : bande a droite de l'anneau=(34, 38, 49) ; 40 px plus bas=(71, 80, 91)
+  g1_famille_1080x1920.png ouverte en (1080, 1920) : bande a droite de l'anneau=(11, 11, 11) ; 40 px plus bas=(33, 31, 31)
+  g1_famille_1080x2400.png ouverte en (1080, 2400) : bande a droite de l'anneau=(11, 11, 11) ; 40 px plus bas=(33, 31, 31)
+  g3_fiche_labo_1080x1920.png ouverte en (1080, 1920) : bande a droite de l'anneau=(68, 82, 101) ; 40 px plus bas=(33, 43, 56)
+  g3_fiche_labo_1080x2400.png ouverte en (1080, 2400) : bande a droite de l'anneau=(34, 38, 49) ; 40 px plus bas=(71, 80, 91)

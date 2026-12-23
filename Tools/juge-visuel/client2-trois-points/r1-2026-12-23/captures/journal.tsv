@@ -1,0 +1,10 @@
+planche	vu
+g1_famille	onglet Org · retour montré=True · locataire LieutenantScreenController
+g0_district	onglet Empire · retour montré=True · locataire DistrictInteriorScreenController
+g2_acheter	onglet Empire · retour montré=True · locataire DistrictInteriorScreenController
+g2_acheter	liste défilante : contenu 1691 u, fenêtre 0 u
+g2_acheter_bas	onglet Empire · retour montré=True · locataire DistrictInteriorScreenController
+g3_fiche_labo	onglet Empire · retour montré=True · locataire DistrictInteriorScreenController
+g3_fiche_labo	1ʳᵉ case : «Cuire» · active=True
+g4_apres_cuire	au-dessus du district : Tenant_BuildingCardController, BuildingCardBackdrop, BuildingCardSheet
+g4_apres_cuire	onglet Empire · retour montré=True · locataire DistrictInteriorScreenController

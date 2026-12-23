@@ -1,0 +1,32 @@
+g1_famille_1080x1920.png ouverte en (1080, 1920)
+   y=185 (rangee du retour) : moyenne=  11.0 ecart-type=  0.00 min=11 max=11  -> BANDE OPAQUE
+   CONTROLE y=585 (plus bas)  : moyenne=  29.3 ecart-type= 32.98
+   premiere ligne non uniforme sous le bandeau : y=303 (ecart-type=39.7) -> bas de bande = y302
+g1_famille_1080x2400.png ouverte en (1080, 2400)
+   y=185 (rangee du retour) : moyenne=  11.0 ecart-type=  0.00 min=11 max=11  -> BANDE OPAQUE
+   CONTROLE y=585 (plus bas)  : moyenne=  29.3 ecart-type= 32.98
+   premiere ligne non uniforme sous le bandeau : y=303 (ecart-type=39.7) -> bas de bande = y302
+g0_district_1080x1920.png ouverte en (1080, 1920)
+   y=185 (rangee du retour) : moyenne= 130.5 ecart-type= 41.22 min=72 max=168  -> DECOR VISIBLE
+   CONTROLE y=585 (plus bas)  : moyenne=  81.5 ecart-type= 31.79
+   premiere ligne non uniforme sous le bandeau : y=150 (ecart-type=13.3) -> bas de bande = y149
+g0_district_1080x2400.png ouverte en (1080, 2400)
+   y=185 (rangee du retour) : moyenne=  37.9 ecart-type=  0.00 min=38 max=38  -> BANDE OPAQUE
+   CONTROLE y=585 (plus bas)  : moyenne= 103.3 ecart-type= 20.14
+   premiere ligne non uniforme sous le bandeau : y=240 (ecart-type=2.1) -> bas de bande = y239
+g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)
+   y=185 (rangee du retour) : moyenne= 130.5 ecart-type= 41.22 min=72 max=168  -> DECOR VISIBLE
+   CONTROLE y=585 (plus bas)  : moyenne=  81.5 ecart-type= 31.79
+   premiere ligne non uniforme sous le bandeau : y=150 (ecart-type=13.3) -> bas de bande = y149
+g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)
+   y=185 (rangee du retour) : moyenne=  37.9 ecart-type=  0.00 min=38 max=38  -> BANDE OPAQUE
+   CONTROLE y=585 (plus bas)  : moyenne= 103.3 ecart-type= 20.14
+   premiere ligne non uniforme sous le bandeau : y=240 (ecart-type=2.1) -> bas de bande = y239
+g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)
+   y=185 (rangee du retour) : moyenne=  54.4 ecart-type= 17.39 min=30 max=70  -> DECOR VISIBLE
+   CONTROLE y=585 (plus bas)  : moyenne=  34.3 ecart-type= 12.67
+   premiere ligne non uniforme sous le bandeau : y=150 (ecart-type=5.6) -> bas de bande = y149
+g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)
+   y=185 (rangee du retour) : moyenne=  18.1 ecart-type=  0.00 min=18 max=18  -> BANDE OPAQUE
+   CONTROLE y=585 (plus bas)  : moyenne=  42.7 ecart-type=  8.34
+   premiere ligne non uniforme sous le bandeau : y=251 (ecart-type=6.7) -> bas de bande = y250

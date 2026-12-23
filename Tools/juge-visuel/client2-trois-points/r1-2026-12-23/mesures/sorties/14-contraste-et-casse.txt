@@ -1,0 +1,37 @@
+(A) contraste de l'anneau du retour
+  g0_district_1080x1920.png ouverte en (1080, 1920)
+     anneau=(11, 17, 27) fond voisin=(62, 75, 92) -> contraste anneau/fond = 2.13
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+  g0_district_1080x2400.png ouverte en (1080, 2400)
+     anneau=(11, 17, 27) fond voisin=(34, 38, 49) -> contraste anneau/fond = 1.25
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+  g1_famille_1080x1920.png ouverte en (1080, 1920)
+     anneau=(11, 17, 27) fond voisin=(11, 11, 11) -> contraste anneau/fond = 1.04
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+  g1_famille_1080x2400.png ouverte en (1080, 2400)
+     anneau=(11, 17, 27) fond voisin=(11, 11, 11) -> contraste anneau/fond = 1.04
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+  g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)
+     anneau=(11, 17, 27) fond voisin=(62, 75, 92) -> contraste anneau/fond = 2.13
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+  g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)
+     anneau=(11, 17, 27) fond voisin=(34, 38, 49) -> contraste anneau/fond = 1.25
+     disque interieur=(11, 17, 27) -> contraste chevron/disque = 14.41
+     CONTROLE NEGATIF anneau/anneau = 1.00
+
+(B) casse des deux cases de la fiche
+  g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)
+     « Cuire »    : encre y 2010..2032  hauteur=23 px
+     « BLANCHIR » : encre y 2010..2033  hauteur=24 px
+     capitale « C » : y 2010..2032 hauteur=23 px ; capitale « B » : y 2010..2032 hauteur=23 px
+     => ecart de hauteur d'encre entre les deux libelles = -1 px (casse mixte vs capitales)
+  g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)
+     « Cuire »    : encre y 1530..1552  hauteur=23 px
+     « BLANCHIR » : encre y 1530..1553  hauteur=24 px
+     capitale « C » : y 1530..1552 hauteur=23 px ; capitale « B » : y 1530..1552 hauteur=23 px
+     => ecart de hauteur d'encre entre les deux libelles = -1 px (casse mixte vs capitales)

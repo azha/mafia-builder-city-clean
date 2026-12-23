@@ -1,0 +1,78 @@
+==============================================================================
+H. VOILE DE g4 : le MEME pixel dans g3 (sans pupitre) et g4 (avec).
+   CONTROLE : l'anneau du retour n'est PAS voile (il est au-dessus de la couche) ->
+   ses px dores doivent etre IDENTIQUES dans g3 et g4. C'est le temoin negatif du voile.
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+  2400 (  40,1640) decor, hors fiche                    g3=(85, 135, 157)   g4=(35, 56, 66)     facteur R/V/B = 0.42/0.42/0.42 
+  2400 (1040,1640) decor, hors fiche (droite)           g3=(153, 173, 195)  g4=(64, 73, 82)     facteur R/V/B = 0.42/0.42/0.42 
+  2400 ( 540,1653) lisere dore de la fiche              g3=(176, 141, 61)   g4=(74, 59, 26)     facteur R/V/B = 0.42/0.42/0.43 
+  2400 ( 540,1702) interieur de la fiche, pres du haut  g3=(15, 21, 33)     g4=(13, 14, 17)     facteur R/V/B = 0.87/0.67/0.52 
+  2400 (  85, 150) ANNEAU DU RETOUR (temoin)            g3=(11, 17, 27)     g4=(11, 17, 27)     facteur R/V/B = 1.00/1.00/1.00 IDENTIQUE
+  2400 (  60, 185) ANNEAU DU RETOUR (temoin)            g3=(11, 17, 27)     g4=(11, 17, 27)     facteur R/V/B = 1.00/1.00/1.00 IDENTIQUE
+  2400 px dores du coin du retour : g3=897  g4=897  -> EGAUX, anneau NON voile
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+  1920 (  40,1160) decor, hors fiche                    g3=(38, 51, 71)     g4=(18, 22, 30)     facteur R/V/B = 0.48/0.44/0.43 
+  1920 (1040,1160) decor, hors fiche (droite)           g3=(178, 196, 214)  g4=(75, 83, 90)     facteur R/V/B = 0.42/0.42/0.42 
+  1920 ( 540,1173) lisere dore de la fiche              g3=(176, 141, 61)   g4=(74, 59, 26)     facteur R/V/B = 0.42/0.42/0.43 
+  1920 ( 540,1222) interieur de la fiche, pres du haut  g3=(13, 19, 32)     g4=(13, 14, 17)     facteur R/V/B = 1.00/0.74/0.54 
+  1920 (  85, 150) ANNEAU DU RETOUR (temoin)            g3=(11, 17, 27)     g4=(11, 17, 27)     facteur R/V/B = 1.00/1.00/1.00 IDENTIQUE
+  1920 (  60, 185) ANNEAU DU RETOUR (temoin)            g3=(11, 17, 27)     g4=(11, 17, 27)     facteur R/V/B = 1.00/1.00/1.00 IDENTIQUE
+  1920 px dores du coin du retour : g3=860  g4=896  -> DIFFERENTS
+
+==============================================================================
+I. « La Lisiere » : encre creme, fenetre y 205..300 (le chevron creme du retour,
+   bbox y 176..198, en est EXCLU ; l'or de l'anneau n'est pas creme : r-b=115 > 60).
+   CONTROLE POSITIF : l'encre de « ACHETER UN LOCAL » dans g0. NEGATIF : le ciel.
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g2_acheter_1080x2400.png ouverte en (1080, 2400)]
+  2400 g0 : encre creme y 245..267 (h=23) total=702 px
+  2400 g2 : encre creme y 245..267 (h=23) total=702 px
+  2400 haut du panneau y=306 ; derniere ligne d'encre dans g0 = y267
+      -> lignes d'encre du libelle recouvertes : 0 sur 23  (0 % des lignes) ; encre perdue = 0 px = 0 %
+      CONTROLE POSITIF « ACHETER UN LOCAL » = 3320 px ; CONTROLE NEGATIF ciel = 0 px
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g2_acheter_1080x1920.png ouverte en (1080, 1920)]
+  1920 g0 : encre creme y 245..267 (h=23) total=702 px
+  1920 g2 : encre creme y 245..267 (h=23) total=555 px
+  1920 haut du panneau y=265 ; derniere ligne d'encre dans g0 = y267
+      -> lignes d'encre du libelle recouvertes : 3 sur 23  (13 % des lignes) ; encre perdue = 147 px = 21 %
+      CONTROLE POSITIF « ACHETER UN LOCAL » = 3320 px ; CONTROLE NEGATIF ciel = 0 px
+
+==============================================================================
+J. BAS DE LA FICHE sur la colonne x=540 SEULE (le centre, ni corde de coin ni moyenne).
+   CONTROLE POSITIF : le haut trouve doit tomber sur le lisere dore deja mesure (1652/1172).
+   CONTROLE NEGATIF : la meme colonne dans g0 (pas de fiche) -> aucune bande sombre longue.
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+  2400 g3                     : bande sombre y 1655..2118 (464 px)
+  2400 g0 (CONTROLE NEGATIF)  : bande sombre y 2160..2199 (40 px)
+  2400 CONTROLE POSITIF haut trouve 1655 vs lisere dore 1652 : ecart 3 px
+  2400 FICHE y 1655..2118 = 464 px (19.3 %) ; PUPITRE 1708..2130 = 423 px
+  2400 >> le pupitre descend +12 px sous la fiche ; il est -41 px plus court
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+  1920 g3                     : bande sombre y 1175..1638 (464 px)
+  1920 g0 (CONTROLE NEGATIF)  : bande sombre y 1228..1289 (62 px)
+  1920 CONTROLE POSITIF haut trouve 1175 vs lisere dore 1172 : ecart 3 px
+  1920 FICHE y 1175..1638 = 464 px (24.2 %) ; PUPITRE 1228..1650 = 423 px
+  1920 >> le pupitre descend +12 px sous la fiche ; il est -41 px plus court
+
+==============================================================================
+K. UN SECOND CHEVRON ? Detection LACHE : toute tache creme de 60 a 600 px dont la bbox
+   fait 8..40 px de large et 14..50 px de haut, sur TOUTE l'image g1_famille.
+   (le gabarit exact de 12 ne verrait pas un « < » redessine : ce test, si.)
+   CONTROLE POSITIF : le chevron connu (79,176)-(90,198) doit figurer dans la liste.
+[g1_famille_1080x2400.png ouverte en (1080, 2400)]
+  32 tache(s) creme de gabarit compatible ; dont dans le coin du retour (x<140, y<240) :
+     99 px bbox=(79, 176, 90, 198)
+     CONTROLE POSITIF le chevron (79,176,90,198) est dans la liste : OUI
+     (les 31 autres sont des lettres du corps de l'ecran, hors du coin du retour)
+[g1_famille_1080x1920.png ouverte en (1080, 1920)]
+  32 tache(s) creme de gabarit compatible ; dont dans le coin du retour (x<140, y<240) :
+     99 px bbox=(79, 176, 90, 198)
+     CONTROLE POSITIF le chevron (79,176,90,198) est dans la liste : OUI
+     (les 31 autres sont des lettres du corps de l'ecran, hors du coin du retour)

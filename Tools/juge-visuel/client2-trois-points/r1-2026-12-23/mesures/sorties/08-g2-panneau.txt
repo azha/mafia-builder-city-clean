@@ -1,0 +1,22 @@
+
+======== 2400 : g0 ouverte en (1080, 2400) ; g2 ouverte en (1080, 2400)
+  PANNEAU : lignes sombres uniformes de y=232 a y=2399 ; a y=1281 x 33..1046
+     largeur=1014 px = 93.9 % ; marges g=33 d=33 px
+  PANNEAU a x=60 : y 279..2118  hauteur=1840 px = 76.7 % de l'ecran
+     marge basse sous le panneau = 281 px = 11.7 % de l'ecran
+  decor @(6,1080) : g0=(83, 109, 137)  g2=(83, 109, 137)  ecart luma=+0.0
+  decor @(6,1440) : g0=(124, 139, 159)  g2=(124, 139, 159)  ecart luma=+0.0
+  decor @(1073,1080) : g0=(73, 69, 51)  g2=(73, 69, 51)  ecart luma=+0.0
+  decor @(1073,1440) : g0=(107, 117, 131)  g2=(107, 117, 131)  ecart luma=+0.0
+  CONTROLE NEGATIF centre @(540,1200) : g0=(112, 133, 147) g2=(48, 58, 68) ecart luma=-73.0
+
+======== 1920 : g0 ouverte en (1080, 1920) ; g2 ouverte en (1080, 1920)
+  PANNEAU : lignes sombres uniformes de y=265 a y=1638 ; a y=996 x 33..1046
+     largeur=1014 px = 93.9 % ; marges g=33 d=33 px
+  PANNEAU a x=60 : y 265..1638  hauteur=1374 px = 71.6 % de l'ecran
+     marge basse sous le panneau = 281 px = 14.6 % de l'ecran
+  decor @(6,864) : g0=(87, 115, 144)  g2=(87, 115, 144)  ecart luma=+0.0
+  decor @(6,1152) : g0=(27, 46, 58)  g2=(27, 46, 58)  ecart luma=+0.0
+  decor @(1073,864) : g0=(43, 55, 74)  g2=(43, 55, 74)  ecart luma=+0.0
+  decor @(1073,1152) : g0=(178, 196, 215)  g2=(178, 196, 215)  ecart luma=+0.0
+  CONTROLE NEGATIF centre @(540,960) : g0=(112, 133, 147) g2=(28, 34, 42) ecart luma=-96.2

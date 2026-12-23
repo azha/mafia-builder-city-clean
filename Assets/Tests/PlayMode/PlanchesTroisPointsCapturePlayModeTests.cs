@@ -162,6 +162,45 @@ namespace MafiaCleanCity.Capture.Tests
                 for (int k = repere.GetSiblingIndex() + 1; k < shell.ContentSlot.childCount; k++) auDessus.Add(shell.ContentSlot.GetChild(k));
             Noter("g4_apres_cuire", "au-dessus du district : " + string.Join(", ", auDessus.Select(t => t.name)));
             yield return Photographier("g4_apres_cuire", () => { foreach (Transform t in auDessus) if (t != null) t.SetAsLastSibling(); });
+
+            // ── passe v3 O5 : la revue du jour sans rien à tenir — la phrase est un geste ─────────────
+            while (shell.SurimpressionOuverte) { shell.Depiler(); yield return null; }
+            shell.ActivateTab(AppShell.Tab.More);
+            yield return Attendre(1f);
+            Button revue = Descendant(shell.ContentSlot, "MenuPlus_la_revue_du_jour")?.GetComponent<Button>();
+            Assert.IsNotNull(revue, "entrée « revue du jour » absente du menu PLUS");
+            Assert.IsTrue(ProductionClickSupport.Click(revue), "l'entrée refuse le clic");
+            yield return Attendre(6f);
+            yield return Photographier("g5_revue_vide");
+
+            // ── passe v3 O5 + O6 : la feuille de choix de la filière, rangée basse choisie, dock compris ──
+            // ⚠️ La chaîne et les bâtiments sont FABRIQUÉS (un compte neuf n'a pas de quoi accrocher une étape) ; l'écran, le shell et la feuille sont les vrais.
+            shell.ActivateTab(AppShell.Tab.Pipeline);
+            yield return Attendre(6f);
+            var filiere = Object.FindFirstObjectByType<FiliereScreenController>();
+            Assert.IsNotNull(filiere, "l'écran de la filière n'est pas monté");
+            string[] ids = Enumerable.Range(1, 9).Select(i => "b-" + i).ToArray();
+            var chaine = new LaunderingPipelineDto
+            {
+                stages = new[] { new LaunderingStageDto { node = "n1", building_id = "b-0", stage_index = 1, cleanliness_band = "PARTIAL", terminal = true } },
+                next_stage_candidates = ids, next_stage_blocked = new NextStageBlockedDto[0],
+            };
+            System.Action ouvrirLaFeuille = () =>
+            {
+                if (filiere.FeuilleOuverte) return;
+                filiere.PoserLesPossedesPourTest(ids.Select(i => new BatimentPossedeDto { building = i, district_name = "La Lisière" }).ToArray());
+                filiere.RendrePourTest(chaine, new LaunderingNodesDto { nodes = new[] { new LaunderingNodeRefDto { node = "n1", stage_index = 1, terminal = true } } }, null);
+                filiere.OuvrirLaFeuille();
+                Canvas.ForceUpdateCanvases();
+                filiere.ChoisirLaRangee("b-7");
+            };
+            ouvrirLaFeuille();
+            Assert.IsTrue(filiere.FeuilleOuverte, "la feuille ne s'est pas ouverte");
+            // ⚠️ PAS `CapturerLeShell` : sa garde cherche le filet doré du bandeau, que le voile de la feuille (modale, au-dessus du chrome) assombrit à dessein.
+            foreach ((int largeur, int hauteur) in Resolutions)
+                yield return CaptureSupport.CapturerCanvas(shell.ShellCanvas, (RectTransform)shell.ShellCanvas.transform, largeur, hauteur,
+                    Path.Combine(dossier, $"g6_filiere_feuille_{largeur}x{hauteur}.png"));
+            Noter("g6_filiere_feuille", $"rangée choisie : {filiere.ChoixDeLaFeuille}");
         }
 
         private static IEnumerator Attendre(float secondes)

@@ -1,0 +1,18 @@
+[g3_fiche_labo_1080x2400.png ouverte en (1080, 2400)]
+[g0_district_1080x2400.png ouverte en (1080, 2400)]
+[g4_apres_cuire_1080x2400.png ouverte en (1080, 2400)]
+  2400 g3 (fiche)                             : y 1925..2111  hauteur=187 px = 7.8 %
+  2400 g0 (CONTROLE NEGATIF, pas de fiche)    : AUCUNE ligne -> 0
+  2400 PUPITRE y 1708..2130 (423 px, 17.6 %)
+  2400 >> FICHE 187 px vs PUPITRE 423 px : ecart +236 px
+  2400 >> le pupitre descend +19 px sous le bas de la fiche
+  2400 >> bande orpheline = haut du pupitre 1708 - liseré doré de la fiche 1652 = 56 px
+[g3_fiche_labo_1080x1920.png ouverte en (1080, 1920)]
+[g0_district_1080x1920.png ouverte en (1080, 1920)]
+[g4_apres_cuire_1080x1920.png ouverte en (1080, 1920)]
+  1920 g3 (fiche)                             : y 1445..1631  hauteur=187 px = 9.7 %
+  1920 g0 (CONTROLE NEGATIF, pas de fiche)    : AUCUNE ligne -> 0
+  1920 PUPITRE y 1228..1650 (423 px, 22.0 %)
+  1920 >> FICHE 187 px vs PUPITRE 423 px : ecart +236 px
+  1920 >> le pupitre descend +19 px sous le bas de la fiche
+  1920 >> bande orpheline = haut du pupitre 1228 - liseré doré de la fiche 1172 = 56 px

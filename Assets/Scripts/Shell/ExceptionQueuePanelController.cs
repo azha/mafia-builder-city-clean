@@ -266,6 +266,8 @@ namespace MafiaCleanCity.Shell
             PiedDEcran.Cerner(trancherGo.transform, OrDuGeste, PiedDEcran.EpaisseurDuCerne);
         }
 
+        private const float AirDuContour = 40f;
+
         /// <summary>La ligne de l'Accueil : « {nom} attend vos ordres » sur la GRAVITÉ en capitales, TRANCHER en or à droite.</summary>
         private void AddLigneDeLAccueil(ExceptionCardDto card)
         {
@@ -361,7 +363,7 @@ namespace MafiaCleanCity.Shell
             mot.enableWordWrapping = false;
             mot.overflowMode = TextOverflowModes.Overflow;
             float largeurDuMot = mot.GetPreferredValues(mot.text).x;
-            btnLe.minWidth = btnLe.preferredWidth = LargeurDuTrancher(largeurDuMot);
+            btnLe.minWidth = btnLe.preferredWidth = LargeurDuTrancher(largeurDuMot) + AirDuContour;   // O5 : le contour ne serre pas les lettres
             LaSuitePanelController.Lisere(trancherGo.transform, LaSuitePanelController.RayonBloc, DesignTokens.Current.ficheCtaOrHaut);   // O5 (A-22b) : le contour dit « bouton »
             RectTransform motRt = (RectTransform)mot.transform;
             motRt.anchorMin = Vector2.zero; motRt.anchorMax = Vector2.one; motRt.offsetMin = motRt.offsetMax = Vector2.zero;

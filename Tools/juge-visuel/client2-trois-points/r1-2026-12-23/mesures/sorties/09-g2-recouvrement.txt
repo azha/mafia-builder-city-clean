@@ -1,0 +1,18 @@
+
+==== 2400 : g0 ouverte en (1080, 2400) ; g2 ouverte en (1080, 2400)
+  bouton « ACHETER UN LOCAL » du quartier (g0) : bbox=(15, 255, 513, 381)  499x127 px
+  pixels encore identiques (donc NON couverts) dans cette bbox : 26817/63373 = 42.3 %
+     lignes du bouton majoritairement VISIBLES : y 255..305 (51 lignes sur 127)
+     colonnes du bouton majoritairement VISIBLES : x 15..32 (18 colonnes sur 499)
+  bande de « La Lisiere » (y 215..253) : 100.0 % de pixels non couverts
+  CONTROLE POSITIF hors panneau (x 1050..1079) : 100.0 % identiques
+  CONTROLE NEGATIF centre du panneau : 0.0 % identiques
+
+==== 1920 : g0 ouverte en (1080, 1920) ; g2 ouverte en (1080, 1920)
+  bouton « ACHETER UN LOCAL » du quartier (g0) : bbox=(15, 255, 513, 381)  499x127 px
+  pixels encore identiques (donc NON couverts) dans cette bbox : 7096/63373 = 11.2 %
+     lignes du bouton majoritairement VISIBLES : y 255..264 (10 lignes sur 127)
+     colonnes du bouton majoritairement VISIBLES : x 15..32 (18 colonnes sur 499)
+  bande de « La Lisiere » (y 215..253) : 100.0 % de pixels non couverts
+  CONTROLE POSITIF hors panneau (x 1050..1079) : 100.0 % identiques
+  CONTROLE NEGATIF centre du panneau : 0.0 % identiques

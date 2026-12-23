@@ -1,0 +1,32 @@
+
+g2_acheter_1080x2400.png ouverte en (1080, 2400) : 8 rangees de grille entre y 1150 et 2130
+    y 1199..1276  h=78
+    y 1293..1369  h=77
+    y 1387..1463  h=77
+    y 1480..1557  h=78
+    y 1574..1650  h=77
+    y 1668..1744  h=77
+    y 1761..1838  h=78
+    y 1947..2057  h=111
+
+g2_acheter_1080x1920.png ouverte en (1080, 1920) : 3 rangees de grille entre y 1100 et 1650
+    y 1158..1235  h=78
+    y 1252..1328  h=77
+    y 1467..1577  h=111
+
+g2_acheter_bas_1080x1920.png ouverte en (1080, 1920) : 9 rangees de grille entre y 600 et 1650
+    y 600..642  h=43
+    y 719..796  h=78
+    y 813..889  h=77
+    y 907..983  h=77
+    y 1000..1077  h=78
+    y 1094..1170  h=77
+    y 1188..1264  h=77
+    y 1281..1358  h=78
+    y 1467..1577  h=111
+
+--- ascenseur (run vertical continu de px clairs entre les cases et le bord du panneau) ---
+  g2_acheter_1080x1920.png ouverte en (1080, 1920) : run le plus long = 674 px a x=999, y 378..1051
+  g2_acheter_bas_1080x1920.png ouverte en (1080, 1920) : run le plus long = 674 px a x=999, y 678..1351
+  g2_acheter_1080x2400.png ouverte en (1080, 2400) : run le plus long = 111 px a x=993, y 1947..2057
+  g1_famille_1080x1920.png ouverte en (1080, 1920) : run le plus long = 0 px a x=None, y None..None
