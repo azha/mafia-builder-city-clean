@@ -6,6 +6,8 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.Shell;
+using MafiaCleanCity.Operational;
+using MafiaCleanCity.Tests;   // TelephoneDebout, ProductionClickSupport
 
 namespace MafiaCleanCity.CityMap.Tests
 {
@@ -229,8 +231,9 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         /// <summary>L5 — LE DOIGT ATTEINT LA FENÊTRE (㊴ 12/11). Un écran pose son FOND par un helper qui éteint `raycastTarget` ; `Equiper` le réutilise comme
-        /// receveur. EFFET mesuré par le vrai raycast d'un EventSystem, sur un point de la fenêtre où le contenu n'a AUCUN graphique : le premier touché a pour
-        /// gestionnaire de glissé le ScrollRect. Les deux formes : fond déjà posé (non raycastable avant `Equiper`), et cadre sans graphique (receveur créé).
+        /// receveur ; `Indiquer` le garantit aussi aux écrans qui avaient déjà leur `ScrollRect` (23/12). EFFET mesuré par le vrai raycast d'un EventSystem, sur un point de la fenêtre où le
+        /// contenu n'a AUCUN graphique : le premier touché a pour gestionnaire de glissé le ScrollRect. Les trois formes : fond posé + `Equiper` (non raycastable avant), sans fond +
+        /// `Equiper` (receveur créé), sans fond + `Indiquer` (le `ScrollRect` posé par l'écran).
         /// CONTRÔLE : le receveur repassé non raycastable ⇒ plus aucun gestionnaire de glissé n'est atteint (le cas d'avant le correctif).</summary>
         [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator L5_LeReceveur_EstRaycastable_LeGlisseSurUnVideDeLaFenetre_AtteintLeScrollRect()
@@ -242,8 +245,9 @@ namespace MafiaCleanCity.CityMap.Tests
                 canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
                 UnityEngine.EventSystems.EventSystem.current = esGo.GetComponent<UnityEngine.EventSystems.EventSystem>();   // un résiduel ne gagne pas l'élection
                 yield return null;   // ⛔ run 7 : sans frame, le canvas Overlay n'est pas encore posé sur l'écran — le raycast ne touchait RIEN (instrument, pas l'écran)
-                foreach (bool fondDejaPose in new[] { true, false })
+                foreach (string cas in new[] { "fond posé + Equiper", "sans fond + Equiper", "sans fond + Indiquer" })
                 {
+                    bool fondDejaPose = cas == "fond posé + Equiper";
                     var cadreGo = new GameObject("FenetreL5", typeof(RectTransform));
                     cadreGo.transform.SetParent(canvasGo.transform, false);
                     var cadre = (RectTransform)cadreGo.transform;
@@ -261,16 +265,25 @@ namespace MafiaCleanCity.CityMap.Tests
                     contenu.anchorMin = new Vector2(0f, 1f); contenu.anchorMax = new Vector2(1f, 1f); contenu.pivot = new Vector2(0.5f, 1f);
                     contenu.sizeDelta = new Vector2(0f, 600f);
 
-                    ListeDefilante l = ListeDefilante.Equiper(cadre, contenu, new Color(0.05f, 0.06f, 0.07f));
+                    ListeDefilante l;
+                    if (cas == "sans fond + Indiquer")
+                    {
+                        ScrollRect sr = cadreGo.AddComponent<ScrollRect>();   // comme les écrans : ils posent leur ScrollRect, puis demandent l'indice
+                        sr.horizontal = false; sr.vertical = true; sr.movementType = ScrollRect.MovementType.Clamped;
+                        sr.viewport = cadre; sr.content = contenu;
+                        l = ListeDefilante.Indiquer(sr, new Color(0.05f, 0.06f, 0.07f));
+                    }
+                    else l = ListeDefilante.Equiper(cadre, contenu, new Color(0.05f, 0.06f, 0.07f));
                     Image receveur = cadreGo.GetComponent<Image>();
-                    Assert.IsTrue(receveur.raycastTarget, $"(fond déjà posé : {fondDejaPose}) le receveur du ScrollRect est raycastable");
+                    Assert.IsNotNull(receveur, $"({cas}) la fenêtre porte un graphique receveur");
+                    Assert.IsTrue(receveur.raycastTarget, $"({cas}) le receveur du ScrollRect est raycastable");
                     if (fondDejaPose) Assert.AreEqual(1f, receveur.color.a, 1e-3f, "le fond réutilisé garde sa couleur (on ne repeint pas l'écran)");
 
                     yield return null;
                     Canvas.ForceUpdateCanvases();
                     GameObject gestionnaire = PremierGestionnaireDeGlisse(cadre);
                     Assert.AreSame(l.Defilement.gameObject, gestionnaire,
-                        $"(fond déjà posé : {fondDejaPose}) un glissé posé sur un VIDE de la fenêtre atteint le ScrollRect (atteint : {(gestionnaire != null ? gestionnaire.name : "rien")})");
+                        $"({cas}) un glissé posé sur un VIDE de la fenêtre atteint le ScrollRect (atteint : {(gestionnaire != null ? gestionnaire.name : "rien")})");
 
                     receveur.raycastTarget = false;   // CONTRÔLE : le monde d'avant le correctif
                     Assert.IsNull(PremierGestionnaireDeGlisse(cadre), "CONTRÔLE : receveur non raycastable ⇒ aucun gestionnaire de glissé atteint");
@@ -278,6 +291,168 @@ namespace MafiaCleanCity.CityMap.Tests
                 }
             }
             finally { Object.DestroyImmediate(esGo); Object.DestroyImmediate(canvasGo); }
+        }
+
+        // ── L6 — les trois écrans réels AU JOUR 1, à 1080×1920 sous chrome (spec « fenêtres sourdes », 23/12) ──────────────────────
+        // Trois lectures, écran par écran : n°2 rouge avec « premier touché : le décor, ou rien » ⇒ l'écran est sourd ; n°2 vert
+        // sans le receveur d'`Indiquer` ⇒ la prémisse est fausse pour cet écran ; n°0 ou n°1 rouge ⇒ l'instrument ou le monde.
+
+        [UnityEngine.TestTools.UnityTest, Timeout(120000)]
+        public System.Collections.IEnumerator L6a_LeMiroir_A1920_LeDoigtFaitDefiler_EtLeBoutonSAtteint()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                ReputationScreenController ecran = MonterLeMiroir(tel);
+                yield return null; yield return null;
+
+                tel.AssertPose("ReputationRoot");
+                ListeDefilante l = LaListe(tel);
+                RectTransform cta = (RectTransform)ecran.CtaDonnerRegle.transform;
+                LeDoigtPuisLaCourse(tel, l, cta, "miroir", cta);
+                LeBoutonNEstPasVole(ecran, cta);
+                LeControle(l, "miroir", cta);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest, Timeout(120000)]
+        public System.Collections.IEnumerator L6a_LeMiroir_A2400_LeReceveurNeVolePasLeBouton()
+        {
+            using (var tel = new TelephoneDebout(2400))
+            {
+                yield return null;
+                ReputationScreenController ecran = MonterLeMiroir(tel);
+                yield return null; yield return null;
+
+                tel.AssertPose("ReputationRoot");
+                LeBoutonNEstPasVole(ecran, (RectTransform)ecran.CtaDonnerRegle.transform);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest, Timeout(120000)]
+        public System.Collections.IEnumerator L6b_LeConflit_SansGrosBras_A1920_LeDoigtFaitDefilerJusquALaDerniereFamille()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                ConflitScreenController ecran = tel.Monter<ConflitScreenController>();
+                ecran.RendrePourTest(new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                                     new GetEngagementsResponseDto { engagements = new EngagementDto[0] });
+                yield return null; yield return null;
+
+                tel.AssertPose("ConflitRoot");
+                ListeDefilante l = LaListe(tel);
+                RectTransform derniere = LePlusBas(tel, "Famille_", ConflitResolvers.DomaineFamilles.Length);
+                LeDoigtPuisLaCourse(tel, l, derniere, "conflit", null);
+                LeControle(l, "conflit", null);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest, Timeout(120000)]
+        public System.Collections.IEnumerator L6c_CeQueVousAvezConfie_Jour1_A1920_LeDoigtFaitDefilerJusquALaDernierePlaque()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                DelegationScreenController ecran = tel.Monter<DelegationScreenController>();
+                ecran.RendrePourTest(new GetMetaTaskCategoriesResponseDto
+                {
+                    task_categories = DelegationCatalogue.Live.Select(c => new TaskCategoryRowDto
+                        { category_key = c.cle, mastery_bucket = "NASCENT", delegation_state = "SELF" }).ToArray(),
+                    delegated = new DelegatedSummaryDto[0],
+                }, null, jetonDepense: false);
+                yield return null; yield return null;
+
+                tel.AssertPose("DelegationRoot");
+                ListeDefilante l = LaListe(tel);
+                RectTransform derniere = LePlusBas(tel, "Plaque_", DelegationCatalogue.Live.Length);
+                LeDoigtPuisLaCourse(tel, l, derniere, "délégation", null);
+                LeControle(l, "délégation", null);
+            }
+        }
+
+        private static ReputationScreenController MonterLeMiroir(TelephoneDebout tel)
+        {
+            ReputationScreenController ecran = tel.Monter<ReputationScreenController>();
+            ecran.RendrePourTest(new ReputationSurfaceDto
+            {
+                boss_mirror = new BossMirrorDto { consistency_cue = "indeterminate", declared_rules = new DeclaredRuleDto[0], portrait_posture = "attentive" },
+            });
+            return ecran;
+        }
+
+        /// <summary>La liste de l'écran monté : une seule sous le `Cadre`, déjà rafraîchie.</summary>
+        private static ListeDefilante LaListe(TelephoneDebout tel)
+        {
+            ListeDefilante[] listes = tel.Cadre.GetComponentsInChildren<ListeDefilante>(true);
+            Assert.AreEqual(1, listes.Length, "N°0 (monde) : une et une seule ListeDefilante sous l'écran");
+            listes[0].Rafraichir();
+            return listes[0];
+        }
+
+        private static RectTransform LePlusBas(TelephoneDebout tel, string prefixe, int attendus)
+        {
+            List<RectTransform> tous = tel.Cadre.GetComponentsInChildren<RectTransform>(false).Where(t => t.name.StartsWith(prefixe)).ToList();
+            Assert.AreEqual(attendus, tous.Count, $"N°0 (monde) : {attendus} « {prefixe}… » attendus à l'écran");
+            return tous.OrderBy(t => t.TransformPoint(t.rect.center).y).First();
+        }
+
+        private static IEnumerable<Vector2> Grille(RectTransform fenetre)
+        {
+            Rect r = fenetre.rect;
+            for (int i = 1; i <= 3; i++)
+                for (int j = 1; j <= 9; j++)
+                    yield return RectTransformUtility.WorldToScreenPoint(null,
+                        fenetre.TransformPoint(new Vector3(r.xMin + r.width * i / 4f, r.yMin + r.height * j / 10f, 0f)));
+        }
+
+        private static void LeDoigtPuisLaCourse(TelephoneDebout tel, ListeDefilante l, RectTransform dernier, string ecran, RectTransform bouton)
+        {
+            RectTransform fenetre = (RectTransform)l.Defilement.transform;
+            Assert.IsTrue(l.ContenuDepasse, $"N°1 ({ecran}, anti-vacuité) : à 1920 le contenu dépasse la fenêtre");
+
+            var sourds = new List<string>();
+            foreach (Vector2 p in Grille(fenetre))
+            {
+                if (TelephoneDebout.QuiGlisse(p) == l.Defilement.gameObject) continue;
+                GameObject touche = TelephoneDebout.PremierTouche(p);
+                sourds.Add($"({p.x:0},{p.y:0}) premier touché : {(touche != null ? touche.name : "rien")}");
+            }
+            Assert.IsEmpty(sourds, $"N°2 ({ecran}) : un glissé parti de ces points de la fenêtre ne l'atteint pas ({sourds.Count}/27) — " + string.Join(" · ", sourds));
+
+            float cache = l.Defilement.content.rect.height - fenetre.rect.height;
+            ProductionClickSupport.Glisser(l.Defilement, new Vector2(0f, cache * tel.Toile.scaleFactor + 2f));
+            Canvas.ForceUpdateCanvases();
+            l.Rafraichir();
+            Assert.IsTrue(TelephoneDebout.DansLaFenetre(fenetre, dernier),
+                $"N°3 ({ecran}) : après un glissé de {cache:0} u, « {dernier.name} » n'est pas entier dans la fenêtre");
+        }
+
+        private static void LeBoutonNEstPasVole(ReputationScreenController ecran, RectTransform cta)
+        {
+            GameObject touche = TelephoneDebout.PremierTouche(TelephoneDebout.Centre(cta));
+            Assert.IsNotNull(touche, "N°4 : rien au centre du bouton « Donner une première règle »");
+            Assert.AreSame(ecran.CtaDonnerRegle.gameObject,
+                UnityEngine.EventSystems.ExecuteEvents.GetEventHandler<UnityEngine.EventSystems.IPointerClickHandler>(touche),
+                $"N°4 : le clic au centre du bouton ne lui revient pas (premier touché : {touche.name})");
+        }
+
+        /// <summary>N°5 — contrôle positif : le receveur éteint, plus aucun point ne rend la fenêtre (ceux couverts par le bouton exceptés).</summary>
+        private static void LeControle(ListeDefilante l, string ecran, RectTransform bouton)
+        {
+            Image receveur = l.Defilement.GetComponent<Image>();
+            Assert.IsNotNull(receveur, $"N°5 ({ecran}) : la fenêtre porte un graphique receveur");
+            receveur.raycastTarget = false;
+            int juges = 0;
+            foreach (Vector2 p in Grille((RectTransform)l.Defilement.transform))
+            {
+                GameObject touche = TelephoneDebout.PremierTouche(p);
+                if (bouton != null && touche != null && touche.transform.IsChildOf(bouton)) continue;
+                juges++;
+                Assert.AreNotSame(l.Defilement.gameObject, TelephoneDebout.QuiGlisse(p),
+                    $"N°5 ({ecran}, contrôle) : receveur éteint, le point ({p.x:0},{p.y:0}) atteint encore la fenêtre (via {(touche != null ? touche.name : "rien")})");
+            }
+            Assert.Greater(juges, 0, $"N°5 ({ecran}) : le contrôle n'a jugé aucun point");
         }
 
         /// <summary>Raycast de l'EventSystem courant au centre de `rt` ; rend le gestionnaire de GLISSÉ du premier touché (null si rien).</summary>
