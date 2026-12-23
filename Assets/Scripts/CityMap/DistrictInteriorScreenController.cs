@@ -2787,7 +2787,9 @@ namespace MafiaCleanCity.CityMap
                 return;
             }
             DerniereFicheOperationnelleDemandee = FicheBuildingId;
-            ouvreur.OuvrirFicheOperationnelle(FicheBuildingId);
+            // Juge visuel 23/12, B1 : la fiche ① laissait une bande au titre tranché sous la feuille ②. Elle se ferme quand ② s'ouvre
+            // (fermer ② remonte la racine du district, qui ne la rouvre pas) ; un refus d'ouvrir la laisse.
+            if (ouvreur.OuvrirFicheOperationnelle(FicheBuildingId)) FermerFiche();
         }
 
         // ══════════════════════════════════════════════════════════════════════════════════════

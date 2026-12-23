@@ -2180,7 +2180,6 @@ namespace MafiaCleanCity.Operational
             trait.color = DesignTokens.Current.hudHairlineGold;
             trait.raycastTarget = false;
 
-            CouvrirLaFiche(root, card, cardRt);
             cardContent = cardRt;
 
             // ⛔ CENTRÉS — le canon en fait une PLAQUE, pas une ligne de texte. Mesuré par un juge
@@ -2582,19 +2581,6 @@ namespace MafiaCleanCity.Operational
         }
 
         private const int RayonDeLaFeuille = 24;
-
-        /// <summary>Juge visuel 23/12, B1 : ouverte depuis la fiche ① d'un bâtiment, la feuille était plus BASSE qu'elle et en laissait une bande au titre tranché.
-        /// Elle monte au moins jusqu'au haut de la fiche encore ouverte dessous.</summary>
-        private static void CouvrirLaFiche(Transform root, GameObject card, RectTransform cardRt)
-        {
-            var parent = root as RectTransform;
-            var fiche = root.Find("DistrictInteriorRoot/FicheBatiment") as RectTransform;
-            if (parent == null || fiche == null || !fiche.gameObject.activeInHierarchy) return;
-            var coins = new Vector3[4];
-            fiche.GetWorldCorners(coins);
-            float hautDeLaFiche = parent.InverseTransformPoint(coins[1]).y - parent.rect.yMin;
-            card.AddComponent<LayoutElement>().minHeight = Mathf.Max(0f, hautDeLaFiche - cardRt.anchoredPosition.y);
-        }
 
         /// <summary>Juge visuel 23/12, B3 : le geste du pupitre était un filet de 34 u au corps 15. Il prend la taille et la forme d'un bouton.</summary>
         private static void HabillerLeGeste(Button b)

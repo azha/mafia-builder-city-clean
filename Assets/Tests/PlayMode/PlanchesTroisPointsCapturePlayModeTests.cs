@@ -196,10 +196,12 @@ namespace MafiaCleanCity.Capture.Tests
             };
             ouvrirLaFeuille();
             Assert.IsTrue(filiere.FeuilleOuverte, "la feuille ne s'est pas ouverte");
-            // ⚠️ PAS `CapturerLeShell` : sa garde cherche le filet doré du bandeau, que le voile de la feuille (modale, au-dessus du chrome) assombrit à dessein.
+            // Le voile assombrit le bandeau (`bandeauSousVoile`). Les cotes de la feuille sont figées à sa construction : on la
+            // rouvre après le recuit du chrome, à chaque résolution.
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSupport.CapturerCanvas(shell.ShellCanvas, (RectTransform)shell.ShellCanvas.transform, largeur, hauteur,
-                    Path.Combine(dossier, $"g6_filiere_feuille_{largeur}x{hauteur}.png"));
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur,
+                    Path.Combine(dossier, $"g6_filiere_feuille_{largeur}x{hauteur}.png"), false,
+                    () => { filiere.FermerLaFeuille(); ouvrirLaFeuille(); }, bandeauSousVoile: true);
             Noter("g6_filiere_feuille", $"rangée choisie : {filiere.ChoixDeLaFeuille}");
         }
 
