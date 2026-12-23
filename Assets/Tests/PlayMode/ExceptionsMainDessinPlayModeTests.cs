@@ -97,9 +97,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("· Cuisinier · au bâtiment touché", bulle.Find("QuiContexte").GetComponent<TextMeshProUGUI>().text,
                 "le rôle PASSÉ par ⑨ (sa jointure), le lieu de la carte");
             Transform p = bulle.Find("Pastilles");
-            Assert.AreEqual("Grave", p.Find("Gravite/Lib").GetComponent<TextMeshProUGUI>().text);
-            Assert.AreEqual("Critique", p.Find("Priorite/Lib").GetComponent<TextMeshProUGUI>().text);
-            Assert.AreEqual("Il est sûr", p.Find("Confiance/Lib").GetComponent<TextMeshProUGUI>().text, "`.chip.conf` (⑨-5)");
+            Assert.AreEqual("Grave", p.Find("JaugeGravite/Gravite/Lib").GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual("Critique", p.Find("JaugePriorite/Priorite/Lib").GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual("Il est sûr", p.Find("JaugeConfiance/Confiance/Lib").GetComponent<TextMeshProUGUI>().text, "`.chip.conf` (⑨-5)");
             StringAssert.EndsWith(" <i>Je fais quoi\u202F?</i> »", bulle.Find("Replique").GetComponent<TextMeshProUGUI>().text);
             StringAssert.StartsWith("« Patron — they turned", bulle.Find("Replique").GetComponent<TextMeshProUGUI>().text);
 

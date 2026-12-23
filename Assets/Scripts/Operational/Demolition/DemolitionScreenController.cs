@@ -378,6 +378,13 @@ namespace MafiaCleanCity.Operational
             JetonDepense = JetonDeStructure.PlafondAtteint;
         }
 
+        /// <summary>Réservé aux tests : les fiches par bâtiment que la lecture de liste aurait rapportées.</summary>
+        public void PoserLesFichesPourTest(System.Collections.Generic.Dictionary<string, GetFrictionNodesResponseDto> fiches)
+        {
+            fichesParSite.Clear();
+            foreach (var f in fiches) fichesParSite[f.Key] = f.Value;
+        }
+
         /// <summary>Rend des corps FABRIQUÉS, sans réseau — réservé aux tests. Ne prouve jamais que
         /// le back émet ces corps, seulement ce que l'écran EN FAIT.</summary>
         public void RendrePourTest(GetFrictionStateResponseDto friction,
@@ -614,12 +621,34 @@ namespace MafiaCleanCity.Operational
             // ⛔ LE REFUS SE DIT AVANT LE GESTE. `lieutenant_ids` est déjà dans ce corps, et le
             // serveur refusera la démolition avec 409 LIEUTENANT_ASSIGNED. Laisser le joueur
             // appuyer pour l'apprendre serait cacher une information qu'on a sous les yeux.
-            TextMeshProUGUI etat = NouveauTexte(go.transform, "Etat",
+            // O13 — à droite : l'état du site, et dessous le prix EXACT de la démolition quand la fiche est lue et le montant servi.
+            GameObject droite = NouveauUI("Droite", go.transform);
+            VerticalLayoutGroup vd = droite.AddComponent<VerticalLayoutGroup>();
+            vd.spacing = Px(CssSiteEcart);
+            vd.childAlignment = TextAnchor.MiddleRight;
+            vd.childControlWidth = true; vd.childControlHeight = true;
+            vd.childForceExpandWidth = true; vd.childForceExpandHeight = false;
+            LayoutElement leDroite = droite.AddComponent<LayoutElement>();
+            leDroite.flexibleWidth = 0f;
+
+            TextMeshProUGUI etat = NouveauTexte(droite.transform, "Etat",
                 bloque ? "quelqu'un y travaille" : "libre", Px(CssOffreSous),
                 bloque ? DemolitionResolvers.Or : DemolitionResolvers.Muet,
                 DesignTokens.Current.primaryFont);
             etat.alignment = TextAlignmentOptions.Right;
-            etat.GetComponent<LayoutElement>().flexibleWidth = 0f;
+
+            string montant = null;
+            if (fichesParSite.TryGetValue(b.building, out GetFrictionNodesResponseDto fp)) montant = Argent.Servi(fp.decommission_cost_cents);
+            if (montant != null)
+            {
+                TextMeshProUGUI prix = NouveauTexte(droite.transform, "Prix",
+                    MafiaCleanCity.I18n.Libelle.Gabarit("demolition.liste.raser_prix", "raser\u00A0: {montant}",
+                        new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }),
+                    Px(CssOffreSous), DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
+                prix.alignment = TextAlignmentOptions.Right;
+                prix.textWrappingMode = TextWrappingModes.NoWrap;
+                leDroite.minWidth = prix.preferredWidth;   // le prix ne se comprime pas : c'est `Q`, à gauche, qui passe à la ligne
+            }
 
             RendreCliquable(go, () => StartCoroutine(OuvrirFiche(b)));
         }
@@ -1786,14 +1815,15 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>O13 — une seule phrase graduée, qui dit dans quel sens la balance penche (liste ET fiche). `LireRapport` refuse hors domaine.</summary>
         public static string PhraseDeRapport(string b)
         {
             switch (LireRapport(b))
             {
-                case Rapport.Poor:      return "il coûte plus qu'il ne rapporte";
-                case Rapport.Fair:      return "c'est juste";
-                case Rapport.Good:      return "ça vaut le coup";
-                case Rapport.Excellent: return "c'est une bonne affaire";
+                case Rapport.Poor:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "poor", "il coûte plus qu’il ne rapporte");
+                case Rapport.Fair:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "fair", "il gêne au moins autant qu’il rapporte");
+                case Rapport.Good:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "good", "il rapporte plus qu’il ne gêne");
+                case Rapport.Excellent: return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "excellent", "il rapporte bien plus qu’il ne gêne");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeRapport");
             }
         }

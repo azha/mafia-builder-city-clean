@@ -257,8 +257,8 @@ namespace MafiaCleanCity.Operational.Exceptions
             RectTransform rangee = parleur.ConstruireRangee(body, 10f);
             ParleurAuComptoir.EpouserLeTexte(rangee);   // ⑩ : la bulle épouse sa réplique (relecture f1 §I.6)
             parleur.Construire(rangee, c, ExceptionQueueController.Contexte(RoleDuLocuteur, c), RepliqueMain(c),
-                ExceptionBandes.Gravite(c.severity_band), ExceptionBandes.Priorite(c.priority_band),
-                ExceptionBandes.Confiance(c.confidence_band));
+                ParleurAuComptoir.JaugeDeGravite(c.severity_band), ParleurAuComptoir.JaugeDePriorite(c.priority_band),
+                ParleurAuComptoir.JaugeDeConfiance(c.confidence_band));
 
             // ⑩-1 — PLUS D'ÉTAT « RÉSOLU » ICI (écart D10 : « Résolu ✓ · Issue : REPAIRING · Back », l'enum BRUT, et
             // « Issue : » servi en fr « Problème : », un contresens). La carte se referme (`Fermer`) et ⑨ montre l'après

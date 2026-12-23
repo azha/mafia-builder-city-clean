@@ -373,8 +373,17 @@ namespace MafiaCleanCity.Operational.Tests
                     + $"trait {basDuTrait}, note {basDuPied}, racine {((RectTransform)racine).rect}, "
                     + $"padding bas {racine.GetComponent<VerticalLayoutGroup>().padding.bottom}, pied {((RectTransform)racine.Find("Pied")).rect}");
 
-                // ── B1 : l'EFFET ──
-                var halo = (RectTransform)racine.Find("Compteurs/Compteur0/" + FiliereScreenController.NomHaloDeChiffre);
+                // ── l'interlettrage, mesuré sur l'ENCRE rendue (juge ㊵ r2 F2/F7) ──
+                VerifierSuivi(cam, rt, racine.Find("Enseigne/SousTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.34f);
+                VerifierSuivi(cam, rt, racine.Find("Panneau/SurTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.19f);
+
+                // ── B1 : l'EFFET — sur une chaîne SERVIE : la chaîne vide n'a plus de compteurs (O13). Aucun écart ⇒ le 3ᵉ dit « 00 ». ──
+                ecran.RendrePourTest(new LaunderingPipelineDto { stages = new[] { new LaunderingStageDto { node = "n1", cleanliness_band = "DIRTY" } } });
+                yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Assert.AreEqual("00", racine.Find("Compteurs/Compteur2/Nombre").GetComponent<TMPro.TextMeshProUGUI>().text, "prémisse : la lueur est taillée pour « 00 »");
+                var halo = (RectTransform)racine.Find("Compteurs/Compteur2/" + FiliereScreenController.NomHaloDeChiffre);
                 float l43 = halo.rect.width;   // 19 d'encre + 6σ = 43 px CSS
                 Vector3 pres = cam.WorldToScreenPoint(halo.TransformPoint(new Vector3(halo.rect.center.x + l43 * 11.5f / 43f, halo.rect.center.y)));
                 Vector3 loin = cam.WorldToScreenPoint(halo.TransformPoint(new Vector3(halo.rect.center.x + l43 * 29f / 43f, halo.rect.center.y)));
@@ -385,10 +394,6 @@ namespace MafiaCleanCity.Operational.Tests
                 float presSans = Luminance(cam, rt, lu, pres), loinSans = Luminance(cam, rt, lu, loin);
                 Assert.Greater(presAvec - presSans, 6f, $"la lueur ne produit pas de pixels ({presSans} -> {presAvec}, /255)");
                 Assert.AreEqual(loinSans, loinAvec, 1f, "contrôle négatif : hors du sprite, rien ne change");
-
-                // ── l'interlettrage, mesuré sur l'ENCRE rendue (juge ㊵ r2 F2/F7) ──
-                VerifierSuivi(cam, rt, racine.Find("Enseigne/SousTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.34f);
-                VerifierSuivi(cam, rt, racine.Find("Panneau/SurTitre").GetComponent<TMPro.TextMeshProUGUI>(), 0.19f);
             }
             finally
             {

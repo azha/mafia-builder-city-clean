@@ -100,6 +100,10 @@ namespace MafiaCleanCity.CityMap.Tests
         private static string[] Textes(DistrictInteriorScreenController e) =>
             e.ScreenRoot.Find("AchatDuLocal").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray();
 
+        private static string[] Puces(DistrictInteriorScreenController e) =>
+            e.ScreenRoot.GetComponentsInChildren<Button>(true).Where(b => b.gameObject.name.StartsWith("Parcelle_"))
+                .Select(b => b.GetComponentInChildren<TextMeshProUGUI>().text).ToArray();
+
         private static void Ouvrir(DistrictInteriorScreenController e) => Bouton(e, "Entree_AcheterUnLocal").onClick.Invoke();
 
         // ───────────────────────────── P : BlocsLibres, pur ─────────────────────────────
@@ -224,7 +228,7 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
-        public void E3_UneParcelleLibre_EstListee_ParSesCoordonnees_EntreeSansFicheNiBatiment()
+        public void E3_UneParcelleLibre_EstListee_ParSonIlot_EntreeSansFicheNiBatiment()
         {
             // AUCUN bâtiment du joueur : pas de fiche, pas de cellule — l'entrée existe quand même (c'est la tête de l'écran, pas celle d'une fiche)
             DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE"), Option("stash", "MINOR") }));
@@ -236,7 +240,9 @@ namespace MafiaCleanCity.CityMap.Tests
             string[] t = Textes(e);
             CollectionAssert.Contains(t, "Labo \u00b7 frais moyens", "le type par `building.type.lab`, sa bande de prix par le mot servi de la bande");
             CollectionAssert.Contains(t, "Réserve \u00b7 petits frais");
-            CollectionAssert.AreEquivalent(new[] { "4,7", "5,7", "6,7" }, t.Where(x => x.Contains(",") && x.Length == 3).ToArray(), "les trois parcelles, par x,y");
+            CollectionAssert.AreEquivalent(new[] { "10", "11", "12" }, Puces(e), "les trois parcelles, par numéro d'îlot");
+            Assert.IsFalse(t.Any(x => System.Text.RegularExpressions.Regex.IsMatch(x, @"^\d+,\d+$")), "aucune coordonnée x,y dans le panneau");
+            CollectionAssert.Contains(t, "Terrains vagues, par numéro d\u2019îlot");
             Assert.AreEqual("lab", e.AchatTypeChoisi, "le premier type servi est préchoisi");
             Assert.AreEqual(10, e.AchatBlocChoisi, "la première parcelle libre servie est préchoisie");
             Assert.AreEqual(0, e.ScreenRoot.GetComponentsInChildren<Transform>(true).Count(x => x.name.StartsWith("Cell_")), "aucune cellule de parcelle sur le diorama");
@@ -244,7 +250,20 @@ namespace MafiaCleanCity.CityMap.Tests
             // un bloc pris n'est pas listé
             DistrictInteriorScreenController f = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }, 11));
             Ouvrir(f);
-            CollectionAssert.AreEquivalent(new[] { "4,7", "6,7" }, Textes(f).Where(x => x.Contains(",") && x.Length == 3).ToArray());
+            CollectionAssert.AreEquivalent(new[] { "10", "12" }, Puces(f));
+        }
+
+        [Test]
+        public void P2_UnIlotAQuatreChiffres_TientDansSaPuce()
+        {
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("lab", "MODERATE") }));
+            Ouvrir(e);
+            TextMeshProUGUI puce = Bouton(e, "Parcelle_10").GetComponentInChildren<TextMeshProUGUI>();
+            puce.text = "1604";
+            Canvas.ForceUpdateCanvases();
+            puce.ForceMeshUpdate();
+            Assert.AreEqual(1, puce.textInfo.lineCount, "« 1604 » sans césure");
+            Assert.LessOrEqual(puce.preferredWidth, puce.rectTransform.rect.width + 0.5f, "« 1604 » tient dans la puce");
         }
 
         // ───────────────────────────── N : le nom de la parcelle ─────────────────────────────

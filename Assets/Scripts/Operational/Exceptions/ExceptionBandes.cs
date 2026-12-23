@@ -158,6 +158,16 @@ namespace MafiaCleanCity.Operational.Exceptions
         }
 
 
+        /// <summary>Le rang d'une certitude — 0 hésitant … 2 sûr, −1 hors domaine.</summary>
+        public static int RangConfiance(string bande)
+        {
+            if (string.IsNullOrWhiteSpace(bande)) return -1;
+            string b = bande.Trim();
+            for (int i = 0; i < DomaineConfiance.Length; i++)
+                if (string.Equals(DomaineConfiance[i], b, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
+        }
+
         /// <summary>⛔⛔ LA RÈGLE DU DESCRIPTEUR, SORTIE DE L'ÉCRAN QUI LA PORTAIT SEUL.
         ///
         /// `ExceptionQueueController.Replique` portait cette règle, écrite et justifiée : un

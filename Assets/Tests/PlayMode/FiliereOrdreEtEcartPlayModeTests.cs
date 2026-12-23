@@ -101,6 +101,50 @@ namespace MafiaCleanCity.Operational.Tests
 
         /// <summary>État FABRIQUÉ : le serveur rend les étapes DANS LE DÉSORDRE, la liste dit l'ordre ; une étape s'écarte. L'écran
         /// trie par `stage_index`, compte 1 écart, étiquette cette étape seule et pose le panneau du cadre 138.</summary>
+        private static string Compteur(int i, string champ) =>
+            GameObject.Find("FiliereRoot").transform.Find("Compteurs/Compteur" + i + "/" + champ).GetComponent<TMPro.TextMeshProUGUI>().text;
+
+        /// <summary>O13 F1 — les trois compteurs nomment des étapes, accordés au nombre affiché ; la chaîne vide n'a pas de compteurs,
+        /// la chaîne servie ensuite les retrouve.</summary>
+        [Test]
+        public void F1_LesCompteurs_NommentDesEtapes_EtSeTaisentSurUneChaineVide()
+        {
+            var ecran = MonterEcran();
+            var dto = new LaunderingPipelineDto { stages = new[] {
+                Etape("n1", "DIRTY"), Etape("n2", "PARTIAL"), Etape("n3", "PARTIAL"), Etape("n4", "CLEAN", terminal: true) } };
+            ecran.RendrePourTest(dto);
+            Assert.AreEqual("04", Compteur(0, "Nombre")); Assert.AreEqual("étapes", Compteur(0, "Libelle"));
+            Assert.AreEqual("01", Compteur(1, "Nombre")); Assert.AreEqual("étape propre", Compteur(1, "Libelle"));
+            Assert.AreEqual("00", Compteur(2, "Nombre")); Assert.AreEqual("étape en écart", Compteur(2, "Libelle"));
+
+            Transform bande = GameObject.Find("FiliereRoot").transform.Find("Compteurs");
+            ecran.RendrePourTest(new LaunderingPipelineDto { stages = new LaunderingStageDto[0] });
+            Assert.IsFalse(bande.gameObject.activeSelf, "chaîne vide : pas de compteurs");
+            ecran.RendrePourTest(dto);
+            Assert.IsTrue(bande.gameObject.activeSelf, "la chaîne servie les rallume");
+        }
+
+        /// <summary>O13 F2 — à la taille de la vue de jeu (aucun canvas dimensionné ici), les libellés les plus longs tiennent sur une ligne dans leur tiers (FR en repli, EN écrit ici).</summary>
+        [UnityTest]
+        public IEnumerator F2_LesLibellesLesPlusLongs_TiennentSurUneLigne()
+        {
+            var ecran = MonterEcran();
+            var dto = new LaunderingPipelineDto { stages = new[] { Etape("n1", "DIRTY"), Etape("n2", "CLEAN", terminal: true) } };
+            ecran.RendrePourTest(dto, null, new Dictionary<string, bool> { { "n1", true }, { "n2", true } });
+            yield return null;
+            string[][] langues = { new[] { "étapes", "étapes propres", "étapes en écart" }, new[] { "stages", "clean stages", "stages off profile" } };
+            foreach (string[] libelles in langues)
+                for (int i = 0; i < 3; i++)
+                {
+                    var t = GameObject.Find("FiliereRoot").transform.Find("Compteurs/Compteur" + i + "/Libelle").GetComponent<TMPro.TextMeshProUGUI>();
+                    t.text = libelles[i];
+                    Canvas.ForceUpdateCanvases();
+                    t.ForceMeshUpdate();
+                    Assert.AreEqual(1, t.textInfo.lineCount, $"« {libelles[i]} » tient sur une ligne");
+                    Assert.LessOrEqual(t.preferredWidth, ((RectTransform)t.transform.parent).rect.width + 0.5f, $"« {libelles[i]} » tient dans son tiers");
+                }
+        }
+
         [Test]
         public void Fabrique_OrdreDuServeurMelange_TrieParStageIndex_UnEcartEtiquete()
         {
@@ -152,7 +196,7 @@ namespace MafiaCleanCity.Operational.Tests
             // n3 et n4 sont servies CLEAN ⇒ 02.
             Assert.AreEqual("02", comptePropres, "les étapes de bande CLEAN sont comptées, sans dénominateur");
             TMPro.TextMeshProUGUI libellePropres = compteurs.Find("Compteur1/Libelle").GetComponent<TMPro.TextMeshProUGUI>();
-            Assert.AreEqual("PROPRES", libellePropres.text);
+            Assert.AreEqual("étapes propres", libellePropres.text);
             Assert.IsTrue((libellePropres.fontStyle & TMPro.FontStyles.UpperCase) != 0, "`.fen>span` est en capitales : la valeur servie « propres » aussi");
             // Le décor de scène (CLIENT-2, 08/10) : l'enseigne est HABILLÉE par sa recette mesurée — le filet or qui la ferme est
             // désormais son côté BAS (2 px CSS, laiton) —, compteurs et panneau portent leur filet `.fen`/`.pann` (1 px #2a3648)

@@ -337,6 +337,60 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(c.DernierVisible, $"le {n}ᵉ site entre dans la fenêtre au bout de la course");
         }
 
+        // ═══ O13 — la phrase graduée et le prix sur la liste ═══
+
+        private static DistrictBuildingDto[] QuatreSites() => Enumerable.Range(1, 4).Select(i => new DistrictBuildingDto
+        {
+            building = "b" + i, block_id = 1500 + i, operational_type = "lab", district_name = "La Lisière",
+        }).ToArray();
+
+        private Transform[] MonterQuatreSites(Dictionary<string, GetFrictionNodesResponseDto> fiches)
+        {
+            var ecran = MonterEcran();
+            ecran.PoserLesFichesPourTest(fiches);
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light", friction_node_count = 0 }, batiments: QuatreSites());
+            return Enumerable.Range(1, 4).Select(i => RacineEcran().GetComponentsInChildren<Transform>(true)
+                .First(t => t.name == "Site_" + (1500 + i))).ToArray();
+        }
+
+        private static GetFrictionNodesResponseDto FicheDe(string rapport, string cout) => new GetFrictionNodesResponseDto
+        {
+            output_value_bucket = "low", friction_load_bucket = "light", output_to_friction_ratio_bucket = rapport,
+            decommission_cost_bucket = "low", decommission_cost_cents = cout,
+        };
+
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator R1_ChaqueSite_DitSaPhraseGraduee()
+        {
+            string[] bandes = { "poor", "fair", "good", "excellent" };
+            string[] phrases = { "il coûte plus qu’il ne rapporte", "il gêne au moins autant qu’il rapporte",
+                                 "il rapporte plus qu’il ne gêne", "il rapporte bien plus qu’il ne gêne" };
+            Transform[] sites = MonterQuatreSites(Enumerable.Range(0, 4).ToDictionary(i => "b" + (i + 1), i => FicheDe(bandes[i], null)));
+            yield return null;
+            for (int i = 0; i < 4; i++)
+                StringAssert.Contains(phrases[i], sites[i].Find("Q/Sous").GetComponent<TMPro.TextMeshProUGUI>().text);
+            foreach (var t in RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
+            {
+                StringAssert.DoesNotContain("vaut le coup", t.text);
+                StringAssert.DoesNotContain("bonne affaire", t.text);
+            }
+        }
+
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator R2_ChaqueRangee_PorteSonPrix_EtSansFicheAucun()
+        {
+            var fiches = Enumerable.Range(1, 3).ToDictionary(i => "b" + i, i => FicheDe("fair", i + "000000"));
+            Transform[] sites = MonterQuatreSites(fiches);
+            yield return null;
+            for (int i = 0; i < 3; i++)
+                StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi((i + 1) + "000000"),
+                    sites[i].Find("Droite/Prix").GetComponent<TMPro.TextMeshProUGUI>().text, "la rangée porte SON montant");
+            Assert.IsNull(sites[3].Find("Droite/Prix"), "sans fiche, aucun prix");
+            Assert.IsNotNull(sites[3].Find("Droite/Etat"), "l'état reste");
+        }
+
         // ═══ TD-1661 — les offres après une démolition : prenables, et gardées après un refus ═══
 
         private static GetFrictionReplacementOptionsResponseDto DeuxOffres(string prixUn = null, string prixDeux = null) =>

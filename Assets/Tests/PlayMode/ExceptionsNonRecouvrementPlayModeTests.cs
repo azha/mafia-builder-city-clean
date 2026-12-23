@@ -117,7 +117,8 @@ namespace MafiaCleanCity.Operational.Tests
             var parleur = new ParleurAuComptoir(v => v, v => Mathf.RoundToInt(v), (t, s) => { });
             RectTransform rangee = parleur.ConstruireRangee(parent, 10f);
             rangee.anchorMin = Vector2.zero; rangee.anchorMax = Vector2.one; rangee.offsetMin = rangee.offsetMax = Vector2.zero;
-            parleur.Construire(rangee, CartePreparee(), "cuisinier", "« Patron — cuisson du soir bloquée. »", "LÉGÈRE", "À SURVEILLER", "IL EST SÛR");
+            parleur.Construire(rangee, CartePreparee(), "cuisinier", "« Patron — cuisson du soir bloquée. »", ParleurAuComptoir.JaugeDeGravite("MILD"),
+                ParleurAuComptoir.JaugeDePriorite("watching"), ParleurAuComptoir.JaugeDeConfiance("confident"));
             yield return null;
             MiseEnPage(parent);
             foreach (string nom in new[] { "Gravite", "Priorite", "Confiance" })
@@ -199,6 +200,102 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [UnityTest]
+        public IEnumerator E1_ChaqueJauge_PorteSonTitre_EtSesCransAllumesAuRang()
+        {
+            Transform p = MonterLesPastilles(v => v * 3f, 1080f, ParleurAuComptoir.JaugeDeGravite("MODERATE"),
+                ParleurAuComptoir.JaugeDePriorite("critical"), ParleurAuComptoir.JaugeDeConfiance("tentative"));
+            yield return null;
+            Crans(p, "Gravite", "gravité", 2, 3);
+            Crans(p, "Priorite", "priorité", 4, 4);
+            Crans(p, "Confiance", "sa certitude", 1, 3);
+        }
+
+        [UnityTest]
+        public IEnumerator E1bis_UneValeurInconnue_NAllumeRien_EtGardeLeTiret()
+        {
+            Transform p = MonterLesPastilles(v => v, 600f, ParleurAuComptoir.JaugeDeGravite("HIGH"));
+            yield return null;
+            Crans(p, "Gravite", "gravité", 0, 0);
+            Assert.AreEqual("—", p.Find("JaugeGravite/Gravite/Lib").GetComponent<TextMeshProUGUI>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator E2_TroisJaugesAuxMotsLesPlusLongs_TiennentDansLaBulle_SansSeRecouvrir()
+        {
+            var fr = new[] { ParleurAuComptoir.JaugeDeGravite("MODERATE"), ParleurAuComptoir.JaugeDePriorite("silent"),
+                             ParleurAuComptoir.JaugeDeConfiance("likely") };   // « il le croit » : le plus long des trois
+            // EN écrit ici (le catalogue du test est en repli FR) : les titres et les mots les plus longs que le back sert
+            var en = (ParleurAuComptoir.Jauge[])fr.Clone();
+            en[0].Titre = "severity"; en[0].Mot = "Moderate";
+            en[1].Titre = "priority"; en[1].Mot = "Critical";
+            en[2].Titre = "how sure"; en[2].Mot = "They’re unsure";
+            foreach (var jauges in new[] { fr, en })
+            {
+                TearDown();
+                Transform p = MonterLesPastilles(v => v * 3f, 1080f, jauges);   // 1080 px de large : 3 px par px CSS
+                yield return null;
+                MiseEnPage(p.parent.parent.parent);
+                Rect bulle = RectMonde((RectTransform)p.parent);
+                var colonnes = p.Cast<Transform>().Select(c => RectMonde((RectTransform)c)).ToArray();
+                Assert.AreEqual(3, colonnes.Length);
+                for (int i = 0; i < colonnes.Length; i++)
+                {
+                    Assert.GreaterOrEqual(colonnes[i].xMin, bulle.xMin - 1f, $"jauge {i} ({jauges[i].Titre}) sort à gauche");
+                    Assert.LessOrEqual(colonnes[i].xMax, bulle.xMax + 1f, $"jauge {i} ({jauges[i].Titre}) sort à droite");
+                    if (i > 0) Assert.LessOrEqual(colonnes[i - 1].xMax, colonnes[i].xMin + 1f, $"jauges {i - 1} et {i} se recouvrent");
+                }
+                foreach (var t in p.GetComponentsInChildren<TextMeshProUGUI>())
+                {
+                    t.ForceMeshUpdate();
+                    Assert.AreEqual(1, t.textInfo.lineCount, $"« {t.text} » tient sur une ligne");
+                }
+            }
+        }
+
+        private Transform MonterLesPastilles(System.Func<float, float> px, float largeur, params ParleurAuComptoir.Jauge[] jauges)
+        {
+            canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            var parent = (RectTransform)new GameObject("Corps", typeof(RectTransform)).transform;
+            parent.SetParent(canvasGo.transform, false);
+            parent.sizeDelta = new Vector2(largeur, 1920f);
+            var parleur = new ParleurAuComptoir(px, v => Mathf.RoundToInt(px(v)), (t, s) => { });
+            RectTransform rangee = parleur.ConstruireRangee(parent, 10f);
+            rangee.anchorMin = Vector2.zero; rangee.anchorMax = Vector2.one; rangee.offsetMin = rangee.offsetMax = Vector2.zero;
+            GameObject bulle = parleur.Construire(rangee, CartePreparee(), "cuisinier", "« Patron — cuisson du soir bloquée. »", jauges);
+            MiseEnPage(parent);
+            return bulle.transform.Find("Pastilles");
+        }
+
+        private static Rect RectMonde(RectTransform rt)
+        {
+            var c = new Vector3[4]; rt.GetWorldCorners(c);
+            return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+        }
+
+        private static void Crans(Transform pastilles, string nom, string titre, int pleins, int total)
+        {
+            Transform tete = pastilles.Find("Jauge" + nom + "/Tete");
+            Assert.AreEqual(titre, tete.Find("Titre").GetComponent<TextMeshProUGUI>().text);
+            var crans = tete.Cast<Transform>().Where(c => c.name.StartsWith("Cran")).Select(c => c.name).ToArray();
+            Assert.AreEqual(total, crans.Length, nom + " : nombre de crans");
+            Assert.AreEqual(pleins, crans.Count(n => n == "CranPlein"), nom + " : crans pleins (rang + 1)");
+            // l'EFFET, pas le nom : le sprite peint des pixels francs ; le plein couvre son centre, le vide le laisse transparent
+            foreach (Transform c in tete)
+            {
+                if (!c.name.StartsWith("Cran")) continue;
+                var img = c.GetComponent<Image>();
+                Assert.IsNotNull(c.GetComponent<CanvasRenderer>(), c.name + " : sans CanvasRenderer, rien ne dessine");
+                Assert.IsTrue(img.enabled && img.color.a > 0.99f, c.name);
+                Assert.Greater(((RectTransform)c).rect.width, 8f, c.name + " : une taille réelle");
+                Texture2D tex = img.sprite.texture;
+                Assert.Greater(tex.GetPixels().Count(x => x.a > 0.8f), 0, c.name + " : aucun pixel franc");
+                float centre = tex.GetPixel(tex.width / 2, tex.height / 2).a;
+                if (c.name == "CranPlein") Assert.Greater(centre, 0.8f, "plein : le centre est peint");
+                else Assert.Less(centre, 0.1f, "vide : un contour, le centre reste transparent");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator N3_LaBulleDeDix_EpouseSaReplique()
         {
             canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
@@ -209,7 +306,7 @@ namespace MafiaCleanCity.Operational.Tests
             RectTransform rangee = parleur.ConstruireRangee(parent, 10f);
             rangee.anchorMin = Vector2.zero; rangee.anchorMax = Vector2.one; rangee.offsetMin = rangee.offsetMax = Vector2.zero;
             ParleurAuComptoir.EpouserLeTexte(rangee);
-            GameObject bulle = parleur.Construire(rangee, CartePreparee(), "cuisinier", "« Patron — cuisson du soir bloquée. »", "LÉGÈRE");
+            GameObject bulle = parleur.Construire(rangee, CartePreparee(), "cuisinier", "« Patron — cuisson du soir bloquée. »", ParleurAuComptoir.JaugeDeGravite("MILD"));
             yield return null;
             MiseEnPage(parent);
             var rt = (RectTransform)bulle.transform;

@@ -122,6 +122,11 @@ namespace MafiaCleanCity.Operational.Tests
             // déployé. LEVÉE : son déploiement (la règle (2) rougit alors et les retire).
             "marche.colonne.au_gramme_au_depart", "marche.legende.jamais_ouverte", "marche.legende.hors_du_tableau",
             "marche.pied.prix_ferme", "marche.pied.prix_mobile", "marche.pied.premiere_vente",
+            // O13 jugements avec échelle (23/12, CLIENT-2) : servies par le back `lot/cumul-tranche-2026-12-29`, non déployé (instantané 02964179). LEVÉE au service.
+            "exceptions.jauge.gravite", "exceptions.jauge.priorite", "exceptions.jauge.certitude",
+            "demolition.rapport.poor", "demolition.rapport.fair", "demolition.rapport.good", "demolition.rapport.excellent", "demolition.liste.raser_prix",
+            "filiere.compteur.etapes", "filiere.compteur.propres", "filiere.compteur.ecarts",
+            "immobilier.parcelle.titre",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
             // COUPE du 23/12 (CLIENT-2, instantané @02964179) : règle (2), 28 clés SERVIES retirées (㊴ forensic, ㉒ profil.bloc, Blanchir, loi « LIBÉRER », Mouvement réduit).
         };
