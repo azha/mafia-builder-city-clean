@@ -386,7 +386,7 @@ namespace MafiaCleanCity.CityMap
             }
         }
 
-        /// <summary>"appartient à l'UI" ⟺ un `Selectable` est dans la chaîne de hits à `screenPos`
+        /// <summary>"appartient à l'UI" ⟺ un `Selectable` ou un `ScrollRect` (un glissé parti entre deux puces d'une liste) est dans la chaîne de hits à `screenPos`
         /// (voir le commentaire de tête de section ci-dessus pour pourquoi PAS
         /// `EventSystem.IsPointerOverGameObject` seul).</summary>
         private static bool IsOverInteractiveUI(Vector2 screenPos)
@@ -396,7 +396,7 @@ namespace MafiaCleanCity.CityMap
             var results = new List<RaycastResult>();
             EventSystem.current.RaycastAll(ped, results);
             foreach (RaycastResult r in results)
-                if (r.gameObject.GetComponentInParent<Selectable>() != null) return true;
+                if (r.gameObject.GetComponentInParent<Selectable>() != null || r.gameObject.GetComponentInParent<ScrollRect>() != null) return true;
             return false;
         }
     }

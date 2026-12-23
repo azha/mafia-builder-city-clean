@@ -60,6 +60,8 @@ namespace MafiaCleanCity.Mouvements.Tests
             "Operational/Delegation/DelegationScreenController.cs:LateUpdate", // la bande de scène cède avant que la liste soit coupée
             "Operational/Horizon/HorizonScreenController.cs:LateUpdate",     // ㊱ : le halo suit l'encre du chiffre (`textBounds`)
             "Shell/AppShell.cs:LateUpdate",                                  // `RepliDeLaTete` : la tête n'est montrée que si elle tient
+            // AJOUT NOMMÉ 23/12 (spec « panneau borné », approuvée) : mise en page, aucune animation.
+            "CityMap/DistrictInteriorScreenController.cs:LateUpdate",        // « Acheter un local » : borne la feuille à la place libre (une phrase de refus l'allonge)
         };
 
         /// <summary>Les coroutines admises à ÉCRIRE du visuel : AUCUNE. La minuterie du bandeau reste une coroutine (l'attente n'est pas une

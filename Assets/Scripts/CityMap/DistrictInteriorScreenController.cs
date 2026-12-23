@@ -2803,7 +2803,7 @@ namespace MafiaCleanCity.CityMap
         private const float AchatEntreeLargeurCss = 170f, AchatEntreeHauteurCss = 39.81f;   // hauteur de `.btn` au canon (celle des boutons de la fiche)
         private const float AchatEntreeRayonCss = 9f, AchatEntreeTexteCss = 11.5f, AchatEntreeMargeCss = 16f, AchatEntreeBordAlpha = 0.165f;   // `.btn.ligne`
         private const float AchatMargeCss = 14f, AchatEspaceCss = 8f, AchatLigneCss = 30f, AchatBoutonCss = 40f;
-        private const float AchatPuceLargeurCss = 64f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
+        private const float AchatPuceLargeurCss = 62f, AchatPuceHauteurCss = 28f, AchatPuceEspaceCss = 6f;
         private const float AchatTailleTitreCss = 14f, AchatTailleCorpsCss = 12f, AchatTaillePetiteCss = 10f;
         private const int AchatColonnes = 5;
 
@@ -2812,6 +2812,9 @@ namespace MafiaCleanCity.CityMap
         private GameObject achatEntree;
         private TextMeshProUGUI achatSortie;
         private Button achatCta;
+        // La fenêtre défilante des CHOIX (types, parcelles) : titre au-dessus, coût et action dessous, toujours à l'écran.
+        private LayoutElement choixLe;
+        private RectTransform choixContenu;
         private string achatType;
         private int achatBloc = -1;
         private bool achatEnCours;
@@ -2948,12 +2951,32 @@ namespace MafiaCleanCity.CityMap
         {
             if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }   // détaché : pas deux panneaux le temps d'une image
             achatRoot = null; achatSortie = null; achatCta = null;
+            choixLe = null; choixContenu = null;
         }
 
         /// <summary>Un rendu neuf (`ClearContent`) détruit le panneau et l'entrée avec la racine : on oublie leurs références (l'achat en vol, lui, se finit).</summary>
         private void OublierLAchat()
         {
             achatRoot = null; achatSortie = null; achatCta = null; achatEntree = null;
+            choixLe = null; choixContenu = null;
+        }
+
+        /// <summary>La feuille garde la hauteur de son contenu tant qu'il tient ; sinon elle s'arrête à 12 CSS sous le bandeau, et c'est la fenêtre `Choix`
+        /// qui cède (elle défile). Sans effet hors de l'état `Choix`. Publique pour les gardes.</summary>
+        public void BornerLAchat()
+        {
+            if (achatRoot == null || choixLe == null || choixContenu == null || root == null) return;
+            float libre = root.rect.height - MafiaCleanCity.Shell.ShellChrome.TopInsetPx - MafiaCleanCity.Shell.ShellChrome.BottomInsetPx - 2f * FD(12f);
+            float reste = LayoutUtility.GetPreferredHeight(achatRoot) - choixLe.preferredHeight;
+            float voulue = Mathf.Clamp(libre - reste, 0f, LayoutUtility.GetPreferredHeight(choixContenu));
+            if (Mathf.Abs(voulue - choixLe.preferredHeight) > 0.5f) choixLe.preferredHeight = voulue;
+        }
+
+        // Relu à chaque image tant que le panneau est ouvert : une phrase de refus peut faire trois lignes, et un appel semé à chaque écriture en oublierait un.
+        // Elle lit la mise en page de l'image d'avant : une phrase qui s'allonge peut dépasser UNE image. Aucune allocation ici.
+        private void LateUpdate()
+        {
+            if (AchatOuvert) BornerLAchat();
         }
 
         public void ChoisirLeType(string typeVise)
@@ -2972,6 +2995,9 @@ namespace MafiaCleanCity.CityMap
 
         private void ConstruireAchat(AchatDuLocal.Etat etat)
         {
+            // La position de la liste SURVIT à la reconstruction (toucher la 30ᵉ parcelle ne renvoie pas en haut) : lue avant de détruire.
+            float positionGardee = choixContenu != null ? choixContenu.anchoredPosition.y : 0f;
+            choixLe = null; choixContenu = null;
             if (achatRoot != null) { achatRoot.SetParent(null, false); Destroy(achatRoot.gameObject); }
             GameObject go = NewUIRendu("AchatDuLocal", root);
             achatRoot = (RectTransform)go.transform;
@@ -3009,13 +3035,32 @@ namespace MafiaCleanCity.CityMap
                 return;
             }
 
+            // ── la fenêtre des CHOIX : elle prend ce que le titre, le coût et l'action laissent (`BornerLAchat`) et défile ──
+            GameObject choix = NewUIRendu("Choix", go.transform);
+            choixLe = choix.AddComponent<LayoutElement>();
+            choixLe.minHeight = 0f; choixLe.preferredHeight = 0f; choixLe.flexibleHeight = 0f;
+            choix.AddComponent<RectMask2D>();
+            GameObject liste = NewUI("ChoixContenu", choix.transform);
+            choixContenu = (RectTransform)liste.transform;
+            choixContenu.anchorMin = new Vector2(0f, 1f);
+            choixContenu.anchorMax = new Vector2(1f, 1f);
+            choixContenu.pivot = new Vector2(0.5f, 1f);
+            choixContenu.offsetMin = Vector2.zero;
+            choixContenu.offsetMax = Vector2.zero;
+            VerticalLayoutGroup colonne = liste.AddComponent<VerticalLayoutGroup>();
+            colonne.spacing = FD(AchatEspaceCss);
+            colonne.childControlWidth = true; colonne.childControlHeight = true;
+            colonne.childForceExpandWidth = true; colonne.childForceExpandHeight = false;
+            liste.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            MafiaCleanCity.Shell.ListeDefilante.Equiper((RectTransform)choix.transform, choixContenu, plaqueOpaque);
+
             // ── le TYPE, et sa BANDE de prix : seulement ce que `purchase_options` sert ──
             foreach (PurchaseOptionDto o in AchatDuLocal.Options(dernierRendu))
             {
                 bool choisi = o.building_type == achatType;
                 string ligne = LibellesBatiment.Type(o.building_type) + " \u00b7 " + AchatDuLocal.MotDuPrix(o);
                 string typeVise = o.building_type;
-                Button b = NouveauBoutonDAchat(go.transform, "Type_" + typeVise, ligne, AchatTailleCorpsCss, TextAlignmentOptions.MidlineLeft,
+                Button b = NouveauBoutonDAchat(liste.transform, "Type_" + typeVise, ligne, AchatTailleCorpsCss, TextAlignmentOptions.MidlineLeft,
                                                choisi ? DesignTokens.Current.hudMoneyGold : DesignTokens.Current.hudCreme, Color.white,
                                                () => ChoisirLeType(typeVise), EtatDAchat(choisi));
                 b.GetComponentInChildren<TextMeshProUGUI>().font = DesignTokens.Current.hudSerifFont;   // le titre d'une carte de choix est en serif (㉛)
@@ -3023,8 +3068,8 @@ namespace MafiaCleanCity.CityMap
             }
 
             // ── les parcelles LIBRES, par leurs `x,y` (celles du diorama) — nommées par le mot que l'écran donne déjà à un bloc non bâti (`TypeLabel`, servi) ──
-            NouveauTexteDAchat("LibelleParcelles", go.transform, TypeLabel(null), AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
-            GameObject grille = NewUI("Parcelles", go.transform);
+            NouveauTexteDAchat("LibelleParcelles", liste.transform, TypeLabel(null), AchatTaillePetiteCss, TextAlignmentOptions.Left, DesignTokens.Current.hudCremeSecondary);
+            GameObject grille = NewUI("Parcelles", liste.transform);
             GridLayoutGroup g = grille.AddComponent<GridLayoutGroup>();
             g.cellSize = new Vector2(FD(AchatPuceLargeurCss), FD(AchatPuceHauteurCss));
             g.spacing = new Vector2(FD(AchatPuceEspaceCss), FD(AchatPuceEspaceCss));
@@ -3055,6 +3100,13 @@ namespace MafiaCleanCity.CityMap
             achatSortie = NouveauTexteDAchat("Sortie", go.transform, string.Empty, AchatTaillePetiteCss, TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCremeSecondary);
             achatSortie.textWrappingMode = TextWrappingModes.Normal;
             achatRoot.SetAsLastSibling();
+
+            // Deux mises en page forcées : la première fait exister les hauteurs préférées, la seconde rend la feuille juste dès la première image.
+            LayoutRebuilder.ForceRebuildLayoutImmediate(achatRoot);
+            BornerLAchat();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(achatRoot);
+            float course = Mathf.Max(0f, choixContenu.rect.height - ((RectTransform)choix.transform).rect.height);
+            choixContenu.anchoredPosition = new Vector2(0f, Mathf.Clamp(positionGardee, 0f, course));
         }
 
         /// <summary>L'achat : le type et la parcelle CHOISIS, par le contrat du shell (ou la couture de test). Un achat à la fois ; sans acheteur, la phrase d'échec.</summary>
