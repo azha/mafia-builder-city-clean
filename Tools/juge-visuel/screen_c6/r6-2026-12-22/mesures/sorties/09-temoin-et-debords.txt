@@ -1,0 +1,35 @@
+====================================================================================================
+09 — TÉMOIN, RETRAITS, DÉBORDS
+====================================================================================================
+OUVERT REF     reference-1080x2102.png              (1080, 2102)
+OUVERT J03_24  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)
+OUVERT J03_19  J03_HorizonPied_ca8b5a874_b64537793c (1080, 1920)
+OUVERT J05_24  J05_HorizonVide_ca8b5a874_b64537793c (1080, 2400)
+OUVERT J05_19  J05_HorizonVide_ca8b5a874_b64537793c (1080, 1920)
+
+--- A. étiquette de carte : choisir le BON témoin ---
+   [REF   ] carte 1 « NEUF » (MAUVAIS témoin)  encre=#ffd23f   bbox=(900, 880, 958, 895)   h=16  l=59
+   [REF   ] carte 2 « VU »   (BON témoin)      encre=#8a979c   bbox=(926, 1104, 958, 1118)   h=15  l=33
+   [J03_24] carte 1 « VU »                     encre=#8a979c   bbox=(938, 950, 970, 964)   h=15  l=33
+   CONTRÔLE POSITIF : « neuf » doit être #ffd23f -> #ffd23f  OK
+   CONTRÔLE NÉGATIF : les deux étiquettes séparées ? ecart=117 -> DISCRIMINE
+
+--- B. retrait de la condition (puce et texte), mesuré depuis le BORD GAUCHE de la carte ---
+   [REF   ] puce                   x= 126  retrait =  44 px  (4.23 % de la largeur du panneau)
+   [REF   ] texte de condition     x= 151  retrait =  69 px  (6.63 % de la largeur du panneau)
+   [REF   ] titre de carte         x= 118  retrait =  36 px  (3.46 % de la largeur du panneau)
+   [REF   ] clé technique          x= 126  retrait =  44 px  (4.23 % de la largeur du panneau)
+   [J03_24] puce                   x= 110  retrait =  35 px  (3.37 % de la largeur du panneau)
+   [J03_24] texte de condition     x= 129  retrait =  54 px  (5.19 % de la largeur du panneau)
+   [J03_24] titre de carte         x= 109  retrait =  34 px  (3.27 % de la largeur du panneau)
+   [J03_24] description servie     x= 108  retrait =  33 px  (3.17 % de la largeur du panneau)
+
+--- C. DÉBORDS : encre la plus proche du cerne, et encre HORS cerne ---
+   [J03_24] cerne x=18..1061  encre la plus à gauche=20 (marge 2 px) ; la plus à droite=1058 (marge 3 px) ; encre sous le cerne (40 px) : 0 px
+   [J03_19] cerne x=18..1061  encre la plus à gauche=20 (marge 2 px) ; la plus à droite=1058 (marge 3 px) ; encre sous le cerne (40 px) : 0 px
+   [J05_24] cerne x=18..1061  encre la plus à gauche=20 (marge 2 px) ; la plus à droite=1058 (marge 3 px) ; encre sous le cerne (40 px) : 0 px
+   [J05_19] cerne x=18..1061  encre la plus à gauche=20 (marge 2 px) ; la plus à droite=1058 (marge 3 px) ; encre sous le cerne (40 px) : 0 px
+
+--- D. panneau « pourquoi » : nombre de lignes (surtitre présent ?) ---
+   [J03_24] 3 ligne(s) : [(1730, 1775), (1792, 1820), (1826, 1847)]
+   [J05_24] 5 ligne(s) : [(1854, 1869), (1893, 1938), (1948, 1984), (2009, 2038), (2044, 2066)]

@@ -1,0 +1,37 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+montant (or)                 ref (50, 77, 269, 118) h=41 | jeu (49, 71, 192, 98) h=27
+ARGENT (lib)                 ref (47, 42, 188, 62) h=20 | jeu (44, 27, 151, 46) h=19
+JOUR (lib)                   ref (880, 42, 1026, 67) h=25 | jeu (955, 28, 1034, 49) h=21
+Nuit/Aube (val)              ref (915, 77, 1033, 118) h=41 | jeu (935, 69, 1034, 99) h=30
+mano val                     ref (490, 136, 589, 166) h=30 | jeu (505, 121, 576, 145) h=24
+mano lib CHALEUR             ref (469, 174, 607, 192) h=18 | jeu (493, 160, 587, 175) h=15
+anneau laiton                ref (443, 25, 636, 219) h=194 | jeu (420, 19, 660, 201) h=182
+artefact gris sous ARGENT (boite des pixels gris (50..100) x<85): (12, 56, 77, 73)
+filet or y=141 jeu: [(59, 50, 33), (170, 136, 60), (176, 141, 61), (176, 141, 61), (112, 90, 43)]  ref meme hauteur relative: [(18, 27, 39), (17, 25, 38), (16, 25, 37), (15, 23, 36), (20, 28, 40)]
+losange sous la jauge (540,223): (176, 141, 61)
+bas de bandeau: ref 219  jeu 232 ; fond bandeau ref (16, 24, 36) (16, 23, 36)  jeu (13, 17, 28) (13, 22, 28)
+-- carte de pied
+C bbox (32, 1675, 1048, 2061) w 1016 h 386 marge bas 24
+Z bbox (29, 1791, 1051, 2116) w 1022 h 325 marge bas 36
+Y bbox (29, 1311, 1051, 1636) w 1022 h 325 marge bas 36
+titre ligne1                 ref (77, 1726, 565, 1767) h=41 | jeu (71, 1829, 558, 1870) h=41
+titre ligne2                 ref (74, 1817, 200, 1845) h=28 | jeu (68, 1902, 194, 1930) h=28
+desc ligne1                  ref (77, 1873, 501, 1896) h=23 | jeu (71, 1946, 495, 1970) h=24
+desc ligne2                  ref (77, 1910, 605, 1941) h=31 | jeu (71, 1980, 592, 2009) h=29
+ENTRER                       ref (694, 1824, 946, 1868) h=44 | jeu (717, 1917, 968, 1961) h=44
+dans le district             ref (703, 1885, 951, 1916) h=31 | jeu (756, 1966, 932, 1991) h=25
+-- translucidite: fond de la carte hors texte (bande entre texte et bord bas / a droite)
+C fond med (11, 16, 27) p99.5 (12, 19, 31) max (13, 19, 32)
+Z fond med (12, 12, 27) p99.5 (12, 12, 27) max (242, 201, 107)
+Y fond med (13, 13, 28) p99.5 (26, 23, 29) max (242, 201, 107)
+Y (555, 1488, 880, 1528) med (30, 29, 34) p90 (64, 61, 56) p99 (242, 201, 107)
+Y (40, 1488, 190, 1540) med (17, 17, 32) p90 (234, 224, 200) p99 (234, 224, 200)
+C (40, 1700, 70, 1760) med (21, 31, 49) p90 (21, 32, 50) p99 (22, 32, 50)
+creme-2 contre fantome PONT-GRIS (154, 144, 122) contraste 1.42 | contre fond 8.58
+pastille Chaleur: fond (56, 61, 75) bbox (13, 2095, 228, 2136) contraste blanc 10.84

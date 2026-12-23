@@ -110,6 +110,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>⛔ LE VIDE ET LE PLEIN PARTAGENT UNE SEULE COLONNE.
+        /// (juge visuel 22/12, C13 : « — rien — » est CENTRÉ dans cette colonne, comme les cadres 85-87 — la garde mesure l'encre, pas la boîte étirée.)
         ///
         /// ⛔⛔ POURQUOI CETTE GARDE EXISTE, et ce qu'elle dit de celle d'au-dessus. Le
         /// 2026-09-03, `ScreenC3` est sorti **VERT 2/2** et l'écran était fautif : « — rien — »
@@ -173,9 +174,10 @@ namespace MafiaCleanCity.Operational.Tests
             // bord gauche de son corps, pas flotter en son milieu.
             Transform corps = rien[0].parent;
             ((RectTransform)corps).GetWorldCorners(coins);
-            Assert.AreEqual(coins[0].x, gauche, 1.0f,
-                "« — rien — » ne commence pas au bord gauche de son créneau : il flotte au " +
-                "milieu, loin de son numéro de rang, et la colonne saute entre vide et plein");
+            Assert.AreEqual(coins[0].x, gauche, 1.0f, "la boîte de « — rien — » occupe la colonne de son créneau");
+            var encre = rien[0].GetComponent<TextMeshProUGUI>();
+            encre.ForceMeshUpdate();
+            Assert.AreEqual(rien[0].rect.center.x, encre.textBounds.center.x, rien[0].rect.width * 0.02f, "« — rien — » est centré dans sa colonne (cadre 85)");
         }
 
         // ═══ 2. CAPTURE pour le juge visuel ⊥ — deux résolutions ══════════════════════════════

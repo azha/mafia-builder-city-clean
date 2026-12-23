@@ -1,0 +1,10 @@
+ouvre ecran-canon-propre.png (1176, 2091)
+ouvre captures/district-1080x1920.png (1080, 1920)
+ouvre captures/district-1080x2400.png (1080, 2400)
+CHALEUR seuil 110 (515, 155, 665, 185) cap 30 px = 2.55%W
+CHALEUR seuil 130 (515, 155, 665, 185) cap 30 px = 2.55%W
+CHALEUR seuil 150 (515, 155, 665, 185) cap 30 px = 2.55%W
+bouton ext x 13 516 = 46.67%W y 266 374 = 10.09%W
+bloc 1920 [146, 160, 178] [5.4, 5.2, 10.4]
+2400 bande haute transitions y [141, 143, 230, 240, 266, 268, 269]
+bande basse transitions [2160]

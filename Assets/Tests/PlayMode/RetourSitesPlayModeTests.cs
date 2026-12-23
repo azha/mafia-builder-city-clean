@@ -174,7 +174,9 @@ namespace MafiaCleanCity.Tests
             // seul helper (un site, `Retour.NouveauBouton`), jamais par un `Button` posé en direct (GS1).
             // + 1 le 21/12 (lot 3 ㊱ « La prendre » / « Plus tard ») : HorizonScreenController.cs:NouveauBoutonDuPied — les DEUX boutons du pied naissent de ce seul helper (un site), jamais par un `Button` posé en direct (GS1).
             // + 1 le 21/12 (lot 4 ㊵ « accrocher une étape ») : FiliereScreenController.cs:NouveauBoutonDeFiliere — le bouton du pied, les rangées de la feuille, leurs confirmations et « Annuler » naissent de ce seul helper (un site), jamais par un `Button` posé en direct (GS1).
-            Assert.AreEqual(77, inv.Count, "N = 77 sites (69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12, + 1 du pied de ㊱ le 21/12, + 1 du geste d'ajout d'étape de ㊵ le 21/12) : " + string.Join(" ; ", inv));
+            // − 1 le 22/12 (③ carte de pied, cadres 23/24) : la croix « X » du panneau de détail (CityMapController) est retirée — la carte se ferme en touchant la peinture.
+            // + 1 le 23/12 (㉒, juge r2-pixel, f940baef) : ProfileScreenController.cs:Explications — la rangée « On vous explique encore » du cadre 95, par `Retour.NouveauBouton` (GS1).
+            Assert.AreEqual(77, inv.Count, "N = 77 sites (+ 1 la bascule de ㉒ le 23/12, − 1 la croix du panneau ③ le 22/12, 69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12, + 1 du pied de ㊱ le 21/12, + 1 du geste d'ajout d'étape de ㊵ le 21/12) : " + string.Join(" ; ", inv));
             var sansMembre = inv.FindAll(s => string.IsNullOrEmpty(s.Membre));
             Assert.IsEmpty(sansMembre, "un site sans membre ne se résoudra jamais : " + string.Join(" ; ", sansMembre));
             foreach (SiteInventorie s in inv)

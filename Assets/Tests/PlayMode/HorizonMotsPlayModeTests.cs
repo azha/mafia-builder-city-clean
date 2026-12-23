@@ -44,6 +44,9 @@ namespace MafiaCleanCity.Operational.Tests
             return hote.AddComponent<HorizonScreenController>();
         }
 
+        // La puce d'une condition tenue, en or (`#d9ab4e`).
+        private static string Puce => $"<color=#{ColorUtility.ToHtmlStringRGB(MafiaCleanCity.Theme.DesignTokens.Current.hudMoneyUnderlineGold)}><b>·</b></color>";
+
         private static Transform Corps() => GameObject.Find("HorizonRoot").transform.Find("Corps");
 
         private static HorizonCardDto Carte(string id, string statut = "seen", bool recule = false) => new HorizonCardDto
@@ -65,7 +68,7 @@ namespace MafiaCleanCity.Operational.Tests
         /// <summary>Tout texte RENDU (TMP actifs ou non) dont la valeur commence par `capability.` — la clé brute à l'écran.</summary>
         private static List<string> ClesBrutesRendues(GameObject racine) =>
             racine.GetComponentsInChildren<TextMeshProUGUI>(true)
-                  .Where(t => t.text != null && t.text.TrimStart('·', '×', ' ').StartsWith("capability.")).Select(t => t.name + " = " + t.text).ToList();
+                  .Where(t => t.text != null && System.Text.RegularExpressions.Regex.Replace(t.text, "<[^>]+>", "").TrimStart('·', '×', ' ').StartsWith("capability.")).Select(t => t.name + " = " + t.text).ToList();
 
         private static string Texte(Transform sous, string chemin) => sous.Find(chemin).GetComponent<TextMeshProUGUI>().text;
 
@@ -83,12 +86,23 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(carte, "anti-vacuité : la carte est rendue");
             Assert.AreEqual("Les consignes de la maison", Texte(carte, "Titre"));
             Assert.AreEqual("Vos lieutenants entendent vos consignes jusqu'au bout.", Texte(carte, "Desc"));
-            Assert.AreEqual("·  Vos consignes sont au palier trois.", Texte(carte, "Pred"));
+            StringAssert.StartsWith(Puce + "<indent=", Texte(carte, "Pred"));
+            StringAssert.EndsWith("px>Vos consignes sont au palier trois.", Texte(carte, "Pred"));
+            Transform surTitre = Corps().Find("Panneau/SurTitre");
+            Assert.IsTrue(surTitre.gameObject.activeSelf, "nom servi ⇒ le panneau porte son surtitre (`.pann i`, #115)");
+            Assert.AreEqual("Les consignes de la maison", surTitre.GetComponent<TextMeshProUGUI>().text);
             Assert.IsNull(carte.Find("Cle"), "la ligne « Cle » (`capability_key`) a disparu");
+            // Le prix servi (`adoption_cost` = 3) est dessiné, et la description passe SOUS la colonne étiquette + prix.
+            string prix = System.Text.RegularExpressions.Regex.Replace(Texte(carte, "Prix"), "<[^>]+>", " ");
+            StringAssert.StartsWith("3", prix);
+            StringAssert.Contains("jetons", prix);
+            float BasDe(string n) { var c = new Vector3[4]; ((RectTransform)carte.Find(n)).GetWorldCorners(c); return c[0].y; }
+            float HautDe(string n) { var c = new Vector3[4]; ((RectTransform)carte.Find(n)).GetWorldCorners(c); return c[1].y; }
+            Assert.LessOrEqual(HautDe("Desc"), BasDe("Prix") + 0.5f, "le prix recouvre la description");
             ecran.RendrePourTest(Flux(Carte("c-2", recule: true)));
             yield return null; yield return null;
             Transform reculee = Corps().GetComponentsInChildren<Transform>(true).First(t => t.name == "Carte_c-2");
-            StringAssert.StartsWith("·  ", Texte(reculee, "Pred"), "le back ne sert que les conditions tenues : jamais « × » sur elles");
+            StringAssert.StartsWith(Puce, Texte(reculee, "Pred"), "le back ne sert que les conditions tenues : jamais « × » sur elles");
             Assert.IsNotNull(reculee.Find("Perte"), "le recul reste dit");
             Assert.IsEmpty(ClesBrutesRendues(GameObject.Find("HorizonRoot")));
         }
@@ -126,7 +140,7 @@ namespace MafiaCleanCity.Operational.Tests
                 go.GetComponent<TextMeshProUGUI>().text = "capability.vocab_tier_3.name";
                 var p = new GameObject("Pred", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
                 p.transform.SetParent(racine.transform, false);
-                p.GetComponent<TextMeshProUGUI>().text = "·  capability.vocab_tier_3.predicate.x";
+                p.GetComponent<TextMeshProUGUI>().text = Puce + "capability.vocab_tier_3.predicate.x";   // le format réellement rendu (puce balisée)
                 Assert.AreEqual(2, ClesBrutesRendues(racine).Count, "le contrôle DOIT rougir : une clé nue, et une clé nue sous sa puce");
             }
             finally { Object.DestroyImmediate(racine); }
@@ -148,7 +162,7 @@ namespace MafiaCleanCity.Operational.Tests
             Transform pann = Corps().Find("Panneau");
             Assert.AreEqual(TitreBloc, Texte(pann, "Titre"));
             Assert.AreEqual(Prendre + "\n" + Reporter, Texte(pann, "Texte"), "les deux gestes sont offerts ⇒ les deux phrases");
-            Assert.IsFalse(pann.Find("SurTitre").gameObject.activeSelf, "pas de sur-titre : le titre du bloc suffit");
+            Assert.IsFalse(pann.Find("SurTitre").gameObject.activeSelf, "aucun nom servi (catalogue vide) ⇒ aucun sur-titre fantôme");
             Assert.IsTrue(Libelle.ClesEnRepli.Contains("horizon.geste.mise_de_cote_elle_revient_demain"), "le repli passe par la clé FIXÉE du contrat, et se compte");
             Assert.IsTrue(Libelle.ClesEnRepli.Contains("horizon.bloc.ce_qui_s_ouvre_et_pourquoi"));
 

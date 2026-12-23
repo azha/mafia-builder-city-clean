@@ -435,10 +435,14 @@ namespace MafiaCleanCity.Shell.Tests
                     Assert.GreaterOrEqual(rp.yMin, rd.yMin - 0.5f, ou + "la pile sort sous son contenu défilant");
                     Assert.LessOrEqual(rp.yMax, rd.yMax + 0.5f, ou + "la pile sort au-dessus de son contenu défilant");
                     Rect table = Monde((RectTransform)pile.Find("TableDeJeu")), note = Monde((RectTransform)pile.Find("NoteZinc")), tampon = Monde((RectTransform)pile.Find("Tampon"));
-                    Assert.LessOrEqual(note.yMax, table.yMin + 0.5f, ou + "la note recouvre la table de jeu");
-                    Assert.LessOrEqual(tampon.yMax, note.yMin + 0.5f, ou + "le tampon recouvre la note");
+                    if (pile.Find("NoteZinc").gameObject.activeSelf)   // série 6 : la note ne se montre que pour une structurelle ou un refus
+                    {
+                        Assert.LessOrEqual(note.yMax, table.yMin + 0.5f, ou + "la note recouvre la table de jeu");
+                        Assert.LessOrEqual(tampon.yMax, note.yMin + 0.5f, ou + "le tampon recouvre la note");
+                    }
+                    else Assert.LessOrEqual(tampon.yMax, table.yMin + 0.5f, ou + "le tampon recouvre la table de jeu");
                     foreach (RectTransform enfant in pile)
-                        if (enfant.gameObject.activeSelf)
+                        if (enfant.gameObject.activeSelf && !(enfant.TryGetComponent(out LayoutElement hors) && hors.ignoreLayout))   // l'ombre du tapis déborde par construction
                         {
                             Rect re = Monde(enfant);
                             Assert.GreaterOrEqual(re.yMin, rp.yMin - 0.5f, ou + enfant.name + " sort sous la pile");

@@ -1,0 +1,33 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+R encre creme bande pied (105px au-dessus du bas de carte, x 100..980): 8395
+P encre creme bande pied (105px au-dessus du bas de carte, x 100..980): 6138
+G encre creme bande pied (105px au-dessus du bas de carte, x 100..980): 200
+S encre creme bande pied (105px au-dessus du bas de carte, x 100..980): 80
+-- ancres des 18 noms + port dans le repere 1920 (viewport y 232..1672)
+LE PORT                1920:y=     74 HORS CADRE   2400:y=   291
+LES BASSINS            1920:y=    277    2400:y=   500
+QUAI-NORD              1920:y=    274    2400:y=   496
+SARNES                 1920:y=    257    2400:y=   479
+LA COLONNE             1920:y=    498    2400:y=   726
+HAUTES-MARCHES         1920:y=    492    2400:y=   720
+VERRIER                1920:y=    471    2400:y=   699
+SAINT-BRAND            1920:y=    726    2400:y=   960
+LES ENTREPÔTS          1920:y=    728    2400:y=   962
+DÉPÔT-EST              1920:y=    723    2400:y=   957
+LE TREILLIS            1920:y=   1174    2400:y=  1419
+MARNE-BASSE            1920:y=   1192    2400:y=  1438
+LE VERRE               1920:y=   1179    2400:y=  1425
+ORSEL                  1920:y=   1444    2400:y=  1697
+PLACE DES COMPTES      1920:y=   1452    2400:y=  1705
+LA LISIÈRE             1920:y=   1431    2400:y=  1683
+LA CHANCELLERIE        1920:y=   1717 HORS CADRE   2400:y=  1977
+LES FRICHES            1920:y=   1718 HORS CADRE   2400:y=  1978
+PONT-GRIS              1920:y=   1701 HORS CADRE   2400:y=  1960
+ponts du port (haut) 1920 y= 63
+bateaux 1920 y= 66

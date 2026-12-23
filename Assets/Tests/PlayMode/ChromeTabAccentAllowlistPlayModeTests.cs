@@ -151,7 +151,7 @@ namespace MafiaCleanCity.Theme.Tests
         // rougir cette garde ; c'est l'ENSEMBLE des fichiers-porteurs qui est l'allowlist).
         private static readonly HashSet<string> ExpectedAccentGoldBindings = new HashSet<string>
         {
-            "Operational/Autonomy/AutonomyInboxController.cs",
+            // "Operational/Autonomy/AutonomyInboxController.cs" RETIRÉ NOMMÉMENT (22/12, ㉔ en bipeur) : plus de bouton « Choisir » doré, les réponses sont des rangées LCD.
             "Operational/BuildingCard/BuildingCardController.cs",
             "Operational/Dashboard/DashboardController.cs",
             "Operational/Exceptions/ExceptionDetailController.cs",

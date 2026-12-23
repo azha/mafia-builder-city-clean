@@ -1,0 +1,42 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+QUAI-NORD       ref: largeur encre 226 | pourtour med (11, 13, 20) p90 (68, 69, 68) | encre p70 (204, 195, 173) | contraste/pourtour med 11.1 p90 5.5 | trous [27, 3, 9, 7, 8, 9, 9, 8, 9, 7]
+QUAI-NORD       jeu: largeur encre 178 | pourtour med (44, 46, 52) p90 (80, 82, 83) | encre p70 (190, 177, 146) | contraste/pourtour med 6.4 p90 3.7 | trous [7, 6, 7, 8, 8, 7, 8, 6]
+   ref: chasse totale 193px hauteur capitale(+accent) 18px
+   jeu: chasse totale 178px hauteur capitale(+accent) 16px
+LA COLONNE      ref: largeur encre 344 | pourtour med (10, 15, 23) p90 (64, 65, 64) | encre p70 (190, 183, 162) | contraste/pourtour med 9.6 p90 5.1 | trous [26, 20, 7, 10, 6, 4, 2, 7, 9, 9, 2, 3, 5, 15, 18]
+LA COLONNE      jeu: largeur encre 352 | pourtour med (33, 40, 62) p90 (68, 73, 87) | encre p70 (185, 172, 142) | contraste/pourtour med 6.5 p90 4.0 | trous [26, 41, 2, 9, 4, 8, 2, 2, 3, 13, 3, 5, 16, 19]
+   ref: chasse totale 291px hauteur capitale(+accent) 33px
+   jeu: chasse totale 278px hauteur capitale(+accent) 48px
+ORSEL           ref: largeur encre 237 | pourtour med (7, 12, 19) p90 (43, 43, 36) | encre p70 (164, 158, 141) | contraste/pourtour med 7.3 p90 5.3 | trous [38, 4, 2, 2, 9, 5, 10, 60]
+ORSEL           jeu: largeur encre 243 | pourtour med (34, 39, 48) p90 (56, 59, 67) | encre p70 (185, 173, 146) | contraste/pourtour med 6.7 p90 5.0 | trous [38, 5, 8, 8, 5, 13, 60]
+   ref: chasse totale 132px hauteur capitale(+accent) 17px
+   jeu: chasse totale 192px hauteur capitale(+accent) 16px
+LES BASSINS     ref: largeur encre 221 | pourtour med (11, 15, 18) p90 (63, 63, 58) | encre p70 (181, 173, 151) | contraste/pourtour med 8.6 p90 4.7 | trous [3, 2, 9, 10, 23, 8, 8, 10, 10, 9, 9]
+LES BASSINS     jeu: largeur encre 195 | pourtour med (42, 45, 52) p90 (88, 86, 80) | encre p70 (188, 176, 148) | contraste/pourtour med 6.4 p90 3.4 | trous [8, 9, 20, 7, 7, 3, 4, 8, 8]
+   ref: chasse totale 222px hauteur capitale(+accent) 17px
+   jeu: chasse totale 193px hauteur capitale(+accent) 16px
+SAINT-BRAND     ref: largeur encre 316 | pourtour med (10, 17, 25) p90 (67, 66, 66) | encre p70 (196, 187, 166) | contraste/pourtour med 9.9 p90 5.2 | trous [6, 4, 7, 8, 8, 2, 9, 9, 6, 4, 2, 2, 42, 14, 5]
+SAINT-BRAND     jeu: largeur encre 325 | pourtour med (39, 44, 56) p90 (65, 68, 78) | encre p70 (187, 174, 145) | contraste/pourtour med 6.4 p90 4.4 | trous [6, 15, 3, 7, 2, 7, 3, 8, 6, 7, 9, 51, 14, 4]
+   ref: chasse totale 304px hauteur capitale(+accent) 18px
+   jeu: chasse totale 297px hauteur capitale(+accent) 25px
+HAUTES-MARCHES  ref: largeur encre 340 | pourtour med (16, 20, 25) p90 (119, 79, 58) | encre p70 (204, 185, 162) | contraste/pourtour med 9.7 p90 3.7 | trous [6, 7, 4, 2, 10, 8, 7, 7, 7, 9, 2, 3, 10]
+HAUTES-MARCHES  jeu: largeur encre 352 | pourtour med (50, 50, 47) p90 (111, 96, 60) | encre p70 (212, 179, 105) | contraste/pourtour med 6.4 p90 3.1 | trous [4, 8, 9, 9, 7, 7, 7, 6, 4, 9, 9, 4]
+   ref: chasse totale 339px hauteur capitale(+accent) 35px
+   jeu: chasse totale 308px hauteur capitale(+accent) 43px
+MARNE-BASSE     ref: largeur encre 333 | pourtour med (9, 15, 23) p90 (42, 47, 47) | encre p70 (204, 197, 173) | contraste/pourtour med 11.1 p90 7.9 | trous [31, 7, 7, 7, 8, 10, 9, 7, 2, 4, 9, 14, 21, 3]
+MARNE-BASSE     jeu: largeur encre 340 | pourtour med (38, 58, 46) p90 (56, 84, 66) | encre p70 (185, 173, 146) | contraste/pourtour med 5.5 p90 3.8 | trous [57, 6, 7, 6, 8, 3, 3, 7, 5, 34, 22, 3]
+   ref: chasse totale 261px hauteur capitale(+accent) 18px
+   jeu: chasse totale 306px hauteur capitale(+accent) 28px
+DEPOT-EST       ref: largeur encre 84 | pourtour med (30, 34, 41) p90 (33, 35, 41) | encre p70 (204, 126, 70) | contraste/pourtour med 5.0 p90 5.0 | trous [7, 64]
+DEPOT-EST       jeu: largeur encre 86 | pourtour med (30, 34, 41) p90 (47, 48, 54) | encre p70 (200, 126, 79) | contraste/pourtour med 5.0 p90 4.1 | trous [7, 65]
+Traceback (most recent call last):
+  File "/home/erutheone/project/mafia-builder-city-clean/Tools/juge-visuel/carte/r6-2026-12-22/mesures/05_labels.py", line 40, in <module>
+    print(f'   {nm}: chasse totale {cs[-1]-cs[0]+1}px hauteur capitale(+accent) {rows[-1]-rows[0]+1}px')
+                                    ~~^^^^
+IndexError: list index out of range

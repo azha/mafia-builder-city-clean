@@ -67,6 +67,10 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.Contains(panneau.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray(),
                 "Le coffre est fermé.");
             Assert.IsNotNull(Enfant<Button>(panneau, "RouvrirLeCoffre"), "UN geste : « Rouvrir le coffre »");
+            // juge r2-pixel ㉒ : le bouton prenait tout le panneau et la phrase finissait sous le bandeau.
+            Canvas.ForceUpdateCanvases();
+            Assert.Less(((RectTransform)Enfant<Button>(panneau, "RouvrirLeCoffre").transform).rect.height,
+                        ((RectTransform)panneau).rect.height / 2f, "le geste a la taille de son libellé, pas celle de l'écran");
             Assert.AreEqual(1, panneau.GetComponentsInChildren<Button>(true).Length, "et un seul");
         }
 

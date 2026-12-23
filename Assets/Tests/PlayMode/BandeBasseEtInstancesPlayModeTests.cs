@@ -54,7 +54,7 @@ namespace MafiaCleanCity.CityMap.Tests
         public void B4_Inspection_LeRegistreDeDispatchSurPapier_SansIllustration_DeposerEnPlaqueCreme()
         {
             string s = Source("CitySim", "Inspection", "InspectionScreenController.cs");
-            StringAssert.Contains("Bloc(\"Papier\", transform", s, "A1 : le registre est une feuille de papier pleine largeur");
+            StringAssert.Contains("Bloc(\"Papier\", contenu", s, "A1 : le registre est une feuille de papier pleine largeur");
             StringAssert.Contains("BPD · REGISTRE DE DISPATCH", s, "l'en-tête de listing du cadre 32");
             StringAssert.Contains("Perforations(feuille.transform, true)", s); StringAssert.Contains("Perforations(feuille.transform, false)", s);
             StringAssert.DoesNotContain("EtatsVidesIllustres.Monter(", s, "A2 : aucune illustration photographique dans les cadres 31-35");

@@ -1,0 +1,9 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+jeu1920 fenetre (600, 1470, 668, 1512) fond (17, 18, 31) trait fantome p93 (61, 57, 54) ecart luma 35 | creme-2 (185,173,146) contre fantome 5.15 contre fond 8.37
+ref, zone sans texte: med (10, 16, 28) max (12, 19, 32) ecart luma 3

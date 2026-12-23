@@ -67,7 +67,7 @@ namespace MafiaCleanCity.CityMap.Tests
             StringAssert.Contains("appui.OnShortTap += () => OuvrirLaSaisie(carte, skuId)", s, "canon : l'alternative typed-confirm, ouverte par un appui court");
             StringAssert.Contains("art.AddComponent<LongPressButton>()", s, "décision de f2 (08/10) : l'achat se prend d'un appui LONG");
             StringAssert.DoesNotContain("art.AddComponent<Button>()", s, "plus d'achat en un seul appui");
-            StringAssert.DoesNotContain("\"Portrait\"", s, "décision de f2 (08/10) : pas de cadre rond vide");
+            StringAssert.Contains("if (buste == null) return;", s, "jamais un rond vide : le portrait ne se pose qu'avec son buste (f2 08/10, juge 22/12 23-A1)");
             string p = Source("ShellContracts", "PiedDEcran.cs");
             StringAssert.Contains("public static GameObject BandeDeVoix(Transform parent, System.Func<float, float> px, Color plaque, Color filet)", p);
         }
@@ -126,7 +126,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.Greater(solde.position.x, titre.position.x, "le solde à DROITE de l'enseigne");
                 Assert.AreEqual(titre.position.y, solde.position.y, 1280f / 300f * 6f, "sur la MÊME ligne (± 6 px CSS)");
                 Assert.Greater(titre.rect.width, solde.rect.width, "l'enseigne pousse la pastille au bord : la pastille épouse son montant");
-                Assert.AreEqual("100 Marks", solde.Find("Montant").GetComponent<TextMeshProUGUI>().text);
+                Assert.AreEqual("100", solde.Find("Montant").GetComponent<TextMeshProUGUI>().text, "le nombre en grand (23-C1)");
+                Assert.AreEqual("MARKS", solde.Find("Unite").GetComponent<TextMeshProUGUI>().text, "l'unité petite, celle du gabarit servi");
                 Assert.IsNotNull(solde.Find("Jeton"), "la pièce dessinée dans la pastille");
                 Assert.IsNotNull(comptoir.Find("Filet"), "le filet de laiton");
 
@@ -136,7 +137,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual(hote.transform.childCount - 1, bas.GetSiblingIndex(), "en PIED de la pile");
                 Assert.AreEqual(Trio(DesignTokens.Current.nightSocle), Trio(bas.GetComponent<Image>().color), "la plaque `.voix` (#12100e, par le jeton nightSocle)");
                 Assert.IsNotNull(bas.Find("Filet"));
-                Assert.IsNull(bas.Find("Portrait"), "PAS de cadre rond vide (décision de f2, 08/10 : il reviendra avec TD-823)");
+                Assert.IsNotNull(bas.Find("Portrait/Buste")?.GetComponent<Image>()?.sprite, "23-A1 : le portrait, et jamais un rond vide");
                 Transform voix = bas.Find("Voix");
                 Assert.IsNotNull(voix);
                 // TD-823 (lot voix, 11/11) : la bande PORTE maintenant la voix de Wexler — nom, rôle, UNE réplique. L'assertion d'avant (« SANS voix : 0 texte »)
@@ -229,7 +230,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.IsTrue(ecran.ConfirmerParSaisie("cosm_dashboard_theme_1", " acheter "), "le mot-clé (casse et blancs ignorés) demande l'achat");
                 Assert.AreEqual(2, ecran.AchatsDemandes, "la saisie passe par le MÊME chemin que l'appui long");
                 Assert.IsNull(aPortee.Find("Manque"));
-                Assert.AreEqual("80 Marks", aPortee.Find("Etiquette/Montant").GetComponent<TextMeshProUGUI>().text);
+                Assert.AreEqual("80", aPortee.Find("Etiquette/Montant").GetComponent<TextMeshProUGUI>().text, "le prix en nombre, le jeton dit l'unité");
+                Assert.AreEqual("+20\u00A0%\nde Marks\npar euro", ShopScreenController.EnTroisLignes("+20 % de Marks par euro"), "23-B1 : trois lignes");
                 Assert.AreEqual("DERRIÈRE LA VITRE", petite.Find("Etiquette/Montant").GetComponent<TextMeshProUGUI>().text, "argent réel : derrière la vitre");
                 Assert.AreEqual("Bientôt", petite.Find("Note").GetComponent<TextMeshProUGUI>().text);
                 Assert.IsNull(petite.GetComponent<LongPressButton>());

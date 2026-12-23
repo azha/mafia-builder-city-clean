@@ -392,7 +392,7 @@ namespace MafiaCleanCity.Shell.Tests
             var rangs = contenu.Cast<Transform>().Where(t => t.name == "MenuPlusRang").ToList();
             var titres = contenu.Cast<Transform>().Where(t => t.name.StartsWith("MenuPlusGroupe_", StringComparison.Ordinal)).ToList();
             Assert.AreEqual(5, titres.Count, "cinq titres de groupe");
-            Assert.AreEqual(12, rangs.Count, "deux colonnes : 2 + 3 + 2 + 2 + 3 rangées (groupes de 4, 5, 3, 4, 5 entrées — « Vos affaires » porte le marché)");
+            Assert.AreEqual(21, rangs.Count, "une colonne (maquette `ecrans-brennar-6.html`, cadres 20-21) : une rangée par destination");
             Assert.IsTrue(rangs.All(r => r.childCount >= 1 && r.childCount <= 2), "au plus deux entrées par rangée");
         }
 

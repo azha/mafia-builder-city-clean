@@ -12,7 +12,7 @@ namespace MafiaCleanCity.Economy.Shop
     ///   · la PILE DE PIÈCES des liasses — autant d'épaisseurs que la liasse est grosse (1, 3, 5, 8 : le rang de la liasse parmi les siennes, par ce qu'elle donne) ;
     ///   · la PLAQUE AUX TROIS COULEURS (couleurs d'indicatif) · le TABLEAU DE BORD au sodium (thème) · la CLÉ et son étiquette numérotée (une partie de plus) · l'ENVELOPPE scellée (soutien au studio).
     /// Les opacités du SVG (`opacity=".45"`, `.7`, `.8`, `.35`) sont POSÉES EN APLATS OPAQUES, mélangées à la main en sRGB sur le fond qu'elles couvrent dans la maquette : Unity compose en linéaire, le navigateur en sRGB —
-    /// recopier l'opacité changerait d'unité (lecons-unity). Le dégradé `#lai` (crème → or → or sombre) est rendu par le disque radial or → or sombre : nuance (C), consignée au dossier.
+    /// recopier l'opacité changerait d'unité (lecons-unity). Le dégradé `#lai` (crème → or → or sombre, en diagonale) est posé par SOMMETS (`DegradeDeLaiton`) sur les formes blanches ; le cerne des pièces est un tracé d'ellipse (un anneau circulaire étiré s'amincissait à rien, juge du 22/12 23-C5).
     /// Les couleurs à moins de 4/255 d'un jeton passent par le jeton (garde Palette) : `#d9ab4e` → hudMoneyUnderlineGold, `#b9ac92` → hudCremeSecondary, `#1b2733` → dockRondInner.</summary>
     public static class VitrinePictogrammes
     {
@@ -103,9 +103,10 @@ namespace MafiaCleanCity.Economy.Shop
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.preferredWidth = px(tailleCss); le.preferredHeight = px(tailleCss); le.minWidth = px(tailleCss); le.flexibleWidth = 0f;
             var t = new Toile((RectTransform)go.transform, px(tailleCss) / 16f);
-            t.Ellipse("Piece", 8f, 8f, 7f, 7f, Or, OrSombre);
-            t.Anneau("Bord", 8f, 8f, 7f, 7f, 1.2f, Trait);
-            t.Anneau("Relief", 8f, 8f, 4.4f, 4.4f, 0.9f, TSurOr);
+            // `fill:#d9ab4e` à plat, `stroke:#8a6a22` 1.2 À CHEVAL sur r = 7 (bord extérieur 7,6) ; l'anneau intérieur r = 4.4, trait .9.
+            t.Ellipse("Piece", 8f, 8f, 7f, 7f, Or, Or);
+            t.Anneau("Bord", 8f, 8f, 7.6f, 7.6f, 1.2f, OrSombre);
+            t.Anneau("Relief", 8f, 8f, 4.85f, 4.85f, 0.9f, TSurOr);
             t.Rect("TBarre", 6.2f, 4.95f, 3.6f, 1.3f, Trait);
             t.Rect("TTige", 7.35f, 5.6f, 1.3f, 4.8f, Trait);
             return (RectTransform)go.transform;
@@ -116,21 +117,28 @@ namespace MafiaCleanCity.Economy.Shop
             int epaisseurs = EpaisseursDeLaPile(rang);
             float pas = PasDeLaPile(rang);
             const float cx = 42f, rx = 19f, ry = 5.4f, socle = 46f;
-            t.Ellipse("Face0", cx, socle, rx, ry, Or, OrSombre);
-            t.Anneau("Bord0", cx, socle, rx, ry, 1f, Trait);
+            Laiton(t.Ellipse("Face0", cx, socle, rx, ry, Color.white, Color.white));
+            t.Cerne("Bord0", cx, socle, rx, ry, 1f, Trait);
             for (int k = 1; k <= epaisseurs; k++)
             {
                 float cy = socle - k * pas;
                 t.Rect("Tranche" + k, cx - rx, cy, 2f * rx, pas, Tranche);
-                t.Ellipse("Face" + k, cx, cy, rx, ry, Or, OrSombre);
-                t.Anneau("Bord" + k, cx, cy, rx, ry, 1f, Trait);
+                Laiton(t.Ellipse("Face" + k, cx, cy, rx, ry, Color.white, Color.white));
+                t.Cerne("Bord" + k, cx, cy, rx, ry, 1f, Trait);
             }
-            t.Anneau("Relief", cx, socle - epaisseurs * pas, 10f, 2.8f, 0.9f, ReliefSurOr);
+            t.Cerne("Relief", cx, socle - epaisseurs * pas, 10f, 2.8f, 0.9f, ReliefSurOr);
+        }
+
+        /// <summary>Le `linearGradient #lai` (x1 0, y1 0 → x2 1, y2 1 : crème, or à .45, or sombre) sur la boîte de la forme.</summary>
+        private static void Laiton(Image forme)
+        {
+            DegradeDeLaiton d = forme.gameObject.AddComponent<DegradeDeLaiton>();
+            d.Poser(CremeDuTitre, DesignTokens.Current.hudMoneyUnderlineGold, OrSombre);
         }
 
         private static void Couleurs(Toile t)
         {
-            t.Rect("Plaque", 6f, 14f, 72f, 26f, Or, 3f);
+            Laiton(t.Rect("Plaque", 6f, 14f, 72f, 26f, Color.white, 3f));
             t.Contour("PlaqueBord", 6f, 14f, 72f, 26f, 3f, 1.2f, Trait);
             t.Rect("Fenetre", 10f, 18f, 64f, 18f, Encre, 2f);
             t.Rect("Rouge", 14f, 23f, 17f, 8f, Rouge, 2f);
@@ -143,7 +151,7 @@ namespace MafiaCleanCity.Economy.Shop
         private static void Tableau(Toile t)
         {
             t.Rect("Boitier", 12f, 8f, 60f, 40f, Nuit, 3f);
-            t.Contour("BoitierBord", 12f, 8f, 60f, 40f, 3f, 1.6f, Or);
+            Laiton(t.Contour("BoitierBord", 12f, 8f, 60f, 40f, 3f, 1.6f, Color.white));
             t.Rect("Ecran", 16f, 12f, 52f, 17f, EcranDuTableau, 2f);
             t.Ellipse("Halo", 42f, 24f, 15f, 6f, Halo, Halo);
             t.Rect("Barre1", 16f, 32f, 24f, 3.4f, Sodium, 1.7f);
@@ -153,10 +161,10 @@ namespace MafiaCleanCity.Economy.Shop
 
         private static void Cle(Toile t, string chiffre, TMP_FontAsset serif)
         {
-            t.Anneau("Anneau", 24f, 27f, 11f, 11f, 4f, Or);
-            t.Rect("Tige", 33f, 24.5f, 34f, 5f, Or, 2.5f);
-            t.Rect("Dent1", 57f, 29f, 4.5f, 8f, Or, 2f);
-            t.Rect("Dent2", 49f, 29f, 4.5f, 6f, Or, 2f);
+            Laiton(t.Anneau("Anneau", 24f, 27f, 11f, 11f, 4f, Color.white));
+            Laiton(t.Rect("Tige", 33f, 24.5f, 34f, 5f, Color.white, 2.5f));
+            Laiton(t.Rect("Dent1", 57f, 29f, 4.5f, 8f, Color.white, 2f));
+            Laiton(t.Rect("Dent2", 49f, 29f, 4.5f, 6f, Color.white, 2f));
             t.Rect("Etiquette", 14f, 40f, 22f, 12f, Papier, 2f);
             t.Contour("EtiquetteBord", 14f, 40f, 22f, 12f, 2f, 0.8f, Creme2);
             if (!string.IsNullOrEmpty(chiffre)) t.Chiffre("Chiffre", 25f, 46f, chiffre, 9f, Encre, serif);
@@ -246,6 +254,21 @@ namespace MafiaCleanCity.Economy.Shop
                 return Peindre(rt, ProceduralUI.Ring(Mathf.Max(4, Px(2f * rx)), Mathf.Max(1f, epaisseur * u), c), Color.white, Image.Type.Simple);
             }
 
+            /// <summary>Le trait d'une ellipse APLATIE, tracé point par point : son épaisseur est la même en haut qu'aux flancs.</summary>
+            public Image Cerne(string nom, float cx, float cy, float rx, float ry, float epaisseur, Color c)
+            {
+                float marge = epaisseur;
+                RectTransform rt = Placer(nom, cx, cy, 2f * (rx + marge), 2f * (ry + marge), new Vector2(0.5f, 0.5f));
+                var points = new System.Collections.Generic.List<Vector2>();
+                for (int i = 0; i <= 48; i++)
+                {
+                    float a = i / 48f * 2f * Mathf.PI;
+                    points.Add(new Vector2((marge + rx + rx * Mathf.Cos(a)) * u, (marge + ry + ry * Mathf.Sin(a)) * u));
+                }
+                var traces = new System.Collections.Generic.List<System.Collections.Generic.IList<Vector2>> { points };
+                return Peindre(rt, ProceduralUI.Chemin(Px(2f * (rx + marge)), Px(2f * (ry + marge)), traces, Mathf.Max(1f, epaisseur * u), c), Color.white, Image.Type.Simple);
+            }
+
             /// <summary>Un segment : un rectangle tourné de son extrémité gauche (le SVG a l'axe y vers le bas, l'écran vers le haut : l'angle s'inverse).</summary>
             public Image Segment(string nom, float x1, float y1, float x2, float y2, float epaisseur, Color c)
             {
@@ -264,6 +287,34 @@ namespace MafiaCleanCity.Economy.Shop
                 t.font = police; t.fontSize = taille * u; t.fontStyle = FontStyles.Bold; t.color = c; t.text = texte;
                 t.alignment = TextAlignmentOptions.Center; t.enableWordWrapping = false; t.raycastTarget = false;
                 return t;
+            }
+        }
+    }
+
+    /// <summary>Un dégradé DIAGONAL à trois arrêts posé sur les SOMMETS d'une forme blanche (haut-gauche → bas-droite) : les quatre coins d'un quad portent crème, or, or, or sombre — sans texture ni matériau.</summary>
+    public sealed class DegradeDeLaiton : BaseMeshEffect
+    {
+        private Color clair = Color.white, milieu = Color.white, sombre = Color.white;
+
+        public void Poser(Color haut, Color centre, Color bas)
+        {
+            clair = haut; milieu = centre; sombre = bas;
+            if (graphic != null) graphic.SetVerticesDirty();
+        }
+
+        public override void ModifyMesh(VertexHelper vh)
+        {
+            if (!IsActive() || vh.currentVertCount == 0) return;
+            Rect r = graphic.rectTransform.rect;
+            if (r.width <= 0f || r.height <= 0f) return;
+            var v = new UIVertex();
+            for (int i = 0; i < vh.currentVertCount; i++)
+            {
+                vh.PopulateUIVertex(ref v, i);
+                float t = 0.5f * (Mathf.InverseLerp(r.xMin, r.xMax, v.position.x) + Mathf.InverseLerp(r.yMax, r.yMin, v.position.y));
+                Color c = t < 0.5f ? Color.Lerp(clair, milieu, 2f * t) : Color.Lerp(milieu, sombre, 2f * t - 1f);
+                v.color = c * (Color)v.color;
+                vh.SetUIVertex(v, i);
             }
         }
     }

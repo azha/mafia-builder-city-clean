@@ -1,0 +1,18 @@
+ouvre captures/district-1080x1920.png (1080, 1920)
+ouvre captures/district-1080x2400.png (1080, 2400)
+badge Commerce (23, 25) px = 8.3 px CSS
+badge Reserve (20, 27) px = 7.3 px CSS
+badge Planque (21, 21) px = 7.6 px CSS
+mini Labo G (18, 16) px = 6.5 px CSS
+hexagone bord haut y par x [389, 388, 387, 386, 385, 384, 384, 384, 384, 383, 382, 382, 382, 381, 380, 379, 378, 377, 377, 377, 377, 375, 375, 375, 375, 375, 375, 375, 375, 375, 375, 375, 375]
+hex voisins bouton : bas bouton 374, haut hexagone 375 (1920)
+nuage 1 (304, 479, 495, 562) larg 17.7%W
+nuage 2 (643, 489, 793, 550) larg 13.9%W
+toit sous Coin de vente 1920 (163, 112, 106) -> 3.22
+toit sous Coin de vente 2400 (163, 112, 106) -> 3.22
+dock attendu sRGB (19, 30, 39) jeu (21,35,46)
+CTA largeur jeu 46.02% ref 26.62% ecart 72.9%
+CTA hauteur jeu 9.44% ref 10.03% ecart -5.9%
+rond dock diam jeu 11.48% ref 11.73% ecart -2.2%
+pas dock jeu 17.34% ref 17.35% ecart -0.0%
+medaillon jeu 17.22% ref 16.33% ecart 5.5%

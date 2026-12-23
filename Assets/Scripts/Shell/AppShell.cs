@@ -1246,6 +1246,9 @@ namespace MafiaCleanCity.Shell
             // Synchronous, same frame as AddComponent — Start() (and therefore BuildLayout()) is
             // deferred to the NEXT frame, so this is always visible in time (design D2).
             tenant.SetMountParent(ContentSlot);
+            // ㉒ le jour de la plaque : le shell est le seul lecteur de l'horloge (garde de classe H4) ; il le prête au profil.
+            if (tenant is ProfileScreenController profil) profil.JourServi = () => DerniereHorloge?.GameDay ?? TopBar?.OpenedGameDay;   // tant que l'horloge légère n'a rien lu : le jour que le bandeau affiche
+            if (tenant is InspectionScreenController registre) registre.JourServi = () => DerniereHorloge?.GameDay;   // ⑮ le jour du registre
             // B1 (hud-session-arbitrages-design.md §1.2) — le shell DONNE son jeton, MÊME fenêtre
             // synchrone que `SetMountParent` (vérifiée par le ⊥ : AVANT tout Boot()/SignIn() du
             // locataire, différé d'une frame). Distinction à retenir : cette fenêtre même-frame est
@@ -1467,6 +1470,9 @@ namespace MafiaCleanCity.Shell
             // `Decor/Capteur` est un AJOUT assumé (§5.2) : `MenuPlus` n'avait aucun fond, un menu plein cadre ne laisse plus cliquer
             // à travers.
             DecorPose decorMenu = DecorDeScene.Poser(menu.transform, DecorsDeScene.MenuPlus);
+            // Le plateau du bureau (liseré, bois, lumière de la lampe) : frère de la pile, sous elle, jamais enfant de `Decor/*`. Au repos il
+            // coïncide avec le support ; au défilement il monte avec la liste (juge ⑱ r3 C8 : sinon le mur reste dans les marges du sous-main).
+            RectTransform plateau = ConstruireLePlateau(menu.transform, DecorsDeScene.Filets.MenuPlus.Bureau);
 
             // (2) — `menu` devient la FENÊTRE (elle coupe et fait défiler) ; la pile d'entrées
             // descend d'un cran dans `MenuPlus_Contenu`, qui se dimensionne sur ses enfants.
@@ -1489,6 +1495,8 @@ namespace MafiaCleanCity.Shell
             rtc.offsetMax = Vector2.zero;
             defilement.viewport = rt;
             defilement.content = rtc;
+            defilement.onValueChanged.AddListener(_ => plateau.anchoredPosition =
+                new Vector2(0f, Mathf.Clamp(rtc.anchoredPosition.y, 0f, rt.rect.height * DecorsDeScene.MenuPlus.Bande + Pm(6f + 18f))));
             ListeDefilante.Indiquer(defilement, DecorsDeScene.MenuPlus.Support.CouleurDuBas);   // cause 7 (f2) : fondu en fin de course + ascenseur — un ScrollRect sans indice cache du contenu ; il se fond dans le BAS du bureau (D4n)
 
             VerticalLayoutGroup pile = contenu.AddComponent<VerticalLayoutGroup>();
@@ -1500,47 +1508,55 @@ namespace MafiaCleanCity.Shell
             ContentSizeFitter ajuste = contenu.AddComponent<ContentSizeFitter>();
             ajuste.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // G5 (2026-09-26, maquette PROPOSÉE atelier 7380e10, `ecrans-brennar-navigation.html` cadre 2 ; clés de la table 60) —
-            // CINQ GROUPES TITRÉS, entrées sur DEUX colonnes (`.plus5`). Un groupe = son titre (`.grp5` : gras 6,6, .28em, capitales,
-            // laiton) puis des rangées de deux entrées (`.e5` : fond `#0c1320e6`, rayon 7, texte crème 8 à .08em, capitales) ; une
-            // entrée seule sur sa rangée prend toute la largeur (`flex:1 1 calc(50% - 4px)` qui passe à la ligne). Les capitales
-            // sont un STYLE : les valeurs servies sont en casse de phrase.
-            pile.padding = new RectOffset(Mathf.RoundToInt(Px(12f)), Mathf.RoundToInt(Px(12f)), 0, Mathf.RoundToInt(Px(6f)));
-            pile.spacing = Px(4f);
-            // §5.6 du design : la première entrée sous la bande de scène de ⑱ (12 % de CE rect, déjà sous la barre : pas de plancher).
+            // LA MISE EN PAGE « LE BUREAU DU PATRON » (maquette `ecrans-brennar-6.html`, cadres 20-21 ; juge visuel ⑱ r2, 22/12) : plaque de
+            // laiton et lampe, sous-main bordé, objets de papier crème sur UNE colonne (`.objet`). Les cinq groupes titrés de G5 et les 21
+            // entrées restent (tranché) ; ce qui n'a pas de clé servie (titre de la plaque, sous-titres) n'est pas écrit.
+            pile.padding = new RectOffset(Mathf.RoundToInt(Pm(19f)), Mathf.RoundToInt(Pm(19f)), 0, Mathf.RoundToInt(Pm(16f)));
+            pile.spacing = Pm(5f);
+            // §5.6 du design : la pile sous la bande de scène de ⑱ (12 % de CE rect, déjà sous la barre : pas de plancher). La marge
+            // haute du bureau (`border-top:6px` + `padding:12px`) est DANS la tête, qui se replie avec elle.
             DecorDeScene.ReserverLaBande(pile, decorMenu, 0f, plancherBarre: false);
+            // Le sous-main court de sous la plaque au bas de la dernière rangée : toutes les hauteurs de la pile sont fixes, la sienne
+            // se calcule (il est enfant de la tête, hors layout : les titres et les rangées restent enfants directs de la pile).
+            float hauteurSousLaTete = 0f;
+            foreach ((string _, string _, string[] ids) in GroupesPlus())
+                hauteurSousLaTete += pile.spacing + Pm(HauteurTitrePlusCss) + ids.Length * (pile.spacing + Pm(HauteurEntreePlusCss));
+            ConstruireTeteDuBureau(contenu.transform, hauteurSousLaTete + Pm(10f),
+                DecorsDeScene.Filets.MenuPlus.PlaqueBureau, DecorsDeScene.Filets.MenuPlus.SousMain);
             var parId = new Dictionary<string, (string libelle, System.Action monter)>();
             foreach ((string idStable, string libelle, System.Action monter) in DestinationsPlus()) parId[idStable] = (libelle, monter);
+            int enfantDuSousMain = 0;   // `.objet:nth-child(even)` : les titres et les papiers se comptent ensemble
             foreach ((string idGroupe, string titre, string[] ids) in GroupesPlus())
             {
+                enfantDuSousMain++;
                 GameObject titreGo = new GameObject($"MenuPlusGroupe_{idGroupe}", typeof(RectTransform));
                 titreGo.transform.SetParent(contenu.transform, false);
-                AddLayoutElementLocal(titreGo, Px(9f + 6.6f + 4f));   // `.grp5{margin:9px 2px 4px}` autour d'un corps de 6,6
+                AddLayoutElementLocal(titreGo, Pm(HauteurTitrePlusCss));
                 TextMeshProUGUI tt = titreGo.AddComponent<TextMeshProUGUI>();
                 tt.font = DesignTokens.Current.primaryFont;
                 tt.text = titre;
-                tt.fontSize = Px(6.6f);
-                tt.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
-                tt.characterSpacing = 28f;   // `.28em` (100 = 1 em)
+                tt.fontSize = Pm(7f);
+                tt.fontStyle = FontStyles.UpperCase;
+                tt.characterSpacing = 24f;   // `.24em` (100 = 1 em)
                 tt.alignment = TextAlignmentOptions.BottomLeft;
-                tt.margin = new Vector4(Px(2f), 0f, Px(2f), Px(4f));
-                tt.color = DesignTokens.Current.hudHairlineGold;   // --laiton #b08d3e
+                tt.margin = new Vector4(Pm(2f), 0f, Pm(2f), Pm(2.6f));
+                // `.section-b{color:#e8c87a99}` sur le cuir : on garde l'opacité du CSS et on déplace la couleur (Unity compose en linéaire).
+                tt.color = ProceduralUI.CouleurPourMelangeLineaire(CouleurCss("#e8c87a"), CouleurCss("#35130f"), 0.6f, out _);
                 tt.raycastTarget = false;
 
-                for (int i = 0; i < ids.Length; i += 2)
+                foreach (string id in ids)
                 {
+                    // Une entrée par rangée : la maquette n'a qu'UNE colonne.
                     GameObject rang = new GameObject("MenuPlusRang", typeof(RectTransform));
                     rang.transform.SetParent(contenu.transform, false);
                     HorizontalLayoutGroup h = rang.AddComponent<HorizontalLayoutGroup>();
-                    h.spacing = Px(4f);
                     h.childControlWidth = true; h.childControlHeight = true;
                     h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-                    AddLayoutElementLocal(rang, Px(HauteurEntreePlusCss));
-                    for (int j = i; j < i + 2 && j < ids.Length; j++)
-                    {
-                        (string libelle, System.Action monter) = parId[ids[j]];
-                        ConstruireEntreeDuMenu(rang.transform, ids[j], libelle, monter);
-                    }
+                    AddLayoutElementLocal(rang, Pm(HauteurEntreePlusCss));
+                    (string libelle, System.Action monter) = parId[id];
+                    // `rotate(∓.3deg)` : le CSS tourne en sens horaire, uGUI en sens inverse.
+                    float inclinaison = ++enfantDuSousMain % 2 == 0 ? -0.3f : 0.3f;
+                    ConstruireEntreeDuMenu(rang.transform, id, libelle, monter, DecorsDeScene.Filets.MenuPlus.Picto, inclinaison);
                 }
             }
             AnimerEntreeDeLOnglet();   // L1 : shell.entree
@@ -1600,38 +1616,280 @@ namespace MafiaCleanCity.Shell
         /// <summary>Test hook : `ContentSlot` est-il sourd aux appuis à cause de `shell.entree` ?</summary>
         public bool AppuisBloquesParLEntreeDeLOnglet => appuisBloques;
 
-        /// <summary>`.e5{padding:7px 6px;font:8px/1.2}` : 7 + 8 × 1,2 + 7 = 23,6 px CSS.</summary>
-        private const float HauteurEntreePlusCss = 23.6f;
+        // ---- ⑱ « le bureau du patron » : les pièces de la maquette (cadres 20-21, 300 px CSS de large — PAS les 392 du chrome).
+        private const float HauteurEntreePlusCss = 36f;     // `.objet` : picto 26 + 2 × 5
+        private const float HauteurTitrePlusCss = 15.2f;    // `.section-b` : marge 4 + ligne ; air mesuré sur la référence (C6)
+        private const float HauteurPlaqueCss = 23.6f;
+        private const float LargeurPlaqueCss = 247f;
 
-        private void ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter)
+        /// <summary>Px CSS de `ecrans-brennar-6.html` → unités de canvas (constante : le menu se monte avant tout layout).</summary>
+        private static float Pm(float css) => css * (ReferenceResolutionWidth / EchelleMaquette.LargeurEcransBrennar6);
+        private static int Pmi(float css) => Mathf.Max(1, Mathf.RoundToInt(Pm(css)));
+        private static Color CouleurCss(string hex, float opacite = 1f) => Teinte.Hex(hex, opacite).Resoudre();
+
+        private static RectTransform NouveauBloc(string nom, Transform parent)
+        {
+            GameObject go = new GameObject(nom, typeof(RectTransform), typeof(CanvasRenderer));   // tout Graphic porte le sien
+            go.transform.SetParent(parent, false);
+            return (RectTransform)go.transform;
+        }
+
+        /// <summary>Un bloc étiré au parent, débordé de `debord` de chaque côté et descendu de `chute`.</summary>
+        private static RectTransform Etire(string nom, Transform parent, float debord = 0f, float chute = 0f)
+        {
+            RectTransform rt = NouveauBloc(nom, parent);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-debord, -debord - chute); rt.offsetMax = new Vector2(debord, debord - chute);
+            return rt;
+        }
+
+        private static RectTransform BlocFixe(string nom, Transform parent, Vector2 ancre, Vector2 pivot, Vector2 position, Vector2 taille)
+        {
+            RectTransform rt = NouveauBloc(nom, parent);
+            rt.anchorMin = ancre; rt.anchorMax = ancre; rt.pivot = pivot;
+            rt.anchoredPosition = position; rt.sizeDelta = taille;
+            return rt;
+        }
+
+        private static Image Peindre(RectTransform rt, Sprite sprite, Color couleur, Image.Type type = Image.Type.Simple)
+        {
+            Image img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.type = type;
+            img.color = couleur;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        /// <summary>`box-shadow:0 chute flou #000` d'un élément opaque, posé sur <paramref name="fond"/>.</summary>
+        private static void Ombrer(Transform parent, float flouCss, float chuteCss, float opacite, Color fond)
+        {
+            RectTransform rt = Etire("Ombre", parent, Pmi(flouCss), Pm(chuteCss));
+            Peindre(rt, ProceduralUI.OmbrePortee(Pmi(flouCss), opacite, fond), Color.white, Image.Type.Sliced);
+        }
+
+        /// <summary>`.bureau` : `border-top:6px` (recette MESURÉE), `linear-gradient(180deg,#5a2e16,#3a1c0e 18px,#2b120c 18px)` sous la
+        /// bordure (le support du catalogue le compte du haut de la bordure, 6 px trop haut) et `.lumiere{inset:0;radial-gradient(70% 55% at
+        /// 78% 0%,#e8c87a33,transparent 70%)}` — sous la plaque et le sous-main (`z-index:2`). Haut = haut du support (bande du catalogue).</summary>
+        private static RectTransform ConstruireLePlateau(Transform menu, SpecFilet[] bordBureau)
+        {
+            float haut = 1f - DecorsDeScene.MenuPlus.Bande;
+            RectTransform plateau = Etire("MenuPlusPlateau", menu);
+            // le bois uni, débordé vers le bas : ce qu'il découvre en montant
+            RectTransform fond = NouveauBloc("Fond", plateau);
+            fond.anchorMin = new Vector2(0f, -DecorsDeScene.MenuPlus.Bande - 0.1f); fond.anchorMax = new Vector2(1f, haut);
+            fond.offsetMin = fond.offsetMax = Vector2.zero;
+            Peindre(fond, null, CouleurCss("#2b120c"));
+
+            RectTransform bois = NouveauBloc("MenuPlusBois", plateau);
+            bois.anchorMin = new Vector2(0f, haut); bois.anchorMax = new Vector2(1f, haut); bois.pivot = new Vector2(0.5f, 1f);
+            bois.anchoredPosition = new Vector2(0f, -Pm(6f)); bois.sizeDelta = new Vector2(0f, Pm(18f));
+            Peindre(bois, ProceduralUI.DegradeLineaire(180f, new[] { (0f, CouleurCss("#5a2e16")), (1f, CouleurCss("#3a1c0e")) },
+                Pm(EchelleMaquette.LargeurEcransBrennar6), Pm(18f)), Color.white);
+
+            RectTransform lumiere = NouveauBloc("MenuPlusLumiere", plateau);
+            lumiere.anchorMin = Vector2.zero; lumiere.anchorMax = new Vector2(1f, haut);
+            lumiere.offsetMin = Vector2.zero; lumiere.offsetMax = new Vector2(0f, -Pm(6f));
+            Peindre(lumiere, ProceduralUI.LueurRadiale(0.78f, 0f, 0.7f * 0.7f, 0.55f * 0.7f, CouleurCss("#e8c87a", 0x33 / 255f),
+                CouleurCss("#2b120c")), Color.white);
+
+            RectTransform lisere = NouveauBloc("MenuPlusLisere", plateau);
+            lisere.anchorMin = new Vector2(0f, haut); lisere.anchorMax = new Vector2(1f, haut);
+            lisere.pivot = new Vector2(0.5f, 1f);
+            lisere.sizeDelta = new Vector2(0f, Pm(6f));
+            Filets.Poser(lisere, bordBureau);
+            return plateau;
+        }
+
+        /// <summary>La tête du bureau : le sous-main (sous les rangées), la plaque de laiton (SANS texte : « Le Bureau — tout le reste »
+        /// n'a pas de clé servie) et la lampe de banquier, par-dessus.</summary>
+        private void ConstruireTeteDuBureau(Transform contenu, float hauteurSousLaTete, SpecFilet[] bordPlaque, SpecFilet[] bordSousMain)
+        {
+            const float ecartCss = 8f, retraitCss = 5.4f;   // `.plaque-bureau{margin:0 0 8px}`, puis le haut du sous-main avant son 1er titre (60 px mesurés)
+            const float margeCss = 18f;                     // `.bureau{border-top:6px;padding:12px}` au-dessus de la plaque
+            float hauteur = Pm(margeCss + HauteurPlaqueCss + ecartCss + retraitCss);
+            RectTransform tete = NouveauBloc("MenuPlusBureau", contenu);
+            AddLayoutElementLocal(tete.gameObject, hauteur);
+            // Fenêtre trop basse (paysage, 4:3) : la tête se replie, sinon le premier papier n'est pas entier à l'ouverture.
+            contenu.parent.gameObject.AddComponent<RepliDeLaTete>().Lier(tete.gameObject, (1f - DecorsDeScene.MenuPlus.Bande),
+                hauteur + Pm(HauteurTitrePlusCss + 2f * 5f + HauteurEntreePlusCss + 11f));
+
+            // `.sous-main` : bords à 9 px CSS de l'écran (la pile est rentrée de 19).
+            RectTransform sm = NouveauBloc("MenuPlusSousMain", tete);
+            sm.anchorMin = new Vector2(0f, 1f); sm.anchorMax = Vector2.one; sm.pivot = new Vector2(0.5f, 1f);
+            float hSousMain = Pm(retraitCss) + hauteurSousLaTete;
+            sm.offsetMin = new Vector2(-Pm(10f), -Pm(margeCss + HauteurPlaqueCss + ecartCss) - hSousMain);
+            sm.offsetMax = new Vector2(Pm(10f), -Pm(margeCss + HauteurPlaqueCss + ecartCss));
+            RectTransform cuir = Etire("Cuir", sm);
+            Peindre(cuir, ProceduralUI.RoundedRectMask(Pmi(8f)), CouleurCss("#2e120f"), Image.Type.Sliced);
+            cuir.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            // `radial-gradient(120% 90% at 50% 0%,#4a1f1a,#2e120f 70%)` sur un sous-main haut d'un écran (452 px CSS), pas de la liste entière.
+            float ry = 0.9f * Mathf.Min(1f, Pm(452f) / hSousMain);
+            Peindre(Etire("Lueur", cuir), ProceduralUI.DegradeRadial(0.5f, 0f, 1.2f, ry,
+                new[] { (0f, CouleurCss("#4a1f1a")), (0.7f, CouleurCss("#2e120f")) }), Color.white);
+            // `inset 0 0 0 5px #8a3a2a66` : le second trait, à 6 px CSS du bord extérieur.
+            Color trait = ProceduralUI.CouleurPourMelangeLineaire(CouleurCss("#8a3a2a"), CouleurCss("#2e120f"), 0.4f, out _);
+            Peindre(Etire("Filet", sm, -Pm(6f)), ProceduralUI.RoundedRectOutline(Pmi(3f), Pmi(1f), trait), Color.white, Image.Type.Sliced);
+            Filets.Poser(Etire("Cadre", sm), bordSousMain);
+
+            Vector2 taillePlaque = new Vector2(Pm(LargeurPlaqueCss), Pm(HauteurPlaqueCss));
+            RectTransform plaque = BlocFixe("MenuPlusPlaque", tete, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -Pm(margeCss)), taillePlaque);
+            Ombrer(plaque, 5f, 2f, 0.67f, CouleurCss("#2b120c"));
+            RectTransform laiton = Etire("Laiton", plaque);
+            Peindre(laiton, ProceduralUI.RoundedRectMask(Pmi(3f)), Color.white, Image.Type.Sliced);   // `border-radius:3px`
+            laiton.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            Peindre(Etire("Degrade", laiton), ProceduralUI.DegradeLineaire(180f,
+                new[] { (0f, CouleurCss("#e8c87a")), (0.6f, DesignTokens.Current.hudHairlineGold), (1f, CouleurCss("#8a6a22")) },
+                taillePlaque.x, taillePlaque.y), Color.white);
+            Filets.Poser(Etire("Cadre", plaque), bordPlaque);
+
+            // `.lampe-banquier{right:22px;top:-46px;width:86px;height:60px}` : 58 px CSS au-dessus de la plaque, dans la bande de scène.
+            RectTransform lampe = BlocFixe("MenuPlusLampe", tete, Vector2.one, Vector2.one, new Vector2(-Pm(3f), Pm(58f - margeCss)),
+                new Vector2(Pm(86f), Pm(60f)));
+            RectTransform pied = BlocFixe("Pied", lampe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -Pm(26f)),
+                new Vector2(Pm(6f), Pm(36f)));
+            Peindre(pied, ProceduralUI.DegradeLineaire(90f,
+                new[] { (0f, CouleurCss("#8a6a22")), (0.5f, CouleurCss("#e8c87a")), (1f, CouleurCss("#8a6a22")) },
+                pied.sizeDelta.x, pied.sizeDelta.y, 16), Color.white);
+            RectTransform abatJour = BlocFixe("AbatJour", lampe, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero,
+                new Vector2(Pm(86f), Pm(30f)));
+            // Dôme : rayons CSS 43/43/6/6 ramenés à la hauteur de 30. La forme est d'or, le vert la couvre sauf 3 px en bas (`inset 0 -3px`).
+            Peindre(abatJour, ProceduralUI.Polygone(344, 120, ContourDeLAbatJour(344f, 120f, 105f, 15f), CouleurCss("#e8c87a")), Color.white);
+            abatJour.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            RectTransform vert = Etire("Vert", abatJour);
+            vert.offsetMin = new Vector2(0f, Pm(3f));
+            vert.gameObject.AddComponent<VerticalGradientImage>().SetColors(CouleurCss("#2f7a4a"), CouleurCss("#14472a"));
+            vert.GetComponent<VerticalGradientImage>().raycastTarget = false;
+        }
+
+        private sealed class RepliDeLaTete : MonoBehaviour
+        {
+            private GameObject tete;
+            private float part, requis;
+
+            public void Lier(GameObject t, float partSousLaBande, float hauteurRequise) { tete = t; part = partSousLaBande; requis = hauteurRequise; }
+
+            private void LateUpdate()
+            {
+                if (tete == null) return;
+                bool tient = ((RectTransform)transform).rect.height * part >= requis;
+                if (tete.activeSelf != tient) tete.SetActive(tient);
+            }
+        }
+
+        private static List<Vector2> ContourDeLAbatJour(float l, float h, float rHaut, float rBas)
+        {
+            var pts = new List<Vector2>();
+            AjouterArc(pts, rHaut, rHaut, rHaut, 180f, 270f);
+            AjouterArc(pts, l - rHaut, rHaut, rHaut, 270f, 360f);
+            AjouterArc(pts, l - rBas, h - rBas, rBas, 0f, 90f);
+            AjouterArc(pts, rBas, h - rBas, rBas, 90f, 180f);
+            return pts;
+        }
+
+        /// <summary>Un arc en convention SVG (y descend, angles horaires).</summary>
+        private static void AjouterArc(List<Vector2> pts, float cx, float cy, float r, float de, float a)
+        {
+            const int pas = 16;
+            for (int i = 0; i <= pas; i++)
+            {
+                float t = Mathf.Lerp(de, a, i / (float)pas) * Mathf.Deg2Rad;
+                pts.Add(new Vector2(cx + r * Mathf.Cos(t), cy + r * Mathf.Sin(t)));
+            }
+        }
+
+        private static List<Vector2> Traits(params float[] xy)
+        {
+            var pts = new List<Vector2>();
+            for (int i = 0; i + 1 < xy.Length; i += 2) pts.Add(new Vector2(xy[i], xy[i + 1]));
+            return pts;
+        }
+
+        private static List<Vector2> Rond(float cx, float cy, float r, float de = 0f, float a = 360f)
+        {
+            var pts = new List<Vector2>();
+            AjouterArc(pts, cx, cy, r, de, a);
+            return pts;
+        }
+
+        /// <summary>Le picto d'une entrée, tracé de la maquette (boîte 24 × 24). SEULES les entrées qui y ont un homologue en ont un ;
+        /// les autres n'ont pas de picto (aucun dessin inventé).</summary>
+        private static List<Vector2>[] PictoDuMenu(string idStable)
+        {
+            switch (idStable)
+            {
+                case "la_revue_du_jour": return new[] { Traits(6, 4, 6, 20), Traits(6, 4, 17, 4, 14, 8, 17, 12, 6, 12) };
+                case "les_ordres_du_soir": return new[] { Traits(5, 7, 19, 7), Traits(5, 12, 19, 12), Traits(5, 17, 19, 17) };
+                case "ce_que_vous_avez_confie": return new[] { Traits(4, 6, 20, 6, 20, 18, 4, 18, 4, 6), Traits(4, 6, 12, 12, 20, 6) };
+                case "la_semaine": return new[] { Rond(12, 18, 8, 180f, 360f), Traits(12, 18, 16, 12), Rond(12, 18, 1.5f) };
+                case "les_inspections": return new[] { Rond(11, 11, 6), Traits(16, 16, 20, 20) };
+                case "le_commissariat": return new[] { Traits(4, 20, 20, 20), Traits(6, 20, 6, 9, 12, 5, 18, 9, 18, 20), Traits(10, 20, 10, 15, 14, 15, 14, 20) };
+                case "les_reglages": return new[] { Traits(4, 5, 20, 5, 20, 19, 4, 19, 4, 5), Rond(12, 12, 3), Traits(12, 9, 12, 12, 14, 13) };
+                default: return null;
+            }
+        }
+
+        private static void Tracer(RectTransform rt, int largeur, int hauteur, float epaisseur, Color couleur, params List<Vector2>[] traits)
+        {
+            const float texelsParUnite = 64f / 24f;
+            var mis = new List<IList<Vector2>>();
+            foreach (List<Vector2> t in traits) mis.Add(t.Select(v => v * texelsParUnite).ToList());
+            Peindre(rt, ProceduralUI.Chemin(largeur, hauteur, mis, epaisseur * texelsParUnite, couleur), Color.white);
+        }
+
+        /// <summary>Un objet de papier (`.objet`) : ombre, papier crème (la surface du bouton), picto rond, nom en serif, chevron.</summary>
+        private void ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter, SpecFilet[] bordPicto, float inclinaison)
         {
             GameObject entree = new GameObject($"MenuPlus_{idStable}", typeof(RectTransform));
             entree.transform.SetParent(rang, false);
-            Image fond = entree.AddComponent<Image>();
-            fond.sprite = ProceduralUI.RoundedRectMask(Mathf.RoundToInt(Px(7f)));   // `border-radius:7px`
-            fond.type = Image.Type.Sliced;
-            fond.color = DesignTokens.Current.ficheGlassTop;                        // `#0c1320e6`
             LayoutElement le = entree.AddComponent<LayoutElement>();
             le.flexibleWidth = 1f;
-            Button b = Retour.NouveauBouton(entree);
-            b.targetGraphic = fond;
+            entree.transform.localEulerAngles = new Vector3(0f, 0f, inclinaison);
+
+            Ombrer(entree.transform, 8f, 3f, 0.6f, CouleurCss("#35130f"));
+            RectTransform papier = Etire("Papier", entree.transform);
+            Image fond = Peindre(papier, ProceduralUI.RoundedRectMask(Pmi(4f)), CouleurCss("#efe4c6"), Image.Type.Sliced);
+            fond.raycastTarget = true;
+            papier.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            // Le dégradé est la SURFACE du bouton (ce que l'œil voit, donc ce que le retour d'appui teinte) ; le papier n'en est que
+            // la découpe arrondie et le receveur du geste.
+            Image grain = Peindre(Etire("Degrade", papier), ProceduralUI.DegradeLineaire(170f,
+                new[] { (0f, CouleurCss("#efe4c6")), (1f, CouleurCss("#dccfa9")) },   // `linear-gradient(170deg,#efe4c6,#dccfa9)`
+                Pm(262f), Pm(HauteurEntreePlusCss)), Color.white);
+
+            Button b = Retour.NouveauBouton(entree, grain);
+            b.targetGraphic = grain;
             System.Action geste = monter;   // capture par valeur : sinon les N entrées montent la DERNIÈRE
             b.onClick.AddListener(() => MonterUneEntreeDuMenu(geste));
 
-            GameObject textGo = new GameObject("Libelle", typeof(RectTransform));
-            textGo.transform.SetParent(entree.transform, false);
-            TextMeshProUGUI txt = textGo.AddComponent<TextMeshProUGUI>();
-            txt.font = DesignTokens.Current.primaryFont;
+            Color encre = CouleurCss("#1f2a3a");
+            List<Vector2>[] picto = PictoDuMenu(idStable);
+            if (picto != null)
+            {
+                Vector2 gauche = new Vector2(0f, 0.5f);
+                RectTransform rond = BlocFixe("Picto", entree.transform, gauche, gauche, new Vector2(Pm(8f), 0f), new Vector2(Pm(26f), Pm(26f)));
+                Color papierClair = CouleurCss("#f7eed6");
+                Peindre(rond, ProceduralUI.RadialDisc(Pmi(26f), papierClair, papierClair), Color.white);
+                Filets.Poser(Etire("Cadre", rond), bordPicto);
+                RectTransform dessin = BlocFixe("Dessin", rond, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                    new Vector2(Pm(16f), Pm(16f)));
+                Tracer(dessin, 64, 64, 1.8f, encre, picto);
+            }
+
+            RectTransform trt = Etire("Libelle", entree.transform);
+            trt.offsetMin = new Vector2(Pm(8f + 26f + 8f), 0f); trt.offsetMax = new Vector2(-Pm(8f + 6f + 8f), 0f);
+            TextMeshProUGUI txt = trt.gameObject.AddComponent<TextMeshProUGUI>();
+            txt.font = DesignTokens.Current.hudSerifFont;
             txt.text = libelle;
-            txt.fontSize = Px(8f);
-            txt.fontStyle = FontStyles.UpperCase;   // capitales en STYLE — la valeur servie est en casse de phrase
-            txt.characterSpacing = 8f;              // `.08em`
-            txt.alignment = TextAlignmentOptions.Center;
-            txt.color = DesignTokens.Current.hudCreme;   // --creme #eae0c8
+            txt.fontSize = Pm(11f);
+            txt.fontStyle = FontStyles.Bold;
+            txt.alignment = TextAlignmentOptions.MidlineLeft;
+            txt.color = CouleurCss("#2b1d0e");
             txt.raycastTarget = false;
-            RectTransform trt = (RectTransform)textGo.transform;
-            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
-            trt.offsetMin = new Vector2(Px(6f), 0f); trt.offsetMax = new Vector2(-Px(6f), 0f);
+
+            Vector2 droite = new Vector2(1f, 0.5f);
+            RectTransform chevron = BlocFixe("Chevron", entree.transform, droite, droite, new Vector2(-Pm(7.4f), -Pm(1.3f)), new Vector2(Pm(6f), Pm(10f)));
+            Tracer(chevron, 24, 40, 1.9f, CouleurCss("#93402c"), Traits(2.95f, 4.1f, 6.05f, 7.5f, 2.95f, 10.9f));   // encre 12 × 21 px de la référence
             MenuPlusEntrees++;
         }
 
@@ -1786,6 +2044,8 @@ namespace MafiaCleanCity.Shell
             HorizontalLayoutGroup h = geste.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(48, 48, 24, 24);
             h.childControlWidth = true; h.childControlHeight = true;
+            // Sans ces deux faux, le groupe se déclare FLEXIBLE : le bouton prenait tout l'écran et poussait la phrase sous le bandeau.
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             TextMeshProUGUI l = TexteDuCoffre("L", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Rouvrir le coffre"), 36f,
                                               DesignTokens.Current.hudMoneyUnderlineGold, geste.transform);
             l.fontStyle = FontStyles.UpperCase;

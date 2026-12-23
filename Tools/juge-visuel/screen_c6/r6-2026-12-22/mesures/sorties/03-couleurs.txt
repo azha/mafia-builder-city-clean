@@ -1,0 +1,27 @@
+====================================================================================================
+03 — COULEURS D'APLAT (médiane de fenêtre 29x11, ≥3 px de tout bord)
+====================================================================================================
+OUVERT reference (1080, 2102)
+OUVERT J03 2400  (1080, 2400)
+OUVERT J05 2400  (1080, 2400)
+
+-- RÉFÉRENCE #113 (repère cerne = 21,460) --
+  fond de carte .ct (ct1)            ( 540,1000)  mesuré=(17, 24, 35)     token carte .ct #111823      delta=(+0,+0,+0)  max=0  ÉGAL
+  fond de liste .elast (entre-deux)  ( 540,1071)  mesuré=(13, 15, 16)     token liste .elast #0d0f10   delta=(+0,+0,+0)  max=0  ÉGAL
+  fond fenêtre .fen (compteur 2)     ( 480, 700)  mesuré=(11, 18, 26)     token fenêtre .fen #0a0e16   delta=(+1,+4,+4)  max=4  ÉGAL
+  fond du CTA .cta6                  ( 300,1945)  mesuré=(22, 25, 27)     token cta .cta6 #16191b      delta=(+0,+0,+0)  max=0  ÉGAL
+
+-- J03 1080x2400 (repère cerne = 18,529) --
+  fond de carte .ct (carte 1)        ( 820,1000)  mesuré=(13, 22, 34)     token carte .ct #111823      delta=(-4,-2,-1)  max=4  ÉGAL
+  fond de liste .elast (vide)        ( 540,1400)  mesuré=(12, 12, 12)     token liste .elast #0d0f10   delta=(-1,-3,-4)  max=4  ÉGAL
+  fond de liste .elast (haut)        ( 540,1120)  mesuré=(12, 12, 12)     token liste .elast #0d0f10   delta=(-1,-3,-4)  max=4  ÉGAL
+  fond fenêtre .fen (compteur 2)     ( 480, 770)  mesuré=(14, 16, 25)     token fenêtre .fen #0a0e16   delta=(+4,+2,+3)  max=4  ÉGAL
+  fond du panneau .pann              ( 900,1760)  mesuré=(13, 22, 34)     token panneau .pann #111823  delta=(-4,-2,-1)  max=4  ÉGAL
+  fond du CTA .cta6                  ( 250,1963)  mesuré=(22, 22, 28)     token cta .cta6 #16191b      delta=(+0,-3,+1)  max=3  ÉGAL
+
+-- J05 1080x2400 --
+  fond de liste .elast (vide)        ( 540,1100)  mesuré=(12, 12, 12)     token liste .elast #0d0f10   delta=(-1,-3,-4)  max=4  ÉGAL
+  fond du panneau .pann              ( 900,1980)  mesuré=(13, 22, 34)     token panneau .pann #111823  delta=(-4,-2,-1)  max=4  ÉGAL
+
+CONTRÔLE NÉGATIF — l'instrument sépare-t-il #111823 de #0d0f10 ?
+   .ct=(17, 24, 35)   .elast=(13, 15, 16)   ecart max par canal=19  => DISCRIMINE

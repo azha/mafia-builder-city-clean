@@ -1,0 +1,13 @@
+OUVERT J03_HorizonPied_ca8b5a874_b64537793ca928 (1080, 1920)  cerne_y=429
+CONTRÔLE POSITIF filet d'or : y_rel 179..186 (8 px)
+E4  enseigne : titre y_rel (64, 110) ; sous-titre y_rel (125, 149)
+E4  bas du titre 110 -> capitale du sous-titre 129  => ÉCART COMPARABLE = 19 px (réf 29, J03@2400 19)
+E5  compteur 1 : [(246, 286), (296, 313)]  (réf chiffres 241..279 / libellé 297..318 ; J03@2400 247..284 / 296..316)
+E5  écart chiffres->libellé = 9 px (réf 17, J03@2400 11)
+E6  bord gauche de la carte (y_rel 500) : [47, 48, 49, 75, 76, 77, 78]
+E6  puce x=(110, 112) (retrait 63 px, réf 44) ; texte x=(129, 199) (retrait 82 px, réf 69)
+CONTRÔLE NÉGATIF vide de .elast (y_rel 600..740) : 0 ligne(s) d'encre => VIDE (ok)
+OUVERT J03_1920 J03_HorizonPied_ca8b5a874_b645 (1080, 1920)
+   E2 @1920 — panneau « pourquoi » : 2 ligne(s) : [(821, 866), (883, 938)]
+OUVERT J05_1920 J05_HorizonVide_ca8b5a874_b645 (1080, 1920)
+   E2 @1920 — panneau « pourquoi » : 5 ligne(s) : [(945, 962), (984, 1029), (1039, 1075), (1100, 1129), (1135, 1157)]

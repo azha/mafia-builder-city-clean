@@ -748,6 +748,11 @@ namespace MafiaCleanCity.Tests
                         },
                     },
                 });
+                // ㉔ bipeur (22/12) : la liste d'abord (cadre 25), le message s'ouvre en touchant sa carte (cadre 26).
+                Monte(canvas, "la liste", "la carte du message", b => b.name == "Msg_r-1_i-1" && b.interactable);
+                lignes = Relever("Autonomy", "la liste des messages", canvas);
+                Verifier("Autonomy/la liste des messages", lignes);
+                canvas.GetComponentsInChildren<Button>(true).First(b => b.name == "Msg_r-1_i-1").onClick.Invoke();
                 Monte(canvas, "un rapport ouvert", "Choose A (:370)", b => b.name == "Btn_A" && b.interactable);
                 Monte(canvas, "un rapport ouvert", "Choose B (:370)", b => b.name == "Btn_B" && b.interactable);
                 lignes = Relever("Autonomy", "un rapport, une question ouverte", canvas);

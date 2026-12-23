@@ -202,6 +202,13 @@ namespace MafiaCleanCity.CityMap.Tests
             // purchase_options servie et VIDE : « rien ne s'ouvre »
             DistrictInteriorScreenController a = Monter(Interieur(true, new PurchaseOptionDto[0]));
             Assert.IsTrue(a.AchatEntreeOfferte);
+            // juge ① r13 B4 : la forme d'un bouton du canon — capitales, centré, sans souligné, et un fond qui EST arrondi
+            var mot = Bouton(a, "Entree_AcheterUnLocal").GetComponentInChildren<TextMeshProUGUI>();
+            Assert.AreEqual(FontStyles.UpperCase | FontStyles.Bold, mot.fontStyle);
+            Assert.AreEqual(TextAlignmentOptions.Center, mot.alignment);
+            Image zone = Bouton(a, "Entree_AcheterUnLocal").GetComponent<Image>();
+            Assert.IsNotNull(zone.sprite, "sans sprite, le fond est un rectangle à angles droits");
+            Assert.AreEqual(Image.Type.Sliced, zone.type);
             Ouvrir(a);
             Assert.AreEqual(AchatDuLocal.Etat.RienNOuvre, a.EtatDeLAchat);
             CollectionAssert.Contains(Textes(a), "Rien ne s\u2019ouvre dans ce quartier.");

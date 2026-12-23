@@ -25,6 +25,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         public AutonomyLieutenantDto lieutenant;   // lot F — JsonUtility : une instance VIDE quand le champ manque, jamais null
         public int backlog_age_cycles;         // legible count (canon) — rendered as CHROME only
         public AutonomyIssueDto[] issues;
+        public string backlog_band;            // "NORMAL" | "WARNING" | "OVERDUE" (servi ; "" d'un back d'avant)
     }
     [Serializable] public class AutonomyReportsData { public AutonomyReportDto[] reports; }
     [Serializable] public class AutonomyReportsPayload { public AutonomyReportsData data; }

@@ -147,9 +147,7 @@ namespace MafiaCleanCity.Operational.Tests
             int servies = 0;
             foreach (HorizonCardDto c in ecran.DernierChargement.cards ?? new HorizonCardDto[0])
                 if (c != null) servies++;
-            Debug.Log($"[CAPTURE-ETAT] screen_c6 : {servies} carte(s) servie(s) · progression " +
-                      (ecran.DerniereProgression == null
-                          ? "ABSENTE" : $"palier {ecran.DerniereProgression.vocabulary_tier}"));
+            Debug.Log($"[CAPTURE-ETAT] screen_c6 : {servies} carte(s) servie(s)");
             if (servies == 0)
                 Assert.Ignore("le compte de capture ne porte aucune carte : la planche serait l'état VIDE, " +
                     "que ScreenC6C2 prend déjà sous son nom `_etat-vide_`. Rien à photographier sous " +
@@ -157,13 +155,10 @@ namespace MafiaCleanCity.Operational.Tests
 
             // ⛔ LA GARDE « CONTENU RÉELLEMENT RENDU » — sur l'ARBRE, pas sur le corps : un corps reçu ne
             // prouve pas que l'écran l'a dessiné. Chaque clause est fausse sur la coquille que cette
-            // capture photographiait (sous-titre vide, compteurs à « — », liste vide, aucune échelle).
-            Assert.IsNotNull(ecran.DerniereProgression,
-                "`/v1/progression` n'a pas répondu : l'écran reste entier (contrat non fatal), mais la " +
-                "planche le montrerait SANS son échelle, et le juge lirait l'absence comme la mise en page");
+            // capture photographiait (sous-titre vide, compteurs à « — », liste vide).
             GameObject racine = RacineEcran();
             var titresVides = new List<string>();
-            int cartesDessinees = 0, barreaux = 0, compteursVides = 0;
+            int cartesDessinees = 0, compteursVides = 0;
             bool messageVide = false;
             string sousTitre = null;
             foreach (Transform tr in racine.GetComponentsInChildren<Transform>(true))
@@ -179,8 +174,7 @@ namespace MafiaCleanCity.Operational.Tests
             }
             foreach (TMPro.TextMeshProUGUI t in racine.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
-                if (t.name.StartsWith("Barreau")) barreaux++;
-                else if (t.name == "SousTitre") sousTitre = t.text;
+                if (t.name == "SousTitre") sousTitre = t.text;
                 else if (t.name == "Nombre" && (string.IsNullOrWhiteSpace(t.text) || t.text == "—")) compteursVides++;
             }
             Assert.AreEqual(servies, cartesDessinees,
@@ -192,7 +186,6 @@ namespace MafiaCleanCity.Operational.Tests
             // UN seul « — » attendu : « déjà prises », que le flux ne sert pas (il ne rend aucune carte prise). Les deux autres à « — » = la coquille.
             Assert.AreEqual(1, compteursVides,
                 $"{compteursVides} compteur(s) à « — » au lieu du seul « déjà prises » : la coquille, ou un faux « 00 » revenu");
-            Assert.AreEqual(4, barreaux, $"l'échelle doit poser ses 4 barreaux (2, 3, 4, 5) — vus : {barreaux}");
 
             yield return CapturerA(1080, 1920, "Assets/Screenshots/screen_c6_1080x1920.png");
             yield return CapturerA(1080, 2400, "Assets/Screenshots/screen_c6_1080x2400.png");
@@ -276,116 +269,68 @@ namespace MafiaCleanCity.Operational.Tests
             MafiaCleanCity.Tests.CaptureSupport.GarderLaCapture(chemin);
         }
 
-        // ═══ 3. LE BLOC DE PROGRESSION (TD-408) — sur des états FABRIQUÉS ════════════════════
+        // ═══ 3. LE HALO DES COMPTEURS ET L'ABSENCE DU BLOC « PALIER » (TD-1414, TD-1417) ═══
 
-        /// <summary>Les textes de l'échelle, dans l'ordre de l'arbre.</summary>
-        private static List<string> BarreauxAffiches(GameObject racine)
-        {
-            var vus = new List<string>();
-            foreach (TMPro.TextMeshProUGUI t in racine.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
-                if (t.name.StartsWith("Barreau") || t.name == "EtatCourant" || t.name == "EtatSuivant")
-                    vus.Add(t.text);
-            return vus;
-        }
-
-        /// <summary>⛔ POURQUOI CE TEST EXISTE ALORS QU'UNE CAPTURE EXISTE DÉJÀ : le compte de
-        /// démo est au palier 1, et une capture ne montrera donc JAMAIS qu'un seul état de
-        /// l'échelle — celui où aucun barreau n'est franchi. Les trois autres crans
-        /// (franchi / courant / suivant) ne sont atteignables qu'en fabriquant l'état.
-        /// ★ C'est le pendant exact de la leçon du jour sur ⑨ : une garde ne mesure que ce
-        ///   qu'on lui présente. Ici c'est l'ÉTAT, pas l'écran, qui manquait à la population.</summary>
+        /// <summary>Aucun cadre 113-118 ne dessine d'échelle de paliers : ni bloc, ni barreau, ni état vide augmenté.
+        /// Et les trois fenêtres portent leur calque de lueur SOUS le chiffre, chacun avec son `CanvasRenderer`.
+        /// ⚠️ Structure seulement : que la lueur et le halo produisent des pixels se mesure sur la planche.</summary>
         [UnityTest]
         [Category("ScreenC6")]
-        public IEnumerator ScreenC6S3_LEchelle_MarqueLeCourant_EtGriseLesFranchis()
+        public IEnumerator ScreenC6S3_PasDeBlocPalier_EtLesFenetresSontAllumees()
         {
             HorizonScreenController ecran = MonterEcran();
             yield return null;
-
-            // Palier courant 3 : les barreaux 2 sont franchis, 3 est le courant, 4 le suivant.
-            ecran.RendrePourTest(new GetMetaHorizonFeedResponseDto { cards = new HorizonCardDto[0] },
-                new Exceptions.ProgressionDto
-                {
-                    vocabulary_tier = 3,
-                    next_tier = 4,
-                    progress_to_next = "IN_PROGRESS",
-                });
+            ecran.RendrePourTest(new GetMetaHorizonFeedResponseDto { cards = new HorizonCardDto[0] });
             yield return null;
 
-            List<string> vus = BarreauxAffiches(RacineEcran());
-            Assert.AreEqual(6, vus.Count,
-                $"4 barreaux + l'état du courant + la ligne du suivant attendus, vus : " +
-                $"[{string.Join(" | ", vus)}]");
+            foreach (Transform t in RacineEcran().GetComponentsInChildren<Transform>(true))
+                Assert.IsFalse(t.name == "Echelle" || t.name.StartsWith("Barreau"), $"le bloc « Palier » est revenu : {t.name}");
 
-            Assert.IsTrue(vus[0].StartsWith("✓"),
-                $"le palier 2 est DERRIÈRE le palier courant 3 : il doit être marqué franchi — « {vus[0]} »");
-            Assert.IsTrue(vus[1].StartsWith("▸"),
-                $"le palier 3 EST le palier courant : il doit être marqué — « {vus[1]} »");
-
-            // ⛔ LA BANDE SUIT LE PALIER COURANT, PAS LE SUIVANT — mesuré dans
-            // `progression.projection.service.ts` : `progress_to_next` décrit le palier DÉJÀ
-            // ATTEINT malgré son nom, et vaut `UNLOCKED` pour toujours dès le palier 2. Ce test
-            // assertait le contraire et validait donc un écran qui MENTAIT.
-            Assert.IsTrue(vus[2].Contains("commencé"),
-                $"la bande doit se lire sous le palier COURANT — « {vus[2]} »");
-            Assert.IsTrue(vus[3].StartsWith("·"),
-                $"le palier 4 est devant : ni franchi ni courant — « {vus[3]} »");
-
-            // ⚠️ Et sous le suivant, AUCUNE promesse : ce qui manque pour l'atteindre est un
-            // prédicat de capacité que le back ne projette pas sur la surface joueur.
-            // 0bd5d3d8 (22/09, lot C) a réécrit la ligne « le serveur ne dit pas… » en « on ne sait pas encore ce qui manque pour y
-            // arriver » sans rebaser cette assertion : rouge depuis. L'intention est la même — dire qu'on ne sait pas.
-            Assert.IsTrue(vus[4].Contains("ne sait pas"),
-                $"sous le palier suivant l'écran doit dire qu'il ne sait pas, jamais promettre " +
-                $"une marche proche — « {vus[4]} »");
-            foreach (string ligne in vus)
-                Assert.IsFalse(ligne.Contains("à portée"),
-                    $"« à portée » sous un palier promet une proximité qu'aucune donnée ne " +
-                    $"soutient — c'est le décor que cet écran démonte — « {ligne} »");
+            Transform compteurs = RacineEcran().transform.Find("Corps/Compteurs");
+            Assert.AreEqual(3, compteurs.childCount);
+            foreach (Transform fen in compteurs)
+            {
+                Transform lueur = fen.Find("Lueur");
+                Assert.IsNotNull(lueur, $"{fen.name} : pas de lueur");
+                Assert.AreEqual(0, lueur.GetSiblingIndex(), $"{fen.name} : la lueur recouvrirait le chiffre");
+                Assert.IsNotNull(lueur.GetComponent<CanvasRenderer>(), $"{fen.name} : sans CanvasRenderer rien ne se dessine");
+                Assert.IsNotNull(lueur.GetComponent<Image>().sprite, $"{fen.name} : lueur sans sprite = aplat blanc");
+                var nombre = fen.Find("Nombre").GetComponent<TMPro.TextMeshProUGUI>();
+                Transform halo = fen.Find("Halo");
+                Assert.IsNotNull(halo, $"{fen.name} : chiffre sans halo");
+                Assert.Less(halo.GetSiblingIndex(), nombre.transform.GetSiblingIndex(), $"{fen.name} : le halo recouvrirait le chiffre");
+                Assert.IsNotNull(halo.GetComponent<CanvasRenderer>(), $"{fen.name} : sans CanvasRenderer rien ne se dessine");
+                Assert.Greater(((RectTransform)halo).sizeDelta.y, nombre.textBounds.size.y, $"{fen.name} : le halo ne déborde pas l'encre");
+            }
         }
 
-        /// <summary>⛔ Le contrat NON FATAL, éprouvé : `/v1/progression` peut tomber, et ㊱
-        /// existait avant elle. Une échelle absente est un manque ; un écran blanc est une panne.
-        /// ⚠️ Ce test vaut surtout par ce qu'il interdit : « pas d'échelle » ne doit jamais
-        /// devenir « pas d'écran ».</summary>
-        [UnityTest]
+        /// <summary>Ce que les deux calques COMPOSENT en linéaire sur leur fond : dégradé sans paliers, et l'intensité du CSS au repère.
+        /// Contrôle positif : l'ancienne cuisson (alpha seul converti) montait par marches de 5/255, au-dessus du plafond ci-dessous.</summary>
+        [Test]
         [Category("ScreenC6")]
-        public IEnumerator ScreenC6S3_ProgressionAbsente_NeCasseRien()
+        public void ScreenC6S4_LesLueursComposentSansPaliers()
         {
-            HorizonScreenController ecran = MonterEcran();
-            yield return null;
+            Color fond = ReputationResolvers.Encre;
+            Color teinte = ReputationResolvers.Cyan; teinte.a = 0x1F / 255f;
+            Texture2D lueur = MafiaCleanCity.Shell.ProceduralUI.LueurInterne(36, teinte, fond).texture;
+            VerifierProfil(lueur, fond, 0, 37, Color.Lerp(fond, teinte, teinte.a * 0.5f), "lueur interne");
 
-            ecran.RendrePourTest(new GetMetaHorizonFeedResponseDto { cards = new HorizonCardDto[0] }, null);
-            yield return null;
-
-            Assert.IsEmpty(BarreauxAffiches(RacineEcran()),
-                "sans progression, AUCUN barreau ne doit être dessiné — une échelle inventée à " +
-                "partir de rien vaudrait moins que pas d'échelle");
-            Assert.Greater(RacineEcran().GetComponentsInChildren<Graphic>(true).Length, 0,
-                "l'écran doit rester entier : l'échec de la seconde route ne l'efface pas");
+            teinte.a = 0.18f;
+            Texture2D halo = MafiaCleanCity.Shell.ProceduralUI.HaloEllipse(teinte, fond).texture;
+            VerifierProfil(halo, fond, 64, 128, Color.Lerp(fond, teinte, teinte.a), "halo");
         }
 
-        /// <summary>⛔ Un cran INCONNU se montre TEL QUEL. Si le back ajoute demain un quatrième
-        /// état, un libellé de repli inventé le ferait passer pour compris — et masquerait
-        /// justement la chose neuve qu'il faut traiter.
-        /// ★ C'est la même règle que la clé nue de la fiche ② : ce qu'on ne sait pas nommer se
-        ///   montre brut, pas maquillé.</summary>
-        [UnityTest]
-        [Category("ScreenC6")]
-        public IEnumerator ScreenC6S3_CranInconnu_SeMontreTelQuel()
+        private static void VerifierProfil(Texture2D tex, Color fond, int de, int a, Color attenduAuDepart, string nom)
         {
-            HorizonScreenController ecran = MonterEcran();
-            yield return null;
-
-            ecran.RendrePourTest(new GetMetaHorizonFeedResponseDto { cards = new HorizonCardDto[0] },
-                new Exceptions.ProgressionDto
-                {
-                    vocabulary_tier = 2, next_tier = 3, progress_to_next = "CRAN_QUI_NEXISTE_PAS",
-                });
-            yield return null;
-
-            Assert.IsTrue(BarreauxAffiches(RacineEcran()).Exists(t => t.Contains("CRAN_QUI_NEXISTE_PAS")),
-                "un cran inconnu doit apparaître brut à l'écran, jamais traduit en un libellé " +
-                "de repli qui le ferait passer pour un cas traité");
+            float Vert(int x)
+            {
+                Color c = tex.GetPixel(x, tex.height / 2);
+                return Color.Lerp(fond.linear, c.linear, c.a).gamma.g * 255f;
+            }
+            Assert.AreEqual(attenduAuDepart.g * 255f, Vert(de), 2f, $"{nom} : intensité au repère");
+            Assert.Greater(Vert(de) - Vert(a - 1), 6f, $"{nom} : aucun relief, rien ne se voit");
+            for (int x = de + 1; x < a; x++)
+                Assert.LessOrEqual(Mathf.Abs(Vert(x) - Vert(x - 1)), 2f, $"{nom} : marche au texel {x}");
         }
 
         // MÉTIER ICI — reste à ajouter les tests de PARCOURS (signup → session/open → la route),
