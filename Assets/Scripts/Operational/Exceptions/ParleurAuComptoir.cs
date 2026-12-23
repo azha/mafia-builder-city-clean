@@ -27,6 +27,32 @@ namespace MafiaCleanCity.Operational.Exceptions
         /// un chiffre (« Remise du 3 », atelier §3.11 §5) qui n'est pas un scalaire (R2.2) — même statut que le compte d'escalades.</summary>
         public bool ContexteSuivi { get; set; } = true;
 
+        /// <summary>O13 — une JAUGE reçoit une échelle, jamais un chiffre : un titre, des crans (`Rang` + 1 pleins sur `Crans`), puis
+        /// la pastille. `Rang` −1 (hors domaine) ⇒ aucun cran, le mot reste. Les noms sont ceux de l'arbre lu par les gardes.</summary>
+        public struct Jauge
+        {
+            public string Nom, Titre, Mot;
+            public int Rang, Crans;
+        }
+
+        public static Jauge JaugeDeGravite(string bande) => new Jauge
+        {
+            Nom = "Gravite", Titre = I18n.Libelle.Gabarit("exceptions.jauge.gravite", "gravité"), Mot = ExceptionBandes.Gravite(bande),
+            Rang = ExceptionBandes.RangGravite(bande), Crans = ExceptionBandes.DomaineGravite.Length,
+        };
+
+        public static Jauge JaugeDePriorite(string bande) => new Jauge
+        {
+            Nom = "Priorite", Titre = I18n.Libelle.Gabarit("exceptions.jauge.priorite", "priorité"), Mot = ExceptionBandes.Priorite(bande),
+            Rang = ExceptionBandes.RangPriorite(bande), Crans = ExceptionBandes.DomainePriorite.Length,
+        };
+
+        public static Jauge JaugeDeConfiance(string bande) => new Jauge
+        {
+            Nom = "Confiance", Titre = I18n.Libelle.Gabarit("exceptions.jauge.certitude", "sa certitude"), Mot = ExceptionBandes.Confiance(bande),
+            Rang = ExceptionBandes.RangConfiance(bande), Crans = ExceptionBandes.DomaineConfiance.Length,
+        };
+
         public ParleurAuComptoir(Func<float, float> px, Func<float, int> pxI, Action<TextMeshProUGUI, string> suivre)
         {
             this.px = px;
@@ -66,7 +92,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         }
 
         /// <summary>Le médaillon et la bulle de `c`, dans `rangee` (vidée d'abord par l'appelant). Rend la bulle.</summary>
-        public GameObject Construire(Transform rangee, ExceptionCardDto c, string contexte, string replique, params string[] pastilles)
+        public GameObject Construire(Transform rangee, ExceptionCardDto c, string contexte, string replique, params Jauge[] jauges)
         {
             bool ville = !ExceptionBandes.ParleUnLieutenant(c);
             GameObject med = MedaillonAuComptoir.Construire(rangee, "MedaillonParleur", Px(60f), Px(18f),
@@ -118,10 +144,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             hp.childAlignment = TextAnchor.MiddleLeft;
             LayoutElement lePastilles = rangPastilles.AddComponent<LayoutElement>();
             lePastilles.flexibleHeight = 0f;   // ⑩ : la rangée ne prend jamais la hauteur libre de la bulle
-            // Les noms d'objet des deux premières sont ceux de ⑨-4 (R13ter : « Gravite », « Priorite ») ; la troisième, ⑩.
-            string[] noms = { "Gravite", "Priorite", "Confiance" };
-            for (int i = 0; i < pastilles.Length; i++)
-                Pastille(rangPastilles.transform, i < noms.Length ? noms[i] : "Pastille" + i, pastilles[i]);
+            foreach (Jauge j in jauges) Colonne(rangPastilles.transform, j);
 
             TextMeshProUGUI dit = Texte(bulle.transform, "Replique", replique, 13f, Creme);
             dit.font = DesignTokens.Current.hudSerifFont;
@@ -130,6 +153,45 @@ namespace MafiaCleanCity.Operational.Exceptions
             dit.lineSpacing = (1.3f - dit.font.faceInfo.lineHeight / dit.font.faceInfo.pointSize) * 100f;
             // ⚠️ Texte du PRODUCTEUR : chrome, suivi au composant et pas au corpus (il peut porter des chiffres — en-tête R2.2).
             return bulle;
+        }
+
+        /// <summary>`Jauge{Nom}/{Tete/{Titre, CranPlein|CranVide × n}, {Nom}/Lib}` : la ligne titre + crans, puis la pastille.
+        /// La couleur ne porte rien : un cran plein est un disque, un cran vide son contour, tous deux crème-2.</summary>
+        private void Colonne(Transform parent, Jauge j)
+        {
+            GameObject col = NewUI("Jauge" + j.Nom, parent);
+            VerticalLayoutGroup v = col.AddComponent<VerticalLayoutGroup>();
+            v.spacing = Px(2f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = false; v.childForceExpandHeight = false;
+
+            GameObject tete = NewUI("Tete", col.transform);
+            HorizontalLayoutGroup h = tete.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = Px(2f);
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            TextMeshProUGUI titre = Texte(tete.transform, "Titre", j.Titre, 6.5f, Creme2);
+            titre.fontStyle = FontStyles.UpperCase;
+            suivre(titre, titre.text);
+            if (j.Rang >= 0)
+                for (int i = 0; i < j.Crans; i++) Cran(tete.transform, i <= j.Rang);
+
+            Pastille(col.transform, j.Nom, j.Mot);
+        }
+
+        private void Cran(Transform parent, bool plein)
+        {
+            string nom = "CranVide";
+            if (plein) nom = "CranPlein";
+            GameObject go = NewUI(nom, parent);
+            LayoutElement le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = Px(4f);
+            le.minHeight = le.preferredHeight = Px(4f);
+            Image img = go.AddComponent<Image>();
+            if (plein) img.sprite = ProceduralUI.RadialDisc(PxI(4f), Creme2, Creme2);
+            else img.sprite = ProceduralUI.Ring(PxI(4f), Mathf.Max(1f, Px(0.75f)), Creme2);
+            img.raycastTarget = false;
         }
 
         private void Pastille(Transform parent, string nom, string texte)

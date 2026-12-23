@@ -754,7 +754,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             ParleurAuComptoir parleur = Parleur();
             parleur.ContexteSuivi = ExceptionBandes.EnseigneVisee(c) == null;
             parleur.Construire(parleRoot, c, ContexteDuPremier(c), RepliqueDuPremier(c),
-                ExceptionBandes.Gravite(c.severity_band), ExceptionBandes.Priorite(c.priority_band));
+                ParleurAuComptoir.JaugeDeGravite(c.severity_band), ParleurAuComptoir.JaugeDePriorite(c.priority_band));
         }
 
         /// <summary>Le constructeur de la bulle, à l'échelle de CET écran (série 4 mesurée sur sa racine) et avec son suivi.</summary>

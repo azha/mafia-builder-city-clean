@@ -113,6 +113,8 @@ namespace MafiaCleanCity.Operational.Tests
             // ㊴ PRIX EXACTS (23/12, CLIENT-3) : le cumul de `declared_cut_cents` — phrase neuve, à servir. EN proposé : « Your accountants have taken {montant} since the start. »
             // ⑨/⑩ PRIX EXACTS (23/12, CLIENT-2) : le coût d'une issue payante (`cost_cents`), phrase neuve à servir. EN : « Cost: {montant} ».
             "exception_detail.cost.montant",
+            // O13 jugements avec échelle (23/12, CLIENT-2) : servies par le back `lot/cumul-tranche-2026-12-29`, non déployé (instantané 02964179). LEVÉE au service.
+            "exceptions.jauge.gravite", "exceptions.jauge.priorite", "exceptions.jauge.certitude",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
             // COUPE du 23/12 (CLIENT-2, instantané @02964179) : règle (2), 28 clés SERVIES retirées (㊴ forensic, ㉒ profil.bloc, Blanchir, loi « LIBÉRER », Mouvement réduit).
         };

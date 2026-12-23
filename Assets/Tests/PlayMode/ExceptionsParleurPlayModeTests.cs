@@ -115,8 +115,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreSame(DesignTokens.Current.hudSerifFont, nom.font, "`.qui b{font-family:Georgia}`");
             Assert.AreEqual(DesignTokens.Current.hudMoneyGold, nom.color, "le nom en or-vif (M4)");
             Transform p = b.Find("Pastilles");
-            Assert.AreEqual("Grave", p.Find("Gravite/Lib").GetComponent<TextMeshProUGUI>().text);
-            Assert.AreEqual("Critique", p.Find("Priorite/Lib").GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual("Grave", p.Find("JaugeGravite/Gravite/Lib").GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual("Critique", p.Find("JaugePriorite/Priorite/Lib").GetComponent<TextMeshProUGUI>().text);
         }
 
         [Test]
