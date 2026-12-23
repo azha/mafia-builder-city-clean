@@ -1,0 +1,40 @@
+histo (1080, 2400)  cadre63 (temoin date 23/09) (1080, 2102)  choisi (1080, 2400)
+
+=== (a1) DEUX NIVEAUX DE TITRE DANS LA MEME CAPTURE ===
+  'Le prochain coup' (bandeau)     x[52..468] l=417  y[551..592] hauteur de capitale=42
+  'Ce qui est rentre' (section)    x[53..459] l=407  y[719..762] hauteur de capitale=44
+  CONTROLE : dans l'etat « coup choisi », le meme bandeau donne :
+            'Le prochain coup' x[52..468] l=417 hauteur de capitale=42
+
+=== (a2) EMPATTEMENTS : meme role (titre d'ecran), deux familles ? ===
+  rapport largeur/hauteur-de-capitale, a nombre de caracteres connu
+  'Le prochain coup'  (16 car.)  l=417 h_cap= 42  chasse moyenne=26.06 px/car  l/h=9.93
+  'Ce qui est rentre' (18 car.)  l=407 h_cap= 44  chasse moyenne=22.61 px/car  l/h=9.25
+  'Ce qui est rentre' cadre63     l=423 h_cap= 44  chasse moyenne=23.50 px/car  l/h=9.61
+
+=== (a3) PASTILLES DE CIBLE (bas de la zone defilante) : le texte sort-il de sa boite ? ===
+  fond du panneau autour des pastilles = (23, 18, 19)
+  pastille 3 'leurs informateurs': x=540 segments verticaux [(2038, 2132), (2135, 2174)]
+  pastille 4 'leurs installations': x=770 segments verticaux [(2038, 2174)]
+  pastille 1 'leurs gros bras': x=150 segments verticaux [(2038, 2132), (2137, 2174)]
+
+=== (a3bis) ENCRE SOUS LE BAS DE LA PASTILLE ===
+  pastille 3: bas de la boite y=2174 ; aucune encre sous la boite
+  pastille 4: bas de la boite y=2174 ; aucune encre sous la boite
+  pastille 1: bas de la boite y=2174 ; aucune encre sous la boite
+
+=== (a4) COMBIEN DE REPLIQUES ET DE CTA A L'ECRAN ? ===
+  historique: traits dores pleine largeur (>800 px) aux rangees [(1796, 1798), (1936, 1938)]
+  coup choisi: traits dores pleine largeur (>800 px) aux rangees [(997, 1000), (1155, 1158), (2242, 2245), (2343, 2345)]
+
+=== (b) CONTRE LE TEMOIN DATE cadre-63 (23/09) : rangees de l'historique ===
+  cadre63 : cartes 'un envoi' - bords et fond
+    y[1007..1127] h=121  fond=(27, 34, 42)  x[0..1079]
+    y[1152..1272] h=121  fond=(27, 34, 42)  x[0..1079]
+    y[1297..1418] h=122  fond=(27, 34, 42)  x[0..1079]
+    y[1443..1563] h=121  fond=(27, 34, 42)  x[0..1079]
+  capture : cartes 'un envoi'
+    y[1240..1322] h=83  fond=(34, 42, 46)
+    y[1367..1449] h=83  fond=(34, 42, 46)
+    y[1495..1577] h=83  fond=(34, 42, 46)
+    y[1622..1704] h=83  fond=(34, 42, 46)

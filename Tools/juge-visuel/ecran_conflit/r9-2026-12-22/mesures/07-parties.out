@@ -1,0 +1,59 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== BLOC DE TITRE (du haut du corps au filet separateur) ===
+ref  ligne 0: x[51..507] l=457  y[479..520] h=42  y relatif au corps : 45..86
+ref  ligne 1: x[51..878] l=828  y[542..567] h=26  y relatif au corps : 108..133
+cap  ligne 0: x[52..468] l=417  y[551..593] h=43  y relatif au corps : 47..89
+cap  ligne 1: x[52..879] l=828  y[615..639] h=25  y relatif au corps : 111..135
+
+=== COULEUR DES TEXTES DU BLOC DE TITRE (pixel le plus clair de la bande) ===
+ref  titre : plus clair=(240, 223, 196)  contraste/fond=13.39:1
+cap  titre : plus clair=(240, 223, 196)  contraste/fond=13.51:1
+ref  sous-titre : plus clair=(154, 138, 106)  contraste/fond=5.19:1
+cap  sous-titre : plus clair=(154, 138, 106)  contraste/fond=5.23:1
+
+=== PARCHEMIN : bbox, fond, cercle de l'avatar ===
+ref  parchemin x[50..1029] l=980  y[643..840] h=198  fond=(242, 236, 224)
+ref  cercle avatar x[89..297] diam=209  y[679..800] diam=122  fond du cercle=(242, 236, 224)
+cap  parchemin x[51..1028] l=978  y[714..911] h=198  fond=(242, 236, 224)
+cap  cercle avatar x[90..297] diam=208  y[750..871] diam=122  fond du cercle=(242, 236, 224)
+
+=== SILHOUETTE DANS L'AVATAR : profil de largeur de l'encre, rangee par rangee ===
+ref  disque=(221, 211, 192)
+   y= 10  encre x[  0..124] largeur=125  segments=2
+   y= 18  encre x[  0..124] largeur=125  segments=2
+   y= 26  encre x[  0..124] largeur=125  segments=2
+   y= 34  encre x[  0..124] largeur=125  segments=3
+   y= 42  encre x[  0..124] largeur=125  segments=3
+   y= 50  encre x[  0..124] largeur=125  segments=3
+   y= 58  encre x[  0..124] largeur=125  segments=3
+   y= 66  encre x[  0..124] largeur=125  segments=4
+   y= 74  encre x[  0..124] largeur=125  segments=3
+   y= 82  encre x[  0..124] largeur=125  segments=3
+   y= 90  encre x[  0..124] largeur=125  segments=3
+   y= 98  encre x[  0..124] largeur=125  segments=3
+   y=106  encre x[  0..124] largeur=125  segments=2
+cap  disque=(221, 211, 192)
+   y= 10  encre x[  0..124] largeur=125  segments=2
+   y= 18  encre x[  0..124] largeur=125  segments=2
+   y= 26  encre x[  0..124] largeur=125  segments=3
+   y= 34  encre x[  0..124] largeur=125  segments=3
+   y= 42  encre x[  0..124] largeur=125  segments=4
+   y= 50  encre x[  0..124] largeur=125  segments=4
+   y= 58  encre x[  0..124] largeur=125  segments=4
+   y= 66  encre x[  0..124] largeur=125  segments=4
+   y= 74  encre x[  0..124] largeur=125  segments=5
+   y= 82  encre x[  0..124] largeur=125  segments=3
+   y= 90  encre x[  0..124] largeur=125  segments=3
+   y= 98  encre x[  0..124] largeur=125  segments=3
+   y=106  encre x[  0..124] largeur=125  segments=1
+
+=== INTERTITRE 'LES QUATRE FAMILLES DE BRENNAR' ===
+ref  x[51..686] l=636  y[874..895] hauteur de capitale=22
+cap  x[52..692] l=641  y[948..969] hauteur de capitale=22
+
+=== BANDEAU BAS ET CTA ===
+ref  bandeau y[1780..2102] hauteur=322  fond=(20, 26, 33)
+cap  bandeau y[1893..2152] hauteur=259  fond=(22, 28, 34)
+ref  CTA cadre x[50..1029] l=980  y[1944..2036] h=93  trait=3 px  fond interieur=(36, 28, 17)
+cap  CTA cadre x[51..1028] l=978  y[1999..2092] h=94  trait=3 px  fond interieur=(34, 28, 13)

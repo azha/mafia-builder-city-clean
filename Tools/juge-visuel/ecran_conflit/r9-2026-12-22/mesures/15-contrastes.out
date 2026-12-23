@@ -1,0 +1,21 @@
+ref (1080, 2102)  cap (1080, 2400)  histo (1080, 2400)
+
+=== REFERENCE (cadre 59) ===
+  sous-titre de carte 'la ferraille, a Spine'  encre=(144, 133, 112)  fond=(46, 33, 20)      4.30:1  seuil 4.5 -> SOUS LE SEUIL
+  statut 'on n'a jamais croise leur route'     encre=(144, 133, 112)  fond=(46, 33, 20)      4.30:1  seuil 4.5 -> SOUS LE SEUIL
+  intertitre 'LES QUATRE FAMILLES'             encre=(138, 127, 107)  fond=(34, 24, 17)      4.42:1  seuil 4.5 -> SOUS LE SEUIL
+  libelle de pastille 'CE SOIR'                encre=(217, 171, 78)   fond=(46, 33, 20)      7.36:1  seuil 4.5 -> OK
+  mention du CTA 'pas de rappel possible'      encre=(154, 138, 106)  fond=(36, 28, 17)      4.98:1  seuil 4.5 -> OK
+
+=== CAPTURE 1080x2400 (meme etat) ===
+  sous-titre de carte 'la ferraille, a Spine'  encre=(144, 133, 112)  fond=(46, 34, 22)      4.26:1  seuil 4.5 -> SOUS LE SEUIL
+  statut (ligne 1) 'on n'a jamais croise leur' encre=(144, 133, 112)  fond=(46, 34, 22)      4.26:1  seuil 4.5 -> SOUS LE SEUIL
+  intertitre 'LES QUATRE FAMILLES'             encre=(138, 127, 106)  fond=(35, 26, 18)      4.34:1  seuil 4.5 -> SOUS LE SEUIL
+  libelle de pastille 'EN COURS'               encre=(217, 171, 77)   fond=(46, 34, 22)      7.29:1  seuil 4.5 -> OK
+  mention du CTA 'pas de rappel possible'      encre=(154, 138, 106)  fond=(34, 28, 13)      5.01:1  seuil 4.5 -> OK
+
+=== CAPTURE « ce qui est rentre » ===
+  titre de section 'Ce qui est rentre'         encre=(238, 241, 242)  fond=(38, 28, 19)     14.71:1  seuil 3.0 -> OK
+  pastille de cible 'leurs informateurs'       encre=(138, 151, 156)  fond=(34, 42, 46)      4.86:1  seuil 4.5 -> OK
+  rangee 'un envoi'                            encre=(238, 241, 242)  fond=(34, 42, 46)     12.86:1  seuil 4.5 -> OK
+  CTA du bandeau bas, etat eteint 'L'ENVOYER'  encre=(106, 115, 125)  fond=(42, 46, 56)      2.82:1  seuil 4.5 -> SOUS LE SEUIL

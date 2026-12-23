@@ -1,0 +1,38 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== CARTES 2-4 : largeur relevee SUR LE TRAIT DU HAUT (61,48,36) ===
+ref carte2  trait haut y=1106 : x[55..1024] largeur=970
+ref carte3  trait haut y=1288 : x[55..1024] largeur=970
+ref carte4  trait haut y=1470 : x[55..1023] largeur=969
+cap carte2  trait haut y=1178 : x[56..1023] largeur=968
+cap carte3  trait haut y=1358 : x[56..1023] largeur=968
+cap carte4  trait haut y=1538 : x[56..1023] largeur=968
+
+=== ECUSSONS DES CARTES 2-4 : bbox de l'encre sur le fond de carte ===
+ref carte2  ecusson x[85..219] l=135  y[1133..1240] h=108  y relatif au haut de carte=28
+ref carte3  ecusson x[85..219] l=135  y[1315..1422] h=108  y relatif au haut de carte=28
+ref carte4  ecusson x[85..219] l=135  y[1498..1605] h=108  y relatif au haut de carte=29
+cap carte2  ecusson x[87..219] l=133  y[1204..1311] h=108  y relatif au haut de carte=27
+cap carte3  ecusson x[87..219] l=133  y[1384..1491] h=108  y relatif au haut de carte=27
+cap carte4  ecusson x[87..219] l=133  y[1564..1671] h=108  y relatif au haut de carte=27
+
+=== NOMS DE FAMILLE (empattements : largeur d'encre a hauteur de capitale egale) ===
+ref carte2  nom x[211..352] largeur=142  y[1155..1174] hauteur de capitale=20
+ref carte3  nom x[212..463] largeur=252  y[1336..1356] hauteur de capitale=21
+ref carte4  nom x[213..357] largeur=145  y[1518..1538] hauteur de capitale=21
+cap carte2  nom x[213..356] largeur=144  y[1228..1246] hauteur de capitale=19
+cap carte3  nom x[214..466] largeur=253  y[1407..1426] hauteur de capitale=20
+cap carte4  nom x[215..359] largeur=145  y[1587..1606] hauteur de capitale=20
+
+=== CTA : libelle de gauche et mention de droite ===
+ref  libelle x[95..503] l=409 y[1976..2001] hauteur de capitale=26  couleur=(36, 28, 17)
+ref  mention x[726..986] l=261 y[1980..2002] h=23
+cap  libelle x[93..326] l=234 y[2032..2057] hauteur de capitale=26  couleur=(34, 28, 13)
+cap  mention x[728..988] l=261 y[2036..2058] h=23
+
+=== REPLIQUE (bandeau bas) ===
+ref  2 ligne(s) de replique
+   y[1826..1856] h=31  x[51..935] largeur=885  couleur=(20, 26, 33)
+   y[1869..1893] h=25  x[50..202] largeur=153  couleur=(20, 26, 33)
+cap  1 ligne(s) de replique
+   y[1930..1960] h=31  x[52..990] largeur=939  couleur=(22, 28, 34)

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -57,7 +58,15 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (string texte in ecran.RenderedTexts)
                 StringAssert.DoesNotContain("Coup n°", texte);
 
-            yield return Capturer(racine, "Assets/Screenshots/conflit_historique_sans_rang_deterministe.png");
+            // Juge r9 A1/A2 : les caractères RENDUS du titre et des noms sortent de la sérif, et le titre est crème.
+            foreach (Transform t in new[] { Texte(racine, "SectionTitre"), GameObject.Find("Rentre_r4").transform.Find("Qui/Lieutenant"),
+                                            GameObject.Find("Historique_r4").transform.Find("Libelle") })
+            {
+                TextMeshProUGUI tmp = t.GetComponent<TextMeshProUGUI>();
+                tmp.ForceMeshUpdate();
+                Assert.AreSame(MafiaCleanCity.Theme.DesignTokens.Current.hudSerifFont, tmp.textInfo.characterInfo[0].fontAsset, t.name);
+            }
+            yield return Capturer(racine, "Assets/Screenshots/conflit_historique_sans_rang_deterministe.png", RangeeEtTitrePeints);
         }
 
         [UnityTest]
@@ -99,7 +108,61 @@ namespace MafiaCleanCity.Operational.Tests
                 { ConflitResolvers.CleInitiale("iron_throat"), "G" }, { ConflitResolvers.CleInitiale("saltline"), "S" },
             });
 
-        private static IEnumerator Capturer(GameObject racine, string chemin)
+        private static Transform Texte(GameObject racine, string nom)
+        {
+            foreach (Transform t in racine.GetComponentsInChildren<Transform>(true))
+                if (t.name == nom) return t;
+            Assert.Fail(nom + " absent");
+            return null;
+        }
+
+        // EFFET (juge r9 A2/A7), sur les pixels rendus : l'encre du titre est chaude (bleu nettement sous le rouge) ; la rangée
+        // « un envoi » porte un liseré plus clair que son fond, et son coin est arrondi (le fond bleu n'y est pas).
+        private static void RangeeEtTitrePeints(Texture2D tex, Camera cam)
+        {
+            // A5 : aucune puce d'axe ne passe à la ligne au milieu d'un mot.
+            foreach (string axe in ConflitResolvers.Axes)
+            {
+                TextMeshProUGUI mot = GameObject.Find("Axe_" + axe).transform.Find("Mot").GetComponent<TextMeshProUGUI>();
+                mot.ForceMeshUpdate();
+                for (int i = 1; i < mot.textInfo.lineCount; i++)
+                {
+                    int debut = mot.textInfo.lineInfo[i].firstCharacterIndex;
+                    Assert.IsTrue(char.IsWhiteSpace(mot.textInfo.characterInfo[debut - 1].character), $"{axe} : mot coupé « {mot.text} »");
+                }
+            }
+            // C11 : le coût et la chaleur sur une même ligne, côte à côte.
+            Assert.Greater(GameObject.Find("Chaleur").transform.position.x, GameObject.Find("Cout").transform.position.x);
+            Assert.AreEqual(GameObject.Find("Cout").transform.position.y, GameObject.Find("Chaleur").transform.position.y, 0.5f);
+
+            RectInt titre = Boite(cam, Texte(GameObject.Find("ConflitRoot"), "SectionTitre"));
+            Color32 encre = default;
+            for (int y = titre.yMin; y < titre.yMax; y++)
+                for (int x = titre.xMin; x < titre.xMin + titre.width / 2; x++)
+                {
+                    Color32 c = tex.GetPixel(x, y);
+                    if (c.r > encre.r) encre = c;
+                }
+            Assert.Greater((int)encre.r, 200, "titre de section non peint");
+            Assert.Greater(encre.r - encre.b, 25, "titre de section : crème, pas blanc froid");
+
+            RectInt r = Boite(cam, GameObject.Find("Historique_r4").transform);
+            int milieu = Mathf.RoundToInt(r.center.y);
+            Color32 lisere = tex.GetPixel(r.xMin + 1, milieu), fond = tex.GetPixel(r.xMin + 16, milieu), coin = tex.GetPixel(r.xMin + 1, r.yMin + 1);
+            Assert.Greater((int)lisere.r, fond.r + 12, "rangée sans liseré");
+            Assert.Less((int)coin.b, fond.b - 8, "rangée à coins carrés");
+        }
+
+        private static RectInt Boite(Camera cam, Transform t)
+        {
+            var coins = new Vector3[4];
+            ((RectTransform)t).GetWorldCorners(coins);
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, coins[0]);
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, coins[2]);
+            return new RectInt(Mathf.RoundToInt(a.x), Mathf.RoundToInt(a.y), Mathf.RoundToInt(b.x - a.x), Mathf.RoundToInt(b.y - a.y));
+        }
+
+        private static IEnumerator Capturer(GameObject racine, string chemin, System.Action<Texture2D, Camera> mesurer = null)
         {
             Canvas canvas = racine.GetComponentInParent<Canvas>();
             RenderMode modeAvant = canvas.renderMode;
@@ -133,6 +196,7 @@ namespace MafiaCleanCity.Operational.Tests
             RenderTexture.active = precedent;
             File.WriteAllBytes(chemin, tex.EncodeToPNG());
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
+            mesurer?.Invoke(tex, cam);
 
             canvas.renderMode = modeAvant;
             canvas.worldCamera = cameraAvant;

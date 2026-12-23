@@ -1,0 +1,27 @@
+=== images ouvertes ===
+ref59    (1080, 2102)  sha256=3f66a7249e393e12  ecran_conflit/reference-1080x2102.png
+ref64    (1080, 2102)  sha256=8f453a64d2a14b11  ecran_conflit/reference-manque-1080x2102.png
+c59_sep  (1080, 2102)  sha256=a8a306d94b88f659  ecran_conflit/maquette-2026-09-23/cadre-59-1080x2102.png
+c63_sep  (1080, 2102)  sha256=ba785c1aff310b55  ecran_conflit/maquette-2026-09-23/cadre-63-1080x2102.png
+p2400    (1080, 2400)  sha256=09d9a861d0635177  recapture-2026-12-23/planche_le_conflit_design_system_1080x2400.png
+p1920    (1080, 1920)  sha256=9a7caf5a9ee18cab  recapture-2026-12-23/planche_le_conflit_design_system_1080x1920.png
+p1920b   (1080, 1920)  sha256=139d79cda37e93cb  recapture-2026-12-23/planche_le_conflit_design_system_1080x1920_bas.png
+choisi   (1080, 2400)  sha256=19fc2df6df76d08e  recapture-2026-12-23/conflit_coup_choisi_deterministe.png
+histo    (1080, 2400)  sha256=c9d814929da16eed  recapture-2026-12-23/conflit_historique_sans_rang_deterministe.png
+
+=== frontiere decor -> corps (1re rangee brune, R>B+6) ===
+ref59    y=434  (20.65 % de la hauteur)  mediane=(32, 24, 15)
+ref64    y=434  (20.65 % de la hauteur)  mediane=(32, 24, 15)
+c63_sep  y=434  (20.65 % de la hauteur)  mediane=(32, 24, 15)
+p2400    y=504  (21.00 % de la hauteur)  mediane=(31, 21, 15)
+choisi   y=504  (21.00 % de la hauteur)  mediane=(31, 21, 15)
+histo    y=504  (21.00 % de la hauteur)  mediane=(31, 21, 15)
+p1920    y=403  (20.99 % de la hauteur)  mediane=(25, 18, 14)
+p1920b   y=403  (20.99 % de la hauteur)  mediane=(142, 138, 131)
+
+=== CONTROLE POSITIF : corps de p2400 vs choisi (meme etat, shell en moins) ===
+bande y[520:1750] echant. 1/4 : 6754 / 332100 px differents (>6/255) = 2.034 %
+
+=== CONTROLE NEGATIF : reference 22/12 vs cadre-59 du 23/09 ===
+image entiere echant. 1/4 : 3496 / 567540 px differents (>6/255) = 0.616 %
+(l'instrument discrimine : il doit trouver ~0 % au positif et >0 % au negatif)

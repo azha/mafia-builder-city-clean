@@ -1,0 +1,75 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== DISQUE DE L'AVATAR : extension horizontale (rangee du centre) ===
+ref  disque x[89..211] diam_x=123  y[679..800] diam_y=122  teinte du disque=(242, 236, 224)
+cap  disque x[90..212] diam_x=123  y[750..871] diam_y=122  teinte du disque=(242, 236, 224)
+
+=== SILHOUETTE : encre plus sombre que le disque, DANS le disque (retrait 6 px) ===
+ref  disque=(242, 236, 224)  rangees avec silhouette : 6 a 115
+   y=  6  x[ 54.. 68]  px d'encre= 15  morceaux=1
+   y= 12  x[ 36.. 86]  px d'encre= 51  morceaux=1
+   y= 18  x[ 27.. 95]  px d'encre= 69  morceaux=1
+   y= 24  x[ 20..102]  px d'encre= 83  morceaux=1
+   y= 30  x[ 16..106]  px d'encre= 91  morceaux=1
+   y= 36  x[ 12..110]  px d'encre= 99  morceaux=1
+   y= 42  x[ 10..112]  px d'encre=103  morceaux=1
+   y= 48  x[  8..114]  px d'encre=107  morceaux=1
+   y= 54  x[  7..115]  px d'encre=109  morceaux=1
+   y= 60  x[  7..115]  px d'encre=109  morceaux=1
+   y= 66  x[  7..115]  px d'encre=109  morceaux=1
+   y= 72  x[  8..114]  px d'encre=107  morceaux=1
+   y= 78  x[  9..113]  px d'encre=105  morceaux=1
+   y= 84  x[ 12..110]  px d'encre= 99  morceaux=1
+   y= 90  x[ 15..107]  px d'encre= 93  morceaux=1
+   y= 96  x[ 19..103]  px d'encre= 85  morceaux=1
+   y=102  x[ 25.. 97]  px d'encre= 73  morceaux=1
+   y=108  x[ 34.. 88]  px d'encre= 55  morceaux=1
+   y=114  x[ 49.. 73]  px d'encre= 25  morceaux=1
+ref  AIRE de la silhouette = 9502 px ; largeur max = 109 px
+ref  rangees en 2+ morceaux (tete detachee des epaules) : 0 (aucune)
+cap  disque=(242, 236, 224)  rangees avec silhouette : 6 a 115
+   y=  6  x[ 54.. 68]  px d'encre= 15  morceaux=1
+   y= 12  x[ 36.. 86]  px d'encre= 51  morceaux=1
+   y= 18  x[ 27.. 95]  px d'encre= 69  morceaux=1
+   y= 24  x[ 20..102]  px d'encre= 83  morceaux=1
+   y= 30  x[ 16..106]  px d'encre= 91  morceaux=1
+   y= 36  x[ 12..110]  px d'encre= 99  morceaux=1
+   y= 42  x[ 10..112]  px d'encre=103  morceaux=1
+   y= 48  x[  8..114]  px d'encre=107  morceaux=1
+   y= 54  x[  7..115]  px d'encre=109  morceaux=1
+   y= 60  x[  7..115]  px d'encre=109  morceaux=1
+   y= 66  x[  7..115]  px d'encre=109  morceaux=1
+   y= 72  x[  8..114]  px d'encre=107  morceaux=1
+   y= 78  x[  9..113]  px d'encre=105  morceaux=1
+   y= 84  x[ 12..110]  px d'encre= 99  morceaux=1
+   y= 90  x[ 15..107]  px d'encre= 93  morceaux=1
+   y= 96  x[ 19..103]  px d'encre= 85  morceaux=1
+   y=102  x[ 25.. 97]  px d'encre= 73  morceaux=1
+   y=108  x[ 34.. 88]  px d'encre= 55  morceaux=1
+   y=114  x[ 49.. 73]  px d'encre= 25  morceaux=1
+cap  AIRE de la silhouette = 9502 px ; largeur max = 109 px
+cap  rangees en 2+ morceaux (tete detachee des epaules) : 0 (aucune)
+
+=== CARTES 2 A 4 : bords, fond, trait ===
+ref carte2  x[0..1079] l=1080  y[1105..1269] h=165  fond carte=(36, 28, 20)  trait haut=(61, 48, 36) (3 px)  fond panneau=(29, 22, 16)
+ref carte3  x[0..1079] l=1080  y[1287..1451] h=165  fond carte=(36, 28, 20)  trait haut=(61, 48, 36) (3 px)  fond panneau=(27, 21, 17)
+ref carte4  x[0..1079] l=1080  y[1469..1634] h=166  fond carte=(36, 28, 20)  trait haut=(61, 48, 36) (3 px)  fond panneau=(25, 20, 18)
+cap carte2  x[0..1079] l=1080  y[1177..1339] h=163  fond carte=(34, 28, 22)  trait haut=(61, 48, 36) (4 px)  fond panneau=(31, 23, 17)
+cap carte3  x[0..1079] l=1080  y[1357..1519] h=163  fond carte=(34, 28, 22)  trait haut=(61, 48, 36) (4 px)  fond panneau=(28, 22, 16)
+cap carte4  x[51..1028] l=978  y[1537..1699] h=163  fond carte=(34, 28, 22)  trait haut=(61, 48, 36) (4 px)  fond panneau=(27, 21, 17)
+
+=== COUCHE GLOBALE sur le CORPS (ref y434-1780 ; cap y504-1893) ===
+ref  luminance moyenne=58.80  part d'encre (lum>60)=16.93 %  n=161640
+   seau RGB ~(36,36,12)  57.82 %
+   seau RGB ~(36,12,12)  17.47 %
+   seau RGB ~(252,228,228)  11.76 %
+   seau RGB ~(12,12,12)  2.49 %
+   seau RGB ~(60,60,36)  1.67 %
+   seau RGB ~(60,36,36)  1.66 %
+cap  luminance moyenne=58.20  part d'encre (lum>60)=16.60 %  n=166680
+   seau RGB ~(36,36,12)  47.18 %
+   seau RGB ~(36,12,12)  30.95 %
+   seau RGB ~(252,228,228)  11.36 %
+   seau RGB ~(60,36,36)  2.09 %
+   seau RGB ~(60,60,36)  1.66 %
+   seau RGB ~(60,60,12)  0.65 %
