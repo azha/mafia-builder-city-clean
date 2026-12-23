@@ -1,10 +1,10 @@
-# back-ref: 67a6a9eb
-# back-sha: 67a6a9eb4033d953ef79dd73fe71b348d1d31325
+# back-ref: 88e45631931ebe36796af3bfe115b4088ccea398
+# back-sha: 88e45631931ebe36796af3bfe115b4088ccea398
 # date: 2026-12-23
 # source: services/game-back/src/i18n/string_table.ts (registre FR ET EN, + ERROR_TEXT_RATIFIED par locale)
-# comptes: EN=2390 FR=2390 ERR_EN=80 ERR_FR=80 servies_FR_ET_EN=2470
-# compte: 2470
-# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 67a6a9eb
+# comptes: EN=2423 FR=2423 ERR_EN=80 ERR_FR=80 servies_FR_ET_EN=2503
+# compte: 2503
+# régénéré par : python3 Tools/garde-population-cles.py --rafraichir 88e45631931ebe36796af3bfe115b4088ccea398
 accueil.bandeau.la_chaufferie
 accueil.bandeau.la_chaufferie_etat
 accueil.carte.aucune_decision_en_attente
@@ -336,7 +336,9 @@ building.appointment.scheduled
 building.bloc.c_est_vous_qui_avez_choisi
 building.bloc.ca_consomme_un_lot_de_lys_de_verre
 building.bloc.ca_ne_se_vend_pas_dans_la_rue_on_prend_rendez_vous
+building.bloc.chaque_passe
 building.bloc.chaque_passe_rallonge_la_nuit
+building.bloc.commande_part_du_compte
 building.bloc.il_en_faut_avant_de_rallumer
 building.bloc.impossible_de_faire_sortir
 building.bloc.impossible_de_joindre_vos_coins_de_vente
@@ -348,6 +350,7 @@ building.bloc.parti_pour_le_coin_de_vente_de_district
 building.bloc.passes_compte
 building.bloc.passes_passes_tenues
 building.bloc.personne_n_y_est_alle_il_faudra_en_reprendre_un
+building.bloc.prix_indisponible
 building.bloc.repassez_quand_ce_sera_tire
 building.bloc.reprendre_la_main_se_fait_depuis_la_famille_pas_depuis_le_labo
 building.bloc.rien_a_faire_ici
@@ -432,10 +435,12 @@ building.repair_cost.none
 building.replique.c_est_tire_ca_ne_peut_pas_dormir_ici_chaque_nuit_que_ca_reste_c_est_une_nuit_de_trop
 building.replique.ca_monte_comme_il_faut_si_j_ouvre_maintenant_je_perds_tout
 building.replique.et_ne_me_lancez_pas_une_deuxieme_cuve_tant_que_celle_la_tourne
+building.replique.etagere_vide
 building.replique.je_tiens_la_cuve_jusqu_au_bout
 building.replique.l_approvisionnement_c_est_moi_maintenant_vous_me_l_avez_confie_je_commande_quand_il_faut
 building.replique.l_etagere_est_refaite_dites_moi_combien_de_passes_et_j_allume
 building.replique.passes_passes_comme_demande_c_est_plus_long_mais_ca_sort_propre
+building.replique.passes_tenues
 building.roster.busy
 building.roster.full
 building.roster.none
@@ -478,6 +483,7 @@ building.seized_amount.none
 building.setup.in_setup
 building.setup.not_converted
 building.setup.operational
+building.statut.commande_passee
 building.stock.high
 building.stock.low
 building.stock.medium
@@ -1062,6 +1068,7 @@ district.fiche.chaleur_locale
 district.fiche.collecte_choisissez_un_point_de_vente
 district.fiche.collecte_indisponible_raison
 district.fiche.collecte_indisponible_session_absente
+district.fiche.cuisson_indisponible_fiche
 district.fiche.petit_lot_confie_a_la_filiere
 district.fiche.recherche_de_la_planque
 district.fiche.recherche_du_dealer_et_de_la_planque
@@ -1254,6 +1261,8 @@ exception.onboarding_preseed.acknowledge.consequence
 exception.onboarding_preseed.acknowledge.label
 exception.onboarding_preseed.escalate.consequence
 exception.onboarding_preseed.escalate.label
+exception.onboarding_preseed.order.consequence
+exception.onboarding_preseed.order.label
 exception.operator_input.card.descriptor
 exception.raid.acknowledge.label
 exception.raid.acknowledge.projected_consequence
@@ -1297,6 +1306,7 @@ exception_detail.outcome.deferred
 exception_detail.outcome.demolished
 exception_detail.outcome.escalated
 exception_detail.outcome.laid_low
+exception_detail.outcome.order_placed
 exception_detail.outcome.repairing
 exception_detail.outcome.repairing_slow
 exception_detail.outcome.resolved
@@ -1312,6 +1322,7 @@ exceptions.apres.deferred.enseigne
 exceptions.apres.demolished
 exceptions.apres.escalated
 exceptions.apres.laid_low
+exceptions.apres.order_placed
 exceptions.apres.repairing
 exceptions.apres.repairing.enseigne
 exceptions.apres.repairing_slow
@@ -2297,6 +2308,28 @@ reglages.bloc.rouvrir_le_coffre
 reglages.bloc.sans_ca_le_marche_de_region_ne_vous_dit_rien_non_plus
 reglages.bloc.tout_effacer
 reglages.bloc.votre_partie_vit_sur_cet_appareil_desinstaller_l_appli_l_efface
+regle.action.ajouter_une_regle
+regle.action.attacher
+regle.action.attacher_sous_titre
+regle.action.ecrire_une_regle_avancee
+regle.action.retirer
+regle.frein.et_quand_la_chaleur_monte
+regle.geste.il_rallume_le_feu
+regle.geste.il_suspend_les_operations
+regle.liste.ce_qu_il_fera
+regle.liste.illisible_ici
+regle.liste.regle_avancee
+regle.phrase.cadre
+regle.refus.cette_phrase_ne_se_dit_pas_encore
+regle.retour.c_est_pris
+regle.retour.il_reprend_ses_marques
+regle.retour.il_s_y_tient_a_partir_de_maintenant
+regle.retour.tant_qu_il_a_de_la_matiere
+regle.situation.la_chaleur_monte
+regle.situation.le_labo_ne_cuit_pas
+regle.suite.d_autres_mots_plus_tard
+regle.titre.une_regle_en_une_phrase
+regle.vide.personne_a_qui_parler
 reputation.bloc.absorbees
 reputation.bloc.ce_qu_il_a_absorbe_de_vos_regles
 reputation.bloc.ce_qu_il_a_pris_de_vous_se_voit_sur_lui
