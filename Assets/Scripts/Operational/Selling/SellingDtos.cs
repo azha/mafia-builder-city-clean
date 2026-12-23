@@ -3,9 +3,8 @@ namespace MafiaCleanCity.Operational.Selling
     // ㉟ LA VENTE — les corps servis par `selling.controller.ts`, recopiés depuis
     // `DealerProjection` (`selling.projection.service.ts:63`), pas depuis la fiche d'écran.
     //
-    // ⛔ Les valeurs métier sont TOUTES DES BANDES (R2.2 — zéro scalaire). La caisse n'est PAS un montant : c'est
-    // `NONE|LOW|MODERATE|HIGH|FULL`. Un écran qui dessinerait une barre CONTINUE mentirait sur la
-    // précision de la donnée — la maquette impose une jauge à CRANS pour cette raison.
+    // Les valeurs de sim sont des BANDES ; l'ARGENT, depuis P6 (ruling 22/12), est aussi servi exact (`float_cents`) à côté de sa bande.
+    // La jauge reste à CRANS (`cash_band`, `NONE|LOW|MODERATE|HIGH|FULL`) — la maquette l'impose : le montant s'écrit, il ne devient pas une barre.
 
     [System.Serializable]
     public class DealerDto
@@ -14,6 +13,7 @@ namespace MafiaCleanCity.Operational.Selling
         public string dealer_spot_id;             // uuid du bâtiment possédé, jamais la tuile couverte
         public string activity_band;              // WORKING | IDLE | ABSENT | COMPROMISED
         public string cash_band;                  // NONE | LOW | MODERATE | HIGH | FULL
+        public string float_cents;                // P6 — ce qui ATTEND (centimes, chaîne) ; null sur un back antérieur. Pas le devis du ramassage (partiel).
         public string substance;                  // libellé d'enum fermé
         public string margin_band;                // STANDARD → HIGH_PREMIUM
         public string addiction_loyalty_status;
@@ -63,9 +63,8 @@ namespace MafiaCleanCity.Operational.Selling
     [System.Serializable] public class DealerNomParamsDto { public string prenom; }
     [System.Serializable] public class DealerNomI18nDto { public string key; public DealerNomParamsDto @params; }
 
-    /// <summary>La RÉPONSE de la collecte — EXACTEMENT 5 clés (BACK-1, `selling.controller.ts:125-131`, `lot/boucle-argent` @615ca764,
-    /// PAS déployé au 07/10) : `dealer_id`, `safehouse_id`, `collected_band`, `remaining_band` (`DealerCashBand`, liste fermée
-    /// NONE|LOW|MODERATE|HIGH|FULL, FRACTIONS DU PLAFOND DU DEALER, jamais un montant — R2.2), `dealer_name_i18n`. Forme G : déclarées
+    /// <summary>La RÉPONSE de la collecte — 7 clés depuis P6 (`selling.controller.ts`, `collected_cents` / `remaining_cents` en chaînes) : `dealer_id`, `safehouse_id`, `collected_band`, `remaining_band` (`DealerCashBand`, liste fermée
+    /// NONE|LOW|MODERATE|HIGH|FULL, FRACTIONS DU PLAFOND DU DEALER, jamais un montant), `dealer_name_i18n`. Forme G : déclarées
     /// AVANT d'être servies ; un back antérieur au lot ne sert que `safehouse_id` — les bandes arrivent alors à null et l'écran garde
     /// sa phrase d'avant.</summary>
     [System.Serializable] public class CollectData
@@ -74,6 +73,8 @@ namespace MafiaCleanCity.Operational.Selling
         public string safehouse_id;
         public string collected_band;
         public string remaining_band;
+        public string collected_cents;
+        public string remaining_cents;
         public DealerNomI18nDto dealer_name_i18n;
 
         /// <summary>Le prénom servi du dealer, ou null.</summary>

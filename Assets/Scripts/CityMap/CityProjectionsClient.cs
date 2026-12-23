@@ -142,6 +142,8 @@ namespace MafiaCleanCity.CityMap
                             outcome.SafehouseId = lu?.safehouse_id;
                             outcome.CollectedBand = lu?.collected_band;
                             outcome.RemainingBand = lu?.remaining_band;
+                            outcome.CollectedCents = lu?.collected_cents;
+                            outcome.RemainingCents = lu?.remaining_cents;
                             outcome.Prenom = lu?.dealer_name_i18n?.@params?.prenom;
                             outcome.Ok = !string.IsNullOrEmpty(outcome.SafehouseId);
                             outcome.Message = outcome.Ok ? "ok" : MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.reponse_vide", "La r\u00e9ponse est arriv\u00e9e vide.");

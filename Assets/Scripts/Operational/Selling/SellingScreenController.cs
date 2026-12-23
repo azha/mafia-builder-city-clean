@@ -367,7 +367,8 @@ namespace MafiaCleanCity.Operational.Selling
             // COLLECTE : « Ramassé : une grosse somme. Encore chez Dov : une petite somme. » (table 75 n° 1-2) ; un back antérieur au lot
             // ne sert pas les bandes ⇒ la phrase d'avant, SANS clé (table 85 : un libellé orphelin dès le câblage de la 75).
             string phraseDeSucces = MafiaCleanCity.I18n.CollecteMots.PhraseDeSucces(resultat.collected_band, resultat.remaining_band,
-                                        resultat.Prenom ?? PrenomDuDealer(dealerId))
+                                        resultat.Prenom ?? PrenomDuDealer(dealerId),
+                                        Argent.Servi(resultat.collected_cents), Argent.Servi(resultat.remaining_cents))
                                     ?? MafiaCleanCity.I18n.CollecteMots.PhraseDeSuccesSansBandes();
             Dire(phraseDeSucces);
 
@@ -525,7 +526,7 @@ namespace MafiaCleanCity.Operational.Selling
                   MafiaCleanCity.I18n.VenteMots.Coin(d.lek_band)), Px(5.6f), Froid, DesignTokens.Current.primaryFont);
             entete.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
             entete.characterSpacing = 19f;
-            TextMeshProUGUI val = Texte(fiche, "Val", Caisse(d.cash_band), Px(13f), Creme, DesignTokens.Current.hudSerifFont);
+            TextMeshProUGUI val = Texte(fiche, "Val", Argent.Suivi(Caisse(d.cash_band), d.float_cents), Px(13f), Creme, DesignTokens.Current.hudSerifFont);
             val.fontStyle = FontStyles.Bold;
             val.enableWordWrapping = true;
             // table 75, B-plafond : au PLAFOND (FULL) le dealer cesse de vendre — la fiche le dit

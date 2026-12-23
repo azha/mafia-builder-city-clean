@@ -230,7 +230,7 @@ namespace MafiaCleanCity.CityMap
 
     [Serializable] public class DistrictCollectRequestDto { public string safehouse_id; }
     /// <summary>COLLECTE — les clés de la RÉPONSE de la collecte (BACK-1, 07/10, `selling.controller.ts:125-131`, PAS déployé) : `dealer_id`,
-    /// `safehouse_id`, `collected_band` / `remaining_band` (`DealerCashBand`, fractions du plafond du dealer, jamais un montant),
+    /// `safehouse_id`, `collected_band` / `remaining_band` (`DealerCashBand`, fractions du plafond du dealer), `collected_cents` / `remaining_cents` (P6, centimes en chaînes),
     /// `dealer_name_i18n` (`{key, params:{prenom}}`). Déclarées AVANT d'être servies (forme G) : un back antérieur ne sert que
     /// `safehouse_id`, les bandes restent null et l'écran garde sa phrase d'avant.</summary>
     [Serializable] public class DistrictCollectNomParamsDto { public string prenom; }
@@ -241,6 +241,8 @@ namespace MafiaCleanCity.CityMap
         public string safehouse_id;
         public string collected_band;
         public string remaining_band;
+        public string collected_cents;
+        public string remaining_cents;
         public DistrictCollectNomI18nDto dealer_name_i18n;
     }
     [Serializable] public class DistrictCollectResultPayload { public DistrictCollectResultDto data; }
@@ -255,6 +257,9 @@ namespace MafiaCleanCity.CityMap
         /// <summary>COLLECTE — les bandes servies de la réponse (null : back antérieur au lot) et le prénom du dealer (null : non servi).</summary>
         public string CollectedBand;
         public string RemainingBand;
+        /// <summary>Les montants servis (centimes, chaînes) ; null : back antérieur à P6.</summary>
+        public string CollectedCents;
+        public string RemainingCents;
         public string Prenom;
         /// <summary>`payload.error.code` du refus (null sur un succès, ou sans code servi) — trois codes partagent le 409.</summary>
         public string Code;
