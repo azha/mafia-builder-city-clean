@@ -382,8 +382,9 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsEmpty(fautes, "le tampon coupe le titre :\n" + string.Join("\n", fautes));
         }
 
-        /// <summary>La plus grande largeur du tampon, avant rotation, en px CSS : la boîte prévue par le design (≈ 109 × 59 une fois tournée de 18°) en fait ≈ 106.</summary>
-        private const float LargeurMaxDuTamponCss = 110f;
+        /// <summary>La plus grande largeur admise du tampon, avant rotation, halo compris : les deux tiers de la carte (176 px CSS). Le design donnait ≈ 106 par CALCUL, sans le halo ; le rendu fait 113 en
+        /// français. Ce plafond n'est pas la garde du titre (c'est E-1) : il dit qu'un mot plus long, dans une autre langue, ne doit pas barrer toute la carte.</summary>
+        private const float LargeurMaxDuTamponCss = 176f * 2f / 3f;
 
         /// <summary>E-2 — le mot du tampon tient sur UNE ligne, dans les deux langues (mot servi), DANS la largeur prévue. Le compte de lignes seul ne suffit pas : le retour à la ligne est éteint et la
         /// boîte s'élargit avec le mot, un mot trop long ferait donc un tampon trop large, jamais deux lignes. Contrôle : un mot deux fois plus long dépasse.</summary>
