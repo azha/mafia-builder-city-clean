@@ -92,7 +92,7 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>La clé SERVIE du refus « décision de structure déjà prise » (`error.core_loops.structural_cap_exhausted`) : sa phrase, servie, est ce que dit un mode structurel éteint
         /// quand le jeton est pris (`RefusServi.PhraseDeLaCle`) — jamais une phrase du client.</summary>
-        public const string CleRefusDuCap = "error.core_loops.structural_cap_exhausted";
+        public const string CleRefusDuCap = MafiaCleanCity.Shell.JetonDeStructure.CleRefusDuCap;
 
         /// <summary>`POST /v1/supply-chain/legs/:legId/maintain {mode}` — quick_patch / structural_reinforce (STRUCTURELLE) / reroute_bypass
         /// (`leg-maintenance.service.ts:13-20`, V15 @74c5a0b0, lu par le poseur). Mots : FR servi par BACK-1 à l'octet (`lot/couts-30` @87820327, `string_table.ts` bloc « Lot ㉚ ») ;

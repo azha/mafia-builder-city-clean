@@ -435,6 +435,8 @@ namespace MafiaCleanCity.Shell
                 // 1ʳᵉ cible), c'est le cadre 7 / 6 (même table feutre) ; sans clé servie (réseau), la phrase reste sous la carte, comme avant.
                 RefusRendu = client.DernierePhraseDeRefus
                              ?? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.la_decision_n_a_pas_ete_prise", "La décision n\u2019a pas été prise.");
+                // Le refus du plafond se PUBLIE (patron ㉜) : les autres écrans à jeton s'éteignent sans attendre leur propre refus — carte des rapports comprise.
+                if (client.DerniereCleDeRefus == JetonDeStructure.CleRefusDuCap) JetonDeStructure.Publier(JetonDeStructure.Utilises, true);
                 // La carte des rapports refusée ou en échec : les rapports s'ouvrent quand même, avec la phrase servie (ruling Q1 du 11/11), à la place de l'après-geste.
                 if (GestesDeLaCarte.EstCarteDesRapports(carte)) HighestLeverageCardController.MonterLesRapports(client.DernierePhraseDeRefus);
                 else if (PoserLApres(new ApresGesteHl.IssueDuGeste { Carte = carte, CleDeRefus = client.DerniereCleDeRefus, PhraseDeRefus = client.DernierePhraseDeRefus })) yield break;

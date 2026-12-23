@@ -45,7 +45,12 @@ namespace MafiaCleanCity.Shell
         /// structurelle (409). Vaut `false` tant que <see cref="Connu"/> est `false`.</summary>
         public static bool PlafondAtteint { get; private set; }
 
-        /// <summary>Écrit par le shell UNIQUEMENT, à chaque `session/open`. Les locataires lisent.</summary>
+        /// <summary>La clé SERVIE du refus « décision de structure déjà prise » (`error.core_loops.structural_cap_exhausted`). Ici et nulle part ailleurs : `ShellContracts`
+        /// est vu du shell comme de ses locataires ; `ChaineDApproGestes` et `HostBlocage` y renvoient.</summary>
+        public const string CleRefusDuCap = "error.core_loops.structural_cap_exhausted";
+
+        /// <summary>Écrit par le shell à chaque ouverture de session (`session/open`), et par les écrans qui reçoivent le refus du plafond ou servent leur propre lecture du
+        /// plafond (㉜, ㉝, ④, ⑤). Les autres locataires lisent.</summary>
         public static void Publier(int utilises, bool plafondAtteint)
         {
             Utilises = utilises;

@@ -554,7 +554,7 @@ namespace MafiaCleanCity.Shell
                 yield return Transport().Ouvrir(Token, d => frais = d, (code, msg) => Debug.LogWarning($"[AppShell] Accueil rouvert : relecture impossible ({code} {msg})"));
             if (this == null) yield break;
             if (MontagesEffectues != generation || !SurimpressionOuverte) yield break;   // le joueur est déjà parti : ne pas l'enterrer
-            if (frais != null) { LastSessionOpen = frais; PhaseDeSession.Publier(frais.day_phase); }   // la phase publiée aux locataires
+            if (frais != null) RetenirOuverture(frais);
             AccueilRelu = frais != null;
             MonterPanneauxAccueil(frais);
         }
@@ -793,9 +793,17 @@ namespace MafiaCleanCity.Shell
         /// au premier plan (B4) — un seul site, deux appelants.</summary>
         private IEnumerator PublierOuverture(string t, SessionOpenDto dto)
         {
+            RetenirOuverture(dto);
+            yield return TopBar.Load(t, dto.backlog_badge, dto.opened_game_day);
+        }
+
+        /// <summary>Ce qu'une réponse de `session/open` laisse dans le client : le corps, la phase, le jeton de structure. Le SEUL écrivain de `LastSessionOpen`
+        /// — une relecture (Accueil rouvert) qui remplacerait le corps sans publier le jeton le laisserait mentir.</summary>
+        private void RetenirOuverture(SessionOpenDto dto)
+        {
             LastSessionOpen = dto;
             PhaseDeSession.Publier(dto != null ? dto.day_phase : null);   // classe « moment en dur » (26/09) : la phase publiée aux locataires
-            // ⛔ LE JETON DE STRUCTURE SE PUBLIE ICI, ET C'EST LE SEUL ENDROIT. Trois écrans du
+            // ⛔ LE JETON DE STRUCTURE D'UNE OUVERTURE SE PUBLIE ICI (les écrans publient aussi le refus du plafond qu'ils reçoivent). Trois écrans du
             // canon (㉜ le tableau de service, ㉝ raser un site, et toute graduation) partagent
             // le plafond « une décision de structure par journée » : ils doivent en donner la
             // MÊME lecture, sinon le joueur croit avoir trois budgets et découvre la contrainte
@@ -806,9 +814,8 @@ namespace MafiaCleanCity.Shell
             // tous les deux — même patron et même raison que `ShellChrome.PublierInsets`.
             // ⚠️ Publié seulement quand le corps le porte : sans lui, `Connu` reste faux et les
             // écrans se rendent comme avant que ce champ existe, plutôt que de supposer un zéro.
-            if (dto.structural_budget != null)
+            if (dto != null && dto.structural_budget != null)
                 JetonDeStructure.Publier(dto.structural_budget.used, dto.structural_budget.cap_reached);
-            yield return TopBar.Load(t, dto.backlog_badge, dto.opened_game_day);
         }
 
         /// <summary>B5 — « La partie n'a pas pu commencer » à la place de l'Accueil. « Réessayer » relance l'acquisition (la paire stockée
