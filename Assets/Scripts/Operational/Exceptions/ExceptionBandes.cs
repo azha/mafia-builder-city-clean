@@ -252,7 +252,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         public static readonly string[] DomaineIssue =
         {
             "RESOLVED", "ESCALATED", "REPAIRING", "REPAIRING_SLOW", "BRIBE_SUCCEEDED",
-            "BRIBE_FAILED", "LAID_LOW", "TAUGHT", "DEFERRED", "DEMOLISHED",
+            "BRIBE_FAILED", "LAID_LOW", "TAUGHT", "DEFERRED", "DEMOLISHED", "ORDER_PLACED",
         };
 
         private static readonly Dictionary<string, string> Issues =
@@ -268,6 +268,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                 { "TAUGHT", "RÈGLE APPRISE" },
                 { "DEFERRED", "REMIS À PLUS TARD" },
                 { "DEMOLISHED", "RASÉ" },
+                { "ORDER_PLACED", "COMMANDÉ" },
             };
 
         /// <summary>Le mot du CACHET d'une issue (`exception_detail.outcome.<valeur>`, servi à `aea5ef7c` ; repli : les mots de
@@ -295,6 +296,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                 { "DEMOLISHED", "Le bâtiment est rasé ; l'îlot est libre" },
                 { "ESCALATED", "Archivé : à relire à tête reposée" },
                 { "RESOLVED", "C'est réglé, pour cette fois" },
+                { "ORDER_PLACED", "Le lot est en route ; il arrivera au labo" },
             };
 
         /// <summary>S03 — l'ENSEIGNE du bâtiment que la carte vise (« Transit Marrek »), ou `null` : pas de bâtiment servi, plusieurs

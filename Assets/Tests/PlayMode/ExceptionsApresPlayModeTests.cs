@@ -43,7 +43,7 @@ namespace MafiaCleanCity.Operational.Tests
         {
             { "RESOLVED", "RÉGLÉ" }, { "ESCALATED", "ARCHIVÉ" }, { "REPAIRING", "EN RÉPARATION" },
             { "REPAIRING_SLOW", "RÉPARATION LENTE" }, { "BRIBE_SUCCEEDED", "ARRANGÉ" }, { "BRIBE_FAILED", "ÇA S'EST RETOURNÉ" },
-            { "LAID_LOW", "PROFIL BAS" }, { "TAUGHT", "RÈGLE APPRISE" }, { "DEFERRED", "REMIS À PLUS TARD" }, { "DEMOLISHED", "RASÉ" },
+            { "LAID_LOW", "PROFIL BAS" }, { "TAUGHT", "RÈGLE APPRISE" }, { "DEFERRED", "REMIS À PLUS TARD" }, { "DEMOLISHED", "RASÉ" }, { "ORDER_PLACED", "COMMANDÉ" },
         };
 
         private static CandidateActionDto Reparer() => new CandidateActionDto
@@ -82,7 +82,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [Test]
-        public void R17_LesDixIssues_UnMotDeCachetChacune()
+        public void R17_LesOnzeIssues_UnMotDeCachetChacune()
         {
             foreach (string v in ExceptionBandes.DomaineIssue)
             {

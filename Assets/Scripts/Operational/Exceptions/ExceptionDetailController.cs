@@ -199,6 +199,8 @@ namespace MafiaCleanCity.Operational.Exceptions
                 yield break;
             }
             LastOutcome = res.outcome;
+            // l'issue débitait : la barre du haut relit. AVANT `Fermer`, qui détruit ⑩ (aucune coroutine n'y survivrait).
+            if (action != null && action.cost_cents > 0) RelectureDuPortefeuille.Demander();
             Fermer(res.outcome, action);
         }
 
@@ -623,7 +625,22 @@ namespace MafiaCleanCity.Operational.Exceptions
                 cons.textWrappingMode = TextWrappingModes.Normal;
                 cons.overflowMode = TextOverflowModes.Overflow;
             }
+
+            // prix exacts (ruling 22/12) : le montant SERVI, AVANT l'appui, sous la conséquence — aucun calcul côté client
+            if (a != null && a.cost_cents > 0)
+            {
+                TextMeshProUGUI cout = NewText("Cout", face.transform, PhraseDuCout(a.cost_cents), (int)PxD(CssCarteC), TextAlignmentOptions.Left);
+                cout.color = sombre ? DesignTokens.Current.hudCremeSecondary : Hex("#5a4629");
+                cout.textWrappingMode = TextWrappingModes.Normal;
+                cout.overflowMode = TextOverflowModes.Overflow;
+            }
         }
+
+        /// <summary>« Coût : {montant} » — clé `exception_detail.cost.montant`.</summary>
+        public static string PhraseDuCout(int centimes) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("exception_detail.cost.montant", "Coût : {montant}",
+                new Dictionary<string, string>
+                { { "montant", Argent.DepuisCentimes(centimes.ToString(System.Globalization.CultureInfo.InvariantCulture), Argent.LocaleCourante) } }, "montant");
 
         /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du tampon de ⑨.</summary>
         private static Color Bordeaux => Hex("#93402c");

@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -94,6 +95,43 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (ResolveRequest r in emises) l.Add(r.method + ":" + r.chosen_action_id);
             l.Sort(System.StringComparer.Ordinal);
             return l.ToArray();
+        }
+
+        // L3 « En commander » + la ligne de coût de L2-b : le montant servi est lu AVANT l'appui ; le 200 d'une issue payante fait relire
+        // la barre du haut, celui d'une issue gratuite non.
+        [UnityTest]
+        public IEnumerator L3_LeCoutEstDitAvant_EtSeuleLIssuePayanteFaitRelire()
+        {
+            var commander = new CandidateActionDto { id = "order_precursor", label = "Order more", method = "ORDER_PRECURSOR", cost_cents = 30000 };
+            var noter = new CandidateActionDto { id = "acknowledge", label = "Note", method = "ONE_TIME" };
+            var carte = new ExceptionCardDto
+            {
+                exception_id = "e-1", candidate_actions = new[] { noter, commander }, suggested_action = noter,
+                confidence_band = "likely", priority_band = "watching",
+            };
+            string attendu = ExceptionDetailController.PhraseDuCout(30000);
+            Assert.AreEqual("Coût : 300" + MafiaCleanCity.Shell.Argent.EspaceFine + "€", attendu);
+
+            int relectures = 0;
+            System.Action avant = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                foreach (var (id, relu) in new[] { ("acknowledge", 0), ("order_precursor", 1) })
+                {
+                    ExceptionDetailController d = Main(carte);
+                    yield return null;
+                    if (Trouver(d, "order_precursor", false) == null && d.TalonPourTest != null) { d.TalonPourTest.onClick.Invoke(); yield return null; }
+                    Assert.IsNotNull(Trouver(d, "order_precursor", false), "l'issue payante est une carte de la main");
+                    Assert.AreEqual(1, d.FeuillePourTest.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Count(t => t.text == attendu),
+                        "une seule ligne de coût : l'issue gratuite n'en a pas");
+                    d.ClientPourTest.SubstitutResolvePourTest = r => new ResolveResponse { resolved = true, outcome = "ORDER_PLACED" };
+                    yield return d.ResolveWith(id == "acknowledge" ? noter : commander);
+                    yield return null;
+                    Assert.AreEqual(relu, relectures, id);
+                }
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = avant; }
         }
 
         [UnityTest]

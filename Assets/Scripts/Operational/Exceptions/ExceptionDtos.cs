@@ -39,6 +39,9 @@ namespace MafiaCleanCity.Operational.Exceptions
         // ⑨-0 (forme G) — l'étiquette du PRODUCTEUR (`HEAT_PRESSURE`, `onboarding_preseed`, … ; absente sur les autres).
         // Technique : déclarée pour ne plus être jetée, jamais affichée.
         public string source;
+        /// <summary>L3 « En commander » (prix exacts, ruling 22/12) — ce que l'issue DÉBITE, en centimes, devisé par le back.
+        /// `null` servi ou clé absente ⇒ 0 (`JsonUtility`) ⇒ aucune ligne de coût : une issue payante sans devis est omise par le back.</summary>
+        public int cost_cents;
     }
 
     /// <summary>⑨-0 — le lieutenant de la carte, `{id, name}` (C3, D7 : `projection.service.ts`, « la même forme que la

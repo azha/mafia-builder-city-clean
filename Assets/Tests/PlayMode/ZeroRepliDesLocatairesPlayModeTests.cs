@@ -124,6 +124,8 @@ namespace MafiaCleanCity.Operational.Tests
             // marge écrites par le client), 0 servie à 18101ae6. À ratifier et servir ; LEVÉE : la règle (2) rougit et les retire.
             // ㊴ PRIX EXACTS (23/12, CLIENT-3) : le cumul de `declared_cut_cents` — phrase neuve, à servir. EN proposé : « Your accountants have taken {montant} since the start. »
             "forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
+            // ⑨/⑩ PRIX EXACTS (23/12, CLIENT-2) : le coût d'une issue payante (`cost_cents`), phrase neuve à servir. EN : « Cost: {montant} ».
+            "exception_detail.cost.montant",
             // Intégration 23/12 : 51 dettes LEVÉES au service sur la pile 67a6a9eb (bipeur, marges, catégories, `appro.bloc.*`) — garde de population, règle (2).
         };
 
