@@ -589,7 +589,7 @@ namespace MafiaCleanCity.Operational.Tests
                 $"l'état servi est « {controller.CurrentBands.op_state_band} » et aucun texte de " +
                 "l'écran ne porte le libellé correspondant : la valeur n'a pas atteint le rendu.");
 
-            Debug.Log("[LieutenantE2E] delegated status OK — ACTIVE → PAUSED → ACTIVE (driven by the attached rules)");
+            Debug.Log("[LieutenantE2E] delegated status OK — ACTIVE → PAUSED, puis re-attache sans rien ôter");
         }
 
         // (3) DIAGNOSTICS: an INVALID rule (priority out of [0,100]) → ValidateRules → LastDiagnostics non-empty AND a
