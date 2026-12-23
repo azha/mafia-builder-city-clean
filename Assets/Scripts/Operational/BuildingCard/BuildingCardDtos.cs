@@ -354,6 +354,14 @@ namespace MafiaCleanCity.Operational
         public int cargo_grams;
         public string vehicle_type;   // foot | bike | car (bike/car require an operational hub; the server validates → 422)
     }
+    // La même route, SANS quantité (« faire sortir », 23/12) : le back choisit ce qui part. Le champ doit être ABSENT du DTO —
+    // `JsonUtility.ToJson` écrirait `cargo_grams: 0`, refusé en 422. Sans `vehicle_type` : à pied.
+    [Serializable]
+    public class FaireSortirRequestDto
+    {
+        public string from_building_id;
+        public string to_building_id;
+    }
     [Serializable] public class DispatchResultDto { public string courier_id; public string route_id; public string shift_id; }
     [Serializable] public class DispatchEnvelope { public DispatchResultPayload payload; }
     [Serializable] public class DispatchResultPayload { public DispatchResultDto data; }

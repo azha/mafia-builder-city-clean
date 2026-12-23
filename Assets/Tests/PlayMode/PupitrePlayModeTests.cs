@@ -23,7 +23,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   P5  RÉEL, LECTURE SEULE (demande de l'orchestrateur, 23/09) : sur un vrai labo du compte `operational_demo`, `LoadBuilding`
     //       remplit les trois échelles depuis `lab/:id`, `precursors?building_id` et `storage/:id`, et chaque échelle dit la VALEUR
     //       que le back sert (vérité terrain lue À PART, par une connexion et trois GET indépendants). Aucune mutation, aucune semence.
-    //       + ② lots 2-3 : les charges (`meta/task-categories`) lues à part aussi, et le geste posé est celui de l'état servi.
+    //   P6  RÉEL, compte NEUF (il cuit) : « Allumer le feu » relit la fiche, et « Cuisson lancée » reste affichée
+    //       (P5) + ② lots 2-3 : les charges (`meta/task-categories`) lues à part aussi, et le geste posé est celui de l'état servi.
     [Category("FicheBatiment")]
     public class PupitrePlayModeTests
     {
@@ -75,7 +76,8 @@ namespace MafiaCleanCity.CityMap.Tests
                     ligne.Find("Value").GetComponent<TextMeshProUGUI>().text);
         }
 
-        // ----- P5 : réel, lecture seule -----
+        // ----- P5 : réel, lecture seule ; P6 : réel, sur un compte NEUF -----
+        private static int callsignSeq;
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
         private const string DemoEmail = "operational_demo@example.test";   // le compte SERVI, jamais le compte gelé de capture
         private const string DemoPassword = "operational-demo-pw";
@@ -139,7 +141,7 @@ namespace MafiaCleanCity.CityMap.Tests
             // ② lots 2-3 : la fiche a lu les MÊMES charges, et pose le geste que l'état servi appelle.
             bool delegue = BuildingCardController.ApprovisionnementDelegue(charges);
             Assert.AreEqual(delegue, BuildingCardController.ApprovisionnementDelegue(fiche.CurrentTaskCategories), "l'écran a lu task-categories");
-            Assert.AreEqual(BuildingCardController.GesteSelonLEtat(feu.cook_stage_band, etagere.stock_band, delegue), fiche.GesteDuPupitreAffiche,
+            Assert.AreEqual(BuildingCardController.GesteSelonLEtat(feu.cook_stage_band, etagere.stock_band, caisses.product_band, delegue), fiche.GesteDuPupitreAffiche,
                 $"le geste de l'état servi (feu {feu.cook_stage_band}, étagère {etagere.stock_band}, appro délégué : {delegue})");
 
             // ② bulle : la jointure lieutenant → bâtiment, faite À PART (me/buildings déjà lu ci-dessus + le roster), égale à celle de l'écran.
@@ -150,15 +152,51 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual(attendu?.lieutenant_id, fiche.CurrentLieutenant?.lieutenant_id, "l'écran parle par le même lieutenant");
 
             Transform r = host.transform;
-            Assert.AreEqual((BuildingCardController.CransDuFeu(feu.cook_stage_band), 5, "le feu",
-                             BuildingCardController.CookStageLabel(feu.cook_stage_band)), Lire(Ligne(r, "le_feu")),
-                $"le feu dit {feu.cook_stage_band}");
+            string feuAttendu = BuildingCardController.FeuAffiche(feu.cook_stage_band, caisses.product_band);
+            Assert.AreEqual((BuildingCardController.CransDuFeu(feuAttendu), 5, "le feu",
+                             BuildingCardController.CookStageLabel(feuAttendu)), Lire(Ligne(r, "le_feu")),
+                $"le feu dit {feu.cook_stage_band}, caisses {caisses.product_band}");
             Assert.AreEqual((BuildingCardController.CransDuStock(etagere.stock_band), 4, "l’étagère",
                              BuildingCardController.StockLabel(etagere.stock_band)), Lire(Ligne(r, "l_etagere")),
                 $"l'étagère dit {etagere.stock_band}");
             Assert.AreEqual((BuildingCardController.CransDuStock(caisses.product_band), 4, "les caisses",
                              BuildingCardController.StockLabel(caisses.product_band)), Lire(Ligne(r, "les_caisses")),
                 $"les caisses disent {caisses.product_band}");
+        }
+
+        [UnityTest]
+        public IEnumerator P6_Reel_CompteNeuf_ApresCuire_LaFicheEstRelue_EtLaPhraseReste()
+        {
+            var auth = new AuthClient { BaseUrl = BaseUrl };
+            string jeton = null, err = null;
+            yield return auth.SignUp(MafiaCleanCity.Tests.SeederSupport.SafeCallsign("recuire", ref callsignSeq), "recuire-pw", t => jeton = t, e => err = e);
+            Assert.IsNull(err, $"inscription : {err}");
+            SessionOpenDto ouverture = null;
+            yield return new SessionClient { BaseUrl = BaseUrl }.OpenSession(jeton, "e2e-recuire", d => ouverture = d, (c, m) => err = $"{c}: {m}");
+            Assert.IsNotNull(ouverture, $"session/open octroie le kit de départ : {err}");
+            BatimentPossedeDto[] possedes = null;
+            yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(jeton, b => possedes = b, (c, m) => err = $"{c}: {m}");
+            BatimentPossedeDto labo = possedes?.FirstOrDefault(b => b != null && b.operational_type == "lab");
+            Assert.IsNotNull(labo, $"le kit de départ tient un labo ({err})");
+
+            var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));
+            montes.Add(host);
+            var fiche = host.AddComponent<BuildingCardController>();
+            fiche.enabled = false;
+            fiche.SetBaseUrl(BaseUrl);
+            fiche.SetMountParent(host.transform);
+            fiche.SetToken(jeton);
+            yield return fiche.LoadBuilding(labo.building);
+            Assert.AreEqual("IDLE", fiche.CurrentLab?.cook_stage_band, "avant : rien n'a encore cuit");
+
+            yield return fiche.StartCook();
+            Assert.IsTrue(fiche.LastActionOutcome.Ok, $"la cuisson part : {fiche.LastActionOutcome.HttpStatus} {fiche.LastActionOutcome.Message}");
+            Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band, "la fiche est RELUE après le geste");
+            Assert.AreEqual(BuildingCardController.GesteDuPupitre.EnCuisson, fiche.GesteDuPupitreAffiche);
+            yield return null;   // l'ancienne barre d'actions est détruite en fin de trame
+            Assert.AreEqual("Cuisson lancée", host.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text,
+                "la phrase de l'action survit à la relecture");
+            CollectionAssert.Contains(fiche.RenderedTexts, "Cuisson lancée");
         }
 
         [Test]

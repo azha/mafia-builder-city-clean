@@ -81,7 +81,7 @@ namespace MafiaCleanCity.Shell
         }
 
         // ── A · le labo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-        // A1 : cuisson IDLE, stock NONE, aucune commande en route ⇒ commander. A3 : du stock, cuisson IDLE ⇒ cuire. A2 : une commande
+        // A1 : labo au repos (IDLE ou DONE), stock NONE, aucune commande en route ⇒ commander. A3 : du stock, au repos ⇒ cuire. A2 : une commande
         // en route, pas encore arrivée ⇒ attendre (aucun geste). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
         // ET une autre commande en route), A3 l'emporte — le geste possible passe avant l'attente.
         private static LigneDeLaSuite LigneDuLabo(EtatDeLaSuite e)
@@ -90,7 +90,7 @@ namespace MafiaCleanCity.Shell
             string precurseur = NomDuPrecurseur(e.PrecurseurType);
             if (precurseur == null) return null;   // un précurseur hors domaine ne s'écrit jamais brut
             var p = new Dictionary<string, string> { { "precurseur", precurseur } };
-            bool auRepos = e.Cuisson == "IDLE";
+            bool auRepos = e.Cuisson == "IDLE" || e.Cuisson == "DONE";   // DONE = la DERNIÈRE cuisson est tirée : le labo peut recuire
             bool sansStock = e.Stock == "NONE";
 
             if (auRepos && !sansStock)

@@ -86,6 +86,17 @@ namespace MafiaCleanCity.Shell.Tests
         }
 
         [Test]
+        public void S3bis_ApresUneCuisson_LeLaboRecuit()
+        {
+            EtatDeLaSuite e = Neuf(); e.Cuisson = "DONE";
+            Assert.AreEqual("A1", LaSuite.Lignes(e).First().Id, "cuisson tirée, étagère vide : commander");
+            e.CommandeEnRoute = true;
+            Assert.AreEqual("A2", LaSuite.Lignes(e).First().Id, "commande en route : attendre");
+            e.CommandeEnRoute = false; e.Stock = "LOW";
+            Assert.AreEqual("A3", LaSuite.Lignes(e).First().Id, "cuisson tirée, du stock : cuire");
+        }
+
+        [Test]
         public void S4_B_PersonneNeVend_UnDealerAuTravailLEteint()
         {
             LigneDeLaSuite b = LaSuite.Lignes(Neuf()).Single(l => l.Id == "B");
