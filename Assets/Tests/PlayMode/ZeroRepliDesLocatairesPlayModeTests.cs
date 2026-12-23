@@ -118,9 +118,6 @@ namespace MafiaCleanCity.Operational.Tests
             "profil.bloc.une_adresse_au_dossier", "profil.bloc.de_quoi_vous_retrouver_si_vous_perdez_la_cle", "profil.bloc.ce_qui_s_ouvre_ensuite",
             "profil.bloc.les_mots_que_la_maison_vous_laissera_employer", "profil.bloc.verrouille", "profil.bloc.en_cours", "profil.bloc.argent", "profil.bloc.marks",
             "profil.bloc.extras", "profil.bloc.palier", "profil.bloc.jour_n_votre_coffre",
-            // ① « Cuire » (23/12) : la phrase dite quand la fiche ② ne s'ouvre pas. Servie par le back e56141de, pas encore déployé ;
-            // LEVÉE au SERVICE SUR LA PILE (la règle (2) rougit et la retire).
-            "district.fiche.cuisson_indisponible_fiche",
             // ㉔ (CLIENT-2) : 17 textes RÉELS de la boîte d'autonomie (en-tête « votre lieutenant », état « Décidé », phrases de résultat), affichables dès qu'un rapport est monté — trouvés par la garde statique de population,
             // servis par BACK-2 dans lot/mots-a-servir (approuvé 34e2ea45, ni fusionné ni déployé). Ruling f2 12/11 : DetteDatee ; LEVÉE au SERVICE SUR LA PILE (pas au SHA de BACK-2).
             // ㉔ LE BIPEUR (2026-12-22, juge visuel r-pixel : cadres 25-30) : 49 clés NEUVES, mots de la maquette (+ phrases d'archétype, catégories et cases de
