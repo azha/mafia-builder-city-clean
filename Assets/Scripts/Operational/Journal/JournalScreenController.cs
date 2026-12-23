@@ -111,6 +111,8 @@ namespace MafiaCleanCity.Operational
         public void PoserQuartiersPourTest(WorldDistrictDto[] quartiers) => Quartiers = quartiers;
         /// <summary>Crochet de test : pose le fil de la rue sans réseau, AVANT `RendrePourTest` (qui ne rend que les brèves du corps qu'on lui donne).</summary>
         public void PoserLaRuePourTest(GetAmbientFeedResponseDto rue) => DernierAmbient = rue;
+        /// <summary>Crochet de test : de même pour le fil de la ville.</summary>
+        public void PoserLeMondePourTest(GetRandomWorldActiveResponseDto monde) => DernierMonde = monde;
 
         // ------------------------------------------------------------ « Y PRÊTER ATTENTION » (TD-822, 11/11)
         /// <summary>La route existe (`POST /v1/ambient/attend/:id`, BACK-2) et l'identifiant est SERVI par `GET /v1/ambient/feed` : le geste est rallumé. Il attend
@@ -167,13 +169,35 @@ namespace MafiaCleanCity.Operational
             return MafiaCleanCity.I18n.Libelle.ParValeur("ambient", "apres_assister", reponse.residue_band, repli);
         }
 
-        /// <summary>La note du pied : la phrase de la dernière assistance réussie, sinon la note de la maquette.</summary>
+        /// <summary>La note du pied (passe UX v3, O10) : la réponse de la dernière assistance réussie puis la brève visée SUIVANTE ; sinon la brève visée ;
+        /// sinon « rien dans vos rues » (le bouton est éteint et la note dit pourquoi) ; sinon la note de la maquette.</summary>
         private void RendreLaNote()
         {
             if (noteDuPied == null) return;
             string phrase = DerniereAssistance == null ? null : PhraseDeLaBande(DerniereAssistance);
-            noteDuPied.text = phrase ?? noteParDefaut;
+            string cible = LigneCible();
+            if (phrase != null) noteDuPied.text = cible == null ? phrase : phrase + "\n" + cible;
+            else noteDuPied.text = cible ?? (RueVide() ? NoteRueVide() : noteParDefaut);
         }
+
+        /// <summary>« À {district} : {breve}. » — null sans jeton, sans cible, sans descripteur servi ou sans nom de quartier servi : jamais « À quartier 16 ».</summary>
+        private string LigneCible()
+        {
+            AmbientEventDto a = ProchainAAssister;
+            if (a == null || string.IsNullOrEmpty(token)) return null;
+            string breve = MafiaCleanCity.I18n.Libelle.Gabarit(a.descriptor_i18n_key, null);   // sans capitale : il s'insère dans la phrase
+            string quartier = NomServiDuQuartier(a.district, Quartiers);
+            if (string.IsNullOrEmpty(breve) || string.IsNullOrEmpty(quartier)) return null;
+            return MafiaCleanCity.I18n.Libelle.Gabarit("journal.pied.cible", "À {district}\u00A0: {breve}.",
+                new Dictionary<string, string> { { "district", quartier }, { "breve", breve } });
+        }
+
+        /// <summary>Le fil de la rue est ARRIVÉ et il est vide. Lu sur le fil lui-même : un fil en panne, ou un journal indisponible, n'est pas une rue vide.</summary>
+        private bool RueVide() =>
+            !string.IsNullOrEmpty(token) && DernierAmbient != null && (DernierAmbient.events == null || DernierAmbient.events.Length == 0);
+
+        private static string NoteRueVide() => MafiaCleanCity.I18n.Libelle.Gabarit("journal.pied.rue_vide",
+            "Rien dans vos rues pour l’instant. On n’y entend que les quartiers où vous avez un bâtiment.");
 
         private void OnDisable() { DerniereAssistance = null; refuses.Clear(); RendreLaNote(); }
 
@@ -375,8 +399,8 @@ namespace MafiaCleanCity.Operational
                     { "DUSK", "Ce qui se dit ce soir" }, { "NIGHT", "Ce qui se dit cette nuit" },
                 }, "Ce qui se dit");
 
-            MajCompteur(0, breves.Length, Lib("À LA UNE"));
-            MajCompteur(1, CompteDeLaRue(DernierAmbient, rue.Length), Lib("DANS LA RUE"));
+            MajCompteur(0, CompteDeLaRue(DernierAmbient, rue.Length), Lib("DANS LA RUE"));
+            MajCompteur(1, Mathf.Max(dto != null ? dto.total : 0, breves.Length), Lib("À LA UNE"));
             MajCompteur(2, monde.Length,  Lib("EN COURS"));
 
             RendreListe(breves, rue, monde, rienNeBouge);
@@ -426,8 +450,8 @@ namespace MafiaCleanCity.Operational
         private void RendreEtatInitial()
         {
             sousTitre.text = Lib("EN ATTENTE DU MATIN");
-            MajCompteur(0, 0, Lib("À LA UNE"));
-            MajCompteur(1, 0, Lib("DANS LA RUE"));
+            MajCompteur(0, 0, Lib("DANS LA RUE"));
+            MajCompteur(1, 0, Lib("À LA UNE"));
             MajCompteur(2, 0, Lib("EN COURS"));
             MajPanneau(Lib("CE QU'ON SAIT POUR L'INSTANT"),
                 Lib("Le journal n'a pas encore été ouvert"),
@@ -456,8 +480,8 @@ namespace MafiaCleanCity.Operational
             if (panneauGo != null) panneauGo.SetActive(!string.IsNullOrEmpty(titre));
         }
 
-        /// <summary>Les trois listes, dans l'ordre du cadre 125 : la une, puis la rue, puis ce
-        /// qui arrive à la ville.
+        /// <summary>Les trois listes, chacune sous son intertitre : la rue (le seul fil encore vivant, et la cible du geste), la une, puis ce
+        /// qui arrive à la ville. Écart DÉCLARÉ au cadre 125 (passe UX v3, O10) : aucun tri global n'est possible, aucune date n'est servie.
         /// ⚠️ CHAQUE LIGNE MONTRE SA CLÉ SOUS SON TITRE — c'est ce que la maquette dessine
         /// (`news.beat.body_found · Stack-2`), et ce n'est pas un débogage laissé traîner : tant
         /// que les textes ne sont pas écrits, la clé est la seule chose vraie à afficher.</summary>
@@ -467,6 +491,7 @@ namespace MafiaCleanCity.Operational
             for (int i = listeRoot.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(listeRoot.GetChild(i).gameObject);
             LignesSansTexte = 0;
+            sectionsPosees = 0;
 
             if (rienNeBouge)
             {
@@ -485,18 +510,21 @@ namespace MafiaCleanCity.Operational
                 return;
             }
 
-            foreach (NewsBeatDto b in breves)
-            {
-                if (b == null) continue;
-                Une(b);
-                Espace(listeRoot, Px(4f));
-            }
+            if (rue.Any(a => a != null)) Intertitre(Lib("DANS LA RUE"));
             foreach (AmbientEventDto a in rue)
             {
                 if (a == null) continue;
                 Breve(a);
                 Espace(listeRoot, Px(3f));
             }
+            if (breves.Any(b => b != null)) Intertitre(Lib("À LA UNE"));
+            foreach (NewsBeatDto b in breves)
+            {
+                if (b == null) continue;
+                Une(b);
+                Espace(listeRoot, Px(4f));
+            }
+            if (monde.Any(m => m != null)) Intertitre(Lib("EN COURS"));
             foreach (RandomWorldEventDto m in monde)
             {
                 if (m == null) continue;
@@ -509,6 +537,16 @@ namespace MafiaCleanCity.Operational
                 Espace(listeRoot, Px(3f));
             }
         }
+
+        /// <summary>L'intertitre d'une section non vide : 9 px CSS (≈ 12 dp), 6 px au-dessus (sauf le premier de la liste), 4 au-dessous.
+        /// « Premier » se compte sur les sections posées à CE rendu : les enfants du rendu précédent ne sont détruits qu'à la fin de l'image.</summary>
+        private void Intertitre(string texte)
+        {
+            if (sectionsPosees++ > 0) Espace(listeRoot, Px(6f));
+            Etiquette(listeRoot, "Section", texte, 9f, AccentOr, DesignTokens.Current.primaryFont, true, 16f, false);
+            Espace(listeRoot, Px(4f));
+        }
+        private int sectionsPosees;
 
         /// <summary>Une ligne : le titre (le TEXTE servi de la clé, ses trous remplis ; la clé seulement si le bundle ne la porte
         /// pas), et sous lui le quartier par son nom + la fraîcheur.</summary>
@@ -784,7 +822,12 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>C2 — `district-16` → « La Lisière » (nom de fiction de `world/districts`), sinon son nom de code, sinon
         /// « quartier 16 ». Un texte qui n'est pas un slug est rendu tel quel.</summary>
-        public static string NomDuQuartier(string slug, WorldDistrictDto[] quartiers)
+        public static string NomDuQuartier(string slug, WorldDistrictDto[] quartiers) =>
+            NomServiDuQuartier(slug, quartiers) ?? (string.IsNullOrEmpty(slug) ? slug : string.Format(Lib("quartier {0}"), int.Parse(
+                slug.Substring("district-".Length), System.Globalization.CultureInfo.InvariantCulture)));
+
+        /// <summary>Comme `NomDuQuartier`, mais `null` quand le slug n'a pas de nom servi — pour une phrase qui ne doit pas dire « quartier 16 ».</summary>
+        public static string NomServiDuQuartier(string slug, WorldDistrictDto[] quartiers)
         {
             if (string.IsNullOrEmpty(slug)) return slug;
             const string prefixe = "district-";
@@ -798,8 +841,8 @@ namespace MafiaCleanCity.Operational
                     if (q != null && q.id == id)
                         return !string.IsNullOrEmpty(q.name) ? q.name
                              : !string.IsNullOrEmpty(q.name_canonical) ? q.name_canonical
-                             : string.Format(Lib("quartier {0}"), id);
-            return string.Format(Lib("quartier {0}"), id);
+                             : null;
+            return null;
         }
 
         /// <summary>Un titre commence par une capitale : les descripteurs servis sont écrits pour s'insérer dans une phrase
@@ -827,9 +870,9 @@ namespace MafiaCleanCity.Operational
         {
             switch (bande)
             {
-                case "fresh":    return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.fresh", "ce matin");
-                case "settling": return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.settling", "hier");
-                case "fading":   return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.fading", "la semaine passée");
+                case "fresh":    return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.fresh", "tout frais");
+                case "settling": return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.settling", "récent");
+                case "fading":   return MafiaCleanCity.I18n.Libelle.Gabarit("journal.fraicheur.fading", "déjà ancien");
                 default: return null;
             }
         }
@@ -850,13 +893,14 @@ namespace MafiaCleanCity.Operational
             Breves = new NewsBeatDto[0];
             Rue = new AmbientEventDto[0];
             Monde = new RandomWorldEventDto[0];
+            MettreAJourLePied();   // la note ne garde pas la cible d'une rue qui n'est plus affichée
 
             for (int i = listeRoot.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(listeRoot.GetChild(i).gameObject);
 
             sousTitre.text = Lib("LE JOURNAL N'EST PAS ARRIVÉ");
-            MajCompteur(0, 0, Lib("À LA UNE"));
-            MajCompteur(1, 0, Lib("DANS LA RUE"));
+            MajCompteur(0, 0, Lib("DANS LA RUE"));
+            MajCompteur(1, 0, Lib("À LA UNE"));
             MajCompteur(2, 0, Lib("EN COURS"));
 
             // ⚠️ « Pas de réponse » N'EST PAS « rien ne bouge » — et c'est toute la différence
@@ -1146,10 +1190,10 @@ namespace MafiaCleanCity.Operational
             libelleAssister = lib;
             PiedDEcran.StylerLeBouton(bouton, lib, PiedDEcran.Forme.Cta6, PiedDEcran.Etat.Eteint);
 
-            // `.note6` : 6,4 px, centrée, #8a979c ; le mot « assister » en or vif gras
+            // `.note6` : 6,4 px, centrée, #8a979c ; les mots « prêter attention » en or vif gras
             string phrase = MafiaCleanCity.I18n.Libelle.De("journal", "bloc", "on peut assister à ce qui se passe — c’est le seul geste que la rue accepte");
             // `#f2c96b` EST hudMoneyGold et `#8a979c` EST onSurfaceSecondary (garde Palette) : les jetons, dans la balise aussi
-            noteParDefaut = phrase.Replace("assister", "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">assister</color></b>");
+            noteParDefaut = phrase.Replace("prêter attention", "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">prêter attention</color></b>");
             TextMeshProUGUI note = NouveauTexte(pied.transform, "Note",
                 noteParDefaut, Px(6.4f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);

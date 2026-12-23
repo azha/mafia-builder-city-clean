@@ -165,11 +165,51 @@ namespace MafiaCleanCity.I18n
                 if (motif[i] != '{') { sortie.Append(motif[i]); i++; continue; }
                 int fin = FinDuBloc(motif, i);
                 if (fin < 0) { sortie.Append(motif[i]); i++; continue; }   // accolade non fermée : littérale
-                sortie.Append(Resoudre(motif.Substring(i + 1, fin - i - 1), p));
+                string corps = motif.Substring(i + 1, fin - i - 1);
+                if (corps == "district" && p != null && p.TryGetValue(corps, out string quartier) && quartier != null) Contracter(sortie, quartier);
+                else sortie.Append(Resoudre(corps, p));
                 i = fin + 1;
             }
             return sortie.ToString();
         }
+
+        /// <summary>La contraction française au remplissage du trou `{district}` (6 des 18 quartiers commencent par « Le », « Les » ou une voyelle) :
+        /// « à Le X » → « au X », « de Les X » → « des X », « de Orsel » → « d’Orsel ». Seulement après « à » ou « de » en mot entier suivi d'une
+        /// espace ; tout autre cas ajoute le nom tel quel. Une fois pour tous les gabarits, plutôt que de réécrire les valeurs servies.</summary>
+        private static void Contracter(StringBuilder sortie, string nom)
+        {
+            string mot = MotFinal(sortie);
+            if (mot != null && nom.Length > 0)
+            {
+                bool a = mot == "à" || mot == "À";
+                bool majuscule = mot == "À" || mot == "De";
+                string article = null, reste = null;
+                if (nom.StartsWith("Le ", System.StringComparison.Ordinal)) { article = a ? "au " : "du "; reste = nom.Substring(3); }
+                else if (nom.StartsWith("Les ", System.StringComparison.Ordinal)) { article = a ? "aux " : "des "; reste = nom.Substring(4); }
+                else if (!a && CommenceParUneVoyelle(nom)) { article = "d\u2019"; reste = nom; }
+                if (article != null)
+                {
+                    sortie.Length -= mot.Length + 1;
+                    sortie.Append(majuscule ? char.ToUpperInvariant(article[0]) + article.Substring(1) : article).Append(reste);
+                    return;
+                }
+            }
+            sortie.Append(nom);
+        }
+
+        /// <summary>« à », « À », « de » ou « De » s'il est le dernier mot écrit, entier et suivi d'une espace ; sinon null.</summary>
+        private static string MotFinal(StringBuilder s)
+        {
+            int n = s.Length;
+            if (n < 2 || s[n - 1] != ' ') return null;
+            int debut = n - 1;
+            while (debut > 0 && (char.IsLetterOrDigit(s[debut - 1]) || s[debut - 1] == '-')) debut--;
+            string mot = s.ToString(debut, n - 1 - debut);
+            return mot == "à" || mot == "À" || mot == "de" || mot == "De" ? mot : null;
+        }
+
+        private static bool CommenceParUneVoyelle(string nom) =>
+            "aeiou".IndexOf(char.ToLowerInvariant(nom.Normalize(NormalizationForm.FormD)[0])) >= 0;
 
         /// <summary>Index de l'accolade fermante correspondante, en comptant les imbrications.
         /// Sans ce comptage, un `select` contenant un `plural` serait coupé à la première `}`.</summary>

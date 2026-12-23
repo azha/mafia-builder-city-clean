@@ -20,6 +20,7 @@ namespace MafiaCleanCity.Operational
     public class GetNewsFeedResponseDto
     {
         public NewsBeatDto[] beats;
+        public int total;   // le compte avant pagination (servi)
     }
 
     /// <summary>Une brève. Tout y est CLÉ : le titre, le journal, l'angle — rien n'est du texte.

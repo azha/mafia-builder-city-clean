@@ -369,8 +369,8 @@ namespace MafiaCleanCity.Operational.Tests
             // ㊳ (§G, 26/09) : la fraîcheur en mots (table 49), jamais la bande brute
             // ㊳ A3/B2 (08/10) : le quartier sous le titre, l'horodatage dans l'EN-TÊTE à droite — plus fondus dans une même ligne grise
             CollectionAssert.Contains(textes, "La Lisière", string.Join(" | ", textes));
-            CollectionAssert.Contains(textes, "ce matin", string.Join(" | ", textes));
-            Assert.IsFalse(textes.Exists(x => x.Contains("La Lisière · ce matin")), "l'horodatage n'est plus fondu dans le sous-titre : " + string.Join(" | ", textes));
+            CollectionAssert.Contains(textes, "tout frais", string.Join(" | ", textes));
+            Assert.IsFalse(textes.Exists(x => x.Contains("La Lisière · tout frais")), "l'horodatage n'est plus fondu dans le sous-titre : " + string.Join(" | ", textes));
             Assert.IsFalse(textes.Exists(x => x.Contains("fresh")), "« fresh » brut : " + string.Join(" | ", textes));
             Assert.AreEqual(0, ecran.LignesSansTexte);
             Assert.IsFalse(textes.Exists(x => x.Contains("n'a de texte") || x.Contains("sans leur texte") || x.Contains("sans son texte")),
@@ -463,7 +463,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("Le Clairon de Brennar", nom.text, "le journal par son nom servi");
             Assert.IsTrue((nom.fontStyle & TMPro.FontStyles.UpperCase) != 0 && (nom.fontStyle & TMPro.FontStyles.Bold) != 0, "capitales, gras (`.jrn b`)");
             Assert.AreEqual(DesignTokens.Current.hudMoneyGold, nom.color, "le nom du journal est or (#f2c96b)");
-            Assert.AreEqual("ce matin", quand.text);
+            Assert.AreEqual("tout frais", quand.text);
             Assert.AreEqual(20f, nom.characterSpacing, "`.jrn b{letter-spacing:.2em}`");
             Assert.IsTrue((quand.fontStyle & TMPro.FontStyles.UpperCase) != 0 && (quand.fontStyle & TMPro.FontStyles.Bold) != 0, "horodatage : capitales, gras (`.une .jrn span`)");
             Assert.AreEqual(13f, quand.characterSpacing, "`.une .jrn span{letter-spacing:.13em}`");
@@ -515,7 +515,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(2, breves.Count, "une brève par évènement de la rue");
 
             Color[] attendu = { DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudCremeSecondary };
-            string[] mots = { "ce matin", "hier" };
+            string[] mots = { "tout frais", "récent" };
             for (int i = 0; i < 2; i++)
             {
                 Transform b = breves[i];
@@ -563,7 +563,7 @@ namespace MafiaCleanCity.Operational.Tests
             float largeur1 = Monde((RectTransform)Trouver(racine, "Compteur1")).width;
             float largeur2 = Monde((RectTransform)Trouver(racine, "Compteur2")).width;
             Assert.Greater(r0.width, 1f, "anti-vacuité : la boîte a une largeur");
-            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « DANS LA RUE » n'élargit pas sa boîte");
+            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « À LA UNE » n'élargit pas sa boîte");
             Assert.AreEqual(r0.width, largeur2, 1f, "B5 : trois boîtes égales");
 
             var nombre = Trouver(Trouver(racine, "Compteur0"), "Nombre").GetComponent<TMPro.TextMeshProUGUI>();
@@ -651,15 +651,18 @@ namespace MafiaCleanCity.Operational.Tests
         private TMPro.TextMeshProUGUI Note() => hostGo.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).First(t => t.name == "Note");
 
         [UnityTest]
+        [Category("ScreenC1")]
         public IEnumerator T4_LaNote_PorteLaPhraseDeLaBande_PuisRevientALaSortie()
         {
             JournalScreenController ecran = MonterEcran();
             ecran.SetToken("jeton-de-test");
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "ambient.queue_pharmacy", "une file devant la pharmacie" } });
+            ecran.PoserQuartiersPourTest(new[] { new WorldDistrictDto { id = 16, name = "La Lisière" } });
             ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new[] { Evt("e-1") } });
             ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = new NewsBeatDto[0] });
             yield return MettreEnPage();
-            string maquette = Note().text;
-            StringAssert.Contains("c’est le seul geste que la rue accepte", maquette, "avant tout geste : la note de la maquette (cadre 131)");
+            string depart = Note().text;
+            Assert.AreEqual("À La Lisière\u00A0: une file devant la pharmacie.", depart, "avant tout geste : la note nomme la brève visée");
 
             var attendus = new[]
             {
@@ -671,17 +674,17 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (var (bande, phrase) in attendus)
             {
                 ecran.PoserAssistancePourTest(new PostAmbientAttendResponseDto { event_id = "e-1", district = "district-1", status = "attended", residue_band = bande });
-                Assert.AreEqual(phrase, Note().text, "bande « " + bande + " » : la phrase ratifiée REMPLACE la note");
+                Assert.AreEqual(phrase + "\n" + depart, Note().text, "bande « " + bande + " » : la phrase ratifiée, puis la cible suivante");
             }
 
             ecran.PoserAssistancePourTest(new PostAmbientAttendResponseDto { event_id = "e-1", status = "attended", residue_band = "huge" });
-            Assert.AreEqual(maquette, Note().text, "une bande inconnue (le domaine s'élargirait) : la note reste, jamais une phrase inventée");
+            Assert.AreEqual(depart, Note().text, "une bande inconnue (le domaine s'élargirait) : la note reste, jamais une phrase inventée");
 
             ecran.PoserAssistancePourTest(new PostAmbientAttendResponseDto { event_id = "e-1", status = "attended", residue_band = "full" });
             hostGo.SetActive(false);
             hostGo.SetActive(true);
             yield return null;
-            Assert.AreEqual(maquette, Note().text, "sortie de l'écran : la note de la maquette revient");
+            Assert.AreEqual(depart, Note().text, "sortie de l'écran : la note de départ revient");
             Assert.IsNull(ecran.DerniereAssistance, "et la réponse gardée est oubliée");
         }
 
@@ -705,7 +708,7 @@ namespace MafiaCleanCity.Operational.Tests
             yield return MettreEnPage();
             Assert.AreEqual("e-1", ecran.ProchainAAssister.event_id);
             // E5 — le compteur RENDU lit `total` (35), pas la page (2)
-            Assert.AreEqual("35", RacineEcran().transform.GetComponentsInChildren<Transform>(true).First(t => t.name == "Compteur1")
+            Assert.AreEqual("35", RacineEcran().transform.GetComponentsInChildren<Transform>(true).First(t => t.name == "Compteur0")
                 .Find("Nombre").GetComponent<TMPro.TextMeshProUGUI>().text, "« dans la rue » : le total servi, pas les 2 brèves de la page");
 
             Assert.IsFalse(ecran.EcarterApresRefus(500, "e-1"), "une panne (5xx) n'écarte rien : le geste peut être retenté");
@@ -775,6 +778,179 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(JournalScreenController.EstUnRefusDefinitif(409));
             Assert.IsTrue(JournalScreenController.EstUnRefusDefinitif(404));
             Assert.IsFalse(JournalScreenController.EstUnRefusDefinitif(401), "401 : le jeton, pas l'événement");
+        }
+
+        // ═══ Passe UX v3, O10 — J1 à J5 (design `2026-12-23-journal.md`) ══════════════════════════════════════════════════════════════════
+
+        private static AmbientEventDto EvtA(string id, string cle, int quartier) =>
+            new AmbientEventDto { event_id = id, descriptor_i18n_key = cle, district = "district-" + quartier, recency_band = "fresh" };
+
+        private static NewsBeatDto[] Unes(int n) =>
+            Enumerable.Range(0, n).Select(_ => BreveTilbey("news_beat.digest.ambient_micro.tilbey_weekly.headline")).ToArray();
+
+        private static GetRandomWorldActiveResponseDto UnMonde() => new GetRandomWorldActiveResponseDto
+            { events = new[] { new RandomWorldEventDto { template_i18n_key = "monde.cle", district = "district-16", recency_band = "fresh", phase_band = "onset" } } };
+
+        private List<string> OrdreDeLaListe() =>
+            Trouver(RacineEcran().transform, "Liste").Find("Contenu").Cast<Transform>().Where(t => t.name != "Espace")
+                .Select(t => t.name == "Section" ? "Section " + t.GetComponent<TMPro.TextMeshProUGUI>().text : t.name).ToList();
+
+        /// <summary>J1 — la rue, puis la une, puis la ville, chacune sous son intertitre ; une section vide n'en a pas. Contrôle positif : la une avant la rue ⇒ rouge.</summary>
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator J1_TroisSections_LaRueEnTete_UneSectionVideSansIntertitre()
+        {
+            JournalScreenController ecran = MonterEcran();
+            ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new[] { Evt("e-1"), Evt("e-2") } });
+            ecran.PoserLeMondePourTest(UnMonde());
+            ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = Unes(3) });
+            yield return MettreEnPage();
+            CollectionAssert.AreEqual(new[] { "Section DANS LA RUE", "Breve", "Breve", "Section À LA UNE", "Une", "Une", "Une", "Section EN COURS", "Ligne" }, OrdreDeLaListe());
+
+            ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new AmbientEventDto[0] });
+            ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = Unes(3) });
+            yield return MettreEnPage();
+            CollectionAssert.AreEqual(new[] { "Section À LA UNE", "Une", "Une", "Une", "Section EN COURS", "Ligne" }, OrdreDeLaListe(), "rue vide : deux intertitres");
+        }
+
+        /// <summary>J2 — la brève visée est À L'ÉCRAN à l'ouverture, sous le chrome, même sous dix brèves de presse. Contrôle positif : la une avant la rue ⇒ rouge à 1920.</summary>
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator J2_LaBreveVisee_EstEntiereDansLaListe_SousChrome()
+        {
+            foreach (int hauteur in new[] { 1920, 2400 })
+                using (var telephone = new TelephoneDebout(hauteur))
+                {
+                    JournalScreenController ecran = telephone.Monter<JournalScreenController>();
+                    ecran.SetToken("jeton-de-test");
+                    ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new[] { Evt("e-1"), Evt("e-2") } });
+                    ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = Unes(10) });
+                    for (int f = 0; f < 4; f++) yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    RectTransform racine = telephone.AssertPose("JournalRoot");
+                    var liste = (RectTransform)Trouver(racine, "Liste");
+                    var visee = (RectTransform)Trouver(racine, "Lisere").parent;
+                    Assert.Greater(visee.rect.height, 1f, "anti-vacuité : la brève a une hauteur rendue");
+                    Assert.IsTrue(TelephoneDebout.DansLaFenetre(liste, visee), "la brève visée est entière dans la fenêtre de la liste à 1080×" + hauteur);
+                }
+        }
+
+        /// <summary>J3 — la note nomme la brève visée (contraction comprise), la suivante après un refus ou une assistance ; dit « rue vide » sur un fil ARRIVÉ
+        /// vide seulement ; sans nom de quartier servi, la note de la maquette.</summary>
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator J3_LaNoteNommeLaBreveVisee_PuisLaSuivante_EtDitLaRueVide()
+        {
+            const string rueVide = "Rien dans vos rues pour l’instant. On n’y entend que les quartiers où vous avez un bâtiment.";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            {
+                { "ambient.micro_event.delayed_shipment", "une livraison en retard" },
+                { "ambient.micro_event.noisy_block", "un pâté de maisons bruyant" },
+                { "journal.pied.cible", "À {district}\u00A0: {breve}." },
+                { "journal.pied.rue_vide", rueVide },
+            });
+            var quartiers = new[] { new WorldDistrictDto { id = 8, name = "Le Treillis" }, new WorldDistrictDto { id = 16, name = "La Lisière" } };
+            var rue = new GetAmbientFeedResponseDto { events = new[]
+                { EvtA("e-1", "ambient.micro_event.delayed_shipment", 8), EvtA("e-2", "ambient.micro_event.noisy_block", 16) } };
+            const string premiere = "Au Treillis\u00A0: une livraison en retard.";
+            const string suivante = "À La Lisière\u00A0: un pâté de maisons bruyant.";
+            var vide = new GetNewsFeedResponseDto { beats = new NewsBeatDto[0] };
+
+            JournalScreenController ecran = MonterEcran();
+            ecran.PoserQuartiersPourTest(quartiers);
+            ecran.PoserLaRuePourTest(rue);
+            ecran.RendrePourTest(vide);   // sans jeton
+            yield return MettreEnPage();
+            string maquette = Note().text;
+            StringAssert.Contains("c’est le seul geste que la rue accepte", maquette, "sans jeton : la note de la maquette, jamais une cible");
+
+            ecran.SetToken("jeton-de-test");
+            ecran.RendrePourTest(vide);
+            Assert.AreEqual(premiere, Note().text);
+            Assert.IsTrue(ecran.EcarterApresRefus(409, "e-1"));
+            Assert.AreEqual(suivante, Note().text, "après un refus définitif : la suivante");
+
+            ecran.PoserAssistancePourTest(new PostAmbientAttendResponseDto { event_id = "e-1", status = "attended", residue_band = "full" });
+            Assert.AreEqual("On vous a vu. La rue s’en souviendra.\n" + suivante, Note().text, "la réponse de la rue ET la cible suivante");
+            Assert.IsTrue(ecran.EcarterApresRefus(409, "e-2"));
+            Assert.AreEqual("On vous a vu. La rue s’en souviendra.", Note().text, "plus de cible : la réponse seule");
+            hostGo.SetActive(false);
+            hostGo.SetActive(true);
+            yield return null;
+
+            ecran.PoserQuartiersPourTest(null);
+            ecran.RendrePourTest(vide);
+            Assert.AreEqual(maquette, Note().text, "sans nom servi : jamais « À quartier 8 »");
+
+            ecran.PoserQuartiersPourTest(quartiers);
+            ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new AmbientEventDto[0] });
+            ecran.RendrePourTest(vide);
+            Assert.AreEqual(rueVide, Note().text);
+
+            ecran.PoserLaRuePourTest(null);
+            ecran.RendrePourTest(vide);
+            Assert.AreEqual(maquette, Note().text, "fil en panne : ce n'est pas une rue vide");
+        }
+
+        private void AssertCompteurs(string moment, params (string libelle, string nombre)[] attendus)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                Transform c = Trouver(RacineEcran().transform, "Compteur" + i);
+                Assert.AreEqual(attendus[i].libelle, c.Find("Libelle").GetComponent<TMPro.TextMeshProUGUI>().text, moment + " · Compteur" + i);
+                Assert.AreEqual(attendus[i].nombre, c.Find("Nombre").GetComponent<TMPro.TextMeshProUGUI>().text, moment + " · Compteur" + i);
+            }
+        }
+
+        /// <summary>J4 — les trois compteurs prennent l'ordre des sections, dans les TROIS états ; « à la une » lit `total`. Contrôle positif : intervertir deux libellés chez un seul des trois appelants ⇒ rouge.</summary>
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator J4_LesCompteurs_DansLOrdreDesSections_EtLaUneCompteLeTotal()
+        {
+            var zeros = new[] { ("DANS LA RUE", "00"), ("À LA UNE", "00"), ("EN COURS", "00") };
+            JournalScreenController ecran = MonterEcran();
+            AssertCompteurs("initial", zeros);
+            ecran.PoserLaRuePourTest(new GetAmbientFeedResponseDto { events = new[] { Evt("e-1"), Evt("e-2") } });
+            ecran.PoserLeMondePourTest(UnMonde());
+            ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = Unes(3), total = 35 });
+            yield return MettreEnPage();
+            AssertCompteurs("servi", ("DANS LA RUE", "02"), ("À LA UNE", "35"), ("EN COURS", "01"));
+            typeof(JournalScreenController).GetMethod("RendreEtatIndisponible", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(ecran, null);
+            AssertCompteurs("indisponible", zeros);
+        }
+
+        /// <summary>J5 — la contraction au remplissage de `{district}` : les 18 noms servis après « à » et après « de », écrits en dur ; les cibles qui ne doivent PAS bouger.</summary>
+        [Test]
+        [Category("ScreenC1")]
+        public void J5_LaContraction_DesDixHuitQuartiers()
+        {
+            var cas = new[]
+            {
+                ("Les Bassins", "aux Bassins", "des Bassins"), ("Quai-Nord", "à Quai-Nord", "de Quai-Nord"), ("Sarnes", "à Sarnes", "de Sarnes"),
+                ("La Colonne", "à La Colonne", "de La Colonne"), ("Hautes-Marches", "à Hautes-Marches", "de Hautes-Marches"),
+                ("Verrier", "à Verrier", "de Verrier"), ("Saint-Brand", "à Saint-Brand", "de Saint-Brand"), ("Le Treillis", "au Treillis", "du Treillis"),
+                ("Marne-Basse", "à Marne-Basse", "de Marne-Basse"), ("Orsel", "à Orsel", "d’Orsel"), ("Les Entrepôts", "aux Entrepôts", "des Entrepôts"),
+                ("Dépôt-Est", "à Dépôt-Est", "de Dépôt-Est"), ("Le Verre", "au Verre", "du Verre"), ("Place des Comptes", "à Place des Comptes", "de Place des Comptes"),
+                ("La Chancellerie", "à La Chancellerie", "de La Chancellerie"), ("La Lisière", "à La Lisière", "de La Lisière"),
+                ("Les Friches", "aux Friches", "des Friches"), ("Pont-Gris", "à Pont-Gris", "de Pont-Gris"),
+            };
+            Assert.AreEqual(18, cas.Length);
+            string Rendre(string motif, string nom) => MafiaCleanCity.I18n.IcuFormat.Formater(motif, new Dictionary<string, string> { { "district", nom } });
+            foreach (var (nom, avecA, avecDe) in cas)
+            {
+                Assert.AreEqual("parti " + avecA + ".", Rendre("parti à {district}.", nom));
+                Assert.AreEqual("venu " + avecDe + ".", Rendre("venu de {district}.", nom));
+            }
+            Assert.AreEqual("Au Treillis", Rendre("À {district}", "Le Treillis"), "début de phrase");
+            Assert.AreEqual("Des Friches", Rendre("De {district}", "Les Friches"));
+            Assert.AreEqual("D’Orsel", Rendre("De {district}", "Orsel"));
+            Assert.AreEqual("guide Le Treillis", Rendre("guide {district}", "Le Treillis"), "« de » n'est pas un mot entier dans « guide »");
+            Assert.AreEqual("— Le Treillis", Rendre("— {district}", "Le Treillis"));
+            Assert.AreEqual("made in Le Treillis", Rendre("made in {district}", "Le Treillis"));
+            Assert.AreEqual("de Le Verre", MafiaCleanCity.I18n.IcuFormat.Formater("de {enseigne}", new Dictionary<string, string> { { "enseigne", "Le Verre" } }),
+                "seul le trou `district` se contracte");
+            Assert.AreEqual("de {district}", MafiaCleanCity.I18n.IcuFormat.Formater("de {district}", null), "valeur absente : le trou reste visible");
         }
 
         // ── Le semis de capture (f2 12/11) : ses parties PURES. Le semis lui-même écrit dans la pile et ne se joue qu'au créneau, par la capture. ──
