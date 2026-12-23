@@ -134,7 +134,7 @@ qu'elle diverge, ce fichier devra être corrigé (et potentiellement une 4e cons
   design — m-49/m-53). Repli GRACIEUX sur la valeur brute si le nom réel diverge — voir
   `ChaineDApproResolvers`.
 - État « livrée » (point 3 ci-dessus) : copie à valider dès qu'une maquette existe.
-- `quantity_units` de la commande : posé à 1 (pis-aller — aucune UI de quantité dans la
+- `quantity_units` de la commande : REMPLACÉ le 23/12 (L2-a) par `units_per_batch` servi. Historique : posé à 1 (pis-aller — aucune UI de quantité dans la
   maquette). À confirmer/ajuster si le produit veut une quantité différente par défaut.
 - `Tools/juge-visuel/ecran_appro/dossier.md` : sections capture/échelle/écarts non remplies
   (éditeur non lancé). À invoquer via le skill `juge-visuel` dès qu'une capture réelle existe.

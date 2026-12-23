@@ -279,7 +279,99 @@ namespace MafiaCleanCity.Operational.Tests
                 price_trend_bucket = prixBucket,
                 scarcity_active = penurie,
                 supplier_pressure_bucket = pressionBucket,
+                units_per_batch = 2,
+                order_cost_cents_for_batch = "12000",
             };
+        }
+
+        private static string Montant(string centimes) =>
+            MafiaCleanCity.Shell.Argent.DepuisCentimes(centimes, MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr");
+
+        // ═══ L2-a — commander de quoi faire UNE cuisson, dire le prix, montrer le solde ═══════
+
+        [Test]
+        public void EcranApproL1_LaQuantiteSuitLaCleServie_EtRienNePartSansQuantiteNiDevis()
+        {
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            Assert.AreEqual(2, ChaineDApproScreenController.CorpsDeCommande(dto).quantity_units);
+            dto.units_per_batch = 3;
+            Assert.AreEqual(3, ChaineDApproScreenController.CorpsDeCommande(dto).quantity_units, "la quantité SUIT la clé");
+            Assert.AreEqual("PYRALIN", ChaineDApproScreenController.CorpsDeCommande(dto).precursor_type);
+            dto.units_per_batch = 0;
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans quantité : aucun envoi");
+            dto.units_per_batch = 2;
+            dto.order_cost_cents_for_batch = "";
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans devis : aucun envoi");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranApproL2_DevisEtPrixLusALEcran_BoutonMortSansDevis()
+        {
+            var ecran = MonterEcran();
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            dto.unit_price_cents = "6000";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, Montant("12000") + " partent du compte.", "le devis, près du geste");
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte · " + Montant("6000"), "le prix d'une unité, à côté de la tendance");
+            Assert.IsTrue(Trouver(RacineEcran().transform, "Geste").GetComponent<Button>().interactable);
+
+            dto.order_cost_cents_for_batch = null;
+            ecran.RendrePourTest(dto);
+            yield return null;
+            Transform geste = Trouver(RacineEcran().transform, "Geste");
+            Assert.IsFalse(geste.GetComponent<Button>().interactable, "sans devis : bouton inactif");
+            Assert.IsNull(Trouver(geste, "Legende"), "sans devis : aucun montant");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranApproL3_LaRepliqueNeSeDitQueLEtagereVide()
+        {
+            var ecran = MonterEcran();
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            dto.precursor_type = "THALMITE";   // réplique générique, sans roster
+            ecran.RendrePourTest(dto);
+            yield return null;
+            Assert.IsNotNull(Trouver(RacineEcran().transform, "Replique"), "contrôle positif : étagère vide ⇒ la réplique");
+            dto.stock_band = "LOW";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            yield return null;
+            Assert.IsNull(Trouver(RacineEcran().transform, "Replique"), "TD-1598 : il en reste ⇒ pas de « il n’y en a plus »");
+        }
+
+        /// <summary>Le geste de bout en bout, contre le vrai back : le solde rendu est celui du serveur, sur l'écran ET dans la
+        /// barre du haut. ⚠️ Exige une pile qui porte prix-exacts P3 ; sans elle le test se déclare IGNORÉ, il ne prouve rien.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproL4_ApresLaCommande_LeSoldeEstDit_EtLaBarreDuHautRelit()
+        {
+            yield return OuvrirJoueurFrais();
+            var ecran = MonterEcran();
+            ecran.SetToken(token);
+            yield return ecran.Charger();
+            Assert.IsNotNull(ecran.DernierChargement, "la fiche n'est pas chargée : " + ecran.DerniereErreur);
+            if (ChaineDApproScreenController.CorpsDeCommande(ecran.DernierChargement) == null)
+                Assert.Ignore("pile sans prix-exacts P3 : ni units_per_batch ni devis servis — L2-a NON vérifié de bout en bout");
+
+            var hote = new GameObject("L4_TopBar", typeof(RectTransform));
+            try
+            {
+                var barre = hote.AddComponent<MafiaCleanCity.Shell.TopBarController>();
+                yield return barre.Load(token, false, 1);
+                string avant = barre.RenderedCashText;
+
+                yield return ecran.PasserCommandeEtRecharger();
+                Assert.IsNotEmpty(ecran.SoldeApresCommande, "pas de cash_cents_after : " + ecran.DerniereErreur);
+                CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");
+
+                string attendu = MafiaCleanCity.Shell.TopBarController.FormatCash(ecran.SoldeApresCommande,
+                    barre.CurrentMe != null ? barre.CurrentMe.locale : null);
+                Assert.AreNotEqual(attendu, avant, "prémisse : le débit change le texte du HUD");
+                float fin = Time.realtimeSinceStartup + 10f;
+                while (barre.RenderedCashText != attendu && Time.realtimeSinceStartup < fin) yield return null;
+                Assert.AreEqual(attendu, barre.RenderedCashText, "la barre du haut n'a pas relu le portefeuille");
+            }
+            finally { Object.DestroyImmediate(hote); }
         }
 
         [UnityTest]
@@ -350,7 +442,7 @@ namespace MafiaCleanCity.Operational.Tests
             var lib = Trouver(geste, "Libelle").GetComponent<TMPro.TextMeshProUGUI>();
             var leg = Trouver(geste, "Legende").GetComponent<TMPro.TextMeshProUGUI>();
             Assert.AreEqual("EN COMMANDER", lib.text);
-            Assert.AreEqual("ça part du compte tout de suite", leg.text, "B3 : la note de droite du geste (cadre 48)");
+            Assert.AreEqual(Montant("12000") + " partent du compte.", leg.text, "B3 : la note de droite du geste (cadre 48)");
             Assert.Greater(Monde(leg.rectTransform).center.x, Monde(lib.rectTransform).center.x, "B3 : à DROITE du libellé");
             Assert.Less(Monde(leg.rectTransform).xMax, Monde((RectTransform)geste).xMax, "B3 : dans le geste");
 

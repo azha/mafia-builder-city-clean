@@ -1077,7 +1077,7 @@ namespace MafiaCleanCity.Operational
         {
             // ⚠️ `cargo_grams: 1` — pis-aller minimal, AUCUNE UI de quantité dans la maquette
             // (m-54..m-58 : un bouton, zéro sélecteur) — même idiome que `ChaineDApproScreenController.
-            // PasserCommandeCoroutine` (`quantity_units: 1`).
+            // PasserCommandeCoroutine` avant L2-a (là-bas, `units_per_batch` servi depuis le 23/12).
             var body = new PostOperationalDistributionDispatchBody
             {
                 from_building_id = FromBuildingId,

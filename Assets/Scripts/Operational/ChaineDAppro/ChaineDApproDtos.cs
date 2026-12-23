@@ -8,7 +8,7 @@ namespace MafiaCleanCity.Operational
     // (voir implementation-notes.md § Deviations : `building_id` obligatoire, 9 clés et non 5,
     // `nodes` vide) — ce fichier suit les mesures, pas la note qui les précédait.
 
-    /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse, 9 clés mesurées.
+    /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse : 9 clés mesurées, plus les 3 du devis (lot prix-exacts P3, L2-a).
     /// R2.2 — aucun champ ici n'est une projection P5 réduite : les trois « bandes »
     /// (`stock_band`/`price_trend_bucket`/`supplier_pressure_bucket`) sont des scalaires DE
     /// NAISSANCE côté back (un bucket fermé, pas une liste qu'on aurait comptée) — les résolveurs
@@ -30,18 +30,24 @@ namespace MafiaCleanCity.Operational
         public bool scarcity_active;           // mesuré false sur ce compte
         public string supplier_pressure_bucket; // mesuré "FRESH" — domaine ANNONCÉ (message d'erreur
                                                  // du 2026-09-03) : FRESH | USED | STRAINED, fermé
+        // P3 (L2-a) : absents d'une pile sans P3 ⇒ `null` / `0` ⇒ aucune commande possible (`CorpsDeCommande`).
+        public string unit_price_cents;                 // centimes (chaîne BigInt), une unité au cours lu
+        public int units_per_batch;                     // ce qu'UNE cuisson consomme
+        public string order_cost_cents_for_batch;       // devis de `units_per_batch`, jamais recalculé ici
     }
 
     [Serializable] public class GetOperationalPrecursorsPayload { public GetOperationalPrecursorsResponseDto data; }
     [Serializable] public class GetOperationalPrecursorsEnvelope { public GetOperationalPrecursorsPayload payload; }
 
-    /// <summary>`POST /v1/operational/precursors/order` — réponse mesurée : UNE seule clé.
-    /// Ni la fiche rafraîchie ni l'état du bon de commande : pour les connaître, il faut re-lire
+    /// <summary>`POST /v1/operational/precursors/order` — `order_id`, plus le débit et le solde (prix-exacts P3).
+    /// Pas la fiche rafraîchie ni l'état du bon de commande : pour les connaître, il faut re-lire
     /// `GET .../precursors` (patron `DeclareRuleResponseDto` de ㊲, même forme de contrat).</summary>
     [Serializable]
     public class PostOperationalPrecursorsOrderResponseDto
     {
         public string order_id;
+        public string order_cost_cents;    // centimes débités
+        public string cash_cents_after;    // solde après le débit
     }
 
     [Serializable] public class PostOperationalPrecursorsOrderPayload { public PostOperationalPrecursorsOrderResponseDto data; }
@@ -49,10 +55,8 @@ namespace MafiaCleanCity.Operational
 
     /// <summary>Corps envoyé à `POST /v1/operational/precursors/order` — mesuré :
     /// `{building_id, precursor_type, quantity_units}`.
-    /// ⚠️ `quantity_units` — AUCUNE UI de quantité dans la maquette (m-48..m-53 : un seul bouton
-    /// « EN COMMANDER », zéro sélecteur). Le pis-aller retenu (1 unité) est posé au site d'appel
-    /// (`ChaineDApproScreenController.PasserCommandeCoroutine`), pas ici — voir
-    /// implementation-notes.md § Deviations.</summary>
+    /// `quantity_units` : la maquette n'a pas de sélecteur — c'est `units_per_batch`, de quoi faire UNE cuisson
+    /// (`ChaineDApproScreenController.CorpsDeCommande`, L2-a).</summary>
     [Serializable]
     public class PostOperationalPrecursorsOrderBody
     {

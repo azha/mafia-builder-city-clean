@@ -260,6 +260,7 @@ namespace MafiaCleanCity.Operational
             DerniereErreur = null;
             PhraseDuRefus = null;
             DernierCodeErreur = 0;
+            SoldeApresCommande = null;
 
             string buildingId = null;
             string errBuilding = null;
@@ -419,7 +420,27 @@ namespace MafiaCleanCity.Operational
             RendreTitre(dto, enCours, arrivee);
             RendreFiche(dto, enCours, arrivee);
             RendrePied(dto, enCours, arrivee);
+            RendreSolde();
         }
+
+        /// <summary>`cash_cents_after` de la dernière commande passée sur cet écran, ou `null`.</summary>
+        public string SoldeApresCommande { get; private set; }
+
+        /// <summary>« Il vous reste {montant}. », sous le pied, après une commande.</summary>
+        private void RendreSolde()
+        {
+            if (string.IsNullOrEmpty(SoldeApresCommande)) return;
+            TextMeshProUGUI reste = NouveauTexteFiche(piedRoot, "Solde",
+                Libelle.GabaritExigeant("appro.bloc.il_vous_reste", "Il vous reste {montant}.", Montant(SoldeApresCommande), "montant"), 8.6f,
+                DesignTokens.Current.onSurfaceSecondary, false);
+            reste.enableWordWrapping = true;
+            TrackText(reste.text);
+        }
+
+        /// <summary>Le paramètre `{montant}` : des centimes SERVIS, formatés.</summary>
+        private static System.Collections.Generic.Dictionary<string, string> Montant(string centimes) =>
+            new System.Collections.Generic.Dictionary<string, string>
+                { { "montant", Argent.DepuisCentimes(centimes, ChaineDApproFeuille.LocaleDArgent()) } };
 
         private void RendreTitre(GetOperationalPrecursorsResponseDto dto, bool enCours, bool arrivee)
         {
@@ -489,7 +510,11 @@ namespace MafiaCleanCity.Operational
             ConstruireLigne(ficheRoot, "ce_qu_il_en_reste", "CE QU'IL EN RESTE", valeurStock,
                 dto.stock_band == "NONE" ? RougeDuBon : EncreSombre);
 
-            ConstruireLigne(ficheRoot, "le_prix", "LE PRIX", ChaineDApproResolvers.TextePrix(dto.price_trend_bucket),
+            // le prix d'une unité à côté de la tendance (L2-a ; placement provisoire, TD-1565)
+            string valeurPrix = ChaineDApproResolvers.TextePrix(dto.price_trend_bucket);
+            if (!string.IsNullOrEmpty(dto.unit_price_cents))
+                valeurPrix += " · " + Argent.DepuisCentimes(dto.unit_price_cents, ChaineDApproFeuille.LocaleDArgent());
+            ConstruireLigne(ficheRoot, "le_prix", "LE PRIX", valeurPrix,
                 ChaineDApproResolvers.CouleurPrix(dto.price_trend_bucket, RougeDuBon, VertBon, EncreSombre));
 
             ConstruireLigne(ficheRoot, "le_fournisseur", "LE FOURNISSEUR",
@@ -601,7 +626,8 @@ namespace MafiaCleanCity.Operational
                 // y mettre {nom} aurait changé la clé. Elle est donc FIGÉE (`CleRepliqueNestor`), et {nom} = le lieutenant RÉEL du labo
                 // (le premier de ses lieutenants servis présent au roster) ; aucun ⇒ la réplique ne s'affiche pas.
                 string replique = null;
-                if (estPyralin)
+                if (dto.stock_band != "NONE") { /* TD-1598 : « l'étagère est vide » ne se dit que vide */ }
+                else if (estPyralin)
                 {
                     string nom = LieutenantDuLabo(Roster, LieutenantsDuLabo);
                     if (nom != null)
@@ -629,13 +655,15 @@ namespace MafiaCleanCity.Operational
             // cause 3 (CLIENT-3 ㉚ M4, 07/10) : « CTA sombre cerné d'or, libellé or / aplat or plein, encre sombre — gros bouton jaune » : la forme `.geste` de SON cadre (`.appr6 .geste` : fond #241c11,
             // cerne #5a4a2a, libellé #d9ab4e) — pas la `.cta6` des écrans de lecture. ㉚ B3 (juge du 07/10) : et sa LÉGENDE `small` à droite (cadre 48 :
             // « ça part du compte tout de suite ») — `PiedDEcran.Geste` pose les deux, comme ㉞ Carnet.
+            bool commandable = CorpsDeCommande(dto) != null;   // sans quantité ni devis : bouton mort, aucun montant
             Button b = PiedDEcran.Geste(piedRoot, Px, DesignTokens.Current.primaryFont,
                 Libelle.De("appro", "bouton", "EN COMMANDER"),
-                Libelle.De("appro", "bouton", "ça part du compte tout de suite"),
-                PiedDEcran.Etat.Allume, PasserCommande);
+                commandable ? Libelle.GabaritExigeant("appro.bloc.commande_part_du_compte", "{montant} partent du compte.", Montant(dto.order_cost_cents_for_batch), "montant") : null,
+                commandable ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Mort, commandable ? PasserCommande : (System.Action)null);
             TextMeshProUGUI libBouton = b.transform.Find("Libelle").GetComponent<TextMeshProUGUI>();
             TrackText(libBouton.text);
-            TrackText(b.transform.Find("Legende").GetComponent<TextMeshProUGUI>().text);
+            Transform legende = b.transform.Find("Legende");
+            if (legende != null) TrackText(legende.GetComponent<TextMeshProUGUI>().text);
             boutonCommanderTexte = libBouton;
             boutonCommander = b;
         }
@@ -1074,26 +1102,35 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `PasserCommande()`.</summary>
         public IEnumerator PasserCommandeEtRecharger() => PasserCommandeCoroutine();
 
+        /// <summary>Le corps de la commande : de quoi faire UNE cuisson (`units_per_batch`, la maquette n'a pas de sélecteur).
+        /// `null` sans quantité ou sans devis servi ⇒ aucun envoi : jamais un 422, jamais un débit non annoncé. Pure.</summary>
+        public static PostOperationalPrecursorsOrderBody CorpsDeCommande(GetOperationalPrecursorsResponseDto dto)
+        {
+            if (dto == null || dto.units_per_batch < 1 || string.IsNullOrEmpty(dto.order_cost_cents_for_batch)) return null;
+            return new PostOperationalPrecursorsOrderBody
+            {
+                building_id = dto.building,
+                precursor_type = dto.precursor_type,
+                quantity_units = dto.units_per_batch,
+            };
+        }
+
         private IEnumerator PasserCommandeCoroutine()
         {
-            // ⚠️ `quantity_units` — AUCUNE UI de quantité dans la maquette (m-48..m-53 : un seul
-            // bouton, zéro sélecteur). Pis-aller : 1 unité, la plus petite commande possible —
-            // voir `PostOperationalPrecursorsOrderBody` et implementation-notes.md § Deviations.
-            var body = new PostOperationalPrecursorsOrderBody
-            {
-                building_id = BuildingIdDecouvert,
-                precursor_type = DernierChargement.precursor_type,
-                quantity_units = 1,
-            };
+            PostOperationalPrecursorsOrderBody body = CorpsDeCommande(DernierChargement);
+            if (body == null) yield break;
             string erreur = null;
+            string solde = null;
             yield return client.PostOperationalPrecursorsOrder(token, body,
-                dto => { /* réponse = seulement order_id (mesuré) — on relit la route 1 pour l'état */ },
+                dto => solde = dto?.cash_cents_after,
                 (code, msg) => erreur = $"{code}: {msg}");
             if (erreur != null)
             {
                 DerniereErreur = erreur;
                 yield break;
             }
+            SoldeApresCommande = solde;          // rendu par `RendreSolde`, après la relecture qui vide le pied
+            RelectureDuPortefeuille.Demander();  // la barre du haut relit ; hors shell, personne n'écoute
             // « Puis re-lit la route 1 » (brief §2) — pas `Charger()` : le bâtiment est déjà connu,
             // re-découvrir coûterait 1 à 2 appels inutiles.
             yield return RechargerPrecurseurs();

@@ -24,6 +24,7 @@ namespace MafiaCleanCity.Shell
             "JetonDeStructure.Connu",
             "JetonDeStructure.Utilises",
             "JetonDeStructure.PlafondAtteint",
+            "RelectureDuPortefeuille.Abonne",   // L2-a : la barre du haut s'abonne, ㉚ demande
             "PhaseDeSession.DayPhase",   // classe « moment en dur » (26/09) : la phase servie à l'ouverture
             // E2a (08/10) : la régie de mouvement publiée par le shell, son niveau et les sources du « Mouvement réduit »
             "RegieMouvement.Courante",
@@ -48,14 +49,16 @@ namespace MafiaCleanCity.Shell
             ShellChrome.TopInsetPx == 0f && ShellChrome.BottomInsetPx == 0f
             && !JetonDeStructure.Connu && JetonDeStructure.Utilises == 0 && !JetonDeStructure.PlafondAtteint
             && PhaseDeSession.DayPhase == null
-            && RegieMouvement.Courante == null && RegieMouvement.SansRegie == 0;
+            && RegieMouvement.Courante == null && RegieMouvement.SansRegie == 0
+            && RelectureDuPortefeuille.Abonne == null;
 
         /// <summary>Ce qui est publié, pour qu'un journal NOMME l'état laissé (vide si <see cref="Vierge"/>).</summary>
         public static string Decrire()
         {
             if (Vierge) return string.Empty;
             return $"insets haut={ShellChrome.TopInsetPx} bas={ShellChrome.BottomInsetPx} · jeton connu={JetonDeStructure.Connu} " +
-                   $"utilisés={JetonDeStructure.Utilises} plafond={JetonDeStructure.PlafondAtteint} phase={PhaseDeSession.DayPhase}";
+                   $"utilisés={JetonDeStructure.Utilises} plafond={JetonDeStructure.PlafondAtteint} phase={PhaseDeSession.DayPhase} " +
+                   $"portefeuille abonné={RelectureDuPortefeuille.Abonne != null}";
         }
 
         /// <summary>⛔ Réservé aux tests et à `MafiaCI` : l'état « aucun shell n'a tourné ».</summary>
@@ -63,6 +66,7 @@ namespace MafiaCleanCity.Shell
         {
             ShellChrome.PublierInsets(0f, 0f);
             JetonDeStructure.OublierPourTest();
+            RelectureDuPortefeuille.Abonne = null;
             PhaseDeSession.Oublier();
             RegieMouvement.Oublier();   // la régie du shell (retirée du registre), celle d'un test (détruite), le niveau et le compteur
             MouvementReduit.OublierPourTest();

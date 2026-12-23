@@ -562,6 +562,8 @@ namespace MafiaCleanCity.Shell
 
         private DashboardClient client;
         private bool initialized;
+        private string tokenDuPortefeuille;
+        private System.Action abonnementAuPortefeuille;
 
         private void Awake() => EnsureInitialized();
 
@@ -586,12 +588,42 @@ namespace MafiaCleanCity.Shell
             OpenedGameDay = openedGameDay;
 
             yield return client.GetMe(token, dto => CurrentMe = dto, (code, msg) => MeError = $"{code}: {msg}");
-            yield return client.GetWallet(token, dto => CurrentWallet = dto, (code, msg) => WalletError = $"{code}: {msg}");
+            yield return LirePortefeuille(token);
 
             if (this == null) yield break; // torn down mid-fetch (mirrors DashboardController's own guard)
 
             Render();
             Loaded = true;
+
+            // Un écran qui vient de faire payer demande une relecture (`RelectureDuPortefeuille`). `=` et jamais `+=` :
+            // `Load` est ré-entrant (« Réessayer ») avec un token neuf, le dernier gagne.
+            tokenDuPortefeuille = token;
+            if (abonnementAuPortefeuille == null) abonnementAuPortefeuille = RelireLePortefeuille;
+            RelectureDuPortefeuille.Abonne = abonnementAuPortefeuille;
+        }
+
+        private IEnumerator LirePortefeuille(string token)
+        {
+            yield return client.GetWallet(token, dto => CurrentWallet = dto, (code, msg) => WalletError = $"{code}: {msg}");
+        }
+
+        private void RelireLePortefeuille()
+        {
+            if (this != null && isActiveAndEnabled) StartCoroutine(RechargerLePortefeuille(tokenDuPortefeuille));
+        }
+
+        private IEnumerator RechargerLePortefeuille(string token)
+        {
+            WalletError = null;
+            yield return LirePortefeuille(token);
+            if (this == null) yield break;
+            Render();
+        }
+
+        private void OnDestroy()
+        {
+            // on ne retire que SON abonnement : une barre neuve a pu prendre la place
+            if (RelectureDuPortefeuille.Abonne == abonnementAuPortefeuille) RelectureDuPortefeuille.Abonne = null;
         }
 
         private void Render()
