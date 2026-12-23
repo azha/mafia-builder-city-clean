@@ -168,7 +168,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private HttpListener ecouteur;
 
         /// <summary>Un « back » local : route exacte ⇒ corps, le reste ⇒ 503. Rend son adresse.</summary>
-        private string Servir(Dictionary<string, string> routes)
+        private string Servir(Dictionary<string, string> routes, string routeLente = null)
         {
             var libre = new TcpListener(IPAddress.Loopback, 0);
             libre.Start();
@@ -185,6 +185,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     HttpListenerContext ctx = l.EndGetContext(ar);
                     Suivante();
+                    if (ctx.Request.Url.AbsolutePath == routeLente) System.Threading.Thread.Sleep(600);   // fil du serveur, déjà réarmé
                     bool connue = routes.TryGetValue(ctx.Request.Url.AbsolutePath, out string corps);
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? corps : "");
                     ctx.Response.StatusCode = connue ? 200 : 503;
@@ -242,6 +243,33 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("120000", ecran.PrixDuPointDeVenteCents);
             yield return null;
             Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "Acheter un coin de vente · 1" + Fine + "200" + Fine + "€"));
+        }
+
+        /// <summary>㉝ : deux sites touchés de suite, le premier répond APRÈS le second ⇒ la fiche garde le prix du site visé.</summary>
+        [UnityTest]
+        public IEnumerator P6c_Raser_LaReponseEnRetardDUnAutreSite_NeChangePasLePrix()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            string Fiche(string cents) => Corps("\"output_to_friction_ratio_bucket\":\"good\",\"decommission_cost_cents\":\"" + cents + "\"");
+            const string lente = "/v1/friction/nodes/lent";
+            AdresseDuBack.PoserPourTest(Servir(new Dictionary<string, string> { [lente] = Fiche("110000"), ["/v1/friction/nodes/vif"] = Fiche("220000") }, lente));
+            var hote = new GameObject("Demolition", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<DemolitionScreenController>();
+            ecran.SetToken("jeton");
+            var sites = new[] { new DistrictBuildingDto { building = "lent", block_id = 1501 }, new DistrictBuildingDto { building = "vif", block_id = 1502 } };
+            ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light" }, batiments: sites, jetonDepense: false);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Global);
+            yield return null;
+            Button Site(string nom) => Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).Single(b => b.transform.parent != null && b.transform.parent.name == nom);
+            Button lent = Site("Site_1501"), vif = Site("Site_1502");
+            lent.onClick.Invoke();
+            vif.onClick.Invoke();   // même frame : l'ancien rendu n'est détruit qu'à sa fin
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (ecran.DerniereFiche == null && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.AreEqual("220000", ecran.DerniereFiche?.decommission_cost_cents, "le site visé");
+            float attente = Time.realtimeSinceStartup + 1.5f;   // au-delà du retard : la réponse du premier site est arrivée
+            while (Time.realtimeSinceStartup < attente) yield return null;
+            Assert.AreEqual("220000", ecran.DerniereFiche?.decommission_cost_cents, "la réponse en retard de l'autre site est ignorée");
         }
 
         [Test]

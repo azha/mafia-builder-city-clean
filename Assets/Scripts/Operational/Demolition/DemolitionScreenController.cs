@@ -1031,9 +1031,13 @@ namespace MafiaCleanCity.Operational
             refusAffiche = null;
             EtatCourant = EtatEcran.Fiche;
             Rendre();
-            yield return client.GetFrictionNodes(token, b.building,
-                d => DerniereFiche = d,
-                r => refusAffiche = r.AAfficher);
+            // Une réponse en retard ne s'affiche que si CE site est encore visé : sinon la fiche dirait le prix d'un autre, devant un geste irréversible.
+            GetFrictionNodesResponseDto fiche = null;
+            string refus = null;
+            yield return client.GetFrictionNodes(token, b.building, d => fiche = d, r => refus = r.AAfficher);
+            if (batimentVise != b) yield break;
+            DerniereFiche = fiche;
+            refusAffiche = refus;
             Rendre();
         }
 
