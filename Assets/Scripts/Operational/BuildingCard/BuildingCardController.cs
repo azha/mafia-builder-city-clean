@@ -491,7 +491,8 @@ namespace MafiaCleanCity.Operational
             gesteDuPupitreEnVol = true;
             try
             {
-                if (EtatDesCoins == EtatCoins.NonLus)
+                // Pas seulement `NonLus` : une relecture hors verrou (« Réparer ») peut avoir posé `Aucun` avant de redessiner le bouton.
+                if (EtatDesCoins != EtatCoins.Disponibles)
                 {
                     yield return RefreshCoinDeVente();
                     if (Destroyed) yield break;

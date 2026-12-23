@@ -26,6 +26,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   S4  coins non lus ⇒ relus AVANT l'envoi · S5 relus et vides ⇒ rien ne part, la ligne remplace le bouton
     //   S6  relecture ratée ⇒ rien ne part, la phrase le dit, le bouton reste et le verrou retombe
     //   S7  refus ⇒ la raison servie suit la phrase, et la fiche est relue quand même
+    //   S8  toucher en état « aucun coin » (relecture concurrente) ⇒ relus, jamais de plantage
     [Category("FicheBatiment")]
     public class FaireSortirPlayModeTests
     {
@@ -221,7 +222,8 @@ namespace MafiaCleanCity.CityMap.Tests
             for (int i = 0; i < 30; i++) yield return null;   // un second envoi aurait le temps de partir
             CollectionAssert.AreEqual(new[] { EnvoiAttendu }, Envois());
             Assert.AreEqual(1, Relectures());
-            Assert.AreEqual(Coins.Disponibles, fiche.EtatDesCoins, "la relecture relit aussi les coins");
+            Assert.AreEqual(1, Recues().Count(x => x == "GET /v1/operational/dealers"), "charger la fiche d'un labo lit les coins, une fois");
+            Assert.AreEqual("La Lisière", fiche.CoinDeVente?.district_name);
         }
 
         [UnityTest]
@@ -241,7 +243,8 @@ namespace MafiaCleanCity.CityMap.Tests
             corpsDesCoins = "{\"payload\":{\"data\":{\"dealers\":[]}}}";
             var (fiche, r) = Rendre(null, baseUrl: DemarrerLeBack());
             Bouton(r).onClick.Invoke();
-            yield return Attendre(() => fiche.EtatDesCoins == Coins.Aucun, "les coins relus");
+            yield return Attendre(() => Blocs(r).Contains(PasDeCoin), "la fiche redessinée");
+            Assert.AreEqual(Coins.Aucun, fiche.EtatDesCoins);
             Assert.IsEmpty(Envois());
             Assert.IsNull(Bouton(r));
             CollectionAssert.AreEqual(new[] { PasDeCoin }, Blocs(r));
@@ -261,6 +264,19 @@ namespace MafiaCleanCity.CityMap.Tests
             Bouton(r).onClick.Invoke();
             yield return Attendre(() => Relectures() > 0 && fiche.CardLoaded, "le second essai");
             CollectionAssert.AreEqual(new[] { EnvoiAttendu }, Envois(), "le verrou est retombé");
+        }
+
+        // Revue ⊥ r1 (B1) : une relecture hors verrou a posé `Aucun`, le bouton d'avant est encore touchable.
+        [UnityTest]
+        public IEnumerator S8_ToucheEnEtatAucun_RelitAuLieuDePlanter()
+        {
+            corpsDesCoins = DeuxCoins;
+            var (fiche, r) = Rendre(new DealerDto[0], baseUrl: DemarrerLeBack());
+            Assert.AreEqual(Coins.Aucun, fiche.EtatDesCoins);
+            fiche.StartCoroutine(fiche.FaireSortirLaMarchandise());
+            yield return Attendre(() => Relectures() > 0 && fiche.CardLoaded, "la relecture");
+            CollectionAssert.AreEqual(new[] { "GET /v1/operational/dealers", EnvoiAttendu }, Recues().Take(2).ToArray());
+            Assert.IsNotNull(Bouton(r));
         }
 
         [UnityTest]

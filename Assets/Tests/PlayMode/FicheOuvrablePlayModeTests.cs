@@ -89,7 +89,7 @@ namespace MafiaCleanCity.Operational.Tests
             return res;
         }
 
-        /// <summary>Exceptions EXACTES, nommées — AUCUNE : « Faire sortir la marchandise » est câblé vers ㉘ (f2 26/09).</summary>
+        /// <summary>Exceptions EXACTES, nommées — AUCUNE : « Faire sortir la marchandise » envoie au coin de vente (23/12).</summary>
         private static readonly string[] ExceptionsNommees = new string[0];
 
         [Test]
