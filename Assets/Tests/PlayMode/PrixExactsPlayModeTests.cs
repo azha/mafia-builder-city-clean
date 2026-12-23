@@ -241,7 +241,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("120000", fiche.LastActionOutcome.DebitCents);
             Assert.AreEqual("880000", fiche.LastActionOutcome.SoldeApresCents);
             Assert.AreEqual("Précurseur commandé. Il vous reste 8" + Fine + "800" + Fine + "€.",
-                BuildingCardController.LigneDeCommande(fiche.LastActionOutcome));
+                hote.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
             Assert.AreEqual("Précurseur commandé", BuildingCardController.LigneDeCommande(new ActionOutcome { Ok = true }), "solde absent : sans montant");
             Assert.AreEqual(1, relectures, "la barre du haut relit");
         }

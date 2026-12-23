@@ -278,6 +278,7 @@ namespace MafiaCleanCity.Operational.Tests
             // ② lot 2 : le précurseur commandé est celui que le back SERT pour ce labo (`precursors?building_id`), plus « PYRALIN »
             // écrit dans le client.
             Assert.IsNotNull(controller.CurrentPrecursors, "le labo a lu son étagère (`precursors?building_id`)");
+            yield return controller.LoadBuilding(labId);   // le cours bouge : le devis se relit juste avant l'appui
             string devis = controller.CurrentPrecursors.order_cost_cents_for_ten_units;
             Assert.IsNotEmpty(devis, "le back sert le devis des 10 unités");
             yield return controller.OrderPrecursor(controller.CurrentPrecursors.precursor_type, BuildingCardController.UnitesDuPupitre);
