@@ -97,6 +97,21 @@ namespace MafiaCleanCity.Operational.Tests
             return l.ToArray();
         }
 
+        private static int Lignes(ExceptionDetailController.CarteTouchable carte, string texte) =>
+            carte.Bouton.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Count(t => t.text == texte);
+
+        // Le back sert `"cost_cents":null` sur les issues gratuites : le corps passe par l'enveloppe réelle du client.
+        [Test]
+        public void L3b_CostCents_NullAbsentZeroEtMontant_LusDuCorps()
+        {
+            const string corps = "{\"payload\":{\"data\":{\"exceptions\":[{\"exception_id\":\"e-1\",\"candidate_actions\":["
+                + "{\"id\":\"a\",\"cost_cents\":null},{\"id\":\"b\"},{\"id\":\"c\",\"cost_cents\":0},{\"id\":\"d\",\"cost_cents\":30000}],"
+                + "\"suggested_action\":{\"id\":\"a\",\"cost_cents\":null}}]}}}";
+            ExceptionCardDto carte = UnityEngine.JsonUtility.FromJson<ExceptionQueueEnvelope>(corps).payload.data.exceptions.Single();
+            CollectionAssert.AreEqual(new[] { 0, 0, 0, 30000 }, carte.candidate_actions.Select(x => x.cost_cents).ToArray());
+            Assert.AreEqual(0, carte.suggested_action.cost_cents);
+        }
+
         // L3 « En commander » + la ligne de coût de L2-b : le montant servi est lu AVANT l'appui ; le 200 d'une issue payante fait relire
         // la barre du haut, celui d'une issue gratuite non.
         [UnityTest]
@@ -123,13 +138,28 @@ namespace MafiaCleanCity.Operational.Tests
                     yield return null;
                     if (Trouver(d, "order_precursor", false) == null && d.TalonPourTest != null) { d.TalonPourTest.onClick.Invoke(); yield return null; }
                     Assert.IsNotNull(Trouver(d, "order_precursor", false), "l'issue payante est une carte de la main");
-                    Assert.AreEqual(1, d.FeuillePourTest.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Count(t => t.text == attendu),
-                        "une seule ligne de coût : l'issue gratuite n'en a pas");
+                    // sous la carte VIVANTE (un re-rendu détruit l'ancienne en fin de trame) : une ligne sur l'issue payante, aucune sur la gratuite
+                    Assert.AreEqual(1, Lignes(Trouver(d, "order_precursor", false), attendu), "l'issue payante dit son coût");
+                    Transform libre = Trouver(d, "acknowledge", true) != null ? Trouver(d, "acknowledge", true).Bouton.transform
+                                                                             : Trouver(d, "acknowledge", false).Bouton.transform;
+                    Assert.IsFalse(libre.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.name == "Cout"), "l'issue gratuite n'a pas de ligne");
                     d.ClientPourTest.SubstitutResolvePourTest = r => new ResolveResponse { resolved = true, outcome = "ORDER_PLACED" };
                     yield return d.ResolveWith(id == "acknowledge" ? noter : commander);
                     yield return null;
                     Assert.AreEqual(relu, relectures, id);
                 }
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = avant; }
+
+            // HORS SHELL : personne n'est abonné, l'issue payante se résout sans exception
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = null;
+            try
+            {
+                ExceptionDetailController seul = Main(carte);
+                yield return null;
+                seul.ClientPourTest.SubstitutResolvePourTest = r => new ResolveResponse { resolved = true, outcome = "ORDER_PLACED" };
+                yield return seul.ResolveWith(commander);
+                Assert.AreEqual("ORDER_PLACED", seul.LastOutcome);
             }
             finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = avant; }
         }
