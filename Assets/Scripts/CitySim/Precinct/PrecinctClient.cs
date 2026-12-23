@@ -18,10 +18,7 @@ namespace MafiaCleanCity.CitySim.Precinct
     //   (`internal-affairs.controller.ts:76`), pas un precinct BPD. *Objet voisin, pas identique* —
     //   et c'est exactement le genre de ressemblance qui fait câbler la mauvaise route. Non câblé.
     //
-    // ⛔⛔ S12-e — LA CORRESPONDANCE DISTRICT → PRECINCT EST CALCULÉE CÔTÉ CLIENT, et c'est un
-    // défaut de contrat, pas une commodité : deux clients qui la calculent divergeront, et rien
-    // ne les départagera. Cet écran ne la calcule PAS. Il prend un identifiant de precinct et
-    // s'arrête là — l'inventer ici enterrerait le défaut sous une implémentation plausible.
+    // Le commissariat d'un district n'est pas calculé ici : `world/districts` sert `precinct_id`, et l'écran lit la liste servie.
     public class PrecinctClient
     {
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
