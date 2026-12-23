@@ -268,6 +268,9 @@ namespace MafiaCleanCity.Operational.Tests
                 "à 9 px serif gras dans ~200 px et déborderait sur les enseignes longues");
             Assert.AreEqual("Les Friches, îlot 1604", DemolitionScreenController.LieuDuSite(b),
                 "le lieu (㉝·80) passe en sous-ligne, devant le verdict");
+            b.name_i18n.@params.block = "4";
+            Assert.AreEqual("Les Friches, îlot 4", DemolitionScreenController.LieuDuSite(b),
+                "le numéro est celui du nom du bâtiment (params.block, le lot), pas l'id global du bloc");
             var sans = new DistrictBuildingDto { building = "y", block_id = 7, operational_type = "stash", district_name = "La Chancellerie" };
             Assert.AreEqual("Local sans enseigne — La Chancellerie, îlot 7", DemolitionScreenController.NomDuSite(sans), "le repli ratifié porte le lieu");
             Assert.AreEqual("", DemolitionScreenController.LieuDuSite(sans), "le titre de repli porte déjà le lieu : rien en sous-ligne");
