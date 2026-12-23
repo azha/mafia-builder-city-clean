@@ -564,7 +564,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Une ligne d'envoi (cadres 62-63) : à gauche le nom du lieutenant (s'il est servi) en gras et le lieu en
-        /// italique, à droite l'issue ou « on ne peut plus le rappeler ». `droite` null ⇒ rien à droite.</summary>
+        /// petit dessous, à droite l'issue ou « on ne peut plus le rappeler ». `droite` null ⇒ rien à droite.</summary>
         private void LigneDEnvoi(Transform parent, string nomLigne, EngagementDto e, string lieu, string droite,
                                  string issueBucket = null)
         {

@@ -26,7 +26,7 @@ namespace MafiaCleanCity.Operational
     ///   · `heat_increment_bucket` : `string | null` côté type ; seul `medium` est produit aujourd'hui
     ///     (`ASSAULT_HEAT_INCREMENT_BUCKET`, provisoire) — les mots couvrent low/medium/high (table 40) ;
     ///   · `target_axis_i18n`, `lieutenant` et `strike_index` : SERVIS par le lot conflit de BACK-3 (`lot/conflit-seq` @59564b70,
-    ///     `combat.service.ts:104-115`, recopié V15 le 11/11 : `strike_index: number` (rang dans la famille, ≥ 1), `target_axis_i18n:
+    ///     `combat.service.ts:105-116`, recopié V15 le 11/11 : `strike_index: number` (rang dans la famille, ≥ 1), `target_axis_i18n:
     ///     I18nRef | null` (`{key: 'conflit.axe.<axe>', params: {}}`), `lieutenant: {id, name} | null`) — forme fermée à 10 clés.
     ///     Absents (back antérieur), ils se lisent `key` vide / `name` vide / 0, et l'écran omet ce qui manque.
     ///   · `heat_increment_bucket` servi en BANDE `low | medium | high` (`engagement-projection.ts:41`) ; lu insensible à la casse
