@@ -149,9 +149,9 @@ namespace MafiaCleanCity.Shell
         private RectTransform carteRoot;
         private TextMeshProUGUI coinLibelle, titre, noteZinc, jetonChiffre, jetonEtat;
         /// <summary>L'inclinaison de la carte, en degrés — `+` = sens trigonométrique (le haut
-        /// part vers la gauche), la convention d'Unity. Mesurée à 2,00° sur la référence par le
-        /// juge ⊥ (F14) ; le sens est lu sur l'image, jamais déduit de la magnitude.</summary>
-        private const float InclinaisonCarteDeg = 2f;
+        /// part vers la gauche), la convention d'Unity. `.carte-or{transform:rotate(-1.5deg)}`, remesurée à 1,49° sur
+        /// la référence (juge r6, 53 points ; les 2,00° de F14 étaient une lecture) ; le sens est lu sur l'image, jamais déduit de la magnitude.</summary>
+        private const float InclinaisonCarteDeg = 1.5f;
 
         private RectTransform pipsPortee, pipsUrgence;
         private TextMeshProUGUI porteeLibelle, urgenceLibelle, sabotTexte, grave;
@@ -343,8 +343,8 @@ namespace MafiaCleanCity.Shell
             pileDeDecision.Redemander();
         }
 
-        private static Sprite Disque => ProceduralUI.RadialDisc((int)Px(7f), Color.white, Color.white);
-        private static Sprite Anneau => ProceduralUI.Ring((int)Px(7f), Px(1f), Color.white);
+        private static Sprite Disque => ProceduralUI.RadialDisc((int)Px(8f), Color.white, Color.white);
+        private static Sprite Anneau => ProceduralUI.Ring((int)Px(8f), Px(1f), Color.white);
 
         /// <summary>Un cerne de `epaisseur` u autour d'une surface (le contour arrondi de la maquette), en enfant HORS mise en page, posé EN PREMIER (sous les textes), à `retrait` u du bord. Idempotent par nom.</summary>
         private static void Cerner(Transform parent, string nom, int rayon, float epaisseur, Color couleur, float retrait)
@@ -603,8 +603,8 @@ namespace MafiaCleanCity.Shell
             pile.anchorMin = Vector2.zero; pile.anchorMax = new Vector2(1f, 0f); pile.pivot = new Vector2(0.5f, 0f);
             pile.offsetMin = Vector2.zero; pile.offsetMax = Vector2.zero;
             VerticalLayoutGroup vlg = pileGo.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset((int)Px(10f), (int)Px(10f),
-                                         (int)Px(10f),   // `.tapis-feutre{padding:10px 12px 12px}` : le haut du feutre est ce retrait au-dessus de la table
+            vlg.padding = new RectOffset((int)Px(8.4f), (int)Px(8.4f),   // 30 px mesurés de chaque côté
+                                         (int)Px(14.7f),   // + `.grave{margin-top:4px}`, que la mise en page ignorait   // `.tapis-feutre{padding:10px 12px 12px}` : le haut du feutre est ce retrait au-dessus de la table
                                          (int)ShellChrome.BottomInsetPx + (int)Px(6f));   // relu à chaque frame par PileDeDecision (le shell publie ses insets après le montage)
             vlg.spacing = Px(8f);
             vlg.childControlWidth = true;
@@ -688,9 +688,12 @@ namespace MafiaCleanCity.Shell
             Cerner(carte.transform, "AnneauCarte", (int)Px(11f), Px(4f), Hex("#fbf3dc"), Px(1f));   // `inset 0 0 0 4px #fbf3dc` : la marge crème, unie jusqu'en bas
             PoserLePapier(carte.transform);
             // `box-shadow: … 0 20px 36px #00000099, 0 0 40px #f2c96b33` : l'ombre portée puis la lueur or, sous le papier
-            // chaque appel se met DESSOUS : l'ombre noire d'abord, la lueur ensuite — en CSS la première ombre listée est au-dessus
-            PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", Color.black, 0.4f, 30f, 20f);   // 0,6 rendait deux fois la noirceur de la référence (juge r5 A1)
-            PoserUneOmbreDeCarte(carte.transform, "LueurCarte", OrVif, 0.012f, 30f, 0f);   // à peine une chaleur : en linéaire l'or sur le feutre virait à l'olive (juge r4 B1)
+            // chaque appel se met DESSOUS : l'ombre noire d'abord, la lueur ensuite — en CSS la première ombre listée est au-dessus. Opacités de la CSS telles quelles : le profil gaussien (moitié au ras du bord)
+            // et la conversion sur le feutre CONNU les rendent justes ; l'ancien profil, plein au ras du bord, noircissait la carte et avait fait éteindre la lueur (juges r4, r5, r6).
+            Color or = OrVif;
+            or.a = 0.2f;
+            PoserUneOmbreDeCarte(carte.transform, "OmbreCarte", ProceduralUI.OmbrePortee((int)Px(36f), 0.6f, Feutre(0)), 36f, 20f);
+            PoserUneOmbreDeCarte(carte.transform, "LueurCarte", ProceduralUI.LueurDeCerne((int)Px(12f), (int)Px(40f), or, Feutre(0)), 40f, 0f);
             VerticalLayoutGroup cv = carte.GetComponent<VerticalLayoutGroup>();
             cv.padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(10f), (int)Px(12f));
             // ⛔ F13 (a) — LA CARTE EST UN PORTRAIT : `.carte-or{width:176px;min-height:212px}`. Elle prenait toute la largeur que le jeton lui laissait
@@ -714,7 +717,7 @@ namespace MafiaCleanCity.Shell
             coinRt.anchoredPosition = new Vector2(Px(10f), -Px(8f));
             Texte(coin.transform, "Cachet", "♦", Px(15f), Rouge, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             coinLibelle = PetitesCapitales(Texte(coin.transform, "Nature", "tactique", Px(5.5f), Rouge,
-                                DesignTokens.Current.primaryFont, TextAlignmentOptions.Center));
+                                DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center), 14f);   // hérite du Georgia de `.coin`, `.14em`
 
             // F13 (e) — `.carte-or .titre{text-align:center;font-weight:700;margin:auto 2px;padding:24px 0 8px}` : en GRAS, centré dans ce que le plancher de la carte laisse (`margin:auto` ⇒
             // la boîte du titre est ÉLASTIQUE, son texte au milieu), jamais collé en haut.
@@ -742,7 +745,10 @@ namespace MafiaCleanCity.Shell
             ressortLe.preferredWidth = 0f;
             ressortLe.flexibleWidth = 1f;
             pipsUrgence = BandeDePips(bandes.transform, "Urgence", out urgenceLibelle);
-            Filets.Poser((RectTransform)bandes.transform, DecorsDeScene.Filets.DecisionDetail.Bandes, PapierEn(0.85f));
+            // l'opaque du navigateur : la couleur qui, à 27 %, le donnerait en mélange linéaire sur ce papier clair n'existe pas (elle serait négative), le filet sortait trop pâle
+            SpecFilet deBandes = DecorsDeScene.Filets.DecisionDetail.Bandes[0];
+            Filets.Poser((RectTransform)bandes.transform, new SpecFilet(deBandes.Cotes, deBandes.EpaisseurCss, deBandes.Style,
+                Teinte.Hex("#" + ColorUtility.ToHtmlStringRGB(Color.Lerp(PapierEn(0.85f), Rouge, 0.267f)), 1f)));
 
             PoserLesElementsDeLApres(carte.transform);
 
@@ -772,12 +778,17 @@ namespace MafiaCleanCity.Shell
                 new[] { (0f, Hex("#f2d9a0")), (0.60f, DesignTokens.Current.hudHairlineGold), (1f, Hex("#7a5a14")) },
                 Px(3f), DesignTokens.Current.hudHairlineGold, Px(2f), Px(10f), 0.6f, Color.white, 0.4f);
             Etirer((RectTransform)piece.transform);
-            jetonChiffre = Texte(jeton.transform, "Chiffre", "1", Px(14f), Hex("#3a2a12"),
-                                 DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
-            jetonEtat = PetitesCapitales(Texte(colonne.transform, "Etat", "", Px(7.5f), OrVif,
-                              DesignTokens.Current.primaryFont, TextAlignmentOptions.Center));
+            jetonChiffre = Texte(jeton.transform, "Chiffre", "1", Px(14f), Hex("#2b1d0e"),
+                                 DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center, true);
+            jetonChiffre.fontStyle |= FontStyles.Bold;   // `.piece{font-family:Georgia;font-weight:700}`
+            // `.jeton-or span{margin-top:5px}` : un nœud, pas `TMP.margin` (la mise en page n'en tient pas compte : le titre gravé en perdait ses 4 px)
+            GameObject souffle = new GameObject("Souffle", typeof(RectTransform));
+            souffle.transform.SetParent(colonne.transform, false);
+            souffle.AddComponent<LayoutElement>().preferredHeight = Px(4.3f);
+            jetonEtat = PetitesCapitales(Texte(colonne.transform, "Etat", "", Px(8f), OrVif,
+                              DesignTokens.Current.primaryFont, TextAlignmentOptions.Center), 20f);   // `.jeton-or span{font-size:8px;letter-spacing:.2em}`
             jetonSous = Texte(colonne.transform, "Sous", "", Px(6.3f),
-                  Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+                  SousTexteSurLeFeutre(1), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             jetonSous.enableWordWrapping = true;
 
             // ── l'état SABOT : aucune carte ne se détache ────────────────────────────────────
@@ -824,6 +835,8 @@ namespace MafiaCleanCity.Shell
             Etirer((RectTransform)degrade.transform);
             degrade.transform.SetAsFirstSibling();
             Filets.Poser((RectTransform)tampon.transform, DecorsDeScene.Filets.DecisionDetail.PlaqueLaiton).transform.SetSiblingIndex(1);   // au-dessus du dégradé (Poser le met en premier), sous les textes
+            PoserUnBiseau("BiseauHaut", true, Color.Lerp(DegradeDeLaPlaque()[0].c, Color.white, 0.533f));   // `inset 0 1px 0 #fff8`
+            PoserUnBiseau("BiseauBas", false, Color.Lerp(DegradeDeLaPlaque()[2].c, Color.black, 0.533f));   // `inset 0 -1px 0 #0008`
             tamponLibelle = Texte(tampon.transform, "Lib", "", Px(12.5f),
                                   EncreDeLaPlaque, DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             tamponLibelle.characterSpacing = 22f;   // `.22em`
@@ -831,6 +844,7 @@ namespace MafiaCleanCity.Shell
             tamponLibelle.enableWordWrapping = true;
             tamponSous = Texte(tampon.transform, "Sous", "", Px(8f), EncreDeLaSousLigne(), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             tamponSous.enableWordWrapping = true;
+            tamponSous.lineSpacing = 46f;   // pas de ligne de la référence : 47 px (13 CSS) ; 46 centièmes d'em au-dessus du pas propre de la police
             BoutonLire = tampon.AddComponent<LongPressButton>();
             BoutonLire.OnLongPressCompleted += () => Choisir(0);
             BoutonLire.OnShortTap += DireAppuiLong;
@@ -864,7 +878,7 @@ namespace MafiaCleanCity.Shell
             GameObject ligne = Bloc(nom, pile, horizontal: false, espace: Px(1f));
             VerticalLayoutGroup lv = ligne.GetComponent<VerticalLayoutGroup>();
             lv.childAlignment = TextAnchor.MiddleCenter;
-            lv.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(6f), (int)Px(6f));
+            lv.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(9f), (int)Px(9f));   // `padding:6px` + ce que l'interligne du navigateur ajoute (148 px filet à filet, le jeu en faisait 117)
             if (ligne.GetComponent<CanvasRenderer>() == null) ligne.AddComponent<CanvasRenderer>();   // `AddComponent` à l'exécution n'honore pas `[RequireComponent]`
             Image cible = ligne.AddComponent<Image>();   // la cible du toucher (transparente)
             cible.color = Color.clear;
@@ -872,16 +886,28 @@ namespace MafiaCleanCity.Shell
             libelle.fontStyle |= FontStyles.UpperCase;
             libelle.characterSpacing = 16f;   // `.16em`
             libelle.raycastTarget = false;
-            Color fondDuBas = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[2].Couleur.Resoudre();
-            fondDuBas.a = 1f;
-            Color sousCouleur = Color.Lerp(fondDuBas, Hex("#cfe3d3"), 0.667f);
-            sousCouleur.a = 1f;
-            sous = Texte(ligne.transform, "Sous", "", Px(7.5f), sousCouleur, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            sous = Texte(ligne.transform, "Sous", "", Px(7.5f), SousTexteSurLeFeutre(2), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             sous.characterSpacing = 2f;   // `.02em`
             sous.enableWordWrapping = true;
             sous.raycastTarget = false;
-            Filets.Poser((RectTransform)ligne.transform, DecorsDeScene.Filets.DecisionDetail.LigneOr);
+            Filets.Poser((RectTransform)ligne.transform, DecorsDeScene.Filets.DecisionDetail.LigneOr, Feutre(2));   // fond connu : sans lui l'or à 33 % sortait 60 % trop clair (juge r6, 1)
             return ligne;
+        }
+
+        /// <summary>Le feutre à l'arrêt `i` de son radial (0 = sous la carte, 1 = à mi-rayon, 2 = au bas), opaque : le FOND CONNU de ce qui s'y mélange. Lu au catalogue, jamais recopié.</summary>
+        private static Color Feutre(int i)
+        {
+            Color c = DecorsDeScene.DecisionDetail.Support.Couches[0].Arrets[i].Couleur.Resoudre();
+            c.a = 1f;
+            return c;
+        }
+
+        /// <summary>`color:#cfe3d3aa` : l'opaque que le navigateur produit sur ce feutre.</summary>
+        private static Color SousTexteSurLeFeutre(int i)
+        {
+            Color c = Color.Lerp(Feutre(i), Hex("#cfe3d3"), 0.667f);
+            c.a = 1f;
+            return c;
         }
 
         /// <summary>F5/F6 — LE PAPIER : `.carte-or{background:linear-gradient(170deg,#fbf3dc,#e6d8b3 60%,#d6c69a)}` (atelier épinglé 8f59cf94, l.245), pas l'aplat (219,206,171) mesuré une fois sur un autre cadre.
@@ -1019,13 +1045,11 @@ namespace MafiaCleanCity.Shell
             return c;
         }
 
-        /// <summary>`box-shadow` d'une carte arrondie (rayon 12) : une Image 9-slice élargie du flou, décalée vers le bas, sous le papier. Hors mise en page.</summary>
-        private static void PoserUneOmbreDeCarte(Transform carte, string nom, Color teinte, float opacite, float flouCss, float decalageCss)
+        /// <summary>Une `box-shadow` de la carte : une Image 9-slice qui déborde du flou, décalée vers le bas, sous le papier (opaque, il recouvre l'intérieur). Hors mise en page.</summary>
+        private static void PoserUneOmbreDeCarte(Transform carte, string nom, Sprite ombre, float flouCss, float decalageCss)
         {
-            Color c = teinte;
-            c.a = ProceduralUI.AlphaVoileSurFondQuelconque(teinte, opacite, out _);
             Image im = NouvelleImage(nom, carte);
-            im.sprite = ProceduralUI.RoundedRectShadow((int)Px(12f), (int)Px(flouCss), c);
+            im.sprite = ombre;
             im.type = Image.Type.Sliced;
             im.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
             RectTransform rt = (RectTransform)im.transform;
@@ -1033,17 +1057,22 @@ namespace MafiaCleanCity.Shell
             rt.offsetMin = new Vector2(-Px(flouCss), -Px(flouCss) - Px(decalageCss));
             rt.offsetMax = new Vector2(Px(flouCss), Px(flouCss) - Px(decalageCss));
             rt.SetAsFirstSibling();
-            if (decalageCss <= 0f) return;
-            // le sprite ne peint RIEN dans sa forme : la forme décalée dépasse sous la carte, on la remplit (sinon un rectangle clair sous la carte)
-            Image plein = NouvelleImage(nom + "Pleine", carte);
-            plein.sprite = ProceduralUI.RoundedRectMask((int)Px(12f));
-            plein.type = Image.Type.Sliced;
-            plein.color = c;
-            plein.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            RectTransform pr = (RectTransform)plein.transform;
-            pr.anchorMin = Vector2.zero; pr.anchorMax = Vector2.one;
-            pr.offsetMin = new Vector2(0f, -Px(decalageCss)); pr.offsetMax = new Vector2(0f, -Px(decalageCss));
-            pr.SetAsFirstSibling();
+        }
+
+        /// <summary>Un BISEAU de la plaque (`inset 0 ±1px 0`) : un trait de 1 CSS qui suit l'arrondi, à l'intérieur du bord. `teinte` opaque = ce que le navigateur produit sur le laiton à cette hauteur.</summary>
+        private void PoserUnBiseau(string nom, bool enHaut, Color teinte)
+        {
+            Image im = NouvelleImage(nom, tampon.transform);
+            im.sprite = ProceduralUI.LisereHautArrondi((int)Px(5f), Px(1f), teinte);
+            im.type = Image.Type.Sliced;
+            im.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = (RectTransform)im.transform;
+            float y = enHaut ? 1f : 0f;
+            rt.anchorMin = new Vector2(0f, y); rt.anchorMax = new Vector2(1f, y); rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(-2f * Px(1f), (int)Px(5f));
+            rt.anchoredPosition = new Vector2(0f, enHaut ? -Px(1f) : Px(1f));
+            if (!enHaut) rt.localScale = new Vector3(1f, -1f, 1f);   // le même trait, retourné autour de l'arête du bas
+            rt.SetSiblingIndex(1);   // au-dessus du dégradé, sous le bord et les textes
         }
 
         /// <summary>`box-shadow: 0 Ypx Bpx #000c` d'un disque de `diametreCss` : une Image carrée de `diametre + 2·flou` posée au centre de `parent`, décalée vers le BAS. Hors mise en page
@@ -1084,8 +1113,8 @@ namespace MafiaCleanCity.Shell
             VerticalLayoutGroup colonne = bande.GetComponent<VerticalLayoutGroup>();
             colonne.childForceExpandWidth = false;
             colonne.childAlignment = TextAnchor.UpperCenter;
-            PetitesCapitales(Texte(bande.transform, "Lib", nom, Px(7.5f), EncreFaible, DesignTokens.Current.primaryFont,
-                                   TextAlignmentOptions.Center));
+            PetitesCapitales(Texte(bande.transform, "Lib", nom, Px(6f), EncreFaible, DesignTokens.Current.primaryFont,
+                                   TextAlignmentOptions.Center), 18f);   // `.bande span{font-size:6px;letter-spacing:.18em}`
 
             GameObject pips = Bloc("Pips", bande.transform, horizontal: true, espace: Px(3f));
             pips.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
@@ -1096,8 +1125,8 @@ namespace MafiaCleanCity.Shell
                 pip.transform.SetParent(pips.transform, false);
                 pip.AddComponent<Image>().sprite = Disque;
                 LayoutElement pl = pip.AddComponent<LayoutElement>();
-                pl.preferredWidth = Px(7f);
-                pl.preferredHeight = Px(7f);
+                pl.preferredWidth = Px(8f);   // `.pips i{width:8px;height:8px}`
+                pl.preferredHeight = Px(8f);
                 pl.flexibleWidth = 0f;
             }
             // ⚠️ PAS de petites capitales ici, et c'est la RÉFÉRENCE qui l'a dit, pas moi. Je les
@@ -1125,10 +1154,10 @@ namespace MafiaCleanCity.Shell
         /// le nom servi »).
         /// ⚠️ Et l'interlettrage se compte en CENTIÈMES d'em dans TMP : `.12em` s'écrit `12f`.
         /// Ce dépôt l'a payé sur ③ le même jour (8 posé pour 24 dus, soit le tiers).</summary>
-        private static TextMeshProUGUI PetitesCapitales(TextMeshProUGUI t)
+        private static TextMeshProUGUI PetitesCapitales(TextMeshProUGUI t, float centiemesDEm)
         {
             t.fontStyle |= FontStyles.UpperCase;
-            t.characterSpacing = 12f;   // `.12em` — 100 = 1 em dans TMP
+            t.characterSpacing = centiemesDEm;   // celui de CHAQUE règle CSS (.14, .18, .2 em) ; 100 = 1 em dans TMP
             return t;
         }
 
