@@ -22,7 +22,7 @@ namespace MafiaCleanCity.CityMap.Tests
             // ⑪ LaunderingController et ⑫ PipelineOverviewController : RETIRÉS du dépôt le 2026-09-23 (9be2fe9d, code mort — ㊵ porte la
             // filière) ; leurs entrées partent avec eux à la fusion. Anti-vacuité de G2 : 43 → 41 appels `AddStatusRow` (⑪ en portait 2,
             // ⑫ aucun), toujours > 40 — MARGE DE 1 : un écran de moins et le plancher est à relire.
-            "Operational/Lieutenant/LieutenantScreenController.cs",
+            "Operational/Lieutenant/LieutenantScreenController.cs", "Operational/Lieutenant/LieutenantScreenController.Plans.cs",
         };
 
         private static readonly Regex Crochets = new Regex(@"""\[[^\]""\n]{1,8}\]""");
