@@ -1,0 +1,28 @@
+=== 05-fiches-autorite ===
+   ouvert reference-1080x2102.png (1080, 2102)
+
+| id | categorie | bbox (x0,y0,x1,y1) | taille | % de la largeur | remplissage |
+|---|---|---|---|---|---|
+| P1.carte | carte-bulle | (211, 395, 832, 743) | 622 x 349 | 57.6 % | (25, 31, 47) |
+| P2.carte | carte-bulle | (211, 787, 832, 1123) | 622 x 337 | 57.6 % | (25, 31, 42) |
+| P3.carte | carte-bulle | (211, 1167, 832, 1520) | 622 x 354 | 57.6 % | (19, 28, 43) |
+| P1.avatar | medaillon | (39, 611, 182, 754) | 144 x 144 | 13.3 % | anneau or, fond bleu nuit |
+| P2.avatar | medaillon | (39, 991, 182, 1134) | 144 x 144 | 13.3 % | anneau or, fond bleu nuit |
+| P3.avatar | medaillon | (39, 1387, 182, 1529) | 144 x 143 | 13.3 % | anneau or, fond bleu nuit |
+| P1.cadran | groupe cadran + libelles | (854, 390, 1076, 756) | 223 x 367 | 20.6 % | disque or, diam. max 130 px |
+| P2.cadran | groupe cadran + libelles | (847, 776, 1076, 1063) | 230 x 288 | 21.3 % | disque or, diam. max 230 px |
+| P3.cadran | groupe cadran + libelles | (884, 1164, 1013, 1450) | 130 x 287 | 12.0 % | disque or, diam. max 130 px |
+| | | | | | *(P1 et P2 : la barre d'or du comptoir traverse la fenetre et gonfle la bbox ; P3, propre, donne la vraie emprise du groupe : 130 x 287)* |
+| pied.bilan | plaque creme | (61, 1549, 1040, 1712) | 980 x 164 | 90.7 % | (229, 217, 183) |
+| pied.cta | plaque creme | (46, 1746, 1033, 2053) | 988 x 308 | 91.5 % | (217, 204, 169) |
+
+Rythme vertical de l'autorite (px, et % de 2102) :
+  haut carte 1    395   18.8 %
+  haut carte 2    787   37.4 %
+  haut carte 3   1167   55.5 %
+  bas carte 3    1520   72.3 %
+  haut bilan     1553   73.9 %
+  haut CTA       1746   83.1 %
+  bas CTA        2053   97.7 %
+  pas des cartes : 392 et 380 px
+  pas des medaillons d'avatar : 380 et 396 px

@@ -326,8 +326,11 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual("Dépôt-Est · du passage · <lowercase>AU-DESSUS</lowercase>", Dit(ecran, "d-1", "Lieu"),
                     "district_name · lek_band · margin_band ; le mot de marge garde SA casse servie, le bas de casse est une balise de style");
                 Assert.IsNull(DitSous(ecran, "d-1", "Marge", "Val"), "le mot de marge ne se dit plus dans la ligne de jauge");
-                Assert.IsNotNull(DitSous(ecran, "d-1", "Caisse", "Val"), "la caisse garde son mot");
+                Assert.IsNull(DitSous(ecran, "d-1", "Caisse", "Val"), "la carte ne porte que les crans : le mot de caisse est dans la fiche");
                 Assert.AreEqual("ça s’écoule · des habitués", Dit(ecran, "d-1", "Suite"), "lane_band · addiction_loyalty_status");
+                ecran.Choisir("d-1");
+                Assert.IsNotNull(ecran.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                    .FirstOrDefault(x => x.name == "Val" && x.transform.parent.name == "Fiche"), "la caisse garde son mot, dans la fiche de la carte choisie");
             }
             finally { UnityEngine.Object.DestroyImmediate(racine); }
         }
@@ -418,7 +421,8 @@ namespace MafiaCleanCity.CityMap.Tests
             rangs.Length > 0 && rangs[0] == 0 && Enumerable.Range(1, rangs.Length - 1).All(i => rangs[i] == rangs[i - 1] + 1);
 
         private static Transform Crans(SellingScreenController ecran, string dealer, string jauge) =>
-            ecran.GetComponentsInChildren<Transform>(true).First(t => t.name == "Crans" && t.parent.name == jauge && t.parent.parent.name == "Dealer_" + dealer);
+            ecran.GetComponentsInChildren<Transform>(true).First(t => t.name == "Crans" && t.parent.name == jauge
+                && t.GetComponentsInParent<Transform>(true).Any(p => p.name == "Dealer_" + dealer));
 
         [Test]
         public void V6_LesLitterauxDeLEcran_PassentParLibelle()
@@ -430,15 +434,16 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     new DealerDto { dealer = "d-vide", dealer_spot_id = "b-1", activity_band = "WORKING", cash_band = "NONE", substance = "BRINDLE", margin_band = "STANDARD" },
                 }, null, null);
+                ecran.Choisir("d-vide");
                 string[] dits = ecran.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
-                foreach (string mot in new[] { "La vente", "qui vend, et ce qu’il y a dans la caisse", "au travail", "caisses pleines", "grillés", "Ramasser", "caisse vide", "Caisse", "Marge" })
+                foreach (string mot in new[] { "La vente", "qui vend, et ce qu’il y a dans la caisse", "au travail", "caisses pleines", "grillés", "Ramasser", "caisse vide" })
                     CollectionAssert.Contains(dits, mot, "le repli ratifié (f2 12/11), à l'octet");
                 CollectionAssert.DoesNotContain(dits, "LES POINTS DE VENTE", "le titre est celui de la maquette");
                 CollectionAssert.IsSubsetOf(new[]
                 {
                     "plus.entree.la_vente", "accueil.suite.ramasser",   // REUSE de deux clés servies
                     "vente.sous_titre.qui_vend_et_ce_qu_il_y_a_dans_la_caisse", "vente.compteur.caisses_pleines", "vente.compteur.grilles",
-                    "vente.raison.caisse_vide", "vente.jauge.caisse", "vente.jauge.marge", "vente.bloc.au_travail",
+                    "vente.raison.caisse_vide", "vente.bloc.au_travail",
                 }, Libelle.ClesEnRepli.ToArray(), "chaque mot est demandé au catalogue par sa clé");
             }
             finally { UnityEngine.Object.DestroyImmediate(racine); }
@@ -451,6 +456,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     new DealerDto { dealer = "d-plein", dealer_spot_id = "b-1", activity_band = "WORKING", cash_band = "HIGH", substance = "BRINDLE", margin_band = "STANDARD" },
                 }, null, null);
+                ecran2.Choisir("d-plein");
                 CollectionAssert.Contains(ecran2.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray(), "aucune planque disponible");
                 CollectionAssert.Contains(Libelle.ClesEnRepli.ToArray(), "vente.raison.aucune_planque_disponible");
             }

@@ -1,0 +1,28 @@
+=== RÉFÉRENCE cadre 154 (maquette)
+  [Rien ne bloque — Réserve Nock]  image 1080x2102  fond L=31
+      cadre  : x 728..994 (largeur 267)   y 1326..1379 (hauteur 54)
+      encre  : x 751..972   y 1342..1363 (hauteur 22)
+      marge gauche encre-cadre : 23 px   marge droite : 22 px   → 0 px d'encre au niveau ou au-delà du montant droit
+  [Ne livre plus — Soudure Varne]  image 1080x2102  fond L=31
+      cadre  : x 764..994 (largeur 231)   y 726..779 (hauteur 54)
+      encre  : x 787..972   y 742..763 (hauteur 22)
+      marge gauche encre-cadre : 23 px   marge droite : 22 px   → 0 px d'encre au niveau ou au-delà du montant droit
+  [Engorgé — Billard Marr]  image 1080x2102  fond L=31
+      cadre  : x 828..994 (largeur 167)   y 853..906 (hauteur 54)
+      encre  : x 851..972   y 869..890 (hauteur 22)
+      marge gauche encre-cadre : 23 px   marge droite : 22 px   → 0 px d'encre au niveau ou au-delà du montant droit
+=== JEU capture « bas » 1080x2400
+  [maillon 1 Outillage Halde (coupé en haut)]  image 1080x2400  fond L=30
+      cadre  : x 760..990 (largeur 231)   y 1437..1476 (hauteur 40)
+      encre  : x 779..1000   y 1449..1464 (hauteur 16)
+      marge gauche encre-cadre : 19 px   marge droite : -10 px   → 74 px d'encre au niveau ou au-delà du montant droit
+  [maillon 2 Pressing Varne]  image 1080x2400  fond L=30
+      cadre  : x 757..990 (largeur 234)   y 1555..1606 (hauteur 52)
+      encre  : x 777..998   y 1571..1590 (hauteur 20)
+      marge gauche encre-cadre : 20 px   marge droite : -8 px   → 86 px d'encre au niveau ou au-delà du montant droit
+  [maillon 3 Réserve Nock]  image 1080x2400  fond L=30
+      cadre  : x 751..990 (largeur 240)   y 1683..1735 (hauteur 53)
+      encre  : x 771..992   y 1699..1719 (hauteur 21)
+      marge gauche encre-cadre : 20 px   marge droite : -2 px   → 13 px d'encre au niveau ou au-delà du montant droit
+
+CONTRÔLE POSITIF attendu : REF154 → marges gauche ET droite > 0, 0 px au-delà du montant.

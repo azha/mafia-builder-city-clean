@@ -1,0 +1,15 @@
+
+===== REF140 — cadre140-1080x2102.png — 1080x2102 =====
+  bande de décor, 120 px avant le panneau    y 332..452  médiane #0a0e13  L moy 14.94/255  écart-type  8.49  structure  15.5 %  (32400 px)
+  bande de décor, 240 px avant le panneau    y 212..452  médiane #060a10  L moy 13.21/255  écart-type  8.70  structure  16.8 %  (64800 px)
+  CONTRÔLE NÉGATIF (aplat .elast)              médiane #0c0e0f  L moy 13.01/255  écart-type  1.26  structure   0.0 %
+
+===== CAP2400 — E10_Filire_1080x2400.png — 1080x2400 =====
+  bande de décor, 120 px avant le panneau    y 402..522  médiane #04080f  L moy 11.06/255  écart-type  7.74  structure  15.0 %  (32400 px)
+  bande de décor, 240 px avant le panneau    y 282..522  médiane #04080f  L moy  9.46/255  écart-type  5.81  structure   7.5 %  (64800 px)
+  CONTRÔLE NÉGATIF (aplat .elast)              médiane #0d0d0d  L moy 13.00/255  écart-type  0.00  structure   0.0 %
+
+===== CAP1920 — E10_Filire_1080x1920.png — 1080x1920 =====
+  bande de décor, 120 px avant le panneau    y 301..421  médiane #050912  L moy 11.34/255  écart-type  7.55  structure  15.0 %  (32400 px)
+  bande de décor, 240 px avant le panneau    y 181..421  médiane #050911  L moy 10.50/255  écart-type  8.77  structure   8.2 %  (64800 px)
+  CONTRÔLE NÉGATIF (aplat .elast)              médiane #0d0d0d  L moy 13.00/255  écart-type  0.00  structure   0.0 %

@@ -1,0 +1,59 @@
+REF : reference-⑨-1080x2102.png taille=(1080, 2102)
+CAP : 066-screen-5-exceptions-1080x2400.png taille=(1080, 2400)
+
+=== (B1) lisere d'or du medaillon 1 vs rail, homologues stricts ===
+  REF : lisere y 801..1009 (hauteur 209) ; rail y 923..993
+      bas du lisere - haut du rail = +86 px (positif = le medaillon repose SUR le rail)
+  CAP : lisere y 1150..1358 (hauteur 209) ; rail y 1462..1552
+      bas du lisere - haut du rail = -104 px (positif = le medaillon repose SUR le rail)
+
+=== (B1bis) trait de gravite vs rail ===
+  REF trait y 1021..1030 ; rail 923..993 -> le trait est 28 px SOUS le bas du rail
+  CAP trait y 1369..1379 ; rail 1462..1552 -> le trait est 83 px AU-DESSUS du haut du rail
+
+=== (B5) y a-t-il une 2e ligne de texte sous le nom, dans la CAPTURE ? ===
+  CAP y=1390 :   0 px clairs (x 20..400)
+  CAP y=1393 :   0 px clairs (x 20..400)
+  CAP y=1396 :   0 px clairs (x 20..400)
+  CAP y=1399 :  31 px clairs (x 20..400)
+  CAP y=1402 :  16 px clairs (x 20..400)
+  CAP y=1405 :  39 px clairs (x 20..400)
+  CAP y=1408 :  41 px clairs (x 20..400)
+  CAP y=1411 :  93 px clairs (x 20..400)
+  CAP y=1414 :  82 px clairs (x 20..400)
+  CAP y=1417 :  84 px clairs (x 20..400)
+  CAP y=1420 :  89 px clairs (x 20..400)
+  CAP y=1423 : 110 px clairs (x 20..400)
+  CAP y=1426 :  60 px clairs (x 20..400)
+  CAP y=1429 :   0 px clairs (x 20..400)
+  CAP y=1432 :   0 px clairs (x 20..400)
+  CAP y=1435 :   0 px clairs (x 20..400)
+  CAP y=1438 :   0 px clairs (x 20..400)
+  CAP y=1441 :   0 px clairs (x 20..400)
+  CAP y=1444 :   0 px clairs (x 20..400)
+  CAP y=1447 :   0 px clairs (x 20..400)
+  CAP y=1450 :   0 px clairs (x 20..400)
+  CAP y=1453 :   0 px clairs (x 20..400)
+  CAP y=1456 :   0 px clairs (x 20..400)
+  CAP y=1459 :   0 px clairs (x 20..400)
+  CAP y=1462 : 380 px clairs (x 20..400)
+
+  --- meme question cote REFERENCE, sous le nom (y 1075..1160) ---
+  REF y=1075 :   0 px clairs (x 20..400)
+  REF y=1080 :   0 px clairs (x 20..400)
+  REF y=1085 :   0 px clairs (x 20..400)
+  REF y=1090 :   0 px clairs (x 20..400)
+  REF y=1095 :   0 px clairs (x 20..400)
+  REF y=1100 :  45 px clairs (x 20..400)
+  REF y=1105 :  85 px clairs (x 20..400)
+  REF y=1110 :  52 px clairs (x 20..400)
+  REF y=1115 :   0 px clairs (x 20..400)
+  REF y=1120 :   0 px clairs (x 20..400)
+  REF y=1125 :  27 px clairs (x 20..400)
+  REF y=1130 :  35 px clairs (x 20..400)
+  REF y=1135 :  24 px clairs (x 20..400)
+  REF y=1140 :   3 px clairs (x 20..400)
+  REF y=1145 :   0 px clairs (x 20..400)
+  REF y=1150 :   0 px clairs (x 20..400)
+  REF y=1155 :   0 px clairs (x 20..400)
+  REF y=1160 :   0 px clairs (x 20..400)

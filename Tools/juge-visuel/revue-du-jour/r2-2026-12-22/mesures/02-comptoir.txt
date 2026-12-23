@@ -1,0 +1,55 @@
+=== 02-comptoir ===
+   ouvert reference-1080x2102.png (1080, 2102) -> (1080, 2102)
+   ouvert v4-1.png (900, 1752) -> (1080, 2102)
+   ouvert 034-revue-du-jour-comptoir-vide-1080x2400.png (1080, 2400) -> (1080, 2400)
+   ouvert 080-m6-la-revue-du-jour-1080x1920.png (1080, 1920) -> (1080, 1920)
+
+-- bande brune (haut) et barre d'or --
+  REF nominal (AUTORITE)   bande brune y=742 (35.3 % de la hauteur) couleur (58, 51, 44)
+  v4-1 vide                bande brune y=1011 (48.1 % de la hauteur) couleur (61, 50, 34)
+  CAP 2400                 bande brune y=816 (34.0 % de la hauteur) couleur (82, 55, 20)
+  CAP 1920                 bande brune y=653 (34.0 % de la hauteur) couleur (82, 55, 20)
+  REF nominal (AUTORITE)   barre d'or : sommet y=912 (43.4 %) couleur (166, 129, 57) lum 131.7 | rangees lum>90 : (905, 940, 36)
+  v4-1 vide                barre d'or : sommet y=1182 (56.2 %) couleur (166, 128, 57) lum 131.0 | rangees lum>90 : (1174, 1207, 34)
+  CAP 2400                 barre d'or : sommet y=1054 (43.9 %) couleur (196, 153, 69) lum 156.1 | rangees lum>90 : (1054, 1086, 33)
+  CAP 1920                 barre d'or : sommet y=843 (43.9 %) couleur (196, 154, 69) lum 156.8 | rangees lum>90 : (843, 875, 33)
+
+-- bouteilles : grille, largeur, forme du bord haut --
+  REF (AUTORITE) y760-900, seuil 44 (seules les colonnes x<205 sont hors cartes) : [(138, 169, 32)]
+  CAP 2400       y915-1035, seuil 56 : [(135, 166, 32), (264, 296, 33), (394, 426, 33), (524, 555, 32), (653, 685, 33), (783, 815, 33), (913, 944, 32)]
+  REF bouteille 1 — largeur de l'encre rangee par rangee (x120-200, seuil 44) :
+    [(760, 0), (761, 0), (762, 0), (763, 0), (764, 0), (765, 0), (766, 0), (767, 0), (768, 0), (769, 0), (770, 0), (771, 0), (772, 0), (773, 0), (774, 0), (775, 0), (776, 0), (777, 0), (778, 0), (779, 0), (780, 2), (781, 3), (782, 8), (783, 9), (784, 10), (785, 14), (786, 15), (787, 23), (788, 25), (789, 30)]
+  CAP bouteille 1 — largeur de l'encre rangee par rangee (x120-200, seuil 56) :
+    [(915, 0), (916, 0), (917, 32), (918, 32), (919, 32), (920, 32), (921, 32), (922, 32), (923, 32), (924, 32), (925, 32), (926, 32), (927, 32), (928, 32), (929, 32), (930, 32), (931, 32), (932, 32), (933, 32), (934, 32), (935, 32), (936, 32), (937, 32), (938, 32), (939, 32), (940, 32), (941, 32), (942, 32), (943, 32), (944, 32)]
+  contraste du motif : REF encre (71, 54, 29) / fond (40, 28, 17)   — CAP encre (113, 87, 39) / fond (34, 23, 14)
+
+-- grille des bouteilles du cadre VIDE de la maquette (les 7 sont visibles, les cartes n'en masquent aucune) --
+  v4-1, segments de 32 px a y=1060 : [(142, 173, 32), (396, 427, 32), (652, 683, 32), (906, 937, 32)]
+  v4-1, segments de 32 px a y=1100 : [(269, 300, 32), (779, 810, 32)]
+  v4-1 : 6 bouteilles vues, debuts [142, 269, 396, 652, 779, 906], pas [127, 127, 256, 127, 127]
+         (la 7e, vers x=524, est masquee par le tabouret central ; pas median des 5 intervalles mesurables = 127 px)
+  CAP  : 7 bouteilles, debuts [135, 264, 394, 524, 653, 783, 913], pas [129, 130, 130, 129, 130, 130] (moyen 129.7)
+
+-- tabourets : ou tombent-ils par rapport a la barre d'or ? --
+  v4-1 vide  sommet de la barre d'or y=1174 | 1re assise (segment or >= 40 px) y=1097, segment (210, 250, 41)
+             ==> assise - sommet de la barre = -77 px = -3.7 %   (l'assise commence AU-DESSUS : le tabouret est a cheval sur la barre)
+  CAP 2400   sommet de la barre d'or y=1054 | 1re assise (segment or >= 40 px) y=1700, segment (183, 224, 42)
+             ==> assise - sommet de la barre = +646 px = +26.9 %   (l'assise est SOUS la barre)
+  CAP 1920   sommet de la barre d'or y=843 | 1re assise (segment or >= 40 px) y=1220, segment (183, 224, 42)
+             ==> assise - sommet de la barre = +377 px = +19.6 %   (l'assise est SOUS la barre)
+  (v4-1 : la mesure 'fin du degrade de l'or' n'a pas de sens — la plaque du
+   message commence a y=1240, dans le degrade meme ; en jeu l'or retombe
+   dans du quasi-noir, ce que mesure le bloc suivant.)
+  segments or de v4-1 a y=1120 (assises seules, >= 40 px) : [(163, 260, 98), (485, 569, 85), (782, 876, 95)]
+  segments or de CAP 2400 a y=1760 : [(144, 263, 120), (480, 599, 120), (816, 935, 120)]
+
+-- le vide sous le comptoir --
+  CAP 2400 : de la fin de la barre d'or (y=1133) au haut des tabourets (y=1700) = 567 px = 23.6 % de la hauteur ; couleur mediane du vide (13, 14, 17)
+  CAP 1920 : de la fin de la barre d'or (y=922) au haut des tabourets (y=1220) = 298 px = 15.5 % de la hauteur ; couleur mediane du vide (14, 14, 15)
+  COMPARAISON HOMOLOGUE (meme definition des deux cotes) :
+   v4-1    : barre d'or claire (lum>90) 1174-1207 ; haut de la plaque y=1230 (trait gauche, script 03) -> +23 px = +1.1 % de la hauteur
+   CAP2400 : barre d'or claire 1054-1086 ; haut de la plaque y=1820 -> +734 px = +30.6 %
+   CAP1920 : barre d'or claire 843-875 ; haut de la plaque y=1340 -> +465 px = +24.2 %
+  Note de prudence : les tabourets se detachent sur fond BRUN en maquette et
+  sur fond QUASI-NOIR en jeu ; aucun seuil ne mesure donc leur taille de
+  facon homologue. Seules leur POSITION et leur abscisse sont comparees.

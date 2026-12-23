@@ -772,7 +772,33 @@ namespace MafiaCleanCity.Operational.Tests
             string tout = TexteDeLEcran();
             foreach (var c in DelegationCatalogue.Reserve)
                 StringAssert.Contains(c.libelle, tout, $"la réserve n'affiche pas « {c.libelle} »");
-            StringAssert.Contains("personne n'y touche encore", tout);
+            StringAssert.Contains("personne n’y touche encore", tout);
+        }
+
+        /// <summary>Passe pixel 22/12 : le tableau ne mène plus à la réserve (cadre 78 retiré du client), le filet du pied SURVIT à
+        /// un changement d'état (le vidage le détruisait), la phrase du pied est en vraie italique, son gras en serif gras droit.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationE4_LeTableau_SansLienDeReserve_FiletDuPiedEtItalique()
+        {
+            var ecran = MonterEcran();
+            yield return null;
+            ecran.RendrePourTest(new GetMetaTaskCategoriesResponseDto
+            {
+                task_categories = new[] { new TaskCategoryRowDto { category_key = "LIEUTENANT_HIRING", mastery_bucket = "NASCENT", delegation_state = "SELF" } },
+                delegated = new DelegatedSummaryDto[0],
+            });
+            ecran.AllerA(DelegationScreenController.EtatEcran.Confier, "LIEUTENANT_HIRING");
+            ecran.AllerA(DelegationScreenController.EtatEcran.Tableau);
+            yield return null;
+
+            GameObject racine = RacineEcran();
+            foreach (Transform t in racine.GetComponentsInChildren<Transform>(true))
+                Assert.AreNotEqual("Titron", t.name, "le tableau ne porte plus de lien vers la réserve");
+            Assert.IsNotNull(racine.transform.Find("Corps/Bas/Filet"), "le filet en tête du pied a disparu au rendu");
+            var dit = racine.transform.Find("Corps/Bas/Dit/Texte").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.AreEqual("DejaVuSerif-Italic", dit.font.name, "la phrase du pied n'est pas en italique réelle");
+            Assert.IsNotNull(dit.font.fontWeightTable[7].regularTypeface, "le gras de la phrase n'a pas de serif gras droit");
+            StringAssert.Contains("L’embauche", TexteDeLEcran());
         }
 
         private static string TexteDeLEcran()

@@ -70,6 +70,13 @@ namespace MafiaCleanCity.Operational.Tests
 
             ConflitScreenController ecran = shell.MonterLocataireEnSurimpression<ConflitScreenController>();
             Assert.IsNotNull(ecran);
+            // Sans catalogue, l'initiale des écussons est VIDE (repli voulu) : la planche pose les quatre valeurs servies en fr
+            // (`string_table.ts`), sinon le juge voit un écu nu que le jeu connecté ne montre pas (juge r6 B2).
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { ConflitResolvers.CleInitiale("coil"), "C" }, { ConflitResolvers.CleInitiale("tarcum"), "T" },
+                { ConflitResolvers.CleInitiale("iron_throat"), "G" }, { ConflitResolvers.CleInitiale("saltline"), "S" },
+            });
             ecran.RendrePourTest(
                 new GetLieutenantsResponseDto { lieutenants = new[] { LieutenantKest() } },
                 new GetEngagementsResponseDto { engagements = new EngagementDto[0] });
@@ -108,6 +115,11 @@ namespace MafiaCleanCity.Operational.Tests
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
             Assert.IsNotNull(GameObject.Find("OrdreChoisi"), "la capture nominale doit montrer la serviette choisie");
             Assert.IsNotNull(GameObject.Find("CeSoirCadre"), "la famille visée doit porter son tag bordé");
+            if (hauteur == 2400)
+            {
+                foreach (string cle in ConflitResolvers.DomaineFamilles) EcuPeint(tex, cam, cle);
+                HaloPeint(tex, cam);
+            }
             Debug.Log($"[CAPTURE-CONFLIT-DESIGN-SYSTEM] {chemin} {largeur}x{hauteur} " +
                       $"canvas={crt.rect.width:F0}x{crt.rect.height:F0}");
 
@@ -140,6 +152,45 @@ namespace MafiaCleanCity.Operational.Tests
             Object.DestroyImmediate(canvasGo);
             Object.DestroyImmediate(camGo);
             yield return null;
+        }
+
+        private static RectInt Boite(Camera cam, Transform t)
+        {
+            var coins = new Vector3[4];
+            ((RectTransform)t).GetWorldCorners(coins);
+            Vector2 a = RectTransformUtility.WorldToScreenPoint(cam, coins[0]);
+            Vector2 b = RectTransformUtility.WorldToScreenPoint(cam, coins[2]);
+            return new RectInt(Mathf.RoundToInt(a.x), Mathf.RoundToInt(a.y), Mathf.RoundToInt(b.x - a.x), Mathf.RoundToInt(b.y - a.y));
+        }
+
+        // EFFET (juge r8 F2/F5) : sur les pixels rendus, le liseré des flancs et du bord haut est continu (le liseré est nettement
+        // plus rouge que le fond de carte), et l'initiale claire est là. Les coins sont exclus : 3 css en haut, 12 en bas.
+        private static void EcuPeint(Texture2D tex, Camera cam, string cle)
+        {
+            Transform famille = GameObject.Find("Famille_" + cle).transform;
+            RectInt r = Boite(cam, famille.Find("Ecu"));
+            float css = r.width / 26f;
+            int fondCarte = ((Color32)tex.GetPixel(r.xMin - Mathf.RoundToInt(3f * css), Mathf.RoundToInt(r.center.y))).r;
+            int hautRond = Mathf.CeilToInt(3f * css) + 1, basRond = Mathf.CeilToInt(12f * css) + 1;
+            for (int y = r.yMin + basRond; y < r.yMax - hautRond; y++)
+                foreach (int x in new[] { r.xMin + 1, r.xMax - 2 })
+                    Assert.Greater((int)((Color32)tex.GetPixel(x, y)).r, fondCarte + 15, $"écu {cle} : flanc rompu en ({x},{y})");
+            for (int x = r.xMin + hautRond; x < r.xMax - hautRond; x++)
+                Assert.Greater((int)((Color32)tex.GetPixel(x, r.yMax - 2)).r, fondCarte + 15, $"écu {cle} : bord haut rompu en x={x}");
+
+            int clairs = 0;
+            for (int y = r.yMin + r.height / 4; y < r.yMax - r.height / 4; y++)
+                for (int x = r.xMin + r.width / 4; x < r.xMax - r.width / 4; x++)
+                    if (((Color32)tex.GetPixel(x, y)).r > 140) clairs++;
+            Assert.Greater(clairs, 20, $"écu {cle} : initiale absente");
+        }
+
+        private static void HaloPeint(Texture2D tex, Camera cam)
+        {
+            RectInt carte = Boite(cam, GameObject.Find("Famille_coil").transform);
+            int y = Mathf.RoundToInt(carte.center.y);
+            Color32 frange = tex.GetPixel(carte.xMin - 2, y), fond = tex.GetPixel(carte.xMin - 12, y);
+            Assert.Greater((int)frange.r, fond.r + 10, "la carte choisie porte sa frange d'or hors de son bord");
         }
 
         private static LieutenantRowDto LieutenantKest() => new LieutenantRowDto

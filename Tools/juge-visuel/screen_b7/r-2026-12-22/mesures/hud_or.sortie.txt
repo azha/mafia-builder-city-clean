@@ -1,0 +1,9 @@
+lu cadre-135.png (1080, 2102)
+lu E12_Dossier_Vide_1080x2400.png (1080, 2400)
+ref montant or : x,y,l,h (50, 77, 219, 41)
+jeu montant or : x,y,l,h (49, 71, 143, 27)
+lu E12_Dossier_Vide_1080x2400.png (1080, 2400)
+rond x 256 luminance min/max au centre 60x60 : 23 37
+rond x 443 luminance min/max au centre 60x60 : 23 37
+rond x 629 luminance min/max au centre 60x60 : 23 37
+rond x 816 luminance min/max au centre 60x60 : 23 37

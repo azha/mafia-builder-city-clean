@@ -20,7 +20,7 @@ namespace MafiaCleanCity.Economy.Shop
     //   A1 la GRILLE 2 × 2 (`.planche`) : deux cartes par rangée, gouttière de 8 CSS px — plus une colonne de bandes pleine largeur ;
     //   A2 la carte est une PLAQUE teintée (`.art` : #221a20 → #1a141a, bord #3a2530, rayon 4) — plus un filet sur le fond de page ;
     //   A3 un DESSIN par article (`VitrinePictogrammes` : la pile de pièces par rang, la plaque aux couleurs, le tableau de bord, la clé, l'enveloppe) — plus le même disque quatre fois ;
-    //   A4 la BANDE BASSE `.voix` (`PiedDEcran.BandeDeVoix`) en pied de la pile ; SANS la voix (Wexler, « derrière le comptoir », sa réplique) : TD-823, registre back — rien n'est inventé à sa place, pas même le cadre rond du portrait (décision de f2, 08/10) ;
+    //   A4 la BANDE BASSE `.voix` (`PiedDEcran.BandeDeVoix`) en pied de la pile : le portrait `.av` (juge du 22/12, 23-A1 : le buste DESSINÉ, pas un cadre vide), puis Wexler, « derrière le comptoir », sa réplique (TD-823) ;
     //   A5 une seule monnaie, les Marks, partout (les clés de la table 69) ;
     //   B1 l'INTITULÉ d'étagère qui dit par quoi on paie (« Les extras — payés en Marks » / « Les Marks — payés au magasin ») ;
     //   B2 le MÉDAILLON de bonus (`.bonus`) : plaque or collée dans l'angle de la carte, hors mise en page ;
@@ -28,8 +28,8 @@ namespace MafiaCleanCity.Economy.Shop
     // Ordre des étagères : le cadre nominal (98) montre les extras — ils ouvrent l'écran ; la caisse (99) suit, puis le soutien sur une planche large.
     // Le GESTE d'achat : la maquette ne dessine aucun bouton — la carte EST l'article, son étiquette de prix dit l'état (`.etiq`, `.etiq.hors` + « hors d'atteinte » en rouge, `.acquis`) ; une carte à portée se prend
     // d'un appui (le `Button` est la carte). Les mots de l'état restent ceux que le back sert (table 69) : « pas assez de Marks », « plus aucun Mark, et rien n'en redonne », « Bientôt ».
-    // Consigné (C, ni correctif ni tour de juge) : le dégradé de la plaque et des pièces (aplat médian), les reflets de la vitre, « donne N Marks » (clé servie) là où le cadre écrit « + N Marks », le sous-titre
-    // anglais `.en` (aucune source : absent), « DERRIÈRE LA VITRE / Bientôt » là où le cadre écrit « PRIX DU MAGASIN » (le magasin n'est pas branché : cohérent avec l'état, dit le juge).
+    // Juge du 22/12 (`compte/r-pixel-2026-12-22`) : sous-titre `.en` = le `display_name` SERVI ; prix et solde en NOMBRE (+ « MARKS » petit) ; bonus sur trois lignes ; dégradé `#lai` et cerne des pièces.
+    // Restent : les mots SERVIS priment (noms `boutique.sku.*`, « donne N Marks », « pas assez de Marks »), et « DERRIÈRE LA VITRE / Bientôt » (23-B4, à arbitrer, non touché).
     //
     // ⛔⛔ CE QUE CET ÉCRAN REND VISIBLE, ET QUI EST LE VRAI SUJET : *pour un joueur non payeur,
     // la vitrine est terminale.* Les TROIS écrivains de `economy_states.marks` sont le don de
@@ -147,6 +147,9 @@ namespace MafiaCleanCity.Economy.Shop
         private static readonly Color32 VertAcquis = new Color32(0x7f, 0xc9, 0x9a, 255);
         private static readonly Color32 RougeDuManque = new Color32(0xd9, 0x7a, 0x6a, 255);
         private static readonly Color32 EncreMorte = new Color32(0xd0, 0xa8, 0xa0, 255);      // `.mort`
+        private static readonly Color32 EncreSousTitre = new Color32(0x6f, 0x78, 0x87, 255);  // `.art .en`
+        private static readonly Color32 EncreDeLUnite = new Color32(0x9a, 0x8a, 0x6a, 255);   // `.solde small`
+        private static readonly Color32 FondDuPortrait = new Color32(0x24, 0x1f, 0x1c, 255), BordDuPortrait = new Color32(0x4a, 0x3a, 0x2a, 255);
 
         private enum EtatDEtiquette { Papier, Hors, Magasin }
 
@@ -156,6 +159,7 @@ namespace MafiaCleanCity.Economy.Shop
         private Transform mountParent;
         private RectTransform etageres;
         private TextMeshProUGUI soldeTexte;
+        private TextMeshProUGUI uniteTexte;
         private GameObject terminalBloc;
         private TextMeshProUGUI videTexte;
 
@@ -235,7 +239,7 @@ namespace MafiaCleanCity.Economy.Shop
             // afficher « 0 Mark » à un joueur dont la route a simplement échoué.
             // ㉓ (table 69, client 06a500d4, f2 2026-09-26) : la monnaie s'appelle « Marks » (canon). Le solde connu passe par le
             // gabarit ICU `boutique.bloc.n_marks` ; « — Marks » garde la clé `boutique.bloc.jetons` (valeur changée, clé gardée).
-            soldeTexte.text = Solde < 0 ? SoldeInconnu() : NMarks(Solde);
+            EcrireLeSolde();
             terminalBloc.SetActive(Solde == 0);
             if (repliqueTexte != null)
             {
@@ -279,6 +283,20 @@ namespace MafiaCleanCity.Economy.Shop
             RendusEffectues++;
         }
 
+        /// <summary>`.solde` : le NOMBRE en grand, l'unité petite à côté (juge du 22/12, 23-C1). L'unité est celle du gabarit servi (« 50 Marks » ⇒ « MARKS ») : aucun mot neuf. Gabarit sans le nombre tel quel,
+        /// ou solde inconnu : la chaîne entière, sans unité à part.</summary>
+        private void EcrireLeSolde()
+        {
+            string complet = Solde < 0 ? SoldeInconnu() : NMarks(Solde);
+            string nombre = Nombre(Solde);
+            bool separable = Solde >= 0 && complet.StartsWith(nombre + " ", System.StringComparison.Ordinal);
+            soldeTexte.text = separable ? nombre : complet;
+            uniteTexte.text = separable ? complet.Substring(nombre.Length).Trim().ToUpperInvariant() : "";
+            uniteTexte.gameObject.SetActive(separable);
+        }
+
+        private static string Nombre(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         /// <summary>Une ÉTAGÈRE `.etag` : l'intitulé `h3` (qui dit par quoi on paie — B1), la planche, son rebord de bois (3 px) et l'ombre portée (3 px). `titre` nul : une planche de suite (le soutien) sans intitulé.</summary>
         private void Etagere(string titre, List<SkuDto> articles, HashSet<string> possedes, Dictionary<string, int> rangs, bool large)
         {
@@ -290,7 +308,7 @@ namespace MafiaCleanCity.Economy.Shop
                 TextMeshProUGUI h3 = Ligne(etag.transform, "Titre", titre, 7.5f, GrisDEtagere, Sans, true);
                 h3.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
                 h3.characterSpacing = 21f;   // 1,6 px sur 7,5 px ≈ .21em
-                Espace(etag.transform, Px(7f));
+                Espace(etag.transform, Px(6f));
             }
             Planche(etag.transform, articles, possedes, rangs, large);
             Filet(etag.transform, "Rebord", Px(3f), Rebord);
@@ -345,7 +363,11 @@ namespace MafiaCleanCity.Economy.Shop
                                          rangs.TryGetValue(s.sku_id, out int rang) ? rang : 0, s.sku_id, Px, Serif);
 
             // ㉓ (table 69) : le nom se lit par la clé COMPOSÉE depuis l'id servi, `boutique.sku.<sku_id>` ; repli compté sur ce que le back sert.
-            Colonne(art.transform, "Nom", NomDuSku(s), 9f, Papier, Serif, true);
+            string nom = NomDuSku(s);
+            Colonne(art.transform, "Nom", nom, 9f, Papier, Serif, true);
+            // `.en` (23-B2) : le nom que le back SERT (`display_name`, anglais) sous le nom traduit ; rien s'il est absent ou déjà celui affiché.
+            if (!string.IsNullOrEmpty(s.display_name) && s.display_name != nom)
+                Colonne(art.transform, "SousTitre", s.display_name, 6.5f, EncreSousTitre, Sans);
 
             // ce que la liasse DONNE (`.accorde`) — par la clé servie (le cadre écrit « + N Marks » : consigné)
             if (s.marks_granted > 0)
@@ -368,7 +390,7 @@ namespace MafiaCleanCity.Economy.Shop
             }
             else if (s.price_marks > 0)
             {
-                Etiquette(art.transform, NMarks(s.price_marks), abordable ? EtatDEtiquette.Papier : EtatDEtiquette.Hors);
+                Etiquette(art.transform, Nombre(s.price_marks), abordable ? EtatDEtiquette.Papier : EtatDEtiquette.Hors);   // le jeton dit l'unité (23-B6)
                 // `.manque` : la raison, en rouge, sous l'étiquette — les deux refus disent « Marks » (table 69)
                 if (!abordable) Colonne(art.transform, "Manque", Solde == 0 ? PlusAucunMark() : PasAssezDeMarks(), 6.5f, RougeDuManque, Sans);
             }
@@ -482,7 +504,8 @@ namespace MafiaCleanCity.Economy.Shop
             fond.color = etat == EtatDEtiquette.Magasin ? (Color)MagasinFond : etat == EtatDEtiquette.Hors ? (Color)PapierTerni : (Color)Papier;
             fond.raycastTarget = false;
             HorizontalLayoutGroup h = e.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(2f), (int)Px(2f));
+            // `padding:2px 6px` + le filet de 1 px, qui en CSS ajoute à la boîte.
+            h.padding = new RectOffset((int)Px(7f), (int)Px(7f), (int)Px(3f), (int)Px(3f));
             h.spacing = Px(4f);
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = true; h.childControlHeight = true;
@@ -498,13 +521,15 @@ namespace MafiaCleanCity.Economy.Shop
                 etat == EtatDEtiquette.Magasin ? 7.5f : 9f,
                 etat == EtatDEtiquette.Magasin ? (Color)MagasinEncre : etat == EtatDEtiquette.Hors ? (Color)EncreTernie : (Color)EncreDuPapier,
                 Sans, true);
+            montant.GetComponent<LayoutElement>().preferredHeight = Px(etat == EtatDEtiquette.Magasin ? 7.5f : 9f);   // `line-height:1`
             if (etat == EtatDEtiquette.Magasin) montant.characterSpacing = 4f;
         }
 
         /// <summary>LE MÉDAILLON DE BONUS `.bonus` (B2) : plaque or collée dans l'angle HAUT-DROIT de la carte (5 px), encre sombre, texte à droite plié dans 60 % de la carte — la plaque épouse les lignes pliées
         /// (mesurées par TMP), pas la largeur du pli.</summary>
-        private void Medaillon(Transform art, string texte)
+        private void Medaillon(Transform art, string brut)
         {
+            string texte = EnTroisLignes(brut);
             GameObject m = new GameObject("Bonus", typeof(RectTransform));
             m.transform.SetParent(art, false);
             m.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -533,6 +558,25 @@ namespace MafiaCleanCity.Economy.Shop
             LayoutElement le = t.GetComponent<LayoutElement>();
             le.preferredWidth = Mathf.Ceil(Mathf.Min(mesure.x, plafond)) + 1f;
             le.preferredHeight = Mathf.Ceil(mesure.y);
+        }
+
+        /// <summary>Le bonus sur TROIS lignes comme le bloc `.bonus` (juge du 22/12, 23-B1 : un bandeau large couvrait le haut des piles) : la coupe qui rend la ligne la plus longue la plus courte,
+        /// sans séparer un « % » de son nombre. Moins de trois mots : la chaîne telle quelle. Pure.</summary>
+        public static string EnTroisLignes(string texte)
+        {
+            if (string.IsNullOrEmpty(texte)) return texte;
+            string[] mots = texte.Replace(" %", "\u00A0%").Split(' ');
+            if (mots.Length < 3) return texte;
+            string meilleur = texte;
+            int meilleureLargeur = int.MaxValue;
+            for (int a = 1; a < mots.Length - 1; a++)
+                for (int b = a + 1; b < mots.Length; b++)
+                {
+                    string l1 = string.Join(" ", mots, 0, a), l2 = string.Join(" ", mots, a, b - a), l3 = string.Join(" ", mots, b, mots.Length - b);
+                    int largeur = Mathf.Max(l1.Length, l2.Length, l3.Length);
+                    if (largeur < meilleureLargeur) { meilleureLargeur = largeur; meilleur = l1 + "\n" + l2 + "\n" + l3; }
+                }
+            return meilleur;
         }
 
         /// <summary>L'ÉTIQUETTE « ACQUIS » `.acquis` : cerne vert fin, lettres vertes espacées, collée dans l'angle HAUT-GAUCHE (6 px), légèrement tournée (−6° CSS = +6° écran). Hors mise en page.</summary>
@@ -628,6 +672,10 @@ namespace MafiaCleanCity.Economy.Shop
             Bord(solde.transform, ProceduralUI.RoundedRectOutline((int)Px(4f), Px(1f), Laiton), Image.Type.Sliced);
             VitrinePictogrammes.Jeton(solde.transform, 13f, Px);
             soldeTexte = Ligne(solde.transform, "Montant", SoldeInconnu(), 13f, CremeDuTitre, Sans, true);
+            soldeTexte.GetComponent<LayoutElement>().preferredHeight = Px(15f);   // 23-C7 : la pastille de la maquette fait 23 px CSS
+            uniteTexte = Ligne(solde.transform, "Unite", "", 7f, EncreDeLUnite, Sans, true);
+            uniteTexte.characterSpacing = 14f;   // `letter-spacing:1px` sur 7 px
+            uniteTexte.gameObject.SetActive(false);
 
             // le filet de laiton, hors mise en page, collé au bord bas de la plaque
             GameObject filet = new GameObject("Filet", typeof(RectTransform));
@@ -661,6 +709,7 @@ namespace MafiaCleanCity.Economy.Shop
             defil.onValueChanged.AddListener(_ => LacherLesAppuis());   // un glissement n'achète jamais
 
             GameObject liste = Bloc("Etageres", vue.transform, false, 0f);
+            liste.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, (int)Px(6f), 0);   // 23-C2/C3 : l'air entre le filet de laiton et le premier intitulé
             RectTransform listeRt = (RectTransform)liste.transform;
             listeRt.anchorMin = new Vector2(0f, 1f);
             listeRt.anchorMax = new Vector2(1f, 1f);
@@ -669,7 +718,7 @@ namespace MafiaCleanCity.Economy.Shop
             liste.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             defil.content = listeRt;
             defil.viewport = (RectTransform)vue.transform;
-            ListeDefilante.Indiquer(defil, VitreBas);
+            ListeDefilante.Indiquer(defil, VitreBas).Pouce.GetComponent<Image>().enabled = false;   // le fondu seul : la maquette ne dessine aucun ascenseur (juge r2-pixel B)
             etageres = listeRt;
 
             // l'état vide, dans la vitre, hors du contenu qui se rebâtit
@@ -680,26 +729,30 @@ namespace MafiaCleanCity.Economy.Shop
             videTexte.gameObject.SetActive(false);
         }
 
-        /// <summary>LA BANDE BASSE `.voix` (A4) : la plaque et son filet par `PiedDEcran.BandeDeVoix` ; la colonne de la voix — VIDE : la voix du lieutenant (Wexler, « derrière le comptoir », sa réplique)
-        /// n'est pas servie (TD-823) et rien n'est posé à sa place. ⛔ PAS de cadre rond du portrait `.av` (décision de f2, 08/10) : un cercle vide se lit comme un défaut — il reviendra avec TD-823. La seule
-        /// ligne qu'elle porte : la note de l'état terminal (`.pied p.mort`), quand le solde est à zéro.</summary>
+        /// <summary>LA BANDE BASSE `.voix` (A4) : la plaque et son filet par `PiedDEcran.BandeDeVoix` ; le portrait, puis la colonne de la voix (nom, rôle, réplique, TD-823) et la note de l'état terminal
+        /// (`.pied p.mort`), quand le solde est à zéro.</summary>
         private void ConstruireLaBande()
         {
             GameObject bas = PiedDEcran.BandeDeVoix(transform, Px, Socle, Rebord);
+            Portrait(bas.transform);
 
             GameObject colonne = Bloc("Voix", bas.transform, false, Px(3f));
             colonne.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             // TD-823 (f2 11/11, design BACK-2 dette/b2 @949e5613 §6.3, D1 = Wexler PNJ FIXE) : `.voix b` le nom, `.voix i` le rôle, `.voix p` la réplique.
-            // Portrait `.av` toujours ABSENT (décision f2 du 08/10, aucun asset servi). La réplique se choisit à chaque rendu (`RepliqueDeWexler`).
+            // La réplique se choisit à chaque rendu (`RepliqueDeWexler`).
             Colonne(colonne.transform, "Nom", MafiaCleanCity.I18n.Libelle.Gabarit("boutique.locuteur.nom", "Wexler"),
                     9.5f, EncreNomVoix, Serif, true, TextAlignmentOptions.Left);
             TextMeshProUGUI role = Colonne(colonne.transform, "Role", MafiaCleanCity.I18n.Libelle.Gabarit("boutique.locuteur.role", "derrière le comptoir"),
                     6.5f, EncreRoleVoix, Sans, false, TextAlignmentOptions.Left);
             role.fontStyle = FontStyles.UpperCase;
             role.characterSpacing = 0.9f / 6.5f * 100f;   // `letter-spacing:.9px` sur 6,5 px
+            Espace(colonne.transform, 0f);   // `.voix p { margin-top:6px }` : deux gouttières de 3 px
             repliqueTexte = Colonne(colonne.transform, "Replique", "", 8.5f, EncreRepliqueVoix, Serif, false, TextAlignmentOptions.Left);
             repliqueTexte.fontStyle = FontStyles.Italic;
+            // `font:italic 8.5px/1.4` : TMP compte l'interligne AJOUTÉ à celui de la police, en centièmes de corps.
+            var face = repliqueTexte.font.faceInfo;
+            repliqueTexte.lineSpacing = (1.4f - face.lineHeight / face.pointSize) * 100f;
 
             // `.mort` : filet gauche rouge de 2 px, retrait de 6 px, encre rosée
             terminalBloc = Bloc("Terminal", colonne.transform, false, 0f);
@@ -715,6 +768,41 @@ namespace MafiaCleanCity.Economy.Shop
             Colonne(terminalBloc.transform, "Note", "le don de bienvenue ne se reçoit qu'une fois — rien ne recrédite en jouant",
                     7f, EncreMorte, Sans, false, TextAlignmentOptions.Left);
             terminalBloc.SetActive(false);
+        }
+
+        /// <summary>`.voix .av` (32 px, rond #241f1c au bord #4a3a2a) et le buste `buste-homburg` (28 px, posé au bas, coupé par le rond). Le sprite est le buste maison du Don, le même tracé que la
+        /// maquette ; sa couleur cuite (#cfc4a6) est celle que la référence rend (juge r2-pixel C) : aucune teinte. Sans le sprite, AUCUN rond (jamais un cercle vide).</summary>
+        private static void Portrait(Transform bas)
+        {
+            Sprite buste = Resources.Load<Sprite>("Lieutenant/ui_element_buste_don");
+            if (buste == null) return;
+            GameObject av = new GameObject("Portrait", typeof(RectTransform));
+            av.transform.SetParent(bas, false);
+            LayoutElement le = av.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = Px(32f);
+            le.minHeight = le.preferredHeight = Px(32f);
+            le.flexibleWidth = 0f; le.flexibleHeight = 0f;
+            Image fond = av.AddComponent<Image>();
+            fond.sprite = ProceduralUI.RoundedRectMask((int)Px(16f));
+            fond.type = Image.Type.Sliced;
+            fond.color = FondDuPortrait;
+            fond.raycastTarget = false;
+            av.AddComponent<Mask>().showMaskGraphic = true;
+
+            GameObject b = new GameObject("Buste", typeof(RectTransform));
+            b.transform.SetParent(av.transform, false);
+            RectTransform rt = (RectTransform)b.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+            rt.sizeDelta = new Vector2(Px(28f), Px(28f));
+            rt.anchoredPosition = new Vector2(0f, Px(1f));
+            if (b.GetComponent<CanvasRenderer>() == null) b.AddComponent<CanvasRenderer>();
+            Image im = b.AddComponent<Image>();
+            im.sprite = buste;
+            im.color = Color.white;
+            im.preserveAspect = true;
+            im.raycastTarget = false;
+
+            Bord(av.transform, ProceduralUI.RoundedRectOutline((int)Px(16f), Px(1f), BordDuPortrait), Image.Type.Sliced);
         }
 
         // ═══ outillage de mise en page ═══

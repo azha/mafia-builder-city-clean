@@ -1,0 +1,73 @@
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+======================================================================================
+A. PROFIL HORIZONTAL dans la 3e boite compteur, a hauteur des chiffres, HORS encre
+   REFERENCE boite x 718-1029, chiffres y 701-739 -> profil y=720
+     x= 730  (13, 21, 29)
+     x= 750  (9, 14, 22)
+     x= 770  (10, 14, 22)
+     x= 790  (10, 14, 22)
+     x= 810  (9, 14, 22)
+     x= 960  (10, 14, 22)
+     x= 980  (10, 14, 22)
+     x=1000  (10, 14, 22)
+     x=1020  (14, 22, 30)
+   amplitude du canal V : 8/255   [C-NEG : doit etre >> 6]
+
+   JEU boite x 730-1033, chiffres y 784-823 -> profil y=803
+     x= 742  (22, 22, 28)
+     x= 762  (22, 22, 28)
+     x= 782  (22, 22, 28)
+     x= 802  (22, 22, 28)
+     x= 822  (22, 22, 28)
+     x= 962  (22, 22, 28)
+     x= 982  (22, 22, 28)
+     x=1002  (22, 22, 28)
+     x=1022  (22, 22, 28)
+   amplitude du canal V : 0/255
+
+======================================================================================
+B. PROFIL VERTICAL au centre de la 1re boite compteur (hors encre : colonne de gauche)
+   REFERENCE x=75, y 684..788
+     y= 690  (14, 23, 30)
+     y= 702  (12, 18, 26)
+     y= 714  (10, 16, 24)
+     y= 726  (10, 15, 23)
+     y= 738  (10, 15, 23)
+     y= 750  (10, 15, 23)
+     y= 762  (11, 17, 25)
+     y= 774  (13, 20, 28)
+     y= 786  (16, 25, 32)
+   amplitude du canal V : 10/255
+   JEU x=71, y 761..908
+     y= 766  (22, 22, 28)
+     y= 782  (22, 22, 28)
+     y= 798  (22, 22, 28)
+     y= 814  (22, 22, 28)
+     y= 830  (22, 22, 28)
+     y= 846  (22, 22, 28)
+     y= 862  (22, 22, 28)
+     y= 878  (22, 22, 28)
+     y= 894  (22, 22, 28)
+   amplitude du canal V : 0/255
+
+======================================================================================
+C. CONTROLE POSITIF — le meme profil dans le CTA (aplat attendu des deux cotes)
+   REFERENCE : [(22, 25, 27), (22, 25, 27), (22, 25, 27), (22, 25, 27), (22, 25, 27)]  amplitude 0
+   JEU       : [(22, 22, 28), (22, 22, 28), (22, 22, 28), (22, 22, 28), (22, 22, 28)]  amplitude 0
+
+======================================================================================
+D. HALO AUTOUR DES CHIFFRES — profil qui s'APPROCHE du glyphe (fenetre 3x3, hors encre)
+   La reference pose une lueur cyan derriere « 00 » ; mesure du fond a 60, 30, 14 et 6 px
+   du bord gauche du glyphe.
+   bord gauche du glyphe : REFERENCE x=839   JEU x=852
+     REFERENCE  a -60 px du glyphe : (10, 14, 22)
+     REFERENCE  a -30 px du glyphe : (9, 14, 22)
+     REFERENCE  a -14 px du glyphe : (16, 25, 32)
+     REFERENCE  a - 6 px du glyphe : (22, 36, 44)
+     -> montee du canal V : +22/255
+     JEU        a -60 px du glyphe : (22, 22, 28)
+     JEU        a -30 px du glyphe : (22, 22, 28)
+     JEU        a -14 px du glyphe : (22, 22, 28)
+     JEU        a - 6 px du glyphe : (22, 22, 28)
+     -> montee du canal V : +0/255

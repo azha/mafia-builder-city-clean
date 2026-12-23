@@ -1,0 +1,53 @@
+== m3 : compteurs ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   tuiles  bords x : [(50, 52), (359, 361), (384, 386), (693, 695), (718, 720), (1027, 1029)]
+           bords y : [(679, 681), (790, 792)]  (epaisseur du bord = 3 px)
+   chiffres y 702..739 (cap 38 px, 245 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(170, 200), (212, 237), (504, 534), (543, 570), (838, 868), (876, 906)]
+   libelle  y 761..774 (cap 14 px) x 143..937 | encre RGB (138, 151, 156)
+   fond du PANNEAU au-dessus de la tuile RGB (23, 28, 34) (interieur de tuile : voir m10) | bord RGB (42, 54, 72) | contraste chiffre 10.05:1 | libelle 5.70:1
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   tuiles  bords x : [(46, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1033)]
+           bords y : [(750, 752), (860, 863)]  (epaisseur du bord = 4 px)
+   chiffres y 773..810 (cap 38 px, 247 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(173, 198), (208, 237), (506, 535), (545, 571), (842, 871), (880, 909)]
+   libelle  y 832..845 (cap 14 px) x 142..941 | encre RGB (138, 151, 156)
+   fond du PANNEAU au-dessus de la tuile RGB (24, 27, 33) (interieur de tuile : voir m10) | bord RGB (42, 53, 73) | contraste chiffre 10.12:1 | libelle 5.74:1
+  ouvert CAP090   passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x2400.png         (1080, 2400)
+   tuiles  bords x : [(46, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1033)]
+           bords y : [(750, 752), (860, 863)]  (epaisseur du bord = 4 px)
+   chiffres y 773..810 (cap 38 px, 247 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(173, 198), (208, 237), (506, 535), (545, 571), (842, 871), (880, 909)]
+   libelle  y 832..845 (cap 14 px) x 142..941 | encre RGB (138, 151, 156)
+   fond du PANNEAU au-dessus de la tuile RGB (24, 27, 33) (interieur de tuile : voir m10) | bord RGB (42, 53, 73) | contraste chiffre 10.12:1 | libelle 5.74:1
+  ouvert CAP130   passe-complete-2026-12-22/130-e01-journal-nominal-1080x2400.png          (1080, 2400)
+   tuiles  bords x : [(46, 49), (358, 360), (383, 385), (694, 696), (719, 721), (1030, 1033)]
+           bords y : [(750, 752), (860, 863)]  (epaisseur du bord = 4 px)
+   chiffres y 773..810 (cap 38 px, 247 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(173, 198), (208, 237), (506, 535), (545, 571), (842, 871), (880, 909)]
+   libelle  y 832..845 (cap 14 px) x 142..941 | encre RGB (138, 151, 156)
+   fond du PANNEAU au-dessus de la tuile RGB (24, 27, 33) (interieur de tuile : voir m10) | bord RGB (42, 53, 73) | contraste chiffre 10.12:1 | libelle 5.74:1
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   tuiles  bords x : [(357, 359), (371, 374), (705, 708), (720, 722)]
+           bords y : [(626, 628), (679, 681), (699, 699)]  (epaisseur du bord = 3 px)
+   chiffres y 637..655 (cap 19 px, 111 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(176, 188), (193, 208), (523, 537), (543, 555), (871, 885), (890, 905)]
+   libelle  y 666..673 (cap 8 px) x 161..920 | encre RGB (130, 142, 147)
+   fond du PANNEAU au-dessus de la tuile RGB (19, 24, 33) (interieur de tuile : voir m10) | bord RGB (44, 57, 76) | contraste chiffre 10.44:1 | libelle 5.29:1
+  ouvert CAP013b  passe-complete-2026-12-22/013-screen-c1-1080x1920.png                    (1080, 1920)
+   tuiles  bords x : [(357, 359), (371, 374), (705, 708), (720, 722)]
+           bords y : [(525, 528), (579, 581), (598, 598)]  (epaisseur du bord = 3 px)
+   chiffres y 537..554 (cap 18 px, 111 px sous le cerne haut) | encre RGB (127, 212, 217) | groupes x [(176, 188), (193, 208), (523, 537), (543, 555), (871, 885), (890, 905)]
+   libelle  y 566..572 (cap 7 px) x 161..920 | encre RGB (138, 151, 156)
+   fond du PANNEAU au-dessus de la tuile RGB (21, 25, 33) (interieur de tuile : voir m10) | bord RGB (44, 57, 76) | contraste chiffre 10.33:1 | libelle 5.86:1
+
+== controle POSITIF : couleur du bord de tuile (token recopie) ==
+  REF125   bord RGB (42, 54, 72)  (ref (42, 54, 72), delta par canal (0, 0, 0))
+  CAP073   bord RGB (42, 53, 73)  (ref (42, 54, 72), delta par canal (0, -1, 1))
+  CAP090   bord RGB (42, 53, 73)  (ref (42, 54, 72), delta par canal (0, -1, 1))
+  CAP130   bord RGB (42, 53, 73)  (ref (42, 54, 72), delta par canal (0, -1, 1))
+  CAP013a  bord RGB (44, 57, 76)  (ref (42, 54, 72), delta par canal (2, 3, 4))
+  CAP013b  bord RGB (44, 57, 76)  (ref (42, 54, 72), delta par canal (2, 3, 4))
+
+== controle NEGATIF : cap du chiffre ==
+  REF125   cap chiffre 38 px (ref 38, delta +0) | cap libelle 14 px (ref 14, delta +0)
+  CAP073   cap chiffre 38 px (ref 38, delta +0) | cap libelle 14 px (ref 14, delta +0)
+  CAP090   cap chiffre 38 px (ref 38, delta +0) | cap libelle 14 px (ref 14, delta +0)
+  CAP130   cap chiffre 38 px (ref 38, delta +0) | cap libelle 14 px (ref 14, delta +0)
+  CAP013a  cap chiffre 19 px (ref 38, delta -19) | cap libelle 8 px (ref 14, delta -6)
+  CAP013b  cap chiffre 18 px (ref 38, delta -20) | cap libelle 7 px (ref 14, delta -7)

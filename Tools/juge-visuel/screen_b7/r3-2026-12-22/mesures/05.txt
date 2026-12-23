@@ -1,0 +1,27 @@
+=== (a) état VIDE : le pavé `.rien` et son centrage dans `.elast` ===
+  ouvert cadre-135.png                              1080x2102
+  REF 135   `.elast` y 825..1787 (H=962)  fond=(13, 15, 16)  3 ligne(s)
+            encre y 1252..1361 → hauteur 110.0 px-réf
+            décentrage vertical +0.05 % de la hauteur du pavé
+  ouvert E12_Dossier_Vide_1080x2400.png             1080x2400
+  CAP Vide  `.elast` y 903..1786 (H=883)  fond=(13, 13, 13)  3 ligne(s)
+            encre y 1290..1399 → hauteur 109.4 px-réf
+            décentrage vertical +0.00 % de la hauteur du pavé
+
+=== (b) sous les crans : nombre de lignes et blanc terminal, par colonne ===
+  ouvert reference-1080x2102.png                    1080x2102
+  REF 131     zone y 1090..1229 (139 px-réf)
+    col1 la comptabilité       3 ligne(s) : y1108..1128, y1140..1166, y1181..1194  |  blanc terminal 35 px-réf
+    col2 ce qui sort des cuves 2 ligne(s) : y1107..1133, y1148..1161  |  blanc terminal 68 px-réf
+    col3 le train de vie       3 ligne(s) : y1107..1128, y1149..1149, y1151..1161  |  blanc terminal 68 px-réf
+  ouvert E12_Dossier_Pistes_1080x2400.png           1080x2400
+  CAP Pistes  zone y 1192..1297 (104 px-réf)
+    col1 la comptabilité       2 ligne(s) : y1220..1222, y1250..1264  |  blanc terminal 33 px-réf
+    col2 ce qui sort des cuves 2 ligne(s) : y1208..1233, y1250..1267  |  blanc terminal 30 px-réf
+    col3 le train de vie       1 ligne(s) : y1208..1228  |  blanc terminal 69 px-réf
+
+=== contrôles ===
+  [PASS] POSITIF — la RÉFÉRENCE porte une sous-ligne `.cle` dans les TROIS colonnes : 3 colonnes sur 3 ont au moins une ligne sous les crans
+  [PASS] NÉGATIF — la capture n'en a que DEUX sur trois : col1 33 px-réf de blanc, col2 30, col3 69 (col3 = gras seul)
+  [PASS] le blanc terminal sous la col3 est-il PIRE que dans la référence ? : réf 68 px-réf  →  jeu 69 px-réf — écart +1 px-réf
+  (3 contrôle(s), tous PASS)

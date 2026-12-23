@@ -1,0 +1,23 @@
+ouvre ecran-canon-propre.png (1176, 2091)
+ouvre captures/district-1080x1920.png (1080, 1920)
+ouvre captures/district-1080x2400.png (1080, 2400)
+CHALEUR (523, 155, 665, 176) cap 21px = 1.79%W
+bandeau S (313, 273, 333, 298) cap 25px = 2.13%W
+bandeau ref transitions y [230, 237, 240, 305, 335, 338, 345, 346, 347]
+La Lisiere L 1.2037037037037037 %W
+hex 1920 (458, 374, 524, 445) l 66 h 71
+ pixels par ligne (haut) [1, 24, 24, 32, 34, 36, 38, 32, 36, 36]
+hex 2400 (458, 610, 524, 685) l 66 h 75
+ pixels par ligne (haut) [4, 6, 12, 14, 22, 24, 24, 32, 34, 36]
+filet barre ref [156, 157, 158] 13.27%W
+filet barre jeu [141, 142] 13.06%W
+medaillon ref 492 683 16.33%W
+medaillon jeu 446 633 17.41%W
+BLANCHIR bords x [432, 433, 742] [433, 742, 743] y [1618, 1619, 1620] [1732, 1733, 1734]
+fiche ref sauts x [3, 39, 42]
+bouton jeu sauts x [13, 16, 17]
+ARGENT x 45 4.17%W
+bord haut bouton commence x [27, 28, 29] (bord gauche 14) -> rayon px approx 13
+bloc 1920 [142, 155, 173] [22.3, 23.9, 27.1]
+fond-jour toit [120, 97, 98] [50.3, 36.5, 36.1]
+dock melange lineaire [34, 56, 67]

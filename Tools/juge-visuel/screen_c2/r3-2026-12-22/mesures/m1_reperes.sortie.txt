@@ -1,0 +1,19 @@
+== CONTRÔLE POSITIF : mon rendu du cadre 137 vs la référence commitée ==
+  ouvre cadre137-1080x2102.png                 1080x2102
+  ouvre reference-1080x2102.png                1080x2102
+  bbox des différences : None   pixels strictement égaux : 2270160/2270160 = 100.000 %
+  => l'instrument de rendu EST celui de l'atelier (×3,6, index 0-based).
+
+== CERNE d'or du panneau ==
+  ouvre cadre140-1080x2102.png                 1080x2102
+  REF140   cerne bbox = (21,452)-(1058,2078)  largeur 1038 px  hauteur 1627 px
+  ouvre E10_Filire_1080x2400.png               1080x2400
+  CAP2400  cerne bbox = (18,522)-(1061,2133)  largeur 1044 px  hauteur 1612 px
+  ouvre E10_Filire_1080x1920.png               1080x1920
+  CAP1920  cerne bbox = (18,421)-(1061,1653)  largeur 1044 px  hauteur 1233 px
+
+== ÉCHELLE (unité commune = largeur du CERNE) ==
+  REF140   W=1038  H=1627  H/W = 1.5674
+  CAP2400  W=1044  H=1612  H/W = 1.5441
+  CAP1920  W=1044  H=1233  H/W = 1.1810
+  CONTRÔLE NÉGATIF : les trois H/W diffèrent — l'instrument discrimine.

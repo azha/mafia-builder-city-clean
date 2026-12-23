@@ -121,6 +121,38 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsEmpty(echecsNotes, "écran(s) non photographié(s) — un ÉCHEC noté au journal n'est pas un vert :\n" + string.Join("\n", echecsNotes));
         }
 
+        /// <summary>⑱ le menu « Plus » (E00) : pas un locataire, donc hors de la table des écrans — compte NEUF, onglet PLUS, aux deux résolutions, haut et (s'il déborde) bas.</summary>
+        [UnityTest]
+        [Category("ClicheBureauDuPatron")]
+        [Timeout(600000)]
+        public IEnumerator Planche_MenuPlus_CompteNeuf_DeuxResolutions()
+        {
+            yield return Ouvrir();
+            shell.ActivateTab(AppShell.Tab.More);
+            for (int i = 0; i < 20; i++) yield return null;
+            Assert.Greater(shell.MenuPlusEntrees, 0, "le menu PLUS est monté avec ses entrées");
+            foreach (BandeauEphemere b in UnityEngine.Object.FindObjectsByType<BandeauEphemere>(FindObjectsSortMode.None)) b.Effacer();
+            yield return null;
+            foreach ((int largeur, int hauteur) in Resolutions)
+            {
+                // La planche « haut » montre le menu TEL QU'IL S'OUVRE : la planche « bas » de la résolution précédente a laissé la liste défilée.
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"E00_MenuPlus_{largeur}x{hauteur}.png"), false, () =>
+                {
+                    ListeDefilante l = ListeQuiDeborde(shell.ContentSlot);
+                    if (l != null) { l.Defilement.verticalNormalizedPosition = 1f; l.Rafraichir(); }
+                });
+                ListeDefilante liste = null;
+                string bas = Path.Combine(dossier, $"E00_MenuPlus_bas_{largeur}x{hauteur}.png");
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, false, () =>
+                {
+                    liste = ListeQuiDeborde(shell.ContentSlot);
+                    if (liste != null) MafiaCleanCity.CityMap.Tests.ListeDefilantePlayModeTests.DefilerJusquAuBout(liste, null);
+                });
+                if (liste == null && File.Exists(bas)) File.Delete(bas);
+            }
+            Noter("E00", "⑱ Menu Plus", $"AppShell.MonterMenuPlus · {shell.MenuPlusEntrees} entrées · compte neuf", "plus/reference-1080x2102.png (cadres 20-21 de ecrans-brennar-6.html)");
+        }
+
         /// <summary>⑤ « la décision du jour » (F4/F5, plaque crème) : compte NEUF, le shell, ⑤ monté en surimpression, une carte FABRIQUÉE (`Afficher`) — le compte neuf n'a pas de carte de tête servie et la capture
         /// gelée exige la paire de capture. ⚠️ L'état est DIT au journal : la carte n'est PAS servie, c'est la mise en scène de la matière et du CTA, pas la balance du jeu.</summary>
         [UnityTest]

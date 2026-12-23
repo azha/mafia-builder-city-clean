@@ -234,6 +234,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(string.IsNullOrEmpty(report.issues[0].decided), "undecided issue must read empty");
             Assert.AreEqual(exceptionLtId, report.lieutenant_id);
 
+            // ㉔ bipeur (22/12) : la conséquence se lit dans le message OUVERT (cadre 26), plus sur la liste.
+            ctl.OuvrirLeMessage(report, report.issues[0]);
             Assert.That(ctl.RenderedTexts, Does.Contain("conséquence minime"));
             // « Tradeoff » → « Arbitrage » (2026-09-03) : la thèse du test ne change pas — il
             // vérifie qu'un PALIER est rendu, jamais un scalaire brut — seule la langue du
@@ -262,6 +264,7 @@ namespace MafiaCleanCity.Operational.Tests
             var reloaded = ctl.Reports.First(r => r.report_id == autonomyReportId);
             Assert.AreEqual("A", reloaded.issues.First(i => i.issue_id == "iss_demo_1").decided);
             Assert.IsTrue(string.IsNullOrEmpty(reloaded.issues.First(i => i.issue_id == "iss_demo_2").decided));
+            ctl.AfficherLaListe();   // ㉔ bipeur (22/12) : après la réponse (cadre 29), la liste dit ce qui est tranché
             Assert.That(ctl.RenderedTexts, Does.Contain("✓ Décidé"));
 
             // 409 on the second resolve of the same issue — readable (F2).

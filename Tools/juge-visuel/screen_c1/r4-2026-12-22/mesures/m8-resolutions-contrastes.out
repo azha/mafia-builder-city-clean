@@ -1,0 +1,38 @@
+== m8 : resolutions et contrastes ==
+
+--- 1. Geometrie, 1920 SOUS CHROME (090/130/131) contre 2400 sous chrome ---
+  ouvert CAP090-1920 passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x1920.png         (1080, 1920)
+   CAP090-1920  panneau x 18..1061 (larg 1043) y 426..1648 (haut 1222) | bandeau-titre 182 px | CTA y 1484..1576 (haut 92) | pied 72 px sous le CTA
+                 pixels clairs HORS du rect du panneau, a sa hauteur : 0
+  ouvert CAP130-1920 passe-complete-2026-12-22/130-e01-journal-nominal-1080x1920.png          (1080, 1920)
+   CAP130-1920  panneau x 18..1061 (larg 1043) y 426..1648 (haut 1222) | bandeau-titre 182 px | CTA y 1484..1576 (haut 92) | pied 72 px sous le CTA
+                 pixels clairs HORS du rect du panneau, a sa hauteur : 0
+  ouvert CAP131-1920 passe-complete-2026-12-22/131-e01-journal-bas-1080x1920.png              (1080, 1920)
+   CAP131-1920  panneau x 18..1061 (larg 1043) y 426..1648 (haut 1222) | bandeau-titre 182 px | CTA y 1484..1576 (haut 92) | pied 72 px sous le CTA
+                 pixels clairs HORS du rect du panneau, a sa hauteur : 0
+
+--- 2. ASCENSEUR de liste (EN TROP par rapport a la maquette) ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   ascenseur : x 995..997 (larg 3 px), hauteur de la glissiere 659 px, RGB (17, 24, 35)
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   ascenseur : x 998..1030 (larg 33 px), hauteur de la glissiere 1024 px, RGB (13, 13, 13)
+
+--- 3. Contrastes de doctrine (sur l'art reel, pas un gris choisi) ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   titre « Le journal » (grand)       encre (242, 201, 107)  fond (12, 18, 28)     contraste  11.92:1
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   titre « Le journal » (grand)       encre (242, 201, 106)  fond (12, 18, 28)     contraste  11.92:1
+   REF125   sous-titre de plaque (petit)       encre (185, 173, 146)  fond (13, 19, 29)     contraste   8.38:1
+   CAP073   sous-titre de plaque (petit)       encre (185, 173, 146)  fond (12, 18, 29)     contraste   8.44:1
+   REF125   libelle de compteur (petit)        encre (138, 151, 156)  fond (23, 37, 46)     contraste   5.21:1
+   CAP073   libelle de compteur (petit)        encre (138, 151, 156)  fond (16, 20, 28)     contraste   6.14:1
+   REF125   cartouche de journal (petit, or)   encre (242, 201, 107)  fond (17, 24, 35)     contraste  11.32:1
+   CAP073   cartouche de journal (petit, or)   encre (242, 201, 106)  fond (13, 22, 34)     contraste  11.55:1
+   REF125   titre de une (grand, serif)        encre (234, 224, 200)  fond (17, 24, 35)     contraste  13.57:1
+   CAP073   titre de une (grand, serif)        encre (234, 224, 200)  fond (13, 22, 34)     contraste  13.85:1
+   REF125   district sous le titre (petit)     encre (115, 127, 141)  fond (17, 24, 35)     contraste   4.37:1
+   CAP073   district sous le titre (petit)     encre (122, 131, 141)  fond (13, 22, 34)     contraste   4.73:1
+   REF125   libelle du CTA (grand)             encre (242, 201, 107)  fond (22, 25, 27)     contraste  11.22:1
+   CAP073   libelle du CTA (grand)             encre (242, 201, 106)  fond (22, 22, 28)     contraste  11.44:1
+   REF125   ligne de pied (petit)              encre (138, 151, 148)  fond (15, 19, 21)     contraste   6.17:1
+   CAP073   ligne de pied (petit)              encre (132, 143, 138)  fond (14, 19, 22)     contraste   5.59:1

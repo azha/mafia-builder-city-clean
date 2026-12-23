@@ -1,0 +1,42 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+
+ancrage Y zone bon : cap_y = ref_y + 70   (plaque de titre ref 434 / cap 504)
+ancrage X : identique (1080 px = 300 CSS des deux côtés)
+
+=== papier du bon : bords, et couleur d'aplat ===
+  ref48  y=700: x_gauche=50 x_droit=1029 largeur=980 (272.2 CSS)  aplat=(239, 231, 214)
+  cap2400 y=770: x_gauche=51 x_droit=1028 largeur=978 (271.7 CSS)  aplat=(239, 231, 214)
+
+=== haut / bas du papier (ligne pleine en crème) ===
+  ref48  x=540 : haut=643 bas=1226 hauteur=584
+  cap2400 x=540 : haut=713 bas=1127 hauteur=415
+
+=== rayon d'arrondi du coin haut-gauche du papier ===
+  ref48  bord gauche hors coin x=50 ; retrait par ligne : 0:6 1:3 2:2 3:1 4:1 5:1 6:0 7:0 8:0 9:0 10:0 11:0 12:0 13:0
+  cap2400 bord gauche hors coin x=51 ; retrait par ligne : 0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:0 8:0 9:0 10:0 11:0 12:0 13:0
+
+=== 4 filets pointillés : y, bornes x, période, couleur ===
+  ref48  papier=(239, 231, 214) filets aux y : 749..751, 817..819, 839..861, 885..887, 953..955, 975..997
+          pas entre filets : [68, 22, 46, 68, 22]
+          1er filet y=749 : x 89..990 ; couleur=(195, 183, 158) ; n segments=151
+  cap2400 papier=(239, 231, 214) filets aux y : 1050..1066
+          1er filet y=1050 : x 92..988 ; couleur=(91, 85, 76) ; n segments=58
+
+=== perforation basse (dents) ===
+  ref48  y=1215 : 1 dents, 1re 50..1029 (l=980), pas=-
+  cap2400 y=1116 : 1 dents, 1re 51..1028 (l=978), pas=-
+
+=== textes : hauteur de capitale et couleur ===
+  ref48  'Pyralin'      : encre y 684..718 h=35 px (9.7 CSS)  couleur≈(42, 33, 24)
+  cap2400'Pyralin'      : encre y 756..789 h=34 px (9.4 CSS)  couleur≈(42, 34, 22)
+  ref48  'BON DE COMMANDE': encre y 694..710 h=17 px (4.7 CSS)  couleur≈(111, 102, 86)
+  cap2400'BON DE COMMANDE': encre y 769..784 h=16 px (4.4 CSS)  couleur≈(112, 102, 86)
+  ref48  'À QUOI ÇA SERT': encre y 768..793 h=26 px (7.2 CSS)  couleur≈(114, 101, 82)
+  cap2400'À QUOI ÇA SERT': encre y 838..862 h=25 px (6.9 CSS)  couleur≈(114, 101, 83)
+  ref48  valeur 'pour le brindle': encre y 770..798 h=29 px (8.1 CSS)  couleur≈(42, 33, 24)
+  cap2400valeur 'pour le brindle': encre y 842..869 h=28 px (7.8 CSS)  couleur≈(42, 34, 22)
+
+=== valeur 'LE PRIX' (rouge des deux côtés) ===
+  ref48   n px rouges=2298  rouge le plus saturé (médiane des 40)=(207, 105, 52)
+  cap2400 n px rouges=1962  rouge le plus saturé (médiane des 40)=(168, 64, 46)

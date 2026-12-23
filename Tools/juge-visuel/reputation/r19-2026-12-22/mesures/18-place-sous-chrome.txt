@@ -1,0 +1,20 @@
+040-screen-2-carte-sous-chrome-1080x1920.png     taille=(1080, 1920)
+   bandeau haut : encre jusqu'a y=334 | barre basse : encre a partir de y=1832 (hauteur 88 px)
+   controle- ligne mediane y=960 encree ? True
+040-screen-2-carte-sous-chrome-1080x2400.png     taille=(1080, 2400)
+   bandeau haut : encre jusqu'a y=290 | barre basse : encre a partir de y=2312 (hauteur 88 px)
+   controle- ligne mediane y=1200 encree ? False
+039-screen-2a-fiche-sous-chrome-1080x2400.png    taille=(1080, 2400)
+   bandeau haut : encre jusqu'a y=289 | barre basse : encre a partir de y=2324 (hauteur 76 px)
+   controle- ligne mediane y=1200 encree ? False
+017-la-famille-1080x2400.png                     taille=(1080, 2400)
+   bandeau haut : encre jusqu'a y=201 | barre basse : encre a partir de y=2312 (hauteur 88 px)
+   controle- ligne mediane y=1200 encree ? True
+002-screen-b3-reputation-1080x1920.png           taille=(1080, 1920)
+   bandeau haut : encre jusqu'a y=253 | barre basse : encre a partir de y=1747 (hauteur 173 px)
+   controle- ligne mediane y=960 encree ? True
+
+--- 037 (menu Plus, laisse par Capture_EcranReputation_SousChrome en FAIL) ---
+taille=(1080, 2400)
+   bandeau haut : encre jusqu'a y=499 ; barre d'onglets : a partir de y=2312 (hauteur 88 px)
+   place libre entre les deux = 1813 px ; le panneau de ㊲ en demande 1627 (+43 de marge)

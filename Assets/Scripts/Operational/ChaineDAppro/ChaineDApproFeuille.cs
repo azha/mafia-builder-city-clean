@@ -271,7 +271,7 @@ namespace MafiaCleanCity.Operational
 
         // ── primitives (dupliquées par convention : aucun fichier du dépôt ne les partage, voir `ChaineDApproScreenController`) ──
 
-        private static string LocaleDArgent()
+        internal static string LocaleDArgent()
         {
             if (I18nCatalog.Locale == "en") return "en";
             return "fr";   // catalogue vide ou « fr » : le français, la langue de la maquette

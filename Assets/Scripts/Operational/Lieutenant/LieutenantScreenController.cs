@@ -44,7 +44,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
     //
     // DEFERRED to the next tasks (NOT built here): the status-bands render (T2), the guided rule-builder + DSL-source
     // serializer + validate/attach + diagnostics (T3), the PlayMode E2E capstone (T4). This is the recruit-only shell.
-    public class LieutenantScreenController : MonoBehaviour, MafiaCleanCity.Shell.IShellTenant
+    public partial class LieutenantScreenController : MonoBehaviour, MafiaCleanCity.Shell.IShellTenant
     {
         [Header("Backend")]
         private string baseUrlPose;   // posée par un appelant (tests, shell) ; sinon la source unique
@@ -269,6 +269,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (autonomyClient != null) autonomyClient.BaseUrl = url;
             if (mesBatiments != null) mesBatiments.BaseUrl = url;
             if (hostEligibilite != null) hostEligibilite.BaseUrl = url;
+            if (planClient != null) planClient.BaseUrl = url;
+            if (horlogeClient != null) horlogeClient.BaseUrl = url;
         }
 
         private readonly List<string> renderedTexts = new List<string>();
@@ -406,6 +408,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             autonomyClient = new AutonomyClient { BaseUrl = baseUrl };
             mesBatiments = new MafiaCleanCity.Shell.MesBatimentsClient { BaseUrl = baseUrl };
             hostEligibilite = new HostEligibiliteClient { BaseUrl = baseUrl };
+            InitialiserLesPlans();
             BuildLayout();
             EnsureEventSystem();
         }
@@ -569,6 +572,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (CurrentBands != null)
             {
                 RenderBands();
+                yield return RefreshPlans();   // la timeline et l'horloge du même lieutenant ; re-rend les bandes si elles arrivent
+                if (Destroyed) yield break;
                 // Phase-21: pull the autonomy budget bands for the same lieutenant (chained from the bands load
                 // so the gauge is always fresh whenever the lieutenant is selected or recruited).
                 yield return RefreshAutonomy();
@@ -1047,6 +1052,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 b.drift_phase == "DRIFTING" ? AccentSevere : AccentMild);
             AddStatusRow("ordre_permanent", Lib("Ordre permanent"),
                 FamilleLabels.OrdrePermanent(b.standing_order != null ? b.standing_order.freshness : null), AccentMild);
+            AjouterLesLignesDuPalier();
             RenderDecisions();
 
             RenderScriptSource(b.script_source);
@@ -1178,6 +1184,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             BandLabel("low");
             BandLabel("depleted");
             BandLabel("__inconnu__");   // le repli nommé du résolveur
+            RejouerLesMotsDesPlans();
         }
 
 
@@ -3451,9 +3458,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 13, TextAlignmentOptions.Left);
             if (!textComponents.Contains(phrase)) textComponents.Add(phrase);
             promouvoirButton = AddActionButton(ordreSection, "en_faire_la_regle", Lib("En faire la règle"),
-                () => StartCoroutine(DecideOrdre("PROMOTE_TO_DEFAULT")));
+                () => ToucherDecisionQuiTueLOrdre("PROMOTE_TO_DEFAULT"));
             AddActionButton(ordreSection, "renouveler", Lib("Renouveler"), () => StartCoroutine(DecideOrdre("RENEW")));
-            AddActionButton(ordreSection, "retirer", Lib("Retirer"), () => StartCoroutine(DecideOrdre("REVOKE")));
+            AddActionButton(ordreSection, "retirer", Lib("Retirer"), () => ToucherDecisionQuiTueLOrdre("REVOKE"));
+            AjouterLesGestesDePlan(ordreSection);
             ord.SetActive(false);
             sectionsDetail.Add(ordreSection);
 
@@ -3464,6 +3472,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AddActionButton(donnerOrdreSection, "donner_un_ordre", Lib("Donner un ordre"), OuvrirModeOrdre);
             don.SetActive(false);
             sectionsDetail.Add(donnerOrdreSection);
+
+            BuildPlansSection(parent);
 
             // Le refus, en mots (une seule fonction : MotDuRefus) — le message serveur reste du CHROME, suivi par composant seulement.
             decisionsRefusText = NewText("DecisionsRefus", parent, "", 12, TextAlignmentOptions.Left);
@@ -3497,6 +3507,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AjouterLapse("ESCALATE_TO_PLAYER", MafiaCleanCity.I18n.Libelle.De("famille", "lapse", "on vous demande"));
             TextMeshProUGUI duree = NewText("OrdreDuree", ordreModeBlock, Lib("pour une durée fixe"), 12, TextAlignmentOptions.Left);
             if (!textComponents.Contains(duree)) textComponents.Add(duree);
+            AjouterCeQueLaSignatureEngage(ordreModeBlock);
             AddActionButton(ordreModeBlock, "signer_l_ordre", Lib("Signer l’ordre"), () => StartCoroutine(SignerOrdre()));
             bloc.SetActive(false);
         }
@@ -3548,9 +3559,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             string source = RuleModel.SerializeRules(rules);
             DerniereRegleSignee = source;
             DerniereDecisionTouchee = "ordre:signer:" + LapseChoisi;
-            bool ok = false; long code = 0; string msg = null; DslDiagnostic[] diags = null;
+            bool ok = false; long code = 0; string msg = null; DslDiagnostic[] diags = null; string ordreId = null;
             yield return client.IssueStandingOrder(LastRecruitedId, source, LapseChoisi, Token,
-                () => ok = true, (c, d, m) => { code = c; diags = d; msg = m; });
+                dto => { ok = true; ordreId = dto.order_id; }, (c, d, m) => { code = c; diags = d; msg = m; });
             if (Destroyed) yield break;
             if (!ok)
             {
@@ -3566,7 +3577,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             ClearDiagnostics();
             ModeOrdre = false;
             MajModeOrdre();
-            yield return RefreshBands();   // « Ordre permanent · en cours » vient du GET, jamais d'une supposition
+            // Signer engage le premier cycle (TD-1330). Un refus du plan n'annule pas l'ordre : il se dit à part, l'ordre reste signé.
+            if (!string.IsNullOrEmpty(ordreId)) yield return CreerLePlan(ordreId, apresSignature: true);
+            else yield return RefreshBands();   // « Ordre permanent · en cours » vient du GET, jamais d'une supposition
         }
 
         /// <summary>Crochet de test : la règle ÉDITÉE au moment de signer (la garde la compare au `rule_source` envoyé).</summary>
@@ -3593,6 +3606,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (ordreSection != null) ordreSection.gameObject.SetActive(ordre);
             if (promouvoirButton != null) promouvoirButton.gameObject.SetActive(ordre && b.standing_order.promotion_suggested);
             if (donnerOrdreSection != null) donnerOrdreSection.gameObject.SetActive(b != null && fraicheur == "NONE");
+            RenderPlans();
             // La fiabilité de chaque repère, à côté de lui, là où elle éclaire le choix (atelier 42 : « l’état du terrain · fiable »).
             foreach (var kv in repereButtons)
             {
@@ -4271,9 +4285,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         // A status row: glyph (shape — a11y: colour is never the sole differentiator) + label + value. Used by T2 to
         // render the bands; kept here so the shell shares the BuildingCard row vocabulary 1:1.
-        private void AddStatusRow(string idStable, string label, string value, Color accent)
+        // `horsCorpus` : la valeur est un nombre que le back DONNE au joueur (palier) — affichée, hors du scan « pas de scalaire brut ».
+        private void AddStatusRow(string idStable, string label, string value, Color accent, bool horsCorpus = false, Transform parent = null)
         {
-            GameObject row = NewUI("Row_" + idStable, statusRows);
+            GameObject row = NewUI("Row_" + idStable, parent != null ? parent : statusRows);
             row.AddComponent<Image>().color = RowBg;
             HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(10, 10, 6, 6);
@@ -4298,7 +4313,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             v.fontStyle = FontStyles.Bold;
             AddLayoutElement(v.gameObject, minWidth: 140, flexibleWidth: 0);
             TrackText(l, label);
-            TrackText(v, value);
+            TrackText(v, horsCorpus ? null : value);
         }
 
         private Button AddActionButton(Transform parent, string idStable, string label, UnityEngine.Events.UnityAction onClick)

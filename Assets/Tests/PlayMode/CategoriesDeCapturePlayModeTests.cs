@@ -259,7 +259,9 @@ namespace MafiaCleanCity.CityMap.Tests
                 + "l'écran : " + string.Join(" · ", ViolationsK2(tests)));
         }
 
-        [Test]
+        // Le balayage de toutes les sources de test : 89 à 157 s mesurés (intégration 23/12), au-delà de 180 s une fois (TD-1652). Sous le
+        // silence toléré par le chien de garde de gel (420 s).
+        [Test, Timeout(400000)]
         public void K3_UnTestQuiEcritUneImage_EstUneCapture_OuUneExceptionNommee()
         {
             var aide = Lire("Aide.cs", "public static class Aide {\n public static void Ecrire(string p) { System.IO.File.WriteAllBytes(p, null); }\n}");

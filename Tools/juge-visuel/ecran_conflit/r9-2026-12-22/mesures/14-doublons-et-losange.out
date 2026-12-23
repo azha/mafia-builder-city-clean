@@ -1,0 +1,17 @@
+histo (1080, 2400)  choisi (1080, 2400)  p2400 (1080, 2400)  ref (1080, 2102)  c63 (1080, 2102)
+
+=== (a) CADRES DE BOUTON PLEINE LARGEUR (dores OU gris), par image ===
+  histo       traits pleine largeur : [(1796, 1798), (1936, 1938), (2242, 2244), (2343, 2345)]  -> 2 cadre(s) de bouton
+  choisi      traits pleine largeur : [(2242, 2245), (2343, 2345)]  -> 1 cadre(s) de bouton
+  c63 (date)  traits pleine largeur : [(1938, 1940), (2040, 2042)]  -> 1 cadre(s) de bouton
+  ref 59      traits pleine largeur : [(1938, 1940), (2040, 2042)]  -> 1 cadre(s) de bouton
+
+=== (a2) LIGNES EN ITALIQUE CLAIRE (repliques) ===
+  histo       blocs de texte clair : [(1750, 1766), (1834, 1898), (1971, 1989), (2067, 2080), (2098, 2111), (2186, 2202)]
+  choisi      blocs de texte clair : [(2186, 2202)]
+  c63 (date)  blocs de texte clair : [(1877, 1892)]
+  ref 59      blocs de texte clair : [(1834, 1849)]
+
+=== (b) LOSANGE DORE SOUS LA JAUGE (capture) / rien dans la maquette ===
+  p2400  encre doree x[493..586] y[190..231] (94x42 px, 747 px) ; haut du corps a y=504
+  ref 59  encre doree x[480..599] y[190..218] (120x29 px, 913 px) ; haut du corps a y=434

@@ -1,0 +1,57 @@
+rapport.md : 27712 octets, 308 lignes
+
+lignes de la table des ecarts : 24
+  A/B        :  7  ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7']
+  ARBITRAGE  :  1  ['R1']
+  ASSUMÉ     :  5  ['S1', 'S2', 'S3', 'S4', 'S5']
+  C          : 11  ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11']
+
+COMPTES MESURES : A/B=7  C=11  ASSUME=5  ARBITRAGE=1
+COMPTES ANNONCES : {'A/B': 7, 'C': 11, 'ASSUMÉ': 5, 'ARBITRAGE': 1}
+ACCORD tete/table : OUI
+
+lignes numerotees du controle positif : 23  | annonce : 23  -> ACCORD
+
+=== fichiers ecrits dans le dossier de sortie ===
+     28757  rapport.md
+      1924  mesures/01-reperes.out
+      3572  mesures/01-reperes.py
+      4731  mesures/02-ou-different.out
+      1678  mesures/02-ou-different.py
+     10552  mesures/03-structures.out
+      1735  mesures/03-structures.py
+      2033  mesures/04-carte1.out
+      6053  mesures/04-carte1.py
+      2297  mesures/05-pastille-et-retour-ligne.out
+      4037  mesures/05-pastille-et-retour-ligne.py
+      1423  mesures/06-pastille-propre.out
+      4209  mesures/06-pastille-propre.py
+      3135  mesures/07-parties.out
+      6235  mesures/07-parties.py
+      4117  mesures/08-avatar-cartes-couche.out
+      4359  mesures/08-avatar-cartes-couche.py
+      2672  mesures/09-avatar-correct.out
+      2706  mesures/09-avatar-correct.py
+      2225  mesures/10-cartes-cta-replique.out
+      4064  mesures/10-cartes-cta-replique.py
+      2318  mesures/11-historique.out
+      5887  mesures/11-historique.py
+      3922  mesures/12-historique-couleurs.out
+      2643  mesures/12-historique-couleurs.py
+      2076  mesures/13-resolutions.out
+      3524  mesures/13-resolutions.py
+      1146  mesures/14-doublons-et-losange.out
+      3252  mesures/14-doublons-et-losange.py
+      1880  mesures/15-contrastes.out
+      3114  mesures/15-contrastes.py
+         0  mesures/16-comptes-du-rapport.out
+      2150  mesures/16-comptes-du-rapport.py
+      2336  mesures/17-controles-et-pli.out
+      4911  mesures/17-controles-et-pli.py
+      1998  mesures/18-temoin-et-pastilles.out
+      4867  mesures/18-temoin-et-pastilles.py
+      2038  mesures/19-pastilles-et-rangees.out
+      3894  mesures/19-pastilles-et-rangees.py
+       575  mesures/20-ligne-cout.out
+      1532  mesures/20-ligne-cout.py
+(aucune image : les crops de lecture sont restes dans le repertoire temporaire de session)

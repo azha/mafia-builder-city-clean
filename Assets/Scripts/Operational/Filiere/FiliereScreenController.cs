@@ -196,25 +196,6 @@ namespace MafiaCleanCity.Operational
         public static bool GesteBlanchirOffert(string charge, string facadeId, string safehouseId) =>
             ChargeDePlanque.TientDeQuoiBlanchir(charge) && !string.IsNullOrEmpty(facadeId) && !string.IsNullOrEmpty(safehouseId);
 
-        /// <summary>La tête du maillon 1 selon la charge SERVIE (tables 63, 76, 77 — replis à l'octet). EMPTY ou hors domaine ⇒ la phrase
-        /// « est vide » d'avant (ou null sans enseigne : l'appelant garde sa ligne d'entrée) ; LOW…HIGH ⇒ « tient de quoi blanchir » ;
-        /// FULL ⇒ « À blanchir : la planque est pleine. » Pure.</summary>
-        public static string TeteDeLaPlanque(string charge, string enseigne)
-        {
-            int rang = ChargeDePlanque.Rang(charge);
-            if (rang == 4)
-                return MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.a_blanchir_la_planque_est_pleine", "\u00C0 blanchir\u00A0: la planque est pleine.");
-            if (rang >= 1)
-                return enseigne != null
-                    ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.votre_planque_enseigne_tient_de_quoi_blanchir",
-                        "Votre planque, {enseigne}, tient de quoi blanchir.", new Dictionary<string, string> { { "enseigne", enseigne } })
-                    : MafiaCleanCity.I18n.Libelle.Gabarit("filiere.etat.votre_planque_tient_de_quoi_blanchir", "Votre planque tient de quoi blanchir.");
-            return enseigne != null
-                ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.vide.votre_planque_enseigne_est_vide",
-                    "Votre planque, {enseigne}, est vide.", new Dictionary<string, string> { { "enseigne", enseigne } })
-                : null;
-        }
-
         private IEnumerator TrouverLaPlanque()
         {
             PlanqueTrouvee = false; EnseigneDeLaPlanque = null;
@@ -664,9 +645,9 @@ namespace MafiaCleanCity.Operational
         {
             ViderListe();
             sousTitre.text = Lib("LA FILIÈRE N'A PAS RÉPONDU");
-            MajCompteur(0, 0, Lib("ÉTAPES"));
-            MajCompteur(1, 0, Lib("PROPRES"));
-            MajCompteur(2, 0, Lib("ÉCARTS"));
+            MajCompteurInconnu(0, Lib("ÉTAPES"));
+            MajCompteurInconnu(1, Lib("PROPRES"));
+            MajCompteurInconnu(2, Lib("ÉCARTS"));
             MajPanneau(Lib("CE QU'ON SAIT VRAIMENT"), Lib("Pas de réponse"),
                 Lib("on n'a pas eu de réponse. Ce n'est pas « la filière est vide »\u00A0: c'est « on "
                     + "ne sait pas où elle en est »."));
@@ -712,7 +693,10 @@ namespace MafiaCleanCity.Operational
         private void RendreAucunNoeud()
         {
             ViderListe();
-            sousTitre.text = Lib("AUCUN NŒUD POUR VOUS");
+            // ㊵ (rulings f2 22/12) : planque trouvée ⇒ les textes du cadre 140 ; sans planque ⇒ ceux du cadre 141. Tous servis.
+            sousTitre.text = PlanqueTrouvee
+                ? MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.vous_n_en_avez_pas_encore", "vous n’en avez pas encore")
+                : MafiaCleanCity.I18n.Libelle.Gabarit("filiere.sous_titre.aucune_filiere", "aucune filière");
             MajCompteur(0, 0, Lib("ÉTAPES"));
             MajCompteur(1, 0, Lib("PROPRES"));
             MajCompteur(2, 0, Lib("ÉCARTS"));
@@ -722,33 +706,32 @@ namespace MafiaCleanCity.Operational
             // client 8979d626, à l'octet) — elle est vide, et comment l'argent y entre ; la phrase « il faut une planque » se tait.
             string entree = MafiaCleanCity.I18n.Libelle.Gabarit("filiere.vide.l_argent_y_entre_quand_vous_ramassez_la_caisse_d_un_dealer",
                 "L’argent y entre quand vous ramassez la caisse d’un dealer.");
-            // ⛔ ㊵ FAUX (relevé f1 §K.5, f2 26/09) : « est vide » s'affichait dès la planque trouvée, SANS lire sa charge — or le kit donne
-            // une amorce (NOMINAL mesuré sur le VPS) et ① propose BLANCHIR. La tête suit désormais `load_bucket` SERVI (TeteDeLaPlanque),
-            // et le geste BLANCHIR est offert quand la planque tient de quoi blanchir (GesteBlanchirOffert).
+            // ⛔ La tête selon la charge (f1 §K.5) est retirée (ruling f2 22/12) : la phrase du cadre 140 ne dit rien de la charge.
             // ㊵ A2 du juge groupé du 07/10 : la chaîne vide garde SA BOÎTE et y centre une phrase en italique (cadres 140, 141) — ce n'est
             // plus une plaque de 72 px, ni deux « maillons » (le patron du cadre 142, une planche d'état de l'atelier, pas un écran joueur).
-            string tete = PlanqueTrouvee ? TeteDeLaPlanque(ChargeDeLaPlanque, EnseigneDeLaPlanque) : null;
-            bool pleineOuChargee = ChargeDePlanque.TientDeQuoiBlanchir(ChargeDeLaPlanque);
-            if (PlanqueTrouvee && tete != null)
-                DireLaChaineVide(pleineOuChargee ? tete : tete + "\n" + entree);
-            else if (PlanqueTrouvee)
-                DireLaChaineVide(entree);   // vide, enseigne non servie : on ne la nomme pas, on n'en invente pas
+            if (PlanqueTrouvee)
+            {
+                // cadre 140 : la phrase ne dit rien de la charge, elle reste vraie vide comme pleine. Sans de quoi blanchir (pas de geste au pied),
+                // on garde en plus comment l'argent entre : la maquette ne dessine pas ce cas.
+                string prete = Lib("Votre planque est prête.") + "\n" + Lib("La filière, elle, reste à monter.");
+                DireLaChaineVide(ChargeDePlanque.TientDeQuoiBlanchir(ChargeDeLaPlanque) ? prete : prete + "\n" + entree);
+            }
             else
-                DireLaChaineVide(Lib("Obtenir une planque") + "\n"
-                    + Lib("le premier maillon\u00A0: sans elle, rien n'entre dans la filière — et rien ne se "
-                        + "ramasse chez les dealers non plus."));
+                DireLaChaineVide(Lib("Aucune filière montée.") + "\n" + Lib("Une filière se construit étape par étape."));
             // ㊵ A3 : le geste vit au PIED, sous le panneau — le dernier bloc lu (cadres 137, 138, 140).
             if (PlanqueTrouvee && GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque))
                 RendreGesteBlanchir();
 
-            // Le panneau dit ce que la filière NE dit PAS : sous la planque servie, c'est la phrase de l'ancien second maillon (« on ne vous
-            // dira que si c'est propre… ») — un seul panneau, comme la maquette (cadre 140).
-            MajPanneau(Lib("CE QUE LA FILIÈRE NE DIT PAS"),
-                Lib("Vous n'avez encore aucun nœud"),
-                PlanqueTrouvee
-                ? Lib("on ne vous dira que si c'est propre\u00A0: ni combien, ni depuis quand, ni à quel prix. C'est voulu.")
-                : Lib("ce n'est pas une panne, c'est un état\u00A0: il n'y a rien à montrer tant qu'il n'y a "
-                    + "rien de monté. Il faut une planque pour que la filière commence quelque part."));
+            if (PlanqueTrouvee)
+                MajPanneau(Lib("par où ça commence"),
+                    Lib("Injecter, puis accrocher une étape"),
+                    Lib("la planque vous est donnée\u00A0; le reste se construit. Une première injection ouvre la filière, "
+                        + "chaque étape suivante s’accroche à la précédente."));
+            else
+                MajPanneau(Lib("comment ça se monte"),
+                    Lib("Une étape s’accroche à la précédente"),
+                    Lib("chaque étape se pose à partir d’un nœud existant et d’un bâtiment à vous. "
+                        + "La première a besoin d’une injection — donc d’une planque."));
         }
 
         /// <summary>`.rien` : la chaîne vide, dite dans SA boîte — italique sérif, gris éteint, centrée (cadres 140, 141).</summary>
@@ -778,8 +761,8 @@ namespace MafiaCleanCity.Operational
             h.childAlignment = TextAnchor.MiddleCenter;
             h.childControlWidth = true; h.childControlHeight = true;
             var le = bouton.AddComponent<LayoutElement>();
-            le.minHeight = Px(26f); le.flexibleHeight = 0f;
-            var libelleBlanchir = NouveauTexte(bouton.transform, "Libelle", Lib("Blanchir").ToUpperInvariant(), Px(9f),
+            le.minHeight = Px(26.5f); le.flexibleHeight = 0f;   // `.cta6` : 1 + 8 + 8,5 + 8 + 1
+            var libelleBlanchir = NouveauTexte(bouton.transform, "Libelle", Lib("Blanchir").ToUpperInvariant(), Px(8.5f),
                 DesignTokens.Current.onSurfacePrimary, DesignTokens.Current.primaryFont);
             // cause 3 (CLIENT-3 ㊵ F3, 07/10) : le geste du pied est la forme `.cta6` de la maquette — fond sombre, cerne de laiton, libellé or vif, capitales grasses interlettrées
             // (la maquette l'appelle INJECTER ; les mots ratifiés de la table 77 disent BLANCHIR : on garde le mot ratifié). Sa PLACE : le pied, sous le panneau (A3 du juge groupé du 07/10).
@@ -797,6 +780,7 @@ namespace MafiaCleanCity.Operational
             resultatBlanchir = NouveauTexte(pied, "ResultatBlanchir", "", Px(8f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             resultatBlanchir.alignment = TextAlignmentOptions.Center;
+            resultatBlanchir.gameObject.SetActive(false);   // vide, elle ajouterait 5 px CSS d'écart sous le dernier bloc (cadre 140)
         }
 
         /// <summary>BLANCHIR depuis ㊵ : `inject` de la planque retenue vers la façade, SANS montant (TD-765 : le back décide ce qui part de la planque).
@@ -813,6 +797,7 @@ namespace MafiaCleanCity.Operational
             DernierBlanchiment = o;
             if (o != null && o.Ok) { yield return Charger(); yield break; }
             if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
+            if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
         }
 
         // ═══ ㊵ le geste ACCROCHER UNE ÉTAPE (lot « filière-étage », spec §4 b-f, C3) — le frère de BLANCHIR, sous lui, dans le même pied ═══════════════
@@ -929,9 +914,9 @@ namespace MafiaCleanCity.Operational
                 h.childAlignment = TextAnchor.MiddleCenter;
                 h.childControlWidth = true; h.childControlHeight = true;
                 var le = bouton.AddComponent<LayoutElement>();
-                le.minHeight = Px(26f); le.flexibleHeight = 0f;
+                le.minHeight = Px(26.5f); le.flexibleHeight = 0f;
                 TextMeshProUGUI libelle = NouveauTexte(bouton.transform, "Libelle",
-                    MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.accrocher_une_etape", "Accrocher une \u00E9tape").ToUpperInvariant(), Px(9f),
+                    MafiaCleanCity.I18n.Libelle.Gabarit("filiere.bloc.accrocher_une_etape", "Accrocher une \u00E9tape").ToUpperInvariant(), Px(8.5f),
                     DesignTokens.Current.onSurfacePrimary, DesignTokens.Current.primaryFont);
                 libelle.fontStyle = FontStyles.Bold;
                 libelle.characterSpacing = 11f;
@@ -959,6 +944,7 @@ namespace MafiaCleanCity.Operational
             resultatAccrocher = NouveauTexte(pied, "ResultatAccrocher", ligneAccrocher ?? "", Px(8f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             resultatAccrocher.alignment = TextAlignmentOptions.Center;
+            resultatAccrocher.gameObject.SetActive(resultatAccrocher.text.Length > 0);
         }
 
         /// <summary>Pose la ligne après une relecture : le pied est reconstruit à chaque `Charger()`, la ligne vit dans `ligneAccrocher`. Rien à dire ⇒ on ne réveille pas un pied vide.</summary>
@@ -971,6 +957,7 @@ namespace MafiaCleanCity.Operational
                 CreerLeResultat();
             }
             resultatAccrocher.text = ligneAccrocher ?? "";
+            resultatAccrocher.gameObject.SetActive(resultatAccrocher.text.Length > 0);
         }
 
         /// <summary>Temps 2 — la FEUILLE. Ne s'ouvre que si le geste est offert pour le corps RENDU, et jamais pendant un envoi.</summary>
@@ -1206,9 +1193,9 @@ namespace MafiaCleanCity.Operational
         private void RendreEtatInitial()
         {
             sousTitre.text = Lib("EN ATTENTE");
-            MajCompteur(0, 0, Lib("ÉTAPES"));
-            MajCompteur(1, 0, Lib("PROPRES"));
-            MajCompteur(2, 0, Lib("ÉCARTS"));
+            MajCompteurInconnu(0, Lib("ÉTAPES"));
+            MajCompteurInconnu(1, Lib("PROPRES"));
+            MajCompteurInconnu(2, Lib("ÉCARTS"));
             MajPanneau(Lib("CE QU'ON SAIT POUR L'INSTANT"),
                 Lib("La filière n'a pas encore été interrogée"),
                 Lib("ce n'est ni « elle est vide » ni « elle ne répond pas », c'est « pas encore »."));
@@ -1231,7 +1218,17 @@ namespace MafiaCleanCity.Operational
         private void MajCompteur(int i, int valeur, string libelle)
         {
             if (compteurNombre[i] == null) return;
+            halosDeChiffre[i].SetActive(true);
             compteurNombre[i].text = valeur < 100 ? valeur.ToString("00") : valeur.ToString();
+            compteurLibelle[i].text = libelle;
+        }
+
+        /// <summary>Aucune réponse (ou pas encore) : un tiret, pas « 00 » — un zéro affirme « aucun ».</summary>
+        private void MajCompteurInconnu(int i, string libelle)
+        {
+            if (compteurNombre[i] == null) return;
+            halosDeChiffre[i].SetActive(false);   // la lueur a la forme d'un chiffre, pas d'un tiret
+            compteurNombre[i].text = "—";
             compteurLibelle[i].text = libelle;
         }
 
@@ -1253,6 +1250,7 @@ namespace MafiaCleanCity.Operational
         private static readonly Color32 EncreEteinte = new Color32(0x7A, 0x83, 0x8D, 0xFF);
         private readonly TextMeshProUGUI[] compteurNombre = new TextMeshProUGUI[3];
         private readonly TextMeshProUGUI[] compteurLibelle = new TextMeshProUGUI[3];
+        private readonly GameObject[] halosDeChiffre = new GameObject[3];
         private TextMeshProUGUI pannSur, pannTitre, pannTexte;
 
         /// <summary>Item 0.6 — les littéraux statiques de ㊵ passent par `filiere.bloc.<slug>`.</summary>
@@ -1283,27 +1281,35 @@ namespace MafiaCleanCity.Operational
             pile.padding = new RectOffset(
                 (int)Px(13f), (int)Px(13f),
                 0,   // le haut : sous la bande de scène, posé (et recalculé à chaque rect) par ReserverLaBande juste dessous
-                (int)(Px(10f) + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));
+                (int)(Px(14f) + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));   // `.pied{padding-bottom:14px}` : le cerne (inset 5) ferme 9 px CSS sous le dernier bloc
             pile.spacing = Px(9f);
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             // §5.6 du design : la pile commence SOUS max(barre, bande de scène 21 %), comme le panneau de la maquette.
-            DecorDeScene.ReserverLaBande(pile, decor, Px(10f));
+            DecorDeScene.ReserverLaBande(pile, decor, Px(13f));   // `.enseigne{margin:13px 13px 0}`
+            // B2 (juge r-22/12) : le cerne FERME l'écran au-dessus de la barre d'onglets du shell (patron ㊳) ; sinon son bord bas passe sous le dock et s'y éteint.
+            if (decor.Cerne != null) decor.Cerne.offsetMin = new Vector2(0f, MafiaCleanCity.Shell.ShellChrome.BottomInsetPx);
 
             // L'enseigne
             GameObject ens = NouveauUI("Enseigne", racine.transform);
             var ve = ens.AddComponent<VerticalLayoutGroup>();
-            ve.padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(7f), (int)Px(7f));
+            // `.enseigne{padding:7px 11px 8px}` + ses bords (1 px, bas 2 px) ; 5 px entre les deux lignes, chacune à `line-height:1`
+            ve.padding = new RectOffset((int)Px(11f) + PxTrait(1f), (int)Px(11f) + PxTrait(1f), (int)Px(7f) + PxTrait(1f), (int)Px(8f) + PxTrait(2f));
+            ve.spacing = Px(5f);
             ve.childControlWidth = true; ve.childControlHeight = true;
             ve.childForceExpandWidth = true; ve.childForceExpandHeight = false;
             TextMeshProUGUI titre = NouveauTexte(ens.transform, "Titre", Lib("La filière"),
-                Px(19f), DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudSerifFont);
+                Px(17f), DesignTokens.Current.hudMoneyGold, DesignTokens.Current.hudSerifFont);
+            titre.fontStyle = FontStyles.Bold;
             titre.alignment = TextAlignmentOptions.Center;
-            titre.characterSpacing = 14f;
-            sousTitre = NouveauTexte(ens.transform, "SousTitre", "", Px(7.5f),
+            titre.characterSpacing = 20f;   // `letter-spacing:.2em`
+            Ligne1(titre, Px(17f));
+            sousTitre = NouveauTexte(ens.transform, "SousTitre", "", Px(6.4f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            sousTitre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .enseigne i` : 700, capitales de STYLE
             sousTitre.alignment = TextAlignmentOptions.Center;
-            sousTitre.characterSpacing = 18f;
+            sousTitre.characterSpacing = 34f;   // `.enseigne i{letter-spacing:.34em}`
+            Ligne1(sousTitre, Px(6.4f));
             // `.enseigne` : plaque 178° translucide, bord 1 px #2a3648, filet BAS 2 px laiton (l'ancien `FiletOr`), liseré blanc —
             // la recette MESURÉE de ㊵, posée par le décor ; le texte reste ici.
             DecorDeScene.HabillerEnseigne((RectTransform)ens.transform, DecorsDeScene.Filets.Filiere.Enseigne, DecorsDeScene.Filiere);
@@ -1319,7 +1325,7 @@ namespace MafiaCleanCity.Operational
             //   ici je n'en ai pas fait un : les deux écrans dupliquent leurs primitives par
             //   convention du dépôt.
             var leBande = bande.AddComponent<LayoutElement>();
-            leBande.minHeight = Px(44f); leBande.preferredHeight = Px(44f); leBande.flexibleHeight = 0f;
+            leBande.minHeight = Px(32f); leBande.preferredHeight = Px(32f); leBande.flexibleHeight = 0f;
             var hb = bande.AddComponent<HorizontalLayoutGroup>();
             hb.spacing = Px(6f);
             hb.childControlWidth = true; hb.childControlHeight = true;
@@ -1327,24 +1333,31 @@ namespace MafiaCleanCity.Operational
             for (int i = 0; i < 3; i++)
             {
                 GameObject c = NouveauUI("Compteur" + i, bande.transform);
-                AjouterFond(c, DesignTokens.Current.surfaceCard);
+                AjouterFond(c, DesignTokens.Current.hudGaugeFaceOuter);   // `.fen` #0a0e16
                 Filets.Poser((RectTransform)c.transform, DecorsDeScene.Filets.Filiere.Fen);   // `.fen` : 1 px #2a3648 mesuré
                 LayoutElement largeurEgale = c.AddComponent<LayoutElement>();
                 largeurEgale.minWidth = 0f;
                 largeurEgale.preferredWidth = 0f;
                 largeurEgale.flexibleWidth = 1f;
                 var vc = c.AddComponent<VerticalLayoutGroup>();
-                vc.padding = new RectOffset((int)Px(4f), (int)Px(4f), (int)Px(5f), (int)Px(5f));
+                vc.padding = new RectOffset((int)Px(4f), (int)Px(4f), (int)Px(4f) + PxTrait(1f), (int)Px(3f) + PxTrait(1f));
+                vc.spacing = Px(3f);   // `.fen>span{margin-top:3px}`
                 vc.childControlWidth = true; vc.childControlHeight = true;
                 vc.childForceExpandWidth = true; vc.childForceExpandHeight = false;
-                compteurNombre[i] = NouveauTexte(c.transform, "Nombre", "00", Px(15f),
-                    DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.hudSerifFont);
+                halosDeChiffre[i] = LueursDeCompteur((RectTransform)c.transform);   // AVANT le texte : la fratrie fait l'ordre de dessin
+                // `.fen b{font:700 14px/1 'DejaVu Sans';letter-spacing:.06em}` (B3 : la serif posait un autre dessin)
+                compteurNombre[i] = NouveauTexte(c.transform, "Nombre", "00", Px(14f),
+                    DesignTokens.Current.hudGaugeArcCold, DesignTokens.Current.primaryFont);
+                compteurNombre[i].fontStyle = FontStyles.Bold;
                 compteurNombre[i].alignment = TextAlignmentOptions.Center;
-                compteurLibelle[i] = NouveauTexte(c.transform, "Libelle", "", Px(6.5f),
+                compteurNombre[i].characterSpacing = 6f;
+                Ligne1(compteurNombre[i], Px(14f));
+                compteurLibelle[i] = NouveauTexte(c.transform, "Libelle", "", Px(5.4f),
                     DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
                 compteurLibelle[i].alignment = TextAlignmentOptions.Center;
                 compteurLibelle[i].characterSpacing = 16f;
-                compteurLibelle[i].fontStyle |= FontStyles.UpperCase;   // `.bln6 .fen>span{text-transform:uppercase}` : la valeur servie « propres » est en minuscules
+                compteurLibelle[i].fontStyle |= FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .fen>span{text-transform:uppercase}` : la valeur servie « propres » est en minuscules
+                Ligne1(compteurLibelle[i], Px(5.4f * 1.1f));
             }
 
             // ㊵ A2 du juge groupé du 07/10 — LA BOÎTE DE LA CHAÎNE (`.elast` des cadres 137-141) : tout l'espace que la pile laisse
@@ -1384,6 +1397,7 @@ namespace MafiaCleanCity.Operational
             rien.fontStyle = FontStyles.Italic;
             rien.alignment = TextAlignmentOptions.Center;
             rien.enableWordWrapping = true;
+            Interligne(rien, 1.5f);   // `.rien{font:italic 8px/1.5}`
             RectTransform rr = (RectTransform)rien.transform;
             rr.anchorMin = Vector2.zero; rr.anchorMax = Vector2.one;
             rr.offsetMin = new Vector2(Px(8f + 22f), Px(7f)); rr.offsetMax = new Vector2(-Px(8f + 22f), -Px(7f));
@@ -1392,21 +1406,31 @@ namespace MafiaCleanCity.Operational
 
             // Le panneau
             GameObject pan = NouveauUI("Panneau", racine.transform);
-            AjouterFond(pan, DesignTokens.Current.surfaceCard);
+            AjouterFond(pan, DesignTokens.Current.lieutenantMedallionOuter);   // `.pann` #111823, par le jeton à 3/255 (comme `.et6`)
             Filets.Poser((RectTransform)pan.transform, DecorsDeScene.Filets.Filiere.Pann);   // `.pann` : 1 px #2a3648 mesuré
             var lep = pan.AddComponent<LayoutElement>();
-            lep.minHeight = Px(92f); lep.preferredHeight = -1f; lep.flexibleHeight = 0f;
+            lep.minHeight = Px(67f); lep.preferredHeight = -1f; lep.flexibleHeight = 0f;
             var vp = pan.AddComponent<VerticalLayoutGroup>();
-            vp.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(9f), (int)Px(9f));
-            vp.spacing = Px(3f);
+            // `.pann{padding:8px 10px 9px}` + bord 1 px ; les marges sont propres à chaque ligne (`b` 5, `small` 4), pas un écart uniforme
+            vp.padding = new RectOffset((int)Px(10f) + PxTrait(1f), (int)Px(10f) + PxTrait(1f), (int)Px(8f) + PxTrait(1f), (int)Px(9f) + PxTrait(1f));
+            vp.spacing = 0f;
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
-            pannSur = NouveauTexte(pan.transform, "SurTitre", "", Px(7.5f),
+            pannSur = NouveauTexte(pan.transform, "SurTitre", "", Px(5.6f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
+            pannSur.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // `.bln6 .pann i`
+            pannSur.alignment = TextAlignmentOptions.MidlineLeft;
+            pannSur.characterSpacing = 19f;   // `.pann i{letter-spacing:.19em}`
+            Ligne1(pannSur, Px(5.6f));
+            Marge(pan.transform, Px(5f));
             pannTitre = NouveauTexte(pan.transform, "Titre", "", Px(13f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.hudSerifFont);
-            pannTexte = NouveauTexte(pan.transform, "Texte", "", Px(9f),
+            pannTitre.fontStyle = FontStyles.Bold;
+            Interligne(pannTitre, 1.15f);
+            Marge(pan.transform, Px(4f));
+            pannTexte = NouveauTexte(pan.transform, "Texte", "", Px(6.6f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            Interligne(pannTexte, 1.4f);
 
             // ㊵ A3 — LE PIED (`.pied`) : le geste et sa note, DERNIER bloc de la pile, sous le panneau (cadres 137, 138, 140), en nominal
             // comme à vide (Q2 de f2, 08/10). Vide et éteint tant que le geste n'est pas offert (il est ABSENT, jamais éteint : `GesteBlanchirOffert`).
@@ -1423,6 +1447,71 @@ namespace MafiaCleanCity.Operational
             // MÉTIER ICI — le reste de la mise en page (enseigne, blocs, listes…) se construit
             // ici, depuis la maquette. `ConstruireCerne`/`ConstruireEnseigne`/… de ㊲ montrent le
             // patron : un bloc = une méthode `Construire<Nom>(Transform parent)`.
+        }
+
+        public const string NomLueurDeBoite = "LueurBoite";
+        public const string NomHaloDeChiffre = "HaloChiffre";
+
+        // La lueur du chiffre (`.fen b{text-shadow:0 0 8px #7fd4d999}`) : le rectangle d'encre d'un « 00 » flouté (σ = 8/2 px CSS). Un underlay TMP
+        // ne porte pas assez loin (marge SDF de l'atlas : ≈ 1,4 px CSS à ce corps). L'amplitude est calée sur le profil mesuré au cadre 140
+        // (L 35/30/22 à 1,1 / 2,2 / 4,4 px CSS du glyphe, sur un fond de 15-16).
+        private const float HaloEncreLargeurCss = 19f, HaloEncreHauteurCss = 10.5f, HaloSigmaCss = 4f, HaloAmplitude = 0.38f;
+        /// <summary>Le centre de l'encre des chiffres depuis le haut de la boîte : bord 1 + marge 4 + 6,7 dans la ligne de 14.</summary>
+        private const float HaloCentreCss = 11.7f;
+        private const int TexelsParPxCss = 2;
+
+        /// <summary>Les deux lueurs d'une boîte de compteur, sous ses textes : `box-shadow:inset 0 0 10px #7fd4d91f` (la boîte) et la lueur du
+        /// chiffre. Rend cette dernière.</summary>
+        private GameObject LueursDeCompteur(RectTransform boite)
+        {
+            Color cyan = DesignTokens.Current.hudGaugeArcCold;
+            Color fond = DesignTokens.Current.hudGaugeFaceOuter;
+
+            GameObject interne = NouveauUI(NomLueurDeBoite, boite);
+            interne.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)interne.transform, PxTrait(1f));
+            Color teinte = cyan;
+            teinte.a = 0x1f / 255f;
+            Image vignette = AjouterFond(interne, Color.white);
+            vignette.sprite = ProceduralUI.LueurInterneAlpha(10 * TexelsParPxCss, teinte, fond);
+            vignette.type = Image.Type.Sliced;
+            vignette.pixelsPerUnitMultiplier = TexelsParPxCss / Mathf.Max(1e-3f, Px(1f));   // 1 px CSS du sprite = 1 px CSS à l'écran
+
+            GameObject halo = NouveauUI(NomHaloDeChiffre, boite);
+            halo.AddComponent<LayoutElement>().ignoreLayout = true;
+            RectTransform rt = (RectTransform)halo.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, -Px(HaloCentreCss));
+            rt.sizeDelta = new Vector2(Px(HaloEncreLargeurCss + 6f * HaloSigmaCss), Px(HaloEncreHauteurCss + 6f * HaloSigmaCss));
+            AjouterFond(halo, Color.white).sprite = ProceduralUI.RectangleFloute(
+                Mathf.RoundToInt(HaloEncreLargeurCss * TexelsParPxCss), Mathf.RoundToInt(HaloEncreHauteurCss * TexelsParPxCss),
+                HaloSigmaCss * TexelsParPxCss, cyan, fond, HaloAmplitude);
+            return halo;
+        }
+
+        /// <summary>`line-height` de la maquette pour un texte d'UNE ligne (≤ l'interligne de la fonte) : la boîte mesure la hauteur CSS, le texte
+        /// centré verticalement déborde des deux côtés comme le demi-interligne du navigateur.</summary>
+        private static void Ligne1(TextMeshProUGUI t, float hauteur)
+        {
+            t.enableWordWrapping = false;
+            var le = t.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = hauteur; le.preferredHeight = hauteur;
+        }
+
+        /// <summary>`line-height` de la maquette pour un texte multi-lignes : TMP compte `lineSpacing` en centièmes de cadratin AJOUTÉS à
+        /// l'interligne de la fonte (DejaVu : 1,164) ; la marge rend le demi-interligne du haut et du bas (TMP n'ajoute que les positives).</summary>
+        private static void Interligne(TextMeshProUGUI t, float ratio)
+        {
+            t.lineSpacing = (ratio - t.font.faceInfo.lineHeight / t.font.faceInfo.pointSize) * 100f;
+            float demi = Mathf.Max(0f, t.lineSpacing * t.fontSize / 200f);
+            t.margin = new Vector4(0f, demi, 0f, demi);
+        }
+
+        private static void Marge(Transform parent, float hauteur)
+        {
+            var le = NouveauUI("Marge", parent).AddComponent<LayoutElement>();
+            le.minHeight = hauteur; le.preferredHeight = hauteur;
         }
 
         // ═══ Primitives — dupliquées par convention (aucun fichier du dépôt ne les partage,

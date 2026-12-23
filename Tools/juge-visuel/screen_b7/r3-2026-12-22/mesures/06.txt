@@ -1,0 +1,61 @@
+=== repères et frontières, les 6 captures ===
+  ouvert E12_Dossier_Pistes_1080x2400.png           1080x2400
+  Pistes   2400 : cerne L=1044 H=1671  frontières 551 777 911 947 976 1077 1298 1583 1619 1916 1951 2048
+  ouvert E12_Dossier_Pistes_1080x1920.png           1080x1920
+  Pistes   1920 : cerne L=1044 H=1292  frontières 450 626 746 764 792 893 1114 1242 1260 1517 1535 1611
+  ouvert E12_Dossier_Acteurs_1080x2400.png          1080x2400
+  Acteurs  2400 : cerne L=1044 H=1671  frontières 551 754 867 903 931 1038 1052 1158 1173 1279 1669 1704 2001
+  ouvert E12_Dossier_Acteurs_1080x1920.png          1080x1920
+  Acteurs  1920 : cerne L=1044 H=1292  frontières 450 603 701 719 748 854 869 975 989 1096 1300 1318 1575
+  ouvert E12_Dossier_Vide_1080x2400.png             1080x2400
+  Vide     2400 : cerne L=1044 H=1671  frontières 551 754 867 903 1787 1822 2098
+  ouvert E12_Dossier_Vide_1080x1920.png             1080x1920
+  Vide     1920 : cerne L=1044 H=1292  frontières 450 653 766 801 1307 1342 1618
+
+=== gouttières (9 CSS dans la maquette = 33 px-réf), état par état ===
+    chaque gouttière est lue ENTRE deux frontières consécutives relevées ci-dessus
+  Pistes   bas .fen → haut .elast     2400 :  36 px   1920 :  18 px   rapport 0.50
+  Pistes   bas .elast → haut .pann    2400 :  36 px   1920 :  18 px   rapport 0.50
+  Pistes   bas .pann → haut CTA       2400 :  35 px   1920 :  18 px   rapport 0.51
+  Acteurs  bas .fen → haut .elast     2400 :  36 px   1920 :  18 px   rapport 0.50
+  Acteurs  bas .elast → haut .pann    2400 :  35 px   1920 :  18 px   rapport 0.51
+  Vide     bas .fen → haut .elast     2400 :  36 px   1920 :  35 px   rapport 0.97
+  Vide     bas .elast → haut .pann    2400 :  35 px   1920 :  35 px   rapport 1.00
+
+=== ce qui suit la LARGEUR : les blocs internes (état Pistes) ===
+  haut .pi → 1er cran        2400 : 101 px   1920 : 101 px   rapport 1.00
+  1er cran → bas .pi         2400 : 221 px   1920 : 221 px   rapport 1.00
+  haut .pann → bas .pann     2400 : 297 px   1920 : 257 px   rapport 0.87
+  haut CTA → bas CTA         2400 :  97 px   1920 :  76 px   rapport 0.78
+
+=== rien de coupé : dernière encre de `.elast`, puis dernière encre du PIED ===
+  Pistes   2400 : dernière encre de `.elast` y=1354 (fin de la zone utile y=1565) → marge 211 px  |  dernière encre du pied y=2097 (bas du liseré y=2198) → marge 101 px
+  [PASS] Pistes 2400 — rien de coupé dans `.elast` ni sous le pied : marges 211 / 101 px
+  Pistes   1920 : dernière encre de `.elast` y=1170 (fin de la zone utile y=1224) → marge 54 px  |  dernière encre du pied y=1654 (bas du liseré y=1718) → marge 64 px
+  [PASS] Pistes 1920 — rien de coupé dans `.elast` ni sous le pied : marges 54 / 64 px
+  Acteurs  2400 : dernière encre de `.elast` y=1375 (fin de la zone utile y=1651) → marge 276 px  |  dernière encre du pied y=2097 (bas du liseré y=2198) → marge 101 px
+  [PASS] Acteurs 2400 — rien de coupé dans `.elast` ni sous le pied : marges 276 / 101 px
+  Acteurs  1920 : dernière encre de `.elast` y=1191 (fin de la zone utile y=1282) → marge 91 px  |  dernière encre du pied y=1653 (bas du liseré y=1718) → marge 65 px
+  [PASS] Acteurs 1920 — rien de coupé dans `.elast` ni sous le pied : marges 91 / 65 px
+  Vide     2400 : dernière encre de `.elast` y=1399 (fin de la zone utile y=1769) → marge 370 px  |  dernière encre du pied y=2056 (bas du liseré y=2198) → marge 142 px
+  [PASS] Vide 2400 — rien de coupé dans `.elast` ni sous le pied : marges 370 / 142 px
+  Vide     1920 : dernière encre de `.elast` y=1109 (fin de la zone utile y=1289) → marge 180 px  |  dernière encre du pied y=1576 (bas du liseré y=1718) → marge 142 px
+  [PASS] Vide 1920 — rien de coupé dans `.elast` ni sous le pied : marges 180 / 142 px
+
+=== le TYPE suit-il la hauteur ? bandes d'encre de l'enseigne, aux deux résolutions ===
+    fenêtre = la boîte `.enseigne` entière, bandes imprimées dans l'ordre
+  Pistes   2400 : y585..632 (h=48) · y659..661 (h=3) · y663..683 (h=21) · y686..703 (h=18) · y737..744 (h=8)
+  Pistes   1920 : y473..520 (h=48) · y539..563 (h=25) · y566..584 (h=19) · y604..610 (h=7)
+  Vide     2400 : y585..632 (h=48) · y659..661 (h=3) · y663..680 (h=18) · y714..721 (h=8)
+  Vide     1920 : y484..531 (h=48) · y557..560 (h=4) · y562..579 (h=18) · y613..620 (h=8)
+  Pistes   bande 1 : 2400  48 px → 1920  48 px   rapport 1.00
+  Pistes   bande 3 : 2400  21 px → 1920  19 px   rapport 0.90
+  Pistes   bande 4 : 2400  18 px → 1920   7 px   rapport 0.39
+  Vide     bande 1 : 2400  48 px → 1920  48 px   rapport 1.00
+  Vide     bande 3 : 2400  18 px → 1920  18 px   rapport 1.00
+  Vide     bande 4 : 2400   8 px → 1920   8 px   rapport 1.00
+
+=== contrôles ===
+  [PASS] POSITIF — la largeur du panneau est identique aux deux résolutions : {1044} px
+  [PASS] NÉGATIF — la hauteur du panneau, elle, diffère : [1292, 1671] px
+  (8 contrôle(s), tous PASS)

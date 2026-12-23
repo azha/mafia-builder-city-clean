@@ -1,0 +1,18 @@
+=== REF-nominal taille=(1080, 2102)
+   titre 'Le miroir'            encre=(242, 201, 107) fond_relu=(11, 18, 28) contraste=11.94:1
+   sous-titre de plaque         encre=(185, 173, 146) fond_relu=(13, 19, 30) contraste=8.37:1
+   libelle de tuile             encre=(138, 151, 156) fond_relu=(12, 18, 26) contraste=6.26:1
+   titre de rangee              encre=(185, 173, 146) fond_relu=(17, 24, 35) contraste=8.02:1
+   sous-titre de rangee         encre=(122, 131, 141) fond_relu=(17, 24, 35) contraste=4.63:1
+   titre boite d'explication    encre=(234, 224, 200) fond_relu=(16, 23, 34) contraste=13.70:1
+   libelle du CTA               encre=(242, 201, 107) fond_relu=(22, 25, 27) contraste=11.22:1
+
+=== JEU-2400 taille=(1080, 2400)
+   titre 'Le miroir'            encre=(242, 201, 106) fond_relu=(13, 22, 34) contraste=11.55:1
+   sous-titre de plaque         encre=(185, 173, 146) fond_relu=(13, 22, 34) contraste=8.19:1
+   libelle de tuile             encre=(138, 151, 156) fond_relu=(13, 13, 22) contraste=6.43:1
+   titre de rangee              encre=(185, 173, 146) fond_relu=(13, 22, 34) contraste=8.19:1
+   sous-titre de rangee         encre=(105, 114, 123) fond_relu=(13, 22, 34) contraste=3.72:1
+   titre boite d'explication    encre=(234, 224, 200) fond_relu=(13, 22, 34) contraste=13.85:1
+   libelle du CTA               encre=(242, 201, 106) fond_relu=(22, 22, 28) contraste=11.44:1
+

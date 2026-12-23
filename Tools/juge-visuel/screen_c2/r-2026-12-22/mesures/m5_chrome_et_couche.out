@@ -1,0 +1,22 @@
+== REF cadre140 taille=1080x2102
+      ARGENT+somme ligne y 42..62 h= 21 x 46..187 (larg 142) encre=(185, 173, 146)
+      ARGENT+somme ligne y 77..117 h= 41 x 50..269 (larg 220) encre=(242, 201, 107)
+      JOUR+moment ligne y 42..67 h= 26 x 880..1025 (larg 146) encre=(185, 173, 146)
+      JOUR+moment ligne y 76..128 h= 53 x 772..1033 (larg 262) encre=(234, 224, 200)
+   médaillon (or) bbox x 443..635 (Ø 193) y 25..218 (h 194)
+   filet or horizontal sous le bandeau : rangées AUCUNE
+   bord or gauche (x=22) : [(466, (176, 141, 62)), (699, (176, 141, 62)), (932, (176, 141, 62)), (1165, (176, 141, 62)), (1398, (176, 141, 62)), (1631, (176, 141, 62)), (1864, (176, 141, 62))]
+   bandeau+décor  L moyenne  20.6   densité d'encre (L>60)  4.4 %
+   panneau        L moyenne  25.2   densité d'encre (L>60)  4.8 %
+   écran entier   L moyenne  24.4   densité d'encre (L>60)  4.9 %
+== CAP 2400 taille=1080x2400
+      ARGENT+somme ligne y 27..45 h= 19 x 44..150 (larg 107) encre=(185, 173, 146)
+      ARGENT+somme ligne y 56..97 h= 42 x 40..191 (larg 152) encre=(242, 201, 106)
+      JOUR+moment ligne y 28..48 h= 21 x 955..1033 (larg  79) encre=(185, 173, 146)
+      JOUR+moment ligne y 69..98 h= 30 x 935..1033 (larg  99) encre=(234, 224, 200)
+   médaillon (or) bbox x 380..699 (Ø 320) y 19..231 (h 213)
+   filet or horizontal sous le bandeau : rangées [141, 142]
+   bord or gauche (x=19) : [(532, (176, 141, 62)), (798, (176, 141, 62)), (1064, (176, 141, 62)), (1330, (176, 141, 62)), (1596, (176, 141, 62)), (1862, (176, 141, 62)), (2128, (176, 141, 62))]
+   bandeau+décor  L moyenne  16.7   densité d'encre (L>60)  2.4 %
+   panneau        L moyenne  24.7   densité d'encre (L>60)  4.8 %
+   écran entier   L moyenne  22.9   densité d'encre (L>60)  4.0 %

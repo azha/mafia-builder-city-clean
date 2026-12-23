@@ -776,9 +776,10 @@ namespace MafiaCleanCity.Operational
             // d'un sens de 5,4 px). Le texte flottait alors au milieu d'un bloc vide, et la
             // pastille ronde s'étirait en ovale vertical.
             LayoutElement leV = gameObject.AddComponent<LayoutElement>();
-            leV.minHeight = ecran.PxPublic(ReputationScreenController.CssVoyantTitre
-                                         + ReputationScreenController.CssVoyantSens
-                                         + 2f * ReputationScreenController.CssVoyantPadY + 3f);
+            // Boîte CSS : deux lignes à 1,2 (`.tl b`, `.tl small`) + margin-top 1 + padding + bordure 2×1.
+            leV.minHeight = ecran.PxPublic(1.2f * (ReputationScreenController.CssVoyantTitre
+                                                 + ReputationScreenController.CssVoyantSens)
+                                         + 1f + 2f * ReputationScreenController.CssVoyantPadY + 2f);
             leV.preferredHeight = leV.minHeight;
             leV.flexibleHeight = 0f;
 

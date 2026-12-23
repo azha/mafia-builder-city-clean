@@ -370,13 +370,12 @@ namespace MafiaCleanCity.Operational
         private void RendreEtatInitial()
         {
             titreEcran.text = MafiaCleanCity.I18n.Libelle.Gabarit("carnet.bloc.les_ordres_de_ce_soir", "Les ordres à lancer");   // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
-            sousTitre.text = Lib("le carnet n'a pas encore été ouvert");
+            // ⛔ CET ÉTAT EST VU PAR LE JOUEUR pendant tout `Charger()` (juge visuel 22/12, capture 014) : aucune phrase de diagnostic. La règle (vraie dans tous les états), huit lignes, pas de panneau.
+            sousTitre.text = Lib("entre quatre et huit gestes, dans l'ordre où ils partiront");
             compte.text = "";
             ViderCreneaux();
             for (int i = 1; i <= 8; i++) Creneau(i, null, null);
-            MajPanneau(Lib("CE QU'ON SAIT POUR L'INSTANT"),
-                Lib("Rien n'a encore été demandé"),
-                Lib("ce n'est ni « aucun ordre » ni « pas de réponse », c'est « pas encore »."));
+            if (panneau != null) panneau.SetActive(false);
         }
 
         private void RendreEtatIndisponibleNomme()
@@ -386,6 +385,7 @@ namespace MafiaCleanCity.Operational
             compte.text = "";
             ViderCreneaux();
             for (int i = 1; i <= 8; i++) Creneau(i, null, null);
+            LegendeDuPied(Lib("Pas de réponse"));
             MajPanneau(Lib("CE QU'ON SAIT VRAIMENT"), Lib("Pas de réponse"),
                 Lib("on n\u2019a pas eu de réponse. Ce n\u2019est pas «\u00A0la soirée est vide\u00A0»\u00A0: c\u2019est «\u00A0on ne "
                     + "sait pas ce qui est prévu\u00A0»."));   // repli = valeur FR servie, à l'octet (string_table.ts @70ea6e07) ; slug inchangé
@@ -399,9 +399,7 @@ namespace MafiaCleanCity.Operational
             int n = composer ? Brouillon.Compte : servis.Length;
 
             titreEcran.text = MafiaCleanCity.I18n.Libelle.Gabarit("carnet.bloc.les_ordres_de_ce_soir", "Les ordres à lancer");   // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
-            sousTitre.text = n == 0
-                ? Lib("aucun ordre posé — entre quatre et huit, dans l'ordre où ils partiront")
-                : Lib("entre quatre et huit gestes, dans l'ordre où ils partiront");
+            sousTitre.text = Lib("entre quatre et huit gestes, dans l'ordre où ils partiront");   // B4 : une seule phrase, la SERVIE ; le compte du carnet dit déjà « 0 »
             compte.text = n + Lib(" ORDRES SUR 8");
 
             ViderCreneaux();
@@ -422,6 +420,7 @@ namespace MafiaCleanCity.Operational
             }
             RendreComposeur(composer);
             RendreLaVoix(composer);
+            RendreLaLegende(composer, dto);
 
             if (CodeSuitesNommees == 403)
             {
@@ -429,10 +428,7 @@ namespace MafiaCleanCity.Operational
                 // `NAMED_SEQUENCE_UNLOCK_REQUIRED` : rejouer une soirée d'un geste s'ouvre au
                 // palier 2. Masquer la fonction priverait le joueur de la seule chose qui lui
                 // dise qu'elle existe.
-                MajPanneau(Lib("CE QUI S'OUVRIRA PLUS TARD"),
-                    Lib("Rejouer une soirée — verrouillé"),
-                    Lib("une suite d'ordres qu'on met de côté et qu'on relance d'un geste. Cette "
-                        + "façon de faire s'ouvre plus tard — il faut d'abord monter d'un palier."));
+                RendreLeVerrou();
                 return;
             }
 
@@ -442,6 +438,26 @@ namespace MafiaCleanCity.Operational
             // ANNONCÉ, par leur nom — et AUCUNE date (m-91 : « le calendrier ne donne aucune date »).
             RendreCeQuiArrive();
 
+        }
+
+        /// <summary>B7 (juge visuel 22/12, r2) — le verrou à la forme du cadre 88 : titre, explication, puis la citation à barre gauche « ⛔ Vous ne pouvez pas encore… » en gras. La valeur servie longue porte les DEUX phrases du
+        /// cadre (l'explication, puis « Cette façon de faire… ») : elle est posée en deux places, coupée à son premier point, sans un mot changé.</summary>
+        private void RendreLeVerrou()
+        {
+            string servie = Lib("une suite d'ordres qu'on met de côté et qu'on relance d'un geste. Cette "
+                + "façon de faire s'ouvre plus tard — il faut d'abord monter d'un palier.");
+            int point = servie.IndexOf(". ", System.StringComparison.Ordinal);
+            MajPanneau("", Lib("Rejouer une soirée — verrouillé"), point < 0 ? servie : servie.Substring(0, point + 1));
+            if (pannSur == null) return;
+            pannSur.gameObject.SetActive(false);
+            panneau.GetComponent<Image>().color = (Color)EnteteDEcran.Carnet.Plaque;
+            pannTitre.fontSize = Px(EnteteDEcran.TitreCss); pannTitre.fontStyle = EnteteDEcran.TitreStyle; pannTitre.color = EnteteDEcran.TitreEncre;
+            pannTexte.fontSize = Px(7f); pannTexte.color = EncreDuSousTitre;
+            citation.SetActive(true);
+            // `<space>` réserve la place du signe ⛔, DESSINÉ (les DejaVu embarquées n'ont pas U+26D4)
+            citationTexte.text = "<space=1.5em><color=#" + ColorUtility.ToHtmlStringRGB(PiedDEcran.VoixDuLieutenant) + "><b>"
+                + Lib("Vous ne pouvez pas encore mettre une soirée de côté.") + "</b></color>"
+                + (point < 0 ? "" : " " + servie.Substring(point + 2));
         }
 
         private static string NomServi(string slotType) =>
@@ -484,7 +500,10 @@ namespace MafiaCleanCity.Operational
                 ancien.SetParent(null, false);
                 UnityEngine.Object.Destroy(ancien.gameObject);
             }
-            composeurRoot.SetAsLastSibling();   // sous les huit lignes, qui sont recréées à chaque rendu
+            // B1 (juge visuel 22/12, r2) : à l'OUVERTURE d'un carnet vide, l'explication passe SOUS L'EN-TÊTE (à 1920 elle tombait sous le pied) ; ailleurs, sous les huit lignes, qui sont recréées à chaque rendu.
+            Transform entete = composeurRoot.parent.Find("EnteteCarnet");
+            if (Brouillon.Compte == 0 && EtapeDuComposeur == null && !ConfirmationDemandee) composeurRoot.SetSiblingIndex(entete.GetSiblingIndex() + 1);
+            else composeurRoot.SetAsLastSibling();
             composeurRoot.gameObject.SetActive(actif);
             if (!actif) return;
             Transform r = composeurRoot;
@@ -669,7 +688,7 @@ namespace MafiaCleanCity.Operational
         // rendrait le carnet identique aux autres blocs, et l'écran perdrait son argument.
         /// <summary>`.cn-slot .no` : le disque du rang pris `#2a2118` et du rang vide `#cbbfa4` ; le filet de la réglure `#d4c8ac` (mesuré ~ sur la référence).</summary>
         private static readonly Color PastillePrise = new Color32(0x2a, 0x21, 0x18, 255), PastilleVide = new Color32(0xcb, 0xbf, 0xa4, 255), FiletDeReglure = new Color32(0xd4, 0xc8, 0xac, 255);
-        private static readonly Color CouleurPapier      = new Color(0.898f, 0.878f, 0.816f);
+        private static readonly Color CouleurPapier      = new Color32(0xef, 0xe7, 0xd6, 255);   // `.cn-page{background:#efe7d6}`
         private static readonly Color CouleurEncre       = new Color(0.129f, 0.106f, 0.075f);
         private static readonly Color CouleurEncreFaible = new Color(0.404f, 0.365f, 0.302f);
         private static readonly Color CouleurPapierFonce = new Color(0.820f, 0.796f, 0.722f);   // un geste secondaire, sur le papier
@@ -677,11 +696,19 @@ namespace MafiaCleanCity.Operational
         /// <summary>L'encre d'une puce `.tag` SUR LE PAPIER : le laiton foncé `#7a5a14` (l'or `#d9ab4e` de la maquette, posé sur fond sombre, ferait ≈ 1,6:1 sur le papier).</summary>
         public static readonly Color EncreDeLaPuce = new Color32(0x7a, 0x5a, 0x14, 255);
 
+        /// <summary>`.cn-tete p` `#9a8f78` ; `.cn-slot.vide .no` chiffre `#534d41` ; le cadre pointillé d'une ligne vide, à peine plus clair que le papier (mesuré sur le cadre 85).</summary>
+        private static readonly Color EncreDuSousTitre = new Color32(0x9a, 0x8f, 0x78, 255), ChiffreVide = new Color32(0x53, 0x4d, 0x41, 255), CadreVide = new Color32(0xf2, 0xeb, 0xdb, 255);
+
         private RectTransform composeurRoot;
+        private GameObject panneau;
 
         private RectTransform listeRoot;
         private TextMeshProUGUI titreEcran, sousTitre, compte;
         private TextMeshProUGUI pannSur, pannTitre, pannTexte;
+        private GameObject citation;
+        private TextMeshProUGUI citationTexte;
+        /// <summary>`.cn-slot.vide .q` `#a89e88` ; `.cn-rien` : barre `#3b4650`, texte `#8d99a6`.</summary>
+        private static readonly Color EncreDuRien = new Color32(0xa8, 0x9e, 0x88, 255), BarreDeCitation = new Color32(0x3b, 0x46, 0x50, 255), EncreDeCitation = new Color32(0x8d, 0x99, 0xa6, 255);
 
         /// <summary>Item 0.6 — les littéraux STATIQUES passent par `carnet.bloc.<slug>`.
         /// ⚠️ Le repli est FRANÇAIS, pas anglais : `Libelle.De` rend le littéral quand la clé
@@ -693,6 +720,7 @@ namespace MafiaCleanCity.Operational
         private void ConstruirePanneau(Transform parent)
         {
             GameObject go = NouveauUI("Panneau", parent);
+            panneau = go;
             AjouterFond(go, DesignTokens.Current.surfaceCard);
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = Px(74f); le.preferredHeight = -1f; le.flexibleHeight = 0f;
@@ -708,6 +736,34 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.hudCreme, DesignTokens.Current.hudSerifFont);
             pannTexte = NouveauTexte(go.transform, "Texte", "", Px(8.5f),
                 DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+            // la citation du verrou (`.cn-rien{margin-top:9px;padding:8px 10px;border-left:2px solid;font:6.9px}`)
+            citation = NouveauUI("Citation", go.transform);
+            var vq = citation.AddComponent<VerticalLayoutGroup>();
+            vq.padding = new RectOffset((int)Px(12f), (int)Px(10f), (int)Px(8f), (int)Px(8f));
+            vq.childControlWidth = true; vq.childControlHeight = true;
+            vq.childForceExpandWidth = true; vq.childForceExpandHeight = false;
+            GameObject barre = NouveauUI("Barre", citation.transform);
+            barre.AddComponent<LayoutElement>().ignoreLayout = true;
+            var br = (RectTransform)barre.transform;
+            br.anchorMin = Vector2.zero; br.anchorMax = new Vector2(0f, 1f);
+            br.offsetMin = Vector2.zero; br.offsetMax = new Vector2(Px(2f), 0f);
+            AjouterFond(barre, BarreDeCitation);
+            citationTexte = NouveauTexte(citation.transform, "Phrase", "", Px(6.9f), EncreDeCitation, DesignTokens.Current.primaryFont);
+            // le signe ⛔ : un disque rouge barré de clair, en tête de la première ligne
+            GameObject signe = NouveauUI("Interdit", citation.transform);
+            signe.AddComponent<LayoutElement>().ignoreLayout = true;
+            var sr = (RectTransform)signe.transform;
+            sr.anchorMin = sr.anchorMax = sr.pivot = new Vector2(0f, 1f);
+            sr.anchoredPosition = new Vector2(Px(12f), -Px(8f));
+            sr.sizeDelta = new Vector2(Px(8f), Px(8f));
+            Image disque = AjouterFond(signe, DesignTokens.Current.accentDanger);
+            disque.sprite = ProceduralUI.RadialDisc((int)Px(8f), Color.white, Color.white);
+            GameObject trait = NouveauUI("Trait", signe.transform);
+            var tr = (RectTransform)trait.transform;
+            tr.anchorMin = new Vector2(0.2f, 0.4f); tr.anchorMax = new Vector2(0.8f, 0.6f);
+            tr.offsetMin = tr.offsetMax = Vector2.zero;
+            AjouterFond(trait, DesignTokens.Current.hudCreme);
+            citation.SetActive(false);
         }
 
         /// <summary>C8 — les lignes de « Ce qui arrive » : (id, nom servi, en cours ?) — en cours d'abord, puis annoncé. Pure.</summary>
@@ -755,6 +811,13 @@ namespace MafiaCleanCity.Operational
         private void MajPanneau(string sur, string titre, string texte)
         {
             if (pannSur == null) return;
+            panneau.SetActive(true);
+            // le verrou restyle le panneau (cadre 88) : tout autre état repart de la forme de base
+            panneau.GetComponent<Image>().color = DesignTokens.Current.surfaceCard;
+            pannSur.gameObject.SetActive(true);
+            citation.SetActive(false);
+            pannTitre.fontSize = Px(12f); pannTitre.fontStyle = FontStyles.Normal; pannTitre.color = DesignTokens.Current.hudCreme;
+            pannTexte.fontSize = Px(8.5f); pannTexte.color = DesignTokens.Current.hudCremeSecondary;
             pannSur.text = sur; pannTitre.text = titre; pannTexte.text = texte;
         }
 
@@ -764,7 +827,7 @@ namespace MafiaCleanCity.Operational
             for (int i = listeRoot.childCount - 1; i >= 0; i--)
             {
                 GameObject e = listeRoot.GetChild(i).gameObject;
-                if (e.name != "EnteteCarnet" && e.name != "Composeur") UnityEngine.Object.Destroy(e);
+                if (e.name != "EnteteCarnet" && e.name != "Composeur" && e.name != "Ombre" && e.name != "Papier") UnityEngine.Object.Destroy(e);
             }
         }
 
@@ -778,13 +841,24 @@ namespace MafiaCleanCity.Operational
             var le = go.AddComponent<LayoutElement>();
             le.minHeight = Px(26f); le.preferredHeight = -1f; le.flexibleHeight = 0f;
             var h = go.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(0, 0, (int)Px(3f), (int)Px(3f));
-            h.spacing = Px(7f);
+            bool vide = string.IsNullOrEmpty(titre);
+            // C14 : une ligne VIDE est en retrait (pastille à 11 CSS px du bord de la ligne) sous un cadre pointillé discret ; une ligne remplie commence au bord
+            h.padding = new RectOffset(vide ? (int)Px(11f) : 0, vide ? (int)Px(11f) : 0, (int)Px(3f), (int)Px(3f));
+            h.spacing = Px(8f);
             h.childControlWidth = true; h.childControlHeight = true;
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             h.childAlignment = TextAnchor.MiddleLeft;
 
-            bool vide = string.IsNullOrEmpty(titre);
+            if (vide)
+            {
+                GameObject cadre = NouveauUI("CadreVide", go.transform);
+                cadre.AddComponent<LayoutElement>().ignoreLayout = true;
+                Etirer((RectTransform)cadre.transform);
+                Image ci = AjouterFond(cadre, Color.white);
+                ci.sprite = ProceduralUI.RoundedRectDashedOutline((int)Px(12f), PxTrait(1f), (int)Px(1.5f), (int)Px(1f), CadreVide);
+                ci.type = Image.Type.Tiled;
+                ci.fillCenter = false;
+            }
             // A2 (juge groupé du 07/10, f2) : la PASTILLE de rang de la maquette (`.cn-slot .no`) — un disque de 15 CSS px, `#2a2118` (rang pris, numéro clair) ou `#cbbfa4` (rang vide, numéro éteint) — et non le numéro nu
             GameObject pastille = NouveauUI("Pastille", go.transform);
             Image disque = pastille.AddComponent<Image>();
@@ -794,7 +868,7 @@ namespace MafiaCleanCity.Operational
             var lePast = pastille.AddComponent<LayoutElement>();
             lePast.minWidth = lePast.preferredWidth = Px(15f); lePast.minHeight = lePast.preferredHeight = Px(15f); lePast.flexibleWidth = 0f; lePast.flexibleHeight = 0f;
             TextMeshProUGUI num = NouveauTexte(pastille.transform, "Rang", rang.ToString(), Px(8.5f),
-                vide ? new Color32(0x7a, 0x6f, 0x55, 255) : (Color32)DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);   // `#eae0c8` EST hudCreme (garde Palette)
+                vide ? (Color32)ChiffreVide : (Color32)DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);   // `#eae0c8` EST hudCreme (garde Palette)
             num.alignment = TextAlignmentOptions.Center;
             num.fontStyle = FontStyles.Bold;
             RectTransform nr = (RectTransform)num.transform;
@@ -817,20 +891,16 @@ namespace MafiaCleanCity.Operational
             if (vide)
             {
                 TextMeshProUGUI rien = NouveauTexte(corps.transform, "Rien", Lib("— rien —"),
-                    Px(9f), CouleurEncreFaible, DesignTokens.Current.hudSerifFont);
-                // ⛔ À GAUCHE, comme le titre d'un créneau REMPLI (voir juste en dessous, qui
-                // laisse `NouveauTexte` à son alignement gauche par défaut). Centré, « — rien — »
-                // se posait à ~500 px de son propre numéro de rang et la colonne SAUTAIT selon
-                // que le créneau était plein ou vide — mesuré à l'image le 2026-09-03, sur un run
-                // VERT 2/2. *Mes deux tests comptaient des textes ; compter du texte ne dit
-                // jamais où il est.* Le vide et le plein doivent partager une seule colonne.
-                rien.alignment = TextAlignmentOptions.Left;
+                    Px(8.6f), EncreDuRien, DesignTokens.Current.hudSerifFont);
+                // C13 (juge visuel 22/12) : ITALIQUE et CENTRÉ dans sa colonne, comme les cadres 85-87 (le titre d'un créneau REMPLI reste à gauche).
+                rien.fontStyle = FontStyles.Italic;
+                rien.alignment = TextAlignmentOptions.Center;
                 return go;
             }
-            NouveauTexte(corps.transform, "Titre", titre, Px(11f), CouleurEncre,
+            NouveauTexte(corps.transform, "Titre", titre, Px(8.6f), CouleurEncre,
                 DesignTokens.Current.hudSerifFont).fontStyle = TMPro.FontStyles.Bold;
             if (!string.IsNullOrEmpty(sous))
-                NouveauTexte(corps.transform, "Sous", sous, Px(8f), CouleurEncreFaible,
+                NouveauTexte(corps.transform, "Sous", sous, Px(6.3f), CouleurEncreFaible,
                     DesignTokens.Current.primaryFont);
             return go;
         }
@@ -864,6 +934,27 @@ namespace MafiaCleanCity.Operational
                     new Dictionary<string, string>(parametres) { { "nom", nom } }));
         }
 
+        /// <summary>B5 — le geste du pied est ÉTEINT : sa mention de droite dit POURQUOI, avec des mots SERVIS (cadres 86 « deux ordres se bloquent », 88 « pas encore possible »).
+        /// Sous quatre ordres posés : ce qui manque. Carnet déjà parti : la soirée en route. Sinon, la mention de la maquette (cadre 85).</summary>
+        private void RendreLaLegende(bool composer, CarnetCourantDto dto)
+        {
+            if (composer && !Brouillon.PeutLancer)
+                LegendeDuPied(MafiaCleanCity.I18n.Libelle.Gabarit("carnet.composeur.encore_n_ordres_a_poser",
+                    "{n, plural, one {Encore un ordre \u00e0 poser} other {Encore # ordres \u00e0 poser}}",
+                    new Dictionary<string, string> { { "n", Brouillon.EncoreAPoser.ToString() } }));
+            else if (!composer && dto != null && dto.state == "committed")
+                LegendeDuPied(MafiaCleanCity.I18n.Libelle.Gabarit("carnet.refus.une_soiree_est_deja_en_route",
+                    "Une soirée est déjà en route : elle finit avant qu’on en compose une autre."));
+            else
+                LegendeDuPied(Lib("une fois partie, on ne la reprend pas"));
+        }
+
+        private void LegendeDuPied(string texte)
+        {
+            Transform l = GesteDuPied != null ? GesteDuPied.transform.Find("Legende") : null;
+            if (l != null) l.GetComponent<TextMeshProUGUI>().text = texte;
+        }
+
         /// <summary>« Nom : réplique » → `<b>Nom :</b> <i>réplique</i>` : coupé à la PREMIÈRE guillemet ouvrante (« FR, “ EN), ce qui précède (le nom et ses deux-points) en gras. Sans guillemet : tout en italique.</summary>
         private static string MettreEnForme(string phrase)
         {
@@ -894,8 +985,8 @@ namespace MafiaCleanCity.Operational
             pile.padding = new RectOffset(
                 (int)Px(13f), (int)Px(13f),
                 0,   // le haut : sous la bande de scène, posé (et recalculé à chaque rect) par ReserverLaBande juste dessous
-                (int)(Px(10f) + MafiaCleanCity.Shell.ShellChrome.BottomInsetPx));
-            pile.spacing = Px(8f);
+                (int)MafiaCleanCity.Shell.ShellChrome.BottomInsetPx);   // le pied touche le dock, la fenêtre du carnet touche le pied (`.cn-body{padding:10px 13px 0}`)
+            pile.spacing = 0f;
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             // §5.6 du design : la pile commence SOUS max(barre, bande de scène 21 %) — donc toujours sous TopInsetPx (zone sûre).
@@ -904,8 +995,8 @@ namespace MafiaCleanCity.Operational
             // L'enseigne — sombre, comme le reste du châssis
             GameObject ens = NouveauUI("Enseigne", racine.transform);
             var ve = ens.AddComponent<VerticalLayoutGroup>();
-            ve.padding = new RectOffset((int)Px(2f), (int)Px(2f), (int)Px(4f), (int)Px(6f));
-            ve.spacing = Px(2f);
+            ve.padding = new RectOffset((int)Px(1f), (int)Px(2f), (int)Px(1f), (int)Px(10f));   // C2 : 45 px du haut du bloc à la capitale du titre ; C r2 : bandeau de 170 px, titre à x = 50
+            ve.spacing = Px(4.5f);   // C3 : 28 px du titre au sous-titre
             ve.childControlWidth = true; ve.childControlHeight = true;
             ve.childForceExpandWidth = true; ve.childForceExpandHeight = false;
             // C-a + C-b (juge groupé du 07/10, f2) : la PLAQUE pleine largeur + son filet (`.cn-tete`, `EnteteDEcran.Carnet`) ; le titre à l'échelle UNIQUE de la maquette, DejaVu Serif crème `#f0dfc4`
@@ -915,17 +1006,17 @@ namespace MafiaCleanCity.Operational
                 EnteteDEcran.TitreEncre, DesignTokens.Current.hudSerifFont);
             titreEcran.fontStyle = EnteteDEcran.TitreStyle;   // F4 (juge r4) : DejaVu Serif BOLD comme les trois autres bandeaux
             sousTitre = NouveauTexte(ens.transform, "SousTitre", "", Px(7f),
-                DesignTokens.Current.hudCremeSecondary, DesignTokens.Current.primaryFont);
+                EncreDuSousTitre, DesignTokens.Current.primaryFont);
 
             // ⛔ LE CARNET EST CRÈME SUR FOND SOMBRE — et ce n'est pas une coquetterie : les six
             // cadres de cet écran opposent le CARNET (papier, chaud) au reste du châssis (nuit,
             // froid). C'est ce qui dit au joueur que ces huit lignes sont À LUI, écrites de sa
             // main, alors que tout le reste de l'interface lui est SERVI.
+            // LA FENÊTRE (transparente) prend la place ; LA FEUILLE de papier, dedans, a la hauteur de son contenu — le décor sombre reste visible sous elle (cadre 85).
             GameObject carnet = NouveauUI("Carnet", racine.transform);
-            AjouterFond(carnet, CouleurPapier);
             var lec = carnet.AddComponent<LayoutElement>();
             lec.minHeight = 0f; lec.preferredHeight = 0f; lec.flexibleHeight = 1f;
-            carnet.AddComponent<RectMask2D>();
+            carnet.AddComponent<RectMask2D>().padding = new Vector4(-Px(10f), 0f, -Px(10f), 0f);   // l'ombre de la feuille déborde sur les côtés
 
             GameObject contenu = NouveauUI("Contenu", carnet.transform);
             var rtc = (RectTransform)contenu.transform;
@@ -933,29 +1024,66 @@ namespace MafiaCleanCity.Operational
             rtc.pivot = new Vector2(0.5f, 1f);
             rtc.offsetMin = Vector2.zero; rtc.offsetMax = Vector2.zero;
             var vco = contenu.AddComponent<VerticalLayoutGroup>();
-            vco.padding = new RectOffset((int)Px(9f), (int)Px(9f), (int)Px(8f), (int)Px(8f));
-            vco.spacing = Px(1f);
+            vco.padding = new RectOffset((int)Px(1f), (int)Px(1f), (int)Px(10f), (int)Px(10f));   // C r2 : la feuille de 980 px (x 50 → 1030)   // C6 : 36 px du filet de titre à la feuille
+            vco.spacing = Px(10f);
             vco.childControlWidth = true; vco.childControlHeight = true;
             vco.childForceExpandWidth = true; vco.childForceExpandHeight = false;
             var fit = contenu.AddComponent<ContentSizeFitter>();
             fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            listeRoot = rtc;
-            ListeDefilante.Equiper((RectTransform)carnet.transform, rtc, CouleurPapier);   // cause 7 : le papier est coupé par un masque sans défilement ; le fondu se fond dans le papier
+            AjouterFond(carnet, new Color(0f, 0f, 0f, 0f));   // le receveur du geste, avec son CanvasRenderer
+            // le fondu « il y a une suite » se fond dans ce qui est sous la fenêtre
+            var defile = ListeDefilante.Equiper((RectTransform)carnet.transform, rtc, DesignTokens.Current.surfaceBase);
+            // B6 (juge visuel 22/12, r2) : la maquette ne dessine AUCUN trait sur le bord du papier — le pouce de l'ascenseur ne se peint pas ici, le fondu seul dit la suite.
+            defile.Pouce.GetComponent<Image>().enabled = false;
+
+            GameObject feuille = NouveauUI("Feuille", contenu.transform);
+            var vf = feuille.AddComponent<VerticalLayoutGroup>();
+            vf.padding = new RectOffset((int)Px(10f), (int)Px(10f), (int)Px(9f), (int)Px(10f));   // `.cn-page{padding:9px 10px 10px}`
+            vf.childControlWidth = true; vf.childControlHeight = true;
+            vf.childForceExpandWidth = true; vf.childForceExpandHeight = false;
+            listeRoot = (RectTransform)feuille.transform;
+
+            // C9 : `box-shadow:0 3px 10px #00000055` (alpha converti pour la composition linéaire) ; SOUS le papier
+            GameObject ombre = NouveauUI("Ombre", feuille.transform);
+            ombre.AddComponent<LayoutElement>().ignoreLayout = true;
+            var or = (RectTransform)ombre.transform;
+            or.anchorMin = Vector2.zero; or.anchorMax = Vector2.one;
+            int flou = (int)Px(10f);
+            or.offsetMin = new Vector2(-flou, -flou - Px(3f)); or.offsetMax = new Vector2(flou, flou - Px(3f));
+            Image oi = AjouterFond(ombre, Color.white);
+            oi.sprite = ProceduralUI.RoundedRectShadow((int)Px(2f), flou, new Color(0f, 0f, 0f, 0.3f));   // Unity compose en linéaire : 0,3 ≈ le (19,17,16) mesuré sous la feuille
+            oi.type = Image.Type.Sliced;
+            // C10 + C8 : le papier `#efe7d6`, coins arrondis de 2 CSS px
+            GameObject papier = NouveauUI("Papier", feuille.transform);
+            papier.AddComponent<LayoutElement>().ignoreLayout = true;
+            Etirer((RectTransform)papier.transform);
+            Image pa = AjouterFond(papier, CouleurPapier);
+            pa.sprite = ProceduralUI.RoundedRectMask((int)Px(2f));
+            pa.type = Image.Type.Sliced;
 
             // L'en-tête du carnet : « Carnet du soir » + « N ORDRES SUR 8 »
-            GameObject entete = NouveauUI("EnteteCarnet", contenu.transform);
+            GameObject entete = NouveauUI("EnteteCarnet", feuille.transform);
             var he = entete.AddComponent<HorizontalLayoutGroup>();
             he.childControlWidth = true; he.childControlHeight = true;
             he.childForceExpandWidth = true; he.childForceExpandHeight = false;
-            he.padding = new RectOffset(0, 0, 0, (int)Px(5f));
-            NouveauTexte(entete.transform, "TitreCarnet", Lib("Carnet du soir"), Px(13f),
+            he.childAlignment = TextAnchor.LowerLeft;
+            he.padding = new RectOffset(0, 0, 0, (int)Px(7f));
+            NouveauTexte(entete.transform, "TitreCarnet", Lib("Carnet du soir"), Px(9.8f),
                 CouleurEncre, DesignTokens.Current.hudSerifFont).fontStyle = TMPro.FontStyles.Bold;
-            compte = NouveauTexte(entete.transform, "Compte", "", Px(8f),
+            compte = NouveauTexte(entete.transform, "Compte", "", Px(6.85f),
                 CouleurEncreFaible, DesignTokens.Current.primaryFont);
             compte.alignment = TextAlignmentOptions.Right;
+            compte.characterSpacing = 11f;   // C r2 : la chaîne mesurée à 239 px sur la référence (17 la rendait à 260)
+            // C11 : le filet sous l'en-tête, sur toute la largeur de la feuille (4 px, `#cbbfa4`)
+            GameObject filet = NouveauUI("Filet", entete.transform);
+            filet.AddComponent<LayoutElement>().ignoreLayout = true;
+            var frt = (RectTransform)filet.transform;
+            frt.anchorMin = Vector2.zero; frt.anchorMax = new Vector2(1f, 0f);
+            frt.offsetMin = new Vector2(-Px(10f), 0f); frt.offsetMax = new Vector2(Px(10f), PxTrait(1.1f));
+            AjouterFond(filet, PastilleVide);
 
             // ㉞ le composeur : sur le PAPIER (c'est le carnet du joueur qui s'écrit), sous les huit lignes
-            GameObject compo = NouveauUI("Composeur", contenu.transform);
+            GameObject compo = NouveauUI("Composeur", feuille.transform);
             var vcp = compo.AddComponent<VerticalLayoutGroup>();
             vcp.padding = new RectOffset(0, 0, (int)Px(6f), 0);
             vcp.spacing = Px(3f);
@@ -964,7 +1092,9 @@ namespace MafiaCleanCity.Operational
             composeurRoot = (RectTransform)compo.transform;
             compo.SetActive(false);
 
-            ConstruirePanneau(racine.transform);
+            // B2/A2 : le panneau (« Ce qui arrive », verrou de « Rejouer », « pas de réponse ») n'intercale plus rien entre la feuille et le pied de la FENÊTRE : il suit la feuille DANS le défilement
+            // (seul endroit du client où ces informations se lisent ; il n'est pas supprimé).
+            ConstruirePanneau(contenu.transform);
             // C-c (juge groupé du 07/10, f2 ; A4) : la BANDE BASSE `.cn-bas` de la maquette — plaque #141a21 + filet 2 px, et le geste « LANCER LA SOIRÉE » posé ÉTEINT (`.cn-geste.mort`, même règle que ㊳ : aucune route
             // n'active ce geste ici — sans mentir). La VOIX du lieutenant (« N ordres. On peut en mettre {reste} de plus, ou partir comme ça. », clé `carnet.bloc.n_ordres_on_peut_en_mettre_reste_de_plus_ou_partir_comme_ca`) EST servie, et ce contrôleur la LIT (TD-882, `RendreLaVoix`) ; ce n'est PAS TD-823, qui ne vaut que pour ㉛. Les mots sont ceux du cadre de la maquette.
             GameObject bandeBasse = PiedDEcran.Bande(racine.transform, Px, Px(13f), Px(13f));

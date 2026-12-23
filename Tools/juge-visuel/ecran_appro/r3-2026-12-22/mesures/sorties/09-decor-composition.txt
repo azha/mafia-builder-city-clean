@@ -1,0 +1,40 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+
+=== décor de scène : la bande entre le bandeau et la plaque de titre ===
+  (bande HUD hors périmètre ; on ne lit que le FOND de la bande de décor)
+  ref48   x=540 : y200:14,20,33  y238:5,8,13  y276:8,12,19  y314:5,8,13  y352:5,8,12  y390:5,7,12  y428:5,7,12
+          amplitude du dégradé (somme RGB) = 43  (dégradé / décor)
+          y=315, x 80/300/540/780/1000 : (5, 9, 14) (5, 9, 13) (5, 8, 13) (9, 14, 20) (5, 7, 13)
+  cap2400 x=540 : y200:102,82,37  y250:6,10,19  y300:5,9,18  y350:4,7,15  y400:3,5,11  y450:2,4,10
+          amplitude du dégradé (somme RGB) = 205  (dégradé / décor)
+          y=350, x 80/300/540/780/1000 : (3, 6, 13) (3, 6, 13) (4, 8, 16) (4, 9, 17) (3, 6, 13)
+
+=== fond du corps d'écran (sous la plaque de titre, hors boîtes) ===
+  ref48   (540,1300)=(22, 20, 17)  (540,1500)=(21, 19, 16)  (540,1700)=(19, 18, 18)
+  ref154  (540,1460)=(21, 19, 16)  (540,1480)=(21, 19, 16)
+  cap2400 (540,1150)=(23, 22, 20)  (540,1820)=(20, 18, 17)  (540,1840)=(20, 18, 17)
+
+=== COMPOSITION : la capture empile DEUX plaques de titre ===
+  la maquette n'a qu'UNE plaque par cadre :
+    cadre 48  : .entete « Commander de la matière première » puis .abody > .bon        (aucune chaîne)
+    cadre 154 : .entete « La chaîne »                       puis .abody.gr30-defile   (aucun bon, AUCUNE bande basse)
+  la capture : plaque « Commander… » + bon + plaque « La chaîne » + liste + bande basse
+  cap2400 plaque 1 « Commander de la matière première »    y 504..665  h=161 px  ( 6.7 % de l'écran)
+  cap2400 papier du bon                                    y 713..1127  h=414 px  (17.2 % de l'écran)
+  cap2400 plaque 2 « La chaîne »                           y 1164..1330  h=166 px  ( 6.9 % de l'écran)
+  cap2400 fenêtre de la liste des maillons                 y 1330..1803  h=473 px  (19.7 % de l'écran)
+  cap2400 bande basse (voix + geste)                       y 1854..2152  h=298 px  (12.4 % de l'écran)
+  ref48   papier du bon                                  y 643..1226  h=583 px  (27,7 % du gabarit 2102) — dont 169 px de bandeau « pénurie » ABSENT en jeu (ASSUMÉ, donnée)
+  ref154  liste (5 maillons + 4 liaisons) sous sa plaque y 604..2102  h=1498 px (71,3 % du gabarit)
+
+=== deux plaques : même gabarit ? ===
+  cap2400 plaque 1 h=161 px ; aplat=(28, 28, 22) ; filet bas=(28, 28, 22)
+  cap2400 plaque 2 h=166 px ; aplat=(28, 28, 22) ; filet bas=(59, 53, 42)
+  ref48  plaque h=170 px ; ref154 plaque h=170 px (identiques dans la maquette)
+
+=== cohérence de texte (POUR LE JUGE DONNÉES, pas tranché ici) ===
+  le bon dit « il en reste peu · 1–10 L » ; la voix dit « L'étagère est vide. Sans Pyralin,
+  je ne rallume pas. » — deux énoncés du même stock dans le même écran. Non tranché : un juge
+  visuel ne sait pas lequel la donnée servie justifie.

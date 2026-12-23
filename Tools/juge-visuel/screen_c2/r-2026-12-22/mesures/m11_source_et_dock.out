@@ -1,0 +1,31 @@
+== source ecrans-brennar-6.html : 2748891 octets
+   @keyframes dans TOUT le fichier (contrôle positif) : 292
+   bloc <style> de la famille .bln6 (offsets 2426104..2430891, 4787 octets) : @keyframes = 0 ; déclarations « animation: » = 0
+   markup des cadres 137-141 : @keyframes = 0 ; « animation: » = 0
+
+== dock et pied du panneau
+   E10_Filire_1080x2400.png taille=1080x2400  bord bas du panneau (m9) y=2379
+      rangées encrées sous le geste : [(2049, 2052), (2075, 2092), (2324, 2341)] ⇒ le libellé du dock est AU-DESSUS du bord bas du panneau : True
+   E10_Filire_1080x1920.png taille=1080x1920  bord bas du panneau (m9) y=1899
+      rangées encrées sous le geste : [(1569, 1572), (1595, 1612), (1844, 1861)] ⇒ le libellé du dock est AU-DESSUS du bord bas du panneau : True
+
+== artefact de découpage du É (ÉTAPES), capture 1920
+   taille=1080x1920
+      y 693 : 3 px d'encre
+      y 694 : 3 px d'encre
+      y 695 : 2 px d'encre
+      y 697 : 57 px d'encre
+      y 698 : 61 px d'encre
+      y 699 : 62 px d'encre
+      y 700 : 34 px d'encre
+      y 701 : 33 px d'encre
+      y 702 : 49 px d'encre
+      y 703 : 54 px d'encre
+      y 704 : 53 px d'encre
+      y 705 : 51 px d'encre
+      y 706 : 36 px d'encre
+      y 707 : 36 px d'encre
+      y 708 : 54 px d'encre
+      y 709 : 50 px d'encre
+      y 710 : 47 px d'encre
+      y 711 : 37 px d'encre

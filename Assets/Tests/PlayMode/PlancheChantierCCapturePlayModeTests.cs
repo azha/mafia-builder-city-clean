@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -75,6 +76,24 @@ namespace MafiaCleanCity.Shell.Tests
             return null;
         }
 
+        /// <summary>Le plancher d'encre du CORPS seul (25 % à 85 % de la hauteur, sous le bandeau et au-dessus du dock) :
+        /// celui de la planche entière est satisfait par le chrome.</summary>
+        private static void CorpsEncreOuEchec(string chemin, List<string> echecs)
+        {
+            var tex = new Texture2D(2, 2);
+            tex.LoadImage(System.IO.File.ReadAllBytes(chemin));
+            int bas = Mathf.RoundToInt(tex.height * 0.15f), haut = Mathf.RoundToInt(tex.height * 0.75f);
+            int encre = 0, total = 0;
+            foreach (Color32 p in tex.GetPixels32().Skip(bas * tex.width).Take((haut - bas) * tex.width))
+            {
+                total++;
+                if (p.r > 110 || p.g > 110 || p.b > 110) encre++;
+            }
+            Object.DestroyImmediate(tex);
+            float part = 100f * encre / Mathf.Max(1, total);
+            if (part < 0.5f) echecs.Add($"{chemin} : corps vide — {part:F3} % d'encre entre le bandeau et le dock");
+        }
+
         [UnityTest]
         public IEnumerator Capture_PlancheChantierC_1080x2400()
         {
@@ -142,11 +161,14 @@ namespace MafiaCleanCity.Shell.Tests
             // ne liste les rivaux ni leurs possessions, donc `target_holding_id` n'est pas
             // découvrable. L'écran DÉCLARE cette impossibilité au joueur au lieu de griser un
             // bouton en silence — c'est cet état-là qu'on photographie, et c'est le vrai.
+            // Le prédicat porte sur le CORPS RENDU, pas sur les réponses reçues : `GET /v1/me/rivals` part APRÈS les
+            // engagements et précède le rendu — attendre les DTO photographiait un corps vide (juge r8 F1).
+            int echecsAvant = echecs.Count;
             yield return CaptureSousShell.CapturerLocataire<ConflitScreenController>(
                 shell, "le_conflit",
-                (e, _) => (e.DernierChargementEngagements != null
-                           && e.DernierChargementLieutenants != null) || e.DerniereErreur != null,
+                (e, _) => e.RenderedTexts.Count > 0,
                 echecs);
+            if (echecs.Count == echecsAvant) CorpsEncreOuEchec("Assets/Screenshots/planche_le_conflit_1080x2400.png", echecs);
 
             Assert.IsEmpty(echecs,
                 "captures du chantier C en échec :\n  · " + string.Join("\n  · ", echecs));

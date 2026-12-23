@@ -1,0 +1,42 @@
+ref59    (1080, 2102)
+c59      (1080, 2102)
+ref64    (1080, 2102)
+c64      (1080, 2102)
+p2400    (1080, 2400)
+choisi   (1080, 2400)
+histo    (1080, 2400)
+
+=== (1) LES 2 % DU CONTROLE POSITIF : bord de glyphe ou aplat ? ===
+  px differents : 6754  dont 6737 (99.75 %) AU CONTACT d'un bord fort,
+                        17 (0.25 %) en aplat
+    aplat divergent : (386,782) p2400=(205, 200, 189) choisi=(228, 222, 210)
+    aplat divergent : (574,830) p2400=(216, 210, 199) choisi=(242, 236, 224)
+    aplat divergent : (260,832) p2400=(208, 203, 192) choisi=(233, 227, 215)
+    aplat divergent : (574,832) p2400=(213, 208, 197) choisi=(241, 235, 223)
+    aplat divergent : (346,954) p2400=(125, 114, 95) choisi=(138, 127, 106)
+    aplat divergent : (606,954) p2400=(123, 113, 94) choisi=(138, 127, 106)
+    aplat divergent : (602,1060) p2400=(83, 73, 59) choisi=(46, 34, 22)
+    aplat divergent : (562,1062) p2400=(81, 72, 57) choisi=(46, 34, 22)
+  -> un ecart confine aux bords de glyphe est du tramage d'anticrenelage, pas un ecart de forme
+
+=== (2) reference-1080x2102 (22/12) vs maquette-2026-09-23/cadre-59 : OU ? ===
+  --- cadre 59 ---
+    HUD y0-433                       0/ 233820 px =  0.000 %
+    bloc de titre y434-607           0/  93420 px =  0.000 %
+    parchemin y608-845               0/ 127980 px =  0.000 %
+    liste y846-1700                  0/ 461160 px =  0.000 %
+    bandeau bas y1701-2102        7479/ 216540 px =  3.454 %
+    TOTAL                         7479/1132920 px =  0.660 % (extrapole image entiere : ~14958 px)
+  --- cadre 64 ---
+    HUD y0-433                       0/ 233820 px =  0.000 %
+    bloc de titre y434-607           0/  93420 px =  0.000 %
+    parchemin y608-845               0/ 127980 px =  0.000 %
+    liste y846-1700                  0/ 461160 px =  0.000 %
+    bandeau bas y1701-2102        7479/ 216540 px =  3.454 %
+    TOTAL                         7479/1132920 px =  0.660 % (extrapole image entiere : ~14958 px)
+
+=== (3) LE PLI (haut du bandeau bas) : filet clair bleu a x=540 ===
+  histo : pli a y=2142  (filet (42, 53, 64), bandeau (22, 28, 34))
+  choisi: pli a y=2142  (filet (42, 53, 64), bandeau (22, 28, 34))
+  -> les deux etats plient a la meme rangee : le bandeau bas est a hauteur fixe.
+  (les pastilles de cible et leurs lignes de texte sont mesurees aux scripts 18 et 19)

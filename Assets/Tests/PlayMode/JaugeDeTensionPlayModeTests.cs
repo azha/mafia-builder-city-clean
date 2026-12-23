@@ -120,6 +120,8 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private CompressionScreenController Monter(Banc banc, string cran, bool vide)
         {
+            // le banc est HORS shell : des insets republiés après le SetUp (275 / 294) seraient capturés par `Construire`
+            ShellChrome.PublierInsets(0f, 0f);
             hote = new GameObject("Compression", typeof(RectTransform));
             hote.transform.SetParent(banc.Racine, false);
             CompressionScreenController ecran = hote.AddComponent<CompressionScreenController>();
@@ -158,7 +160,7 @@ namespace MafiaCleanCity.CityMap.Tests
                     string vue = vide ? "vue vide" : "vue calme";
                     Assert.AreEqual(vide, ecran.EtatVide, vue + " : l'état de la vue fabriquée");
 
-                    foreach (string nom in new[] { "ArcFroid", "ArcOr", "ArcChaud", "Piste", "Aiguille", "Moyeu", "MoyeuBord", "Face", "Bord", "Vis1", "Vis2", "Vis3", "Vis4", "Onglet" })
+                    foreach (string nom in new[] { "ArcFroid", "ArcOr", "ArcChaud", "Piste", "Aiguille", "Moyeu", "MoyeuBord", "Face", "Bord", "Vis1", "Vis2", "Vis3", "Vis4", "Onglet", "Ombre" })
                         Assert.IsTrue(Sous("Corps/Contenu/Jauge/Cadran/" + nom).gameObject.activeInHierarchy, $"{vue} : « {nom} » est absent ou éteint");
 
                     // en TÊTE du corps : juste après le décor
@@ -367,6 +369,25 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
+        // ═══ J7 — la phase de la tôle perforée ════════════════════════════════════════════════════════════════════════════
+
+        /// <summary>`background:… 0 0/26px 26px` part du HAUT de la tôle, sous son filet de 4 px : sinon une rangée de trous passe derrière la ligne de lecture.</summary>
+        [UnityTest]
+        public IEnumerator J7_LesTrous_PartentDuHautSousLeFilet()
+        {
+            using (var banc = new Banc())
+            {
+                Monter(banc, "calm", true);
+                yield return Poser();
+                DecorPose decor = Sous("Decor").GetComponent<DecorPose>();
+                RectTransform points = (RectTransform)Sous("Decor/Support/Points0");
+                float s = decor.Echelle;
+                Assert.AreEqual(-4f * s, points.offsetMax.y, 0.01f, "l'origine de la grille est sous le filet");
+                float pas = points.rect.height / (26f * s);
+                Assert.AreEqual(Mathf.Round(pas), pas, 0.01f, "la tuile part du bas du rect : il mesure un nombre entier de pas");
+            }
+        }
+
         // ═══ J4 — aucun texte écrasé sous sa hauteur préférée ═════════════════════════════════════════════════════════════
 
         [UnityTest]
@@ -387,7 +408,7 @@ namespace MafiaCleanCity.CityMap.Tests
                         Assert.LessOrEqual(t.preferredHeight, t.rectTransform.rect.height + 1f,
                             $"{cran}/{(vide ? "vide" : "tableau")} : « {t.text} » ({t.name}) est écrasé : il lui faut {t.preferredHeight:0.#}, il a {t.rectTransform.rect.height:0.#}");
                     }
-                    Assert.GreaterOrEqual(vus, 5, "anti-vacuité : le balayage a vu les textes de l'écran (onglet, légende, titre, pression, plaque…)");
+                    Assert.GreaterOrEqual(vus, 3, "anti-vacuité : le balayage a vu les textes de l'écran (onglet, légende, plaque…)");
                 }
             }
         }

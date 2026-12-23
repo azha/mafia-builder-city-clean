@@ -98,53 +98,7 @@ namespace MafiaCleanCity.Operational
         private const float CssEcartBloc     = 9f;    // margin-top des blocs successifs
         private const float CssCompteurNombre = 14f;  // .fen b
 
-        /// <summary>Le rayon de flou du halo du chiffre — `text-shadow:0 0 8px` (`chassis6.py:122`).</summary>
-        private const float CssHaloFlou = 8f;
-
-        /// <summary>Son opacité — le `99` de `cyan99`, soit 0x99/255. Lue dans la source, pas
-        /// choisie pour l'effet obtenu.</summary>
-        private const float CssHaloOpacite = 0x99 / 255f;
-
-        /// <summary>⛔⛔⛔ DEUX CORRECTIONS, ET FERMER SUR UNE SEULE LAISSE LE DÉFAUT — ㊲ M1.
-        ///
-        /// Un `text-shadow` de navigateur est un flou GAUSSIEN : il étale l'encre, donc son pic est
-        /// bien plus bas que l'opacité déclarée et sa queue s'éteint vite. `VoileRadial` part au
-        /// contraire à PLEINE opacité au centre et décroît en cosinus jusqu'au bord de sa boîte.
-        /// Recopier `0x99/255` et laisser la queue courir jusqu'au bord reproduit donc **deux**
-        /// écarts, pas un.
-        /// ⇒ MESURÉ par un juge ⊥ en ajustant le même profil des deux côtés
-        ///   (`A·exp(−d/λ)`) : canon **A = 38,0 pts · λ = 8,01 px** ; jeu **A = 81,2 · λ = 12,56**
-        ///   ⇒ **alpha ×2,13 · rayon ×1,57 · lumière totale ×5,2**.
-        /// ⛔ ET IL ÉCRIT POURQUOI UNE SEULE NE SUFFIT PAS : ramener l'alpha seul laisserait un halo
-        ///   **1,57× trop large**, qui porterait encore ≈ +10 pts à d = 20 là où la maquette est
-        ///   à +1 ; ramener le rayon seul laisserait le contraste vers 5,5 pour 8,67 au canon.
-        ///   *Corriger une des deux grandeurs rend une valeur parfaitement plausible et garde le
-        ///   défaut* — c'est la famille « durcir sur une autre grandeur que le monde dégénéré ».
-        ///
-        /// ⚠️ LES DEUX FACTEURS SONT DES CORRECTIONS DÉCLARÉES, PAS DES VALEURS CHOISIES, et ils
-        /// vivent à côté de la constante du canon plutôt qu'à sa place : `CssHaloOpacite` reste ce
-        /// que la source dit, et ce qui la corrige reste lisible comme une correction. Écraser la
-        /// constante aurait effacé la trace de l'écart.
-        /// ⚠️ ET LA CLÔTURE NE SE PROUVE PAS SUR CES DEUX NOMBRES : elle se prouve en RENDANT et en
-        /// comptant — **deux lignes d'encre dans la boîte du compteur** (le canon en a deux, le jeu
-        /// une seule, la lueur soudant le chiffre à son libellé). Un critère sans seuil, qu'aucun
-        /// réglage à l'œil ne satisfait par hasard. *Une garde sur les PARAMÈTRES d'un effet n'est
-        /// pas une garde sur son EFFET* : ce dépôt a déjà livré un halo dont les trois réglages
-        /// étaient valides et qui ne produisait aucun pixel.</summary>
-        /// <summary>Les deux cotes du flou de l'`Underlay`. `dilate` élargit l'encre avant le
-        /// flou, `softness` étale la transition — ensemble elles jouent le rôle du rayon `8px` du
-        /// `text-shadow` canon, à l'échelle de l'atlas de la fonte et non des pixels d'écran.
-        /// ⚠️ ELLES NE SONT PAS DÉRIVABLES DU CANON : TMP floute dans l'espace du champ de distance
-        /// signée, le navigateur en pixels. Aucune conversion exacte n'existe entre les deux, et
-        /// prétendre le contraire serait le genre de dérivation qui a déjà coûté trois tours ici.
-        /// ⇒ Point de départ posé à l'échelle du dépôt (le titre de district emploie le même
-        /// mécanisme), et **le juge tranchera sur le plateau et la vallée en points** — son critère
-        /// corrigé, celui qui ne dépend d'aucun seuil non déclaré.</summary>
-        private const float HaloDilatation = 0.12f;
-        private const float HaloDouceur = 0.55f;
-
-        private const float HaloAmplitudeCorrection = 1f / 2.13f;
-        private const float HaloEtendueCorrection = 1f / 1.57f;
+        // Le halo des chiffres (`text-shadow:0 0 8px`, `chassis6.py:122`) : `ReputationResolvers.PoserHaloDeChiffre`, partagé avec ㊱.
         private const float CssCompteurLib   = 5.4f;  // .fen > span
         private const float CssPortraitLarg  = 118f;  // .prt{width:118px}
 
@@ -172,6 +126,7 @@ namespace MafiaCleanCity.Operational
         private const float CssPannTexte     = 6.6f;
         private const float CssCtaPad        = 8f;
         private const float CssCtaCorps      = 8.5f;
+        private const float CssCtaBord       = 1f;     // `.cta6{border:1px}` : la boîte CSS = 8,5 + 2×8 + 2×1
         private const float CssPiedHaut      = 9f;
 
         // ── HAUTEURS DE BLOC, lues à la source : `H_FIXE` et `H_MIROIR` de
@@ -181,7 +136,7 @@ namespace MafiaCleanCity.Operational
         //    faisaient plus du double de leur hauteur et le bloc portrait laissait un grand vide.
         //    Une garde structurelle ne voit pas ça — c'est l'angle mort A3, « l'effet des
         //    espacements n'est pas vérifié », et il ressort une deuxième fois.
-        private const float CssHEnseigne  = 51f;
+        private const float CssHEnseigne  = 52.8f;   // filet bas mesuré à 190 px de la référence (×3,6)
         // ⚠️ 32 et non 42, et c'est l'IMAGE qui tranche, pas la constante. `H_FIXE['compteurs']`
         //    vaut 42, mais le juge visuel a mesuré la rangée à 32,0 px CSS sur la référence pour
         //    42,2 en jeu (+31,9 %), avec un padding bas de 13,6 contre 5,3 — la signature d'un bloc
@@ -199,7 +154,9 @@ namespace MafiaCleanCity.Operational
         //    51 + 42 + 188 + 74 + 52 = 407, + 34 = 441 ≤ 462. Avec 172, le contenu du portrait
         //    (8 + 12,3 + 119 + 16,75 + 8,25 + 9 = 173,3 px CSS) ne rentrait pas dans sa propre
         //    boîte et le buste passait par-dessus le verdict.
-        private const float CssHMiroir    = 188f;
+        // 22/12 (campagne pixel) : 213 et non 188. 8 + 182,7 (`CssHCarteMiroir`) + 8 = 198,7 > 188, la carte sortait du panneau ;
+        // la référence donne 767 px / 3,6 = 213. Somme : 13 + 52,8 + 32 + 213 + 74 + 40,5 (pied) + 36 (gouttières) = 461,3 ≤ 462.
+        private const float CssHMiroir    = 213f;
         private const float CssHCarteMiroir = 182.7f;  // le contenu du bloc, mesuré sur la maquette
         private const float CssPiedPadHaut =  9f;   // `.pied{padding:9px 13px 14px}`
         private const float CssPiedPadBas  = 14f;
@@ -211,8 +168,6 @@ namespace MafiaCleanCity.Operational
         /// Elle n'est pas dérivée d'un padding CSS : elle est lue sur l'image ratifiée.</summary>
         private const float CssMargeBasseCadre = 24f / 3.6f;
         private const float CssEnseignePadX = 11f;  // `.enseigne{padding:7px 11px 8px}`
-        private const float CssRefletY    = 62f;   // 34,7 % de la course de `%(p)s-scan`
-        private const float CssRefletHaut =  2f;   // `.elast::after{height:2px}`
         private const float CssVerdictTitre   = 10f;   // `.verdict b`  — serif 700
         private const float CssVerdictLegende = 6.4f;  // `.verdict span`
         private const float CssVerdictEcart   = 8f;    // `.verdict` gap
@@ -1122,34 +1077,12 @@ namespace MafiaCleanCity.Operational
                 //   suivent le texte sans qu'aucune cote ne le dise.
                 // ⚠️ L'ALPHA 0,67 EST BON — le juge l'a certifié (×2,13 → ×0,67, contraste 4,49 →
                 //   11,34 pour 11,03 au canon). Il est repris tel quel ; seul le PORTEUR change.
-                // ⚠️ MATÉRIAU D'INSTANCE, JAMAIS LE PARTAGÉ : `fontMaterial` clone,
-                //   `fontSharedMaterial` contaminerait tous les textes de la même fonte — ce dépôt
-                //   a déjà écrit sur un asset partagé par trois écrans et ne l'a vu qu'à la
-                //   sauvegarde suivante. Et `GetShaderPropertyIDs()` avant tout `SetFloat` : sans
-                //   lui les identifiants peuvent désigner autre chose et l'ombre se pose « en
-                //   silence sur rien ».
-                // ⚠️ CE QUE JE NE PRÉTENDS PAS : que les cotes de flou soient justes. Ce dépôt a
-                //   livré un halo dont les trois paramètres étaient valides et qui ne produisait
-                //   AUCUN pixel — *une garde sur les paramètres d'un effet n'est pas une garde sur
-                //   son effet*. Le juge mesurera le plateau et la vallée EN POINTS, son critère
-                //   corrigé, et c'est lui qui dira si le flou porte.
-                TMPro.ShaderUtilities.GetShaderPropertyIDs();
 
                 compteurNombre[i] = NouveauTexte(fen.transform, "Nombre", "—",
                     CssCompteurNombre, ReputationResolvers.Cyan, DesignTokens.Current.primaryFont,
                 1f);  // interligne maquette — .fen b{font:700 14px/1}
 
-                // Le halo, porté par le glyphe lui-même. Teinte = celle du chiffre (`cyan99` du
-                // canon), alpha = celui que le juge a certifié.
-                Material halo = compteurNombre[i].fontMaterial;   // INSTANCE — voir plus haut
-                halo.EnableKeyword(TMPro.ShaderUtilities.Keyword_Underlay);
-                Color teinteHalo = ReputationResolvers.Cyan;
-                teinteHalo.a = CssHaloOpacite * HaloAmplitudeCorrection;
-                halo.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, teinteHalo);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0f);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, 0f);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, HaloDilatation);
-                halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, HaloDouceur);
+                ReputationResolvers.PoserHaloDeChiffre(compteurNombre[i]);
                 compteurNombre[i].fontStyle = TMPro.FontStyles.Bold;   // maquette : le chiffre du compteur (.fen, 700 14px)
                 compteurNombre[i].alignment = TextAlignmentOptions.Center;
 
@@ -1189,42 +1122,7 @@ namespace MafiaCleanCity.Operational
             AjouterFond(go, ReputationResolvers.Fond2);
             Contour(go, ReputationResolvers.Lisere);
 
-            // ⛔ LE REFLET — c'est lui qui fait de ce panneau une GLACE, et donc qui justifie le
-            // titre « Le miroir ». Il manquait entièrement : le juge visuel l'a mesuré à 6,6 % de
-            // score de détection contre 67,7 % sur la référence, aux deux résolutions.
-            // ★ « L'écran s'appelle Le miroir et ne montre plus de miroir » — un élément d'IDENTITÉ
-            //   ne se remarque pas dans une revue de code, seulement dans l'image.
-            //
-            // La maquette l'anime (`.elast::after`, chassis6.py:129-131) : une ligne de scan qui
-            // descend de -6 px à 190 px en 7,5 s, opacité 0,45 entre 12 % et 88 % de la course.
-            // Le rendu de référence est FIGÉ par `animation-delay:-2.6s`, soit 34,7 % de course :
-            //     -6 + 0,347 × (190 + 6) = 62 px CSS sous le haut du bloc
-            // — ce que le juge retrouve indépendamment à y=301,7 dans l'image entière.
-            // ⚠️ On pose donc un filet STATIQUE à cette position, et non une animation : cet écran
-            // est vérifié « 0 pixel différent entre T et T+1 s » (prouvé, 2 073 600 pixels), et
-            // animer casserait cette garde pour un gain que la référence ne montre pas.
-            GameObject reflet = NouveauUI("Reflet", go.transform);
-            Image refImg = reflet.AddComponent<Image>();
-            refImg.sprite = ProceduralUI.HorizontalFade(256, 0.5f, 0f);
-            Color cyanReflet = ReputationResolvers.Cyan;
-            // 0,45 est l'opacité de la CSS, mais le rendu mesuré sortait à +118,7 de surcroît pour
-            // +73 en maquette, soit 1,6× — le trait se lisait « comme une affordance d'interface
-            // inexistante » plutôt que comme un reflet. Le mélange n'est pas le même que celui du
-            // navigateur ; on cale donc sur l'EFFET mesuré et on le dit, plutôt que de garder une
-            // valeur juste sur le papier qui rend faux à l'écran.
-            cyanReflet.a = 0.45f * (73f / 118.7f);
-            refImg.color = cyanReflet;
-            refImg.raycastTarget = false;
-            // Décor : jamais une colonne du HorizontalLayoutGroup — c'est la classe que la garde
-            // B3S3 ferme, et elle avait déjà trouvé cinq instances de ce défaut sur cet écran.
-            reflet.AddComponent<LayoutElement>().ignoreLayout = true;
-            RectTransform rrt = (RectTransform)reflet.transform;
-            rrt.anchorMin = new Vector2(0f, 1f); rrt.anchorMax = new Vector2(1f, 1f);
-            rrt.pivot = new Vector2(0.5f, 1f);
-            rrt.offsetMin = new Vector2(0f, 0f); rrt.offsetMax = new Vector2(0f, 0f);
-            rrt.anchoredPosition = new Vector2(0f, -Px(CssRefletY));
-            rrt.sizeDelta = new Vector2(0f, Px(CssRefletHaut));
-
+            // Pas de reflet : la maquette a retiré le balayage cyan `.elast::after` (atelier 9469d5a, ruling du 07/10).
 
             // ⛔ LE NIVEAU `.mir6` MANQUAIT, et c'est lui qui décide OÙ va le mou de la page.
             // La maquette empile deux conteneurs, pas un :
@@ -1329,10 +1227,11 @@ namespace MafiaCleanCity.Operational
             hv.childControlWidth = true; hv.childControlHeight = true;
             hv.childForceExpandWidth = false; hv.childForceExpandHeight = false;
             hv.childAlignment = TextAnchor.LowerLeft;   // `align-items:baseline`, au plus près
+            hv.padding = new RectOffset(0, 0, PxTrait(2f), 0);   // `.verdict{margin-top:2px}`
 
             verdictTitre = NouveauTexte(verdictGo.transform, "Titre", "",
                 CssVerdictTitre, ReputationResolvers.Muet, DesignTokens.Current.hudSerifFont,
-                1f);  // interligne maquette — .verdict b{font:700 10px/1}
+                1.2f);  // interligne maquette — .rep6 .verdict b{font:700 10px/1.2}
             verdictTitre.fontStyle = TMPro.FontStyles.Bold;   // maquette : .verdict b, 700 10px
 
             // La légende ne dépend d'AUCUN état : c'est la même phrase dans les six vues de la
@@ -1340,21 +1239,10 @@ namespace MafiaCleanCity.Operational
             // futur oublie de la réécrire et laisse une colonne sans son explication.
             NouveauTexte(verdictGo.transform, "Legende", Lib("ce qu’il a absorbé de vos règles"),
                 CssVerdictLegende, ReputationResolvers.Muet, DesignTokens.Current.primaryFont,
-                1.2f);  // interligne maquette — .pcle{font:5.2px/1.2}
+                1.3f);  // interligne maquette — .rep6 .verdict span{font:6.4px/1.3}
 
             for (int i = 0; i < 4; i++)
                 voyants[i] = TellVoyant.Construire(lect.transform, this);
-
-            // ⛔ LE REFLET REMONTE AU-DESSUS DE TOUT — ICI, et pas à sa création.
-            // ⚠️ Je l'avais déjà « corrigé » au tour précédent par un `SetAsLastSibling()` posé
-            // juste après sa création… c'est-à-dire AVANT que `Mir6` et la carte du portrait
-            // n'existent. Il était donc bien dernier — d'une fratrie qui n'avait pas encore ses
-            // autres membres. Le juge l'a mesuré : reflet strictement NUL de x=118 à x=470, toute
-            // la largeur de la carte, par deux instruments indépendants.
-            // ★ `SetAsLastSibling` ordonne au moment où on l'appelle, pas au moment du rendu. Un
-            //   correctif d'ORDRE dépend de l'instant où il s'exécute — c'est la même famille que
-            //   la conversion d'échelle faite avant que le canvas ait sa taille.
-            reflet.transform.SetAsLastSibling();
         }
 
         private TextMeshProUGUI pannSurTitre, pannTitre, pannTexte;
@@ -1443,8 +1331,8 @@ namespace MafiaCleanCity.Operational
             Etirer(lrt, Px(CssCtaPad));
 
             LayoutElement le = cta.AddComponent<LayoutElement>();
-            le.minHeight = Px(CssCtaCorps + 2f * CssCtaPad);
-            le.preferredHeight = Px(CssCtaCorps + 2f * CssCtaPad);
+            le.minHeight = Px(CssCtaCorps + 2f * (CssCtaPad + CssCtaBord));
+            le.preferredHeight = le.minHeight;
             // Le PIED lui-même doit réserver sa hauteur au layout de `corps`, sinon il se réduit
             // à zéro et le CTA déborde hors du cadre — mesuré sur la capture du run 14.
             // ⛔ LE PADDING DU PIED EST ASYMÉTRIQUE : `.pied{padding:9px 13px 14px}` — 9 au-dessus
@@ -1456,7 +1344,7 @@ namespace MafiaCleanCity.Operational
             // ★ Le bloc avait pourtant la BONNE hauteur (52). C'est sa garniture interne qui
             //   manquait — une hauteur juste ne dit rien de ce qui se passe à l'intérieur.
             LayoutElement pied = go.AddComponent<LayoutElement>();
-            pied.minHeight = Px(CssCtaCorps + 2f * CssCtaPad + CssPiedPadBas);
+            pied.minHeight = Px(CssCtaCorps + 2f * (CssCtaPad + CssCtaBord) + CssPiedPadBas);
             pied.preferredHeight = pied.minHeight;
             pied.flexibleHeight = 0f;
             VerticalLayoutGroup vp = go.AddComponent<VerticalLayoutGroup>();

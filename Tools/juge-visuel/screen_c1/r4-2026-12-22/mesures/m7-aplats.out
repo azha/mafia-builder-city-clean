@@ -1,0 +1,32 @@
+== m7 : aplats ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   fond du panneau (a gauche du bandeau-titre)    (  80, 540) RGB (12, 18, 28)     luminance 0.00595
+   REF125   fond du PUITS (zone vide sous le 3e rang)      ( 540,1700) RGB (13, 15, 16)     luminance 0.00465
+   REF125   fond du PUITS (entre 2 rangs)                  ( 540,1316) RGB (13, 15, 16)     luminance 0.00465
+   REF125   fond d'une CARTE de une                        ( 540,1090) RGB (17, 24, 35)     luminance 0.00894
+   REF125   fond d'un RANG non actif                       ( 600,1375) RGB (17, 24, 35)     luminance 0.00894
+   REF125   fond du CTA                                    ( 120,1948) RGB (22, 25, 27)     luminance 0.00945
+
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   fond du panneau (a gauche du bandeau-titre)    (  80, 610) RGB (12, 18, 28)     luminance 0.00595
+   CAP073   fond du PUITS (entre 2 cartes)                 ( 540,1194) RGB (13, 13, 13)     luminance 0.00402
+   CAP073   fond du PUITS (entre 2 cartes, 2e gouttiere)   ( 540,1519) RGB (13, 13, 13)     luminance 0.00402
+   CAP073   fond d'une CARTE de une                        ( 540,1150) RGB (13, 22, 34)     luminance 0.00775
+   CAP073   fond du CTA                                    ( 120,2010) RGB (22, 22, 28)     luminance 0.00828
+
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   CAP131   fond du PUITS (entre 2 rangs)                  ( 600,1782) RGB (13, 13, 13)     luminance 0.00402
+   CAP131   fond d'un RANG non actif                       ( 600,1840) RGB (13, 22, 34)     luminance 0.00775
+   CAP131   fond d'une CARTE de une                        ( 540,1340) RGB (13, 22, 34)     luminance 0.00775
+
+== comparaisons qui decident ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   PUITS  ref (13, 15, 16) vs jeu (13, 13, 13)  -> delta par canal (0, -2, -3)
+   CARTE  ref (17, 24, 35) vs jeu (13, 22, 34)  -> delta par canal (-4, -2, -1)
+   RANG   ref (17, 24, 35) vs jeu (13, 22, 34)  -> delta par canal (-4, -2, -1)
+
+   ECART CARTE/PUITS (c'est lui qui fait voir le puits) :
+      ref : contraste 1.079:1 (delta de luminance 0.00429)
+      jeu : contraste 1.069:1 (delta de luminance 0.00372)

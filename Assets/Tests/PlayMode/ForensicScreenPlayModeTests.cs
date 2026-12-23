@@ -678,6 +678,12 @@ namespace MafiaCleanCity.Operational.Tests
                 int ep = MafiaCleanCity.Shell.EchelleMaquette.PxTrait(1f, (RectTransform)banc.Racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
                 int ep2 = MafiaCleanCity.Shell.EchelleMaquette.PxTrait(2f, (RectTransform)banc.Racine, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar6);
 
+                // le HALO des chiffres (juge visuel r2 22/12, B3) : entre les deux zéros de « franchies », une lumière — ni le fond nu, ni un glyphe
+                RectTransform chiffre = (RectTransform)Sous("Compteurs/Fenetre1/Nombre");
+                Assert.AreEqual("00", Compteur(1), "précondition : deux zéros");
+                Vector2Int entre = banc.Pixel(chiffre, 0.5f, 0.5f), loin = banc.Pixel(chiffre, 0.04f, 0.5f);
+                Assert.That(Ecart(t.GetPixel(entre.x, entre.y), t.GetPixel(loin.x, loin.y)), Is.InRange(20f, 90f), "pas de halo entre les deux zéros (référence : 39/255 au-dessus du fond)");
+
                 // (1) les crans
                 for (int i = 0; i < 3; i++)
                     for (int c = 0; c < 4; c++)
@@ -801,6 +807,61 @@ namespace MafiaCleanCity.Operational.Tests
                 }
             }
             finally { banc.Dispose(); }
+        }
+
+        /// <summary>Juge visuel r-22/12 (B1, B2, B3, C2) — la colonne COURTE : le dock publié (les 255 px mesurés à 1920, ramenés au banc), les
+        /// pistes et les quatre acteurs se lisent SANS défiler. Structure d'abord (la lueur de chaque fenêtre sous ses textes, le libellé du geste
+        /// centré). Contrôle positif : `Resserre` est vrai, donc les cotes de la maquette débordaient ; sans dock, il est faux.</summary>
+        [UnityTest]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7G2_ColonneCourte_PistesEtActeursTiennentSansDefiler()
+        {
+            float hautAvant = MafiaCleanCity.Shell.ShellChrome.TopInsetPx, basAvant = MafiaCleanCity.Shell.ShellChrome.BottomInsetPx;
+            foreach (bool dock in new[] { true, false })
+            {
+                var banc = new BancEcran();
+                try
+                {
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, dock ? 255f * BancEcran.W / 1080f : 0f);
+                    hostGo = new GameObject("ForensicScreen", typeof(RectTransform));
+                    hostGo.transform.SetParent(banc.Racine, false);
+                    ForensicScreenController ecran = hostGo.AddComponent<ForensicScreenController>();
+                    ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4());
+                    foreach (VueDossier vue in new[] { VueDossier.Pistes, VueDossier.Acteurs })
+                    {
+                        if (vue == VueDossier.Acteurs) ecran.Basculer();
+                        yield return null; yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        Assert.AreEqual(vue, ecran.Vue, "précondition : la vue montrée");
+                        for (int i = 0; i < 3; i++)
+                        {
+                            Transform lueur = Sous($"Compteurs/Fenetre{i}/Lueur");
+                            Assert.IsNotNull(lueur.GetComponent<CanvasRenderer>(), "la lueur sans CanvasRenderer ne dessine rien");
+                            Assert.Less(lueur.GetSiblingIndex(), Sous($"Compteurs/Fenetre{i}/Nombre").GetSiblingIndex(), "la lueur est SOUS le chiffre");
+                        }
+                        if (vue == VueDossier.Acteurs)
+                            Assert.AreEqual(TMPro.TextAlignmentOptions.Center,
+                                Sous("Elast/Contenu/Acteurs/Acteur0/Renseignement/Libelle").GetComponent<TMPro.TextMeshProUGUI>().alignment);
+                        Assert.AreEqual(dock, ecran.Resserre, vue + " : la colonne se resserre sous le dock, et seulement là");
+                        // B1 (juge visuel r2 22/12) : au RENDU, du jour entre le cerne d'or et la plaque de titre (7,5 px CSS dans la maquette)
+                        Texture2D t = banc.Rendre();
+                        Vector2Int haut = banc.Pixel((RectTransform)Sous("Enseigne"), 0.5f, 1f);
+                        int jour = 0;
+                        while (haut.y + jour < BancEcran.H - 1 && Ecart(t.GetPixel(haut.x, haut.y + jour), DesignTokens.Current.hudHairlineGold) > 40f) jour++;
+                        Object.DestroyImmediate(t);
+                        Assert.That(jour, Is.InRange(Mathf.RoundToInt(5f * BancEcran.W / 300f), Mathf.RoundToInt(10f * BancEcran.W / 300f)), vue + " : la plaque colle au cadre (ou le cerne est introuvable)");
+                        Assert.LessOrEqual(((RectTransform)Sous("Elast/Contenu")).rect.height, ((RectTransform)Sous("Elast")).rect.height + 1f,
+                            vue + " : le contenu dépasse la boîte, il faut défiler");
+                    }
+                }
+                finally
+                {
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
+                    Object.DestroyImmediate(GameObject.Find("ForensicRoot"));
+                    Object.DestroyImmediate(hostGo);
+                    banc.Dispose();
+                }
+            }
         }
 
         /// <summary>F3 — chaque bande de l'effluent dit le MOT DE SON CRAN (cadre 143 : invisible · des traces · ça se voit · ça saute aux yeux), jamais la phrase de sa gravité.
@@ -1492,6 +1553,30 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(MafiaCleanCity.I18n.Repli.EtatInconnu, inconnu, "CONTRÔLE : hors domaine ⇒ « état inconnu »");
             Assert.IsFalse(mots.Contains(inconnu));
             Assert.AreNotEqual("inconnue", inconnu);
+        }
+
+        /// <summary>TD-1514 — le refus d'argent du back neuf (409 INSUFFICIENT_FUNDS) dit le même mot 9 que le 402 : jamais la phrase de panne.</summary>
+        [UnityTest, Timeout(120000)]
+        [Category("ScreenB7")]
+        public IEnumerator ScreenB7RG5b_LeRefusDArgent409_DitLeMot9_PasLaPanne()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            try
+            {
+                using (new FilEventSystem())
+                {
+                    ForensicScreenController ecran = MonterEcran();
+                    yield return null;
+                    yield return MonterActeurs(ecran, 800000L);
+                    ecran.ClientPourTest.ReponseDAchatPourTest = () => (409L, CorpsRefus("INSUFFICIENT_FUNDS", "error.funds.insufficient"));
+                    ProductionClickSupport.Click(GesteDe(0));
+                    yield return null; yield return null; yield return null;
+                    Assert.AreEqual("INSUFFICIENT_FUNDS", ecran.DernierCodeDeRefus);
+                    Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "vous n’avez pas de quoi le payer"), ecran.PhraseDeRefus, "409 ⇒ le mot 9");
+                    Assert.AreEqual(3, ecran.GestesAllumes, "409 : les 3 gestes se RALLUMENT");
+                }
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
         }
 
         /// <summary>G5 — le refus DISCRIMINÉ, sous la fixture, le compte d'allumés asserté APRÈS CHAQUE branche (c'est la garde de M1 : sans

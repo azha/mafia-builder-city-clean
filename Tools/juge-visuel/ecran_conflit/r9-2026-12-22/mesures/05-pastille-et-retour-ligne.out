@@ -1,0 +1,31 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== BORDS GAUCHE/DROIT DE LA CARTE 1, a mi-hauteur ===
+ref  y=1000  segments dores : [(50, 52), (85, 87), (119, 126), (176, 178), (346, 346), (506, 506), (533, 533), (588, 588), (669, 669), (686, 687), (773, 773), (824, 826), (847, 851), (868, 879), (899, 905), (919, 923), (931, 935), (943, 946), (955, 959), (963, 967), (992, 994), (1027, 1029)]
+cap  y=1075  segments dores : [(51, 53), (87, 90), (120, 127), (177, 180), (807, 810), (827, 838), (846, 861), (880, 884), (900, 905), (913, 917), (924, 929), (934, 939), (947, 951), (955, 959), (968, 976), (989, 992), (1026, 1028)]
+
+=== CADRE DE LA PASTILLE : segments dores sur la rangee mediane de la pastille ===
+ref CE SOIR   y=1004  segments : [(767, 767), (773, 773), (783, 784), (789, 789), (824, 826), (847, 851), (868, 872), (905, 911), (919, 923), (931, 935), (943, 946), (955, 966), (992, 994)]
+cap EN COURS  y=1080  segments : [(807, 810), (827, 831), (846, 861), (880, 885), (901, 905), (912, 917), (924, 929), (934, 939), (947, 959), (976, 981), (989, 992)]
+
+=== CADRE DE LA PASTILLE : bornes verticales (colonne du trait gauche) ===
+ref CE SOIR   x=826  y de 981 a 1027  hauteur=47
+cap EN COURS  x=808  y de 1057 a 1098  hauteur=42
+
+=== LIBELLE DE LA PASTILLE : encre, a l'INTERIEUR du cadre (3 px de retrait) ===
+ref CE SOIR   cadre x[826..993] y[978..1031] (l=168 h=54) fond=(46, 33, 20)
+              encre x[830..989] y[994..1027] (l=160 h=34)
+              MARGES  gauche=4  droite=4  haut=16  bas=4
+cap EN COURS  cadre x[808..992] y[1047..1113] (l=185 h=67) fond=(46, 34, 22)
+              encre x[812..988] y[1054..1101] (l=177 h=48)
+              MARGES  gauche=4  droite=4  haut=7  bas=12
+
+=== SOUS-TITRE DE LA CARTE 1 (fenetre bornee a x<430, hors statut) ===
+ref  encre x[212..354] y[1000..1051]  largeur=143 hauteur=52
+cap  encre x[214..355] y[1078..1127]  largeur=142 hauteur=50
+
+=== ARITHMETIQUE : la ligne unique tiendrait-elle dans la capture ? ===
+ref  encre du sous-titre finit a x=356 ; cadre de pastille commence a x=826
+ref  espace libre = 470 px ; la chaine sur 1 ligne mesure 338 px -> TIENT (marge +132 px)
+cap  encre du sous-titre finit a x=355 ; cadre de pastille commence a x=808
+cap  espace libre = 453 px ; la chaine sur 1 ligne mesure 338 px -> TIENT (marge +115 px)

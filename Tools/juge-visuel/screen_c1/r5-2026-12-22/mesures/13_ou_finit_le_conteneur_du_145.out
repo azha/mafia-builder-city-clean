@@ -1,0 +1,38 @@
+OUVERT REF145  reference-vocabulaire-1080x2102.png    (1080, 2102)
+OUVERT REF125  reference-1080x2102.png                (1080, 2102)
+
+== CONTROLE POSITIF : l'instrument distingue conteneur et carte (cadre 125) ==
+  y=826  haut du conteneur (attendu 50..1029)   -> x0..x1, largeur, nb_segments = (50, 1029, 980, 1)
+  y=1868  bas du conteneur (attendu 50..1029)    -> x0..x1, largeur, nb_segments = (50, 1029, 980, 1)
+  y=855  haut d'une carte   (attendu 82..997)   -> x0..x1, largeur, nb_segments = (50, 1029, 980, 3)
+  y=1186  bas d'une carte    (attendu 82..997)   -> x0..x1, largeur, nb_segments = (50, 1029, 980, 3)
+
+== LE CADRE 145 : etendue en x de chaque trait candidat ==
+  y=826  -> (50, 1029, 980, 1)
+  y=1384  -> (50, 1029, 980, 3)
+  y=1405  -> (50, 1029, 980, 3)
+  y=1735  -> (50, 1029, 980, 1)
+  y=1771  -> (50, 1029, 980, 1)
+
+== Tous les traits a x=70 entre 1650 et 1850 (cadre 145) ==
+   [(1734, 1736), (1770, 1772)]
+== Tous les traits a x=90 entre 1650 et 1850 (cadre 145) ==
+   [(1734, 1736), (1770, 1772), (1804, 1818)]
+
+== Fond du CONTENEUR entre deux cartes du 145 (x=90, y 1390..1400) ==
+   [(11, 13, 14), (11, 13, 14), (11, 13, 14), (11, 13, 14), (11, 13, 14), (11, 13, 14)] ...
+  (a comparer au (14,19,22) que 12 a trouve sous y=1737,
+   et au (17,24,35) du fond de CARTE)
+
+== La carte 'la phase' est-elle coupee ? texte de sa derniere ligne ==
+  'permanent / ca ne partira pas' : encre a y 1689..1714 (cf. 12) ;
+  bord candidat a 1734..1736 -> la ligne finit 20 px au-dessus.
+     y=1725  x=90 (17, 24, 35)   x=540 (17, 24, 35)   x=1022 (7, 9, 9)
+     y=1730  x=90 (17, 24, 35)   x=540 (17, 24, 35)   x=1022 (7, 8, 9)
+     y=1733  x=90 (17, 24, 35)   x=540 (17, 24, 35)   x=1022 (7, 8, 9)
+     y=1735  x=90 (42, 54, 72)   x=540 (42, 54, 72)   x=1022 (42, 54, 72)
+     y=1737  x=90 (14, 19, 22)   x=540 (17, 24, 27)   x=1022 (13, 18, 21)
+     y=1740  x=90 (14, 19, 23)   x=540 (17, 23, 26)   x=1022 (14, 18, 21)
+     y=1745  x=90 (14, 19, 22)   x=540 (16, 24, 27)   x=1022 (13, 19, 22)
+     y=1760  x=90 (14, 19, 23)   x=540 (17, 24, 27)   x=1022 (14, 18, 21)
+     y=1768  x=90 (14, 19, 23)   x=540 (17, 24, 27)   x=1022 (14, 18, 21)

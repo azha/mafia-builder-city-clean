@@ -17,4 +17,17 @@ namespace MafiaCleanCity.Account.Profile
     }
     [Serializable] public class ProfilEnvelope { public ProfilPayload payload; }
     [Serializable] public class ProfilPayload { public ProfilData data; }
+
+    // ㉒ les quatre tuiles et les deux lignes de la porte (cadre 95) — formes recopiées des routes servies : `economy/wallet`, `me/iap/balance`, `me/iap/entitlements`,
+    // `progression`. Chaque enveloppe est `payload.data`.
+    [Serializable] public class CoffreDonnees
+    {
+        public string cash_cents;        // GET /v1/economy/wallet — chaîne BigInt
+        public int marks_balance;        // GET /v1/me/iap/balance
+        public string[] skus;            // GET /v1/me/iap/entitlements
+        public int vocabulary_tier;      // GET /v1/progression (1..6)
+        public string progress_to_next;  // LOCKED | IN_PROGRESS | UNLOCKED
+    }
+    [Serializable] public class CoffreEnvelope { public CoffrePayload payload; }
+    [Serializable] public class CoffrePayload { public CoffreDonnees data; }
 }

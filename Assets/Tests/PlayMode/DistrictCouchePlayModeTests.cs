@@ -100,6 +100,35 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
+        public void L5_AucunePastille_SurUnLibelle()
+        {
+            DistrictInteriorScreenController e = Rendre(
+                Batiment("b-a", 0, "front_shop"), Batiment("b-b", 0, "lab"), Batiment("b-c", 1, "cash_safehouse"));
+            RectTransform[] tous = e.ScreenRoot.GetComponentsInChildren<RectTransform>(true);
+            RectTransform[] libelles = tous.Where(t => t.name == "TypeLabel").ToArray();
+            RectTransform[] badges = tous.Where(t => t.name == "OwnershipBadge").ToArray();
+            Assert.AreEqual(2, libelles.Length, "anti-vacuité : un libellé par ancre");
+            Assert.AreEqual(3, badges.Length, "anti-vacuité : un badge par bâtiment");
+
+            Rect Monde(RectTransform rt)
+            {
+                var c = new Vector3[4];
+                rt.GetWorldCorners(c);
+                return Rect.MinMaxRect(c[0].x, c[0].y, c[2].x, c[2].y);
+            }
+            foreach (RectTransform l in libelles)
+            {
+                // l'ENCRE (centrée, calée en haut), pas la boîte : la boîte a la largeur de la cellule
+                TextMeshProUGUI mot = l.GetComponent<TextMeshProUGUI>();
+                Vector2 encre = mot.GetPreferredValues(mot.text);
+                Rect boite = Monde(l);
+                var lettres = new Rect(boite.center.x - encre.x * 0.5f, boite.yMax - encre.y, encre.x, encre.y);
+                foreach (RectTransform b in badges)
+                    Assert.IsFalse(lettres.Overlaps(Monde(b)), $"le badge {Monde(b)} recouvre le mot {lettres}");
+            }
+        }
+
+        [Test]
         public void L3_LeCorps_EnPxDeMaquette_UneLigneParMot()
         {
             DistrictInteriorScreenController e = Rendre(Batiment("b-a", 0, "front_shop"));
@@ -109,6 +138,15 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(l.enableWordWrapping, "« Commerce-écran » ne se coupe pas");
             Assert.GreaterOrEqual(l.rectTransform.sizeDelta.x + 1e-3f, l.GetPreferredValues(l.text).x,
                 "la boîte suit l'encre : rien ne déborde en silence de ce que les gardes géométriques lisent");
+
+            // juge ① r14 B4 : le mot a son fond, dessiné DESSOUS, et ce fond tient 4,5:1 sur le toit mesuré
+            Transform fond = l.transform.parent.Find("TypeLabelFond");
+            Assert.IsNotNull(fond);
+            Assert.Less(fond.GetSiblingIndex(), l.transform.GetSiblingIndex(), "le fond passe sous les lettres");
+            Assert.IsNotNull(fond.GetComponent<CanvasRenderer>());
+            Color voile = fond.GetComponent<Image>().color;
+            var toit = new Color32(163, 111, 104, 255);   // le toit MESURÉ par le juge sous « Coin de vente » (3,25:1 à nu)
+            Assert.GreaterOrEqual(ProceduralUI.ContrasteApresVoile(l.color, voile, toit, voile.a), 4.5f);
         }
 
         [Test]

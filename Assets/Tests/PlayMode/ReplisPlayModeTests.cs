@@ -17,7 +17,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   R2  la couverture de domaine de chaque résolveur, le domaine LU DANS LE BACK (fichier:ligne cité, HEAD 066adae8) ; la DETTE
     //       (valeurs servies sans mot) est une liste EXACTE — un cran neuf la fait rougir, un mot livré aussi (il faut l'en retirer).
     //       23/09 : les 16 valeurs de la dette ont reçu leurs mots (atelier 29, 7746e0bb) ⇒ DETTE À ZÉRO, couverture complète.
-    //   R3  les 11 sentinelles « __inconnu__ » de `RendreTousLesLibelles` n'atteignent jamais un texte affiché
+    //   R3  les 14 sentinelles « __inconnu__ » de `RendreTousLesLibelles` n'atteignent jamais un texte affiché
     [Category("Replis")]
     public class ReplisPlayModeTests
     {
@@ -149,8 +149,10 @@ namespace MafiaCleanCity.CityMap.Tests
                 ("RevisionCostLabel", LieutenantScreenController.RevisionCostLabel), ("DisruptionLabel", LieutenantScreenController.DisruptionLabel),
                 ("EfficiencyBonusLabel", LieutenantScreenController.EfficiencyBonusLabel), ("CategoryLabel", LieutenantScreenController.CategoryLabel),
                 ("BandLabel", LieutenantScreenController.BandLabel),
+                ("StabilityBucketLabel", LieutenantScreenController.StabilityBucketLabel),   // ⑧ plans d'exécution (TD-1330) : 11 → 14
+                ("PlanStatusLabel", LieutenantScreenController.PlanStatusLabel), ("SlotStatusLabel", LieutenantScreenController.SlotStatusLabel),
             };
-            Assert.AreEqual(11, resolveurs.Length, "les 11 sentinelles de `RendreTousLesLibelles`");
+            Assert.AreEqual(14, resolveurs.Length, "les 14 sentinelles de `RendreTousLesLibelles`");
             string[] fuites = resolveurs.Where(r => fuit(r.f(sentinelle))).Select(r => $"{r.nom} → « {r.f(sentinelle)} »").ToArray();
             Assert.IsEmpty(fuites, "une sentinelle atteint un texte affiché : " + string.Join(" · ", fuites));
         }

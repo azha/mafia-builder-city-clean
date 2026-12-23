@@ -1,0 +1,23 @@
+ref (1080, 2102)  cap (1080, 2400)
+
+=== CADRE DE LA PASTILLE (quatre traits) ===
+ref CE SOIR   cadre x[824..994] y[982..1026]  largeur=171 hauteur=45  trait gauche=3 px, droit=3 px
+cap EN COURS  cadre x[807..992] y[1057..1098]  largeur=186 hauteur=42  trait gauche=4 px, droit=4 px
+
+=== LIBELLE : encre a l'interieur du cadre (retrait 7 px, > epaisseur du trait) ===
+ref CE SOIR   fond interieur=(46, 33, 20)  encre x[846..969] y[994..1011] (l=124 hauteur de capitale=18)
+              MARGES encre/cadre : gauche=22 droite=25 haut=12 bas=15
+cap EN COURS  fond interieur=(46, 34, 22)  encre x[827..981] y[1069..1086] (l=155 hauteur de capitale=18)
+              MARGES encre/cadre : gauche=20 droite=11 haut=12 bas=12
+
+=== STATUT DE LA CARTE 1 : encre ligne par ligne (fenetre arretee avant le cadre) ===
+ref  1 ligne(s) de statut dans la carte 1 :
+   y[997..1019] h=23  encre x[453..790] largeur=338
+cap  2 ligne(s) de statut dans la carte 1 :
+   y[1055..1077] h=23  encre x[502..774] largeur=273
+   y[1083..1098] h=16  encre x[718..773] largeur=56
+
+=== ARITHMETIQUE DU RETOUR A LA LIGNE ===
+ref  sous-titre finit x=356 | cadre pastille commence x=824 | libre=468 px | chaine 1 ligne=338 px -> marge +130 px
+cap  sous-titre finit x=355 | cadre pastille commence x=807 | libre=452 px | chaine 1 ligne=338 px -> marge +114 px
+CONTROLE : la meme chaine tient sur 1 ligne dans les cartes 2-4 de la capture (338 px, script 04)

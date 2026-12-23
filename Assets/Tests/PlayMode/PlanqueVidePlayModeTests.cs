@@ -10,9 +10,8 @@ namespace MafiaCleanCity.CityMap.Tests
     // ㊵ — ÉTAT VIDE FAUX (passe UX 2026-09-26) : « Obtenir une planque » à un joueur qui EN A une (le kit la donne). La planque servie
     // (district/:id/stash) se nomme par l'enseigne que `me/buildings` sert pour son bâtiment. Hors réseau.
     //   V1  l'enseigne servie du bâtiment de la planque ; bâtiment ou enseigne absents ⇒ null (on n'en invente pas)
-    //   V2  le mot de la table 63 porte l'enseigne en paramètre (repli à l'octet)
-    //   V4-V6 ㊵ (f2 26/09) : la planque la plus chargée (règle unique avec l'Accueil), le geste BLANCHIR suit la charge SERVIE, la tête ne
-    //       dit jamais « vide » quand la planque tient de quoi blanchir
+    //   V4-V5 ㊵ (f2 26/09) : la planque la plus chargée (règle unique avec l'Accueil), le geste BLANCHIR suit la charge SERVIE
+    //   (V2 et V6, la tête selon la charge, sont RETIRÉES le 22/12 avec elle : ㊵ sert les textes du cadre 140, ruling f2)
     //   (V3, l'étiquette « MAILLON MANQUANT », est RETIRÉE le 08/10 avec les maillons eux-mêmes : A2 du juge groupé du 07/10 — la
     //    chaîne vide se dit dans sa boîte, en une phrase centrée, cadres 140-141 ; voir FiliereOrdreEtEcartPlayModeTests)
     [Category("PlanqueVide")]
@@ -33,15 +32,6 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(FiliereScreenController.EnseigneDe(kit, "inconnu"));
             Assert.IsNull(FiliereScreenController.EnseigneDe(new[] { B("depot", "  ") }, "depot"), "enseigne vide : rien");
             Assert.IsNull(FiliereScreenController.EnseigneDe(null, "depot"));
-        }
-
-        [Test]
-        public void V2_LeMotDeLaTable63_PorteLEnseigne()
-        {
-            I18nCatalog.Oublier();   // clé non servie : le REPLI, paramètre rempli
-            string t = Libelle.Gabarit("filiere.vide.votre_planque_enseigne_est_vide", "Votre planque, {enseigne}, est vide.",
-                new Dictionary<string, string> { { "enseigne", "Dépôt Oster" } });
-            Assert.AreEqual("Votre planque, Dépôt Oster, est vide.", t);
         }
 
     
@@ -71,16 +61,5 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(FiliereScreenController.GesteBlanchirOffert("NOMINAL", null, "planque"), "sans façade : absent");
         }
 
-        [Test]
-        public void V6_LaTete_NeDitJamaisVide_QuandLaPlanqueTientDeQuoiBlanchir()
-        {
-            I18nCatalog.Oublier();
-            Assert.AreEqual("Votre planque, Dépôt Oster, tient de quoi blanchir.", FiliereScreenController.TeteDeLaPlanque("NOMINAL", "Dépôt Oster"));
-            Assert.AreEqual("Votre planque tient de quoi blanchir.", FiliereScreenController.TeteDeLaPlanque("LOW", null));
-            Assert.AreEqual("À blanchir : la planque est pleine.", FiliereScreenController.TeteDeLaPlanque("FULL", "Dépôt Oster"));
-            Assert.AreEqual("Votre planque, Dépôt Oster, est vide.", FiliereScreenController.TeteDeLaPlanque("EMPTY", "Dépôt Oster"));
-            foreach (string c in new[] { "LOW", "NOMINAL", "HIGH", "FULL" })
-                StringAssert.DoesNotContain("vide", FiliereScreenController.TeteDeLaPlanque(c, "Dépôt Oster"), $"« {c} » : jamais « vide »");
-        }
 }
 }

@@ -279,7 +279,134 @@ namespace MafiaCleanCity.Operational.Tests
                 price_trend_bucket = prixBucket,
                 scarcity_active = penurie,
                 supplier_pressure_bucket = pressionBucket,
+                units_per_batch = 2,
+                order_cost_cents_for_batch = "12000",
+                unit_price_cents = "6000",
             };
+        }
+
+        private static string Montant(string centimes) =>
+            MafiaCleanCity.Shell.Argent.DepuisCentimes(centimes, MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr");
+
+        // ═══ L2-a — commander de quoi faire UNE cuisson, dire le prix, montrer le solde ═══════
+
+        [Test]
+        public void EcranApproL1_LaQuantiteSuitLaCleServie_EtRienNePartSansQuantiteNiDevis()
+        {
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            Assert.AreEqual(2, ChaineDApproScreenController.CorpsDeCommande(dto).quantity_units);
+            dto.units_per_batch = 3;
+            Assert.AreEqual(3, ChaineDApproScreenController.CorpsDeCommande(dto).quantity_units, "la quantité SUIT la clé");
+            Assert.AreEqual("PYRALIN", ChaineDApproScreenController.CorpsDeCommande(dto).precursor_type);
+            Assert.AreEqual(dto.building, ChaineDApproScreenController.CorpsDeCommande(dto).building_id);
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(null));
+            dto.units_per_batch = 0;
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans quantité : aucun envoi");
+            dto.units_per_batch = 2;
+            dto.order_cost_cents_for_batch = "";
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "sans devis : aucun envoi");
+            dto.order_cost_cents_for_batch = "douze";
+            Assert.IsNull(ChaineDApproScreenController.CorpsDeCommande(dto), "devis illisible : aucun envoi");
+        }
+
+        /// <summary>Deux appels pendant qu'une commande est en vol ⇒ un seul part. Les coroutines sont avancées à la main
+        /// jusqu'à leur premier `yield` (l'appel réseau), jamais jusqu'au serveur.</summary>
+        [Test]
+        public void EcranApproL1b_UneSeuleCommandeEnVol()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(CorpsFabrique());
+            IEnumerator premiere = ecran.PasserCommandeEtRecharger();
+            Assert.IsTrue(premiere.MoveNext(), "contrôle positif : la première part");
+            Assert.IsFalse(ecran.PasserCommandeEtRecharger().MoveNext(), "la seconde ne part pas");
+            ((System.IDisposable)premiere).Dispose();
+            IEnumerator suivante = ecran.PasserCommandeEtRecharger();
+            Assert.IsTrue(suivante.MoveNext(), "la première finie, on peut recommander");
+            ((System.IDisposable)suivante).Dispose();
+        }
+
+        [UnityTest]
+        public IEnumerator EcranApproL2_DevisEtPrixLusALEcran_BoutonMortSansDevis()
+        {
+            var ecran = MonterEcran();
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            dto.unit_price_cents = "6000";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, Montant("12000") + " partent du compte.", "le devis, près du geste");
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte · " + Montant("6000"), "le prix d'une unité, à côté de la tendance");
+            Assert.IsTrue(Trouver(RacineEcran().transform, "Geste").GetComponent<Button>().interactable);
+
+            dto.order_cost_cents_for_batch = null;
+            ecran.RendrePourTest(dto);
+            yield return null;
+            Transform geste = Trouver(RacineEcran().transform, "Geste");
+            Assert.IsFalse(geste.GetComponent<Button>().interactable, "sans devis : bouton inactif");
+            Assert.IsNull(Trouver(geste, "Legende"), "sans devis : aucun montant");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranApproL3_LaRepliqueNeSeDitQueLEtagereVide()
+        {
+            var ecran = MonterEcran();
+            GetOperationalPrecursorsResponseDto dto = CorpsFabrique();
+            dto.precursor_type = "THALMITE";   // réplique générique, sans roster
+            ecran.RendrePourTest(dto);
+            yield return null;
+            Assert.IsNotNull(Trouver(RacineEcran().transform, "Replique"), "contrôle positif : étagère vide ⇒ la réplique");
+            dto.stock_band = "LOW";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            yield return null;
+            Assert.IsNull(Trouver(RacineEcran().transform, "Replique"), "TD-1598 : il en reste ⇒ pas de « il n’y en a plus »");
+        }
+
+        /// <summary>Le geste de bout en bout, contre le vrai back : le solde rendu est celui du serveur, sur l'écran ET dans la
+        /// barre du haut. ⚠️ Exige une pile qui porte prix-exacts P3 ; sans elle le test se déclare IGNORÉ, il ne prouve rien.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproL4_ApresLaCommande_LeSoldeEstDit_EtLaBarreDuHautRelit()
+        {
+            yield return OuvrirJoueurFrais();
+            var ecran = MonterEcran();
+            ecran.SetToken(token);
+            // l'écran se charge lui-même au montage : un `Charger()` de plus ici referait la course contre lui
+            float limite = Time.realtimeSinceStartup + 20f;
+            while (ecran.DernierChargement == null && Time.realtimeSinceStartup < limite) yield return null;
+            Assert.IsNotNull(ecran.DernierChargement, "la fiche n'est pas chargée : " + ecran.DerniereErreur);
+            if (ChaineDApproScreenController.CorpsDeCommande(ecran.DernierChargement) == null)
+                Assert.Ignore("pile sans prix-exacts P3 : ni units_per_batch ni devis servis — L2-a NON vérifié de bout en bout");
+
+            var hote = new GameObject("L4_TopBar", typeof(RectTransform));
+            try
+            {
+                var barre = hote.AddComponent<MafiaCleanCity.Shell.TopBarController>();
+                yield return barre.Load(token, false, 1);
+                string avant = barre.RenderedCashText;
+                string soldeAvant = null;
+                yield return new DashboardClient { BaseUrl = BaseUrl }.GetWallet(token, w => soldeAvant = w.cash_cents,
+                    (c, m) => Debug.LogWarning($"wallet {c} {m}"));
+                Assert.IsNotNull(soldeAvant, "le portefeuille d'avant le geste n'est pas lu");
+                // Le devis est PÉRISSABLE (le cours est par type, la demande de tous les joueurs le déplace) : relu JUSTE avant l'appui,
+                // puis égalité stricte. Un cours qui bouge dans cet intervalle rougit, il ne passe jamais au vert.
+                yield return ecran.Charger();
+                Assert.IsNotNull(ecran.DernierChargement, "fiche non relue avant la commande : " + ecran.DerniereErreur);
+                string devis = ecran.DernierChargement.order_cost_cents_for_batch;
+
+                yield return ecran.PasserCommandeEtRecharger();
+                Assert.IsNotEmpty(ecran.SoldeApresCommande, "pas de cash_cents_after : " + ecran.DerniereErreur);
+                Assert.AreEqual(devis, ecran.DernierDebitCommande, "le débit n'est pas le devis annoncé (le cours a-t-il bougé entre la relecture et l'appui ?)");
+                Assert.AreEqual(decimal.Parse(soldeAvant) - decimal.Parse(ecran.DernierDebitCommande), decimal.Parse(ecran.SoldeApresCommande),
+                    "solde avant − débit ≠ solde rendu");
+                CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");
+
+                string attendu = MafiaCleanCity.Shell.TopBarController.FormatCash(ecran.SoldeApresCommande,
+                    barre.CurrentMe != null ? barre.CurrentMe.locale : null);
+                Assert.AreNotEqual(attendu, avant, "prémisse : le débit change le texte du HUD");
+                float fin = Time.realtimeSinceStartup + 10f;
+                while (barre.RenderedCashText != attendu && Time.realtimeSinceStartup < fin) yield return null;
+                Assert.AreEqual(attendu, barre.RenderedCashText, "la barre du haut n'a pas relu le portefeuille");
+            }
+            finally { Object.DestroyImmediate(hote); }
         }
 
         [UnityTest]
@@ -292,7 +419,7 @@ namespace MafiaCleanCity.Operational.Tests
             // Les quatre valeurs de la fiche (m-48), le bouton, et la pénurie (scarcity_active).
             CollectionAssert.Contains(ecran.RenderedTexts, "il n’y a plus rien · 0 L",
                 "ligne CE QU'IL EN RESTE absente ou mal composée");
-            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte", "résolveur prix (UP) muet");
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte · " + Montant("6000"), "résolveur prix (UP) muet");
             CollectionAssert.Contains(ecran.RenderedTexts, "il vous fait attendre exprès",
                 "résolveur fournisseur (STRAINED) muet");
             CollectionAssert.Contains(ecran.RenderedTexts, "EN COMMANDER",
@@ -350,7 +477,7 @@ namespace MafiaCleanCity.Operational.Tests
             var lib = Trouver(geste, "Libelle").GetComponent<TMPro.TextMeshProUGUI>();
             var leg = Trouver(geste, "Legende").GetComponent<TMPro.TextMeshProUGUI>();
             Assert.AreEqual("EN COMMANDER", lib.text);
-            Assert.AreEqual("ça part du compte tout de suite", leg.text, "B3 : la note de droite du geste (cadre 48)");
+            Assert.AreEqual(Montant("12000") + " partent du compte.", leg.text, "B3 : la note de droite du geste (cadre 48)");
             Assert.Greater(Monde(leg.rectTransform).center.x, Monde(lib.rectTransform).center.x, "B3 : à DROITE du libellé");
             Assert.Less(Monde(leg.rectTransform).xMax, Monde((RectTransform)geste).xMax, "B3 : dans le geste");
 
@@ -610,22 +737,112 @@ namespace MafiaCleanCity.Operational.Tests
             for (int i = 0; i < trente.Length; i++) trente[i] = Noeud("b-" + i.ToString("00"), "mild");
             ecran.RendrePourTestChaine(new GetSupplyChainGraphResponseDto { nodes = trente, legs = new SupplyChainLegDto[0], routes = new SupplyChainRouteDto[0] });
             for (int f = 0; f < 3; f++) yield return null;
-            var liste = Trouver(RacineEcran().transform, "FenetreChaine").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
+            // juge ㉚ r2 F1 : quand la page défile, c'est ELLE qui porte la liste — un seul défilement, la fenêtre intérieure éteinte et au gabarit de son contenu
+            var liste = Trouver(RacineEcran().transform, "Corps").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
             liste.Rafraichir();
-            Assert.IsTrue(liste.ContenuDepasse, "30 maillons : la liste dépasse sa fenêtre (elle défile)");
-            float contenu30 = liste.Defilement.content.rect.height;
+            Assert.IsTrue(liste.ContenuDepasse, "30 maillons : la page dépasse sa fenêtre (elle défile)");
+            Transform fenetre = Trouver(RacineEcran().transform, "FenetreChaine");
+            Assert.IsTrue(fenetre.GetComponent<DefilementEffacable>().Eteint, "pas de défilement imbriqué");
+            float contenu30 = ((RectTransform)ContenuDeLaChaine()).rect.height;
+            Assert.GreaterOrEqual(((RectTransform)fenetre).rect.height, contenu30 - 1f, "EFFET : la fenêtre ne coupe aucun des 30 maillons");
 
             ecran.RendrePourTestChaine(new GetSupplyChainGraphResponseDto { nodes = new[] { Noeud("b1501", "mild") }, legs = new SupplyChainLegDto[0], routes = new SupplyChainRouteDto[0] },
                 BatimentsDuCadre());
             for (int f = 0; f < 3; f++) yield return null;
-            liste = Trouver(RacineEcran().transform, "FenetreChaine").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
-            liste.Rafraichir();
             // MESURÉ au créneau du 12/11 : en batch l'écran fait 640 × 480 et la fenêtre 75 px de haut — UN maillon (titron 46,8 + maillon 136,2) la dépasse déjà.
             // « Un maillon tient » dépendait donc de la résolution du banc, pas de l'écran : ce test ne l'affirme plus. La branche « ne dépasse pas » d'une
             // `ListeDefilante` réelle est gardée ailleurs (`ListeDefilantePlayModeTests`, liste courte). Revue ⊥ du 12/11 (MAJOR) : comparer `ContenuDepasse` à
             // `Depasse(contenu, vue)` sur les mêmes rects était une tautologie — retirée. Reste le contrôle qui peut rougir : un maillon est bien plus court que trente.
-            float contenu1 = liste.Defilement.content.rect.height;
+            float contenu1 = ((RectTransform)ContenuDeLaChaine()).rect.height;
             Assert.Less(contenu1, contenu30 / 5f, "CONTRÔLE : un maillon (" + contenu1 + ") est bien plus court que trente (" + contenu30 + ")");
+        }
+
+        /// <summary>A1 (juge ㉚ r-22/12) — garde d'EFFET à la taille d'un 1080×1920 (la zone sous la barre d'onglets, pénurie comprise : le bon le plus
+        /// haut) : la première carte de la chaîne est ATTEIGNABLE en entier, par le défilement du corps. CONTRÔLE : à 1080×2400 le corps ne défile pas.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG8_A1920_LaPremiereCarteDeLaChaine_EstAtteignable()
+        {
+            ServirLeNomDesBatiments();
+            hostGo = new GameObject("ToileA1", typeof(Canvas));
+            hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var toile = (RectTransform)hostGo.transform;
+            toile.sizeDelta = new Vector2(1080f, 1580f);
+            var hote = new GameObject("ChaineDApproScreen", typeof(RectTransform));
+            var rt = (RectTransform)hote.transform;
+            rt.SetParent(toile, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var ecran = hote.AddComponent<ChaineDApproScreenController>();
+            ecran.SetMountParent(toile);
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());   // même frame que le montage : `Start` ne lance aucun chargement
+            ecran.RendrePourTest(CorpsFabrique());
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Transform racine = Trouver(toile, "ChaineDApproRoot");
+            var corps = Trouver(racine, "Corps").GetComponent<MafiaCleanCity.Shell.ListeDefilante>();
+            // « atteignable » : on tire la page juste assez pour amener la carte (depuis le juge ㉚ r2 F1 la page est le seul défilement : en bas de course la 1ʳᵉ carte est passée au-dessus)
+            var premiere = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            float aTirer = Mathf.Max(0f, Monde((RectTransform)corps.transform).yMin - Monde(premiere).yMin);
+            Assert.LessOrEqual(aTirer, Mathf.Max(0f, corps.Defilement.content.rect.height - ((RectTransform)corps.transform).rect.height) + 1f, "A1 : la course de la page suffit");
+            corps.Defilement.content.anchoredPosition = new Vector2(0f, aTirer);
+            Canvas.ForceUpdateCanvases();
+            Rect vueDuCorps = Monde((RectTransform)corps.transform);
+            Rect fenetre = Monde((RectTransform)Trouver(racine, "FenetreChaine"));
+            Rect carte = Monde((RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0]);
+            Assert.Greater(carte.height, 50f, "anti-vacuité : la carte a une hauteur rendue");
+            foreach (Rect vue in new[] { vueDuCorps, fenetre })
+            {
+                Assert.GreaterOrEqual(carte.yMin, vue.yMin - 1f, "A1 : la première carte tient dans sa fenêtre (bas)");
+                Assert.LessOrEqual(carte.yMax, vue.yMax + 1f, "A1 : la première carte tient dans sa fenêtre (haut)");
+            }
+
+            toile.sizeDelta = new Vector2(1080f, 2150f);
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+            corps.Rafraichir();
+            Assert.IsFalse(corps.ContenuDepasse, "CONTRÔLE : à 1080×2400 tout tient, le corps ne défile pas");
+        }
+
+        /// <summary>G9 (juge ㉚ r2 F1) — EFFET à l'OUVERTURE (sans avoir rien tiré) sur une toile où la première carte passerait de 30 unités sous le bas du corps : elle
+        /// s'ouvre ENTIÈRE, et un seul défilement est actif. La hauteur se CALIBRE sur la toile haute (aucune constante de résolution).</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG9_SurUnEcranCourt_LaPremiereCarteSOuvreEntiere_UnSeulDefilement()
+        {
+            ServirLeNomDesBatiments();
+            hostGo = new GameObject("ToileG9", typeof(Canvas));
+            hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var toile = (RectTransform)hostGo.transform;
+            toile.sizeDelta = new Vector2(1080f, 2600f);
+            var hote = new GameObject("ChaineDApproScreen", typeof(RectTransform));
+            var rt = (RectTransform)hote.transform;
+            rt.SetParent(toile, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            var ecran = hote.AddComponent<ChaineDApproScreenController>();
+            ecran.SetMountParent(toile);
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());
+            ecran.RendrePourTest(CorpsFabrique());
+            for (int f = 0; f < 4; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Transform racine = Trouver(toile, "ChaineDApproRoot");
+            var corpsRt = (RectTransform)Trouver(racine, "Corps");
+            var carte = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            float basDeLaCarte = Monde(corpsRt).yMax - Monde(carte).yMin;   // toile 1:1 : unités = pixels
+            // la bande de scène réservée au-dessus de l'en-tête suit la hauteur : le corps ne suit pas la toile 1 pour 1, on converge
+            float cible = basDeLaCarte - 30f, hauteur = 2600f;
+            for (int k = 0; k < 5; k++)
+            {
+                hauteur += cible - corpsRt.rect.height;
+                toile.sizeDelta = new Vector2(1080f, hauteur);
+                for (int f = 0; f < 4; f++) yield return null;
+                Canvas.ForceUpdateCanvases();
+            }
+            Assert.AreEqual(cible, corpsRt.rect.height, 2f, "anti-vacuité : le corps est bien 30 unités trop court pour les blancs nominaux");
+
+            carte = (RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0];
+            Assert.Greater(carte.rect.height, 50f, "anti-vacuité : la carte a une hauteur rendue");
+            Assert.GreaterOrEqual(Monde(carte).yMin, Monde(corpsRt).yMin - 1f, "F1 : la première carte s'ouvre entière (hauteur de toile " + hauteur + ")");
+            Assert.IsTrue(Trouver(racine, "FenetreChaine").GetComponent<DefilementEffacable>().Eteint, "F1 : le seul défilement est celui de la page");
         }
 
         /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le

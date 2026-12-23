@@ -1,4 +1,6 @@
 using System.Collections;
+using MafiaCleanCity.Shell;
+using MafiaCleanCity.Shell.Tests;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -56,25 +58,14 @@ namespace MafiaCleanCity.Operational.Tests
 
         // ---- l'en-tête dit le NOM servi, jamais l'identifiant
         [Test]
-        public void M1_LEnTete_DitLeNomServi_JamaisLUuid()
-        {
-            string h = AutonomyInboxController.EnTeteDuRapport(Rapport("Tony Ferro", 3));
-            Assert.AreEqual("De Tony Ferro · 3 cycles", h);
-            StringAssert.DoesNotContain(Uuid, h);
-            StringAssert.DoesNotContain("Lt ", h);
-            StringAssert.DoesNotContain("Oldest", h);
-        }
+        public void M1_LeNomDuMessage_EstLeNomServi_JamaisLUuid() =>
+            Assert.AreEqual("Tony Ferro", AutonomyInboxController.NomDuLieutenant(Rapport("Tony Ferro", 3)));
 
         [Test]
         public void M2_NomAbsent_OuVide_OuInstanceVide_DitVotreLieutenant_JamaisLUuid()
         {
-            foreach (AutonomyReportDto r in new[] { Rapport("", 1), Rapport("   ", 1), Rapport(null, 1), Rapport("x", 1, lieutenantNul: true) })
-            {
-                string h = AutonomyInboxController.EnTeteDuRapport(r);
-                Assert.AreEqual("De votre lieutenant · 1 cycle", h);
-                StringAssert.DoesNotContain(Uuid, h);
-            }
-            Assert.AreEqual("De votre lieutenant · Ce cycle", AutonomyInboxController.EnTeteDuRapport(new AutonomyReportDto { lieutenant_id = Uuid }), "le DTO tel que JsonUtility le rend sans le champ (instance vide)");
+            foreach (AutonomyReportDto r in new[] { Rapport("", 1), Rapport("   ", 1), Rapport(null, 1), Rapport("x", 1, lieutenantNul: true), new AutonomyReportDto { lieutenant_id = Uuid } })
+                Assert.AreEqual("votre lieutenant", AutonomyInboxController.NomDuLieutenant(r));
         }
 
         [Test]
@@ -91,25 +82,15 @@ namespace MafiaCleanCity.Operational.Tests
         {
             I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
             {
-                { "autonomie.entete.de_nom_age", "Message de {nom} — {age}" },
                 { "autonomie.age.cycles", "{n, plural, =0 {à l’instant} one {# cycle} other {# cycles}}" },
                 { "autonomie.entete.votre_lieutenant", "votre homme de confiance" },
             });
-            Assert.AreEqual("Message de Tony — à l’instant", AutonomyInboxController.EnTeteDuRapport(Rapport("Tony", 0)));
-            Assert.AreEqual("Message de votre homme de confiance — 2 cycles", AutonomyInboxController.EnTeteDuRapport(Rapport("", 2)));
+            Assert.AreEqual("à l’instant", AutonomyInboxController.AgeDuRapport(0));
+            Assert.AreEqual("votre homme de confiance", AutonomyInboxController.NomDuLieutenant(Rapport("", 2)));
             I18nCatalog.Oublier();
             Libelle.RemettreLesCompteurs();
-            Assert.AreEqual("De Tony · 2 cycles", AutonomyInboxController.EnTeteDuRapport(Rapport("Tony", 2)), "valeur non servie ⇒ le repli ratifié");
-            CollectionAssert.IsSubsetOf(new[] { "autonomie.entete.de_nom_age", "autonomie.age.cycles" }, Libelle.ClesEnRepli, "le repli est COMPTÉ sous la clé de la table (la garde zéro-repli le voit)");
-        }
-
-        // ---- les boutons : des LETTRES, sans chiffre
-        [Test]
-        public void M5_LesBoutons_ChoisirA_ChoisirB_SansChiffre()
-        {
-            Assert.AreEqual("Choisir A", AutonomyInboxController.LegendeDuBouton("A"));
-            Assert.AreEqual("Choisir B", AutonomyInboxController.LegendeDuBouton("B"));
-            Assert.IsFalse(AutonomyInboxController.LegendeDuBouton("A").Any(char.IsDigit) || AutonomyInboxController.LegendeDuBouton("B").Any(char.IsDigit), "la légende reste digit-free (garde « pas de scalaire brut »)");
+            Assert.AreEqual("2 cycles", AutonomyInboxController.AgeDuRapport(2), "valeur non servie ⇒ le repli ratifié");
+            CollectionAssert.Contains(Libelle.ClesEnRepli, "autonomie.age.cycles", "le repli est COMPTÉ sous la clé de la table (la garde zéro-repli le voit)");
         }
 
         // ---- le résultat : jamais le jeton brut
@@ -120,48 +101,57 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (string j in Jetons)
             {
                 string phrase = AutonomyInboxController.PhraseDuResultat(j);
-                string ligne = AutonomyInboxController.LigneDuResultat(j);
                 Assert.IsNotEmpty(phrase, j);
-                StringAssert.DoesNotContain(j, ligne, "le jeton brut n'atteint jamais le joueur : " + j);
-                Assert.AreEqual("Résultat : " + phrase, ligne, j);
+                StringAssert.DoesNotContain(j, phrase, "le jeton brut n'atteint jamais le joueur : " + j);
                 StringAssert.DoesNotContain("'", phrase, "typographie : l'apostrophe est ’ (U+2019) : " + j);
                 Assert.IsFalse(phrase.Any(char.IsDigit), "sans chiffre : " + j);
                 Assert.IsTrue(vus.Add(phrase), "deux jetons ne se disent pas pareil : " + phrase);
                 Assert.AreNotEqual("C’est fait.", phrase, "un jeton connu a SA phrase : " + j);
             }
             foreach (string inconnu in new[] { "ZZZ_NOUVEAU", "", null, "noop" })
-            {
                 Assert.AreEqual("C’est fait.", AutonomyInboxController.PhraseDuResultat(inconnu), "jeton inconnu : " + (inconnu ?? "null"));
-                Assert.AreEqual("Résultat : C’est fait.", AutonomyInboxController.LigneDuResultat(inconnu));
-            }
             Assert.AreEqual("Rien n’a changé.", AutonomyInboxController.PhraseDuResultat("NOOP"));
         }
 
         [Test]
-        public void M7_LesLitterauxDEcran_ParLeCatalogue_TypographieRatifiee()
+        public void M7_LEcranLcd_SansAccentsNiApostrophes_EtLArchetypeEnMots()
         {
-            Assert.AreEqual("Rapports d’autonomie", AutonomyInboxController.TitreDeLEcran());
+            Assert.AreEqual("A refuse d expedier.", AutonomyInboxController.Lcd(AutonomyInboxController.PhraseDuRefusDAgir("LOGISTICS")));
+            Assert.AreEqual("A refusé d’agir.", AutonomyInboxController.PhraseDuRefusDAgir("ZZZ_NOUVEAU"), "archétype inconnu : jamais le jeton");
             Assert.AreEqual("La boîte n’a pas répondu.", Libelle.De("autonomie", "refus", "La boîte n’a pas répondu."));
         }
 
         // ---- l'écran réel : le MÊME Render()
         [UnityTest]
-        public IEnumerator M8_LEcran_MontreLeNom_LesLettres_LeResultat_JamaisLUuidNiLeJeton()
+        public IEnumerator M8_LEcran_MontreLeNom_LesChiffres_LaReponse_JamaisLUuidNiLeJeton()
         {
             go = new GameObject("AutonomyInbox_Mots");
             var ecran = go.AddComponent<AutonomyInboxController>();
-            ecran.RendrePourTest(new[] { Rapport("Tony Ferro", 2) }, "DEFERRED");
+            AutonomyReportDto r = Rapport("Tony Ferro", 2);
+            ecran.RendrePourTest(new[] { r });
             yield return null;
-            Assert.AreEqual("De Tony Ferro · 2 cycles", TexteDe("ReportHeader"));
-            Assert.AreEqual("Choisir A", TexteDe("BtnLabel_A"));
-            Assert.AreEqual("Choisir B", TexteDe("BtnLabel_B"));
-            Assert.AreEqual("Résultat : Reporté.", TexteDe("Outcome"));
+            Assert.AreEqual("Tony Ferro", TexteDe("De"), "la liste nomme l'expéditeur");
+            Assert.AreEqual("2 cycles", TexteDe("Age"));
+            ecran.OuvrirLeMessage(r, r.issues[0]);
+            yield return null;
+            Assert.AreEqual("De Tony Ferro", TexteDe("Titre"));
+            Assert.AreEqual("1", TexteDe("Chiffre_A"));
+            Assert.AreEqual("2", TexteDe("Chiffre_B"));
+            Assert.AreEqual("un compromis", TexteDe("Outcome_A"));
+            SansFuite(ecran);
+            ecran.RendrePourTest(new[] { r }, "DEFERRED");
+            yield return null;
+            Assert.AreEqual("Reporte.", TexteDe("Outcome"), "la réponse, sur l'écran sans accents");
+            SansFuite(ecran);
+        }
+
+        private static void SansFuite(AutonomyInboxController ecran)
+        {
             foreach (TextMeshProUGUI t in Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 StringAssert.DoesNotContain(Uuid, t.text, "aucun identifiant technique à l'écran : " + t.gameObject.name);
                 StringAssert.DoesNotContain("DEFERRED", t.text, t.gameObject.name);
-                StringAssert.DoesNotContain("Choose", t.text, t.gameObject.name);
-                StringAssert.DoesNotContain("Oldest", t.text, t.gameObject.name);
+                StringAssert.DoesNotContain("COOK", t.text, t.gameObject.name);
             }
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, Uuid);
         }
@@ -173,7 +163,8 @@ namespace MafiaCleanCity.Operational.Tests
             var ecran = go.AddComponent<AutonomyInboxController>();
             ecran.RendrePourTest(new[] { Rapport("", 0) });
             yield return null;
-            Assert.AreEqual("De votre lieutenant · Ce cycle", TexteDe("ReportHeader"));
+            Assert.AreEqual("votre lieutenant", TexteDe("De"));
+            Assert.AreEqual("Ce cycle", TexteDe("Age"));
             Assert.IsNull(TexteDe("Outcome"), "pas de résultat tant qu'aucun choix n'a été fait");
         }
     }

@@ -556,6 +556,24 @@ namespace MafiaCleanCity.Shell.Tests
                                $"{manoRect.rect.width:F1} — elle n'est pas À L'INTÉRIEUR du bord.");
             }
 
+            // ── 2 bis. LE MOT SOUS LE MOYEU, ET LES DEUX VOLUTES DANS LA BARRE (juges r2-pixel, 2026-12-22). ──
+            var mot = manoT.Find("GaugeValue").GetComponent<TMPro.TextMeshProUGUI>();
+            mot.ForceMeshUpdate();
+            var face = mot.font.faceInfo;
+            float hautDesCapitales = ((RectTransform)mot.transform).anchoredPosition.y
+                                     + mot.textInfo.characterInfo[0].baseLine
+                                     + face.capLine * face.scale * mot.fontSize / face.pointSize;
+            float basDuMoyeu = pivotY - ((RectTransform)pivotT).rect.height / 2f;
+            if (hautDesCapitales > basDuMoyeu)
+                ecarts.Add($"MOT : capitales jusqu'à y={hautDesCapitales:F2}, moyeu dès y={basDuMoyeu:F2} — l'aiguille barre le mot.");
+            var barre = (RectTransform)shell.TopBar.transform;
+            foreach (string nom in new[] { "VoluteG", "VoluteD" })
+            {
+                Bounds vol = RectTransformUtility.CalculateRelativeRectTransformBounds(barre, (RectTransform)barre.Find(nom));
+                if (vol.min.x < barre.rect.xMin - 0.5f || vol.max.x > barre.rect.xMax + 0.5f)
+                    ecarts.Add($"{nom} : hors de la barre (x {vol.min.x:F1}..{vol.max.x:F1}).");
+            }
+
             // ── 3 et 4 — sur les PIXELS, par le chemin qui fonctionne ici. ─────────────────────
             var coins = new Vector3[4];
             manoRect.GetWorldCorners(coins);

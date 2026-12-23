@@ -1,0 +1,24 @@
+=== REF-nominal [IMAGE ENTIERE] taille=(1080, 2102) y=[0,2102] : 2180 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [141,1758]
+   groupes en x (8) : [(110, 292), (324, 340), (372, 434), (468, 604), (636, 636), (668, 668), (700, 700), (838, 906)]
+=== REF-nominal [bande des tuiles] taille=(1080, 2102) y=[712,772] : 2086 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [725,762]
+   groupes en x (3) : [(170, 238), (488, 554), (838, 906)]
+=== JEU-2400 [IMAGE ENTIERE] taille=(1080, 2400) y=[0,2400] : 1475 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [1003,1041]
+   groupes en x (2) : [(256, 320), (742, 806)]
+=== JEU-2400 [bande des tuiles] taille=(1080, 2400) y=[991,1051] : 1475 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [1003,1041]
+   groupes en x (2) : [(256, 320), (742, 806)]
+=== JEU-1920 [IMAGE ENTIERE] taille=(1080, 1920) y=[0,1920] : 1475 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [523,561]
+   groupes en x (2) : [(256, 320), (742, 806)]
+=== JEU-1920 [bande des tuiles] taille=(1080, 1920) y=[511,571] : 1475 px cyan
+   couleur mediane des pixels retenus = (127, 212, 217)
+   etendue y = [523,561]
+   groupes en x (2) : [(256, 320), (742, 806)]

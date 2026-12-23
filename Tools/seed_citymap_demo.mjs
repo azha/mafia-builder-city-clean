@@ -161,6 +161,14 @@ async function main() {
     console.log(`[seed] clock already at ${currentMinute} (≥ ${TARGET_MINUTE}) — slow cadences already fired, skipping heavy advance`);
   }
 
+  // TD-1577 : depuis le corps FROID, « cohésion disponible » est vrai sans aucune avance. La preuve de la cadence est la LIGNE en base ;
+  // la cohésion naît au tick NOCTURNE ⇒ si l'horloge a déjà passé TARGET_MINUTE sans elle, avancer d'une journée de jeu.
+  // ⛔ AVANT le semis de chaleur (étape 4) : cette journée d'avance, bâtiments posés, refroidirait le gradient (BURNING → COLD mesuré).
+  if (psql(`SELECT count(*) FROM district_cohesion WHERE player_id = '${playerId}';`) === '0') {
+    const n = await advance(playerId, 1440);
+    console.log(`[seed] aucune ligne de cohésion : advance(1440) → game_minute ${n.game_minute}`);
+  }
+
   // 4. Seed the heat gradient (after the heavy advance).
   const seeded = [];
   for (const { district, heat } of HEAT_SEEDS) {

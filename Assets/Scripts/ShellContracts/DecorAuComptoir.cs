@@ -34,6 +34,11 @@ namespace MafiaCleanCity.Shell
             public string CleDegrade;          // clé du cache de sprites (un dégradé par comptoir)
             public System.Func<(float pos, Color c)[]> Degrade;
             public float HauteurZinc, HauteurDos;   // l'état d'arrivée du zinc
+            /// <summary>Les bouteilles composées comme le navigateur (stop × `.8` × `.9` de `.dos`, converti pour le linéaire).
+            /// Opt-in : faux ⇒ le rendu d'avant, inchangé pour les autres comptoirs.</summary>
+            public bool BouteillesEnSrgb;
+            /// <summary>`.zinc .dos i{border-radius:4px 4px 2px 2px}` : bouteilles à coins ronds. Opt-in, avec <see cref="BouteillesEnSrgb"/>.</summary>
+            public bool BouteillesEnCapsule;
         }
 
         public Parametres Config { get; private set; }
@@ -252,6 +257,19 @@ namespace MafiaCleanCity.Shell
                 brt.sizeDelta = new Vector2(Px(9f), Px(impaire ? 32f : 26f));
                 Image img = b.AddComponent<Image>();
                 img.raycastTarget = false;
+                if (Config.BouteillesEnSrgb)
+                {
+                    // les opacités `.8` (bouteille) et `.9` (`.dos`) entrent dans les arrêts AVANT la conversion
+                    img.sprite = impaire
+                        ? DegradeVertical("bouteille.impaire.srgb", new[]
+                            { (0f, SurLeDos(Braise, 0x55)), (0.4f, SurLeDos(Or, 0x44)), (1f, SurLeDos(Hex("#3a2a12"), 0xff)) })
+                        : DegradeVertical("bouteille.paire.srgb", new[]
+                            { (0f, SurLeDos(Cyan, 0x55)), (0.4f, SurLeDos(Or, 0x66)), (1f, SurLeDos(Hex("#3a2a12"), 0xff)) });
+                    if (Config.BouteillesEnCapsule)
+                        img.sprite = Capsule(impaire ? "capsule_bouteille_impaire" : "capsule_bouteille_paire", img.sprite,
+                            (int)Px(9f), (int)Px(impaire ? 32f : 26f), Px(4f), Px(2f));
+                    continue;
+                }
                 img.sprite = impaire
                     ? DegradeVertical("bouteille.impaire", new[]
                         { (0f, Voile(Braise, 0x55)), (0.4f, Voile(Or, 0x44)), (1f, Hex("#3a2a12")) })
@@ -259,6 +277,49 @@ namespace MafiaCleanCity.Shell
                         { (0f, Voile(Cyan, 0x55)), (0.4f, Voile(Or, 0x66)), (1f, Hex("#3a2a12")) });
                 img.color = new Color(1f, 1f, 1f, 0.8f);   // `opacity:.8`
             }
+        }
+
+        /// <summary>Le dégradé 1×h d'une bouteille étiré à sa largeur, coins découpés (rayon du haut, rayon du bas) à
+        /// couverture anti-crénelée. La boîte et les couleurs ne changent pas, seuls les coins sortent de l'encre.</summary>
+        private static Sprite Capsule(string cle, Sprite degrade, int largeur, int hauteur, float rayonHaut, float rayonBas)
+        {
+            if (cache.TryGetValue(cle, out Sprite deja) && deja != null) return deja;
+            var tex = new Texture2D(largeur, hauteur, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var pixels = new Color[largeur * hauteur];
+            for (int y = 0; y < hauteur; y++)   // y = 0 en bas
+            {
+                Color c = degrade.texture.GetPixelBilinear(0.5f, (y + 0.5f) / hauteur);
+                float r = y + 0.5f > hauteur * 0.5f ? rayonHaut : rayonBas;
+                float dy = Mathf.Max(0f, r - Mathf.Min(y + 0.5f, hauteur - y - 0.5f));
+                for (int x = 0; x < largeur; x++)
+                {
+                    float dx = Mathf.Max(0f, r - Mathf.Min(x + 0.5f, largeur - x - 0.5f));
+                    Color p = c;
+                    p.a *= Mathf.Clamp01(r - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                    pixels[y * largeur + x] = p;
+                }
+            }
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+            Sprite sp = Sprite.Create(tex, new Rect(0, 0, largeur, hauteur), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect);
+            sp.hideFlags = HideFlags.HideAndDontSave;
+            cache[cle] = sp;
+            return sp;
+        }
+
+        /// <summary>Un arrêt de bouteille posé sur l'étagère (milieu de #2a1c10→#1a1109).</summary>
+        private static Color SurLeDos(Color rgb, int alphaCss)
+        {
+            Color c = Opaque(rgb);
+            Color fond = Color.Lerp(Hex("#2a1c10"), Hex("#1a1109"), 0.5f);
+            c.a = ProceduralUI.AlphaSrgbVersLineaire(c, fond, alphaCss / 255f * 0.8f * 0.9f);
+            return c;
         }
 
         private static void Ovale(Transform parent, string nom, float largeur, float hauteur, Color centre, Color bord)

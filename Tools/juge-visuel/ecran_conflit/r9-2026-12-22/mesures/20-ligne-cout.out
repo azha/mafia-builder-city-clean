@@ -1,0 +1,6 @@
+histo (1080, 2400)  cadre63 (1080, 2102)
+  jeu   : 3 bloc(s) -> y[1067..1097] h=31 x[53..423] largeur=371  |  y[1125..1155] h=31 x[54..448] largeur=395  |  y[1178..1202] h=25 x[53..639] largeur=587
+  maq63 : 2 bloc(s) -> y[889..912] h=24 x[51..666] largeur=616  |  y[953..977] h=25 x[52..633] largeur=582
+  lecture : le dernier bloc de chaque liste est l'intertitre « DEPUIS LE DEBUT, CHEZ TARCUM »
+            (587 px en jeu, 582 px dans la maquette : CONTROLE POSITIF de l'appariement).
+  -> cout : maquette 1 ligne de 616 px ; jeu 2 lignes empilees de 371 px et 395 px.

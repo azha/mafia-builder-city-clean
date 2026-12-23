@@ -1,0 +1,37 @@
+### REFERENCE cadre 131 (1080x2102) ###
+taille (1080, 2102)
+  enseigne b  'L' de Le dossier           y=516..559  h=44 px (12.22 CSS)  x=307..344  couleur=(242, 201, 107)  n=678
+  enseigne i  sous-titre (1re ligne)      y=585..608  h=24 px (6.67 CSS)  x=111..961  couleur=(185, 173, 146)  n=4026
+  .pi i  col1 'LA COMPTABILITE'           y=905..922  h=18 px (5.00 CSS)  x=118..337  couleur=(138, 151, 156)  n=1176
+  .pi i  col2 'CE QUI SORT DES'           y=909..925  h=17 px (4.72 CSS)  x=431..646  couleur=(138, 151, 156)  n=1089
+  .pi i  col3 'LE TRAIN DE VIE'           y=909..922  h=14 px (3.89 CSS)  x=749..952  couleur=(138, 151, 156)  n=1041
+  .pi b  col1 'On vous'                   y=1108..1127  h=20 px (5.56 CSS)  x=168..287  couleur=(242, 201, 107)  n=813
+  .pi .cle col1 'watched'                 y=1181..1194  h=14 px (3.89 CSS)  x=190..265  couleur=(118, 131, 141)  n=251
+  .pi b  col2 'ca se voit'                y=1108..1132  h=25 px (6.94 CSS)  x=470..610  couleur=(255, 158, 61)  n=822
+  .pi .cle col2 'visible'                 y=1148..1161  h=14 px (3.89 CSS)  x=511..568  couleur=(118, 127, 141)  n=208
+  .pi b  col3 'discret'                   y=1107..1127  h=21 px (5.83 CSS)  x=800..903  couleur=(125, 179, 106)  n=741
+  .pi .cle col3 'quiet'                   y=1148..1165  h=18 px (5.00 CSS)  x=829..874  couleur=(118, 120, 141)  n=175
+  .fen b  '01' col1                       y=725..764  h=40 px (11.11 CSS)  x=153..237  couleur=(127, 212, 217)  n=1238
+  .fen>span col1 'PISTES CHAUDES'         y=784..797  h=14 px (3.89 CSS)  x=93..316  couleur=(138, 151, 156)  n=1148
+  .pann b  'On peut etre propre...'       y=1651..1697  h=47 px (13.06 CSS)  x=91..921  couleur=(234, 224, 200)  n=9770
+  .cta6 'ACHETER DU RENSEIGNEMENT'        y=1935..1957  h=23 px (6.39 CSS)  x=239..837  couleur=(242, 201, 107)  n=5418
+  .note6 1re ligne                        y=2020..2041  h=22 px (6.11 CSS)  x=165..916  couleur=(242, 201, 107)  n=2599
+
+### CAPTURE Pistes (1080x2400) ###
+taille (1080, 2400)
+  enseigne b  'L' de Le dossier           y=587..631  h=45 px (12.50 CSS)  x=313..349  couleur=(242, 201, 106)  n=701
+  enseigne i  sous-titre (1re ligne)      y=659..682  h=24 px (6.67 CSS)  x=115..965  couleur=(185, 173, 146)  n=4083
+  .pi i  col1 'LA COMPTABILITE'           y=1005..1022  h=18 px (5.00 CSS)  x=116..336  couleur=(122, 131, 141)  n=1244
+  .pi i  col2 'CE QUI SORT DES'           y=1009..1025  h=17 px (4.72 CSS)  x=431..647  couleur=(138, 151, 156)  n=1157
+  .pi i  col3 'LE TRAIN DE VIE'           y=1009..1022  h=14 px (3.89 CSS)  x=752..955  couleur=(138, 151, 156)  n=1075
+  .pi b  col1 '—'                         y=1220..1222  h=3 px (0.83 CSS)  x=214..237  couleur=(116, 124, 134)  n=72
+  .pi .cle col1 'pas encore sur la table'  y=1250..1267  h=18 px (5.00 CSS)  x=121..331  couleur=(113, 121, 131)  n=651
+  .pi b  col2 'ca se voit'                y=1208..1233  h=26 px (7.22 CSS)  x=470..610  couleur=(255, 158, 61)  n=892
+  .pi .cle col2 'Ca se remarque'          y=1250..1267  h=18 px (5.00 CSS)  x=467..612  couleur=(113, 122, 131)  n=466
+  .pi b  col3 'discret'                   y=1208..1228  h=21 px (5.83 CSS)  x=802..905  couleur=(125, 179, 106)  n=794
+  .pi .cle col3 (ATTENDU)                 -- AUCUNE ENCRE DETECTEE --
+  .fen b  '01' col1                       y=800..839  h=40 px (11.11 CSS)  x=149..233  couleur=(127, 212, 217)  n=1285
+  .fen>span col1 'PISTES CHAUDES'         y=860..874  h=15 px (4.17 CSS)  x=92..315  couleur=(138, 151, 156)  n=1226
+  .pann b  'On peut etre propre...'       y=1699..1745  h=47 px (13.06 CSS)  x=88..918  couleur=(234, 224, 200)  n=9894
+  .cta6 'ACHETER DU RENSEIGNEMENT'        y=1989..2011  h=23 px (6.39 CSS)  x=240..839  couleur=(122, 131, 141)  n=5748
+  .note6 1re ligne                        y=2076..2097  h=22 px (6.11 CSS)  x=154..925  couleur=(231, 192, 106)  n=2253

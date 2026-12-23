@@ -1,0 +1,27 @@
+REF : reference-⑨-1080x2102.png taille=(1080, 2102) mode=RGB
+CAP : 066-screen-5-exceptions-1080x2400.png taille=(1080, 2400) mode=RGB
+
+=== medaillons de la FILE (navy du sunburst) ===
+REF (fenetres choisies a l'oeil sur la planche, elargies) :
+  REF file  medaillon 1 (premier)    : x 107..309 (l=203)  y 804..1006 (h=203)  ratio h/l=1.000  n=27881
+  REF file  medaillon 2 (ville)      : x 410..556 (l=147)  y 854..1006 (h=153)  ratio h/l=1.041  n=7659
+  REF file  medaillon 3              : x 661..799 (l=139)  y 827..922 (h=96)  ratio h/l=0.691  n=9064
+CAP :
+  CAP file  medaillon 1 (premier)    : x 105..308 (l=204)  y 1154..1379 (h=226)  ratio h/l=1.108  n=21349
+
+=== buste DETACHE (sous la file, a gauche de la bulle) ===
+  REF buste detache (navy)           : x 42..289 (l=248)  y 1434..1643 (h=210)  ratio h/l=0.847  n=30771
+  REF buste detache (or liseré)      : x 39..254 (l=216)  y 1431..1646 (h=216)  ratio h/l=1.000  n=1957
+  CAP buste detache (navy)           : x 40..289 (l=250)  y 1574..1989 (h=416)  ratio h/l=1.664  n=49169
+  CAP buste detache (or liseré)      : x 36..251 (l=216)  y 1570..1989 (h=420)  ratio h/l=1.944  n=3044
+
+=== BULLE (fond navy du panneau de parole) ===
+  REF bulle                          : x 260..1040 (l=781)  y 1190..1646 (h=457)  ratio h/l=0.585  n=288623
+  CAP bulle                          : x 288..1043 (l=756)  y 1570..1989 (h=420)  ratio h/l=0.556  n=268418
+
+=== RAIL d'or : rappel (script 03) ===
+  REF rail y 923..993 (h=71)   CAP rail y 1462..1552 (h=91)
+
+=== Position de la file PAR RAPPORT au rail ===
+  REF : bas du medaillon 1 = y 1006 ; haut du rail = y 923 ; recouvrement = 83 px (negatif = ecart)
+  CAP : bas du medaillon 1 = y 1379 ; haut du rail = y 1462 ; recouvrement = -83 px (negatif = ecart)

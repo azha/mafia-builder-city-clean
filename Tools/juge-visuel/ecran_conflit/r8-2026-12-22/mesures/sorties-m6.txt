@@ -1,0 +1,78 @@
+== m6 — résolutions et états ==
+
+-- 1. gouttière : colonnes extrêmes occupées par du contenu d'écran --
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   128 nominal 2400               contenu x 51..1028  (image 0..1079) -> dans le cadre
+   [ouvert] 128-le-conflit-design-system-1080x1920.png                     (1080, 1920)
+   128 nominal 1920               contenu x 51..1074  (image 0..1079) -> dans le cadre
+   [ouvert] 129-le-conflit-design-system-bas-1080x1920.png                 (1080, 1920)
+   129 nominal 1920 bas           contenu x 51..1074  (image 0..1079) -> dans le cadre
+   [ouvert] 099-j02-rivauxconflit-cff2dc8a2-b18101ae6efc1855994fefd2045df99f40915bc47-1080x2400.png (1080, 2400)
+   099 sans gros bras 2400        contenu x 51..1028  (image 0..1079) -> dans le cadre
+   [ouvert] 099-j02-rivauxconflit-cff2dc8a2-b18101ae6efc1855994fefd2045df99f40915bc47-1080x1920.png (1080, 1920)
+   099 sans gros bras 1920        contenu x 51..1074  (image 0..1079) -> dans le cadre
+   [ouvert] 098-j02-rivauxconflitbas-cff2dc8a2-b18101ae6efc1855994fefd2045df99f40915bc47-1080x1920.png (1080, 1920)
+   098 sans gros bras 1920 bas    contenu x 51..1074  (image 0..1079) -> dans le cadre
+   [ouvert] 126-conflit-historique-sans-rang-deterministe.png              (1080, 2400)
+   126 historique                 contenu x 51..1074  (image 0..1079) -> dans le cadre
+   [ouvert] 127-conflit-coup-choisi-deterministe.png                       (1080, 2400)
+   127 coup choisi                contenu x 51..1028  (image 0..1079) -> dans le cadre
+   [ouvert] 122-le-conflit-1080x2400.png                                   (1080, 2400)
+   122 planche nommée             AUCUN contenu entre y 400 et 2100
+
+-- 2. panneau crème : largeur et position (contrôle positif inter-résolutions) --
+   128 2400         y 714..911 (h=198)  x 51..1028 (l=978)
+   128 1920         y 613..810 (h=198)  x 51..1028 (l=978)
+   129 1920 bas     y 404..571 (h=168)  x 51..1028 (l=978)
+   099 2400         y 714..908 (h=195)  x 51..1028 (l=978)
+   099 1920         y 613..807 (h=195)  x 51..1028 (l=978)
+   098 1920 bas     y 403..540 (h=138)  x 51..1028 (l=978)
+
+-- 3. cartes famille visibles (bords longs détectés) --
+   128 2400         8 trait(s) longs -> [(997, 1001), (1154, 1158), (1177, 1180), (1335, 1338), (1357, 1360), (1515, 1518), (1537, 1540), (1695, 1698)]
+   128 1920         6 trait(s) longs -> [(896, 900), (1054, 1057), (1076, 1079), (1235, 1237), (1256, 1259), (1413, 1414)]
+   129 1920 bas     9 trait(s) longs -> [(657, 661), (815, 818), (837, 840), (995, 998), (1017, 1020), (1175, 1178), (1197, 1200), (1355, 1358), (1413, 1414)]
+   099 2400         8 trait(s) longs -> [(994, 996), (1152, 1155), (1174, 1176), (1332, 1335), (1354, 1356), (1512, 1515), (1534, 1536), (1692, 1695)]
+   127 coup choisi  8 trait(s) longs -> [(997, 1001), (1154, 1158), (1177, 1180), (1335, 1338), (1357, 1360), (1515, 1518), (1537, 1540), (1695, 1698)]
+
+-- 4. barre d'action basse : elle ne recouvre pas le contenu défilant --
+   128 1920         y=1380  (30, 25, 20)
+   128 1920         y=1413  (42, 53, 64)
+   128 1920         y=1414  (42, 53, 64)
+   128 1920         y=1415  (42, 53, 64)
+   128 1920         y=1416  (42, 53, 64)
+   128 1920         y=1417  (42, 53, 64)
+   128 1920         y=1418  (42, 53, 64)
+   128 1920         y=1419  (42, 53, 64)
+   128 1920         y=1429  (22, 28, 34)
+   129 1920 bas     y=1340  (34, 28, 22)
+   129 1920 bas     y=1413  (42, 53, 64)
+   129 1920 bas     y=1414  (42, 53, 64)
+   129 1920 bas     y=1415  (42, 53, 64)
+   129 1920 bas     y=1416  (42, 53, 64)
+   129 1920 bas     y=1417  (42, 53, 64)
+   129 1920 bas     y=1418  (42, 53, 64)
+   129 1920 bas     y=1419  (42, 53, 64)
+   129 1920 bas     y=1429  (22, 28, 34)
+
+-- 5. écussons : l'ornement en anneaux est-il partout ? --
+   128 2400         rangées interrompues par écusson : [2, 3, 3, 3]
+   128 1920         rangées interrompues par écusson : [2, 3]
+   129 1920 bas     rangées interrompues par écusson : [2, 3, 3, 3]
+   099 2400         rangées interrompues par écusson : [4, 4, 4, 4]
+   127 coup choisi  rangées interrompues par écusson : [2, 3, 3, 3]
+
+-- 5bis. barre de défilement : colonnes à droite du contenu --
+   128 2400         colonnes encrées au-delà de x=1029 : aucune
+   128 1920         colonnes encrées au-delà de x=1029 : [1071, 1072, 1073, 1074]
+   129 1920 bas     colonnes encrées au-delà de x=1029 : [1071, 1072, 1073, 1074]
+   126 historique   colonnes encrées au-delà de x=1029 : [1071, 1072, 1073, 1074]
+
+-- 6. lettre d'initiale dans l'écusson (pixels crème à l'intérieur) --
+   128 2400         px clairs dans l'écusson : [359, 314, 401, 362] 
+   127 coup choisi  px clairs dans l'écusson : [0, 0, 0, 0] << INITIALE ABSENTE
+   099 2400         px clairs dans l'écusson : [314, 317, 383, 362] 
+
+-- contrôles --
+   hauteur du panneau crème 2400 vs 1920          attendu 198                obtenu 198                tol 2    -> OK
+   contrôle NÉGATIF défilement : traits longs 128-1920 = 6, 129-1920 = 9 -> DISCRIMINE

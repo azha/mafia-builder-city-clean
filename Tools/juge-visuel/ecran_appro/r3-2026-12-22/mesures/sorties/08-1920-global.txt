@@ -1,0 +1,56 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : cadre-154.png  1080x2102  sha256 4df792d410fe159e…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+  ouvert : E03_Chanedappro_1080x1920.png  1080x1920  sha256 31f708322d4b2348…
+  ouvert : E03_Chanedappro_bas_1080x1920.png  1080x1920  sha256 718cd0fa6563de73…
+
+=== 1920 : repères en px et en % de la largeur (1080) ===
+  cap2400 papier du bon y=770 : x 51..1028 l=978 (90.56 % de la largeur)
+  cap1920 papier du bon y=646 : x 51..1028 l=978 (90.56 % de la largeur)
+  cap2400 carte de maillon y=1480 : x 51..1028 l=978 (90.56 % de la largeur)
+  cap1920 carte de maillon y=1310 : x 51..1028 l=978 (90.56 % de la largeur)
+
+=== 1920 : rien hors cadre, rien coupé par le bord de l'écran ===
+  cap1920     luminance max sur le bord gauche=54 droit=54 bas=18 (un contenu qui déborde laisserait un pixel clair collé au bord)
+  cap1920_bas luminance max sur le bord gauche=54 droit=54 bas=18 (un contenu qui déborde laisserait un pixel clair collé au bord)
+
+=== 1920 : la fenêtre qui défile, et ce qui reste fixe ===
+  bbox des pixels qui changent : (0, 576, 1080, 1374)
+  lignes 576..1373 ⇒ fenêtre de 798 px (41.6 % de l'écran)
+  ⇒ à 1920 c'est TOUT le corps sous la plaque de titre qui défile (le bon y compris),
+    alors qu'à 2400 seule la liste des maillons bouge (473 px, sous la plaque « La chaîne »).
+
+=== cartes de maillon VISIBLES avant tout geste ===
+  ref154 (maquette, liste entière)   : 5 cartes de 5
+  cap2400 avant geste : 3 cartes visibles  h=122, h=122, h=78  (la pleine hauteur est 122 px)
+  cap1920 avant geste : 1 carte(s) visible(s)  h=89  (la pleine hauteur est 122 px)
+  cap1920 après geste : 5 cartes visibles
+
+=== 1920 défilé : l'intitulé « LES MAILLONS » passe sous la plaque de titre ===
+  encre de « LES MAILLONS » visible aux y 576..590 (h=15 px) ; à 2400 non défilé elle fait 19 px ⇒ TRONQUÉE
+  bas de la plaque de titre à 1920 : y=576 (frontière mesurée au 01)
+
+=== barre de défilement à 1920 ===
+  cap1920     barre en x 1071..1074 (gouttière, hors des cartes) ; couleur=(130, 122, 102)
+  cap1920_bas barre en x 1071..1074 (gouttière, hors des cartes) ; couleur=(23, 22, 20)
+
+=== couche globale : palette dominante (quantification à 16 couleurs) ===
+  ref48  corps  (22, 20, 18):60.1%  (238, 230, 213):29.1%  (168, 64, 47):8.5%  (201, 186, 161):1.1%  (57, 67, 86):0.6%
+  cap2400 corps (28, 26, 23):68.7%  (238, 230, 213):26.9%  (152, 173, 150):1.3%  (199, 187, 162):1.2%  (105, 100, 85):0.9%
+  ref154 corps  (30, 27, 23):94.1%  (237, 228, 209):1.2%  (219, 156, 76):1.2%  (102, 97, 85):0.8%  (214, 205, 184):0.8%
+
+=== couche globale : luminance moyenne et densité d'encre ===
+  ref48  corps  luminance moyenne=92.2 ; part > 60 (« encre claire ») = 40.8 % ; part > 150 (papier/or) = 30.8 %
+  cap2400 corps luminance moyenne=87.2 ; part > 60 (« encre claire ») = 31.7 % ; part > 150 (papier/or) = 29.6 %
+
+=== contrastes (doctrine : ≥ 3:1 grands textes, ≥ 4,5:1 petits) ===
+  13.09:1  titre d'écran (240,223,196) / plaque (28,28,22)
+   5.36:1  sous-titre (154,143,120) / plaque (28,28,22)
+   4.78:1  « LES MAILLONS » (138,128,105) / fond (20,18,17)
+   4.61:1  libellé du bon (114,101,83) / papier (239,231,214)
+   4.58:1  « BON DE COMMANDE » (112,102,86) / papier
+  12.75:1  valeur sombre (42,34,22) / papier
+   4.97:1  valeur rouge (168,64,46) / papier
+  13.54:1  nom de maillon (239,230,212) / carte (34,28,28)
+   7.39:1  « Rien ne bloque » (143,181,154) / carte (34,28,28)
+   7.97:1  « EN COMMANDER » (217,171,77) / cadre (34,28,13)

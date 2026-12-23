@@ -1,0 +1,27 @@
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x2400.png  ->  1080x2400
+================================================================================================
+partie                             REFERENCE              JEU                    delta R,G,B      B-R
+------------------------------------------------------------------------------------------------
+fond de l'enseigne                 (14, 20, 30) @(540,560) (17, 21, 30) @(540,700) (3, 1, 0)        +16 -> +13
+fond d'une boite compteur          (11, 16, 24) @(120,700) (22, 22, 28) @(100,880) (11, 6, 4)       +13 ->  +6
+fond du panneau de liste           (10, 11, 12) @(65,1600) (13, 13, 13) @(65,1800) (3, 2, 1)         +2 ->  +0
+fond d'une carte A LA UNE          (17, 24, 35) @(950,1000) (22, 22, 28) @(950,1200) (5, -2, -7)      +18 ->  +6
+fond d'une breve NON active        (17, 24, 35) @(600,1380) (22, 22, 28) @(600,1440) (5, -2, -7)      +18 ->  +6
+fond du CTA                        (22, 25, 27) @(540,1960) (22, 22, 28) @(540,1995) (0, -3, 1)        +5 ->  +6
+ecart entre deux compteurs         (34, 35, 35) @(372,700) (35, 35, 34) @(347,880) (1, 0, -1)        +1 ->  -1
+decor hors panneau (ASSUME ?)      (10, 15, 22) @(540,300) (6, 10, 19) @(540,300) (-4, -5, -3)     +12 -> +13
+
+CONTROLE DE DISCRIMINATION (dans la SEULE reference, deux matieres que l'oeil separe) :
+    fond de carte (17, 24, 35) vs ecart entre compteurs (34, 35, 35) -> delta (17, 11, 0)  (doit etre >> 6/255 : l'echantillonneur separe)
+
+================================================================================================
+CONTRASTES  (doctrine : >= 4,5:1 petit texte, >= 3:1 grand texte)
+  encre = mediane des 7 % de px les plus clairs de la boite de texte ; fond = mediane 13x13 a cote
+  titre « Le journal »       REF (242, 201, 107)    sur (14, 20, 30)   = 11.73:1   JEU (242, 201, 106)    sur (17, 21, 30)   = 11.60:1
+  sous-titre de l'enseigne   REF (185, 173, 146)    sur (14, 20, 30)   =  8.31:1   JEU (185, 173, 146)    sur (17, 21, 30)   =  8.22:1
+  chiffres du compteur       REF (127, 212, 217)    sur (11, 16, 24)   = 11.19:1   JEU (127, 212, 217)    sur (22, 22, 28)   = 10.57:1
+  libelle du compteur        REF (138, 151, 156)    sur (11, 16, 24)   =  6.34:1   JEU (185, 173, 146)    sur (22, 22, 28)   =  8.11:1
+  ligne d'aide               REF (21, 29, 30)       sur (15, 20, 21)   =  1.08:1   JEU (18, 25, 28)       sur (14, 19, 22)   =  1.05:1
+  district d'une breve       REF (118, 127, 137)    sur (17, 24, 35)   =  4.38:1   JEU (164, 153, 129)    sur (22, 22, 28)   =  6.39:1

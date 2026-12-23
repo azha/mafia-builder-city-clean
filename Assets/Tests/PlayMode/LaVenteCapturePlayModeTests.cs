@@ -144,6 +144,9 @@ namespace MafiaCleanCity.Shell.Tests
                 $"le chargement de ㉟ a échoué : {vente.DerniereErreur}");
             Assert.IsNotEmpty(vente.SafehouseId,
                 "aucune planque découverte — la capture ne pourrait pas montrer RAMASSER actif");
+            // cadre 108 : le geste naît de la carte choisie — la première à caisse non vide
+            foreach (DealerDto d in vente.Dealers)
+                if (d.cash_band != "NONE") { vente.Choisir(d.dealer); break; }
             Button ramasserActif = null;
             foreach (Button bouton in vente.GetComponentsInChildren<Button>(true))
                 if (bouton.gameObject.name == "Ramasser" && bouton.interactable)

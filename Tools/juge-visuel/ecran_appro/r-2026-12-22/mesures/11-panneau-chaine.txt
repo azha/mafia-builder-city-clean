@@ -1,0 +1,18 @@
+— cartes de maillon : une CARTE est une bande de lignes dont > 60 % des colonnes portent
+  le fond de carte. (Une colonne unique, x=70, tombait sur le point d'état et rendait
+  des hauteurs absurdes : 4, 18, 107, 14, 107 px.) —
+  REF154 cadre-154.png (1080, 2102)
+    cartes (haut, bas, hauteur) : [(695, 810, 116), (831, 872, 42), (889, 927, 39), (949, 1101, 153), (1123, 1171, 49), (1226, 1274, 49), (1295, 1410, 116)]
+    écarts entre cartes : [21, 17, 22, 22, 55, 21] px
+  CAPBAS E03_Chanedappro_bas_1080x2400.png (1080, 2400)
+    cartes (haut, bas, hauteur) : [(1437, 1504, 68), (1526, 1633, 108), (1656, 1762, 107)]
+    écarts entre cartes : [22, 23] px
+
+— contrastes (doctrine : ≥ 4,5:1 petits textes, ≥ 3:1 grands) —
+  REF154 texte de pastille / fond de carte     (1080, 2102)  encre (143, 181, 154)  fond (34, 31, 26)  contraste 7.23:1
+  CAPBAS texte de pastille / fond de carte     (1080, 2400)  encre (143, 181, 154)  fond (34, 28, 28)  contraste 7.39:1
+  REF154 nom du maillon / fond de carte        (1080, 2102)  encre (239, 230, 212)  fond (34, 31, 26)  contraste 13.25:1
+  CAPBAS nom du maillon / fond de carte        (1080, 2400)  encre (239, 230, 212)  fond (34, 28, 28)  contraste 13.54:1
+
+  CONTRÔLE POSITIF fond de carte : réf (34, 31, 26)  jeu (34, 28, 28)  Δ (0, 3, 2)
+  CONTRÔLE NÉGATIF contraste d'un aplat avec lui-même : 1.00:1 (doit valoir 1,00)

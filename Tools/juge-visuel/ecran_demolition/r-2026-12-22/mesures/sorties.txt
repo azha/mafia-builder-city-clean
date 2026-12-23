@@ -1,0 +1,466 @@
+########## m0_profils.py ##########
+
+== reference-sites-1080x2102.png  taille=1080x2102
+  y=    0  mediane_ligne=(58, 67, 86)
+  y=    3  mediane_ligne=(10, 15, 24)
+  y=  218  mediane_ligne=(8, 12, 20)
+  y=  224  mediane_ligne=(6, 10, 16)
+  y=  387  mediane_ligne=(10, 13, 19)
+  y=  434  mediane_ligne=(30, 31, 27)
+  y=  604  mediane_ligne=(58, 60, 52)
+  y=  607  mediane_ligne=(31, 32, 28)
+  y=  643  mediane_ligne=(60, 62, 53)
+  y=  646  mediane_ligne=(35, 37, 32)
+  y=  741  mediane_ligne=(41, 47, 38)
+  y=  742  mediane_ligne=(35, 37, 32)
+  y=  751  mediane_ligne=(38, 43, 32)
+  y=  752  mediane_ligne=(35, 37, 32)
+  y=  827  mediane_ligne=(60, 62, 53)
+  y=  830  mediane_ligne=(29, 30, 26)
+  y=  859  mediane_ligne=(138, 106, 34)
+  y=  862  mediane_ligne=(46, 33, 20)
+  y=  898  mediane_ligne=(70, 44, 26)
+  y=  899  mediane_ligne=(124, 77, 64)
+  y=  900  mediane_ligne=(57, 33, 24)
+  y=  901  mediane_ligne=(46, 33, 20)
+  y=  909  mediane_ligne=(57, 38, 20)
+  y=  910  mediane_ligne=(86, 49, 31)
+  y=  911  mediane_ligne=(58, 44, 26)
+  y=  912  mediane_ligne=(46, 33, 20)
+  y=  982  mediane_ligne=(138, 106, 34)
+  y=  985  mediane_ligne=(28, 29, 26)
+  y= 1070  mediane_ligne=(60, 62, 53)
+  y= 1073  mediane_ligne=(35, 37, 32)
+  y= 1214  mediane_ligne=(60, 62, 53)
+  y= 1217  mediane_ligne=(27, 28, 24)
+  y= 1235  mediane_ligne=(60, 62, 53)
+  y= 1238  mediane_ligne=(35, 37, 32)
+  y= 1379  mediane_ligne=(60, 62, 53)
+  y= 1382  mediane_ligne=(25, 26, 23)
+  y= 1400  mediane_ligne=(60, 62, 53)
+  y= 1403  mediane_ligne=(35, 37, 32)
+  y= 1545  mediane_ligne=(60, 62, 53)
+  y= 1548  mediane_ligne=(24, 25, 22)
+  y= 1566  mediane_ligne=(60, 62, 53)
+  y= 1569  mediane_ligne=(35, 37, 32)
+  y= 1710  mediane_ligne=(60, 62, 53)
+  y= 1713  mediane_ligne=(23, 24, 21)
+  y= 1745  mediane_ligne=(44, 54, 64)
+  y= 1752  mediane_ligne=(20, 26, 33)
+  y= 1800  mediane_ligne=(43, 49, 53)
+  y= 1801  mediane_ligne=(66, 84, 116)
+  y= 1802  mediane_ligne=(20, 26, 33)
+  y= 1814  mediane_ligne=(43, 37, 38)
+  y= 1815  mediane_ligne=(20, 26, 38)
+  y= 1816  mediane_ligne=(20, 26, 33)
+  y= 1904  mediane_ligne=(90, 74, 42)
+  y= 1907  mediane_ligne=(36, 28, 17)
+  y= 2040  mediane_ligne=(90, 74, 42)
+  y= 2043  mediane_ligne=(20, 26, 33)
+  y= 2097  mediane_ligne=(58, 67, 86)
+  y= 2100  mediane_ligne=(11, 16, 22)
+
+== E06_Dmolition_1080x2400.png  taille=1080x2400
+  y=    0  mediane_ligne=(12, 13, 28)
+  y=   57  mediane_ligne=(12, 17, 28)
+  y=  130  mediane_ligne=(12, 21, 28)
+  y=  141  mediane_ligne=(176, 141, 61)
+  y=  143  mediane_ligne=(7, 11, 21)
+  y=  248  mediane_ligne=(5, 9, 17)
+  y=  338  mediane_ligne=(4, 6, 13)
+  y=  504  mediane_ligne=(28, 28, 28)
+  y=  562  mediane_ligne=(35, 35, 36)
+  y=  563  mediane_ligne=(149, 153, 156)
+  y=  564  mediane_ligne=(75, 76, 78)
+  y=  565  mediane_ligne=(28, 28, 28)
+  y=  570  mediane_ligne=(61, 63, 64)
+  y=  571  mediane_ligne=(44, 45, 46)
+  y=  572  mediane_ligne=(28, 28, 28)
+  y=  581  mediane_ligne=(149, 152, 156)
+  y=  582  mediane_ligne=(105, 108, 110)
+  y=  583  mediane_ligne=(28, 28, 28)
+  y=  717  mediane_ligne=(59, 61, 53)
+  y=  721  mediane_ligne=(31, 32, 28)
+  y=  757  mediane_ligne=(61, 61, 53)
+  y=  760  mediane_ligne=(45, 47, 41)
+  y=  761  mediane_ligne=(34, 38, 34)
+  y=  902  mediane_ligne=(56, 57, 49)
+  y=  903  mediane_ligne=(61, 61, 53)
+  y=  906  mediane_ligne=(30, 30, 28)
+  y=  995  mediane_ligne=(61, 61, 53)
+  y=  998  mediane_ligne=(34, 38, 34)
+  y= 1156  mediane_ligne=(61, 61, 53)
+  y= 1159  mediane_ligne=(28, 29, 27)
+  y= 1177  mediane_ligne=(61, 61, 53)
+  y= 1180  mediane_ligne=(53, 54, 47)
+  y= 1181  mediane_ligne=(34, 38, 34)
+  y= 1338  mediane_ligne=(50, 52, 45)
+  y= 1339  mediane_ligne=(61, 61, 53)
+  y= 1342  mediane_ligne=(27, 27, 26)
+  y= 1360  mediane_ligne=(61, 61, 53)
+  y= 1363  mediane_ligne=(40, 43, 38)
+  y= 1364  mediane_ligne=(34, 38, 34)
+  y= 1521  mediane_ligne=(61, 61, 53)
+  y= 1524  mediane_ligne=(26, 26, 26)
+  y= 1542  mediane_ligne=(61, 61, 53)
+  y= 1546  mediane_ligne=(34, 38, 34)
+  y= 1703  mediane_ligne=(43, 45, 40)
+  y= 1704  mediane_ligne=(61, 61, 53)
+  y= 1707  mediane_ligne=(25, 25, 25)
+  y= 1725  mediane_ligne=(61, 61, 53)
+  y= 1728  mediane_ligne=(48, 50, 43)
+  y= 1729  mediane_ligne=(34, 38, 34)
+  y= 1886  mediane_ligne=(55, 55, 48)
+  y= 1887  mediane_ligne=(61, 61, 53)
+  y= 1890  mediane_ligne=(23, 24, 23)
+  y= 1922  mediane_ligne=(22, 28, 34)
+  y= 1954  mediane_ligne=(90, 73, 42)
+  y= 1957  mediane_ligne=(47, 38, 20)
+  y= 1958  mediane_ligne=(34, 28, 13)
+  y= 2094  mediane_ligne=(84, 69, 39)
+  y= 2095  mediane_ligne=(90, 73, 42)
+  y= 2098  mediane_ligne=(22, 28, 34)
+  y= 2152  mediane_ligne=(22, 22, 21)
+  y= 2187  mediane_ligne=(18, 21, 24)
+  y= 2227  mediane_ligne=(15, 21, 28)
+  y= 2229  mediane_ligne=(15, 21, 32)
+
+== E06_Dmolition_1080x1920.png  taille=1080x1920
+  y=    0  mediane_ligne=(12, 13, 28)
+  y=   57  mediane_ligne=(12, 17, 28)
+  y=  130  mediane_ligne=(12, 21, 28)
+  y=  141  mediane_ligne=(176, 141, 61)
+  y=  143  mediane_ligne=(7, 11, 20)
+  y=  207  mediane_ligne=(5, 8, 16)
+  y=  294  mediane_ligne=(3, 6, 12)
+  y=  403  mediane_ligne=(28, 28, 28)
+  y=  462  mediane_ligne=(129, 132, 135)
+  y=  463  mediane_ligne=(120, 123, 126)
+  y=  464  mediane_ligne=(28, 28, 28)
+  y=  470  mediane_ligne=(76, 78, 80)
+  y=  471  mediane_ligne=(28, 28, 28)
+  y=  480  mediane_ligne=(39, 39, 40)
+  y=  481  mediane_ligne=(165, 168, 172)
+  y=  482  mediane_ligne=(83, 85, 87)
+  y=  483  mediane_ligne=(28, 28, 28)
+  y=  617  mediane_ligne=(59, 61, 53)
+  y=  620  mediane_ligne=(30, 31, 28)
+  y=  657  mediane_ligne=(61, 61, 53)
+  y=  660  mediane_ligne=(34, 38, 34)
+  y=  802  mediane_ligne=(61, 61, 53)
+  y=  805  mediane_ligne=(29, 30, 27)
+  y=  894  mediane_ligne=(61, 61, 53)
+  y=  897  mediane_ligne=(52, 53, 46)
+  y=  898  mediane_ligne=(34, 38, 34)
+  y= 1013  mediane_ligne=(57, 58, 50)
+  y= 1014  mediane_ligne=(61, 61, 53)
+  y= 1017  mediane_ligne=(27, 28, 27)
+  y= 1035  mediane_ligne=(61, 61, 53)
+  y= 1038  mediane_ligne=(34, 38, 34)
+  y= 1153  mediane_ligne=(45, 47, 41)
+  y= 1154  mediane_ligne=(61, 61, 53)
+  y= 1157  mediane_ligne=(26, 27, 26)
+  y= 1175  mediane_ligne=(61, 61, 53)
+  y= 1178  mediane_ligne=(46, 48, 42)
+  y= 1179  mediane_ligne=(34, 38, 34)
+  y= 1294  mediane_ligne=(61, 61, 53)
+  y= 1297  mediane_ligne=(25, 25, 25)
+  y= 1315  mediane_ligne=(61, 61, 53)
+  y= 1319  mediane_ligne=(34, 38, 34)
+  y= 1411  mediane_ligne=(31, 34, 31)
+  y= 1424  mediane_ligne=(28, 30, 28)
+  y= 1433  mediane_ligne=(25, 26, 25)
+  y= 1434  mediane_ligne=(31, 31, 28)
+  y= 1438  mediane_ligne=(22, 22, 22)
+  y= 1442  mediane_ligne=(22, 28, 34)
+  y= 1474  mediane_ligne=(90, 73, 42)
+  y= 1477  mediane_ligne=(47, 38, 20)
+  y= 1478  mediane_ligne=(34, 28, 13)
+  y= 1614  mediane_ligne=(84, 69, 39)
+  y= 1615  mediane_ligne=(90, 73, 42)
+  y= 1618  mediane_ligne=(22, 28, 34)
+  y= 1672  mediane_ligne=(22, 23, 21)
+  y= 1712  mediane_ligne=(19, 21, 25)
+  y= 1745  mediane_ligne=(15, 20, 27)
+  y= 1749  mediane_ligne=(15, 21, 32)
+[rc=0]
+########## m1_geometrie.py ##########
+ouvert reference-sites-1080x2102.png taille=1080x2102
+ouvert E06_Dmolition_1080x2400.png taille=1080x2400
+
+-- bords horizontaux (x min/max de l'encre sur une ligne donnee) --
+  REF carte site 1 (bord haut y=1071)          x=[0,1079]  largeur=1080
+  CAP carte site 1 (bord haut y=996)           x=[50,1029]  largeur=980
+  REF carte compteur (bord haut y=644)         x=[0,1079]  largeur=1080
+  CAP carte compteur (bord haut y=758)         x=[51,1028]  largeur=978
+  REF CTA (bord haut y=1905)                   x=[0,1079]  largeur=1080
+  CAP CTA (bord haut y=1955)                   x=[50,1029]  largeur=980
+  REF separateur titre (y=605)                 x=[0,1079]  largeur=1080
+  CAP separateur titre (y=718)                 x=[None,None]  largeur=None
+
+-- hauteurs de capitale (span d'encre claire) --
+  REF titre 'L'                        (48, 92, 460, 540) -> (480, 511, 32)
+  CAP titre 'R'                        (48, 92, 530, 610) -> (551, 584, 34)
+  REF intertitre 'VOS 4 SITES' V       (48, 76, 1000, 1050) -> (1027, 1043, 17)
+  CAP intertitre 'VOS 5 SITES' V       (48, 76, 920, 980) -> (950, 967, 18)
+  REF nom de site 'I' (Imprimerie)     (88, 104, 1090, 1150) -> (1110, 1133, 24)
+  CAP nom de site 'O' (Outillage)      (83, 118, 1020, 1080) -> (1045, 1069, 25)
+  REF libelle CTA 'V' (VOIR)           (97, 125, 1960, 2010) -> (1960, 2000, 41)
+  CAP libelle CTA 'V' (VOIR)           (88, 116, 1990, 2040) -> (1992, 2039, 48)
+  REF chiffre compteur '7'             (96, 130, 680, 760) -> (716, 754, 39)
+  CAP chiffre compteur '0'             (88, 125, 790, 870) -> (810, 850, 41)
+  REF titre de carte 'C' (Ca grince)   (168, 196, 680, 730) -> (687, 717, 31)
+  CAP titre de carte 'C' (Ca tourne)   (200, 228, 790, 840) -> (799, 829, 31)
+[rc=0]
+########## m2_bords_filet_couleurs.py ##########
+ouvert reference-sites-1080x2102.png taille=1080x2102
+ouvert E06_Dmolition_1080x2400.png taille=1080x2400
+
+-- bords X des blocs (fond de panneau echantillonne a x=12/ref, x=12/cap) --
+  fond panneau  REF=(26, 27, 24)  CAP=(29, 29, 27)
+  REF carte site 1 (milieu y=1150)     -> (50, 1029, 980)
+  CAP carte site 1 (milieu y=1080)     -> (46, 1033, 988)
+  REF carte compteur (y=700)           -> (50, 1029, 980)
+  CAP carte compteur (y=830)           -> (46, 1033, 988)
+
+  CTA (fond = plaque de la bande basse)
+  fond plaque   REF=(20, 26, 33)  CAP=(22, 28, 34)
+  REF CTA (y=1970) -> (50, 1029, 980)
+  CAP CTA (y=2020) -> (46, 1033, 988)
+
+-- filet haut de la bande basse : mediane de chaque ligne sur x=[200,880] --
+  REF
+    y=1735  (23, 24, 21)
+    y=1736  (23, 24, 21)
+    y=1737  (23, 24, 21)
+    y=1738  (23, 24, 21)
+    y=1739  (23, 24, 21)
+    y=1740  (23, 24, 21)
+    y=1741  (23, 24, 21)
+    y=1742  (23, 24, 21)
+    y=1743  (23, 24, 21)
+    y=1744  (23, 24, 21)
+    y=1745  (44, 54, 64)
+    y=1746  (44, 54, 64)
+    y=1747  (44, 54, 64)
+    y=1748  (44, 54, 64)
+    y=1749  (44, 54, 64)
+    y=1750  (44, 54, 64)
+    y=1751  (44, 54, 64)
+    y=1752  (20, 26, 33)
+    y=1753  (20, 26, 33)
+    y=1754  (20, 26, 33)
+    y=1755  (20, 26, 33)
+    y=1756  (20, 26, 33)
+    y=1757  (20, 26, 33)
+    y=1758  (20, 26, 33)
+    y=1759  (20, 26, 33)
+    y=1760  (20, 26, 33)
+    y=1761  (20, 26, 33)
+    y=1762  (20, 26, 33)
+    y=1763  (20, 26, 33)
+    y=1764  (20, 26, 33)
+  CAP
+    y=1900  (23, 24, 23)
+    y=1901  (23, 24, 23)
+    y=1902  (23, 24, 23)
+    y=1903  (23, 24, 23)
+    y=1904  (23, 24, 23)
+    y=1905  (23, 24, 23)
+    y=1906  (23, 24, 23)
+    y=1907  (23, 24, 23)
+    y=1908  (23, 24, 23)
+    y=1909  (23, 24, 23)
+    y=1910  (23, 24, 23)
+    y=1911  (23, 24, 23)
+    y=1912  (23, 24, 23)
+    y=1913  (23, 24, 23)
+    y=1914  (23, 24, 23)
+    y=1915  (23, 24, 23)
+    y=1916  (23, 24, 23)
+    y=1917  (23, 24, 23)
+    y=1918  (23, 24, 23)
+    y=1919  (23, 24, 23)
+    y=1920  (23, 24, 23)
+    y=1921  (23, 24, 23)
+    y=1922  (22, 28, 34)
+    y=1923  (22, 28, 34)
+    y=1924  (22, 28, 34)
+    y=1925  (22, 28, 34)
+    y=1926  (22, 28, 34)
+    y=1927  (22, 28, 34)
+    y=1928  (22, 28, 34)
+    y=1929  (22, 28, 34)
+    y=1930  (22, 28, 34)
+    y=1931  (22, 28, 34)
+    y=1932  (22, 28, 34)
+    y=1933  (22, 28, 34)
+    y=1934  (22, 28, 34)
+
+-- decor (bande haute, hors HUD) : mediane + ecart max-min de luminance --
+  REF y=[230,420] mediane=(6, 10, 16) L_min=5.0 L_max=21.0 etendue=16.0
+  CAP y=[260,490] mediane=(4, 7, 14) L_min=4.7 L_max=11.3 etendue=6.7
+
+-- couleurs d'aplat et d'accent --
+  fond panneau               REF=(28, 29, 25)  CAP=(29, 30, 28)  delta=(1, 1, 3)
+  remplissage carte site     REF=(35, 37, 32)  CAP=(34, 38, 34)  delta=(-1, 1, 2)
+  bord carte site (haut)     REF=(60, 62, 53)  CAP=(61, 61, 53)  delta=(1, -1, 0)
+  plaque bande basse         REF=(20, 26, 33)  CAP=(22, 28, 34)  delta=(2, 2, 1)
+  remplissage CTA            REF=(36, 28, 17)  CAP=(34, 28, 13)  delta=(-2, 0, -4)
+  bord CTA (haut)            REF=(90, 74, 42)  CAP=(90, 73, 42)  delta=(0, -1, 0)
+
+-- textes d'accent : pixel le plus sature de la zone + contraste sur le fond de carte --
+  REF 'quelqu'un y travaille'    (217, 171, 78)  contraste/(35, 37, 32) = 7.29:1
+  CAP 'quelqu'un y travaille'    (217, 171, 77)  contraste/(34, 38, 34) = 7.22:1
+  REF 'libre'                    (143, 146, 133)  contraste/(35, 37, 32) = 4.88:1
+  CAP 'libre'                    (143, 146, 133)  contraste/(34, 38, 34) = 4.84:1
+  REF sous-ligne de carte        (143, 146, 133)  contraste/(35, 37, 32) = 4.88:1
+  CAP sous-ligne de carte        (143, 146, 133)  contraste/(34, 38, 34) = 4.84:1
+  REF chiffre compteur           (217, 122, 106)  contraste/(35, 37, 32) = 5.12:1
+  CAP chiffre compteur           (127, 201, 154)  contraste/(34, 38, 34) = 7.84:1
+[rc=0]
+########## m3_filet_padding_chrome.py ##########
+ouvert REF149     reference-sites-1080x2102.png      taille=1080x2102
+ouvert CAP2400    E06_Dmolition_1080x2400.png        taille=1080x2400
+ouvert CAP1920    E06_Dmolition_1080x1920.png        taille=1080x1920
+ouvert CAPBAS1920 E06_Dmolition_bas_1080x1920.png    taille=1080x1920
+ouvert LOI2400    E05_Loi_1080x2400.png              taille=1080x2400
+
+(a) balayage : lignes dont la mediane depasse (30,35,45) juste au-dessus de la plaque bleue
+  REF149     y=[1700,1800] -> 10 ligne(s) de filet : [(1710, (60, 62, 53)), (1711, (60, 62, 53)), (1712, (60, 62, 53))] ...
+             extension X du filet : x=[0,1079] (1080 px)
+  CAP2400    y=[1860,1990] -> 4 ligne(s) de filet : [(1886, (55, 55, 48)), (1887, (61, 61, 53)), (1888, (61, 61, 53))] ...
+             extension X du filet : x=[50,1029] (980 px)
+  CAP1920    y=[1380,1500] -> 0 ligne(s) de filet : []
+  CAPBAS1920 y=[1380,1500] -> 4 ligne(s) de filet : [(1406, (55, 55, 48)), (1407, (61, 61, 53)), (1408, (61, 61, 53))] ...
+             extension X du filet : x=[50,1074] (1025 px)
+
+(b) retraits internes des cartes de site (bord de carte -> encre)
+  REF149   carte [1070,1217] hauteur=147  encre=(1109, 1178)  retrait_haut=39  retrait_bas=39
+  CAP2400  carte [995,1159] hauteur=164  encre=(1044, 1113)  retrait_haut=49  retrait_bas=46
+
+(c) chrome partage : E06 vs E05 a 1080x2400
+  bandeau haut (0-150)           pixels differents = 0/40500 (0.00 %)
+  barre d'onglets (2152-2400)    pixels differents = 0/66960 (0.00 %)
+
+(d) couche globale : densite d'encre (part des pixels a >1,6x la luminance du fond) et luminance moyenne
+  REF149   panneau y=[434,2097] fond_median=33.0 luminance_moy=37.8 densite_encre=8.14 %
+  CAP2400  panneau y=[504,2152] fond_median=35.3 luminance_moy=38.6 densite_encre=7.62 %
+  CAP1920  panneau y=[403,1720] fond_median=29.7 luminance_moy=38.1 densite_encre=8.03 %
+[rc=0]
+########## m4_lignes_texte_hud.py ##########
+ouvert cadre-149.png 1080x2102 ; E06_Dmolition_1080x2400.png 1080x2400
+
+-- bandeau de titre : lignes d'encre claire (seuil L>90) --
+  REF [(479, 521, 43), (542, 566, 25)]
+  CAP [(549, 593, 45), (602, 635, 34), (662, 687, 26)]
+
+-- bloc CTA : lignes d'encre (seuil L>80) --
+  REF [(1935, 1939, 5), (1942, 1973, 32), (1975, 2001, 27)]
+  CAP [(1986, 1990, 5), (1992, 2024, 33), (2031, 2057, 27)]
+
+-- CTA : retrait gauche du libelle (premier x d'encre) --
+  REF premier x d'encre = 93  (bord gauche du CTA : REF 50 / CAP 46)
+  CAP premier x d'encre = 86  (bord gauche du CTA : REF 50 / CAP 46)
+
+-- sous-titre : couleur mediane de l'encre --
+  REF sous-titre ((143, 146, 133), 4097)
+  CAP sous-titre ((143, 146, 133), 2075)
+  REF titre      ((238, 243, 249), 6861)
+  CAP titre      ((238, 243, 249), 6377)
+
+-- chrome du bandeau haut : filet or et losange (presents en jeu ?) --
+  CAP filet or y=141 : x=[93,986] (894 px) couleur=(124, 99, 46)
+  REF meme hauteur relative (y=141) : mediane=(10, 15, 24) ; ligne la plus claire du bandeau REF y=[100,200] = (17.0, 116)
+  CAP losange sous la jauge (x=[525,555], y=[210,235]) = (6, 10, 19)
+  REF meme zone = (6, 9, 15)
+[rc=0]
+########## m5_rayon_bande.py ##########
+ouvert REF149     reference-sites-1080x2102.png    1080x2102
+ouvert CAP2400    E06_Dmolition_1080x2400.png      1080x2400
+ouvert CAP1920    E06_Dmolition_1080x1920.png      1080x1920
+ouvert CAPBAS1920 E06_Dmolition_bas_1080x1920.png  1080x1920
+
+-- rayon du coin haut-gauche, carte de site 1 --
+  REF149  profil=[13, 11, 9, 9, 8, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]  rayon~7 px image (1.9 px CSS)
+  CAP2400 profil=[11, 10, 9, 9, 8, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6]  rayon~6 px image (1.7 px CSS)
+
+-- haut de la bande basse (1re ligne dont la mediane vire au bleu : b-g >= 5) --
+  REF149     -> (1745, (44, 54, 64))
+  CAP2400    -> (1922, (22, 28, 34))
+  CAP1920    -> (1442, (22, 28, 34))
+  CAPBAS1920 -> (1442, (22, 28, 34))
+
+-- intertitre 'VOS N SITES' : couleur du texte --
+  REF ((143, 146, 133), 1386)
+  CAP ((143, 146, 133), 1420)
+[rc=0]
+########## m6_ornements.py ##########
+ouvert cadre-149.png (1080, 2102); E06_2400 (1080, 2400)
+  losange sous la jauge        REF pixel le plus clair=(176, 141, 62) en (515,209)  pixels or=345
+  losange sous la jauge        CAP pixel le plus clair=(176, 141, 61) en (539,215)  pixels or=226
+  trait a gauche de l'argent   REF pixel le plus clair=(242, 201, 107) en (55,78)  pixels or=57
+  trait a gauche de l'argent   CAP pixel le plus clair=(242, 201, 106) en (54,72)  pixels or=110
+
+-- filet or plein cadre : une ligne dont la MEDIANE est or, dans tout le bandeau ? --
+  REF lignes or = 0 []
+  CAP lignes or = 2 [(141, (172, 138, 60)), (142, (172, 138, 60))]
+[rc=0]
+########## m7_1920_frontiere_colonne.py ##########
+ouvert REF149     reference-sites-1080x2102.png    1080x2102
+ouvert CAP2400    E06_Dmolition_1080x2400.png      1080x2400
+ouvert CAP1920    E06_Dmolition_1080x1920.png      1080x1920
+ouvert CAPBAS1920 E06_Dmolition_bas_1080x1920.png  1080x1920
+
+(a) bords de cartes : lignes dont la mediane x=[60,1020] est le bord (60,62,53)+-6
+  REF149     bords=[(1070, 1072), (1214, 1216), (1235, 1237), (1379, 1381), (1400, 1402), (1545, 1547), (1566, 1568), (1710, 1712)]
+             hauteurs=[147, 147, 148, 147]  pas=[165, 165, 166]
+  CAP2400    bords=[(995, 997), (1156, 1158), (1177, 1180), (1339, 1341), (1360, 1362), (1521, 1523), (1542, 1545), (1704, 1706), (1725, 1727), (1886, 1889)]
+             hauteurs=[164, 165, 164, 165, 165]  pas=[182, 183, 182, 183]
+  CAP1920    bords=[(617, 619), (657, 659), (802, 804), (894, 896), (1013, 1016), (1035, 1037), (1154, 1156), (1175, 1177), (1294, 1296), (1315, 1318)]
+             hauteurs=[43, 95, 25, 24, 25]  pas=[185, 211, 141, 140]
+  CAPBAS1920 bords=[(617, 619), (633, 636), (726, 728), (845, 847), (866, 868), (985, 987), (1006, 1009), (1126, 1128), (1147, 1149), (1266, 1268), (1287, 1290), (1406, 1409)]
+             hauteurs=[20, 122, 122, 123, 122, 123]  pas=[109, 140, 140, 141, 140]
+
+(b) extension X du filet, prise SUR le filet (ref y=1748)
+  REF149 y=1748 : x=[3,1076] (1074 px) couleur=(44, 54, 64)
+  (liseré du téléphone exclu : x=0..2 = (58, 67, 86))
+
+(c) contraste de la frontiere du haut de bande (WCAG, sur les medianes)
+  REF panneau=(23, 24, 21) filet=(44, 54, 64) plaque=(20, 26, 33)
+      contraste filet/panneau = 1.45:1   plaque/panneau = 1.02:1
+  CAP panneau=(23, 24, 23) plaque=(22, 28, 34)
+      contraste plaque/panneau = 1.04:1  (aucun filet)
+
+(d) ascenseur : pixels clairs de la colonne x=[1055,1079] dans la zone de liste
+  CAP2400    aucun pixel clair (pas d'ascenseur)
+  CAP1920    2755 px clairs ; x=[1055,1079] y=[617,1296] couleur=(131, 122, 103)
+  CAPBAS1920 2735 px clairs ; x=[1055,1079] y=[617,1429] couleur=(131, 122, 103)
+
+(e) colonne de texte de la carte compteur : premier x d'encre
+  REF  chiffre (y 716-755) x=97 ; titre de carte (y 687-717) x=97
+  CAP  chiffre (y 810-851) x=89 ; titre de carte (y 799-829) x=89
+  (bord gauche de la carte : REF 50 / CAP 46)
+[rc=0]
+########## m8_cartes_1920.py ##########
+ouvert REF149      1080x2102
+ouvert CAP2400     1080x2400
+ouvert CAPBAS1920  1080x1920
+
+-- carte de site : bords, encre, retraits --
+  REF149      carte[1070,1217] h=147  encre=(1109, 1178) retrait_haut=39 retrait_bas=39
+              lignes d'encre = [(1109, 1140, 32), (1155, 1178, 24)]
+  CAP2400     carte[995,1159] h=164  encre=(1044, 1113) retrait_haut=49 retrait_bas=46
+              lignes d'encre = [(1044, 1076, 33), (1091, 1113, 23)]
+  CAPBAS1920  carte[726,848] h=122  encre=(757, 823) retrait_haut=31 retrait_bas=25
+              lignes d'encre = [(757, 788, 32), (800, 823, 24)]
+
+-- hauteur de capitale du nom de site (1re lettre) --
+  REF149      (88, 104, 1100, 1145) -> (1110, 1133)
+  CAP2400     (83, 118, 1035, 1080) -> (1045, 1069)
+  CAPBAS1920  (83, 118, 750, 800) -> (757, 781)
+
+-- ascenseur : nombre de pixels clairs par colonne (zone de liste) --
+  CAP2400     x1058:0 x1060:0 x1062:0 x1064:0 x1066:0 x1068:0 x1070:0 x1072:0 x1074:0 x1076:0 x1078:0
+  CAPBAS1920  x1058:3 x1060:3 x1062:3 x1064:3 x1066:3 x1068:3 x1070:3 x1072:668 x1074:668 x1076:3 x1078:3
+[rc=0]

@@ -450,11 +450,12 @@ namespace MafiaCleanCity.Operational
                 ConflitResolvers.Issue(dernier.outcome_bucket), dernier.outcome_bucket);
 
             string cout = ConflitResolvers.Cout(dernier.friction_consumed_bucket);
-            if (cout != null)
-                LigneDeMesure(rentreRoot, "Cout", Libelle.Gabarit("conflit.bloc.ca_nous_a_coute", "ça nous a coûté"), cout);
             string chaleur = ConflitResolvers.Chaleur(dernier.heat_increment_bucket);
+            Transform mesures = cout != null || chaleur != null ? RangeeDesMesures(rentreRoot) : null;
+            if (cout != null)
+                LigneDeMesure(mesures, "Cout", Libelle.Gabarit("conflit.bloc.ca_nous_a_coute", "ça nous a coûté"), cout);
             if (chaleur != null)
-                LigneDeMesure(rentreRoot, "Chaleur", Libelle.Gabarit("conflit.bloc.la_ville_a_chauffe", "la ville a chauffé"), chaleur);
+                LigneDeMesure(mesures, "Chaleur", Libelle.Gabarit("conflit.bloc.la_ville_a_chauffe", "la ville a chauffé"), chaleur);
 
             // Cadre 63 révisé : l'historique est déjà dans la liste servie. Sans `strike_index`, chaque ligne dit seulement
             // « un envoi » et son issue — jamais un rang déduit de la position dans le tableau.
@@ -534,17 +535,22 @@ namespace MafiaCleanCity.Operational
 
         private void EnTeteDeSection(Transform parent, string titre, string chapeau)
         {
-            TextMeshProUGUI t = NouveauTexteFiche(parent, "SectionTitre", titre, 12f, DesignTokens.Current.onSurfacePrimary, true);
+            // `.entete h3` / `.entete p` (cadres 62-63) : le même sérif crème et le même chapeau que le titre de l'écran.
+            TextMeshProUGUI t = NouveauTexteFiche(parent, "SectionTitre", titre, 12f, CouleurLocale("#f0dfc4"), true);
+            t.font = DesignTokens.Current.hudSerifFont;
             TrackText(t.text);
-            TextMeshProUGUI c = NouveauTexteFiche(parent, "SectionChapeau", chapeau, 8f, DesignTokens.Current.onSurfaceSecondary, false);
+            TextMeshProUGUI c = NouveauTexteFiche(parent, "SectionChapeau", chapeau, 7f, CouleurLocale("#9a8a6a"), false);
             c.enableWordWrapping = true;
             TrackText(c.text);
         }
 
+        /// <summary>`.titron` de la maquette : corps 6,6 et `letter-spacing` 1,5 px (TMP compte en centièmes d'em).</summary>
+        private const float CssTitron = 6.6f, EspacementTitron = 22.7f;
+
         private void EtiquetteDeSection(Transform parent, string nom, string texte)
         {
-            TextMeshProUGUI e = NouveauTexteFiche(parent, nom, texte, 8.5f, DesignTokens.Current.onSurfaceSecondary, false);
-            e.characterSpacing = 4f;
+            TextMeshProUGUI e = NouveauTexteFiche(parent, nom, texte, CssTitron, DesignTokens.Current.onSurfaceSecondary, true);
+            e.characterSpacing = EspacementTitron;
             e.fontStyle |= FontStyles.UpperCase;
             TrackText(e.text);
         }
@@ -555,14 +561,7 @@ namespace MafiaCleanCity.Operational
                                  string issueBucket = null)
         {
             GameObject ligne = NouveauUI(nomLigne, parent);
-            AjouterFond(ligne, DesignTokens.Current.surfaceRow);
-            HorizontalLayoutGroup hl = ligne.AddComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
-            hl.spacing = Px(8f);
-            hl.childControlWidth = true; hl.childControlHeight = true;
-            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-            hl.childAlignment = TextAnchor.MiddleLeft;
-            AddLayoutElement(ligne, flexibleHeight: 0);
+            HabillerRangeeDEnvoi(ligne);
 
             GameObject gauche = NouveauUI("Qui", ligne.transform);
             VerticalLayoutGroup vg = gauche.AddComponent<VerticalLayoutGroup>();
@@ -574,11 +573,12 @@ namespace MafiaCleanCity.Operational
             if (lieutenant != null)
             {
                 AjouterAvatar(ligne.transform);
-                TextMeshProUGUI nom = NouveauTexteFiche(gauche.transform, "Lieutenant", lieutenant, 10f,
+                TextMeshProUGUI nom = NouveauTexteFiche(gauche.transform, "Lieutenant", lieutenant, 9f,
                     DesignTokens.Current.onSurfacePrimary, true);
+                nom.font = DesignTokens.Current.hudSerifFont;   // `.env .q b`
                 TrackText(nom.text);
             }
-            TextMeshProUGUI ou = NouveauTexteFiche(gauche.transform, "Lieu", lieu, 8f, DesignTokens.Current.onSurfaceMuted, false);
+            TextMeshProUGUI ou = NouveauTexteFiche(gauche.transform, "Lieu", lieu, 6.4f, CouleurLocale("#8d99a6"), false);
             TrackText(ou.text);
 
             if (droite == null) return;
@@ -595,6 +595,42 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>`.cfl6 .env` (cadres 62-63) : carte bleu nuit aux coins arrondis et au liseré de 1 px.</summary>
+        private void HabillerRangeeDEnvoi(GameObject ligne)
+        {
+            Image fond = AjouterImage(ligne);
+            fond.sprite = ProceduralUI.RoundedRectMask(Mathf.Max(1, PxTrait(3f)));
+            fond.type = Image.Type.Sliced;
+            fond.color = CouleurLocale("#1b222a");
+            fond.raycastTarget = false;
+            GameObject bord = NouveauUI("Bord", ligne.transform);
+            bord.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image filet = AjouterImage(bord);
+            filet.sprite = ProceduralUI.RoundedRectOutline(Mathf.Max(1, PxTrait(3f)), Mathf.Max(1f, Px(1f)), CouleurLocale("#33404b"));
+            filet.type = Image.Type.Sliced;
+            filet.raycastTarget = false;
+            Etirer((RectTransform)bord.transform);
+            HorizontalLayoutGroup hl = ligne.AddComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(8f), PxTrait(8f));
+            hl.spacing = Px(9f);
+            hl.childControlWidth = true; hl.childControlHeight = true;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+            hl.childAlignment = TextAnchor.MiddleLeft;
+            AddLayoutElement(ligne, flexibleHeight: 0);
+        }
+
+        /// <summary>`.cfl6 .cout` : le coût et la chaleur côte à côte, 12 px d'écart.</summary>
+        private Transform RangeeDesMesures(Transform parent)
+        {
+            GameObject rangee = NouveauUI("Mesures", parent);
+            HorizontalLayoutGroup hl = rangee.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = Px(12f);
+            hl.childControlWidth = true; hl.childControlHeight = true;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+            AddLayoutElement(rangee, flexibleHeight: 0);
+            return rangee.transform;
+        }
+
         /// <summary>« ça nous a coûté un peu » (cadre 63) : le libellé, puis le mot de la bande en gras.</summary>
         private void LigneDeMesure(Transform parent, string nom, string libelle, string mot)
         {
@@ -604,9 +640,9 @@ namespace MafiaCleanCity.Operational
             hl.childControlWidth = true; hl.childControlHeight = true;
             hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
             AddLayoutElement(ligne, flexibleHeight: 0);
-            TextMeshProUGUI l = NouveauTexteFiche(ligne.transform, "Libelle", libelle, 8.5f, DesignTokens.Current.onSurfaceSecondary, false);
+            TextMeshProUGUI l = NouveauTexteFiche(ligne.transform, "Libelle", libelle, 6.6f, CouleurLocale("#8a7f6b"), false);
             TrackText(l.text);
-            TextMeshProUGUI m = NouveauTexteFiche(ligne.transform, "Mot", mot, 8.5f, DesignTokens.Current.onSurfacePrimary, true);
+            TextMeshProUGUI m = NouveauTexteFiche(ligne.transform, "Mot", mot, 6.6f, DesignTokens.Current.onSurfacePrimary, true);
             TrackText(m.text);
         }
 
@@ -615,17 +651,11 @@ namespace MafiaCleanCity.Operational
         private void LigneHistorique(Transform parent, string nom, string libelle, string issue, string issueBucket)
         {
             GameObject ligne = NouveauUI(nom, parent);
-            AjouterFond(ligne, DesignTokens.Current.surfaceRow);
-            HorizontalLayoutGroup hl = ligne.AddComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
-            hl.spacing = Px(8f);
-            hl.childControlWidth = true; hl.childControlHeight = true;
-            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-            hl.childAlignment = TextAnchor.MiddleLeft;
-            AddLayoutElement(ligne, flexibleHeight: 0);
+            HabillerRangeeDEnvoi(ligne);
 
             TextMeshProUGUI gauche = NouveauTexteFiche(ligne.transform, "Libelle", libelle, 9f,
                 DesignTokens.Current.onSurfacePrimary, true);
+            gauche.font = DesignTokens.Current.hudSerifFont;   // `.env .q b`
             AddLayoutElement(gauche.gameObject, flexibleWidth: 1);
             TrackText(gauche.text);
             if (issue == null) return;
@@ -654,9 +684,9 @@ namespace MafiaCleanCity.Operational
                 GameObject buste = NouveauUI("Buste", avatar.transform);
                 Image dessin = AjouterImage(buste);
                 dessin.sprite = silhouette;
-                // Le PNG commun est cuit en beige pour le comptoir (#cfc4a6). Les deux contextes du conflit demandent
-                // une autre encre : gris-bleu dans `.env`, brun sur la fiche papier `.ordre`.
-                dessin.color = clair ? CouleurLocale("#86807b") : CouleurLocale("#b8d1ff");
+                // Aucune teinte : la maquette rend le buste dans le beige du dessin commun (#cfc4a6) dans les DEUX contextes (cadres 59-62 rendus
+                // le 22/12) — ses règles `.av .buste-t{fill:…}` ne traversent pas le `<use>` (f2 22/12 : suivre la référence).
+                dessin.color = Color.white;
                 dessin.preserveAspect = true;
                 dessin.raycastTarget = false;
                 RectTransform brt = (RectTransform)buste.transform;
@@ -750,9 +780,10 @@ namespace MafiaCleanCity.Operational
 
             // Table 40 : « Les quatre familles de Brennar » (D14, le mot ratifié) ; la clé servie reste (exception à la dérivation).
             TextMeshProUGUI label = NouveauTexteFiche(tableRoot, "TableLabel",
-                Libelle.Gabarit("conflit.bloc.les_quatre_familles", "Les quatre familles de Brennar"), 8.5f,
+                Libelle.Gabarit("conflit.bloc.les_quatre_familles", "Les quatre familles de Brennar"), CssTitron,
                 CouleurLocale("#8a7f6b"), true);
-            label.characterSpacing = 4f;
+            label.characterSpacing = EspacementTitron;
+            label.margin = new Vector4(0f, 0f, 0f, Px(2f));   // `.titron` : 7 px sous le label, dont 5 portés par l'écart des cartes
             label.fontStyle |= FontStyles.UpperCase;
             TrackText(label.text);
 
@@ -785,6 +816,19 @@ namespace MafiaCleanCity.Operational
                 filet.type = Image.Type.Sliced;
                 filet.raycastTarget = false;
                 Etirer((RectTransform)bord.transform);
+                if (choisie)
+                {
+                    // `.fam.visee` : `box-shadow: 0 0 0 1px #8a6a2255`. Posé HORS de la carte et opaque : la couleur est le composé
+                    // sRGB sur le fond du corps (Unity composerait l'alpha en linéaire).
+                    GameObject halo = NouveauUI("Halo", ligne.transform);
+                    halo.AddComponent<LayoutElement>().ignoreLayout = true;
+                    Image frange = AjouterImage(halo);
+                    frange.sprite = ProceduralUI.RoundedRectOutline(Mathf.Max(1, PxTrait(4f)), Mathf.Max(1f, Px(1f)),
+                        CouleurLocale("#453417"));
+                    frange.type = Image.Type.Sliced;
+                    frange.raycastTarget = false;
+                    Etirer((RectTransform)halo.transform, -Px(1f));
+                }
                 // Cadres 59-61 : on choisit la famille DANS la table — seulement s'il y a un gros bras à envoyer.
                 if (muscleLieutenants.Count > 0)
                 {
@@ -795,7 +839,7 @@ namespace MafiaCleanCity.Operational
                     choix.onClick.AddListener(() => ChoisirFamille(famille));
                 }
                 HorizontalLayoutGroup hl = ligne.AddComponent<HorizontalLayoutGroup>();
-                hl.padding = new RectOffset(PxTrait(9f), PxTrait(9f), PxTrait(8.25f), PxTrait(8.25f));
+                hl.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(7.5f), PxTrait(7.5f));   // liseré compris : carte de 45
                 hl.spacing = Px(9f);
                 hl.childControlWidth = true; hl.childControlHeight = true;
                 hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
@@ -810,6 +854,7 @@ namespace MafiaCleanCity.Operational
                 VerticalLayoutGroup vi = identite.AddComponent<VerticalLayoutGroup>();
                 vi.childControlWidth = true; vi.childControlHeight = true;
                 vi.childForceExpandWidth = true; vi.childForceExpandHeight = false;
+                vi.spacing = Px(2f);   // `.id i` : margin-top 2
                 AddLayoutElement(identite, flexibleWidth: 1);
 
                 TextMeshProUGUI nom = NouveauTexteFiche(identite.transform, "Nom",
@@ -819,7 +864,7 @@ namespace MafiaCleanCity.Operational
 
                 // Sous-titre de la maquette ratifiée (cadres 59-61), clé SERVIE (balayage 34 : classe « servi »).
                 TextMeshProUGUI sousTitre = NouveauTexteFiche(identite.transform, "SousTitre",
-                    ConflitResolvers.SousTitreFamille(cle), 6.4f, CouleurLocale("#6f6350"), false);
+                    ConflitResolvers.SousTitreFamille(cle), 6.4f, CouleurLocale("#908570"), false);
                 TrackText(sousTitre.text);
 
                 // L1 « voir ses rivaux » : l'indicateur de comportement + la tension de régime, UNE ligne pâle sous le sous-titre (clés servies
@@ -827,7 +872,7 @@ namespace MafiaCleanCity.Operational
                 string ligneRival = ConflitResolvers.LigneRival(ConflitResolvers.RangeeRival(DernierChargementRivaux, cle));
                 if (!string.IsNullOrEmpty(ligneRival))
                 {
-                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, CssLigneRival, CouleurLocale("#6f6350"), false);
+                    TextMeshProUGUI rival = NouveauTexteFiche(identite.transform, "Rival", ligneRival, CssLigneRival, CouleurLocale("#908570"), false);
                     // UNE ligne, jamais deux (la maquette en a une : cadres 59-66). Sans ça, sa largeur NATURELLE gonflait la préférée d'`Identite` : la somme des
                     // préférées (écu + identité + compte) dépassait la rangée et le groupe horizontal rognait LES DEUX colonnes — le compte de droite passait à
                     // 2 lignes (« on n'a jamais croisé leur / route »). La préférée de cette ligne est 0 (elle ne réclame rien ; `Identite` est flexible et prend
@@ -863,7 +908,7 @@ namespace MafiaCleanCity.Operational
                 TextMeshProUGUI visites = NouveauTexteFiche(bloc.transform, "Visites",
                     n > 0 ? Libelle.Gabarit("conflit.bloc.on_est_alles_chez_eux", "on leur a rendu visite")
                           : Libelle.Gabarit("conflit.bloc.on_ne_les_a_pas_croises", "on n’a jamais croisé leur route"),
-                    6.2f, CouleurLocale("#6f6350"), false);
+                    6.2f, CouleurLocale("#908570"), false);
                 visites.alignment = TextAlignmentOptions.Right;
                 TrackText(visites.text);
 
@@ -882,7 +927,7 @@ namespace MafiaCleanCity.Operational
                     tagLayout.childForceExpandWidth = false; tagLayout.childForceExpandHeight = false;
                     TextMeshProUGUI ceSoir = NouveauTexteFiche(tag.transform, "CeSoir",
                         Libelle.Gabarit("conflit.bloc.ce_soir", "En cours"), 6.4f, Or, true);
-                    ceSoir.characterSpacing = 1f;
+                    ceSoir.characterSpacing = 15.6f;   // `.visee-tag` : letter-spacing 1 px sur un corps de 6,4
                     ceSoir.fontStyle |= FontStyles.UpperCase;
                     ceSoir.enableWordWrapping = false;
                     TrackText(ceSoir.text);
@@ -898,22 +943,24 @@ namespace MafiaCleanCity.Operational
             GameObject ecu = NouveauUI("Ecu", parent);
             AddLayoutElement(ecu, minWidth: largeur, preferredWidth: largeur, minHeight: hauteur, preferredHeight: hauteur,
                 flexibleWidth: 0f, flexibleHeight: 0f);
-            Image fond = AjouterImage(ecu);
-            fond.sprite = ProceduralUI.RoundedRectMask(Mathf.Max(1, PxTrait(4f)));
+            // `.fam .ecu` : `border-radius: 3px 3px 12px 12px` + liseré 1 px. L'écu est peint en deux aplats de même forme (le liseré, puis le
+            // fond en retrait de 1 px) : `RoundedRectOutline` n'a qu'un rayon et rendait un carré arrondi (juge r6 B1).
+            Image lisere = AjouterImage(ecu);
+            lisere.sprite = ProceduralUI.RoundedRectMask(PxTrait(3f), PxTrait(3f), PxTrait(12f), PxTrait(12f));
+            lisere.type = Image.Type.Sliced;
+            lisere.color = choisi ? CouleurLocale("#8a6a22") : CouleurLocale("#574433");
+            lisere.raycastTarget = false;
+
+            GameObject dedans = NouveauUI("Fond", ecu.transform);
+            Image fond = AjouterImage(dedans);
+            fond.sprite = ProceduralUI.RoundedRectMask(PxTrait(2f), PxTrait(2f), PxTrait(11f), PxTrait(11f));
             fond.type = Image.Type.Sliced;
             fond.color = choisi ? CouleurLocale("#4a3618") : CouleurLocale("#3a2d20");
             fond.raycastTarget = false;
-
-            GameObject bord = NouveauUI("Bord", ecu.transform);
-            Image filet = AjouterImage(bord);
-            filet.sprite = ProceduralUI.RoundedRectOutline(Mathf.Max(1, PxTrait(4f)), Mathf.Max(1f, Px(1f)),
-                choisi ? CouleurLocale("#8a6a22") : CouleurLocale("#5a4938"));
-            filet.type = Image.Type.Sliced;
-            filet.raycastTarget = false;
-            Etirer((RectTransform)bord.transform);
+            Etirer((RectTransform)dedans.transform, Px(1f));
 
             TextMeshProUGUI initiale = NouveauTexteFiche(ecu.transform, "Initiale",
-                ConflitResolvers.InitialeFamille(cle), 10f,
+                ConflitResolvers.InitialeFamille(cle), 11f,
                 choisi ? CouleurLocale("#f0dfc4") : CouleurLocale("#c9a86a"), true);
             initiale.font = DesignTokens.Current.hudSerifFont;
             initiale.alignment = TextAlignmentOptions.Center;
@@ -1010,6 +1057,11 @@ namespace MafiaCleanCity.Operational
                     a == ChoixAxe ? Or : DesignTokens.Current.onSurfaceSecondary, a == ChoixAxe);
                 mot.alignment = TextAlignmentOptions.Center;
                 mot.enableWordWrapping = true;
+                // La puce ne descend jamais sous son mot le plus long : sinon TMP le coupe au milieu (« informateur / s »).
+                chip.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(PxTrait(3f), PxTrait(3f), PxTrait(5f), PxTrait(5f));
+                float plusLong = 0f;
+                foreach (string m in mot.text.Split(' ')) plusLong = Mathf.Max(plusLong, mot.GetPreferredValues(m).x);
+                AddLayoutElement(mot.gameObject, minWidth: Mathf.Ceil(plusLong) + 1f, flexibleWidth: 1f);
                 TrackText(mot.text);
             }
 
@@ -1024,7 +1076,7 @@ namespace MafiaCleanCity.Operational
             papier.color = CouleurLocale("#f2ece0");
             papier.raycastTarget = false;
             VerticalLayoutGroup vo = ordre.AddComponent<VerticalLayoutGroup>();
-            vo.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(10f), PxTrait(10f));
+            vo.padding = new RectOffset(PxTrait(11f), PxTrait(11f), PxTrait(10f), PxTrait(11f));
             vo.spacing = Px(7f);
             vo.childControlWidth = true; vo.childControlHeight = true;
             vo.childForceExpandWidth = true; vo.childForceExpandHeight = false;
@@ -1052,14 +1104,17 @@ namespace MafiaCleanCity.Operational
                 "conflit.bloc.on_envoie_nom_chez_famille_sur_axe", "On envoie {nom} chez {famille}, sur {axe}.",
                 new Dictionary<string, string>
                 {
-                    { "nom", choisi.name },
+                    { "nom", $"<b>{choisi.name}</b>" },
                     { "famille", $"<color=#8c2f36><b>{nomFamille}</b></color>" },
-                    { "axe", axeVise },
-                });
+                    { "axe", $"<b>{axeVise}</b>" },
+                })
+                // Cadre 59 : la phrase passe à la ligne après la famille (`<br>` de la maquette) — mise en page, aucun mot touché.
+                .Replace("</b></color>, ", "</b></color>,\n");
             TextMeshProUGUI phrase = NouveauTexteFiche(ligne.transform, "PhraseDEnvoi", phraseAvecFamilleRouge,
                 9.5f, CouleurLocale("#2a2118"), false);
             phrase.font = DesignTokens.Current.hudSerifFont;
             phrase.enableWordWrapping = true;
+            phrase.lineSpacing = 29f;   // `.ordre .phrase` : interligne 1,45 (DejaVu : 1,16 + 0,29 em)
             AddLayoutElement(phrase.gameObject, flexibleWidth: 1);
             // Le crochet fonctionnel reste sans balises ; la couleur rouge est une hiérarchie
             // typographique de la fiche, pas une partie de la phrase métier.
@@ -1149,11 +1204,7 @@ namespace MafiaCleanCity.Operational
             Image image = AjouterFond(fond, CouleurLocale("#141a21"));
             image.raycastTarget = false;
             RectTransform rt = (RectTransform)fond.transform;
-            Etirer(rt);
-            // Le parent suit les gouttières du contenu, mais la bande froide est une rupture de
-            // bord à bord dans la maquette.
-            rt.offsetMin = new Vector2(-PxTrait(13f), 0f);
-            rt.offsetMax = new Vector2(PxTrait(13f), 0f);
+            Etirer(rt);   // le pied est pleine largeur : la bande froide va de bord à bord
             GameObject filet = NouveauUI("Filet", fond.transform);
             Image trait = AjouterFond(filet, CouleurLocale("#2c3640"));
             trait.raycastTarget = false;
@@ -1204,13 +1255,14 @@ namespace MafiaCleanCity.Operational
             vb.childForceExpandWidth = false; vb.childForceExpandHeight = false;
             AddLayoutElement(bouton, flexibleHeight: 0);
             Color encre = actif ? Or : DesignTokens.Current.onSurfaceDisabled;
-            TextMeshProUGUI l = NouveauTexteFiche(bouton.transform, "Libelle", libelle, 10f, encre, true);
+            TextMeshProUGUI l = NouveauTexteFiche(bouton.transform, "Libelle", libelle, 9.5f, encre, true);
+            l.characterSpacing = 7.4f;   // `.geste` : letter-spacing 0,7 px
             l.fontStyle |= FontStyles.UpperCase;
             l.alignment = TextAlignmentOptions.Left;
             AddLayoutElement(l.gameObject, flexibleWidth: 1);
             TrackText(l.text);
             if (precision == null) return;
-            TextMeshProUGUI p = NouveauTexteFiche(bouton.transform, "Precision", precision, 7f,
+            TextMeshProUGUI p = NouveauTexteFiche(bouton.transform, "Precision", precision, 6.5f,
                 actif ? CouleurLocale("#9a8a6a") : encre, false);
             p.alignment = TextAlignmentOptions.Right;
             TrackText(p.text);
@@ -1320,7 +1372,7 @@ namespace MafiaCleanCity.Operational
             ajuste.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(13f), PxTrait(13f), PxTrait(11f), PxTrait(15f));
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(11f), PxTrait(15f));   // gouttière 13 + retrait 1 (cadre du téléphone)
             // Les sections Rentre/EnCours/Coup sont mutuellement exclusives dans les cadres de
             // référence. Un spacing porté par leur parent créait pourtant trois blancs quand deux
             // sections étaient vides. Chaque section porte désormais son propre rythme interne.
@@ -1333,6 +1385,7 @@ namespace MafiaCleanCity.Operational
                 12f, CouleurLocale("#f0dfc4"), true);
             titreTexte.font = DesignTokens.Current.hudSerifFont;
             titreTexte.enableWordWrapping = true;
+            titreTexte.margin = new Vector4(0f, 0f, 0f, Px(4.5f));   // `.entete p` : 4 px sous le titre
 
             sousTitreTexte = NouveauTexteFiche(contenuGo.transform, "SousTitre", "",
                 7f, CouleurLocale("#9a8a6a"), false);
@@ -1349,8 +1402,8 @@ namespace MafiaCleanCity.Operational
             RectTransform ert = (RectTransform)entete.transform;
             ert.anchorMin = new Vector2(0f, 1f); ert.anchorMax = new Vector2(1f, 1f);
             ert.pivot = new Vector2(0.5f, 1f);
-            ert.sizeDelta = new Vector2(Px(26f), Px(68.5f));
-            ert.anchoredPosition = new Vector2(0f, Px(11f));
+            ert.sizeDelta = new Vector2(Px(28f), Px(47.25f));   // `.entete` : 11 + titre + 4 + sous-titre + 9
+            ert.anchoredPosition = Vector2.zero;
             entete.transform.SetAsFirstSibling();
             GameObject enteteFilet = NouveauUI("Filet", entete.transform);
             Image enteteTrait = AjouterFond(enteteFilet, CouleurLocale("#3d3024"));
@@ -1362,30 +1415,36 @@ namespace MafiaCleanCity.Operational
             efrt.anchoredPosition = new Vector2(0f, -Px(1f));
 
             GameObject finEntete = NouveauUI("FinEntete", contenuGo.transform);
-            AddLayoutElement(finEntete, preferredHeight: Px(28f), flexibleHeight: 0);
+            AddLayoutElement(finEntete, preferredHeight: Px(20.5f), flexibleHeight: 0);   // jusqu'au filet, puis 10 px (`.cbody`)
 
             rentreRoot = NouvelleSection(contenuGo.transform, "Rentre");
             enCoursRoot = NouvelleSection(contenuGo.transform, "EnCours");
             coupRoot = NouvelleSection(contenuGo.transform, "Coup");
+            coupRoot.GetComponent<VerticalLayoutGroup>().padding.bottom = PxTrait(9f);   // `.ordre` : margin-bottom 9
 
             GameObject tableGo = NouveauUI("Table", contenuGo.transform);
             VerticalLayoutGroup vtb = tableGo.AddComponent<VerticalLayoutGroup>();
-            vtb.spacing = Px(4f);
+            vtb.spacing = Px(5f);   // `.fam` : margin-bottom 5
             vtb.childControlWidth = true; vtb.childControlHeight = true;
             vtb.childForceExpandWidth = true; vtb.childForceExpandHeight = false;
             AddLayoutElement(tableGo, flexibleHeight: 0);
             tableRoot = tableGo.transform;
 
-            // `.cfl6 .bas` suit immédiatement la dernière famille. Elle appartient donc au flux
-            // défilant : sur un écran haut elle ne se détache pas du dossier, et sur un écran court
-            // elle reste atteignable avec le reste du contenu au lieu de masquer Saltline.
-            GameObject piedGo = NouveauUI("Pied", contenuGo.transform);
+            // `.cfl6 .bas` : ÉPINGLÉ au bas de l'écran, au-dessus du dock, HORS du défilement (f2 22/12, défaut A : à 1920 le geste
+            // principal était sous la ligne de flottaison à l'arrivée). La fenêtre défilante s'arrête à son bord haut (`PiedEpingle`).
+            GameObject piedGo = NouveauUI("Pied", racine.transform);
+            RectTransform prt = (RectTransform)piedGo.transform;
+            prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1f, 0f);
+            prt.pivot = new Vector2(0.5f, 0f);
+            prt.anchoredPosition = new Vector2(0f, ShellChrome.BottomInsetPx);
+            prt.sizeDelta = Vector2.zero;
             VerticalLayoutGroup vp = piedGo.AddComponent<VerticalLayoutGroup>();
-            vp.spacing = Px(8f);
-            vp.padding = new RectOffset(PxTrait(1f), PxTrait(1f), PxTrait(9f), PxTrait(15f));
+            vp.spacing = Px(9f);   // `.geste` : margin-top 9
+            vp.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(9f), PxTrait(15f));   // gouttière 13 + retrait 1
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
-            AddLayoutElement(piedGo, flexibleHeight: 0);
+            piedGo.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            piedGo.AddComponent<PiedEpingle>().fenetre = corps;
             piedRoot = piedGo.transform;
 
             GameObject erreurGo = NouveauUI("Erreur", contenuGo.transform);
@@ -1397,6 +1456,19 @@ namespace MafiaCleanCity.Operational
         }
 
         private Transform tableRoot, piedRoot, erreurRoot, rentreRoot, enCoursRoot, coupRoot;
+
+        /// <summary>Le pied épinglé a une hauteur VARIABLE (réplique, refus, recrutement, vide en erreur) : la fenêtre défilante
+        /// remonte son bord bas à chaque changement, pour que rien ne passe sous le geste.</summary>
+        private sealed class PiedEpingle : UnityEngine.EventSystems.UIBehaviour
+        {
+            public RectTransform fenetre;
+
+            protected override void OnRectTransformDimensionsChange()
+            {
+                if (fenetre == null) return;
+                fenetre.offsetMin = new Vector2(0f, ShellChrome.BottomInsetPx + ((RectTransform)transform).rect.height);
+            }
+        }
 
         /// <summary>Une section verticale vide (hauteur nulle tant qu'elle n'a pas d'enfant).</summary>
         private Transform NouvelleSection(Transform parent, string nom)
@@ -1438,7 +1510,8 @@ namespace MafiaCleanCity.Operational
         /// la seule recopie, `#090d14` à 2,45 de `hudGaugeFaceOuter`, est remplacée par le jeton ; 4 littéraux partent avec la ligne
         /// « Ce qu’on prend » et le « jamais » retirés). Les 43 restants — fiche papier, écussons, table des familles, pied, ciel de la
         /// mise en scène du 23/09 — n'ont AUCUN jeton à moins de 4 : ce sont des arbitrages de palette de la maquette ㉙ (non ratifiée),
-        /// à trancher par le juge visuel, jamais par une substitution. Un 44ᵉ littéral, ou un littéral à moins de 4 d'un jeton, se
+        /// à trancher par le juge visuel, jamais par une substitution. Juge r9 (23/12) : le même outil compte **45 littéraux actifs, 0 à moins de 4** —
+        /// `#1b222a` et `#33404b` (`.cfl6 .env`) sont à 6,78 et 5,92 de leur plus proche jeton. Un 46ᵉ littéral, ou à moins de 4 d'un jeton, se
         /// remplace par le jeton ou se déclare ici avec le nouveau compte.</summary>
         private static Color CouleurLocale(string html)
         {

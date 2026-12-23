@@ -1,0 +1,20 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+-- sol La Lisiere, point a point (mode 8u)
+P min (6, 10, 14) max (82, 74, 58) med (68, 60, 46) R-B med 22
+G min (22, 26, 34) max (70, 62, 62) med (50, 48, 52) R-B med 0
+C min (10, 14, 18) max (186, 154, 86) med (68, 60, 44) R-B med 26
+Z min (22, 26, 34) max (70, 62, 62) med (50, 48, 52) R-B med 0
+-- contour La Lisiere (pixel le plus or sur la normale)
+bord ouest y=376 ref#24 (242, 201, 106) jeu (10, 14, 20)
+bord ouest y=395 ref#24 (242, 201, 107) jeu (21, 23, 26)
+bord ouest y=410 ref#24 (242, 201, 107) jeu (8, 13, 20)
+bord nord x=240 ref#24 (242, 201, 107) jeu (22, 21, 21)
+bord nord x=265 ref#24 (206, 171, 91) jeu (20, 19, 18)
+bord sud x=240 ref#24 (192, 159, 84) jeu (41, 36, 26)
+pixels or-vif (242,201,107) dans la boite Lisiere u 195..300 x 345..430  C 15233  Z 4732

@@ -1,0 +1,29 @@
+### A. interieur du .fen 2 (compteur du milieu, sans chiffre) ###
+  REF    (1080, 2102)  profil horizontal y=806, de x=386 a x=694 (1 point sur 14) :
+      52.5 23.8 21.1 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 20.5 21.1 23.8 52.5
+      couleur au centre = (14, 22, 30)  aux coins interieurs = (17, 28, 35) (18, 28, 35)
+  CAP    (1080, 2400)  profil horizontal y=905, de x=386 a x=694 (1 point sur 14) :
+      29.0 26.0 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 22.6 26.0 52.0
+      couleur au centre = (17, 24, 30)  aux coins interieurs = (19, 28, 34) (19, 29, 35)
+  (token maquette .fen background:#0a0e16 = (10,14,22))
+
+### A bis. profil VERTICAL du .fen 2, x=540 ###
+  REF    de y=700 a y=818 (1 point sur 6) :
+      37.8 24.6 27.6 32.0 38.2 43.8 48.9 52.6 51.2 46.8 39.7 31.4 23.8 17.8 115.1 97.7 147.7 18.8 21.1 52.5
+  CAP    de y=775 a y=917 (1 point sur 6) :
+      36.9 26.0 22.6 18.7 18.7 18.0 14.0 14.0 14.0 14.0 14.0 14.0 14.0 14.0 14.0 147.7 147.7 14.0 14.0 18.7 18.7 22.6 22.6 52.0
+
+### B. rayon des crans (.crans u) -- colonne 2, 1er cran allume ###
+  REF    (1080, 2102)  y=1006 (ligne +0)  largeur du cran = 245 px  x=419..686
+  REF    (1080, 2102)  y=1007 (ligne +1)  largeur du cran = 247 px  x=418..686
+  REF    (1080, 2102)  y=1008 (ligne +2)  largeur du cran = 247 px  x=418..686
+  REF    (1080, 2102)  y=1016 (ligne +10)  largeur du cran = 247 px  x=418..686
+  CAP    (1080, 2400)  y=1106 (ligne +0)  largeur du cran = 250 px  x=417..687
+  CAP    (1080, 2400)  y=1107 (ligne +1)  largeur du cran = 250 px  x=417..687
+  CAP    (1080, 2400)  y=1108 (ligne +2)  largeur du cran = 250 px  x=417..687
+  CAP    (1080, 2400)  y=1116 (ligne +10)  largeur du cran = 250 px  x=417..687
+
+### C. fermeture basse du cerne ###
+  REF                (1080, 2102)  trait dore horizontal bas : [1902, 1903, 1904, 1993]  |  montant gauche dore jusqu'a y=-
+  CAP Pistes 2400    (1080, 2400)  trait dore horizontal bas : AUCUN  |  montant gauche dore jusqu'a y=2198
+  CAP Pistes 1920    (1080, 1920)  trait dore horizontal bas : AUCUN  |  montant gauche dore jusqu'a y=1718

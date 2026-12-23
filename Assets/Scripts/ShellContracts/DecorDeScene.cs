@@ -563,8 +563,8 @@ namespace MafiaCleanCity.Shell
             {
                 Image lueur = Graphique<Image>("Lueur", rt);
                 Etirer(lueur.rectTransform);
-                lueur.sprite = ProceduralUI.RoundedRectShadow(rayon * k, Mathf.RoundToInt(f.FlouLueurCss * k),
-                                                              Ajuster(f.Lueur.Value.Resoudre(), fondCentre));
+                lueur.sprite = ProceduralUI.LueurDeCerne(rayon * k, Mathf.RoundToInt(f.FlouLueurCss * k),
+                                                         f.Lueur.Value.Resoudre(), fondCentre);
                 lueur.type = Image.Type.Sliced;
                 pose.AjouterEchelle(lueur, k);
                 pose.AjouterInset(lueur.rectTransform, f.Inset - f.FlouLueurCss);

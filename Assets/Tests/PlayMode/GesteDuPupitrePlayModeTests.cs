@@ -1,8 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
@@ -12,7 +14,8 @@ using Object = UnityEngine.Object;
 namespace MafiaCleanCity.CityMap.Tests
 {
     // ② lot 2 (2026-09-23, écart ② `c4520078`, cadres 39, 40, 41, 43) — UN GESTE SELON L'ÉTAT du pupitre, sans réseau :
-    //   G1  la table des états : la cuisson prime (une cuve qui tourne n'appelle aucun geste, même étagère vide) ; à IDLE l'étagère décide ;
+    //   G1  la table des états (420 cas) : la cuisson prime (une cuve qui tourne n'appelle aucun geste, même étagère vide) ; à IDLE, et à
+    //       DONE caisses vides, l'étagère décide ; DONE caisses pleines ⇒ faire sortir PUIS la cuisson suivante (G10 à G12) ;
     //       cuisson non lue ou hors domaine ⇒ aucun geste
     //   G2  étagère vide ⇒ UN bouton « Commander du {précurseur SERVI} » (la clé dérive du précurseur servi) + « il en faut avant de
     //       rallumer » ; pas d'« Allumer ». L'Ash commande AUSSI (le back accepte les 6 précurseurs, 23/09) ; le mot vient de la famille
@@ -20,7 +23,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   G3  « Allumer le feu » : le `lab` Brindle sans passes ; le `specialized_lab` Ash avec sa réplique, « Passes » (4 crans = 0..3,
     //       tranché (e)) et « ça consomme un lot de lys de verre »
     //   G4  en cuisson : AUCUN bouton du pupitre, le refus DIT avant (« Rien à faire ici. », « Repassez quand ce sera tiré »)
-    //   G5  prêt : « Faire sortir la marchandise » MÈNE à ㉘ Distribution (f2 26/09 : plus de bouton éteint), « vers les coursiers »
+    //   G5  prêt : « Faire sortir la marchandise », « vers le coin de vente » (l'envoi lui-même : FaireSortirPlayModeTests)
     //   G6  les passes : crans et compte suivent le réglage ; le compte passe par la clé ICU servie `building.bloc.passes_compte`
     //   G7  chaque état demande EXACTEMENT ses clés servies de la table 37 (aucune clé inventée par le client)
     //   G8  ② lot 3 (cadre 44) : la charge SUPPLY_SOURCING retirée au joueur (DELEGATED ou RETIRED : tout sauf SELF, comme le garde
@@ -37,6 +40,7 @@ namespace MafiaCleanCity.CityMap.Tests
         [TearDown]
         public void TearDown()
         {
+            LogAssert.ignoreFailingMessages = false;
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             I18nCatalog.Oublier();
@@ -50,7 +54,7 @@ namespace MafiaCleanCity.CityMap.Tests
         };
 
         private (BuildingCardController fiche, Transform racine) Rendre(string type, string feu, string etagere, string precurseur,
-                                                                       int passes = 0, string etatAppro = null, bool avecLieutenant = true)
+                                                                       int passes = 0, string etatAppro = null, bool avecLieutenant = true, string produit = null)
         {
             var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));   // un Canvas À NOUS : aucun ne fuit
             montes.Add(host);
@@ -58,7 +62,7 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetBaseUrl("http://127.0.0.1:9");
             fiche.SetMountParent(host.transform);
             fiche.SetRefiningPasses(passes);   // avant le rendu : le sélecteur lit ce réglage
-            fiche.RendrePourTest(Carte(type), null,
+            fiche.RendrePourTest(Carte(type), produit == null ? null : new StorageDto { building = "b-lab", product_band = produit },
                 feu == null ? null : new LabCookDto { building = "b-lab", cook_stage_band = feu },
                 etagere == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = etagere, precursor_type = precurseur },
                 charges: etatAppro == null ? null : Charges(("SUPPLY_SOURCING", etatAppro), ("ROUTE_ASSIGNMENT", "SELF")),
@@ -82,25 +86,74 @@ namespace MafiaCleanCity.CityMap.Tests
         private static string[] Lignes(Transform r, string nom) =>
             r.GetComponentsInChildren<TextMeshProUGUI>(true).Where(t => t.name == nom).Select(t => t.text).ToArray();
 
+        // La table du 22/12/2026 (« recuire »), ÉCRITE À LA MAIN : (feu, produit) ⇒ premier geste, second geste. Une lettre par colonne,
+        // étagère NONE, LOW, MEDIUM, HIGH, non lue, chacune tenue puis déléguée. A Allumer · C Commander · D délégué · K en cuisson ·
+        // S faire sortir · « . » aucun.
+        private static readonly (string feu, string produit, string geste, string second)[] Table =
+        {
+            ("EARLY", "NONE", "KKKKKKKKKK", ".........."),
+            ("EARLY", "LOW", "KKKKKKKKKK", ".........."),
+            ("EARLY", "MEDIUM", "KKKKKKKKKK", ".........."),
+            ("EARLY", "HIGH", "KKKKKKKKKK", ".........."),
+            ("EARLY", null, "KKKKKKKKKK", ".........."),
+            ("EARLY", "__HORS__", "KKKKKKKKKK", ".........."),
+            ("MID", "NONE", "KKKKKKKKKK", ".........."),
+            ("MID", "LOW", "KKKKKKKKKK", ".........."),
+            ("MID", "MEDIUM", "KKKKKKKKKK", ".........."),
+            ("MID", "HIGH", "KKKKKKKKKK", ".........."),
+            ("MID", null, "KKKKKKKKKK", ".........."),
+            ("MID", "__HORS__", "KKKKKKKKKK", ".........."),
+            ("LATE", "NONE", "KKKKKKKKKK", ".........."),
+            ("LATE", "LOW", "KKKKKKKKKK", ".........."),
+            ("LATE", "MEDIUM", "KKKKKKKKKK", ".........."),
+            ("LATE", "HIGH", "KKKKKKKKKK", ".........."),
+            ("LATE", null, "KKKKKKKKKK", ".........."),
+            ("LATE", "__HORS__", "KKKKKKKKKK", ".........."),
+            ("IDLE", "NONE", "CDAAAAAAAA", ".........."),
+            ("IDLE", "LOW", "CDAAAAAAAA", ".........."),
+            ("IDLE", "MEDIUM", "CDAAAAAAAA", ".........."),
+            ("IDLE", "HIGH", "CDAAAAAAAA", ".........."),
+            ("IDLE", null, "CDAAAAAAAA", ".........."),
+            ("IDLE", "__HORS__", "CDAAAAAAAA", ".........."),
+            ("DONE", "NONE", "CDAAAAAAAA", ".........."),
+            ("DONE", "LOW", "SSSSSSSSSS", "CDAAAAAAAA"),
+            ("DONE", "MEDIUM", "SSSSSSSSSS", "CDAAAAAAAA"),
+            ("DONE", "HIGH", "SSSSSSSSSS", "CDAAAAAAAA"),
+            ("DONE", null, "SSSSSSSSSS", "CDAAAAAAAA"),
+            ("DONE", "__HORS__", "SSSSSSSSSS", "CDAAAAAAAA"),
+            (null, "NONE", "..........", ".........."),
+            (null, "LOW", "..........", ".........."),
+            (null, "MEDIUM", "..........", ".........."),
+            (null, "HIGH", "..........", ".........."),
+            (null, null, "..........", ".........."),
+            (null, "__HORS__", "..........", ".........."),
+            ("__HORS__", "NONE", "..........", ".........."),
+            ("__HORS__", "LOW", "..........", ".........."),
+            ("__HORS__", "MEDIUM", "..........", ".........."),
+            ("__HORS__", "HIGH", "..........", ".........."),
+            ("__HORS__", null, "..........", ".........."),
+            ("__HORS__", "__HORS__", "..........", ".........."),
+        };
+
         [Test]
         public void G1_LaTableDesEtats()
         {
-            Assert.AreEqual(Geste.Commander, BuildingCardController.GesteSelonLEtat("IDLE", "NONE"));
-            foreach (string s in new[] { "LOW", "MEDIUM", "HIGH" })
-                Assert.AreEqual(Geste.Allumer, BuildingCardController.GesteSelonLEtat("IDLE", s), s);
-            Assert.AreEqual(Geste.Allumer, BuildingCardController.GesteSelonLEtat("IDLE", null),
-                "étagère non lue : le serveur tranche (422), le client n'invente pas un vide");
-            foreach (string f in new[] { "EARLY", "MID", "LATE" })
-            foreach (string s in new[] { "NONE", "HIGH", null })
-                Assert.AreEqual(Geste.EnCuisson, BuildingCardController.GesteSelonLEtat(f, s), $"{f}/{s} : la cuisson prime");
-            Assert.AreEqual(Geste.FaireSortir, BuildingCardController.GesteSelonLEtat("DONE", "NONE"));
-            // ② lot 3 : la délégation ne remplace QUE « Commander » — le seul geste que le garde SUPPLY_SOURCING refuse
-            Assert.AreEqual(Geste.ApprovisionnementDelegue, BuildingCardController.GesteSelonLEtat("IDLE", "NONE", true));
-            Assert.AreEqual(Geste.Allumer, BuildingCardController.GesteSelonLEtat("IDLE", "LOW", true));
-            Assert.AreEqual(Geste.EnCuisson, BuildingCardController.GesteSelonLEtat("MID", "NONE", true));
-            Assert.AreEqual(Geste.FaireSortir, BuildingCardController.GesteSelonLEtat("DONE", "NONE", true));
-            foreach (string f in new[] { null, "", "__HORS_DOMAINE__" })
-                Assert.AreEqual(Geste.Aucun, BuildingCardController.GesteSelonLEtat(f, "HIGH"), $"« {f} » : aucun geste");
+            string[] etageres = { "NONE", "LOW", "MEDIUM", "HIGH", null };
+            var lettre = new Dictionary<char, Geste> { ['A'] = Geste.Allumer, ['C'] = Geste.Commander, ['D'] = Geste.ApprovisionnementDelegue,
+                                                       ['K'] = Geste.EnCuisson, ['S'] = Geste.FaireSortir, ['.'] = Geste.Aucun };
+            int cas = 0;
+            foreach (var (feu, produit, geste, second) in Table)
+            for (int c = 0; c < 10; c++, cas++)
+            {
+                string etagere = etageres[c / 2]; bool delegue = c % 2 == 1;
+                string qui = $"feu {feu ?? "non lu"} · produit {produit ?? "non lu"} · étagère {etagere ?? "non lue"} · délégué {delegue}";
+                Assert.AreEqual(lettre[geste[c]], BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue), qui);
+                Assert.AreEqual(lettre[second[c]], BuildingCardController.SecondGeste(feu, etagere, produit, delegue), "second · " + qui);
+            }
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.GesteSelonLEtat("", "HIGH", "LOW", false), "feu vide : non lu");
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.SecondGeste("", "HIGH", "LOW", false));
+            Assert.AreEqual(420, cas, "7 feux × 5 étagères × 6 produits × 2 délégations");
+            Assert.AreEqual(42, Table.Select(l => (l.feu, l.produit)).Distinct().Count(), "aucune ligne en double");
         }
 
         [Test]
@@ -159,17 +212,16 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
-        public void G5_Pret_FaireSortir_MeneALaDistribution()
+        public void G5_Pret_FaireSortir_VersLeCoinDeVente()
         {
             var (fiche, r) = Rendre("lab", "DONE", "LOW", "PYRALIN");
             Assert.AreEqual(Geste.FaireSortir, fiche.GesteDuPupitreAffiche);
-            Transform sortir = Boutons(r).Single();
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_allumer_le_feu" }, Boutons(r).Select(b => b.name).ToArray(),
+                "caisses non lues : faire sortir d'abord, et la cuisson suivante reste possible");
+            Transform sortir = Boutons(r).First();
             Assert.AreEqual("Faire sortir la marchandise", Texte(sortir));
-            // f2 (26/09) : plus de bouton éteint — le geste MÈNE à ㉘ Distribution, l'écran des coursiers qui porte l'envoi
             Assert.IsTrue(sortir.GetComponent<Button>().interactable, "un geste vivant, jamais un bouton éteint");
-            sortir.GetComponent<Button>().onClick.Invoke();
-            Assert.AreEqual(1, fiche.OuverturesDeLaDistribution, "le toucher ouvre ㉘");
-            CollectionAssert.AreEqual(new[] { "vers les coursiers" }, Lignes(r, "Bloc"));
+            CollectionAssert.AreEqual(new[] { "vers le coin de vente" }, Lignes(r, "Bloc"));
 
             var (aucun, ra) = Rendre("lab", null, "LOW", "PYRALIN");
             Assert.AreEqual(Geste.Aucun, aucun.GesteDuPupitreAffiche);
@@ -208,7 +260,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 [("lab", "MID", "LOW")] = new[] { "building.bloc.rien_a_faire_ici", "building.bloc.repassez_quand_ce_sera_tire", "famille.archetype.cuisinier",
                     "building.replique.ca_monte_comme_il_faut_si_j_ouvre_maintenant_je_perds_tout",
                     "building.replique.et_ne_me_lancez_pas_une_deuxieme_cuve_tant_que_celle_la_tourne" },
-                [("lab", "DONE", "LOW")] = new[] { "building.action.faire_sortir_la_marchandise", "building.bloc.vers_les_coursiers", "famille.archetype.cuisinier",
+                [("lab", "DONE", "LOW")] = new[] { "building.action.faire_sortir_la_marchandise", "building.action.allumer_le_feu", "building.bloc.vers_le_coin_de_vente", "famille.archetype.cuisinier",
                     "building.replique.c_est_tire_ca_ne_peut_pas_dormir_ici_chaque_nuit_que_ca_reste_c_est_une_nuit_de_trop" },
             };
             // Le FOND : les clés du reste de la fiche, mesurées sur la MÊME fiche sans cuisson lue (aucun geste), puis retirées ; seule
@@ -240,6 +292,69 @@ namespace MafiaCleanCity.CityMap.Tests
                 "building.bloc.reprendre_la_main_se_fait_depuis_la_famille_pas_depuis_le_labo",
             }, Libelle.ClesEnRepli.Where(k => !fondDelegue.Contains(k) && k != "building.row.le_feu" && !k.StartsWith("building.cook_stage.")).ToArray(),
                 "délégué : les clés du cadre 44, exactement — et PAS `building.commande.*`");
+        }
+
+        private static string[] Noms(Transform r) => Boutons(r).Select(b => b.name).ToArray();
+        private const string CestTire = "«\u00A0C’est tiré. Ça ne peut pas dormir ici — chaque nuit que ça reste, c’est une nuit de trop.\u00A0»";
+
+        // « Recuire » (22/12/2026) : DONE reste servi jusqu'à la cuisson suivante — sans ces gestes, un labo ne cuisait qu'une fois.
+        [Test]
+        public void G10_Pret_CaissesVides_LeLaboEstAuRepos_FeuEteint()
+        {
+            var (fiche, r) = Rendre("lab", "DONE", "LOW", "PYRALIN", produit: "NONE");
+            CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Noms(r));
+            Assert.AreEqual(Geste.Aucun, fiche.SecondGesteAffiche);
+            Transform feu = r.GetComponentsInChildren<Transform>(true).First(t => t.name == "Row_le_feu");
+            Assert.AreEqual("Éteint", feu.Find("Value").GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual(1, feu.Find("Crans").Cast<Transform>().Count(c => c.name == "CranAllume"));
+        }
+
+        [Test]
+        public void G11_Pret_CaissesPleines_FaireSortirPuisLaCuissonSuivante()
+        {
+            var (allume, ra) = Rendre("lab", "DONE", "LOW", "PYRALIN", produit: "MEDIUM");
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_allumer_le_feu" }, Noms(ra));
+            Assert.AreEqual(Geste.Allumer, allume.SecondGesteAffiche);
+
+            var (_, rc) = Rendre("lab", "DONE", "NONE", "PYRALIN", produit: "MEDIUM");
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_commander" }, Noms(rc));
+
+            var (_, rd) = Rendre("lab", "DONE", "NONE", "PYRALIN", etatAppro: "DELEGATED", produit: "MEDIUM");
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise" }, Noms(rd), "la commande est au lieutenant");
+            CollectionAssert.AreEqual(new[] { "vers le coin de vente", "Vous ne passez plus les commandes vous-même.",
+                                              "Reprendre la main se fait depuis la Famille, pas depuis le labo." }, Lignes(rd, "Bloc"));
+            CollectionAssert.AreEqual(new[] { CestTire }, Lignes(rd, "Replique"), "une seule voix par état : pas la réplique du second geste");
+        }
+
+        // Revue ⊥ r1 : la commande part ou non, mais la relecture échoue (port fermé) — aucun bouton de l'ancien état ne doit rester.
+        [UnityTest]
+        public IEnumerator G13_RelectureEnEchec_PlusAucunBouton_LaPhraseReste_UnSecondToucherEstIgnore()
+        {
+            LogAssert.ignoreFailingMessages = true;   // « [BuildingCard] load failed » est attendu
+            var (fiche, r) = Rendre("lab", "IDLE", "NONE", "PYRALIN");
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
+            Assert.AreEqual(1, Boutons(r).Length, "contrôle : « Commander » est posé");
+            IEnumerator premier = fiche.OrderPrecursor("PYRALIN"), second = fiche.OrderPrecursor("PYRALIN");
+            Assert.IsTrue(premier.MoveNext(), "le premier toucher part");
+            Assert.IsFalse(second.MoveNext(), "le second, dans la même trame, est ignoré");
+            yield return premier.Current;
+            while (premier.MoveNext()) yield return premier.Current;
+            yield return null;   // l'ancienne barre d'actions est détruite en fin de trame
+            Assert.IsNotNull(fiche.CardError, "contrôle : la relecture a échoué");
+            Assert.IsEmpty(Boutons(r));
+            Assert.AreEqual("Impossible de commander.", r.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
+            IEnumerator apres = fiche.OrderPrecursor("PYRALIN");
+            Assert.IsTrue(apres.MoveNext(), "le verrou est retombé");
+            (apres as System.IDisposable)?.Dispose();
+        }
+
+        [Test]
+        public void G12_Ash_Pret_LesPassesSontOffertes_SansSecondeVoix()
+        {
+            var (_, r) = Rendre("specialized_lab", "DONE", "LOW", "GLASS_LILY", produit: "MEDIUM");
+            CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Noms(r), "l'Ash ne sort pas vers la rue");
+            Assert.IsNotNull(r.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Row_passes"), "les passes de la cuisson suivante");
+            CollectionAssert.AreEqual(new[] { CestTire }, Lignes(r, "Replique"));
         }
 
         [Test]

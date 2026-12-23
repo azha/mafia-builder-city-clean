@@ -706,6 +706,11 @@ namespace MafiaCleanCity.CityMap.Tests
         //       avant le run). L'identité explicite y est VOULUE : la surcharge d'environnement remplacerait le compte préparé par
         //       le compte de démo ou de capture, et la planche photographierait un autre état que celui qu'elle annonce.
         //   ⇒ 11 appels sur 8 fichiers (recomptés au grep le 12/11, hors ce fichier).
+        //   C (ajout, intégration 23/12) — PlanchesGestesDuJourCapturePlayModeTests.cs (1 ; f7532227, 21/12) et
+        //       AutonomyBipeurCapturePlayModeTests.cs (1 ; planches ㉔ du 22/12) : compte NEUF inscrit par le test
+        //       (`SignUp` d'un SafeCallsign) juste avant `shell.SetIdentity`. L'identité explicite est voulue : la
+        //       surcharge d'environnement ouvrirait le compte de démo au lieu du compte neuf.
+        //   ⇒ 13 appels sur 10 fichiers (recomptés au grep le 23/12, hors ce fichier).
         // Les 4 appels de VuePrincipaleCapturePlayModeTests ont été retirés volontairement : les
         // captures doivent photographier le compte servi, pas quatre comptes frais et vides. La
         // garde n'avait pas été rebasée sur ce retrait pourtant explicite (146e5198).
@@ -723,9 +728,11 @@ namespace MafiaCleanCity.CityMap.Tests
             "PlayMode/ParcoursJoueurNeufCapturePlayModeTests.cs",
             "PlayMode/PlanchesParEcranCapturePlayModeTests.cs",
             "PlayMode/EntreesL1CapturePlayModeTests.cs",
+            "PlayMode/PlanchesGestesDuJourCapturePlayModeTests.cs",
+            "PlayMode/AutonomyBipeurCapturePlayModeTests.cs",
         };
 
-        private const int ExpectedExplicitIdentityOverrideCount = 11;
+        private const int ExpectedExplicitIdentityOverrideCount = 13;
 
         // Chemin, relatif à Assets/Tests, du fichier hébergeant CE scanner et ses `[TestCase]`
         // fabriqués — voir ScanDirectoryExcludingFile ci-dessus.

@@ -1,0 +1,36 @@
+ref 2102     (1080, 2102)
+p2400        (1080, 2400)
+p1920        (1080, 1920)
+p1920_bas    (1080, 1920)
+histo 2400   (1080, 2400)
+choisi 2400  (1080, 2400)
+
+=== ASCENSEUR : colonne claire isolee a droite (x>1040), hors fond ===
+ref 2102     ascenseur x[1077..1079] largeur=3 px  y[315..2050] hauteur=1736  teinte=(58, 67, 86)
+p2400        aucun ascenseur detecte
+p1920        ascenseur x[1071..1074] largeur=4 px  y[410..1215] hauteur=806  teinte=(131, 122, 102)
+p1920_bas    ascenseur x[1071..1074] largeur=4 px  y[601..1405] hauteur=805  teinte=(131, 122, 102)
+histo 2400   ascenseur x[1071..1074] largeur=4 px  y[511..1571] hauteur=1061  teinte=(131, 122, 102)
+choisi 2400  aucun ascenseur detecte
+
+=== GOUTTIERE : bords gauche/droit des cartes, en % de la largeur ===
+ref 2102     y=1106  carte x[55..1024] l=970  gouttiere gauche=5.09 %  droite=5.09 %
+p2400        y=1178  carte x[55..1024] l=970  gouttiere gauche=5.09 %  droite=5.09 %
+p1920        y=1077  carte x[56..1023] l=968  gouttiere gauche=5.19 %  droite=5.19 %
+p1920_bas    y=847  carte x[51..1028] l=978  gouttiere gauche=4.72 %  droite=4.72 %
+histo 2400   y=1227  pas de trait de carte a cette rangee (segments=0)
+choisi 2400  y=1178  carte x[55..1024] l=970  gouttiere gauche=5.09 %  droite=5.09 %
+
+=== PROPORTIONS VERTICALES (frontiere decor->corps, en % de la hauteur) ===
+ref 2102     corps a y=434 = 20.65 % de la hauteur
+p2400        corps a y=504 = 21.00 % de la hauteur
+p1920        corps a y=403 = 20.99 % de la hauteur
+p1920_bas    corps a y=403 = 20.99 % de la hauteur
+histo 2400   corps a y=504 = 21.00 % de la hauteur
+choisi 2400  corps a y=504 = 21.00 % de la hauteur
+
+=== CE QUI EST COUPE AU BAS DE LA ZONE DEFILANTE ===
+p1920        derniere rangee du corps y=1390 : 19/978 px clairs (>60) -> du contenu est tranche par le bord
+p1920_bas    derniere rangee du corps y=1390 : 0/978 px clairs (>60) -> rien de tranche
+histo 2400   derniere rangee du corps y=2172 : 0/978 px clairs (>60) -> rien de tranche
+p2400        derniere rangee du corps y=1891 : 0/978 px clairs (>60) -> rien de tranche

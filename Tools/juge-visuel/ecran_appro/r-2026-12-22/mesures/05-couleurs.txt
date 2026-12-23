@@ -1,0 +1,21 @@
+ref48   = reference-1080x2102.png  (1080, 2102)
+ref154  = cadre-154.png  (1080, 2102)
+cap     = E03_Chanedappro_1080x2400.png  (1080, 2400)
+capbas  = E03_Chanedappro_bas_1080x2400.png  (1080, 2400)
+
+papier du bon (aplat)            réf (239, 231, 214)    jeu (239, 231, 214)    Δ (0, 0, 0)    max 0
+fond d'écran sous le bon         réf (21, 19, 16)       jeu (22, 20, 17)       Δ (1, 1, 1)    max 1
+plaque de titre d'écran          réf (30, 27, 22)       jeu (28, 28, 22)       Δ (2, 1, 0)    max 2
+fond de la bande basse           réf (20, 26, 33)       jeu (22, 28, 34)       Δ (2, 2, 1)    max 2
+intérieur du cadre du geste      réf (36, 28, 17)       jeu (34, 28, 13)       Δ (2, 0, 4)    max 4
+trait du cadre du geste          réf (90, 74, 42)       jeu (90, 73, 42)       Δ (0, 1, 0)    max 1
+
+— panneau « La chaîne » : maquette (cadre 154) vs jeu (planche « bas ») —
+fond de carte de maillon         réf (34, 31, 26)       jeu (34, 28, 28)       Δ (0, 3, 2)    max 3
+point d'état (vert)              réf (143, 181, 154)    jeu (143, 181, 154)    Δ (0, 0, 0)    max 0
+
+— encre d'un nom de maillon : le pixel le PLUS clair d'une fenêtre sur un glyphe —
+   nom du maillon               réf (239, 230, 212)  jeu (239, 230, 212)  Δ (0, 0, 0)
+
+CONTRÔLE NÉGATIF — le filet doré du jeu à y=141 contre le même point de la maquette :
+   maquette (9, 14, 22)   jeu (176, 141, 61)   Δ (167, 127, 39)

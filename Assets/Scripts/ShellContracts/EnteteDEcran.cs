@@ -22,6 +22,10 @@ namespace MafiaCleanCity.Shell
         /// <summary>L'encre du titre : `#f0dfc4` (mesurée sur la référence ; le jeton le plus proche, hudCreme `#eae0c8`, est à 8/255).</summary>
         public static Color TitreEncre => new Color32(0xf0, 0xdf, 0xc4, 255);
 
+        /// <summary>Les encres CHAUDES du sous-titre, `.entete p` de la maquette : ㉚ `#9a8f78`, ㉘ `#9a8a6a` (le client posait l'encre froide du jeton secondaire).</summary>
+        public static Color SousTitreAppro => new Color32(0x9a, 0x8f, 0x78, 255);
+        public static Color SousTitreDistribution => new Color32(0x9a, 0x8a, 0x6a, 255);
+
         /// <summary>Une palette de bandeau : la plaque pleine largeur et le filet bas (mesurés par le juge sur chaque référence).</summary>
         public readonly struct Palette
         {

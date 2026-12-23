@@ -1,0 +1,27 @@
+== m7 — couche globale du CORPS ==
+   [ouvert] reference-1080x2102.png                                        (1080, 2102)
+
+   RÉFÉRENCE  (y 434..2090, 1788480 px)
+      palette : (32, 26, 20) 85.2%  (240, 234, 221) 10.7%  (74, 51, 24) 1.1%  (93, 72, 43) 0.7%  (140, 103, 36) 0.7%  (57, 67, 87) 0.6%  (42, 53, 67) 0.5%  (148, 135, 104) 0.5%
+      luminance moyenne 54.07   médiane 29.48   densité d'encre (lum>60) 15.01 %
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+
+   JEU (128-2400)  (y 504..2150, 1777680 px)
+      palette : (33, 26, 20) 85.6%  (240, 234, 221) 10.8%  (89, 73, 44) 1.0%  (107, 99, 85) 0.7%  (72, 54, 26) 0.6%  (138, 106, 34) 0.6%  (42, 53, 64) 0.4%  (147, 134, 107) 0.4%
+      luminance moyenne 54.56   médiane 29.11   densité d'encre (lum>60) 15.23 %
+
+-- rythme vertical : grandes frontières, en %% de la hauteur du corps --
+   frontière                    réf y (% corps)        jeu y (% corps)      delta %
+   haut de la bande de titre      434 (  0.0 %)          504 (  0.0 %)      +0.0
+   filet sous la bande            604 ( 10.3 %)          674 ( 10.3 %)      +0.1
+   haut du panneau crème          643 ( 12.6 %)          714 ( 12.8 %)      +0.1
+   bas du panneau crème           840 ( 24.5 %)          911 ( 24.7 %)      +0.2
+   intitulé de section            874 ( 26.6 %)          948 ( 27.0 %)      +0.4
+   haut carte 1                   922 ( 29.5 %)          997 ( 30.0 %)      +0.5
+   bas carte 4                   1633 ( 72.4 %)         1698 ( 72.5 %)      +0.1
+   filet haut barre basse        1780 ( 81.3 %)         1893 ( 84.4 %)      +3.1
+   haut du bouton                1938 ( 90.8 %)         1994 ( 90.5 %)      -0.3
+
+-- contrôles --
+   part du crème : réf 9.81 %   jeu 9.87 %   delta +0.06 pt -> OK
+   contrôle NÉGATIF hauteur de la barre basse : réf 310 px, jeu 257 px -> DISCRIMINE

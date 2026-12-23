@@ -1,0 +1,388 @@
+##################### 01-reperes-et-echelle.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Cadre or du panneau principal ==
+  ref : montants or a y=1200 -> [(21, 23, 3), (1056, 1058, 3)]
+  jeu : montants or a y=1500 -> [(18, 21, 4), (1058, 1061, 4)]
+  ref  : panneau x 21..1058  (largeur exterieure 1038)
+  jeu  : panneau x 18..1061  (largeur exterieure 1044)
+   largeur exterieure du panneau (CONTROLE POSITIF)     ref=1038 px   jeu=1044 px   delta=6 px     tol=16 px  EGAL
+         16 px = 1,5 %% de 1080 (tolerance de position/taille du mandat)
+
+== Bords horizontaux du panneau ==
+  ref haut : [(445, (31, 34, 37)), (452, (176, 141, 62)), (455, (11, 16, 22))]
+  jeu haut : [(515, (40, 39, 37)), (522, (176, 141, 62)), (525, (142, 114, 53)), (526, (10, 14, 22)), (529, (22, 26, 32))]
+  ref  : bord haut y=452..454 ; bord bas y=2076..2078
+  jeu  : bord haut y=522..525 ; bord bas y=2379..2381 (voir 05)
+
+== Repere retenu ==
+  Ancre = coin haut-gauche du cadre or.  ref (21,452)  ->  jeu (18,522)
+  Echelle horizontale = 1044/1038 = 1.0058  => px bruts comparables en X.
+  Offset vertical de l'ancre = +70 px. L'image de jeu est 298 px plus haute :
+  toute distance verticale est lue EN INTERNE a une zone, jamais en y absolu.
+
+== CONTROLE NEGATIF ==
+   hauteur de l'image (doit sortir ECART)               ref=2102 px   jeu=2400 px   delta=298 px   tol=16 px  ECART
+
+== Couleurs-reperes (contoles positifs) ==
+  filet or sous le titre : ref (176, 141, 62) / jeu (176, 141, 61)
+  bord fin de plaque     : ref (42, 54, 72) / jeu (42, 53, 73)
+  montant or du panneau  : ref (176, 141, 62) / jeu (176, 141, 62)
+   filet or canal R                                     ref=176       jeu=176       delta=0        tol=6      EGAL
+   filet or canal G                                     ref=141       jeu=141       delta=0        tol=6      EGAL
+   filet or canal B                                     ref=62        jeu=61        delta=1        tol=6      EGAL
+
+##################### 02-plateau-titre.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Bornes verticales du plateau (colonne x=70, ruptures > 8) ==
+  ref : [(455, (11, 16, 22)), (458, (13, 19, 28)), (459, (17, 24, 35)), (481, (42, 54, 72)), (484, (25, 31, 40)), (487, (18, 24, 34)), (488, (11, 17, 27)), (640, (176, 141, 62)), (647, (17, 22, 32)), (679, (42, 54, 72)), (682, (17, 27, 34))]
+  jeu : [(525, (142, 114, 53)), (526, (10, 14, 22)), (529, (14, 21, 32)), (532, (42, 53, 73)), (536, (25, 31, 40)), (539, (11, 17, 27)), (635, (176, 141, 61)), (643, (14, 21, 32)), (672, (42, 53, 73)), (675, (14, 21, 32))]
+  ref : bord haut de plaque 481..483 · filet or 640..646 (7 px) · plaque haute de 159 px
+  jeu : bord haut de plaque 532..535 · filet or 635..642 (8 px) · plaque haute de 103 px
+   hauteur du plateau de titre                          ref=159 px    jeu=103 px    delta=56 px    tol=16 px  ECART
+   epaisseur du filet or                                ref=7 px      jeu=8 px      delta=1 px     tol=2 px   EGAL
+
+== Profil de lignes : ou est l'encre dans le plateau ==
+  ref bandes d'encre (debut,fin,hauteur) : [(515, 560, 46), (589, 608, 20), (640, 646, 7)]
+  jeu bandes d'encre (debut,fin,hauteur) : [(545, 590, 46), (616, 642, 27)]
+
+== Titre « La vente » ==
+  ref bbox (349, 515, 718, 560, 370, 46, 4680) couleur (242, 201, 107)
+  jeu bbox (359, 545, 720, 590, 362, 46, 4914) couleur (242, 201, 106)
+   hauteur de capitale du titre (CONTROLE POSITIF)      ref=46 px     jeu=46 px     delta=0 px     tol=2 px   EGAL
+   largeur d'encre du titre                             ref=370 px    jeu=362 px    delta=8 px     tol=16 px  EGAL
+
+== Sous-titre « QUI VEND, ET CE QU'IL Y A DANS LA CAISSE » ==
+  ref bbox (102, 589, 969, 608, 868, 20, 4271) couleur (185, 173, 146)
+  jeu bbox (244, 616, 835, 633, 592, 18, 3155) couleur (185, 173, 146)
+  ref : encre sur 868 px = 83.6 % de la largeur du panneau (1038)
+  jeu : encre sur 592 px = 56.7 % de la largeur du panneau (1044)
+   largeur d'encre du sous-titre (CONTROLE NEGATIF)     ref=868 px    jeu=592 px    delta=276 px   tol=16 px  ECART
+
+== Graisse du sous-titre : largeur des futs sur une ligne a mi-hauteur ==
+  ref y=597 : 21 futs, largeurs [4, 4, 5, 4, 4, 5, 5, 11, 5, 4, 4, 5], mediane 4 px
+  jeu y=625 : 23 futs, largeurs [3, 3, 3, 3, 3, 3, 3, 12, 3, 3, 3, 3], mediane 3 px
+
+== COLLISION sous-titre / filet or ==
+  ref : ligne de base du sous-titre y=605 · encre non-or la plus basse y=608 · haut du filet y=640
+       -> l'encre descend jusqu'a 32 px AU-DESSUS de le haut du filet
+       -> blanc entre la ligne de base et le filet : 35 px
+  jeu : ligne de base du sous-titre y=635 · encre non-or la plus basse y=639 · haut du filet y=635
+       -> l'encre descend de 5 px SOUS le haut du filet
+       -> blanc entre la ligne de base et le filet : 0 px
+   blanc ligne de base -> filet or                      ref=35 px     jeu=0 px      delta=35 px    tol=4 px   ECART
+
+== Jambage du premier glyphe « Q » de « QUI » ==
+  ref Q en x=102..135 : encre non-or sous la ligne de base jusqu'a y=608 (13 px) ;
+       or (filet) des y=640  -> jambage DEGAGE
+  jeu Q en x=244..271 : encre non-or sous la ligne de base jusqu'a y=639 (74 px) ;
+       or (filet) des y=635  -> jambage AVALE PAR LE FILET
+
+##################### 03-compteurs.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Boites des tuiles (bords verticaux a mi-hauteur) ==
+  ref y=735 : tuiles [(50, 361), (384, 695), (718, 1029)]
+       largeurs [312, 312, 312] · ecarts entre tuiles [23, 23]
+       marge gauche au panneau 29 px · marge droite 29 px
+  jeu y=712 : tuiles [(35, 347), (369, 748), (770, 1044)]
+       largeurs [313, 380, 275] · ecarts entre tuiles [22, 22]
+       marge gauche au panneau 17 px · marge droite 17 px
+  ref : trois tuiles EGALES ([312, 312, 312])
+  jeu : trois tuiles INEGALES ([313, 380, 275]) -> ecart max 105 px entre la plus large et la plus etroite
+   ecart de largeur entre tuiles (CONTROLE NEGATIF)     ref=0 px      jeu=105 px    delta=105 px   tol=16 px  ECART
+
+== Hauteur des tuiles (colonne x=70) ==
+  ref : bord haut 679..681 · bord bas 790..792 -> hauteur 114 px
+  jeu : bord haut 672..674 · bord bas 750..752 -> hauteur  81 px
+   hauteur de tuile                                     ref=114 px    jeu=81 px     delta=33 px    tol=16 px  ECART
+  ref : filet or (bas 646) -> tuile (679) = 33 px ; tuile (792) -> panneau liste (825) = 33 px
+  jeu : filet or (bas 642) -> tuile (672) = 30 px ; tuile (752) -> panneau liste (810) = 58 px
+   blanc tuiles -> panneau liste                        ref=33 px     jeu=58 px     delta=25 px    tol=4 px   ECART
+
+== Chiffre de la tuile 1 ==
+  ref « 03 » bbox (153, 701, 219, 739, 67, 39, 1352) couleur (127, 212, 217)
+  jeu « 01 » bbox (146, 679, 205, 715, 60, 37, 613) couleur (127, 212, 217)
+   hauteur du chiffre                                   ref=39 px     jeu=37 px     delta=2 px     tol=2 px   EGAL
+   cyan du chiffre canal R (CONTROLE POSITIF)           ref=127       jeu=127       delta=0        tol=6      EGAL
+   cyan du chiffre canal G (CONTROLE POSITIF)           ref=212       jeu=212       delta=0        tol=6      EGAL
+   cyan du chiffre canal B (CONTROLE POSITIF)           ref=217       jeu=217       delta=0        tol=6      EGAL
+
+== Graisse du chiffre : futs du « 0 » sur une ligne a mi-hauteur ==
+  ref y=721 : [(153, 162, 10), (174, 182, 9), (198, 216, 19), (234, 236, 3), (242, 246, 5)]
+  jeu y=697 : [(146, 150, 5), (163, 167, 5), (182, 186, 5), (203, 206, 4), (224, 228, 5)]
+  ref : futs du « 0 » 10 px et 9 px · jeu : 5 px et 5 px
+   largeur de fut du chiffre                            ref=10 px     jeu=5 px      delta=5 px     tol=2 px   ECART
+  taux de remplissage de la bbox du chiffre : ref 45.8% · jeu 26.8%
+   taux de remplissage du chiffre                       ref=45.8 %    jeu=26.8 %    delta=19 %     tol=5 %    ECART
+
+== Suffixe de fraction (« /6 » en ref, « /1 » en jeu) ==
+  ref « /6 » bbox (227, 715, 259, 741, 33, 27, 368) couleur (138, 151, 156)
+  jeu « /1 » bbox (207, 679, 233, 711, 27, 33, 264) couleur (127, 212, 217)
+  ref : suffixe a 69 % de la hauteur du chiffre, en gris-bleu (138,151,156) -> rang 2
+  jeu : suffixe a 89 % de la hauteur du chiffre, dans le MEME cyan -> rang 1
+
+== Libelle de la tuile 1 (« AU TRAVAIL ») ==
+  ref bbox (127, 761, 281, 774, 155, 14, 846) couleur (138, 151, 156)
+  jeu bbox (124, 730, 258, 747, 135, 18, 923) couleur (185, 173, 146)
+   hauteur de capitale du libelle                       ref=14 px     jeu=18 px     delta=4 px     tol=2 px   ECART
+   largeur d'encre du libelle (meme chaine)             ref=155 px    jeu=135 px    delta=20 px    tol=16 px  ECART
+   couleur du libelle canal R                           ref=138       jeu=185       delta=47       tol=6      ECART
+   couleur du libelle canal G                           ref=151       jeu=173       delta=22       tol=6      ECART
+   couleur du libelle canal B                           ref=156       jeu=146       delta=10       tol=6      ECART
+
+== Fond de la tuile 1 : profil horizontal a mi-hauteur du chiffre, DANS la tuile ==
+  (la mesure par anneaux d'un tour precedent etait fausse : des rayons de 58 a 115 px
+   depassent la tuile — 114 px de haut en ref, 81 px en jeu — et echantillonnaient le
+   plateau de titre et le filet or. On reste a l'interieur.)
+  ref y=721 : bord gauche (10, 15, 23) (lum 14.5) · bord droit (10, 14, 22) (lum 13.7) · a 20-50 px du chiffre (10, 14, 22) (lum 13.7)
+       -> amplitude gauche/droite dans la tuile : -0.8 de luminance
+  jeu y=697 : bord gauche (14, 20, 32) (lum 19.6) · bord droit (29, 30, 34) (lum 30.1) · a 20-50 px du chiffre (26, 28, 34) (lum 28.0)
+       -> amplitude gauche/droite dans la tuile : +10.5 de luminance
+  -> en ref le fond de tuile est un APLAT ; en jeu il varie en travers de la tuile.
+
+##################### 04-carte-dealer.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/vente/reference-ecoulement-clientele-1080x2102.png             (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Panneau de liste ==
+  ref107 : bord haut 825..827 · bord bas 1867..1869 -> hauteur 1045 px
+  ref171 : idem
+  jeu    : bord haut 810..813 · bord bas 2120..2122 -> hauteur 1313 px
+  (colonne x=60)
+  ref : [(820, (16, 22, 30)), (825, (42, 54, 72)), (828, (7, 8, 9))] ... [(1860, (7, 9, 9)), (1867, (42, 54, 72)), (1870, (15, 19, 22))]
+  jeu : [(805, (16, 21, 30)), (810, (42, 53, 73)), (814, (13, 13, 13))] ... [(2115, (13, 13, 13)), (2120, (42, 53, 73)), (2123, (14, 19, 22))]
+
+== Cartes de dealer (colonne x=90 : bords hauts et bas des cartes) ==
+  ref107  bords de carte aux y [854, 968, 982, 1096, 1110, 1224, 1238, 1370, 1384, 1498, 1512, 1627, 1867]
+  ref171  bords de carte aux y [854, 1000, 1014, 1161, 1175, 1322, 1335, 1482, 1496, 1672, 1685, 1800]
+  jeu     bords de carte aux y [835, 1271, 2120]
+  ref107 : 6 cartes · hauteurs 117,117,117,135,117,118 px · ecart entre cartes 12 px
+  ref171 : 6 cartes (avec ligne d'ecoulement) · 1re carte 854..1002 = 149 px
+  jeu    : 1 carte · 835..1273 = 439 px
+   hauteur de la carte (CONTROLE NEGATIF, temoin ref171) ref=149 px    jeu=439 px    delta=290 px   tol=16 px  ECART
+  marge haute dans le panneau de liste : ref 854-825 = 29 px · jeu 835-810 = 25 px
+   marge haute du panneau de liste                      ref=29 px     jeu=25 px     delta=4 px     tol=16 px  EGAL
+
+== Remplissage et bord de la carte ==
+  remplissage : ref (17, 24, 35) · jeu (13, 22, 34)
+  bord        : ref (42, 54, 72) · jeu (42, 53, 73)
+   remplissage de carte canal R                         ref=17        jeu=13        delta=4        tol=6      EGAL
+   remplissage de carte canal G                         ref=24        jeu=22        delta=2        tol=6      EGAL
+   remplissage de carte canal B                         ref=35        jeu=34        delta=1        tol=6      EGAL
+   bord de carte canal R                                ref=42        jeu=42        delta=0        tol=6      EGAL
+   bord de carte canal G                                ref=54        jeu=53        delta=1        tol=6      EGAL
+   bord de carte canal B                                ref=72        jeu=73        delta=1        tol=6      EGAL
+
+== DISPOSITION INTERNE : ou commencent les lignes de texte ==
+  (x de depart de l'encre, par ligne de la carte)
+  ref171 nom Oskar                bbox (212, 876, 316, 901, 105, 26, 1260)
+  ref171 meta lieu·coin·marge     bbox (213, 927, 573, 945, 361, 19, 1642)
+  ref171 ecoulement               bbox (212, 960, 341, 982, 130, 23, 707)
+  ref171 statut AU TRAVAIL        bbox (798, 905, 963, 920, 166, 16, 1113)
+  jeu    nom Sunniva              bbox (192, 884, 333, 909, 142, 26, 1811)
+  jeu    meta lieu·coin·marge     bbox (102, 950, 505, 971, 404, 22, 2577)
+  jeu    ecoulement               bbox (101, 997, 252, 1022, 152, 26, 1119)
+  jeu    statut au travail        bbox (854, 887, 977, 907, 124, 21, 855)
+
+  ref171 : pastille en COLONNE GAUCHE (x 124..175) ; nom, meta et ecoulement tous
+           alignes a x=212/213 — c.-a-d. EN RETRAIT de la pastille ;
+           statut cale a DROITE (termine a x=963, soit 1029-963=66 px du bord de carte).
+  jeu    : pastille EN LIGNE devant le nom ; nom a x=192, mais meta et ecoulement
+           retombent a x=101/102 — SOUS la pastille, plus en retrait du tout.
+   retrait du nom par rapport a la meta (ref : nul, jeu : 91 px) ref=-1 px     jeu=90 px     delta=91 px    tol=4 px   ECART
+
+== Pastille d'icone ==
+  ref171 bbox or (120, 918, 174, 952, 55, 35, 1888)
+  jeu    bbox or (106, 888, 160, 922, 55, 35, 1920)
+
+== Textes : hauteur et couleur ==
+  nom         ref (234, 224, 200) · jeu (234, 224, 200)
+   nom canal R                                          ref=234       jeu=234       delta=0        tol=6      EGAL
+   nom canal G                                          ref=224       jeu=224       delta=0        tol=6      EGAL
+   nom canal B                                          ref=200       jeu=200       delta=0        tol=6      EGAL
+  statut      ref (125, 179, 106) · jeu (125, 179, 106)
+   statut canal R                                       ref=125       jeu=125       delta=0        tol=6      EGAL
+   statut canal G                                       ref=179       jeu=179       delta=0        tol=6      EGAL
+   statut canal B                                       ref=106       jeu=106       delta=0        tol=6      EGAL
+  meta        ref (138, 151, 156) · jeu (185, 173, 146)
+   meta canal R                                         ref=138       jeu=185       delta=47       tol=6      ECART
+   meta canal G                                         ref=151       jeu=173       delta=22       tol=6      ECART
+   meta canal B                                         ref=156       jeu=146       delta=10       tol=6      ECART
+  ecoulement  ref (185, 173, 146) · jeu (185, 173, 146)
+   ecoulement canal R                                   ref=185       jeu=185       delta=0        tol=6      EGAL
+   ecoulement canal G                                   ref=173       jeu=173       delta=0        tol=6      EGAL
+   ecoulement canal B                                   ref=146       jeu=146       delta=0        tol=6      EGAL
+
+== Statut : casse et chasse ==
+  ref171 « AU TRAVAIL » bbox (798, 905, 963, 920, 166, 16, 1113)  (capitales, interlettrage large)
+  jeu    « au travail » bbox (854, 887, 977, 907, 124, 21, 855)  (bas de casse, interlettrage nul)
+  ref : hauteur 16 px = hauteur de CAPITALE ; jeu : 21 px = hauteur d'ASCENDANTE
+  ref : 10 signes sur 166 px = 16,6 px/signe · jeu : 10 signes sur 124 px = 12,4 px/signe
+   chasse du statut (meme chaine, meme rang)            ref=166 px    jeu=124 px    delta=42 px    tol=16 px  ECART
+
+== Jauge de caisse (4 plots) et jauge de marge ==
+  ref171 : plots de caisse CALES A DROITE sous le statut, dores
+  jeu    : plots de caisse en ligne etiquetee « Caisse ... plus rien », a gauche
+  ref171 plots de caisse a y=940 : [(808, 843, 36), (849, 884, 36), (890, 925, 36), (931, 966, 36)]
+  jeu    plots de caisse a y=1058 : [(205, 240, 36), (246, 281, 36), (287, 322, 36), (328, 363, 36)]
+  ref171 plot de marge dore a y=935 : [(592, 601, 10)]
+  jeu    plot de marge dore a y=1100 : [(202, 212, 11)]
+
+== Bouton RAMASSER dans la carte (jeu) ==
+  Aucun homologue dans les trois PNG de reference du dossier :
+  - cadre 107 et cadre 171 : la carte ne porte AUCUN bouton ;
+  - cadre 109 : « RAMASSER — IMPOSSIBLE » est une plaque PLEINE LARGEUR au pied du
+    panneau (y 1960..2050 env.), pas un bouton a l'interieur de la carte.
+  jeu bbox encre du bouton (cadre pointille + libelles) : (100, 1130, 979, 1241, 880, 112, 6424)
+[OUVERT] .../juge-visuel/vente/reference-ramasser-1080x2102.png                         (1080, 2102)
+  ref109 plaque « RAMASSER — IMPOSSIBLE », bords (colonne x=60) : [(1940, (15, 20, 22)), (1952, (42, 54, 72)), (1955, (17, 24, 35)), (2044, (42, 54, 72)), (2047, (15, 19, 21))]
+  ref109 bbox encre du libelle : (283, 1985, 793, 2007, 511, 23, 4606)
+
+##################### 05-pied-cadre-chrome.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Pied du panneau ==
+  ref107 colonne x=60 : [(1890, (15, 19, 21)), (1902, (176, 141, 62)), (1905, (22, 25, 27)), (1993, (176, 141, 62)), (1996, (15, 20, 22)), (2076, (176, 141, 62)), (2079, (25, 27, 23))]
+  ref107 bouton « AFFECTER UN DEALER » : bordure or 1902..1904 et 1993..1995 (94 px)
+         libelle, bbox encre : (320, 1935, 755, 1958, 436, 24, 4201)
+  ref107 note de pied, bbox encre      : (184, 2018, 896, 2041, 713, 24, 3717)
+         (« une caisse est deja en haut de l'echelle — et rien ne la vide »)
+
+  jeu : bas du panneau de liste 2122 · bas du cadre or 2381
+  jeu bande 2123..2205 (homologue du bouton), bbox encre : None
+  jeu bande 2123..2300 (homologue bouton+note), bbox encre : None
+  -> aucun pixel d'encre : ni bouton, ni note de pied.
+
+  La note de pied n'existe QUE dans le cadre 107 :
+[OUVERT] .../juge-visuel/vente/reference-ecoulement-clientele-1080x2102.png             (1080, 2102)
+[OUVERT] .../juge-visuel/vente/reference-ramasser-1080x2102.png                         (1080, 2102)
+    ref107, encre en y 2000..2070 : (184, 2018, 896, 2041, 713, 24, 3717)
+    ref171, encre en y 2000..2070 : (60, 2000, 1019, 2046, 960, 47, 4382)
+    ref109, encre en y 2000..2070 : (283, 2000, 793, 2007, 511, 8, 1623)
+    ref171 : c'est son BOUTON (960x47, plein cadre), pas une note ; ref109 : la queue de
+    « RAMASSER — IMPOSSIBLE » (511x8). Seul 107 porte un texte libre de 713x24.
+    Et ce texte parle d'une caisse PLEINE (« deja en haut de l'echelle ») : le cadre 107
+    affiche « 01 CAISSES PLEINES », la capture « 00 ». La note est conditionnee par les
+    valeurs, qui ne sont pas celles de la maquette -> NON VERIFIE, pas un ecart de forme.
+  jeu : or present a y=2160 -> [(18, 21, 4), (1058, 1061, 4)] (montants du cadre seulement)
+
+== Cadre or : degrade vertical ==
+  ref107 montant gauche (x 21..23) :
+     y= 460  (176, 141, 62)
+     y= 900  (176, 141, 62)
+     y=1400  (176, 141, 62)
+     y=1800  (176, 141, 62)
+     y=2060  (176, 141, 62)
+  jeu montant gauche (x 18..21) :
+     y= 530  (176, 141, 62)
+     y= 900  (176, 141, 62)
+     y=1400  (176, 141, 62)
+     y=1800  (176, 141, 62)
+     y=2100  (176, 141, 62)
+     y=2200  (133, 106, 50)
+     y=2300  (41, 36, 32)
+     y=2370  (41, 36, 32)
+  ref107 ligne basse du cadre y=2077 : (176, 141, 62)
+  jeu    ligne basse du cadre y=2380 : (41, 36, 32)
+   cadre en HAUT canal R (CONTROLE POSITIF)             ref=176       jeu=176       delta=0        tol=6      EGAL
+   cadre en HAUT canal G (CONTROLE POSITIF)             ref=141       jeu=141       delta=0        tol=6      EGAL
+   cadre en HAUT canal B (CONTROLE POSITIF)             ref=62        jeu=62        delta=0        tol=6      EGAL
+  ref : du haut au bas du cadre, ecart de luminance +0.0
+  jeu : du haut au bas du cadre, ecart de luminance -106.0
+   luminance du cadre en bas (CONTROLE NEGATIF)         ref=142.7     jeu=36.8      delta=105.9    tol=6      ECART
+
+== Bandeau haut (chrome partage) ==
+  ref107 ARGENT   bbox (47, 42, 187, 62, 141, 21, 819)
+  jeu    ARGENT   bbox (44, 27, 150, 45, 107, 19, 657)
+  ref107 montant  bbox (50, 77, 268, 117, 219, 41, 2573)
+  jeu    montant  bbox (49, 71, 191, 97, 143, 27, 1152)
+  ref107 JOUR n   bbox (880, 42, 1024, 67, 145, 26, 691)
+  jeu    JOUR n   bbox (955, 28, 1033, 48, 79, 21, 438)
+  ref « ARGENT » : 6 signes sur 141 px = 23,5 px/signe (capitales espacees)
+  jeu « ARGENT » : 6 signes sur 107 px = 17,8 px/signe
+   chasse de « ARGENT » (meme chaine)                   ref=141 px    jeu=107 px    delta=34 px    tol=16 px  ECART
+  ref montant « 24 850 € » : hauteur de chiffre 41 px · jeu « 10 000 € » : 27 px
+   hauteur de chiffre du montant                        ref=41 px     jeu=27 px     delta=14 px    tol=2 px   ECART
+
+== Elements du bandeau SANS homologue dans la reference ==
+  jeu : filet or horizontal y=141..142, x 93..986 (744 px), couleur (176, 141, 61)
+  ref : filet or dans tout le bandeau (y<452) ? AUCUN
+  jeu : trait gris coude a gauche du montant, bbox (12, 57, 75, 72, 64, 16, 264) couleur (71, 72, 73)
+  ref : meme bande (x 0..99, y 50..89),       bbox (53, 51, 95, 83, 43, 33, 11)
+        -> en ref, les quelques px isoles sont la frange des glyphes ; en jeu,
+           264 px forment un trait plein qui chevauche le « 1 » du montant (encre des x=49).
+  jeu : losange or sous la jauge (y 219..260), bbox (531, 219, 548, 231, 18, 13, 142)
+  ref : meme bande,                            bbox None
+  ref jauge : diametre exterieur de l'anneau or = 194 px (ligne la plus large y=124, x 443..636)
+  jeu jauge : diametre exterieur de l'anneau or = 184 px (ligne la plus large y=118, x 448..631)
+   diametre de la jauge                                 ref=194 px    jeu=184 px    delta=10 px    tol=16 px  EGAL
+
+== Barre d'onglets (jeu) ==
+  jeu : libelles EMPIRE/FAMILLE/FILIERE/PLUS, bbox encre (208, 2312, 853, 2341, 646, 30, 2673)
+  ref : l'image de reference s'arrete a y=2102 et le cadre or s'y ferme a y=2076..2078 ;
+        ce qui suit (y 2095..2101, premiere bande claire) est COUPE : (58, 67, 86)
+  -> la barre d'onglets n'a PAS d'homologue visible : non jugeable dans ce dossier.
+
+== Fond du panneau de liste (mediane de fenetre, zone vide des deux cotes) ==
+  ref107 (x 60..300, y 1700..1800, sous la 6e carte qui finit a 1629) : (12, 14, 15)
+  jeu    (x 60..300, y 1700..1800, sous la carte unique qui finit a 1273) : (13, 13, 13)
+   fond du panneau de liste canal R                     ref=12        jeu=13        delta=1        tol=6      EGAL
+   fond du panneau de liste canal G                     ref=14        jeu=13        delta=1        tol=6      EGAL
+   fond du panneau de liste canal B                     ref=15        jeu=13        delta=2        tol=6      EGAL
+  (une lecture d'UN pixel a x=60 avait donne (7,8,9) contre (13,13,13) : la mediane de
+   fenetre, elle, les rend egaux. L'ecart etait celui de l'instrument, pas de l'ecran.)
+
+== Couche globale ==
+  ref107 palette dominante : (18, 22, 28) 94.3%, (87, 76, 48) 1.7%, (67, 59, 38) 1.6%, (88, 90, 85) 1.2%, (49, 58, 67) 0.7%, (54, 73, 78) 0.6%
+       luminance moyenne 26.7 · part d'« encre » (lum>60) 5.8 %
+  jeu palette dominante : (15, 18, 24) 96.2%, (92, 77, 44) 1.4%, (88, 86, 77) 1.1%, (66, 58, 41) 0.9%, (54, 70, 75) 0.3%, (50, 59, 67) 0.2%
+       luminance moyenne 21.0 · part d'« encre » (lum>60) 3.4 %
+
+##################### 06-etendues-horizontales.py
+[OUVERT] .../juge-visuel/vente/reference-1080x2102.png                                  (1080, 2102)
+[OUVERT] .../juge-visuel/vente/reference-ecoulement-clientele-1080x2102.png             (1080, 2102)
+[OUVERT] .../juge-visuel/passe-complete-2026-12-22/035-la-vente-1080x2400.png           (1080, 2400)
+
+== Etendue horizontale des zones (bords fins sur une ligne interieure) ==
+  ref107 plateau de titre  y= 500 : segments de bord [(50, 52, 3), (1027, 1029, 3)]
+                                    -> x   50..1029  largeur  980 px = 94.4 % du panneau (1038 px) · centre 539.5
+                                    -> marge au cadre or : gauche 29 px · droite 29 px
+  jeu    plateau de titre  y= 560 : segments de bord [(35, 38, 4), (1041, 1044, 4)]
+                                    -> x   35..1044  largeur 1010 px = 96.7 % du panneau (1044 px) · centre 539.5
+                                    -> marge au cadre or : gauche 17 px · droite 17 px
+  ref107 panneau de liste  y=1750 : segments de bord [(50, 52, 3), (1027, 1029, 3)]
+                                    -> x   50..1029  largeur  980 px = 94.4 % du panneau (1038 px) · centre 539.5
+                                    -> marge au cadre or : gauche 29 px · droite 29 px
+  jeu    panneau de liste  y=1900 : segments de bord [(35, 38, 4), (1041, 1044, 4)]
+                                    -> x   35..1044  largeur 1010 px = 96.7 % du panneau (1044 px) · centre 539.5
+                                    -> marge au cadre or : gauche 17 px · droite 17 px
+  ref171 carte de dealer   y= 880 : segments de bord [(50, 52, 3), (82, 84, 3), (995, 997, 3), (1027, 1029, 3)]
+                                    -> x   82.. 997  largeur  916 px = 88.2 % du panneau (1038 px) · centre 539.5
+                                    -> marge au cadre or : gauche 61 px · droite 61 px
+  jeu    carte de dealer   y=1000 : segments de bord [(35, 38, 4), (64, 66, 3), (1012, 1015, 4), (1041, 1044, 4)]
+                                    -> x   64..1015  largeur  952 px = 91.2 % du panneau (1044 px) · centre 539.5
+                                    -> marge au cadre or : gauche 46 px · droite 46 px
+
+== Centres horizontaux ==
+  panneau cercle d'or : ref (21+1058)/2 = 539.5 · jeu (18+1061)/2 = 539.5
+   centre du panneau (CONTROLE POSITIF)                 ref=539.5 px  jeu=539.5 px  delta=0 px     tol=16 px  EGAL
+  titre : ref centre 533.5 · jeu centre 539.5
+   centre du titre (CONTROLE NEGATIF : la ref est decalee) ref=533.5 px  jeu=539.5 px  delta=6 px     tol=2 px   ECART
+  jauge ronde : ref centre 539.5 · jeu centre 539.5
+   centre de la jauge ronde                             ref=539.5 px  jeu=539.5 px  delta=0 px     tol=16 px  EGAL
+
+== Barre d'onglets du jeu : pastilles rondes ==
+  colonne x=256 (1re pastille) : encre faible de y=2130 a y=2319
+  ligne y=2243 : liseres de pastille aux x [(196, 197, 2), (219, 298, 80), (320, 321, 2), (383, 385, 3), (406, 486, 81), (507, 509, 3), (570, 572, 3), (593, 673, 81), (694, 696, 3), (758, 759, 2), (781, 860, 80), (882, 883, 2)]
+  interieur des pastilles (mediane d'une fenetre centrale) : (26, 34, 49)
+  fond juste a cote                                        : (13, 19, 29)
+  -> aucune icone : l'interieur de la pastille et le fond voisin different de 14.9 de luminance
+  (rappel : la reference s'arrete a y=2102, la barre n'a pas d'homologue — non jugeable)
+

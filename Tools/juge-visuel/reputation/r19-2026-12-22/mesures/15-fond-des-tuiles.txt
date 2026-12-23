@@ -1,0 +1,16 @@
+=== REF-nominal taille=(1080, 2102)
+   tuile 1 y_panneau=262 : bord=(17, 26, 33) (lum 24) centre=(19, 31, 40) (lum 28) ecart=4 | controle+ lum_max sur la ligne=28 (doit rester < 60 : pas de glyphe)
+      profil de luminance bord->bord : [25, 19, 18, 18, 19, 27, 28, 27, 19, 18, 18, 19, 25]
+   tuile 2 y_panneau=262 : bord=(17, 26, 33) (lum 24) centre=(19, 31, 40) (lum 28) ecart=4 | controle+ lum_max sur la ligne=29 (doit rester < 60 : pas de glyphe)
+      profil de luminance bord->bord : [25, 19, 18, 17, 25, 27, 28, 20, 18, 18, 18, 19, 25]
+   tuile 3 y_panneau=262 : bord=(17, 26, 33) (lum 24) centre=(19, 31, 40) (lum 28) ecart=4 | controle+ lum_max sur la ligne=28 (doit rester < 60 : pas de glyphe)
+      profil de luminance bord->bord : [25, 19, 18, 18, 19, 27, 28, 27, 19, 18, 18, 19, 25]
+   CONTROLE- aplat de la carte y_panneau=1100 : x560=(12, 14, 15) x800=(12, 14, 15) ecart=0
+
+=== JEU-2400 taille=(1080, 2400)
+   tuile 1 y_panneau=262 : bord=(13, 13, 22) (lum 14) centre=(13, 13, 22) (lum 14) ecart=0 | controle+ lum_max sur la ligne=14 (doit rester < 60 : pas de glyphe)
+      profil de luminance bord->bord : [14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14]
+   tuile 2 y_panneau=262 : bord=(13, 13, 22) (lum 14) centre=(13, 13, 22) (lum 14) ecart=0 | controle+ lum_max sur la ligne=14 (doit rester < 60 : pas de glyphe)
+      profil de luminance bord->bord : [14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14]
+   CONTROLE- aplat de la carte y_panneau=1100 : x560=(13, 13, 13) x800=(13, 13, 13) ecart=0
+

@@ -1,0 +1,328 @@
+REF : reference-⑨-1080x2102.png taille=(1080, 2102)
+CAP : 066-screen-5-exceptions-1080x2400.png taille=(1080, 2400)
+
+=== (a) lisere d'or du medaillon 1, fenetre SANS le rail ===
+  REF medaillon 1 (y 770..920)           : x 104..312 (l=209) y 770..919 (h=150) centre_x=208.0 n=1189
+  CAP medaillon 1 (y 1115..1400)         : x 101..309 (l=209) y 1115..1358 (h=244) centre_x=205.0 n=2545
+  note REF : fenetre arretee a y=920 (rail a partir de 923) -> hauteur tronquee ;
+  la hauteur du medaillon REF est celle du navy, 203 px (script 04, carre 203x203).
+
+=== (c) marqueur ▼, fenetre AU-DESSUS du lisere ===
+  REF ▼ (y 740..778)                     : x 196..219 (l=24) y 762..777 (h=16) centre_x=207.5 n=272
+  CAP ▼ (y 1080..1118)                   : x 193..216 (l=24) y 1111..1117 (h=7) centre_x=204.5 n=147
+
+=== (b) queue de la bulle : balayage a partir de x=258 (buste exclu) ===
+  REF : bord gauche du CORPS = x 326 ; lignes en saillie > 4 px : 151
+        saillie max = 66 px, de y=1195 a y=1645
+        y=1195 saillie= 8 px
+        y=1198 saillie=13 px
+        y=1201 saillie=17 px
+        y=1204 saillie=20 px
+        y=1207 saillie=23 px
+        y=1210 saillie=25 px
+        y=1213 saillie=27 px
+        y=1216 saillie=29 px
+        y=1219 saillie=30 px
+        y=1222 saillie=32 px
+        y=1225 saillie=33 px
+        y=1228 saillie=33 px
+        y=1231 saillie=34 px
+        y=1234 saillie=35 px
+        y=1237 saillie=35 px
+        y=1240 saillie=35 px
+        y=1243 saillie=35 px
+        y=1246 saillie=35 px
+        y=1249 saillie=35 px
+        y=1252 saillie=35 px
+        y=1255 saillie=35 px
+        y=1258 saillie=35 px
+        y=1261 saillie=35 px
+        y=1264 saillie=35 px
+        y=1267 saillie=35 px
+        y=1270 saillie=35 px
+        y=1273 saillie=35 px
+        y=1276 saillie=35 px
+        y=1279 saillie=35 px
+        y=1282 saillie=35 px
+        y=1285 saillie=35 px
+        y=1288 saillie=35 px
+        y=1291 saillie=35 px
+        y=1294 saillie=35 px
+        y=1297 saillie=35 px
+        y=1300 saillie=35 px
+        y=1303 saillie=35 px
+        y=1306 saillie=35 px
+        y=1309 saillie=35 px
+        y=1312 saillie=35 px
+        y=1315 saillie=35 px
+        y=1318 saillie=35 px
+        y=1321 saillie=35 px
+        y=1324 saillie=35 px
+        y=1327 saillie=35 px
+        y=1330 saillie=35 px
+        y=1333 saillie=35 px
+        y=1336 saillie=35 px
+        y=1339 saillie=35 px
+        y=1342 saillie=35 px
+        y=1345 saillie=35 px
+        y=1348 saillie=35 px
+        y=1351 saillie=35 px
+        y=1354 saillie=35 px
+        y=1357 saillie=35 px
+        y=1360 saillie=35 px
+        y=1363 saillie=35 px
+        y=1366 saillie=35 px
+        y=1369 saillie=35 px
+        y=1372 saillie=35 px
+        y=1375 saillie=35 px
+        y=1378 saillie=35 px
+        y=1381 saillie=35 px
+        y=1384 saillie=35 px
+        y=1387 saillie=35 px
+        y=1390 saillie=35 px
+        y=1393 saillie=35 px
+        y=1396 saillie=35 px
+        y=1399 saillie=35 px
+        y=1402 saillie=35 px
+        y=1405 saillie=35 px
+        y=1408 saillie=35 px
+        y=1411 saillie=35 px
+        y=1414 saillie=35 px
+        y=1417 saillie=35 px
+        y=1420 saillie=35 px
+        y=1423 saillie=35 px
+        y=1426 saillie=35 px
+        y=1429 saillie=35 px
+        y=1432 saillie=35 px
+        y=1435 saillie=35 px
+        y=1438 saillie=35 px
+        y=1441 saillie=35 px
+        y=1444 saillie=35 px
+        y=1447 saillie=35 px
+        y=1450 saillie=35 px
+        y=1453 saillie=35 px
+        y=1456 saillie=35 px
+        y=1459 saillie=35 px
+        y=1462 saillie=35 px
+        y=1465 saillie=35 px
+        y=1468 saillie=35 px
+        y=1471 saillie=35 px
+        y=1474 saillie=35 px
+        y=1477 saillie=35 px
+        y=1480 saillie=35 px
+        y=1483 saillie=35 px
+        y=1486 saillie=35 px
+        y=1489 saillie=35 px
+        y=1492 saillie=35 px
+        y=1495 saillie=35 px
+        y=1498 saillie=35 px
+        y=1501 saillie=35 px
+        y=1504 saillie=35 px
+        y=1507 saillie=35 px
+        y=1510 saillie=35 px
+        y=1513 saillie=35 px
+        y=1516 saillie=35 px
+        y=1519 saillie=35 px
+        y=1522 saillie=35 px
+        y=1525 saillie=35 px
+        y=1528 saillie=35 px
+        y=1531 saillie=35 px
+        y=1534 saillie=35 px
+        y=1537 saillie=35 px
+        y=1540 saillie=35 px
+        y=1543 saillie=35 px
+        y=1546 saillie=35 px
+        y=1549 saillie=35 px
+        y=1552 saillie=35 px
+        y=1555 saillie=37 px
+        y=1558 saillie=40 px
+        y=1561 saillie=43 px
+        y=1564 saillie=46 px
+        y=1567 saillie=49 px
+        y=1570 saillie=52 px
+        y=1573 saillie=55 px
+        y=1576 saillie=58 px
+        y=1579 saillie=61 px
+        y=1582 saillie=64 px
+        y=1585 saillie=66 px
+        y=1588 saillie=63 px
+        y=1591 saillie=60 px
+        y=1594 saillie=57 px
+        y=1597 saillie=54 px
+        y=1600 saillie=51 px
+        y=1603 saillie=48 px
+        y=1606 saillie=45 px
+        y=1609 saillie=42 px
+        y=1612 saillie=39 px
+        y=1615 saillie=36 px
+        y=1618 saillie=35 px
+        y=1621 saillie=35 px
+        y=1624 saillie=35 px
+        y=1627 saillie=35 px
+        y=1630 saillie=35 px
+        y=1633 saillie=35 px
+        y=1636 saillie=34 px
+        y=1639 saillie=33 px
+        y=1642 saillie=31 px
+        y=1645 saillie=27 px
+  CAP : bord gauche du CORPS = x 318 ; lignes en saillie > 4 px : 140
+        saillie max = 30 px, de y=1575 a y=1992
+        y=1575 saillie= 6 px
+        y=1578 saillie=10 px
+        y=1581 saillie=14 px
+        y=1584 saillie=17 px
+        y=1587 saillie=19 px
+        y=1590 saillie=22 px
+        y=1593 saillie=24 px
+        y=1596 saillie=25 px
+        y=1599 saillie=27 px
+        y=1602 saillie=28 px
+        y=1605 saillie=29 px
+        y=1608 saillie=25 px
+        y=1611 saillie=30 px
+        y=1614 saillie=26 px
+        y=1617 saillie=26 px
+        y=1620 saillie=26 px
+        y=1623 saillie=26 px
+        y=1626 saillie=26 px
+        y=1629 saillie=26 px
+        y=1632 saillie=26 px
+        y=1635 saillie=26 px
+        y=1638 saillie=26 px
+        y=1641 saillie=26 px
+        y=1644 saillie=26 px
+        y=1647 saillie=26 px
+        y=1650 saillie=26 px
+        y=1653 saillie=26 px
+        y=1656 saillie=26 px
+        y=1659 saillie=26 px
+        y=1662 saillie=26 px
+        y=1665 saillie=26 px
+        y=1668 saillie=26 px
+        y=1671 saillie=26 px
+        y=1674 saillie=26 px
+        y=1677 saillie=26 px
+        y=1680 saillie=26 px
+        y=1683 saillie=26 px
+        y=1686 saillie=26 px
+        y=1689 saillie=26 px
+        y=1692 saillie=26 px
+        y=1695 saillie=26 px
+        y=1698 saillie=26 px
+        y=1701 saillie=26 px
+        y=1704 saillie=26 px
+        y=1707 saillie=26 px
+        y=1710 saillie=26 px
+        y=1713 saillie=26 px
+        y=1716 saillie=26 px
+        y=1719 saillie=26 px
+        y=1722 saillie=26 px
+        y=1725 saillie=26 px
+        y=1728 saillie=26 px
+        y=1731 saillie=26 px
+        y=1734 saillie=26 px
+        y=1737 saillie=26 px
+        y=1740 saillie=26 px
+        y=1743 saillie=26 px
+        y=1746 saillie=26 px
+        y=1749 saillie=26 px
+        y=1752 saillie=26 px
+        y=1755 saillie=26 px
+        y=1758 saillie=26 px
+        y=1761 saillie=26 px
+        y=1764 saillie=26 px
+        y=1767 saillie=26 px
+        y=1770 saillie=26 px
+        y=1773 saillie=26 px
+        y=1776 saillie=26 px
+        y=1779 saillie=26 px
+        y=1782 saillie=26 px
+        y=1785 saillie=26 px
+        y=1788 saillie=26 px
+        y=1791 saillie=26 px
+        y=1794 saillie=26 px
+        y=1797 saillie=26 px
+        y=1800 saillie=26 px
+        y=1803 saillie=26 px
+        y=1806 saillie=26 px
+        y=1809 saillie=26 px
+        y=1812 saillie=26 px
+        y=1815 saillie=26 px
+        y=1818 saillie=26 px
+        y=1821 saillie=26 px
+        y=1824 saillie=26 px
+        y=1827 saillie=26 px
+        y=1830 saillie=26 px
+        y=1833 saillie=26 px
+        y=1836 saillie=26 px
+        y=1839 saillie=26 px
+        y=1842 saillie=26 px
+        y=1845 saillie=26 px
+        y=1848 saillie=26 px
+        y=1851 saillie=26 px
+        y=1854 saillie=26 px
+        y=1857 saillie=26 px
+        y=1860 saillie=26 px
+        y=1863 saillie=26 px
+        y=1866 saillie=26 px
+        y=1869 saillie=26 px
+        y=1872 saillie=26 px
+        y=1875 saillie=26 px
+        y=1878 saillie=26 px
+        y=1881 saillie=26 px
+        y=1884 saillie=26 px
+        y=1887 saillie=26 px
+        y=1890 saillie=26 px
+        y=1893 saillie=26 px
+        y=1896 saillie=26 px
+        y=1899 saillie=26 px
+        y=1902 saillie=26 px
+        y=1905 saillie=26 px
+        y=1908 saillie=26 px
+        y=1911 saillie=26 px
+        y=1914 saillie=26 px
+        y=1917 saillie=26 px
+        y=1920 saillie=26 px
+        y=1923 saillie=26 px
+        y=1926 saillie=26 px
+        y=1929 saillie=26 px
+        y=1932 saillie=26 px
+        y=1935 saillie=26 px
+        y=1938 saillie=26 px
+        y=1941 saillie=26 px
+        y=1944 saillie=26 px
+        y=1947 saillie=26 px
+        y=1950 saillie=26 px
+        y=1953 saillie=26 px
+        y=1956 saillie=26 px
+        y=1959 saillie=26 px
+        y=1962 saillie=26 px
+        y=1965 saillie=26 px
+        y=1968 saillie=26 px
+        y=1971 saillie=26 px
+        y=1974 saillie=26 px
+        y=1977 saillie=25 px
+        y=1980 saillie=24 px
+        y=1983 saillie=23 px
+        y=1986 saillie=22 px
+        y=1989 saillie=21 px
+        y=1992 saillie=25 px
+
+=== (e) ligne du soir (texte creme sur la photo) ===
+  REF ligne du soir (y 640..720)         : x 64..1013 (l=950) y 661..693 (h=33) centre_x=538.5 n=6836
+  CAP ligne du soir (y 1010..1095)       : x 72..1007 (l=936) y 1031..1062 (h=32) centre_x=539.5 n=6937
+
+=== (e2) nom + legende sous le medaillon 1 ===
+  REF nom 'Lt. Kane' (y 1036..1080)      : x 125..291 (l=167) y 1047..1072 (h=26) centre_x=208.0 n=1418
+  REF legende (y 1088..1150)             : x 81..332 (l=252) y 1097..1142 (h=46) centre_x=206.5 n=1382
+  CAP nom + legende (y 1390..1450)       : x 64..358 (l=295) y 1398..1426 (h=29) centre_x=211.0 n=1508
+
+=== (f) CTA creme et rangee d'archives ===
+  REF CTA (y 1660..1910)                 : x 46..1033 (l=988) y 1690..1883 (h=194) centre_x=539.5 n=177636
+  CAP CTA (y 2030..2230)                 : x 43..1036 (l=994) y 2054..2205 (h=152) centre_x=539.5 n=139587
+
+=== (g) PHOTO du decor : luminance moyenne d'une bande sans texte ===
+  REF facade y 440..640 : moy=33.41 max=145.43
+  CAP facade y 600..1000 : moy=50.40 max=149.63
+  REF haut (y 230..430, hors chrome, hors photo) : moy=10.85 max=18.44
+  CAP haut (y 10..460) : moy=12.27 max=13.59

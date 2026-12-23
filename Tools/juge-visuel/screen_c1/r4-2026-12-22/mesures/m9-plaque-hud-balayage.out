@@ -1,0 +1,40 @@
+== m9 : plaque-titre, filet du HUD, balayage ==
+
+--- 1. Boite de la plaque-titre (controle POSITIF) ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   plaque : x 50..1029 (larg 980) bord haut y 481..483
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   plaque : x 46..1033 (larg 988) bord haut y 551..553
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   CAP013a  plaque : aucun bord continu dans la fenetre (plaque ecrasee)
+
+--- 2. FILET du HUD, au-dessus du panneau (controle NEGATIF : absent en maquette) ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   AUCUN filet (>=250 px d'or sur une ligne) au-dessus du panneau
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   FILET y 141..142 (ep 2 px) x 152..927 (larg 776, soit 71.9 % de l'image) RGB (176, 141, 61)
+  ouvert CAP090   passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x2400.png         (1080, 2400)
+   CAP090   FILET y 141..142 (ep 2 px) x 152..927 (larg 776, soit 71.9 % de l'image) RGB (176, 141, 61)
+
+--- 3. BALAYAGE fige dans le puits de liste (un bleu/cyan qui couperait du texte) ---
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   lignes les plus bleutees du puits (compte sur 485 points) : [(35, 986), (32, 1034), (32, 972)]
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   lignes les plus bleutees du puits (compte sur 490 points) : [(0, 1926), (0, 1924), (0, 1922)]
+  ouvert CAP131   passe-complete-2026-12-22/131-e01-journal-bas-1080x2400.png              (1080, 2400)
+   CAP131   lignes les plus bleutees du puits (compte sur 490 points) : [(0, 1926), (0, 1924), (0, 1922)]
+  ouvert CAP013a  passe-complete-2026-12-22/013-screen-c1-1080x2400.png                    (1080, 2400)
+   CAP013a  lignes les plus bleutees du puits (compte sur 495 points) : [(0, 2283), (0, 2281), (0, 2279)]
+   (la maquette plafonne a quelques dizaines : frange d'anti-crenelage des serifs ;
+    un balayage fige donnerait une bande contigue proche du compte maximal)
+
+--- 4. Les trois captures SOUS CHROME 2400 sont-elles la meme image ? ---
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+  ouvert CAP090   passe-complete-2026-12-22/090-m1-le-journal-la-rue-1080x2400.png         (1080, 2400)
+   CAP073 vs CAP090   : 15858 point(s) different(s) de plus de 2/255 sur 648 000 echantillonnes (ecart max 238/255)
+      bandes y ou elles tombent : [(216, 288)]
+      => hors du rect du panneau (cerne haut a y 526) : True
+  ouvert CAP130   passe-complete-2026-12-22/130-e01-journal-nominal-1080x2400.png          (1080, 2400)
+   CAP073 vs CAP130   : 15858 point(s) different(s) de plus de 2/255 sur 648 000 echantillonnes (ecart max 238/255)
+      bandes y ou elles tombent : [(216, 288)]
+      => hors du rect du panneau (cerne haut a y 526) : True

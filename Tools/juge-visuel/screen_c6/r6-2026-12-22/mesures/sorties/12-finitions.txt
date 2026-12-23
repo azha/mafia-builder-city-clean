@@ -1,0 +1,29 @@
+============================================================================================
+12 — FINITIONS
+============================================================================================
+OUVERT REF  reference-1080x2102.png              (1080, 2102)  cerne_y=460
+OUVERT J03  J03_HorizonPied_ca8b5a874_b64537793c (1080, 2400)  cerne_y=529
+OUVERT J05  J05_HorizonVide_ca8b5a874_b64537793c (1080, 2400)  cerne_y=529
+
+--- A. titre -> sous-titre, comparable (bas du titre -> haut de la CAPITALE « C ») ---
+   [REF] bas du titre y_rel=100 ; capitale « C » du sous-titre y_rel=129..146  => ÉCART COMPARABLE = 29 px
+   [J03] bas du titre y_rel=110 ; capitale « C » du sous-titre y_rel=129..146  => ÉCART COMPARABLE = 19 px
+   [J05] bas du titre y_rel=110 ; capitale « C » du sous-titre y_rel=130..146  => ÉCART COMPARABLE = 20 px
+
+--- B. accent du « À » du sous-titre ---
+   [REF] encre au-dessus des capitales : 1 groupe(s) [(628, 633)] ; 1re ligne d'encre y_rel=124
+   [J03] encre au-dessus des capitales : 1 groupe(s) [(632, 636)] ; 1re ligne d'encre y_rel=125
+   [J05] encre au-dessus des capitales : 1 groupe(s) [(475, 479)] ; 1re ligne d'encre y_rel=125
+
+--- C. chiffres de compteur : position et écart au libellé ---
+   [REF] chiffres y_rel 241..279 (h=39) ; libellé y_rel 297..318 ; écart chiffres->libellé = 17 px
+   [J03] chiffres y_rel 247..284 (h=38) ; libellé y_rel 296..316 ; écart chiffres->libellé = 11 px
+   delta jeu-réf : haut des chiffres +6 px ; écart au libellé -6 px
+
+--- D. puce « · » de condition : boîte d'encre ---
+   [REF] puce : x=126..130 (l=5) y=980..983 (h=4)  coeur=(217, 171, 78)  token #d9ab4e=(217,171,78)  delta=0
+   [J03] puce : x=110..112 (l=3) y=1045..1047 (h=3)  coeur=(217, 171, 77)  token #d9ab4e=(217,171,78)  delta=1
+
+CONTRÔLE NÉGATIF — colonne entre deux mots du sous-titre (doit être vide) :
+   [REF] x=60..120 (avant le sous-titre) : 0 colonne(s) d'encre => VIDE (ok)
+   [J03] x=60..120 (avant le sous-titre) : 0 colonne(s) d'encre => VIDE (ok)

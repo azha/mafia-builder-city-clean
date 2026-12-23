@@ -1,0 +1,72 @@
+======================================================================================
+P23 — largeur de l'enseigne et du panneau de liste (CONTROLE POSITIF : meme valeur)
+  REFERENCE  enseigne  y=482
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/screen_c1/reference-1080x2102.png  ->  1080x2102
+         50- 1029  ( 980 px)  rgb(42, 54, 72)
+  REFERENCE  panneau   y=826
+         50- 1029  ( 980 px)  rgb(42, 54, 72)
+  JEU 2400   enseigne  y=541
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_1080x2400.png  ->  1080x2400
+         46- 1033  ( 988 px)  rgb(42, 53, 73)
+  JEU 2400   panneau   y=948
+         46- 1033  ( 988 px)  rgb(42, 53, 73)
+
+======================================================================================
+P18 — aile or de la breve .actif (temoin : .actif des DEUX cotes)
+  REFERENCE  y=1215
+         70-   81  (  12 px)  rgb(10, 12, 12)
+         82-   84  (   3 px)  rgb(176, 141, 62)
+         85-   91  (   7 px)  rgb(242, 201, 107)
+         92-   92  (   1 px)  rgb(62, 59, 49)
+         93-  119  (  27 px)  rgb(17, 24, 35)
+  JEU _bas   y=1285
+    [ouvre] /home/erutheone/project/mafia-unity-client2-pixel/Tools/juge-visuel/planches-client2-2026-12-22/E01_Journal_bas_1080x2400.png  ->  1080x2400
+         70-   74  (   5 px)  rgb(13, 13, 13)
+         75-   82  (   8 px)  rgb(242, 201, 106)
+         83-  119  (  37 px)  rgb(22, 22, 28)
+
+======================================================================================
+C6 — hauteur des rangees de breves et vides entre elles (colonne x=90)
+  REFERENCE  x=90, y 1190-1600
+       1190- 1202  (  13 px)  rgb(11, 13, 14)
+       1206- 1307  ( 102 px)  rgb(242, 201, 107)
+       1311- 1321  (  11 px)  rgb(11, 13, 14)
+       1325- 1426  ( 102 px)  rgb(17, 24, 35)
+       1430- 1440  (  11 px)  rgb(11, 13, 14)
+       1444- 1546  ( 103 px)  rgb(17, 24, 35)
+       1550- 1599  (  50 px)  rgb(11, 13, 14)
+  JEU _bas   x=90, y 1240-1870
+       1240- 1251  (  12 px)  rgb(22, 22, 28)
+       1255- 1272  (  18 px)  rgb(13, 13, 13)
+       1277- 1368  (  92 px)  rgb(22, 22, 28)
+       1372- 1389  (  18 px)  rgb(13, 13, 13)
+       1393- 1484  (  92 px)  rgb(22, 22, 28)
+       1489- 1506  (  18 px)  rgb(13, 13, 13)
+       1510- 1601  (  92 px)  rgb(22, 22, 28)
+       1606- 1623  (  18 px)  rgb(13, 13, 13)
+       1627- 1718  (  92 px)  rgb(22, 22, 28)
+       1722- 1739  (  18 px)  rgb(13, 13, 13)
+       1744- 1835  (  92 px)  rgb(22, 22, 28)
+       1839- 1859  (  21 px)  rgb(13, 13, 13)
+
+======================================================================================
+C11 — retrait haut du panneau de liste et vide carte -> 1re breve (colonne x=995/997)
+  REFERENCE  x=995, y 820-1340
+        828-  853  (  26 px)  rgb(8, 9, 10)
+        854- 1187  ( 334 px)  rgb(42, 54, 72)
+       1188- 1202  (  15 px)  rgb(11, 13, 14)
+       1203- 1310  ( 108 px)  rgb(176, 141, 62)
+       1311- 1321  (  11 px)  rgb(11, 13, 14)
+       1322- 1339  (  18 px)  rgb(42, 54, 72)
+  JEU _bas   x=997, y 940-1290
+        950-  970  (  21 px)  rgb(13, 13, 13)
+        974-  991  (  18 px)  rgb(13, 13, 13)
+        996- 1251  ( 256 px)  rgb(22, 22, 28)
+       1255- 1272  (  18 px)  rgb(13, 13, 13)
+       1277- 1289  (  13 px)  rgb(22, 22, 28)
+
+======================================================================================
+S3 — fioriture grise du HUD vs encre or de « 10 000 EUR » (chrome du shell)
+      fioriture grise : (12, 56, 69, 72)
+      encre or        : (49, 71, 191, 97)
+      recouvrement    : x 49-69 · y 71-72

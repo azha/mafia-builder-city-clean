@@ -1,0 +1,22 @@
+  ouvert : cadre-48.png  1080x2102  sha256 78b869ad81a50fdd…
+  ouvert : E03_Chanedappro_1080x2400.png  1080x2400  sha256 98e3cf78a6170bbe…
+
+=== losange doré sous la jauge (capture) — absent de la référence ? ===
+  ref48   losange : x 480..599 y 195..218 (120×24 px) couleur=(14, 20, 33) ; n=840
+  cap2400 losange : x 505..574 y 195..231 (70×37 px) couleur=(6, 10, 19) ; n=468
+  → il pend sous l'anneau de la jauge : ORNEMENT DU BANDEAU, hors périmètre de ce juge.
+
+=== voix du lieutenant : hauteur de capitale du « L » de « Lt. » ===
+  ref48   « Lt. » : encre y 1827..1850 h=24 px (6.7 CSS) couleur≈(238, 243, 249)
+  cap2400 « Lt. » : encre y 1899..1922 h=24 px (6.7 CSS) couleur≈(238, 243, 249)
+  (les deux voix ont le même gabarit de texte et tiennent sur 2 lignes dans les deux images)
+
+=== note du geste « ça part du compte tout de suite » ===
+  ref48   encre y 1980..2002 h=23 px ; x 618..986 ; couleur≈(154, 138, 106)
+  cap2400 encre y 2035..2056 h=22 px ; x 620..988 ; couleur≈(154, 138, 106)
+
+=== rayon du cadre du geste et du papier : la capture arrondit-elle tout de la même façon ? ===
+  ref48   papier du bon (CSS border-radius:2px = 7,2 px) : [5, 3, 2, 1, 1, 0, 0, 0, 0, 0]
+  cap2400 papier du bon                                  : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  ref48   cadre du geste                                 : [8, 5, 4, 3, 2, 2, 1, 1, 0, 0]
+  cap2400 cadre du geste                                 : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

@@ -73,7 +73,7 @@ namespace MafiaCleanCity.CityMap.Tests
             // HomeChromeController.cs : 1 → 0 le 2026-09-26 (bandeau de chaufferie par Gabarit/ParValeur, 342f5c83 + b7d499f2 : le ternaire
             // « … — {week_state} » : "" est sorti) — entrée RETIRÉE, la dette est exacte dans les deux sens.
             { "HorizonScreenController.cs", 1 },
-            { "InspectionScreenController.cs", 2 },   // 3 → 2 le 2026-09-26 (état vide de ⑮ : la seconde ligne passe par Libelle)
+            { "InspectionScreenController.cs", 1 },   // 2 → 1 le 2026-12-22 (libellé « SUR » et valeur séparés) ; 3 → 2 le 2026-09-26 (état vide de ⑮ : la seconde ligne passe par Libelle)
             { "LieutenantScreenController.cs", 1 },
             { "LoiScreenController.cs", 4 },
             { "RuleModel.cs", 2 },

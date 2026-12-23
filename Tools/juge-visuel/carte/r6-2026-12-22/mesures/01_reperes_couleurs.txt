@@ -1,0 +1,43 @@
+  ouvre reference-1080x2102.png (1080, 2102)
+  ouvre reference-chez-vous-1080x2102.png (1080, 2102)
+  ouvre reference-presence-1080x2102.png (1080, 2102)
+  ouvre captures/carte-1080x2400.png (1080, 2400)
+  ouvre captures/carte-1080x1920.png (1080, 1920)
+  ouvre captures/chez-vous-1080x2400.png (1080, 2400)
+  ouvre captures/chez-vous-1080x1920.png (1080, 1920)
+reperes (k,ox,oy): {'R': (3.61, -2.3, 219.0), 'G': (3.69, -13.85, 232.0), 'S': (3.6, 0.0, 16.0), 'P': (3.61, -2.3, 219.0), 'C': (7.18, -1074.81, -1647.0), 'Z': (7.38, -1108.04, -1688.0), 'Y': (7.2, -1080.0, -1856.0)}
+R pont u= 92 attendu 330.0 mesure centre 330.0 bord (322, 338)
+R pont u= 208 attendu 749.0 mesure centre 749.0 bord (741, 757)
+G pont u= 92 attendu 325.8 mesure centre 325.5 bord (317, 334)
+G pont u= 208 attendu 754.2 mesure centre 753.5 bord (745, 762)
+S pont u= 92 attendu 331.2 mesure centre 330.5 bord (322, 339)
+S pont u= 208 attendu 748.8 mesure centre 748.5 bord (740, 757)
+-- aplats
+fleuve centre                      u=(150,262) R (28, 74, 94) | G (28, 74, 94) | dmax 0
+fleuve ouest                       u=(50,262) R (22, 60, 77) | G (21, 60, 77) | dmax 1
+fleuve est                         u=(260,262) R (21, 58, 75) | G (20, 57, 75) | dmax 1
+mer                                u=(150,25) R (38, 57, 68) | G (38, 57, 68) | dmax 0
+parc marne                         u=(130,331) R (22, 50, 31) | G (22, 50, 31) | dmax 0
+parc marne2                        u=(160,330) R (22, 50, 31) | G (29, 53, 37) | dmax 7
+pont                               u=(92,240) R (10, 17, 25) | G (10, 16, 24) | dmax 1
+rose                               u=(272,110) R (184, 177, 152) | G (184, 177, 152) | dmax 0
+avant port                         u=(60,15) R (17, 28, 35) | G (16, 28, 35) | dmax 1
+-- sol dominant par quartier (mode, fenetre 22u)
+LES BASSINS (nappe, neg.)    R (58, 54, 42) P (58, 54, 42) G (18, 26, 38) dmax R/G 40
+QUAI-NORD                    R (26, 38, 54) P (26, 38, 54) G (26, 38, 54) dmax R/G 0
+SARNES                       R (18, 30, 42) P (18, 30, 42) G (18, 30, 42) dmax R/G 0
+LA COLONNE                   R (30, 38, 58) P (30, 38, 58) G (30, 38, 58) dmax R/G 0
+HAUTES-MARCHES (nappe)       R (86, 78, 62) P (86, 78, 62) G (30, 38, 58) dmax R/G 56
+VERRIER                      R (26, 34, 50) P (30, 38, 58) G (30, 38, 58) dmax R/G 8
+SAINT-BRAND                  R (30, 38, 58) P (30, 38, 58) G (30, 38, 58) dmax R/G 0
+ENTREPOTS                    R (30, 34, 42) P (30, 34, 42) G (30, 34, 42) dmax R/G 0
+DEPOT-EST                    R (30, 34, 42) P (30, 34, 42) G (30, 34, 42) dmax R/G 0
+TREILLIS                     R (10, 14, 22) P (10, 14, 22) G (10, 14, 22) dmax R/G 0
+MARNE                        R (26, 34, 50) P (42, 42, 46) G (26, 34, 50) dmax R/G 0
+VERRE                        R (30, 38, 66) P (30, 38, 66) G (30, 38, 66) dmax R/G 0
+ORSEL                        R (18, 26, 38) P (22, 30, 42) G (18, 26, 38) dmax R/G 0
+COMPTES                      R (30, 38, 66) P (30, 38, 66) G (30, 38, 66) dmax R/G 0
+LISIERE                      R (82, 74, 58) P (78, 70, 54) G (58, 54, 58) dmax R/G 24
+CHANCELLERIE                 R (18, 22, 38) P (18, 22, 38) G (18, 22, 38) dmax R/G 0
+FRICHES                      R (30, 38, 54) P (30, 38, 54) G (30, 34, 54) dmax R/G 4
+PONT-GRIS                    R (22, 26, 38) P (22, 26, 38) G (22, 26, 38) dmax R/G 0

@@ -23,6 +23,27 @@ namespace MafiaCleanCity.Operational
     /// prescription qui interdit `switch` laisse passer la chaîne de ternaires.</summary>
     public static class ReputationResolvers
     {
+        // ── Le halo des chiffres de compteur (`text-shadow: 0 0 8px #7fd4d999`), partagé par ㊲ et ㊱. Cotes certifiées par le juge de ㊲.
+        private const float HaloOpaciteCss = 0x99 / 255f;
+        private const float HaloDilatation = 0.12f;
+        private const float HaloDouceur = 0.55f;
+        private const float HaloAmplitudeCorrection = 1f / 2.13f;
+
+        /// <summary>Pose le halo sur le GLYPHE (`Underlay`), sur un matériau d'INSTANCE (`fontMaterial`) : le partagé contaminerait tous les textes de la fonte.</summary>
+        public static void PoserHaloDeChiffre(TMPro.TextMeshProUGUI texte)
+        {
+            TMPro.ShaderUtilities.GetShaderPropertyIDs();   // sans lui les identifiants peuvent désigner autre chose
+            Material halo = texte.fontMaterial;
+            halo.EnableKeyword(TMPro.ShaderUtilities.Keyword_Underlay);
+            Color teinte = Cyan;
+            teinte.a = HaloOpaciteCss * HaloAmplitudeCorrection;
+            halo.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, teinte);
+            halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0f);
+            halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, 0f);
+            halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, HaloDilatation);
+            halo.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, HaloDouceur);
+        }
+
         // ── La palette LOCALE — et pourquoi elle est locale ──────────────────────────────────
         //
         // Quatre couleurs de la maquette v6 n'existent pas dans `DesignTokens.asset` (mesuré sur
@@ -79,7 +100,7 @@ namespace MafiaCleanCity.Operational
         public static Color Creme        => DesignTokens.Current.hudCreme;              // #eae0c8
         public static Color Creme2       => DesignTokens.Current.hudCremeSecondary;     // #b9ad92
         public static Color Muet         => DesignTokens.Current.onSurfaceSecondary;    // #8a979c
-        public static Color Eteint       => DesignTokens.Current.onSurfaceDisabled;     // #6b737d
+        public static Color Eteint       => new Color32(0x7a, 0x83, 0x8d, 255);        // #7a838d, `.tl small` (4,5:1 sur Panneau) — aucun jeton à moins de 4/255
         public static Color Or           => DesignTokens.Current.hudMoneyUnderlineGold; // #d9ab4e
         public static Color OrVif        => DesignTokens.Current.hudMoneyGold;          // #f2c96b
         public static Color OrFilet      => DesignTokens.Current.hudHairlineGold;       // #b08d3e

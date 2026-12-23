@@ -33,6 +33,7 @@ namespace MafiaCleanCity.Operational.Tests
         [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
 
         private GameObject hostGo;
+        private GameObject canvasCapture;
         private int seq;
 
         [TearDown]
@@ -43,6 +44,8 @@ namespace MafiaCleanCity.Operational.Tests
             while (reste != null) { Object.DestroyImmediate(reste); reste = GameObject.Find("JournalRoot"); }
             if (hostGo != null) Object.Destroy(hostGo);
             hostGo = null;
+            if (canvasCapture != null) Object.Destroy(canvasCapture);
+            canvasCapture = null;
         }
 
         /// <summary>La racine RÉELLE de l'écran n'est PAS `hostGo` : hors shell, le contrôleur
@@ -157,7 +160,19 @@ namespace MafiaCleanCity.Operational.Tests
             // appliqué, pas avec quoi le shell s'est connecté.
             yield return MafiaCleanCity.Shell.Tests.CaptureSousShell.IdentiteConnecteeOuEchoue(token, idCapture, "screen_c1");
 
+            // Monté comme dans le shell : le canvas existe et son échelle est appliquée AVANT le montage. Sur un canvas né dans `BuildLayout`
+            // (`CanvasRacine.Creer`), les `Px()` se calculent à l'échelle 1 : enseigne, compteurs et pied sortaient à moitié (juge r4 F1).
+            canvasCapture = new GameObject("CanvasCaptureC1", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasCapture.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler echelle = canvasCapture.GetComponent<CanvasScaler>();   // les réglages de `CanvasRacine.Creer`
+            echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            echelle.referenceResolution = new Vector2(1280, 720);
+            yield return null;
+            yield return null;
+
             var ecran = MonterEcran();
+            hostGo.transform.SetParent(canvasCapture.transform, false);   // le shell parente l'hôte ; `SetMountParent` ne le fait pas
+            ecran.SetMountParent(canvasCapture.transform);
             ecran.SetToken(token);
             yield return null;
             yield return ecran.Charger();
@@ -223,6 +238,15 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
 
             RectTransform crt = (RectTransform)canvas.transform;
+
+            // L'EFFET : le titre RENDU occupe la part de largeur de la maquette (« Le journal » ≈ 454 px sur 1080, cadre 125) ;
+            // bâti à la mauvaise échelle, il n'en occupe que la moitié.
+            TMPro.TextMeshProUGUI titre = racine.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                .Single(t => t.name == "Titre" && t.transform.parent.name == "Enseigne");
+            titre.ForceMeshUpdate();
+            Assert.That(titre.textBounds.size.x / crt.rect.width, Is.InRange(0.35f, 0.50f),
+                $"{chemin} : largeur rendue du titre rapportée à l'écran");
+
             cam.orthographicSize = crt.rect.height / 2f;
             cam.aspect = crt.rect.width / crt.rect.height;
 
@@ -519,6 +543,38 @@ namespace MafiaCleanCity.Operational.Tests
                 var cle = Trouver(b, "Cle").GetComponent<TMPro.TextMeshProUGUI>();
                 Assert.AreEqual("La Lisière", cle.text, "le quartier sous le titre, sans l'horodatage");
             }
+        }
+
+        // ═══ ㊳ r-2026-12-22 — enseigne grasse, compteurs égaux à halo, CTA à fleur de la colonne : lus sur les rects RENDUS ═══
+        [UnityTest]
+        [Category("ScreenC1")]
+        public IEnumerator R22_EnseigneGrasse_CompteursEgaux_CtaAFleurDeLaColonne()
+        {
+            JournalScreenController ecran = MonterEcran();
+            ecran.RendrePourTest(new GetNewsFeedResponseDto { beats = new NewsBeatDto[0] });
+            yield return MettreEnPage();
+            Transform racine = RacineEcran().transform;
+
+            var titre = Trouver(Trouver(racine, "Enseigne"), "Titre").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsTrue((titre.fontStyle & TMPro.FontStyles.Bold) != 0, "B1 : le titre est gras");
+            Assert.AreEqual(20f, titre.characterSpacing, "B1 : `letter-spacing:.2em`");
+
+            Rect r0 = Monde((RectTransform)Trouver(racine, "Compteur0"));
+            float largeur1 = Monde((RectTransform)Trouver(racine, "Compteur1")).width;
+            float largeur2 = Monde((RectTransform)Trouver(racine, "Compteur2")).width;
+            Assert.Greater(r0.width, 1f, "anti-vacuité : la boîte a une largeur");
+            Assert.AreEqual(r0.width, largeur1, 1f, "B5 : « DANS LA RUE » n'élargit pas sa boîte");
+            Assert.AreEqual(r0.width, largeur2, 1f, "B5 : trois boîtes égales");
+
+            var nombre = Trouver(Trouver(racine, "Compteur0"), "Nombre").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.IsTrue((nombre.fontStyle & TMPro.FontStyles.Bold) != 0, "B3 : le chiffre est gras");
+            Assert.IsTrue(nombre.fontSharedMaterial.IsKeywordEnabled(TMPro.ShaderUtilities.Keyword_Underlay), "B4 : le chiffre porte son halo");
+            Assert.IsNotNull(Trouver(Trouver(racine, "Compteur0"), "Lueur").GetComponent<CanvasRenderer>(), "C8 : sans CanvasRenderer, rien ne dessine");
+
+            Rect cta = Monde((RectTransform)Trouver(racine, "BoutonAssister"));
+            Rect enseigne = Monde((RectTransform)Trouver(racine, "Enseigne"));
+            Assert.AreEqual(enseigne.xMin, cta.xMin, 1f, "B6 : le CTA commence avec la colonne");
+            Assert.AreEqual(enseigne.xMax, cta.xMax, 1f, "B6 : …et finit avec elle");
         }
 
         [Test]

@@ -1,0 +1,73 @@
+== m10 : halo des tuiles de compteur ==
+  ouvert REF125   screen_c1/reference-1080x2102.png                                        (1080, 2102)
+   REF125   tuile x 50..679, y 361..792 | chiffres y 702..739
+            [controle positif] fond du panneau HORS tuile (80,540) : RGB (12, 18, 28)
+            profil HORIZONTAL a y=720 (hors glyphes) :
+              x   58 : RGB (14, 22, 30)
+              x   80 : RGB (10, 14, 22)
+              x  110 : RGB (10, 14, 22)
+              x  145 : RGB (10, 15, 24)
+              x  280 : RGB (10, 14, 22)
+              x  310 : RGB (10, 14, 22)
+              x  332 : RGB (10, 14, 22)
+            profil VERTICAL dans la gouttiere entre les chiffres, x=205 :
+              y  687 : RGB (17, 28, 37)
+              y  701 : RGB (23, 37, 45)
+              y  715 : RGB (30, 48, 55)
+              y  729 : RGB (28, 46, 54)
+              y  743 : RGB (20, 32, 39)
+              y  757 : RGB (11, 17, 26)
+              y  771 : RGB (11, 16, 24)
+              y  785 : RGB (14, 23, 30)
+            [controle negatif] coin de tuile (18, 28, 35)  contre  juste au-dessus des chiffres (18, 31, 39)
+            ecart « pres des chiffres » - « coin », par canal : (0, 3, 4)
+            contraste du chiffre cyan (127,212,217) sur ce fond : 9.85:1
+
+  ouvert CAP073   passe-complete-2026-12-22/073-screen-c1-journal-sous-chrome-1080x2400.png (1080, 2400)
+   CAP073   tuile x 46..750, y 360..863 | chiffres y 773..810
+            [controle positif] fond du panneau HORS tuile (80,610) : RGB (12, 18, 28)
+            profil HORIZONTAL a y=791 (hors glyphes) :
+              x   54 : RGB (19, 26, 34)
+              x   76 : RGB (14, 17, 25)
+              x  106 : RGB (14, 15, 24)
+              x  141 : RGB (14, 15, 24)
+              x  276 : RGB (14, 15, 24)
+              x  306 : RGB (14, 15, 24)
+              x  328 : RGB (14, 17, 25)
+            profil VERTICAL dans la gouttiere entre les chiffres, x=203 :
+              y  758 : RGB (19, 26, 34)
+              y  772 : RGB (15, 19, 27)
+              y  786 : RGB (14, 15, 24)
+              y  800 : RGB (14, 15, 24)
+              y  814 : RGB (14, 15, 24)
+              y  828 : RGB (14, 15, 24)
+              y  842 : RGB (16, 19, 28)
+              y  856 : RGB (19, 26, 34)
+            [controle negatif] coin de tuile (22, 30, 39)  contre  juste au-dessus des chiffres (17, 22, 30)
+            ecart « pres des chiffres » - « coin », par canal : (-5, -8, -9)
+            contraste du chiffre cyan (127,212,217) sur ce fond : 10.65:1
+
+  ouvert CAP130   passe-complete-2026-12-22/130-e01-journal-nominal-1080x2400.png          (1080, 2400)
+   CAP130   tuile x 46..750, y 360..863 | chiffres y 773..810
+            [controle positif] fond du panneau HORS tuile (80,610) : RGB (12, 18, 28)
+            profil HORIZONTAL a y=791 (hors glyphes) :
+              x   54 : RGB (19, 26, 34)
+              x   76 : RGB (14, 17, 25)
+              x  106 : RGB (14, 15, 24)
+              x  141 : RGB (14, 15, 24)
+              x  276 : RGB (14, 15, 24)
+              x  306 : RGB (14, 15, 24)
+              x  328 : RGB (14, 17, 25)
+            profil VERTICAL dans la gouttiere entre les chiffres, x=203 :
+              y  758 : RGB (19, 26, 34)
+              y  772 : RGB (15, 19, 27)
+              y  786 : RGB (14, 15, 24)
+              y  800 : RGB (14, 15, 24)
+              y  814 : RGB (14, 15, 24)
+              y  828 : RGB (14, 15, 24)
+              y  842 : RGB (16, 19, 28)
+              y  856 : RGB (19, 26, 34)
+            [controle negatif] coin de tuile (22, 30, 39)  contre  juste au-dessus des chiffres (17, 22, 30)
+            ecart « pres des chiffres » - « coin », par canal : (-5, -8, -9)
+            contraste du chiffre cyan (127,212,217) sur ce fond : 10.65:1
+

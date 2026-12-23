@@ -1,0 +1,26 @@
+== m8 — fiches d'inventaire ==
+
+-- bbox d'encre --
+   [ouvert] reference-1080x2102.png                                        (1080, 2102)
+   [ouvert] 128-le-conflit-design-system-1080x2400.png                     (1080, 2400)
+   T.sous  sous-titre d'écran     réf (51, 543, 877, 566)        jeu (52, 615, 879, 639)       
+   S       intitulé de section    réf (52, 874, 685, 895)        jeu (52, 948, 691, 969)       
+   P.txt   texte de la réplique   réf (242, 699, 817, 775)       jeu (243, 772, 819, 848)      
+   C1.nom  nom + quartier c1      réf (212, 957, 353, 1051)      jeu (214, 1033, 355, 1127)    
+   C2.nom  nom + quartier c2      réf (211, 1155, 488, 1219)     jeu (213, 1228, 490, 1294)    
+   C1.st   statut c1              réf (454, 997, 790, 1019)      jeu (502, 1055, 774, 1098)    
+   B.cta   bouton (encre)         réf (95, 1976, 986, 2002)      jeu (93, 2032, 988, 2058)     
+
+-- bandes de chrome (HUD, décor, barre d'onglets) : frontières de médiane --
+   REF          [(150, (9, 14, 21)), (220, (6, 10, 15)), (395, (8, 13, 20)), (423, (8, 11, 15)), (434, (32, 24, 15))]
+   CAP2400      [(100, (12, 19, 28)), (141, (172, 138, 60)), (143, (7, 11, 21)), (249, (5, 8, 16)), (396, (3, 5, 11)), (504, (31, 21, 15))]
+   CAP2400 bas  [(2120, (22, 28, 34)), (2152, (22, 17, 19)), (2192, (19, 18, 24)), (2238, (14, 18, 28))]
+
+-- bouton d'envoi : boîte de la pastille (bord compris) --
+   REF        x 50..1029 (l=980)  y 1938..2042 (h=105)
+   CAP2400    x 51..1028 (l=978)  y 1994..2097 (h=104)
+
+-- contrôles --
+   abscisse de départ du sous-titre               attendu 51                 obtenu 52                 tol 2    -> OK
+   abscisse de départ du nom de famille           attendu 211                obtenu 213                tol 2    -> OK
+   contrôle NÉGATIF : bas du décor réf y=433 vs jeu y=503 -> DISCRIMINE

@@ -300,12 +300,12 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
         {
             var ecran = Monter();
             yield return null; yield return null; yield return null;
-            Transform fiche = ecran.transform.Find("Fiche");
+            Transform fiche = ecran.transform.Find("Defile/Contenu/Fiche");
             Assert.IsNotNull(fiche, "le dépôt est une fiche de papier (`.depot`, cadre 33)");
             Color plaque = fiche.GetComponent<UnityEngine.UI.Image>().color;
             Assert.AreEqual(1f, plaque.a, 0.001f, "la plaque est opaque");
             foreach (string nom in new[] { "DepotTitre", "Cible", "Effet", "Prix", "Deposer", "Avert" })
-                Assert.AreSame(fiche, ecran.transform.Find("Fiche/" + nom)?.parent, nom + " est DANS la fiche (jamais posé directement sur le liège)");
+                Assert.AreSame(fiche, ecran.transform.Find("Defile/Contenu/Fiche/" + nom)?.parent, nom + " est DANS la fiche (jamais posé directement sur le liège)");
             int lus = 0;
             foreach (TMPro.TextMeshProUGUI t in fiche.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true))
             {
@@ -396,7 +396,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     Assert.IsTrue(ecran.EtatVide, "prémisse : 18 × 404 ⇒ aucune file ouverte, l'état vide");
 
                     var support = (RectTransform)host.transform.Find("Decor/Support");
-                    var fiche = (RectTransform)host.transform.Find("Fiche");
+                    var fiche = (RectTransform)host.transform.Find("Defile/Contenu/Fiche");
                     float pxParCss = BancVide.W / 300f;
                     var cs = new Vector3[4]; var cf = new Vector3[4];
                     support.GetWorldCorners(cs); fiche.GetWorldCorners(cf);
@@ -423,7 +423,10 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     Canvas.ForceUpdateCanvases();
                     support.GetWorldCorners(cs); fiche.GetWorldCorners(cf);
                     Assert.Greater((banc.YDepuisLeBas(cs[1]) - banc.YDepuisLeBas(cs[0])) / hauteur, 0.5f, $"{hauteur} : contrôle positif — sans la hauteur posée, le liège couvre une grande part de la page (mesuré 75 % à 960, 60 % à 1200 : le seuil est une marge sous la mesure, pas la mesure)");
-                    Assert.Greater((banc.YDepuisLeBas(cf[0]) - dock - banc.YDepuisLeBas(cs[0])) / hauteur, 0.27f, $"{hauteur} : contrôle positif — sans la hauteur posée, le bas dépasse la borne de 27 % de liège nu");
+                    // La fiche ne dépend plus de la hauteur du support (papier posé à une hauteur fixe, juge r2 du 22/12) : le contrôle de la mesure du TROU déplace donc la fiche elle-même.
+                    fiche.anchoredPosition += new Vector2(0f, 0.25f * ((RectTransform)banc.Canvas.transform).rect.height);
+                    fiche.GetWorldCorners(cf);
+                    Assert.Greater((banc.YDepuisLeBas(cf[0]) - dock - banc.YDepuisLeBas(cs[0])) / hauteur, 0.27f, $"{hauteur} : contrôle positif — une fiche remontée d’un quart de page dépasse la borne de 27 % de liège nu");
                 }
                 finally
                 {
@@ -432,6 +435,56 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     if (host != null) Object.DestroyImmediate(host);
                     banc.Dispose();
                 }
+            }
+        }
+
+        /// <summary>Juge r2 du 22/12 (rangées à leur hauteur de maquette) : « DÉPOSER » peut passer sous la flottaison ; f2 l'accepte À CONDITION qu'il reste atteignable au défilement.
+        /// Registre PLEIN (18 files), écran court 9:16, dock publié : en bas de course, le bouton est entier dans la fenêtre et au-dessus du dock.</summary>
+        [UnityTest]
+        public IEnumerator Deposer_ResteAtteignableAuDefilement_RegistrePlein_EcranCourt()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(960);
+            try
+            {
+                ShellChrome.PublierInsets(0f, 61f * 1280f / 300f);
+                host = new GameObject("InspectionHost", typeof(RectTransform));
+                host.transform.SetParent(banc.Canvas.transform, false);
+                var rt = (RectTransform)host.transform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+                var ecran = host.AddComponent<InspectionScreenController>();
+                ecran.ClientPourTest.ReponsePourTest = id => (200, CorpsFile(id, "EMPTY"));
+                ecran.SetToken("jeton-de-test");
+                yield return AttendreLeRendu(ecran);
+                yield return null; yield return null;
+                Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues, "prémisse : le registre plein");
+
+                var defile = (RectTransform)host.transform.Find("Defile");
+                var bouton = defile.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "Deposer");
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)banc.Canvas.transform);
+                Canvas.ForceUpdateCanvases();
+                var defilement = host.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true);
+                Assert.IsNotNull(defilement, "la page défile");
+                defilement.verticalNormalizedPosition = 1f;
+                Canvas.ForceUpdateCanvases();
+                var avant = new Vector3[4]; bouton.GetWorldCorners(avant);
+                Assert.Less(banc.YDepuisLeBas(avant[0]), 61f * BancVide.W / 300f, "contrôle positif : en haut de course « DÉPOSER » est sous la flottaison — sans défiler, la garde du bas rougirait");
+                defilement.verticalNormalizedPosition = 0f;
+                Canvas.ForceUpdateCanvases();
+
+                var cb = new Vector3[4]; var cv = new Vector3[4];
+                bouton.GetWorldCorners(cb); defile.GetWorldCorners(cv);
+                float bas = banc.YDepuisLeBas(cb[0]), haut = banc.YDepuisLeBas(cb[1]);
+                float dock = 61f * BancVide.W / 300f;
+                Assert.GreaterOrEqual(bas, Mathf.Max(dock, banc.YDepuisLeBas(cv[0])) - 1f, $"en bas de course, le bas de « DÉPOSER » ({bas:0}) est au-dessus du dock ({dock:0}) et dans la fenêtre");
+                Assert.LessOrEqual(haut, banc.YDepuisLeBas(cv[1]) + 1f, "en bas de course, le haut de « DÉPOSER » est dans la fenêtre");
+                Assert.Greater(haut - bas, 20f, "anti-vacuité : le bouton a une hauteur");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
             }
         }
 

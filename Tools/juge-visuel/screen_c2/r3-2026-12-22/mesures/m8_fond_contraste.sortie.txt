@@ -1,0 +1,32 @@
+  ouvre cadre140-1080x2102.png             1080x2102
+  ouvre E10_Filire_1080x2400.png           1080x2400
+
+===== Profil du FOND, gouttière gauche, en % de la hauteur du panneau =====
+   %H   RÉF        JEU        Δ par canal
+    0%  #111822  #0f1622  (-2, -2, 0)      ÉGAL
+   10%  #101620  #0e1520  (-2, -1, 0)      ÉGAL
+   20%  #0f151e  #0d131e  (-2, -2, 0)      ÉGAL
+   30%  #0e141c  #0d121c  (-1, -2, 0)      ÉGAL
+   40%  #0d121a  #0c111a  (-1, -1, 0)      ÉGAL
+   50%  #0c1117  #0b1018  (-1, -1, 1)      ÉGAL
+   60%  #0b1015  #0a0e17  (-1, -2, 2)      ÉGAL
+   70%  #0c1014  #0a0e15  (-2, -2, 1)      ÉGAL
+   80%  #0d1215  #0b0e14  (-2, -4, -1)     ÉGAL
+   90%  #0f1315  #0c1115  (-3, -2, 0)      ÉGAL
+  100%  #0f1315  #0e1316  (-1, 0, 1)       ÉGAL
+
+  CONTRÔLE NÉGATIF (chaleur du haut) — indice R-B du fond :
+    REF: 0%:-17  10%:-16  20%:-15  30%:-14  40%:-13  50%:-11  60%:-10  70%:-8  80%:-8  90%:-6  100%:-6
+    CAP: 0%:-19  10%:-18  20%:-17  30%:-15  40%:-14  50%:-13  60%:-13  70%:-11  80%:-9  90%:-9  100%:-8
+
+===== CONTRASTES (encre médiane m7 / fond médian de sa boîte) =====
+  titre « La filière »   fond réf #0c121c / jeu #0b111c  réf 11.92:1  jeu 12.00:1  seuil 3.0:1  OK
+  sous-titre             fond réf #0c121c / jeu #0b111c  réf  8.45:1  jeu  8.51:1  seuil 4.5:1  OK
+  compteur « 00 »        fond réf #0c131b / jeu #0f131b  réf 10.96:1  jeu 10.91:1  seuil 3.0:1  OK
+  libellé compteur       fond réf #0c131b / jeu #0f131b  réf  6.21:1  jeu  6.19:1  seuil 4.5:1  OK
+  italique « rien »      fond réf #0d0f10 / jeu #0d0d0d  réf  4.99:1  jeu  5.05:1  seuil 4.5:1  OK
+  pann b                 fond réf #0f151f / jeu #0d1622  réf 13.94:1  jeu 13.85:1  seuil 3.0:1  OK
+  pann small             fond réf #0f151f / jeu #0d1622  réf  8.24:1  jeu  8.19:1  seuil 4.5:1  OK
+  cta6                   fond réf #16191b / jeu #16161c  réf 11.22:1  jeu 11.44:1  seuil 4.5:1  OK
+
+  note6 (jeu seul, ASSUMÉ Q2) : encre #8a979c sur le pied #121a1c = 5.87:1 (seuil 4,5:1)

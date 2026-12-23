@@ -1,0 +1,43 @@
+======================================================================================================================
+05 — TEXTES : encre (cœur du glyphe), hauteur d'encre, contraste
+======================================================================================================================
+OUVERT REF    reference-1080x2102.png            (1080, 2102)   cerne_y=460
+OUVERT J03    J03_HorizonPied_ca8b5a874_b6453779 (1080, 2400)   cerne_y=529
+OUVERT J05    J05_HorizonVide_ca8b5a874_b6453779 (1080, 2400)   cerne_y=529
+
+img    texte                              encre      token     fond        dmax h_encre  contr.
+----------------------------------------------------------------------------------------------------------------------
+REF    titre « L » de L'horizon           #f2c96b    #f2c96b   #0c121c        0      45   11.92  ÉGAL
+J03    titre « L » de L'horizon           #f2c96a    #f2c96b   #0c121c        1      45   11.92  ÉGAL
+J05    titre « L » de L'horizon           #f2c96a    #f2c96b   #0c121c        1      45   11.92  ÉGAL
+REF    sous-titre « CE QUI S'OUVRE »      #b9ad92    #b9ad92   #0d131d        0      21    8.38  ÉGAL
+J03    sous-titre « CE QUI S'OUVRE »      #b9ad92    #b9ad92   #0d131d        0      21    8.38  ÉGAL
+REF    compteur 1 chiffres « 02 »         #7fd4d9    #7fd4d9   #0b1119        0      41   11.12  ÉGAL
+J03    compteur 1 chiffres « 01 »         #7fd4d9    #7fd4d9   #0e0f18        0      40   11.20  ÉGAL
+J05    compteur 1 chiffres « 00 »         #7fd4d9    #7fd4d9   #0e0f18        0      40   11.20  ÉGAL
+REF    compteur 1 « /5 »                  #8a979c    #8a979c   #0b1119        0      27    6.30  ÉGAL
+J03    compteur 1 « /1 »                  #8a979c    #8a979c   #0e0f18        0      36    6.35  ÉGAL
+REF    libellé « À PORTÉE »               #8a979c    #8a979c   #0b1119        0      18    6.30  ÉGAL
+J03    libellé « À PORTÉE »               #8a979c    #8a979c   #0e0f18        0      19    6.35  ÉGAL
+REF    carte : « L » de Le second         #eae0c8    #eae0c8   #111823        0      26   13.57  ÉGAL
+J03    carte : « D » de Des consignes     #eae0c8    #eae0c8   #0d1622        0      25   13.85  ÉGAL
+REF    étiquette carte 2 « VU »           #ffd23f    #8a979c   #111823      117      16   12.34  ÉCART 117/255
+J03    étiquette carte 1 « VU »           #8a979c    #8a979c   #0d1622        0      15    6.05  ÉGAL
+REF    condition 1 (texte)                #b9ad92    #b9ad92   #111823        0      23    8.02  ÉGAL
+J03    condition 1 (texte)                #b9ad92    #b9ad92   #0d1622        0      23    8.19  ÉGAL
+REF    puce « · » de condition            #111823    #d9ab4e   #111823      200       5    1.00  ÉCART 200/255
+J03    puce « · » de condition            #0d1622    #d9ab4e   #0d1622      204       3    1.00  ÉCART 204/255
+REF    CTA « P » de PRENDRE               #f2c96b    #f2c96b   #16191b        0      23   11.22  ÉGAL
+J03    CTA « L » de La prendre            #f2c96a    #f2c96b   #16161c        1      23   11.44  ÉGAL
+REF    note du pied (ligne)               #f2c96b    #8a979c   #111618      104      20   11.58  ÉCART 104/255
+J03    second geste « Plus tard »         #b9ad92    #8a979c   #10161a       47      22    8.21  ÉCART 47/255
+J05    état vide, ligne 1                 #7a838d    #7a838d   #0c0c0c        0      28    5.08  ÉGAL
+J05    état vide, ligne 2                 #7a838d    #7a838d   #0c0c0c        0      29    5.08  ÉGAL
+J05    surtitre « POURQUOI C'EST VIDE »   #8a979c    #8a979c   #0d1622        0      19    6.05  ÉGAL
+J03    panneau : « C » de Ce qui s'ouvre  #eae0c8    #eae0c8   #0d1622        0      35   13.85  ÉGAL
+J05    panneau : « L » de Les cartes      #eae0c8    #eae0c8   #0d1622        0      35   13.85  ÉGAL
+J03    panneau, corps (ligne 1)           #b9ad92    #b9ad92   #0d1622        0      30    8.19  ÉGAL
+J05    panneau, corps (ligne 1)           #b9ad92    #b9ad92   #0d1622        0      34    8.19  ÉGAL
+
+CONTRÔLE NÉGATIF — l'instrument sépare-t-il l'or du titre du gris du sous-titre ?
+   titre=#f2c96b  sous-titre=#b9ad92  ecart max=57  => DISCRIMINE

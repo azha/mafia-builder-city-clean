@@ -1,0 +1,81 @@
+OUVERT REF125    reference-1080x2102.png              (1080, 2102)
+OUVERT REF170    reference-fraicheurs-1080x2102.png   (1080, 2102)
+OUVERT CAP2400   E01_Journal_1080x2400.png            (1080, 2400)
+OUVERT CAP2400b  E01_Journal_bas_1080x2400.png        (1080, 2400)
+
+== CONTROLE POSITIF / NEGATIF de l'echantillonneur d'aplat ==
+  REF125 filet d'or (540,643) = (176, 141, 62)  fond de plaque (540,500) = (13, 19, 28)
+  CAP2400 filet d'or (540,713)= (176, 141, 61)  fond de plaque (540,570) = (13, 18, 28)
+  (positif : les deux filets d'or identiques ; negatif : filet != fond)
+
+== GLYPHES : (x0,x1,y0,y1,hauteur) ==
+  Le journal  — 'L'              [REF125  ] [(307, 345, 515, 559, 45), (361, 394, 527, 560, 34)]
+  Le journal  — 'L'              [CAP2400 ] [(313, 350, 586, 630, 45), (368, 400, 598, 631, 34)]
+  sous-titre CE QUI…             [REF125  ] [(299, 313, 589, 605, 17), (325, 337, 589, 605, 17), (364, 380, 589, 608, 20)]
+  sous-titre CE QUI…             [CAP2400 ] [(303, 316, 660, 677, 18), (328, 339, 661, 677, 17), (367, 383, 660, 680, 21)]
+  compteur chiffres              [REF125  ] [(170, 200, 701, 739, 39), (212, 237, 702, 738, 37)]
+  compteur chiffres              [CAP2400 ] [(173, 198, 773, 809, 37), (209, 236, 773, 810, 38)]
+  compteur libelle A LA UNE      [REF125  ] [(143, 157, 761, 774, 14), (173, 182, 761, 774, 14), (187, 200, 761, 774, 14)]
+  compteur libelle A LA UNE      [CAP2400 ] [(143, 156, 832, 845, 14), (172, 181, 832, 845, 14), (186, 199, 832, 845, 14)]
+  nom du journal (caps)          [REF125  ] [(118, 135, 886, 905, 20), (142, 160, 886, 905, 20), (182, 200, 886, 906, 21)]
+  nom du journal (caps)          [CAP2400 ] [(115, 131, 961, 980, 20), (138, 158, 961, 980, 20), (180, 196, 961, 980, 20)]
+  titre de carte ligne 1         [REF125  ] [(118, 152, 960, 990, 31), (154, 182, 968, 989, 22), (199, 221, 968, 990, 23)]
+  titre de carte ligne 1         [CAP2400 ] [(116, 143, 1035, 1065, 31), (147, 168, 1043, 1065, 23), (173, 200, 1043, 1065, 23)]
+  quartier de carte              [REF125  ] [(118, 131, 1067, 1081, 15), (133, 143, 1066, 1081, 16), (146, 156, 1071, 1085, 15)]
+  quartier de carte              [CAP2400 ] [(115, 128, 1138, 1152, 15), (131, 137, 1142, 1152, 11), (139, 147, 1142, 1152, 11)]
+  breve titre 'Un tramway'       [REF125  ] [(158, 176, 1229, 1249, 21), (180, 196, 1234, 1248, 15), (208, 220, 1230, 1248, 19)]
+  breve titre 'Un tramway'       [CAP2400b] [(156, 173, 1814, 1834, 21), (178, 192, 1819, 1833, 15), (205, 217, 1815, 1833, 19)]
+  breve quartier 'La Lisiere'    [REF125  ] [(158, 167, 1269, 1283, 15), (169, 179, 1272, 1283, 12), (189, 199, 1269, 1283, 15)]
+  breve quartier 'La Lisiere'    [CAP2400b] [(156, 164, 1852, 1866, 15), (167, 175, 1855, 1867, 13), (187, 195, 1852, 1866, 15)]
+  CE MATIN de la breve           [REF125  ] [(848, 860, 1252, 1266, 15), (865, 875, 1253, 1266, 14), (889, 904, 1253, 1266, 14)]
+  CE MATIN de la breve           [CAP2400b] [(851, 862, 1833, 1847, 15), (868, 878, 1833, 1846, 14), (892, 907, 1833, 1846, 14)]
+  CTA 'Y PRETER…'                [REF125  ] [(328, 346, 1936, 1957, 22), (367, 385, 1936, 1957, 22)]
+  CTA 'Y PRETER…'                [CAP2400 ] [(328, 347, 1999, 2021, 23), (368, 386, 1999, 2021, 23)]
+
+== COULEURS D'ENCRE (mediane du quart le plus clair) ==
+  titre 'Le journal'           [REF125  ] (242, 201, 107)  (n=6142)
+  titre 'Le journal'           [CAP2400 ] (242, 201, 106)  (n=6124)
+  sous-titre                   [REF125  ] (185, 173, 146)  (n=2560)
+  sous-titre                   [CAP2400 ] (185, 173, 146)  (n=2400)
+  chiffre compteur             [REF125  ] (127, 212, 217)  (n=1244)
+  chiffre compteur             [CAP2400 ] (127, 212, 217)  (n=1196)
+  libelle compteur             [REF125  ] (138, 151, 156)  (n=699)
+  libelle compteur             [CAP2400 ] (138, 151, 156)  (n=660)
+  nom du journal               [REF125  ] (242, 201, 107)  (n=3887)
+  nom du journal               [CAP2400 ] (242, 201, 106)  (n=2577)
+  titre de carte               [REF125  ] (234, 224, 200)  (n=10567)
+  titre de carte               [CAP2400 ] (234, 224, 200)  (n=8114)
+  quartier de carte            [REF125  ] (122, 131, 141)  (n=639)
+  quartier de carte            [CAP2400 ] (122, 131, 141)  (n=270)
+  breve titre                  [REF125  ] (234, 224, 200)  (n=3308)
+  breve titre                  [CAP2400b] (234, 224, 200)  (n=2979)
+  breve quartier               [REF125  ] (122, 131, 141)  (n=546)
+  breve quartier               [CAP2400b] (122, 131, 141)  (n=470)
+  CE MATIN (breve selec)       [REF125  ] (242, 201, 107)  (n=782)
+  CE MATIN (breve selec)       [CAP2400b] (242, 201, 106)  (n=793)
+  CE MATIN (carte)             [REF125  ] (242, 201, 107)  (n=809)
+  CE MATIN (carte)             [CAP2400 ] (242, 201, 106)  (n=803)
+  LA SEMAINE PASSEE ref170     [REF170  ] (185, 173, 146)  (n=1777)
+  LA SEMAINE PASSEE cap_bas    [CAP2400b] (185, 173, 146)  (n=1783)
+  CTA texte                    [REF125  ] (242, 201, 107)  (n=4183)
+  CTA texte                    [CAP2400 ] (242, 201, 106)  (n=4541)
+  note de bas                  [REF125  ] (206, 173, 107)  (n=4929)
+  note de bas                  [CAP2400 ] (197, 164, 106)  (n=5107)
+
+== APLATS (fonds, bords) ==
+  fond de plaque de titre      [REF125  ] (540,500) -> (13, 19, 28)
+  fond de plaque de titre      [CAP2400 ] (540,570) -> (13, 18, 28)
+  fond de tuile compteur       [REF125  ] (205,700) -> (22, 36, 45)
+  fond de tuile compteur       [CAP2400 ] (203,771) -> (16, 19, 27)
+  fond de carte de presse      [REF125  ] (700,1100) -> (17, 24, 35)
+  fond de carte de presse      [CAP2400 ] (700,1165) -> (13, 22, 34)
+  fond du conteneur liste      [REF125  ] (540,1700) -> (13, 15, 16)
+  fond du conteneur liste      [CAP2400 ] (65,1500) -> (13, 13, 13)
+  fond du bouton CTA           [REF125  ] (200,1950) -> (22, 25, 27)
+  fond du bouton CTA           [CAP2400 ] (200,2012) -> (22, 22, 28)
+  fond de breve selec          [REF125  ] (600,1256) -> (17, 24, 35)
+  fond de breve selec          [CAP2400b] (600,1840) -> (13, 22, 34)
+  cerne dore (gauche)          [REF125  ] (22,1265) -> (23, 25, 26)
+  cerne dore (gauche)          [CAP2400 ] (19,1327) -> (141, 113, 51)
+  ascenseur (pouce)            [CAP2400 ] (1022,1000) -> (130, 121, 101)
+  bord droit conteneur         [CAP2400 ] (1031,1500) -> (42, 53, 73)

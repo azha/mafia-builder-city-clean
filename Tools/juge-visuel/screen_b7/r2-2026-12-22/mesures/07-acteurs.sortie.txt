@@ -1,0 +1,15 @@
+== E12_Dossier_Acteurs_1080x2400.png  taille=(1080, 2400)
+tokens de la maquette (cadre 133) : {'il tient': (125, 179, 106), 'il a peur': (255, 158, 61), 'injoignable': (138, 151, 156), 'parti': (255, 90, 77), '.ac b': (234, 224, 200), '.ac span': (122, 131, 141)}
+
+  Avocat / il tient              nom=(234, 224, 200)  ref=(117, 125, 135)  statut=(125, 179, 106)  silhouette=(125, 179, 106)
+  Greffier / il a peur           nom=(234, 224, 200)  ref=(118, 127, 136)  statut=(255, 158, 61)  silhouette=(255, 158, 61)
+  Greffier / injoignable         nom=(234, 224, 200)  ref=(117, 126, 135)  statut=(138, 151, 156)  silhouette=(138, 151, 156)
+  Avocat / parti (opacite .45)   nom=(114, 109, 97)  ref=(56, 60, 66)  statut=(124, 43, 39)  silhouette=(124, 43, 39)
+
+Boutons RENSEIGNEMENT (3 premieres lignes) : bord et texte
+  Avocat / il tient              bord=(42, 53, 73)  texte=(122, 131, 141)
+  Greffier / il a peur           bord=(42, 53, 73)  texte=(122, 131, 141)
+  Greffier / injoignable         bord=(42, 53, 73)  texte=(122, 131, 141)
+  4e ligne (parti) : colonnes de bord #2a3648 entre x=700 et 990 : [] -> bouton ABSENT
+
+Fond .elast sous les lignes (mediane 500x40) : (13, 13, 13)

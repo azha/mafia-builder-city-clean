@@ -23,7 +23,7 @@ namespace MafiaCleanCity.Shell
     // LE DÉGRADÉ — `.degrade.jour` : 5 arrêts de #0a0f18 à opacités b8·30·40·e8·ff (0, 16, 44, 60, 74 %).
     //
     // LE ZINC (B02) — ce n'est PAS de l'art, c'est la forme CSS (`ecrans-brennar-4.html:203-212`) :
-    //   `.zinc`            bas de l'écran, hauteur 64 % (`.revue`, billets) · 66 % (`.haut`, v4-1)
+    //   `.zinc`            bas de l'écran, hauteur 64 % (`.revue`, billets) · 52 % (`.haut.vide`, v4-1, `:352`)
     //   `.zinc .dos`       l'étagère, 11 % (revue) · 15 % (haut) du zinc, #2a1c10→#1a1109, opacité .9,
     //                      filet haut 1px #6b4a1266, 7 bouteilles 9 px (26 px, les impaires 32 px)
     //   `.zinc .plateau`   22 px sous l'étagère, #a8823a→#6b4a12 55 %→#3a2a12, filet haut 2px #d9ab4e88,
@@ -47,6 +47,27 @@ namespace MafiaCleanCity.Shell
         /// <summary>`background-position: center 22%`.</summary>
         public const float PositionVerticale = 0.22f;
 
+        /// <summary>`.zinc.haut.vide{height:52%}` (`ecrans-brennar-4.html:352`) — il l'emporte sur `.zinc.haut{66%}`.</summary>
+        public const float HauteurZincVide = 0.52f;
+        public const float HauteurDosVide = 0.15f;
+        /// <summary>v4-1 : le haut des sièges est 21 px CSS au-dessus du haut du plateau (tabourets à cheval sur la barre d'or).</summary>
+        public const float SiegeAuDessusDuPlateauCss = 21f;
+
+        /// <summary>Le haut des tabourets de l'état vide, en distance depuis le HAUT d'un écran de hauteur `hauteur`.</summary>
+        public static float HautDesTabourets(float hauteur) =>
+            hauteur * (1f - HauteurZincVide * (1f - HauteurDosVide)) - SiegeAuDessusDuPlateauCss * (1280f / 300f);
+
+        /// <summary>La hauteur du zinc qui met le haut du plateau 21 px CSS sous des tabourets posés à `haut` du sommet d'un
+        /// écran de hauteur `hauteur` (l'inverse de <see cref="HautDesTabourets"/>).</summary>
+        public static float HauteurZincSous(float haut, float hauteur) =>
+            (1f - (haut + SiegeAuDessusDuPlateauCss * (1280f / 300f)) / hauteur) / (1f - HauteurDosVide);
+
+        /// <summary>État vide seulement : la barre d'or vient chercher des tabourets que le comptoir ne peut pas descendre.</summary>
+        public void CalerLeZincVide(float hauteurZinc)
+        {
+            if (Vide && !Mathf.Approximately(Zinc.anchorMax.y, hauteurZinc)) AppliquerZinc(hauteurZinc, HauteurDosVide);
+        }
+
         /// <summary>Les paramètres de ⑯ : le Verge d'Or de jour, `.degrade.jour`, `.zinc.revue` à l'arrivée.</summary>
         public static Parametres ParametresRevue() => new Parametres
         {
@@ -65,6 +86,7 @@ namespace MafiaCleanCity.Shell
                 (1.00f, Voile(Nuit, 0xff)),
             },
             HauteurZinc = 0.64f, HauteurDos = 0.11f,
+            BouteillesEnSrgb = true, BouteillesEnCapsule = true,
         };
 
         /// <summary>Pose le décor SOUS tout le contenu de l'écran : premier enfant, hors mise en page.</summary>
@@ -74,11 +96,11 @@ namespace MafiaCleanCity.Shell
         public static Rect UvCouverture(float largeur, float hauteur) => UvCouverture(largeur, hauteur, ParametresRevue());
 
         /// <summary>`.zinc.revue` (billets : 64 %, étagère 11 %) ou `.zinc.haut` (v4-1, personne au
-        /// comptoir : 66 %, étagère 15 %).</summary>
+        /// comptoir, `.zinc.haut.vide` : 52 %, étagère 15 %).</summary>
         public void AppliquerEtat(bool vide)
         {
             Vide = vide;
-            AppliquerZinc(vide ? 0.66f : 0.64f, vide ? 0.15f : 0.11f);
+            AppliquerZinc(vide ? HauteurZincVide : 0.64f, vide ? HauteurDosVide : 0.11f);
         }
     }
 }
