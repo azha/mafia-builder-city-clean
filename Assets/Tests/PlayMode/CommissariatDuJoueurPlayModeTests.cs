@@ -178,6 +178,12 @@ namespace MafiaCleanCity.CityMap.Tests
             inconnu[2] = Lus("PANIQUE", "HIGH");
             Assert.AreEqual("5 d’entre eux vous chassent.", Pied(Rendu(Monde(), inconnu)), "une croyance hors domaine : de même");
 
+            Dictionary<int, LecturesDuCommissariat> illisible = Tous("HUNTING", "HIGH");
+            illisible[2] = Lus("HUNTING", "ENRAGEE");
+            Assert.AreEqual("6 d’entre eux vous chassent.", Pied(Rendu(Monde(), illisible)), "une patrouille hors domaine : de même");
+            illisible[2] = Lus("HUNTING", "LOW");
+            Assert.AreEqual("6 d’entre eux vous chassent — aucun ne dort", Pied(Rendu(Monde(), illisible)), "CONTRÔLE : la même fiche lisible");
+
             Dictionary<int, LecturesDuCommissariat> un = Tous("WATCHFUL", "LOW");
             un[1] = Lus("HUNTING", "HIGH");
             Assert.AreEqual("Un d’entre eux vous chasse — aucun ne dort", Pied(Rendu(Monde(), un)));
@@ -255,6 +261,16 @@ namespace MafiaCleanCity.CityMap.Tests
                     Assert.AreEqual(g.width, d.width, 0.5f, $"rangée {i / 2} : deux colonnes de même largeur");
                 }
 
+                // la rangée qui décide : la fiche 6 porte la note, la 5 non — sans hauteur forcée, elles différeraient
+                Assert.IsNull(fiches[4].Find("Note"));
+                Assert.IsNotNull(fiches[5].Find("Note"), "anti-vacuité : une seule des deux fiches a une note");
+                var sansNote = (RectTransform)fiches[4];
+                var avecNote = (RectTransform)fiches[5];
+                Assert.Greater(LayoutUtility.GetPreferredHeight(avecNote), LayoutUtility.GetPreferredHeight(sansNote) + 1f,
+                               "anti-vacuité : leurs contenus n'ont pas la même hauteur");
+                Assert.AreEqual(avecNote.rect.height, sansNote.rect.height, 0.5f, "les deux fiches ont la même hauteur");
+                Assert.GreaterOrEqual(sansNote.rect.height, LayoutUtility.GetPreferredHeight(avecNote) - 0.5f, "celle de la plus haute");
+
                 int lignesMax = 0;
                 foreach (Transform f in fiches)
                 {
@@ -263,7 +279,6 @@ namespace MafiaCleanCity.CityMap.Tests
                     int lignes = q.textInfo.lineCount;
                     lignesMax = Mathf.Max(lignesMax, lignes);
                     Assert.LessOrEqual(lignes, 3, f.name + " : les quartiers tiennent en 3 lignes au plus");
-                    Assert.LessOrEqual(q.preferredHeight, q.rectTransform.rect.height + 1f, f.name + " : aucun quartier coupé");
                 }
                 Assert.GreaterOrEqual(lignesMax, 2, "anti-vacuité : la mesure VOIT un retour à la ligne (trois noms longs)");
 

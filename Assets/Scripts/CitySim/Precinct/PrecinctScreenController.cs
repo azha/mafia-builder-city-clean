@@ -20,8 +20,8 @@ namespace MafiaCleanCity.CitySim.Precinct
     //
     // ⛔ ERREUR ≠ REPOS. Un 404 = ligne absente = au repos (DORMANT, QUIET : ce que le back servira lui-même). Toute autre
     // erreur laisse la fiche avec son titre et ses quartiers, tampon « — » (croyance) ou aucune pastille pleine (patrouille) ;
-    // la moitié bien lue reste affichée. Une fiche dont UNE des deux lectures a échoué, ou dont la croyance est hors domaine,
-    // est « en erreur » : le pied ne peut plus affirmer « aucun ne dort » sur un savoir incomplet.
+    // la moitié bien lue reste affichée. Une fiche dont UNE des deux lectures a échoué, ou rend une valeur hors domaine
+    // (croyance comme patrouille), est « en erreur » : le pied ne peut plus affirmer « aucun ne dort » sur un savoir incomplet.
     public class PrecinctScreenController : MonoBehaviour, IShellTenant
     {
         [Header("Backend")]
@@ -316,8 +316,8 @@ namespace MafiaCleanCity.CitySim.Precinct
             Color teinte = croyance == "HUNTING" ? RougeChasse : croyance == "SUSPICIOUS" ? OcreSoupcon
                          : croyance == "WATCHFUL" || croyance == "DORMANT" ? BleuVeille : Encre;
             GameObject t = Bloc("Tampon", fiche, false, 0f);
-            int marge = (int)Px(4f);   // `border:2px` + `padding:2px 0`
-            t.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(marge, marge, marge, marge);
+            // `border:2px` + `padding:2px 0` : 2 px CSS sur les côtés, 4 en haut et en bas
+            t.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(2f), (int)Px(2f), (int)Px(4f), (int)Px(4f));
             if (croyance == "HUNTING") t.AddComponent<Image>().color = FondDuTamponDeChasse;
             Cadre(t.transform, Px(2f), teinte);
             TextMeshProUGUI mot = Ecrit(t.transform, "Mot", CroyanceMot(croyance), Px(8f), teinte, PapiersDePolice.Mono(true));
@@ -376,14 +376,18 @@ namespace MafiaCleanCity.CitySim.Precinct
         {
             CasDuPied cas = TableauDesCommissariats.Pied(fiches, out int n);
             if (cas == CasDuPied.Rien) return;
+            // `.pied-cork b{font-style:normal}` : la fonte du pied est une italique, « aucun ne dort » passe par la serif DROITE, inscrite au
+            // registre de TMP pour que la balise la trouve sans asset rangé dans `Resources`.
+            TMP_FontAsset droite = DesignTokens.Current.hudSerifFont;
+            MaterialReferenceManager.AddFontAsset(droite);
             string texte = cas == CasDuPied.AucunNeDort
                 ? Libelle.Gabarit("police.bloc.n_d_entre_eux_vous_chassent",
                       "{n, plural, one {Un d’entre eux vous chasse} other {# d’entre eux vous chassent}} —", Params("n", n))
-                  + " <color=#ff8a70><b>" + Libelle.Gabarit("police.bloc.aucun_ne_dort", "aucun ne dort") + "</b></color>"
+                  + " <font=\"" + droite.name + "\"><color=#ff8a70><b>" + Libelle.Gabarit("police.bloc.aucun_ne_dort", "aucun ne dort") + "</b></color></font>"
                 : Libelle.Gabarit("police.bloc.n_vous_chassent",
                       "{n, plural, one {Un d’entre eux vous chasse.} other {# d’entre eux vous chassent.}}", Params("n", n));
-            Espace(contenu, Px(2f));
             TextMeshProUGUI t = Ecrit(contenu, "Pied", texte, Px(10f), CremeDuPied, PapiersDePolice.Italique());
+            t.margin = new Vector4(0f, Px(2f), 0f, 0f);   // `padding-top:2px`, en plus de l'écart de la pile
             t.alignment = TextAlignmentOptions.Center;
         }
 
@@ -393,7 +397,7 @@ namespace MafiaCleanCity.CitySim.Precinct
             GameObject fiche = Bloc("FichePanne", contenu, false, 0f);
             fiche.AddComponent<Image>().color = new Color32(0xe0, 0xd4, 0xb4, 255);
             fiche.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(20f), (int)Px(14f));
-            PapiersDePolice.Epingler(fiche, -0.5f, Px);
+            PapiersDePolice.Epingler(fiche, 0.5f, Px);   // penchée du même côté que la première fiche
             TextMeshProUGUI t = Ecrit(fiche.transform, "Panne",
                 Libelle.Gabarit("police.bloc.le_commissariat_n_a_pas_repondu", "Le commissariat n’a pas répondu."),
                 Px(10.5f), Encre, DesignTokens.Current.hudSerifFont);
@@ -606,7 +610,8 @@ namespace MafiaCleanCity.CitySim.Precinct
             {
                 string c = Croyance(f.Croyance);
                 if (c == "HUNTING") n++;
-                if (c == null || c == "DORMANT" || f.Croyance.EnPanne || f.Patrouille.EnPanne) toutEveilleEtLu = false;
+                // null = panne ou hors domaine, d'un côté comme de l'autre
+                if (c == null || c == "DORMANT" || Patrouille(f.Patrouille) == null) toutEveilleEtLu = false;
             }
             return n == 0 ? CasDuPied.Rien : toutEveilleEtLu ? CasDuPied.AucunNeDort : CasDuPied.NVousChassent;
         }
