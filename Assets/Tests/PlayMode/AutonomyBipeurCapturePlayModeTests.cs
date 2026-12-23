@@ -63,6 +63,7 @@ namespace MafiaCleanCity.Operational.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "le shell n'a pas ouvert de session avec le compte neuf");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_bipeur");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc (§5.3 c)
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, string.Join(" · ", echecs));

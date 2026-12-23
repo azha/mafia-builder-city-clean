@@ -6,6 +6,7 @@ using MafiaCleanCity.I18n;
 using MafiaCleanCity.Onboarding;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Shell;
+using MafiaCleanCity.Shell.Tests;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -15,7 +16,7 @@ namespace MafiaCleanCity.Tests
 {
     // Les contrôles positifs de K5 (spec 2026-11-12-locale-reglages §5.3), hors réseau : pour chacun des trois points (bundle,
     // argent, compte), un cas REFUSÉ par ce point-là (préfixe du message) et un cas admis. Aucune image n'est écrite.
-    [Category("LangueDeCapture")]
+    [Category("VerificateurDeLangue")]
     public class LangueDeCapturePlayModeTests
     {
         private readonly List<GameObject> montes = new List<GameObject>();
@@ -36,6 +37,8 @@ namespace MafiaCleanCity.Tests
             I18nCatalog.Oublier();
             I18nCatalog.LeverLEpingle();
             I18nCatalog.LocaleVoulue = "en";
+            CaptureSousShell.LocaleDuCompteLue = null;
+            CaptureSousShell.JetonDeLaLocaleLue = null;
         }
 
         private static void Refuse(Langue declaree, string point)
@@ -105,6 +108,19 @@ namespace MafiaCleanCity.Tests
             Admet(Langue.Fr);
         }
 
+        [Test]
+        public void K5_ArgentAbsent_NonJuge_Imprime()
+        {
+            // portefeuille reçu, montant illisible : la barre dit « — », qui ne porte aucune langue
+            TopBarController barre = Barre();
+            Poser(barre, nameof(TopBarController.CurrentWallet), new WalletDto { cash_cents = null });
+            Poser(barre, nameof(TopBarController.RenderedCashText), Argent.DepuisCentimes(null, "fr"));
+            Assert.AreEqual(Argent.Absent, barre.RenderedCashText, "prémisse : un montant absent se rend « — »");
+            I18nCatalog.ChargerPourTest("fr", null);
+            LogAssert.Expect(LogType.Log, new Regex("argent NON JUGÉ \\(montant absent"));
+            Admet(Langue.Fr);
+        }
+
         private void Reglages(ProfilData profil)
         {
             var go = new GameObject("ReglagesLangueDeCapture", typeof(RectTransform));
@@ -126,6 +142,29 @@ namespace MafiaCleanCity.Tests
             I18nCatalog.ChargerPourTest("fr", null);
             Reglages(new ProfilData { locale = "fr" });
             Admet(Langue.Fr);
+        }
+
+        // La langue lue sur `GET /v1/me` (déposée par `IdentiteConnecteeOuEchoue`) est confrontée quand un locataire MONTRE une langue
+        // et qu'elle a été lue pour le jeton du shell capturé : un écran reposé sur une valeur périmée ne suffit pas à blanchir l'image.
+        [Test]
+        public void K5_Compte_LaLangueLueSurLeCompte_EstConfrontee_PourCeJetonSeulement()
+        {
+            I18nCatalog.ChargerPourTest("fr", null);
+            Reglages(new ProfilData { locale = "fr" });
+            CaptureSousShell.LocaleDuCompteLue = "en";
+            CaptureSousShell.JetonDeLaLocaleLue = "jeton-du-shell";
+
+            var refus = Assert.Throws<AssertionException>(
+                () => LangueDeCapture.VerifierLaLanguePourLeJeton(Langue.Fr, "contrôle", "jeton-du-shell"));
+            StringAssert.Contains("[compte]", refus.Message);
+            StringAssert.Contains("GET /v1/me", refus.Message, "c'est la valeur LUE qui refuse, pas le locataire (il expose « fr »)");
+
+            // lue pour un AUTRE jeton, ou hors shell : elle ne dit rien de ce compte-ci
+            LangueDeCapture.VerifierLaLanguePourLeJeton(Langue.Fr, "contrôle", "autre-jeton");
+            Admet(Langue.Fr);
+
+            CaptureSousShell.LocaleDuCompteLue = "fr";
+            LangueDeCapture.VerifierLaLanguePourLeJeton(Langue.Fr, "contrôle", "jeton-du-shell");
         }
 
         [Test]

@@ -338,7 +338,7 @@ public static class MafiaCI
         // naît (garde I1) ; NON jouée. C4 et P1 attendent le déploiement du back (clés `chrome.onglet.*`, défaut `en`).
         "LangueDuJeu",
         // K5 (23/12, partie B2) — le vérificateur de langue des captures : contrôles refusés/admis, hors réseau, aucune image écrite. NON joué.
-        "LangueDeCapture",
+        "VerificateurDeLangue",
         // COLLECTE (CLIENT-1, 07/10) — les bandes et les codes du ramassage de la caisse (tables 75/85 de l'atelier), 8 tests hors réseau, sans
         // paire. Catégorie NEUVE inscrite le jour où elle naît (garde I1) ; verte au créneau suivant, jamais déclarée verte avant.
         "CollecteMots",

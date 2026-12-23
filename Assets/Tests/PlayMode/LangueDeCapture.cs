@@ -33,11 +33,16 @@ namespace MafiaCleanCity.Tests
 
         /// <summary>Échoue (message préfixé du point qui refuse) ou imprime. `shell` sert à confronter la langue lue sur le compte
         /// pour SON jeton ; null hors shell.</summary>
-        public static void VerifierLaLangue(Langue attendue, string quoi, AppShell shell = null)
+        public static void VerifierLaLangue(Langue attendue, string quoi, AppShell shell = null) =>
+            VerifierLaLanguePourLeJeton(attendue, quoi, shell != null ? shell.Token : null);
+
+        /// <summary>La même garde, le jeton du shell capturé donné nu : ce qui rend la confrontation de `LocaleDuCompteLue`
+        /// contrôlable sans shell.</summary>
+        public static void VerifierLaLanguePourLeJeton(Langue attendue, string quoi, string jeton)
         {
             VerifierLeBundle(attendue, quoi);
             VerifierLArgent(attendue, quoi);
-            VerifierLeCompte(attendue, quoi, shell);
+            VerifierLeCompte(attendue, quoi, jeton);
         }
 
         private static string Code(Langue l)
@@ -73,6 +78,12 @@ namespace MafiaCleanCity.Tests
                     Debug.Log($"[LANGUE-CAPTURE] {quoi} : argent NON JUGÉ (texte vide)");
                     continue;
                 }
+                // Portefeuille reçu, montant absent ou illisible : la barre dit « — », qui ne porte aucune langue.
+                if (texte == Argent.Absent)
+                {
+                    Debug.Log($"[LANGUE-CAPTURE] {quoi} : argent NON JUGÉ (montant absent, « {Argent.Absent} »)");
+                    continue;
+                }
                 bool finitParEuro = texte.EndsWith(Euro, StringComparison.Ordinal);
                 // ⚠️ « contient », jamais « commence par » : un montant négatif rend `($850)`.
                 bool conforme = attendue == Langue.En ? texte.Contains("$") && !finitParEuro : finitParEuro;
@@ -82,7 +93,7 @@ namespace MafiaCleanCity.Tests
             }
         }
 
-        private static void VerifierLeCompte(Langue attendue, string quoi, AppShell shell)
+        private static void VerifierLeCompte(Langue attendue, string quoi, string jeton)
         {
             string code = Code(attendue);
             bool expose = false;
@@ -103,8 +114,8 @@ namespace MafiaCleanCity.Tests
                 }
             if (!monte) Debug.Log($"[LANGUE-CAPTURE] {quoi} : langue du compte NON JUGÉE (aucun locataire ne l'expose)");
             // La valeur lue sur `GET /v1/me` n'est confrontée que si un locataire MONTRE une langue : sinon l'image n'en affiche aucune.
-            if (!expose || shell == null || string.IsNullOrEmpty(CaptureSousShell.LocaleDuCompteLue)
-                || CaptureSousShell.JetonDeLaLocaleLue != shell.Token) return;
+            if (!expose || string.IsNullOrEmpty(jeton) || string.IsNullOrEmpty(CaptureSousShell.LocaleDuCompteLue)
+                || CaptureSousShell.JetonDeLaLocaleLue != jeton) return;
             if (CaptureSousShell.LocaleDuCompteLue != code)
                 Assert.Fail($"[compte] capture refusée ({quoi}) : déclarée {attendue} (« {code} »), `GET /v1/me` a rendu "
                             + $"« {CaptureSousShell.LocaleDuCompteLue} »");

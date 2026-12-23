@@ -27,6 +27,10 @@ namespace MafiaCleanCity.Operational.Tests
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
         private GameObject hostGo;
 
+        // Les captures de cette classe se déclarent `RepliLitteral` (hors shell, l'écran n'amorce pas le catalogue) : un bundle laissé
+        // par une classe précédente les ferait refuser. Rendu AVANT chaque test ; ceux qui en chargent un le font eux-mêmes.
+        [SetUp] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {

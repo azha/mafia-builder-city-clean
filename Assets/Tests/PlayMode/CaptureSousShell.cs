@@ -198,6 +198,7 @@ namespace MafiaCleanCity.Shell.Tests
             JetonDeLaLocaleLue = jeton;
             emailDuCompteLu = me.email;
             handleDuCompteLu = me.handle;
+            annonceDuCompteLu = annonce;
             string a = (annonce ?? "").Trim();
             bool conforme = string.Equals(a, (me.email ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)
                          || string.Equals(a, (me.handle ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase);
@@ -213,7 +214,7 @@ namespace MafiaCleanCity.Shell.Tests
         /// été lue. Déposée, jamais jugée ici : la langue attendue n'est connue qu'à l'écriture (`LangueDeCapture`).</summary>
         public static string LocaleDuCompteLue;
         public static string JetonDeLaLocaleLue;
-        private static string emailDuCompteLu, handleDuCompteLu;
+        private static string emailDuCompteLu, handleDuCompteLu, annonceDuCompteLu;
 
         /// <summary>Remède (d), spec 2026-11-12-locale-reglages §5.3 : amène la langue STOCKÉE du compte à `code` par la route joueur,
         /// avant tout montage de locataire. N'écrit que sur écart, derrière la garde du compte gelé. Exige une lecture préalable
@@ -228,13 +229,17 @@ namespace MafiaCleanCity.Shell.Tests
                 Debug.Log($"[LANGUE-COMPTE] déjà « {code} » : aucune écriture");
                 yield break;
             }
-            // La porte se ferme sur CHAQUE nom connu du compte : `ComptesGeles` compare un e-mail à l'identique.
-            string[] noms = { emailDuCompteLu, handleDuCompteLu };
-            Assert.IsTrue(noms.Any(n => !string.IsNullOrEmpty(n)),
-                "alignement de langue refusé : `GET /v1/me` ne nomme pas le compte, la garde du compte gelé ne peut pas juger");
+            // La porte se ferme sur CHAQUE nom connu du compte — l'identifiant ANNONCÉ (celui de l'environnement, que la spec nomme),
+            // l'e-mail et le handle servis (`email` est nullable côté back) — et sur sa forme en minuscules : `ComptesGeles` compare
+            // à l'identique, alors que l'identité, elle, est confrontée sans casse.
+            string[] noms = new[] { annonceDuCompteLu, emailDuCompteLu, handleDuCompteLu }
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .SelectMany(n => new[] { n.Trim(), n.Trim().ToLowerInvariant() })
+                .Distinct().ToArray();
+            Assert.IsNotEmpty(noms,
+                "alignement de langue refusé : ni l'annonce ni `GET /v1/me` ne nomment le compte, la garde du compte gelé ne peut pas juger");
             foreach (string nom in noms)
-                if (!string.IsNullOrEmpty(nom))
-                    SeederSupport.RefuserMutationSurCompteGele(nom, "PATCH /v1/me/settings (langue de capture)");
+                SeederSupport.RefuserMutationSurCompteGele(nom, "PATCH /v1/me/settings (langue de capture)");
             string err = null;
             yield return new SettingsClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url }
                 .DefinirLangue(code, jeton, _ => { }, (c, m) => err = $"{c}: {m}");

@@ -655,6 +655,7 @@ namespace MafiaCleanCity.Capture.Tests
         
         public IEnumerator Capture_FicheBatiment()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // déclarée `RepliLitteral` plus bas : aucun bundle ne doit traîner d'un test précédent
             // ⛔ UN COMPTE SEMÉ, PAS UN SIGNUP FRAIS. ⚠️ Le fait qui justifiait ce choix est PÉRIMÉ :
             // « `GET /v1/me/buildings` rend une liste vide sur un compte neuf » — mesuré le 2026-09-22,
             // un signup frais y porte 4 bâtiments (lab, stash, front_shop, cash_safehouse, La Lisière) — 5 depuis
