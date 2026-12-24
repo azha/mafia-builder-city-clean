@@ -865,24 +865,33 @@ namespace MafiaCleanCity.Operational.Lieutenant
         }
 
         /// <summary>ATTACH the authored rules. Le `source` posté est le `script_source` RELU, entier, plus les règles de l'éditeur
-        /// (`RegleSource.Ajouter`) — attacher n'efface jamais une règle servie (design 2026-12-22 §6.2). 200 → « Attaché ✓ », l'éditeur se
-        /// vide (sinon la 2ᵉ attache reposterait la même règle), relecture ; refus → RenderDiagnostics.</summary>
+        /// (`RegleSource.Ajouter`) — attacher n'efface jamais une règle servie (design 2026-12-22 §6.2). Éditeur vide, ou rien que des
+        /// règles déjà au script : rien n'est posté. 200 → « Attaché ✓ », les règles postées quittent l'éditeur, relecture ;
+        /// refus → RenderDiagnostics.</summary>
         public IEnumerator AttachRules()
         {
             EnsureInitialized();
             if (!IsAuthenticated) { SetOutcome(Lib("Connectez-vous d'abord."), AccentSevere); yield break; }
             if (string.IsNullOrEmpty(LastRecruitedId)) { SetOutcome(Lib("Recrutez d'abord un lieutenant."), AccentModerate); yield break; }
 
-            string neuves = RuleModel.SerializeRules(rules);
+            var postees = new System.Collections.Generic.List<RuleRow>(rules);
+            if (postees.Count == 0) yield break;
+            string id = LastRecruitedId;
+            string neuves = RuleModel.SerializeRules(postees);
             yield return PosterDepuisLeSourceServi(
                 servies => RegleSource.Ajouter(servies.script_source, neuves),
                 onAttache: () =>
                 {
                     ClearDiagnostics();
                     SetOutcome(Lib("Attaché ✓"), AccentMild);
-                    SetRules(null);
                 },
-                onRefus: (code, details) => RenderDiagnostics(details, client.DernierePhraseDeRefus));   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran
+                onRefus: (code, details) =>
+                {
+                    RenderDiagnostics(details, client.DernierePhraseDeRefus);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran
+                    if (code != 422) DireLEchec(id, client.DernierePhraseDeRefus);
+                },
+                onPoste: () => RetirerDeLEditeur(postees),
+                onRienDeNeuf: () => RetirerDeLEditeur(postees));
         }
 
         // Render the structured DSL diagnostics (the 422 `details`) as readable lines in the diagnostics area, plus the

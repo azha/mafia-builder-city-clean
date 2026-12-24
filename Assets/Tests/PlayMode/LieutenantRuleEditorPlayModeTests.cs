@@ -550,6 +550,7 @@ namespace MafiaCleanCity.Operational.Tests
 
             // --- Re-attacher la seule règle de cuisson N'ÔTE RIEN (design « écrire une règle » 2026-12-22 §6.2) : « Attacher » ajoute au
             //     script servi ; retirer une règle est le geste « Retirer » de la feuille. (Avant : le script était REMPLACÉ → ACTIVE.)
+            //     La règle de cuisson y est déjà : rien n'est même posté.
             controller.SetRules(cookOnly);
             yield return controller.ValidateRules();
             yield return controller.AttachRules();

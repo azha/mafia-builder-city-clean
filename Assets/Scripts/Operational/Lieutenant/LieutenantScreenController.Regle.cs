@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MafiaCleanCity.I18n;
@@ -17,11 +18,47 @@ namespace MafiaCleanCity.Operational.Lieutenant
     /// d'UNE rangée, et seulement si elle y est exactement une fois.</summary>
     public static class RegleSource
     {
+        /// <summary>Null quand il n'y a RIEN de neuf (rien à ajouter, ou tout est déjà au script) : on ne poste pas. Une règle que le
+        /// script porte déjà n'est jamais jointe : le back accepte le doublon, puis ne sert plus de tranche à aucune des deux jumelles.</summary>
         public static string Ajouter(string servi, string neuves)
         {
-            if (string.IsNullOrEmpty(neuves)) return servi ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(servi)) return neuves;
-            return servi + "\n" + neuves;
+            var vues = new HashSet<string>(Regles(servi).Select(r => r.Signature));
+            string[] ajouts = Regles(neuves).Where(r => vues.Add(r.Signature)).Select(r => r.Texte).ToArray();
+            if (ajouts.Length == 0) return null;
+            string ajout = string.Join("\n", ajouts);
+            return string.IsNullOrWhiteSpace(servi) ? ajout : servi + "\n" + ajout;
+        }
+
+        // Les jetons du lexeur du back (`dsl/parser.service.ts`), commentaires compris pour être sautés.
+        private static readonly Regex Jeton =
+            new Regex(@"//[^\n]*|\{\{.*?\}\}|-?[0-9]+(\.[0-9]*)?|[A-Za-z_][A-Za-z0-9_]*|<=|>=|!=|==|\S");
+
+        /// <summary>Les règles d'un script, chacune avec ce que le back en retient : sans blancs ni commentaires, `==` lu `=`, les nombres
+        /// par leur valeur, la zone de pair par défaut omise.</summary>
+        private static List<(string Signature, string Texte)> Regles(string source)
+        {
+            var res = new List<(string, string)>();
+            var jetons = new List<string>();
+            int debut = 0, fin = 0;
+            void Clore()
+            {
+                if (jetons.Count > 0) res.Add((string.Join(" ", jetons).Replace(" @ same_zone", ""), source.Substring(debut, fin - debut)));
+                jetons.Clear();
+            }
+            foreach (Match m in Jeton.Matches(source ?? string.Empty))
+            {
+                string j = m.Value;
+                if (j.StartsWith("//", StringComparison.Ordinal)) continue;
+                if (j == "WHEN") { Clore(); debut = m.Index; }
+                else if (jetons.Count == 0) continue;
+                if (j == "==") j = "=";
+                else if (char.IsDigit(j[0]) || (j.Length > 1 && j[0] == '-'))
+                    j = double.Parse(j, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture);
+                jetons.Add(j);
+                fin = m.Index + m.Length;
+            }
+            Clore();
+            return res;
         }
 
         /// <summary>Null quand la tranche est absente du script, ou y figure deux fois : on ne sait pas quelle ligne ôter.</summary>
@@ -41,45 +78,70 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public bool GesteDeRegleEnCours => gesteDeRegleEnCours;
 
         /// <summary>L'UNIQUE site d'attache de l'écran : RELIT le lieutenant (une carte « ajouter la règle » résolue ailleurs serait sinon
-        /// écrasée), assemble sur CE corps, poste, relit. Une relecture en échec ne poste RIEN. `assembler` rend null pour renoncer.</summary>
+        /// écrasée), assemble sur CE corps, poste, relit. Une relecture en échec ne poste RIEN. `assembler` rend null pour renoncer.
+        /// Le joueur peut ouvrir un AUTRE lieutenant pendant l'aller-retour : `onPoste` (l'éditeur) court toujours, `onAttache` et
+        /// `onRefus` (ce que la fiche affirme) seulement si la fiche est encore celle du lieutenant visé.</summary>
         private IEnumerator PosterDepuisLeSourceServi(Func<LieutenantBands, string> assembler, Action onAttache,
-            Action<long, DslDiagnostic[]> onRefus)
+            Action<long, DslDiagnostic[]> onRefus, Action onPoste = null, Action onRienDeNeuf = null)
         {
             if (gesteDeRegleEnCours) yield break;
             gesteDeRegleEnCours = true;
             try
             {
                 string id = LastRecruitedId;
+                refusDeLaPhrase = null;
                 LieutenantBands servies = null;
                 yield return client.GetBands(id, Token, b => servies = b,
                     (code, msg) => Debug.LogError($"[Lieutenant] attach re-read failed ({code}): {msg}"));
                 if (Destroyed) yield break;
-                if (servies == null) { SetOutcome(client.DernierePhraseDeRefus ?? Lib("Échec de l'état."), AccentSevere); yield break; }
+                if (servies == null) { DireLEchec(id, client.DernierePhraseDeRefus); yield break; }
 
                 string source = assembler(servies);
-                if (source == null) { yield return RefreshBands(); yield break; }
+                if (source == null)
+                {
+                    onRienDeNeuf?.Invoke();
+                    if (id == LastRecruitedId) yield return RefreshBands();
+                    yield break;
+                }
 
-                bool attache = false;
+                bool attache = false, sansReponse = false;
                 yield return client.AttachScript(id, source, Token,
                     onAttached: () =>
                     {
                         if (Destroyed) return;
                         attache = true;
-                        onAttache?.Invoke();
+                        onPoste?.Invoke();
+                        if (id == LastRecruitedId) onAttache?.Invoke();
                     },
                     onInvalid: (code, details, msg) =>
                     {
                         if (Destroyed) return;
+                        sansReponse = code == 0;   // le POST a pu aboutir : seule la relecture le sait
                         Debug.LogError($"[Lieutenant] attach rejected ({code}): {msg}");
-                        onRefus?.Invoke(code, details);
+                        if (id == LastRecruitedId) onRefus?.Invoke(code, details);
                     });
 
                 // The POST is a network round-trip; bail before any further UI/coroutine if torn down by a teardown.
                 if (Destroyed) yield break;
-                if (attache) yield return RefreshBands();
+                if ((attache || sansReponse) && id == LastRecruitedId) yield return RefreshBands();
                 if (!Destroyed) yield return RafraichirBlocageRecrutement();   // TD-878 : la décision du jour a pu partir (ou le 409 le dit)
             }
             finally { gesteDeRegleEnCours = false; }
+        }
+
+        /// <summary>Un échec se dit DANS la feuille (le texte du panneau de recrutement est replié), et sur la seule fiche visée.</summary>
+        private void DireLEchec(string id, string phraseServie)
+        {
+            if (id != LastRecruitedId) return;
+            refusDeLaPhrase = phraseServie ?? Libelle.Gabarit("famille.ecran.echec_de_la_decision", "Échec de la décision.");
+            SetOutcome(refusDeLaPhrase, AccentSevere);
+            RendreLaFeuille();
+        }
+
+        private void RetirerDeLEditeur(List<RuleRow> postees)
+        {
+            rules.RemoveAll(postees.Contains);
+            if (!Destroyed) RenderRuleRows();
         }
 
         // ==================================================================== ⑧ LA FEUILLE « écrire une règle » (design §4-§5)
@@ -183,7 +245,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             bool mots = AvecMots(voc);
             MajVisibiliteDeLEditeur(mots);
             RegleRangeeDto[] rangees = Rangees(voc);
-            regleSection.gameObject.SetActive(mots || rangees.Length > 0);
+            regleSection.gameObject.SetActive(mots || rangees.Length > 0 || !string.IsNullOrEmpty(refusDeLaPhrase));
             if (!regleSection.gameObject.activeSelf) return;
 
             // Les rangées que la prochaine attache PERD, nommées AVANT tout geste (feuille comme éditeur avancé).
@@ -192,9 +254,12 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     Ecrire(regleSection, "RegleAvertissement", Libelle.Gabarit("regle.avertissement.consigne_sans_texte",
                         "La consigne n°{n} n\u2019a pas de texte\u00A0: l\u2019attacher la supprimera.", Numero(i)), 13, AccentSevere);
 
-            bool compose = mots && retour == null && (rangees.Length == 0 || composeurOuvert);
+            // Après le retrait de la DERNIÈRE règle, la confirmation reste et le composeur revient avec elle.
+            bool retraitDeLaDerniere = retour != null && retour.Phrases.Count == 0 && rangees.Length == 0;
+            bool compose = mots && (retour == null || retraitDeLaDerniere) && (rangees.Length == 0 || composeurOuvert);
             if (retour != null) RendreLeRetour();
             if (compose) RendreLeComposeur(voc, rangees);
+            if (!string.IsNullOrEmpty(refusDeLaPhrase)) Ecrire(regleSection, "RegleRefus", refusDeLaPhrase, 13, AccentSevere);
             if (rangees.Length > 0) RendreLaListe(voc, rangees);
             if (mots)
             {
@@ -319,7 +384,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     + Libelle.Gabarit("regle.action.attacher_sous_titre", "votre décision du jour"),
                 () => StartCoroutine(AttacherLaPhrase()));
             GriserBouton(attacher, n == 0 || BudgetStructurelDepense || rangees.Length + n > ReglesMax);
-            if (!string.IsNullOrEmpty(refusDeLaPhrase)) Ecrire(regleSection, "RegleRefus", refusDeLaPhrase, 13, AccentSevere);
         }
 
         /// <summary>Le gabarit servi, découpé autour de ses deux jetons : une rangée par moitié, la ponctuation reste contre la sienne.</summary>
@@ -375,7 +439,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             string neuves = RuleModel.SerializeRules(offres.Select(o => new RuleRow(
                 o.Situation.trigger_kind, o.Situation.key, o.Situation.comparator, o.Situation.value, o.Geste.key, o.Geste.priority)).ToList());
             var pris = new Retour_ { Phrases = offres.Select(o => Phrase(v, o.Situation, o.Geste)).ToList() };
-            refusDeLaPhrase = null;
+            string id = LastRecruitedId;
 
             yield return PosterDepuisLeSourceServi(
                 servies =>
@@ -384,20 +448,18 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     return RegleSource.Ajouter(servies.script_source, neuves);
                 },
                 onAttache: () => { retour = pris; composeurOuvert = false; optionsCochees.Clear(); },
-                onRefus: (code, details) =>
-                {
-                    refusDeLaPhrase = code == 422
-                        ? Libelle.Gabarit("regle.refus.cette_phrase_ne_se_dit_pas_encore", "Cette phrase ne se dit pas encore.")
-                        : client.DernierePhraseDeRefus;
-                    RendreLaFeuille();
-                });
+                onRefus: (code, details) => DireLEchec(id, code == 422
+                    ? Libelle.Gabarit("regle.refus.cette_phrase_ne_se_dit_pas_encore", "Cette phrase ne se dit pas encore.")
+                    : client.DernierePhraseDeRefus));
         }
 
         private void RendreLeRetour()
         {
             Ecrire(regleSection, "RegleRetour", Libelle.Gabarit("regle.retour.c_est_pris", "C\u2019est pris."), 17, TextPrimary);
             foreach (string phrase in retour.Phrases) Ecrire(regleSection, "RegleRetourPhrase", phrase, 15, TextPrimary);
-            Ecrire(regleSection, "RegleRetourQuand", retour.Premiere
+            // Un script vidé reste « valide » au back : la fenêtre de reprise s'ouvre quand même, et seul l'état SERVI le dit.
+            bool deSuite = retour.Premiere && CurrentBands?.op_state_band != "SETTLING";
+            Ecrire(regleSection, "RegleRetourQuand", deSuite
                 ? Libelle.Gabarit("regle.retour.il_s_y_tient_a_partir_de_maintenant", "Il s\u2019y tient à partir de maintenant.")
                 : Libelle.Gabarit("regle.retour.il_reprend_ses_marques", "Il reprend ses marques, puis s\u2019y tient."), 13,
                 DesignTokens.Current.onSurfaceSecondaryAlt);
@@ -505,11 +567,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public IEnumerator RetirerLaRegle(string tranche)
         {
             if (BudgetStructurelDepense) yield break;
-            refusDeLaPhrase = null;
+            string id = LastRecruitedId;
             yield return PosterDepuisLeSourceServi(
                 servies => RegleSource.Retirer(servies.script_source, tranche),
                 onAttache: () => { retour = new Retour_(); composeurOuvert = false; },
-                onRefus: (code, details) => SetOutcome(client.DernierePhraseDeRefus ?? Lib("Échec de l'état."), AccentSevere));
+                onRefus: (code, details) => DireLEchec(id, client.DernierePhraseDeRefus));
         }
 
         // ----- briques

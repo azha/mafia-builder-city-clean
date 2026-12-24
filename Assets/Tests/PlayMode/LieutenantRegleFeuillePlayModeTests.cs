@@ -22,7 +22,9 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F2  situations vides ⇒ pas de feuille, l'éditeur reste
     //   F3  les trois chemins (feuille, avancé, sortie du mode ordre) partent du script servi, entier et dans l'ordre
     //   F4  une ORPHELINE et une AVANCEE sans texte ⇒ un seul avertissement, numéro de l'orpheline
-    //   F5  deux attaches de suite ⇒ la règle neuve n'est postée qu'une fois
+    //   F5  deux attaches de suite ⇒ la règle neuve n'est postée qu'une fois (éditeur vide : rien)
+    //   F9  une règle déjà au script n'est jamais jointe, sur les deux chemins ; que des doublons : rien n'est posté
+    //   F10 la réponse d'une attache sur A, arrivée fiche B ouverte, n'affirme rien sur B
     //   F8  un appui court ne retire jamais ; le mot tapé, si
     //   F6  « Retirer » ôte la seule tranche de la rangée
     //   F7  l'Accueil ouvre le premier lieutenant sans règle QUI A des mots
@@ -43,6 +45,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private string mots;
         private string roster = "";
         private string motsDuPremier;      // F7 : le vocabulaire du lieutenant « sans-mots »
+        private readonly System.Threading.ManualResetEventSlim reponsePermise = new System.Threading.ManualResetEventSlim(true);   // F10
 
         [SetUp]
         public void SetUp()
@@ -56,6 +59,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 { "x.geste_un", "§geste-un" }, { "x.geste_deux", "§geste-deux" },
             });
             script = ""; rangees = ""; roster = ""; motsDuPremier = null;
+            reponsePermise.Set();
             mots = Vocabulaire();
             lock (postes) postes.Clear();
         }
@@ -64,6 +68,7 @@ namespace MafiaCleanCity.CityMap.Tests
         public void TearDown()
         {
             LogAssert.ignoreFailingMessages = false;
+            reponsePermise.Set();
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
@@ -120,6 +125,7 @@ namespace MafiaCleanCity.CityMap.Tests
             try
             {
                 HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                Ecouter();   // tout de suite : une réponse retenue (F10) ne doit pas bloquer les lectures suivantes
                 string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath, corps;
                 using (var lecteur = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) corps = lecteur.ReadToEnd();
                 int statut = 200;
@@ -133,6 +139,7 @@ namespace MafiaCleanCity.CityMap.Tests
                     case "POST /v1/lieutenants/lt-1/behavior-script":
                         script = JsonUtility.FromJson<BehaviorScriptRequest>(corps).source;
                         lock (postes) postes.Add(script);
+                        reponsePermise.Wait(10000);
                         reponse = Data("{\"attached\":true}"); break;
                     default: statut = 503; reponse = ""; break;
                 }
@@ -142,8 +149,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 ctx.Response.OutputStream.Write(octets, 0, octets.Length);
                 ctx.Response.Close();
             }
-            catch (Exception) { return; }
-            Ecouter();
+            catch (Exception) { }
         }
 
         private string[] Postes() { lock (postes) return postes.ToArray(); }
@@ -252,7 +258,7 @@ namespace MafiaCleanCity.CityMap.Tests
             ctl.OuvrirModeOrdre();
             Assert.AreEqual(0, ctl.Rules.Count);
             yield return ctl.AttachRules();
-            Assert.AreEqual(Servi, Postes()[2]);
+            Assert.AreEqual(2, Postes().Length, "éditeur vide : rien n'est posté");
         }
 
         [UnityTest]
@@ -285,8 +291,75 @@ namespace MafiaCleanCity.CityMap.Tests
             ctl.SetRules(new List<RuleRow> { new RuleRow("STATE", "cook_idle", "=", "true", "EXECUTE_DEFAULT", 50) });
             yield return ctl.AttachRules();
             yield return ctl.AttachRules();
-            Assert.AreEqual(2, Postes().Length);
-            Assert.AreEqual(Servi + "\n" + Phrase1, Postes()[1]);
+            Assert.AreEqual(Servi + "\n" + Phrase1, Postes().Single());
+        }
+
+        [UnityTest]
+        public IEnumerator F9_UneRegleDejaServie_NEstJamaisJointe()
+        {
+            const string option = "WHEN EVENT(heat,>=,0.50) THEN PAUSE_OPS @100;";
+            script = Phrase1;
+            LieutenantScreenController ctl = Monter();
+            yield return Ouvrir(ctl);
+
+            // l'éditeur avancé, « == » contre le « = » servi
+            ctl.SetRules(new List<RuleRow> { new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 50) });
+            yield return ctl.AttachRules();
+            Assert.IsEmpty(Postes(), "que des doublons : rien n'est posté");
+            Assert.IsEmpty(ctl.Rules, "la règle déjà au script quitte l'éditeur");
+
+            // un doublon et une neuve
+            ctl.SetRules(new List<RuleRow>
+            {
+                new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 50),
+                new RuleRow("STATE", "cook_idle", "==", "false", "PAUSE_OPS", 10),
+            });
+            yield return ctl.AttachRules();
+            Assert.AreEqual(Phrase1 + "\nWHEN STATE(cook_idle,==,false) THEN PAUSE_OPS @10;", Postes().Single());
+
+            // la feuille, périmée : la carte chaleur a écrit l'option ailleurs, les rangées lues ne la montrent pas
+            script = option;
+            Bouton(ctl, "feuille_option_heat").onClick.Invoke();
+            yield return null;
+            yield return ctl.AttacherLaPhrase();
+            Assert.AreEqual(option + "\n" + Phrase1, Postes()[1]);
+        }
+
+        [UnityTest]
+        public IEnumerator F10_LaReponsePourA_NeSAffichePasSurB()
+        {
+            int budgetLu = 0;
+            LieutenantScreenController ctl = Monter();
+            ctl.LectureHostEligibilite = (ok, echec) => { budgetLu++; return Enumerable.Empty<object>().GetEnumerator(); };
+            yield return Ouvrir(ctl);
+
+            reponsePermise.Reset();
+            ctl.SetRules(new List<RuleRow> { new RuleRow("STATE", "cook_idle", "=", "false", "PAUSE_OPS", 10) });
+            ctl.StartCoroutine(ctl.AttachRules());
+            yield return Attendre(() => Postes().Length == 1, "le POST parti");
+            motsDuPremier = mots;
+            ctl.OpenLieutenant("sans-mots");   // B
+            yield return null;
+            int avant = budgetLu;
+            reponsePermise.Set();
+            yield return Attendre(() => !ctl.GesteDeRegleEnCours, "la réponse de A");
+
+            Assert.IsEmpty(ctl.Rules, "la règle de A ne reste pas dans l'éditeur");
+            Assert.AreNotEqual("Attaché ✓", ctl.LastOutcome);
+            Assert.Greater(budgetLu, avant, "le budget est au joueur : relu");
+
+            // et la phrase de la feuille
+            ctl.OpenLieutenant("lt-1");
+            script = "";
+            yield return Attendre(() => Bouton(ctl, "feuille_attacher") != null, "la feuille de A");
+            reponsePermise.Reset();
+            ctl.StartCoroutine(ctl.AttacherLaPhrase());
+            yield return Attendre(() => Postes().Length == 2, "le 2ᵉ POST parti");
+            ctl.OpenLieutenant("sans-mots");
+            reponsePermise.Set();
+            yield return Attendre(() => !ctl.GesteDeRegleEnCours && Bouton(ctl, "feuille_attacher") != null, "la réponse de A, la fiche de B lue");
+            Assert.IsEmpty(Textes(ctl, "RegleRetour"), "B ne dit pas « C'est pris »");
+            Assert.IsNotNull(Bouton(ctl, "feuille_attacher"), "le composeur de B reste");
         }
 
         [UnityTest]
