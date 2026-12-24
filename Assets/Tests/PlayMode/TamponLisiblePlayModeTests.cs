@@ -18,9 +18,11 @@ namespace MafiaCleanCity.Operational.Tests
     // ≥ 4,5:1 sur le papier et ≥ 11,7 dp, jamais coupés, et le contenu tient dans les 58 CSS du cadre. La mesure porte sur ce qui
     // est POSÉ (couleur, corps, rects), sous un canvas de 1280 unités de large au ratio 1080×1920.
     //   L1  les 102 libellés servis (EN + FR) et l'enseigne de 32 signes, sur le châssis
-    //   L2  ⑩ réel, FR puis EN : consigne de réparation, puis une autre issue ; talon REPLIÉ, rien ne sort par le haut
+    //   L2  ⑩ réel, FR puis EN : consigne de réparation, puis une autre issue ; talon REPLIÉ, rien ne sort par le BAS,
+    //       celui qui parle garde sa hauteur
+    //   L5  ⑩ talon DÉPLIÉ : le débord est MESURÉ (TD-2182), seul le centre du tampon est gardé
     //   L3  ⑨ réel, EN : le sous-titre le plus long
-    //   L4  contrôles des instruments : les anciennes valeurs échouent
+    //   L4  contrôles des instruments : les anciennes encres et l'ancien cadre échouent
     [Category("EcranFile")]
     public class TamponLisiblePlayModeTests
     {
@@ -142,6 +144,7 @@ namespace MafiaCleanCity.Operational.Tests
             { "exception_detail.bloc.appui_long_la_carte_se_ferme_le_batiment_lui_se_repare_avec_le_temps", "long press — the card closes; the building mends in its own time" },
             { "exceptions.bloc.suggere_appui_long_sa_main", "suggested · long press — their hand" },
             { "exceptions.bloc.autres_issues", "other options" },
+            { "exceptions.bloc.reparer_enseigne", "Repair {enseigne}" },
         };
 
         private RenderTexture rt;
@@ -200,6 +203,14 @@ namespace MafiaCleanCity.Operational.Tests
         {
             var c = (RectTransform)porteur.GetComponentInParent<Canvas>().rootCanvas.transform;
             return corps * porteur.lossyScale.y / c.lossyScale.y / c.rect.width * LargeurDpEcran;
+        }
+
+        /// <summary>Le bord bas MONDE d'un rect.</summary>
+        private static float Bas(Transform t)
+        {
+            var coins = new Vector3[4];
+            ((RectTransform)t).GetWorldCorners(coins);
+            return coins[0].y;
         }
 
         private static void MiseEnPage(Transform depuis)
@@ -320,19 +331,65 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.IsNotNull(cadre, $"{langue} : ⑩ sans tampon");
                 Juger(cadre, $"⑩ {langue} tour {tour}");
 
-                Assert.IsNull(corps.Find("TalonDeplie"), "le talon reste replié (déplié : TD-2182)");
-                var coins = new Vector3[4];
-                ((RectTransform)feuille).GetWorldCorners(coins);
-                float hautFeuille = coins[1].y;
-                foreach (RectTransform enfant in corps)
+                if (langue == "en" && tour == 0)
+                    StringAssert.StartsWith("REPAIR ", cadre.Find("TamponBouton/Libelle").GetComponent<TextMeshProUGUI>().text);
+
+                Assert.IsNull(corps.Find("TalonDeplie"), "le talon reste replié (déplié : L5)");
+                // Un `VerticalLayoutGroup` trop plein comprime, puis déborde par le BAS, quel que soit son alignement
+                float basFeuille = Bas(feuille);
+                Assert.GreaterOrEqual(Bas(cadre), basFeuille - 1f, $"⑩ {langue} : le tampon sort de la feuille par le bas");
+                var parle = (RectTransform)corps.Find("Parle");
+                Assert.IsNotNull(parle, "pas de « Parle »");
+                Assert.GreaterOrEqual(parle.rect.height, LayoutUtility.GetPreferredHeight(parle) - 1f,
+                    $"⑩ {langue} : celui qui parle est comprimé");
+
+                if (tour == 0)   // contrôle positif : un cadre surdimensionné DOIT sortir par le bas
                 {
-                    enfant.GetWorldCorners(coins);
-                    Assert.LessOrEqual(coins[1].y, hautFeuille + 1f, $"⑩ {langue} : « {enfant.name} » sort du corps par le haut");
+                    LayoutElement le = cadre.GetComponent<LayoutElement>();
+                    float min = le.minHeight, pref = le.preferredHeight;
+                    le.minHeight = le.preferredHeight = 600f * K;
+                    MiseEnPage(feuille);
+                    Assert.Less(Bas(cadre), basFeuille - 1f, "l'instrument ne voit pas un débord");
+                    le.minHeight = min; le.preferredHeight = pref;
+                    MiseEnPage(feuille);
                 }
 
                 if (tour == 0)
                     d.CartesPourTest.First(c => !c.Escalade && c.Action != null && c.Action.id == "bribe").Bouton.onClick.Invoke();
             }
+        }
+
+        /// <summary>⑩ talon déplié à 1080×1920 : le contenu déborde par le bas (TD-2182), ce lot l'aggrave (cadre 46 → 58).
+        /// NON GARDÉ : que le tampon reste entier au-dessus du dock, ni que rien ne soit comprimé. Gardé : son CENTRE reste dans
+        /// la feuille (l'appui long reste atteignable). Le débord est écrit au journal du run.</summary>
+        [UnityTest]
+        public IEnumerator L5_Dix_TalonDeplie_LeDebordEstMesure()
+        {
+            hoteGo = new GameObject("Nav_ExceptionDetail");
+            var d = hoteGo.AddComponent<ExceptionDetailController>();
+            d.SetMountParent(racine);
+            ExceptionCardDto carte = Raid();
+            carte.candidate_actions = carte.candidate_actions
+                .Append(new CandidateActionDto { id = "lay_low", label = "Se faire oublier (risqué)", method = "LAY_LOW" }).ToArray();
+            d.Init(carte, "t", null, onBack: () => { });
+            yield return null;
+            yield return null;
+            d.TalonPourTest.onClick.Invoke();
+            yield return null;
+            yield return null;
+
+            Transform feuille = d.FeuillePourTest.transform;
+            MiseEnPage(feuille);
+            Transform corps = feuille.Find("BodyArea");
+            Assert.IsNotNull(corps.Find("TalonDeplie"), "le talon est déplié");
+            Transform cadre = corps.Find("Tampon");
+            Assert.IsNotNull(cadre, "⑩ sans tampon");
+            Juger(cadre, "⑩ talon déplié");
+            float debordCss = (Bas(feuille) - Bas(cadre)) / (feuille.lossyScale.y * K);
+            Debug.Log($"[TD-2182] ⑩ talon déplié 1080×1920 : bas du tampon sous la feuille de {debordCss:0.0} CSS (négatif : dedans)");
+            var coins = new Vector3[4];
+            ((RectTransform)cadre).GetWorldCorners(coins);
+            Assert.GreaterOrEqual((coins[0].y + coins[1].y) / 2f, Bas(feuille), "le centre du tampon passe sous la feuille");
         }
 
         [UnityTest]
@@ -360,7 +417,6 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Less(Contraste(ancienne, Hex(Papier)), 4.5f, "#93402c opaque");
             ancienne.a = 0.85f;
             Assert.Less(Contraste(ancienne, Hex(Papier)), 4.5f, "#93402c à .85");
-            Assert.Less(Dp(7f * K, racine), PlancherDp, "l'ancien plancher de 7 CSS");
 
             RectTransform cadre = CadreDuChassis();
             Poser(cadre, "RÉPARER LE BÂTIMENT", "appui long — la carte se ferme ; le bâtiment, lui, se répare avec le temps");

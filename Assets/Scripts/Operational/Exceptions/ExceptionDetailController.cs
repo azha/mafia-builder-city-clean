@@ -666,7 +666,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                 new Dictionary<string, string>
                 { { "montant", Argent.DepuisCentimes(centimes.ToString(System.Globalization.CultureInfo.InvariantCulture), Argent.LocaleCourante) } }, "montant");
 
-        /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du tampon de ⑨.</summary>
+        /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du bord et du filet du tampon (ses textes : #8a2a18).</summary>
         private static Color Bordeaux => Hex("#93402c");
         /// <summary>`var(--braise)` — l'encre des cartes sombres (même jeton que le rail « grave » de ⑨).</summary>
         private static Color Braise => DesignTokens.Current.hudGaugeArcHot;
