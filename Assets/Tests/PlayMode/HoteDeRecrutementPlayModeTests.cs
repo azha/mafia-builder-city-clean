@@ -180,6 +180,102 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("", ecran.ReassignBuildingId, "une réouverture ne garde pas une destination que rien n'affiche");
         }
 
+        private static LieutenantBands BandesDeCuisinier() => new LieutenantBands
+        {
+            name = "A", archetype = "COOK", granted_role = "executor", mode = "delegated", op_state_band = "ACTIVE", rule_count_band = "FEW",
+            tenure_bucket = "FRESH", script_revision_cost = "COST_1", reassignment_disruption = "DISRUPT_SHORT", role_efficiency_bonus = "BONUS_NONE",
+            reassign_availability = "AVAILABLE", script_source = "",
+        };
+
+        // Ouvrir sans jeton : `RefreshBands` rend aussitôt, rien ne part sur le réseau, et les bandes restent celles de la fiche précédente (le cas d'un GET en échec).
+        private static void OuvrirSansLire(LieutenantScreenController ecran, string fiche)
+        {
+            ecran.SetToken("");
+            ecran.OpenLieutenant(fiche);
+            ecran.SetToken("jeton-de-test");
+        }
+
+        private LieutenantScreenController MonterSurDeuxFaçades()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            hote = new GameObject("LieutenantScreenController_DeuxFiches");
+            LieutenantScreenController ecran = hote.AddComponent<LieutenantScreenController>();
+            ecran.enabled = false;
+            ecran.ClearRules();
+            ecran.LectureHostEligibilite = (ok, ko) => EnsembleDeLecture(Servie(), (500L, "panne"), ok, ko);
+            // « b-lab » (le seul hôte COOK) est libre : il se propose à quiconque est tenu pour cuisinier
+            ecran.LectureMesBatiments = (ok, ko) => LectureDesBatiments(new[] { Possede("b-lab"), Possede("b-autre", "lt-a", "lt-b") }, ok, ko);
+            return ecran;
+        }
+
+        // I1 (revue C0) — les bandes d'une autre fiche ne composent pas la liste.
+        [UnityTest]
+        public IEnumerator H15_LesBandesDUneAutreFiche_NeProposentAucunHote()
+        {
+            LieutenantScreenController ecran = MonterSurDeuxFaçades();
+            OuvrirSansLire(ecran, "lt-a");
+            ecran.RendreBandesPourTest(BandesDeCuisinier());
+            OuvrirSansLire(ecran, "lt-b");   // la fiche de B n'est pas lue : l'écran porte encore les bandes de A
+
+            ecran.OpenReassign();
+            yield return null;
+            Assert.IsTrue(ecran.HotesDeReaffectationLus, "précondition : les deux lectures sont revenues");
+            Assert.IsNull(Actif(ecran, "Action_hote_b-lab"), "aucun hôte du métier de A sur la fiche de B");
+            Assert.IsFalse(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "« Confirmer » éteint");
+            CollectionAssert.AreEqual(new[] { "Le lieutenant arrive… rouvrez « Réaffecter » quand sa fiche est là." }, ecran.LignesDeReaffectationRendues,
+                "une phrase vraie, et jamais « aucun autre bâtiment »");
+
+            ecran.RendreBandesPourTest(BandesDeCuisinier());   // la fiche de B arrive
+            yield return null;
+            Assert.IsNotNull(Actif(ecran, "Action_hote_b-lab"), "contrôle : avec SES bandes, la ligne paraît");
+        }
+
+        private static IEnumerator EnvoiEnAttente(bool[] arrive, Action reussi)
+        {
+            while (!arrive[0]) yield return null;
+            reussi();
+        }
+
+        // I2 (revue C0) — pendant le POST « Confirmer » est éteint avec une phrase ; la réponse de A ne touche pas la fiche de B.
+        [UnityTest]
+        public IEnumerator H16_LaReponseDeA_NeFermeNiNeMarqueLaFicheDeB()
+        {
+            LieutenantScreenController ecran = MonterSurDeuxFaçades();
+            bool[] arrive = { false };
+            int envois = 0;
+            ecran.EnvoiDeReaffectation = (fiche, hoteChoisi, reussi, refuse) => { envois++; return EnvoiEnAttente(arrive, reussi); };
+
+            OuvrirSansLire(ecran, "lt-a");
+            ecran.RendreBandesPourTest(BandesDeCuisinier());
+            ecran.OpenReassign();
+            yield return null;
+            Actif(ecran, "Action_hote_b-lab").onClick.Invoke();
+            yield return null;
+            Actif(ecran, "Action_confirmer_la_reaffectation").onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(1, envois, "précondition : le POST est parti");
+            Assert.IsFalse(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "« Confirmer » éteint pendant le POST");
+            CollectionAssert.Contains(ecran.LignesDeReaffectationRendues, "En cours");
+            ecran.StartCoroutine(ecran.ReassignChosen());
+            yield return null;
+            Assert.AreEqual(1, envois, "pas de second envoi tant que le premier est en vol");
+
+            OuvrirSansLire(ecran, "lt-b");
+            ecran.RendreBandesPourTest(BandesDeCuisinier());
+            ecran.OpenReassign();
+            yield return null;
+            Actif(ecran, "Action_hote_b-lab").onClick.Invoke();
+            yield return null;
+            string retourAvant = ecran.LastOutcome;
+
+            arrive[0] = true;   // la réponse de A, sur la fiche de B
+            yield return null; yield return null; yield return null;
+            Assert.IsTrue(ecran.ReassignConfirmOpen, "le dialogue de B reste ouvert");
+            Assert.AreEqual("b-lab", ecran.ReassignBuildingId, "le choix de B reste");
+            Assert.AreEqual(retourAvant, ecran.LastOutcome, "rien n'est écrit sur la fiche de B");
+            Assert.IsTrue(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "B peut confirmer");
+        }
+
         private static UnityEngine.UI.Button Actif(LieutenantScreenController ecran, string nom) =>
             Array.Find(ecran.GetComponentsInChildren<UnityEngine.UI.Button>(false), b => b.name == nom);
 
