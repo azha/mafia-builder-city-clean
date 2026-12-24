@@ -163,7 +163,7 @@ namespace MafiaCleanCity.Tests
         }
 
         [Test]
-        public void Inventaire_ArbreReel_78Sites_ChacunUnMembre_EtUniqueParMembreEtLigne()
+        public void Inventaire_ArbreReel_79Sites_ChacunUnMembre_EtUniqueParMembreEtLigne()
         {
             List<SiteInventorie> inv = RetourSites.Inventaire();
             // ÉPINGLE D'INVENTAIRE : 69 (design §1, bijection E-R5) + 4 le 12/11 (intégration CLIENT-1, oui f2) — quatre `Button` nés hors guichet dans les lots ㉚ et ㉑,
@@ -177,7 +177,10 @@ namespace MafiaCleanCity.Tests
             // − 1 le 22/12 (③ carte de pied, cadres 23/24) : la croix « X » du panneau de détail (CityMapController) est retirée — la carte se ferme en touchant la peinture.
             // + 1 le 23/12 (㉒, juge r2-pixel, f940baef) : ProfileScreenController.cs:Explications — la rangée « On vous explique encore » du cadre 95, par `Retour.NouveauBouton` (GS1).
             // + 1 le 22/12 (campagne pixel ㉟, d4c0bc20) : SellingScreenController.cs:RendreLeChoix — RAMASSER, sorti de la carte et posé au pied (`.pied .cta6`), par `Retour.NouveauBouton`.
-            Assert.AreEqual(78, inv.Count, "N = 78 sites (+ 1 de RAMASSER au pied de ㉟ le 22/12, + 1 la bascule de ㉒ le 23/12, − 1 la croix du panneau ③ le 22/12, 69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12, + 1 du pied de ㊱ le 21/12, + 1 du geste d'ajout d'étape de ㊵ le 21/12) : " + string.Join(" ; ", inv));
+            // + 1 le 24/12 (cumul 36f91c52) : DistributionScreenController.cs:PoserUnMode (VEH-28, 054b7d8e) — le choix du véhicule au départ sur ㉘.
+            // Trois sites DÉPLACÉS, compte inchangé : AutonomyInboxController.cs:AddOptionBlock → Toucher (db2c85ef) ; LoiScreenController.cs:RendreRoster → BoutonDeBloc (945a2f43) ;
+            // LieutenantScreenController.cs:BrancherRetourDuShell → TopBarController.cs:BuildRetourDuShell (edb2408c, le retour passe dans la coque).
+            Assert.AreEqual(79, inv.Count, "N = 79 sites (+ 1 du choix du véhicule de ㉘ le 24/12, + 1 de RAMASSER au pied de ㉟ le 22/12, + 1 la bascule de ㉒ le 23/12, − 1 la croix du panneau ③ le 22/12, 69 du design §1, bijection E-R5, + 4 de ㉚/㉑ le 12/11, + 1 de ㊴ le 21/12, + 1 de l'achat du local le 21/12, + 1 du pied de ㊱ le 21/12, + 1 du geste d'ajout d'étape de ㊵ le 21/12) : " + string.Join(" ; ", inv));
             var sansMembre = inv.FindAll(s => string.IsNullOrEmpty(s.Membre));
             Assert.IsEmpty(sansMembre, "un site sans membre ne se résoudra jamais : " + string.Join(" ; ", sansMembre));
             foreach (SiteInventorie s in inv)

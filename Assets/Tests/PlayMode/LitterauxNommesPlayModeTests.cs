@@ -57,8 +57,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private static readonly Dictionary<string, int> DetteDeuxBranches = new Dictionary<string, int>
         {
             { "BandeauEphemere.cs", 1 },
-            { "BuildingCardController.cs", 9 },
-            { "ChaineDApproScreenController.cs", 1 },   // 3 → 1 le 2026-09-26 (états vides : « Nestor » et le texte de chantier passent par Libelle)
+            { "BuildingCardController.cs", 4 },   // 9 → 4 le 2026-12-24 (4e0ef861, 7fa52c50 : audit, échéances, oui/non, froid passent par Libelle)
             { "CityMapController.cs", 1 },
             { "CityProjectionsClient.cs", 0 },   // 2 → 1 le 2026-09-26 (table 84 : « aucun nœud » passe par Libelle)
             { "CompressionScreenController.cs", 1 },   // 2 → 1 le 2026-10-07 (cause 4 : « Moderate »/« Standard » sortent par MotsDesEnumeres)
@@ -67,18 +66,15 @@ namespace MafiaCleanCity.CityMap.Tests
             { "DecisionDetailScreenController.cs", 2 },   // 3 → 2 le 2026-12-23 (O21 : « pris »/« libre » passent par MotDuJeton)
             { "DelegationScreenController.cs", 3 },
             { "DemoIdentityResolver.cs", 1 },
-            { "DemolitionScreenController.cs", 7 },   // 8 → 7 le 2026-12-23 (prix exacts : « tant qu'elle est encore là » passe par Argent.Suivi)
             { "DistrictInteriorScreenController.cs", 3 },
             { "ExceptionDetailController.cs", 1 },
             // HomeChromeController.cs : 1 → 0 le 2026-09-26 (bandeau de chaufferie par Gabarit/ParValeur, 342f5c83 + b7d499f2 : le ternaire
             // « … — {week_state} » : "" est sorti) — entrée RETIRÉE, la dette est exacte dans les deux sens.
             { "HorizonScreenController.cs", 1 },
-            { "InspectionScreenController.cs", 1 },   // 2 → 1 le 2026-12-22 (libellé « SUR » et valeur séparés) ; 3 → 2 le 2026-09-26 (état vide de ⑮ : la seconde ligne passe par Libelle)
             { "LieutenantScreenController.cs", 1 },
-            { "LoiScreenController.cs", 4 },
-            { "RuleModel.cs", 2 },
+            { "LoiScreenController.cs", 1 },   // 4 → 1 le 2026-12-24 (945a2f43, 86f64e42 : affaires en cours et rétention passent par Libelle)
+            { "RuleModel.cs", 1 },   // 2 → 1 le 2026-12-24 (09f830d2 : « is / is not » remplacé par les mots de l'éditeur)
             { "SellingScreenController.cs", 4 },   // 6 → 5 le 2026-09-26 (1d0937fc : l'état vide de ㉟ passe par Libelle, table 62)
-            { "ShopScreenController.cs", 1 },   // 2 → 1 le 2026-09-26 (㉓, table 69 : les deux refus d'achat passent par Libelle)
             { "TopBarController.cs", 1 },
             { "TutorialScreenController.cs", 1 },
         };

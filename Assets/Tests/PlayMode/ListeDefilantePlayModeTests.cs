@@ -114,7 +114,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ── L3 — la garde de classe ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-        /// <summary>Les fichiers qui posent un `RectMask2D` SANS `ListeDefilante`, chacun avec sa RAISON : seuls restent des masques de DÉCOR (une zone de peinture n'est pas une liste). Décision de f2 (07/10) :
+        /// <summary>Les fichiers qui posent un `RectMask2D` SANS `ListeDefilante`, chacun avec sa RAISON : seuls restent des masques de DÉCOR (une zone de peinture n'est pas une liste) et la fenêtre d'un champ de saisie. Décision de f2 (07/10) :
         /// les cinq ScrollRect interactifs (㉜ ㉙ ⑥ ㊲ menu PLUS) sont équipés d'office — un défilement sans indice cache du contenu.</summary>
         internal static readonly Dictionary<string, string> MasquesSansIndice = new Dictionary<string, string>
         {
@@ -124,6 +124,7 @@ namespace MafiaCleanCity.CityMap.Tests
             // CLIENT-2, 08/10 : le décor de scène coupe ses couches au rect du SUPPORT (`Decor/Support`, et `Decor/Cerne`) — l'Image
             // carrée d'un cercle de liège déborde de 908 px ; ce n'est pas une liste, rien n'y défile (design §3.3, garde D0/D4e).
             { "DecorDeScene.cs", "décor : le clip des couches du support et du cerne (design décor de scène §3.3), pas une liste" },
+            { "LieutenantScreenController.Regle.cs", "champ de saisie : le masque est le `textViewport` du `TMP_InputField` du mot de retrait (une ligne), pas une liste" },
         };
 
         private static readonly Regex Masque = new Regex(@"AddComponent<RectMask2D>\(\)");
