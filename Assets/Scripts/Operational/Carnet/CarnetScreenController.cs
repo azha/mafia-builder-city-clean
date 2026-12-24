@@ -208,7 +208,7 @@ namespace MafiaCleanCity.Operational
 
             if (DernierChargement == null) { RendreEtatIndisponibleNomme(); RenduTermine = true; yield break; }
             yield return LireLesCibles();
-            AppliquerEtat(DernierChargement);
+            Installer(ciblesLues);
             RenduTermine = true;
         }
 
@@ -226,11 +226,35 @@ namespace MafiaCleanCity.Operational
         public int Compositions { get; private set; }
         public int Lancements { get; private set; }
         private bool envoiEnCours;
+        private bool ciblesLues;
+        private bool prerempli;
 
-        /// <summary>Les 4 sources de cibles (mesure du 26/09, back @1ffb08b4) — lues seulement quand aucun carnet n'est servi.</summary>
+        /// <summary>TD-2373 — la soirée se compose : aucun ordre servi, ou une soirée composée jamais lancée, que `compose` remplace.
+        /// C'est le `state` de la SOIRÉE, jamais celui d'un ordre (une soirée partie porte des ordres `pending`).</summary>
+        private static bool SeCompose(CarnetCourantDto dto) => dto?.slots == null || dto.slots.Length == 0 || dto.state == "pending";
+
+        private void Installer(bool lues)
+        {
+            Preremplir(lues);
+            AppliquerEtat(DernierChargement);
+        }
+
+        /// <summary>TD-2373 — les ordres d'une soirée jamais lancée reviennent au brouillon, dans l'ordre de départ. UNE fois, au
+        /// chargement, jamais au rendu (un ordre retiré reviendrait). Une cible qui n'est plus éligible n'entre pas ; des cibles non
+        /// lues ne comptent pas pour une fois.</summary>
+        private void Preremplir(bool lues)
+        {
+            if (prerempli || !lues || DernierChargement?.state != "pending" || DernierChargement.slots == null) return;
+            prerempli = true;
+            if (Brouillon.Compte > 0 || ConfirmationDemandee) return;
+            foreach (CueSlotDto sl in DernierChargement.slots.OrderBy(x => x.drag_order)) Brouillon.Poser(CibleConnue(sl));
+        }
+
+        /// <summary>Les 4 sources de cibles (mesure du 26/09, back @1ffb08b4) — lues seulement quand la soirée se compose.</summary>
         private IEnumerator LireLesCibles()
         {
-            if (DernierChargement.slots != null && DernierChargement.slots.Length > 0) yield break;
+            ciblesLues = false;
+            if (!SeCompose(DernierChargement)) yield break;
             BatimentPossedeDto[] batiments = null;
             RouteSauveeDto[] routes = null;
             MafiaCleanCity.Operational.Exceptions.ExceptionCardDto[] ardoises = null;
@@ -240,6 +264,7 @@ namespace MafiaCleanCity.Operational
             yield return new MafiaCleanCity.Operational.Exceptions.ExceptionsClient { BaseUrl = baseUrl }.GetQueue(token, q => ardoises = q, (c, m) => { });
             if (ComposeurDuCarnet.RecruterOffert) yield return client.GetCandidats(token, k => candidats = k);
             Cibles = ComposeurDuCarnet.CiblesEligibles(batiments, routes, ardoises, candidats);
+            ciblesLues = ComposeurDuCarnet.CiblesLues(batiments, routes, ardoises, candidats);
         }
 
         /// <summary>Rend le composeur sur un carnet vide SERVI et des cibles FABRIQUÉES — réservé aux tests (aucun réseau).</summary>
@@ -247,6 +272,16 @@ namespace MafiaCleanCity.Operational
         {
             Cibles = cibles;
             RendrePourTest(new CarnetCourantDto { slots = new CueSlotDto[0] });
+        }
+
+        /// <summary>La fin de `Charger()` sur un carnet et des cibles FABRIQUÉS (préremplissage compris) ; `lues` faux = une lecture de cibles a échoué.
+        /// Réservé aux tests (aucun réseau).</summary>
+        public void RendreChargementPourTest(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles, bool lues = true)
+        {
+            TenirLEcran();
+            Cibles = cibles;
+            DernierChargement = dto;
+            Installer(lues);
         }
 
         public void OuvrirLeComposeur() { if (!Brouillon.Plein) { EtapeDuComposeur = ""; DernierRefus = null; RendreDeNouveau(); } }
@@ -354,10 +389,15 @@ namespace MafiaCleanCity.Operational
 
         public void RendrePourTest(CarnetCourantDto dto)
         {
+            TenirLEcran();
+            AppliquerEtat(dto);
+        }
+
+        private void TenirLEcran()
+        {
             corpsImposeParUnTest = true;
             if (amorce != null) { StopCoroutine(amorce); amorce = null; }
             EnsureInitialized();
-            AppliquerEtat(dto);
         }
 
         /// <summary>// MÉTIER ICI — TOUT le rendu métier de cet écran part d'ici. Vide à
@@ -395,7 +435,10 @@ namespace MafiaCleanCity.Operational
         {
             DernierChargement = dto;
             CueSlotDto[] servis = dto != null && dto.slots != null ? dto.slots.OrderBy(x => x.drag_order).ToArray() : new CueSlotDto[0];
-            bool composer = servis.Length == 0;
+            // Soirée jamais lancée NON reprise (cibles non lues) : ses ordres servis restent affichés et rien ne la recompose par-dessus ;
+            // un composeur vide ferait passer la panne pour « aucun ordre » et « Lancer » l'écraserait. Rouvrir l'écran relit.
+            bool repriseRatee = !prerempli && dto?.state == "pending" && servis.Length > 0;
+            bool composer = !repriseRatee && SeCompose(dto);
             int n = composer ? Brouillon.Compte : servis.Length;
 
             titreEcran.text = MafiaCleanCity.I18n.Libelle.Gabarit("carnet.bloc.les_ordres_de_ce_soir", "Les ordres à lancer");   // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
@@ -421,6 +464,7 @@ namespace MafiaCleanCity.Operational
             RendreComposeur(composer);
             RendreLaVoix(composer);
             RendreLaLegende(composer, dto);
+            if (repriseRatee) LegendeDuPied(Lib("Pas de réponse"));
 
             if (CodeSuitesNommees == 403)
             {

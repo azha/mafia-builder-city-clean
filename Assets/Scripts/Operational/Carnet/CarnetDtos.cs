@@ -59,8 +59,8 @@ namespace MafiaCleanCity.Operational
     /// <summary>`POST cue-stack/commit` — seul le littéral `true` acquitte (cue-stack.controller.ts:118) ; `false` = sans acquittement.</summary>
     [Serializable] public class CueStackCommitDto { public bool acknowledge_compounding; }
 
-    /// <summary>`GET /v1/operational/routes` — les itinéraires SAUVÉS du joueur (route.service.ts:227, lignes brutes).</summary>
-    [Serializable] public class RouteSauveeDto { public string route_id; public string route_name; public string destination_building_id; public bool is_saved; }
+    /// <summary>`GET /v1/operational/routes` — les itinéraires SAUVÉS du joueur (projection `route-saved.projection.ts` ; `state` : draft|active|saturated|severed).</summary>
+    [Serializable] public class RouteSauveeDto { public string route_id; public string route_name; public string destination_building_id; public bool is_saved; public string state; }
     [Serializable] public class RoutesSauveesData { public RouteSauveeDto[] routes; }
     [Serializable] public class RoutesSauveesPayload { public RoutesSauveesData data; }
     [Serializable] public class RoutesSauveesEnvelope { public RoutesSauveesPayload payload; }

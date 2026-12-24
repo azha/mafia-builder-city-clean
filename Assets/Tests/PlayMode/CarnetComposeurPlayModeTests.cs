@@ -16,6 +16,7 @@ namespace MafiaCleanCity.Operational.Tests
     // ㉞ LE COMPOSEUR DES ORDRES DU SOIR (commande f2 26/09 ; table 73 @a2c0b2e4, table 83 @903a6a6f ; mesure des sources @1ffb08b4).
     //   K1  éligibilité (TD-764, UN site) : route vers un bâtiment connu ; entretien = operational_type non vide ; ardoise = candidate_actions
     //       d'une carte pending (jamais building.id) ; candidat available ; cibles DISTINCTES ; une cible sans nom n'est pas proposée
+    //   K1b route coupée (`severed`) non proposée, les autres états oui ; liaison du champ `state` depuis l'enveloppe servie (A-4-2)
     //   K2  Recruter CACHÉ tant que son libellé n'est pas servi, OFFERT dès qu'il l'est (décision f2 B, TD-766)
     //   K3  le brouillon : jamais deux fois la même cible, 8 au plus, « encore n », déplacer ; le corps de compose (5 champs par créneau)
     //   K4  les refus par CODE (table 73) ; hors table : la phrase servie ; jamais le message de développeur
@@ -23,6 +24,7 @@ namespace MafiaCleanCity.Operational.Tests
     //   E2  écran, 1 à 3 posés : « Encore n ordres à poser », AUCUN bouton Lancer ; étape 1 : un type sans cible reste lisible, SANS geste
     //   E3  écran, 4 posés : Lancer ⇒ compose PUIS commit, le carnet servi s'affiche
     //   E4  écran, refus 422 : la phrase de la table ; SETTLING : la confirmation servie, « Y aller quand même » renvoie l'acquittement
+    //   E5-E8  TD-2373 : une soirée `pending` rouvre le composeur, prérempli UNE fois ; partie (`committed`, `executing`), elle le cache
     [Category("ScreenC3")]
     public class CarnetComposeurPlayModeTests
     {
@@ -78,6 +80,32 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("à Outillage Halde (La Lisière)", c[ComposeurDuCarnet.Ardoise][0].Libelle());
             CollectionAssert.AreEqual(new[] { "k1" }, c[ComposeurDuCarnet.Recrutement].Select(x => x.Id), "seuls les available");
             Assert.AreEqual("Quelqu’un du quartier", c[ComposeurDuCarnet.Recrutement][0].Libelle(), "table 83, jamais profile.name");
+        }
+
+        [Test]
+        public void K1b_RouteCoupee_NonProposee_LesAutresEtatsOui()
+        {
+            var bats = new[] { Bat("b1", "Outillage Halde", "specialized_lab") };
+            var routes = new[] { new RouteSauveeDto { route_id = "coupee", destination_building_id = "b1", state = "severed" },
+                                 new RouteSauveeDto { route_id = "active", destination_building_id = "b1", state = "active" },
+                                 new RouteSauveeDto { route_id = "saturee", destination_building_id = "b1", state = "saturated" },
+                                 new RouteSauveeDto { route_id = "sans_etat", destination_building_id = "b1" } };
+            var c = ComposeurDuCarnet.CiblesEligibles(bats, routes, null, null);
+
+            CollectionAssert.AreEqual(new[] { "active", "saturee", "sans_etat" }, c[ComposeurDuCarnet.Distribution].Select(x => x.Id),
+                "seule la route coupée est écartée");
+        }
+
+        [Test]
+        public void K1b_LeChampState_EstLieDepuisLEnveloppeServie()
+        {
+            const string json = "{\"payload\":{\"data\":{\"routes\":["
+                + "{\"route_id\":\"coupee\",\"destination_building_id\":\"b1\",\"is_saved\":true,\"state\":\"severed\"},"
+                + "{\"route_id\":\"active\",\"destination_building_id\":\"b1\",\"is_saved\":true,\"state\":\"active\"}]}}}";
+            RouteSauveeDto[] routes = JsonUtility.FromJson<RoutesSauveesEnvelope>(json).payload.data.routes;
+            var c = ComposeurDuCarnet.CiblesEligibles(new[] { Bat("b1", "Outillage Halde", "specialized_lab") }, routes, null, null);
+
+            CollectionAssert.AreEqual(new[] { "active" }, c[ComposeurDuCarnet.Distribution].Select(x => x.Id));
         }
 
         [Test]
@@ -286,6 +314,159 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.AreEqual(new[] { "cue-stack/compose", "cue-stack/compose", "cue-stack/commit", "cue-stack/commit+acquitte" }, appels,
                 "« Y aller quand même » renvoie commit AVEC l'acquittement");
             Assert.IsFalse(ecran.ConfirmationDemandee);
+            Assert.AreEqual(0, ecran.Brouillon.Compte);
+        }
+
+        // ═══ TD-2373 — la soirée composée jamais lancée ════════════════════════════════════════════════════════════════════
+        private static CueSlotDto Ordre(int rang, string type, string batiment) => new CueSlotDto
+        {
+            slot_id = "s" + rang, slot_type = type, drag_order = rang, status = "pending",
+            target_ref = new CueCibleDto { kind = "building", id = batiment },
+        };
+
+        // servis dans le désordre : c'est `drag_order` qui fait l'ordre
+        private static CarnetCourantDto Soiree(string etat, string quatrieme = "b4") => new CarnetCourantDto
+        {
+            cue_stack_id = "c", state = etat,
+            slots = new[] { Ordre(2, ComposeurDuCarnet.Entretien, "b3"), Ordre(0, ComposeurDuCarnet.Ardoise, "b1"),
+                            Ordre(3, ComposeurDuCarnet.Entretien, quatrieme), Ordre(1, ComposeurDuCarnet.Entretien, "b2") },
+        };
+
+        private static string[] Cles(CarnetScreenController e) => e.Brouillon.Lignes.Select(c => c.Cle).ToArray();
+
+        private IEnumerator MonterSoiree(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles, bool lues = true)
+        {
+            hote = new GameObject("CarnetScreen", typeof(RectTransform));
+            ecran = hote.AddComponent<CarnetScreenController>();
+            yield return null;
+            ecran.RendreChargementPourTest(dto, cibles, lues);
+            yield return null;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator E5_SoireeJamaisLancee_ComposeurRouvert_PrerempliDansLOrdre()
+        {
+            yield return MonterSoiree(Soiree("pending"), CinqCibles());
+            Assert.IsTrue(Composeur().gameObject.activeSelf, "une soirée `pending` se compose");
+            CollectionAssert.AreEqual(new[] { "EXCEPTION_BATCH_RESOLUTION|b1", "MAINTENANCE_BATCH|b2", "MAINTENANCE_BATCH|b3", "MAINTENANCE_BATCH|b4" },
+                Cles(ecran), "dans l'ordre de départ");
+            Assert.IsNotNull(Bouton("Lancer"), "à 4, la sortie est là");
+        }
+
+        [UnityTest]
+        public IEnumerator E6_UnOrdreRetire_NeRevientPas_NiAuRendu_NiAuRechargement()
+        {
+            var cibles = CinqCibles();
+            yield return MonterSoiree(Soiree("pending"), cibles);
+            ecran.RetirerLigne(0);
+            yield return null;
+            Assert.AreEqual(3, ecran.Brouillon.Compte, "le rendu rejoué ne repose rien");
+            ecran.RetirerLigne(0); ecran.RetirerLigne(0); ecran.RetirerLigne(0);
+            ecran.RendreChargementPourTest(Soiree("pending"), cibles);
+            yield return null;
+            Assert.AreEqual(0, ecran.Brouillon.Compte, "prérempli UNE fois : vidé par le joueur, il le reste");
+        }
+
+        [Test]
+        public void K5_UneSeuleLectureEnEchec_LesCiblesNeSontPasLues()
+        {
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>());   // « Recruter » caché
+            var b = new BatimentPossedeDto[0]; var r = new RouteSauveeDto[0]; var a = new ExceptionCardDto[0];
+            Assert.IsTrue(ComposeurDuCarnet.CiblesLues(b, r, a, null), "Recruter caché : les candidats ne sont pas lus");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(null, r, a, null), "me/buildings");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, null, a, null), "operational/routes");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, r, null, null), "exceptions/queue");
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { ComposeurDuCarnet.CleQuiRouvreLeRecrutement, "Quelqu’un du quartier" } });
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, r, a, null), "recruitment/candidates, quand Recruter est offert");
+        }
+
+        [UnityTest]
+        public IEnumerator E6b_LectureDeCiblesEnEchec_LesOrdresServisRestent_SansRecomposer()
+        {
+            // lecture partielle (la file des ardoises seule en échec), puis aucune cible (me/buildings en échec)
+            var partielle = ComposeurDuCarnet.CiblesEligibles(
+                new[] { Bat("b1", "Outillage Halde", "specialized_lab"), Bat("b2", "Transit Marrek", "distribution_hub"),
+                        Bat("b3", "Caves Orme", "stash"), Bat("b4", "Relais Pont", "money_holding") }, null, null, null);
+            foreach (var cibles in new[] { partielle, ComposeurDuCarnet.CiblesEligibles(null, null, null, null) })
+            {
+                yield return MonterSoiree(Soiree("pending"), cibles, false);
+                var textes = GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToList();
+                CollectionAssert.Contains(textes, "4 ORDRES SUR 8");
+                CollectionAssert.DoesNotContain(textes, "0 ORDRES SUR 8", "une panne n'est pas une soirée vide");
+                var titres = GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Where(t => t.name == "Titre" && t.transform.parent.name == "Corps").Select(t => t.text).ToList();
+                CollectionAssert.AreEqual(new[] { "Régler l’ardoise", "Faire l’entretien", "Faire l’entretien", "Faire l’entretien" }, titres,
+                    "les ordres SERVIS restent");
+                Assert.AreEqual("Pas de réponse", ecran.GesteDuPied.transform.Find("Legende").GetComponent<TextMeshProUGUI>().text, "la panne est nommée");
+                Assert.IsFalse(Composeur().gameObject.activeSelf, "rien ne recompose par-dessus");
+                Assert.IsNull(Texte("IlFaut"));
+                Assert.IsNull(Bouton("Poser"));
+                Assert.IsNull(Bouton("Lancer"));
+                Assert.AreEqual(0, ecran.Brouillon.Compte);
+                Nettoyer();
+                yield return null;
+            }
+
+            // une lecture ratée ne consomme pas le préremplissage
+            yield return MonterSoiree(Soiree("pending"), partielle, false);
+            ecran.RendreChargementPourTest(Soiree("pending"), CinqCibles());
+            yield return null;
+            Assert.AreEqual(4, ecran.Brouillon.Compte);
+            Assert.IsTrue(Composeur().gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator E7_SoireePartie_OrdresEnAttente_ComposeurCache()
+        {
+            foreach (string etat in new[] { "committed", "executing" })
+            {
+                yield return MonterSoiree(Soiree(etat), CinqCibles());
+                Assert.IsFalse(Composeur().gameObject.activeSelf, etat + " : partie, elle ne se recompose pas");
+                Assert.AreEqual(0, ecran.Brouillon.Compte, etat);
+                Nettoyer();
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator E7b_CibleDisparue_Ecartee_LeCompteLeDit()
+        {
+            yield return MonterSoiree(Soiree("pending", "b9"), CinqCibles());
+            Assert.AreEqual(3, ecran.Brouillon.Compte);
+            var textes = GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToList();
+            CollectionAssert.Contains(textes, "3 ORDRES SUR 8");
+            Assert.AreEqual("Encore un ordre à poser", Texte("Encore"));
+            Assert.IsNull(Bouton("Lancer"));
+        }
+
+        [UnityTest]
+        public IEnumerator E8_QuitterSurLaConfirmation_Revenir_Lancer_ComposePuisCommit()
+        {
+            var cibles = CinqCibles();
+            var appels = new List<string>();
+            CarnetClient.SubstitutPourTest = (m, chemin, corps) =>
+            {
+                appels.Add(chemin);
+                if (chemin == "cue-stack/compose") return (200, "{\"payload\":{\"data\":{\"cue_stack_id\":\"c\",\"state\":\"pending\",\"slots\":[]}}}");
+                return (409, "{\"payload\":{\"error\":{\"code\":\"SETTLING_COMPOUND_REQUIRED\",\"details\":{\"settling\":[]}}}}");
+            };
+            yield return Monter(cibles, e => { foreach (CibleDuCarnet c in cibles[ComposeurDuCarnet.Entretien]) e.Brouillon.Poser(c); e.FermerLeComposeur(); });
+            yield return ecran.LancerLaSoiree();
+            Assert.IsTrue(ecran.ConfirmationDemandee, "précondition : la confirmation est demandée");
+
+            Nettoyer();   // le shell détruit le locataire : au retour, un contrôleur neuf
+            yield return null;
+            CarnetClient.SubstitutPourTest = (m, chemin, corps) =>
+            {
+                appels.Add(chemin);
+                return (200, "{\"payload\":{\"data\":{\"cue_stack_id\":\"c\",\"state\":\"" + (chemin == "cue-stack/compose" ? "pending" : "committed") + "\",\"slots\":[]}}}");
+            };
+            appels.Clear();
+            yield return MonterSoiree(Soiree("pending"), cibles);
+            Bouton("Lancer").onClick.Invoke();
+            for (int i = 0; i < 30 && (appels.Count < 2 || ecran.Brouillon.Compte > 0); i++) yield return null;
+            CollectionAssert.AreEqual(new[] { "cue-stack/compose", "cue-stack/commit" }, appels, "compose (remplace la soirée) PUIS commit");
             Assert.AreEqual(0, ecran.Brouillon.Compte);
         }
 
