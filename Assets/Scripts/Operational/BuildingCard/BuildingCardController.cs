@@ -516,7 +516,7 @@ namespace MafiaCleanCity.Operational
 
         private IEnumerator RefreshDevisDeBlanchiment(string id)
         {
-            if (!BlanchirOffertSurLaFiche(id, PlanqueDuQuartier)) yield break;
+            if (!BlanchirOffertSurLaFiche(id, PlanqueDuQuartier, CurrentCard?.structural_state)) yield break;
             string planque = PlanqueDuQuartier.safehouse_id;
             yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = client.BaseUrl }.DevisBlanchiment(id, planque, Token,
                 cents => { if (buildingId == id) devisDeBlanchiment = (id, planque, cents); });   // une autre fiche est partie : réponse jetée
@@ -617,10 +617,13 @@ namespace MafiaCleanCity.Operational
             PlanqueDuQuartier = FiliereScreenController.PlusChargee(stash?.safehouses);
         }
 
-        /// <summary>② (f2 26/09) : le geste « Blanchir » de la façade — offert par la MÊME règle que ㊵ (GesteBlanchirOffert : la planque
-        /// tient de quoi blanchir, la façade et la planque sont connues), sinon ABSENT. Pur.</summary>
-        public static bool BlanchirOffertSurLaFiche(string buildingId, MafiaCleanCity.CityMap.SafehouseDto planque) =>
-            FiliereScreenController.GesteBlanchirOffert(planque?.load_bucket, buildingId, planque?.safehouse_id);
+        /// <summary>② (f2 26/09) : le geste « Blanchir » de la façade — la règle de ㊵ (GesteBlanchirOffert : la planque
+        /// tient de quoi blanchir, la façade et la planque sont connues) ET la façade en service, sinon ABSENT. Pur.
+        /// Façade hors service (`structural_state` servi et différent d'OPERATIONAL) : le back refuse le dépôt ET le devis
+        /// (409 LAUNDERING_FRONT_DOWN, back 568d6844). État nul ou vide : la planque seule décide.</summary>
+        public static bool BlanchirOffertSurLaFiche(string buildingId, MafiaCleanCity.CityMap.SafehouseDto planque, string etat) =>
+            (string.IsNullOrEmpty(etat) || etat == "OPERATIONAL")
+            && FiliereScreenController.GesteBlanchirOffert(planque?.load_bucket, buildingId, planque?.safehouse_id);
 
         /// <summary>Le type que « Ouvrir » envoie à `POST …/:id/convert`, ou NULL (geste retiré). Pur.
         /// · lot back achat-ouvrable SERVI (`TypesOuvrablesServis`) : le type ACHETÉ (`purchased_type`) s'il est dans
@@ -1890,8 +1893,8 @@ namespace MafiaCleanCity.Operational
                     break;
                 case "front_shop":
                     // ⛔ ② (f2 26/09) : « Injecter » avait un geste VIDE — un bouton qui ne faisait rien. « Blanchir » vise la planque la plus
-                    // chargée du quartier (même règle que ① et ㊵ ; le montant, c’est le back qui le décide — TD-765) ; sans planque qui tienne de quoi blanchir, PAS de bouton.
-                    if (BlanchirOffertSurLaFiche(buildingId, PlanqueDuQuartier))
+                    // chargée du quartier (même règle que ① et ㊵ ; le montant, c’est le back qui le décide — TD-765) ; sans planque qui tienne de quoi blanchir, ou façade hors service, PAS de bouton.
+                    if (BlanchirOffertSurLaFiche(buildingId, PlanqueDuQuartier, card.structural_state))
                     {
                         string planqueVisee = PlanqueDuQuartier.safehouse_id;
                         libelleDeBlanchir = AddActionButton(actionBar, "blanchir", LibelleDuBoutonBlanchir(planqueVisee),

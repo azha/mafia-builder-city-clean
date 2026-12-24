@@ -10,7 +10,7 @@ namespace MafiaCleanCity.Operational.Tests
     // présent) et convertible_types (le prédicat des gardes de convert ; [] une fois converti). Tests PURS, hors réseau.
     //   O1  corps brut : champs lus, présence vue ; back antérieur ⇒ absence vue (fiche ET me/buildings)
     //   O2  servis : le type ACHETÉ s'il est ouvrable ; liste vide (converti) ⇒ rien ; hors liste (relais hors du port) ⇒ rien
-    //   O4  ② « Blanchir » de la façade : présent seulement si la planque servie tient de quoi blanchir (f2 26/09)
+    //   O4  ② « Blanchir » de la façade : présent seulement si la planque servie tient de quoi blanchir (f2 26/09) ET la façade en service
     //   O5  garde de CLASSE : aucun bouton du client à geste vide, hors exceptions NOMMÉES (contrôle positif sur la forme d'avant de ②)
     //   O3  back antérieur : operational_type s'il existe (d'avant) ; "" ⇒ rien, jamais ""
     [Category("FicheBatiment")]
@@ -64,9 +64,42 @@ namespace MafiaCleanCity.Operational.Tests
         {
             var nominal = new MafiaCleanCity.CityMap.SafehouseDto { safehouse_id = "p", load_bucket = "NOMINAL" };
             var vide = new MafiaCleanCity.CityMap.SafehouseDto { safehouse_id = "p", load_bucket = "EMPTY" };
-            Assert.IsTrue(BuildingCardController.BlanchirOffertSurLaFiche("facade", nominal), "l'amorce : le geste est là");
-            Assert.IsFalse(BuildingCardController.BlanchirOffertSurLaFiche("facade", vide), "planque vide : pas de bouton");
-            Assert.IsFalse(BuildingCardController.BlanchirOffertSurLaFiche("facade", null), "aucune planque servie : pas de bouton");
+            Assert.IsTrue(BuildingCardController.BlanchirOffertSurLaFiche("facade", nominal, "OPERATIONAL"), "l'amorce : le geste est là");
+            Assert.IsFalse(BuildingCardController.BlanchirOffertSurLaFiche("facade", vide, "OPERATIONAL"), "planque vide : pas de bouton");
+            Assert.IsFalse(BuildingCardController.BlanchirOffertSurLaFiche("facade", null, "OPERATIONAL"), "aucune planque servie : pas de bouton");
+            foreach (string etat in new[] { "DAMAGED", "REPAIRING", "FAILED" })
+                Assert.IsFalse(BuildingCardController.BlanchirOffertSurLaFiche("facade", nominal, etat), "façade hors service : " + etat);
+            foreach (string etat in new[] { null, "" })
+                Assert.IsTrue(BuildingCardController.BlanchirOffertSurLaFiche("facade", nominal, etat), "état non servi : la planque seule décide");
+        }
+
+        /// <summary>La fiche RENDUE (`RendrePourTest`, sans réseau) : le bouton en service, rien hors service. Le devis n'est pas vu ici.</summary>
+        [Test]
+        public void O4b_Blanchir_FicheRendue_AbsentHorsService()
+        {
+            foreach (string etat in new[] { "OPERATIONAL", "DAMAGED", "REPAIRING", "FAILED" })
+            {
+                var hote = new UnityEngine.GameObject("FicheHost", typeof(UnityEngine.RectTransform), typeof(UnityEngine.Canvas));
+                try
+                {
+                    var fiche = hote.AddComponent<BuildingCardController>();
+                    fiche.SetBaseUrl("http://127.0.0.1:9");
+                    fiche.SetMountParent(hote.transform);
+                    fiche.BuildingId = "facade";
+                    typeof(BuildingCardController).GetProperty(nameof(BuildingCardController.PlanqueDuQuartier))
+                        .SetValue(fiche, new MafiaCleanCity.CityMap.SafehouseDto { safehouse_id = "p", load_bucket = "HIGH" });
+                    fiche.RendrePourTest(new BuildingCardDto { building = "facade", setup_state = "OPERATIONAL", operational = true,
+                        operational_type = "front_shop", structural_state = etat });
+                    bool bouton = false;
+                    foreach (var b in hote.GetComponentsInChildren<UnityEngine.UI.Button>(true)) bouton |= b.name == "Action_blanchir";
+                    Assert.AreEqual(etat == "OPERATIONAL", bouton, "bouton Blanchir, façade " + etat);
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(hote);
+                    MafiaCleanCity.I18n.I18nCatalog.Oublier();   // TD-576 : rien ne passe à la classe suivante
+                }
+            }
         }
 
         private static readonly System.Text.RegularExpressions.Regex LambdaVide = new System.Text.RegularExpressions.Regex(
