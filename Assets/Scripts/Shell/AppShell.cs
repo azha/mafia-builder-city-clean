@@ -170,8 +170,13 @@ namespace MafiaCleanCity.Shell
         public bool RegimeAppareilPourTest;
         /// <summary>B5 — l'issue de la dernière acquisition du compte d'appareil (gardes) ; null en régime existant.</summary>
         public IssueDuCompte DerniereIssueDuCompte { get; private set; }
-        /// <summary>B5 — l'écran « La partie n'a pas pu commencer », monté À LA PLACE de l'Accueil (gardes).</summary>
+        /// <summary>B5 — l'écran « La partie n'a pas pu commencer » : au lancement, et quand la session de jeu ne se reprend pas (gardes).</summary>
         public EcranEchecDeDemarrage EchecDeDemarrage { get; private set; }
+        // La VÉRITÉ sur « l'écran d'échec est affiché » : détruit par un autre, la référence vaut null alors que les verrous sont pris.
+        private bool verrousDEchec;
+        // L'échec du lancement, gardé jusqu'à « Réessayer » ou au coffre : c'est lui qui veut l'écran tant qu'il n'y a pas de jeton.
+        private bool lancementEchoue;
+        private IssueDuCompte echecDuLancement;
         /// <summary>B4 — nombre de retours au premier plan qui ont rouvert une session (test hook).</summary>
         public int SessionsRouvertesAuRetour { get; private set; }
         /// <summary>Une séquence `close`/`open` est en vol (retour au premier plan ou jour servi).</summary>
@@ -719,7 +724,8 @@ namespace MafiaCleanCity.Shell
         /// <summary>Le nom du niveau que `Depiler` va dépiler, SANS effet (appelée à chaque image par `SynchroniserLeRetour`).</summary>
         public string ProchainRetour()
         {
-            if (CoffreFermeAffiche) return "racine";   // la barre d'onglets est éteinte : le seul geste est « Rouvrir le coffre »
+            // Barre d'onglets éteinte (coffre fermé, écran d'échec) : ni le système, ni le clavier, ni le chevron ne quittent cet écran.
+            if (CoffreFermeAffiche || verrousDEchec) return "racine";
             // La leçon ouverte d'office, tant que rien n'a été monté au-dessus d'elle : elle se ferme seule, l'Accueil reste.
             // `SurimpressionOuverte` : après un changement d'onglet, `Destroy` est différé et l'hôte vit encore une image.
             if (SurimpressionOuverte && tutorielAuto != null && SurimpressionsMontees == rangDuTutorielAuto) return "lecon";
@@ -768,6 +774,7 @@ namespace MafiaCleanCity.Shell
         private void Update()
         {
             SynchroniserLePiedDeLaCarte();
+            SynchroniserLEcranDEchec();   // avant le retour : ses verrous décident du chevron et d'Escape
             SynchroniserLeRetour();
             // TD-956, le filet : la piste de `shell.entree` a disparu par un autre chemin (détachée, libérée hors champ) sans `quandFini` ⇒ ContentSlot ne reste JAMAIS sourd.
             if (appuisBloques && !RegieMouvement.EstVivant(entreeOnglet)) RendreLesAppuisAuContenu();
@@ -797,6 +804,7 @@ namespace MafiaCleanCity.Shell
         /// Rend vrai si un bandeau s'est affiché.</summary>
         public bool AnnoncerAuBandeau(bool descente, string ouDescente)
         {
+            if (verrousDEchec) return false;   // avant toute signature : l'annonce refusée pourra se redire
             if (TopBar == null || TopBar.Bandeau == null) return false;
             MafiaCleanCity.Operational.Exceptions.ExceptionCardDto premiere =
                 LastSessionOpen != null && LastSessionOpen.queue != null && LastSessionOpen.queue.Length > 0
@@ -884,18 +892,110 @@ namespace MafiaCleanCity.Shell
                 JetonDeStructure.Publier(dto.structural_budget.used, dto.structural_budget.cap_reached);
         }
 
-        /// <summary>B5 — « La partie n'a pas pu commencer » à la place de l'Accueil. « Réessayer » relance l'acquisition (la paire stockée
-        /// repasse par un SIGNIN d'abord) ; un compte SANCTIONNÉ (403) montre la phrase servie, sans « Réessayer ».</summary>
+        /// <summary>B5 — « La partie n'a pas pu commencer » à la place de l'Accueil : l'échec est mémorisé, l'écran suit.</summary>
         private void MonterEchecDeDemarrage(IssueDuCompte issue)
         {
-            if (EchecDeDemarrage != null) Destroy(EchecDeDemarrage.gameObject);
-            bool sanction = issue != null && issue.Quoi == IssueDuCompte.Etat.Sanctionne;
-            EchecDeDemarrage = EcranEchecDeDemarrage.Construire(ContentSlot, sanction ? issue.PhraseServie : null, sanction ? null : (System.Action)(() =>
+            lancementEchoue = true;
+            echecDuLancement = issue;
+            SynchroniserLEcranDEchec();
+        }
+
+        // ── L'écran d'échec est une FONCTION DE L'ÉTAT : un seul poseur, un seul retireur ─────────────────────────────────────
+
+        // Sans jeton : le lancement a échoué. Avec : la session est arrêtée, ou l'accès est mort pendant qu'on le reprend ; une fois
+        // affiché, l'écran tient jusqu'au succès.
+        private bool EcranDEchecVoulu()
+        {
+            if (CoffreFermeAffiche) return false;
+            if (string.IsNullOrEmpty(Token)) return lancementEchoue;
+            return repriseDeSession != null
+                && (repriseDeSession.Arretee || (repriseDeSession.EnCours && (verrousDEchec || repriseDeSession.EnS2Echue)));
+        }
+
+        /// <summary>Pose, garde au premier rang ou retire l'écran d'échec selon l'état ; jouée à chaque image. Coffre fermé : rien.
+        /// Une sanction (403) montre la phrase servie, sans « Réessayer ».</summary>
+        public void SynchroniserLEcranDEchec()
+        {
+            if (CoffreFermeAffiche || ContentSlot == null) return;
+            if (!EcranDEchecVoulu()) { RetirerLEcranDEchec(); return; }
+            bool auLancement = string.IsNullOrEmpty(Token);
+            bool sanction = auLancement
+                ? echecDuLancement != null && echecDuLancement.Quoi == IssueDuCompte.Etat.Sanctionne
+                : volDeRenouvellement.DerniereIssue == IssueDeReprise.Etat.Sanctionne;
+            if (EchecDeDemarrage == null || (EchecDeDemarrage.BoutonReessayer == null) != sanction)
             {
-                if (EchecDeDemarrage != null) Destroy(EchecDeDemarrage.gameObject);
-                EchecDeDemarrage = null;
-                StartCoroutine(AcquireSessionThenActivateHome());
-            }));
+                string phrase = !sanction ? null : auLancement ? echecDuLancement.PhraseServie : volDeRenouvellement.PhraseServie;
+                PoserLEcranDEchec(phrase, sanction ? null : (System.Action)ReessayerDepuisLEcranDEchec);
+            }
+            else if (EchecDeDemarrage.transform.GetSiblingIndex() != ContentSlot.childCount - 1)
+                EchecDeDemarrage.transform.SetAsLastSibling();   // rien ne le recouvre
+        }
+
+        // Les trois verrous : le retour (`ProchainRetour`), le bandeau (action de tête et annonce), la barre d'onglets.
+        private void PoserLEcranDEchec(string phraseServie, System.Action reessayer)
+        {
+            DetacherLEcranDEchec();
+            EchecDeDemarrage = EcranEchecDeDemarrage.Construire(ContentSlot, phraseServie, reessayer);
+            verrousDEchec = true;
+            if (TopBar != null)
+            {
+                TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);
+                if (TopBar.Bandeau != null) TopBar.Bandeau.Effacer();
+            }
+            ActiverBarreDOnglets(false);
+        }
+
+        private void RetirerLEcranDEchec()
+        {
+            if (!verrousDEchec) return;   // ne rallume pas une barre éteinte par le coffre
+            DetacherLEcranDEchec();
+            verrousDEchec = false;
+            ActiverBarreDOnglets(true);
+        }
+
+        private void DetacherLEcranDEchec()
+        {
+            if (EchecDeDemarrage != null)
+            {
+                EchecDeDemarrage.transform.SetParent(null, false);   // `Destroy` est différé
+                Destroy(EchecDeDemarrage.gameObject);
+            }
+            EchecDeDemarrage = null;
+        }
+
+        // Lu AU TOUCHER : ce que « Réessayer » rejoue dépend de l'état de cet instant.
+        private void ReessayerDepuisLEcranDEchec()
+        {
+            IssueDeReprise.Etat? issue = volDeRenouvellement?.DerniereIssue;
+            if (string.IsNullOrEmpty(Token) || issue == IssueDeReprise.Etat.Refuse || issue == IssueDeReprise.Etat.SansPaire)
+                RejouerLeLancement();
+            else repriseDeSession?.Reessayer();
+        }
+
+        // Le compte ne se reprend pas en silence : la session est oubliée et le chemin du lancement rejoué (inscription comprise).
+        // La dette « retour dû » reste : le lancement l'éteint là où il consomme l'heure.
+        private void RejouerLeLancement()
+        {
+            if (!verrousDEchec) return;   // second toucher
+            RetirerLEcranDEchec();
+            OublierLaSession();
+            relanceApresFermeture = true;
+            premierMontageFait = false;
+            StartCoroutine(AcquireSessionThenActivateHome());
+        }
+
+        // « Rien d'activé », comme avant le lancement : commun au coffre et au lancement rejoué.
+        private void OublierLaSession()
+        {
+            lancementEchoue = false;
+            echecDuLancement = null;
+            Token = null;
+            sessionRenouvelable.JeterTout();              // ni refresh_token ni échéance ; une réponse en vol sera jetée
+            repriseDeSession?.Oublier();
+            UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
+            CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
+            remonterLaRacine = null;                      // et rien à remonter : une reprise tardive rebâtirait l'écran fermé
+            CityTabDistrictId = -1;
         }
 
         /// <summary>B4 — le transport des deux requêtes du cycle : le double de test s'il est posé, sinon HTTP.</summary>
@@ -922,7 +1022,7 @@ namespace MafiaCleanCity.Shell
         // Le transport réel comme celui d'un test passent par l'écoute du 401.
         private ITransportDeLHorloge TransportDeLHorloge() => new HorlogeSousSurveillance(
             TransportDeLHorlogePourTest ?? new TransportDeLHorlogeHttp(new HorlogeLegereClient { BaseUrl = baseUrl, EnArrierePlan = () => enArrierePlan }),
-            sessionRenouvelable, () => Token, StockageDeLAppareil, () => Reprise().Declencher(true));
+            sessionRenouvelable, () => Token, StockageDeLAppareil, () => Reprise().Refuser401(), () => Reprise().LectureReussie());
 
         private HorlogeLegereBoucle BoucleDeLHorloge() =>
             boucleHorloge ?? (boucleHorloge = new HorlogeLegereBoucle(TransportDeLHorloge(), () => Token, () => enArrierePlan,
@@ -955,6 +1055,7 @@ namespace MafiaCleanCity.Shell
 
         private void AuSuccesDeLaReprise(bool aRemonter)
         {
+            RetirerLEcranDEchec();   // en premier : la séquence et la remontée ne se jouent pas sous lui
             if (retourDu)
             {
                 remonteeDue |= aRemonter;
@@ -965,6 +1066,7 @@ namespace MafiaCleanCity.Shell
 
         private void RemonterApresLaReprise()
         {
+            if (verrousDEchec || EcranDEchecVoulu()) return;   // on ne compte que ce qui remonte
             RemonteesDeReprise++;
             RemonterLEcranCourant();
         }
@@ -1046,7 +1148,7 @@ namespace MafiaCleanCity.Shell
             if (enArrierePlan) yield break;   // jouée en fond, elle mangerait l'heure d'une absence qui commence : le retour rappellera
             if (!retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
             if (repriseDeSession != null && repriseDeSession.EnCours) yield break;            // son succès rappellera
-            if (volDeRenouvellement != null && volDeRenouvellement.EssaiAutomatiqueArrete) yield break;   // la dette reste
+            if (repriseDeSession != null && repriseDeSession.Arretee) yield break;            // la dette reste
             System.DateTime? seuil = sessionRenouvelable.Seuil;
             if (seuil.HasValue && Horloge() >= seuil.Value)
             {
@@ -1083,7 +1185,7 @@ namespace MafiaCleanCity.Shell
         /// Un retour dû passe devant : sa séquence relit le jour.</summary>
         public IEnumerator SurLectureDuJourServi(int? jourServi, int? jourDOuverture)
         {
-            if (retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
+            if (verrousDEchec || retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
             retourEnCours = true;
             int epoque = sessionRenouvelable.Epoque;
             SessionOpenDto neuve = null; string err = null;
@@ -1114,6 +1216,7 @@ namespace MafiaCleanCity.Shell
         /// Public pour la garde `RetourSerie6.F1` (le retour au premier plan passe par le réseau).</summary>
         public void RemonterLEcranCourant()
         {
+            if (verrousDEchec || EcranDEchecVoulu()) return;   // il serait rebâti sous l'écran d'échec, et le détruirait
             if (remonterLaRacine != null) remonterLaRacine();
             else if (CityTabDistrictId >= 0) EnterDistrict(CityTabDistrictId);
             else if (CurrentTab != (Tab)(-1)) ActivateTab(CurrentTab);
@@ -2256,15 +2359,10 @@ namespace MafiaCleanCity.Shell
         public void CoffreFerme()
         {
             EnsureInitialized();
+            RetirerLEcranDEchec();                        // une déconnexion peut être en vol quand l'écran d'échec arrive
             JetonAvantFermeture = Token;
-            Token = null;
-            sessionRenouvelable.JeterTout();              // ni refresh_token ni échéance ; une réponse en vol sera jetée
-            repriseDeSession?.Oublier();
             retourDu = remonteeDue = false;               // la dette de la session fermée ne passe pas à la suivante
-            UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
-            CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
-            remonterLaRacine = null;                      // et rien à remonter : une reprise tardive rebâtirait l'écran fermé
-            CityTabDistrictId = -1;
+            OublierLaSession();
             if (TopBar != null) TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);
             ActiverBarreDOnglets(false);
             CoffreFermeAffiche = true;

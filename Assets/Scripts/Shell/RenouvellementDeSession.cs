@@ -211,6 +211,9 @@ namespace MafiaCleanCity.Shell
     {
         /// <summary>S2 : les attentes, en secondes, comptées depuis la FIN de l'essai précédent ; la dernière se répète sans fin.</summary>
         public static readonly int[] PaliersS = { 5, 10, 20, 40, 60 };
+        /// <summary>Reprises réussies, chacune suivie d'un nouveau 401 sans lecture réussie entre elles, avant l'arrêt : une constante de
+        /// résilience réseau (design §3.6), pas un réglage de jeu.</summary>
+        public const int RefusApresRepriseMax = 3;
 
         /// <summary>Une reprise, de son entrée à son issue ; ce qu'elle a lu à l'entrée, le succès ne peut plus le relire (`Poser` remplace l'échéance).</summary>
         public sealed class Episode
@@ -231,6 +234,9 @@ namespace MafiaCleanCity.Shell
         private readonly Action<bool> aboutie;
         private Episode courant;
         private bool relance;
+        // Le compteur de §3.6 : `aConfirmer` = un jeton neuf qu'aucune lecture n'a encore confirmé.
+        private bool aConfirmer, arretParCompteur;
+        private int refus;
 
         /// <param name="lancer">le `StartCoroutine` DU SHELL : un hôte qui s'arrête laisserait le vol pris à vie.</param>
         /// <param name="attente">ce qui sépare deux essais de S2 : en production `WaitForSecondsRealtime`. Un `IEnumerator` est interruptible.</param>
@@ -249,12 +255,44 @@ namespace MafiaCleanCity.Shell
 
         /// <summary>Une reprise de la session courante est ouverte (S1 ou S2).</summary>
         public bool EnCours => courant != null && courant.Epoque == session.Epoque;
+        /// <summary>Plus d'essai automatique : le vol a tranché, ou le compteur de refus est plein.</summary>
+        public bool Arretee => vol.EssaiAutomatiqueArrete || arretParCompteur;
+        /// <summary>S2 (le premier vol n'a rien tranché) et l'échéance SERVIE est passée : l'accès est mort. Sans échéance : jamais.</summary>
+        public bool EnS2Echue => EnCours && courant.PremierVolFini && (Passee(courant.Echeance) || Passee(session.Echeance));
 
-        /// <summary>Ouvre une reprise, ou rend celle qui est déjà ouverte (sa cause ne change pas). Null : plus d'essai automatique.</summary>
+        /// <summary>Le 401 du jeton courant. Pendant un épisode, rien n'est compté.</summary>
+        public Episode Refuser401()
+        {
+            if (EnCours) return courant;
+            if (aConfirmer)
+            {
+                aConfirmer = false;
+                if (++refus >= RefusApresRepriseMax) arretParCompteur = true;
+            }
+            return Declencher(true);
+        }
+
+        /// <summary>Le jeton courant est accepté : le compteur repart. Un arrêt déjà pris reste : seul « Réessayer » le lève.</summary>
+        public void LectureReussie()
+        {
+            aConfirmer = false;
+            refus = 0;
+        }
+
+        /// <summary>« Réessayer » : arrêtée par le compteur, elle repart (la cause reste un 401) ; sinon l'essai en attente part.</summary>
+        public void Reessayer()
+        {
+            if (!arretParCompteur) { Relancer(); return; }
+            arretParCompteur = false;
+            refus = 0;
+            Declencher(true);
+        }
+
+        /// <summary>Ouvre une reprise, ou rend celle qui est déjà ouverte (sa cause ne change pas). Null : arrêtée, aucun essai.</summary>
         public Episode Declencher(bool par401)
         {
             if (EnCours) return courant;
-            if (vol.EssaiAutomatiqueArrete) return null;
+            if (Arretee) return null;
             relance = false;
             DateTime? echeance = session.Echeance;
             Episode e = courant = new Episode { Epoque = session.Epoque, Echeance = echeance, Echue = Passee(echeance), Par401 = par401 };
@@ -271,6 +309,8 @@ namespace MafiaCleanCity.Shell
         {
             courant = null;
             relance = false;
+            aConfirmer = arretParCompteur = false;
+            refus = 0;
             vol.Oublier();
         }
 
@@ -298,12 +338,14 @@ namespace MafiaCleanCity.Shell
             if (Jetee(e)) yield break;
             courant = null;   // avant la remontée : si elle lève, la reprise suivante reste possible
             // R2 : l'écran n'est remonté que si le joueur a pu voir un refus. Le succès, lui, est toujours dit : un retour peut l'attendre.
-            if (vol.DerniereIssue == IssueDeReprise.Etat.Connecte) aboutie(e.Par401 || e.Echue || Passee(e.Echeance));
+            if (vol.DerniereIssue != IssueDeReprise.Etat.Connecte) yield break;
+            aConfirmer = true;
+            aboutie(e.Par401 || e.Echue || Passee(e.Echeance));
         }
     }
 
-    /// <summary>Le transport de l'horloge, écouté : le 401 d'une session encore en place ⇒ `refuse`. Il transmet tout à l'identique et ne
-    /// lit que le statut.</summary>
+    /// <summary>Le transport de l'horloge, écouté : le 401 d'une session encore en place ⇒ `refuse`, une lecture réussie du jeton courant
+    /// ⇒ `reussie`. Il transmet tout à l'identique et ne lit que le statut.</summary>
     public sealed class HorlogeSousSurveillance : ITransportDeLHorloge
     {
         private const long AccesRefuse = 401;
@@ -312,22 +354,28 @@ namespace MafiaCleanCity.Shell
         private readonly SessionRenouvelable session;
         private readonly Func<string> jetonCourant;
         private readonly Func<IStockageDeCompte> stockage;
-        private readonly Action refuse;
+        private readonly Action refuse, reussie;
 
         public HorlogeSousSurveillance(ITransportDeLHorloge transport, SessionRenouvelable session, Func<string> jetonCourant,
-                                       Func<IStockageDeCompte> stockage, Action refuse)
+                                       Func<IStockageDeCompte> stockage, Action refuse, Action reussie)
         {
             this.transport = transport;
             this.session = session;
             this.jetonCourant = jetonCourant;
             this.stockage = stockage;
             this.refuse = refuse;
+            this.reussie = reussie;
         }
 
         public IEnumerator Lire(string jeton, Action<HorlogeLegereDto> ok, Action<long, string> echec)
         {
             int epoque = session.Epoque;   // AVANT la lecture : partie avant le coffre, elle ne déclenche rien
-            return transport.Lire(jeton, ok, (code, message) =>
+            return transport.Lire(jeton, horloge =>
+            {
+                // Un ancien jeton accepté ne prouve rien du neuf.
+                if (session.Epoque == epoque && jeton == jetonCourant()) reussie();
+                ok?.Invoke(horloge);
+            }, (code, message) =>
             {
                 echec?.Invoke(code, message);
                 // Un jeton qui n'est plus le courant : la rotation a déjà eu lieu.

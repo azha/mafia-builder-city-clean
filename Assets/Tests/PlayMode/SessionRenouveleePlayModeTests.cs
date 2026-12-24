@@ -24,6 +24,7 @@ namespace MafiaCleanCity.Shell.Tests
     //   et : la prise unique du refresh_token, « jeter tout », la transmission des champs par `Acquerir`
     // Par le VRAI shell (C3-1b) : F2 (seuil, minuterie), F3 (un seul vol), F4 (repli), F6 (coffre), F10, F11, F15 (invisible) ; I-2 (le fil).
     // C3-1c1 : F3 (401), F6 (3 et 4, coffre pendant un vol ou l'acquisition), F8 sans écran (paliers), F15 (a), armement, D-3, D-4.
+    // C3-1d : F2b, F8, F9, F12, F13, F14 (fin), lancement, robustesse — l'écran d'échec en cours de partie.
     // C3-1c2 : F7, F14, le retour dû (reprise, jour servi, refus, coffre), D-4 en S2 ; trous de la revue de c1 : I-1, I-2, D-1, D-2, D-7.
     [Category("SessionRenouvelee")]
     public class SessionRenouveleePlayModeTests
@@ -475,12 +476,12 @@ namespace MafiaCleanCity.Shell.Tests
         }
 
         /// <summary>Refresh sans réponse et signin 503 au seuil : la reprise est en S2, au premier palier.</summary>
-        private IEnumerator EntrerEnS2()
+        private IEnumerator EntrerEnS2(int secondes = 780)
         {
             yield return Lancement();
             renouvellement.Reponse = () => Ko(0);
             auth.Signin = () => Ko(503);
-            maintenant = Envoi.AddSeconds(780);
+            maintenant = Envoi.AddSeconds(secondes);
             yield return Controle();
             CollectionAssert.AreEqual(new[] { 5f }, paliers, "en S2, au premier palier");
         }
@@ -1751,6 +1752,537 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsFalse(fini);
             jeu.Relache = true;
             yield return Attendre(() => fini, 5f);
+        }
+
+        // ── C3-1d — l'écran d'échec en cours de partie : il est posé, rien ne le quitte ni ne le recouvre, il part au succès ──────────
+        private bool BarreActive()
+        {
+            CanvasGroup g = shell.TabBarRoot.GetComponent<CanvasGroup>();
+            return g == null || (g.interactable && g.blocksRaycasts);
+        }
+
+        private int Ecrans() => shell.ContentSlot.GetComponentsInChildren<EcranEchecDeDemarrage>(true).Length;
+
+        private void AssertEcran(bool bouton = true)
+        {
+            Assert.IsTrue(shell.EchecDeDemarrage != null, "l'écran d'échec");
+            Assert.AreEqual(1, Ecrans(), "un seul");
+            Assert.AreSame(shell.ContentSlot.GetChild(shell.ContentSlot.childCount - 1), shell.EchecDeDemarrage.transform, "au premier rang");
+            CanvasGroup g = shell.TabBarRoot.GetComponent<CanvasGroup>();
+            Assert.IsFalse(g.interactable);
+            Assert.IsFalse(g.blocksRaycasts);
+            Assert.AreEqual("racine", shell.ProchainRetour());
+            Assert.AreEqual(bouton, shell.EchecDeDemarrage.BoutonReessayer != null, "« Réessayer »");
+        }
+
+        private void AssertSansEcran()
+        {
+            Assert.IsTrue(shell.EchecDeDemarrage == null);
+            Assert.AreEqual(0, Ecrans());
+            Assert.IsTrue(BarreActive(), "la barre est rendue");
+        }
+
+        private IEnumerator AttendreLEcran() => Attendre(() => shell.EchecDeDemarrage != null, 5f);
+        private void Toucher() => shell.EchecDeDemarrage.BoutonReessayer.onClick.Invoke();
+
+        /// <summary>S3 (refus) ou S4 (sanction) par un 401 d'horloge : refresh et signin refusés.</summary>
+        private IEnumerator ArreterParRefus(ReponseDAuth signin = null)
+        {
+            renouvellement.Reponse = () => Ko(401, "AUTH_REFRESH_INVALID");
+            ReponseDAuth reponse = signin ?? Ko(401, "AUTH_INVALID_CREDENTIALS");
+            auth.Signin = () => reponse;
+            horlogeLegere.Code = 401;
+            yield return Lecture();
+            yield return AttendreLEcran();
+        }
+
+        private IEnumerator UnRefusPuisUneReprise()
+        {
+            string avant = shell.Token;
+            horlogeLegere.Code = 401;
+            yield return Lecture();
+            yield return Attendre(() => shell.Token != avant, 5f);
+            yield return Laisser(0.2f);
+        }
+
+        private IEnumerator LectureAcceptee()
+        {
+            horlogeLegere.Code = 0;
+            yield return Lecture();
+        }
+
+        private void ServirDesJetonsNeufs()
+        {
+            int n = 1;
+            renouvellement.Reponse = () => Servie("jeton-" + (++n));
+        }
+
+        private IEnumerator ArreterParLeCompteur()
+        {
+            ServirDesJetonsNeufs();
+            for (int i = 0; i < 3; i++) yield return UnRefusPuisUneReprise();
+            AssertSansEcran();   // POSITIF : trois reprises réussies, aucun écran
+            yield return Lecture();
+            yield return AttendreLEcran();
+        }
+
+        private static ReponseDAuth Sanction() => new ReponseDAuth
+        {
+            Http = 403,
+            Code = "ACCOUNT_SUSPENDED",
+            Corps = "{\"payload\":{\"error\":{\"code\":\"ACCOUNT_SUSPENDED\",\"user_facing_i18n_key\":\"error.auth.account_suspended\"}}}",
+        };
+
+        [UnityTest]
+        public IEnumerator F2b_LEcranAttendLEcheanceServie_PasLeSeuil([Values(900, 300)] int duree)
+        {
+            Monter(duree);
+            yield return EntrerEnS2(duree == 900 ? 780 : 225);
+            yield return Laisser(0.3f);
+            AssertSansEcran();
+            maintenant = Envoi.AddSeconds(duree - 1);
+            yield return Laisser(0.3f);
+            AssertSansEcran();
+
+            int signins = auth.Signins;
+            maintenant = Envoi.AddSeconds(duree);
+            yield return AttendreLEcran();
+            AssertEcran();
+            Assert.AreEqual(signins, auth.Signins, "aucun palier ne s'est écoulé");
+            CollectionAssert.AreEqual(new[] { 5f }, paliers);
+        }
+
+        [UnityTest]
+        public IEnumerator F8_LEcranTientPendantLesEssais_EtSeRetireSeulAuSucces()
+        {
+            Monter();
+            yield return EntrerEnS2();
+            GameObject locataire = shell.MountedTenantGameObject;
+            int montages = shell.MontagesEffectues, ouvertures = jeu.Ouvertures;
+            maintenant = Envoi.AddSeconds(901);
+            yield return AttendreLEcran();
+            EcranEchecDeDemarrage ecran = shell.EchecDeDemarrage;
+            yield return Palier();
+            yield return Palier();
+            Assert.AreSame(ecran, shell.EchecDeDemarrage, "les essais continuent sous le même écran");
+
+            auth.Signin = () => Servie("jeton-3");
+            auth.Retenir = true;
+            int signins = auth.Signins;
+            permis = 1;
+            yield return Attendre(() => auth.Signins == signins + 1, 5f);
+            yield return Laisser(0.3f);
+            Assert.AreSame(ecran, shell.EchecDeDemarrage, "un essai en vol ne le retire pas");
+            AssertEcran();
+
+            auth.Retenir = false;
+            yield return Attendre(() => shell.Token == "jeton-3", 5f);
+            yield return Laisser(0.5f);
+            AssertSansEcran();
+            AssertUneRemontee(locataire, montages);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures, "aucun session/open");
+        }
+
+        [UnityTest]
+        public IEnumerator F9_TroisReprisesSansLecture_Arretent_ReessayerRepartDeZero()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParLeCompteur();
+            AssertEcran();
+            Assert.AreEqual(3, renouvellement.Envois.Count, "trois reprises au total");
+
+            EcranEchecDeDemarrage ecran = shell.EchecDeDemarrage;
+            yield return Lecture();                       // un 4ᵉ 401
+            maintenant = Envoi.AddSeconds(800);           // au-delà du seuil
+            yield return Controle();
+            yield return LectureAcceptee();               // une lecture réussie ne lève pas l'arrêt
+            yield return Laisser(0.3f);
+            Assert.AreEqual(3, renouvellement.Envois.Count);
+            Assert.AreSame(ecran, shell.EchecDeDemarrage);
+
+            int remontees = shell.RemonteesDeReprise;
+            renouvellement.Retenir = true;
+            Toucher();
+            yield return Laisser(0.3f);
+            Assert.AreEqual(4, renouvellement.Envois.Count, "un essai, tout de suite");
+            Assert.AreSame(ecran, shell.EchecDeDemarrage, "l'écran reste pendant l'essai");
+            renouvellement.Retenir = false;
+            yield return Attendre(() => shell.EchecDeDemarrage == null, 5f);
+            yield return Laisser(0.2f);
+            AssertSansEcran();
+            Assert.AreEqual(remontees + 1, shell.RemonteesDeReprise, "une remontée de plus");
+
+            yield return UnRefusPuisUneReprise();
+            yield return UnRefusPuisUneReprise();
+            AssertSansEcran();   // compteur reparti de zéro
+        }
+
+        [UnityTest]
+        public IEnumerator F9_UneLectureReussie_RemetLeCompteurAZero()
+        {
+            Monter();
+            yield return Lancement();
+            ServirDesJetonsNeufs();
+            for (int tour = 0; tour < 2; tour++)
+            {
+                for (int i = 0; i < 3; i++) yield return UnRefusPuisUneReprise();   // deux refus comptés : un de moins que l'arrêt
+                yield return LectureAcceptee();
+            }
+            yield return Laisser(0.2f);
+            AssertSansEcran();
+            Assert.AreEqual(6, renouvellement.Envois.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator F9_Un401PendantLEpisode_EtLesEchecsReseau_NeComptentPas()
+        {
+            Monter();
+            yield return Lancement();
+            ServirDesJetonsNeufs();
+            yield return UnRefusPuisUneReprise();
+            renouvellement.Retenir = true;
+            yield return Lecture();                       // compté : 1
+            yield return Lecture();
+            yield return Lecture();
+            yield return Lecture();
+            Assert.AreEqual(2, renouvellement.Envois.Count, "un seul épisode");
+            renouvellement.Retenir = false;
+            yield return Attendre(() => shell.Token == "jeton-3", 5f);
+            yield return Laisser(0.2f);
+            AssertSansEcran();
+
+            Func<ReponseDAuth> neuf = renouvellement.Reponse;
+            renouvellement.Reponse = () => Ko(0);
+            auth.Signin = () => Ko(503);
+            yield return Lecture();                       // compté : 2, puis S2
+            yield return Palier();
+            yield return Palier();
+            yield return Palier();
+            AssertSansEcran();
+            auth.Signin = () => Servie("jeton-9");
+            permis = 1;
+            yield return Attendre(() => shell.Token == "jeton-9", 5f);
+            yield return Laisser(0.2f);
+            AssertSansEcran();
+            renouvellement.Reponse = neuf;
+            yield return Lecture();                       // compté : 3
+            yield return AttendreLEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F12_Verrous_PosesPuisRendus([Values("S2", "S3", "S4", "lancement", "lancementSanction")] string cas)
+        {
+            Monter();
+            bool auLancement = cas.StartsWith("lancement", StringComparison.Ordinal);
+            var messages = new Dictionary<string, string> { { "error.auth.account_suspended", "Compte suspendu." } };
+            if (auLancement)
+            {
+                auth.Retenir = true;
+                yield return Attendre(() => auth.Signins == 1, 5f);
+            }
+            else if (cas == "S2") yield return EntrerEnS2();
+            else yield return Lancement();
+            if (cas == "S4" || cas == "lancementSanction") MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", messages);
+
+            Assert.IsTrue(shell.AnnoncerAuBandeau(true, "avant"), "POSITIF : hors écran, une annonce s'affiche");
+            Assert.IsTrue(shell.TopBar.Bandeau.Visible);
+            if (cas == "S2") { maintenant = Envoi.AddSeconds(901); yield return AttendreLEcran(); }
+            else if (cas == "S3") yield return ArreterParRefus();
+            else if (cas == "S4") yield return ArreterParRefus(Sanction());
+            else
+            {
+                ReponseDAuth echec = cas == "lancement" ? Ko(503) : Sanction();
+                auth.Signin = () => echec;
+                auth.Retenir = false;
+                yield return AttendreLEcran();
+            }
+
+            bool sanction = cas == "S4" || cas == "lancementSanction";
+            AssertEcran(!sanction);
+            if (sanction) Assert.AreEqual("Compte suspendu.", shell.EchecDeDemarrage.Phrase);
+            Assert.IsFalse(shell.TopBar.Bandeau.Visible, "l'annonce d'avant est effacée");
+            Assert.IsFalse(shell.AnnoncerAuBandeau(true, "pendant"), "refusée");
+            Assert.IsFalse(shell.TopBar.Bandeau.Visible);
+            int ouvertures = jeu.Ouvertures, fermetures = jeu.Fermetures;
+            yield return shell.SurLectureDuJourServi(7, 6);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures, "le jour servi ne part pas sous l'écran");
+            Assert.AreEqual(fermetures, jeu.Fermetures);
+
+            auth.Signin = () => Servie("jeton-5");
+            if (cas == "S2") permis = 1;
+            else if (sanction)
+            {
+                shell.CoffreFerme();
+                shell.RouvrirLeCoffre();
+            }
+            else Toucher();
+            yield return Attendre(() => shell.Token == "jeton-5" && shell.EchecDeDemarrage == null, 5f);
+            yield return Lancement();
+            AssertSansEcran();
+            Assert.IsTrue(shell.AnnoncerAuBandeau(true, "pendant"), "refusée sans signature : elle se redit");
+        }
+
+        [UnityTest]
+        public IEnumerator F12_LeRetour_NeQuittePasLEcran([Values("onglet", "district", "surimpression")] string niveau)
+        {
+            Monter();
+            yield return Lancement();
+            if (niveau == "surimpression") Assert.AreEqual("surimpression", shell.ProchainRetour(), "l'Accueil du lancement");
+            Action aller = () =>
+            {
+                if (niveau == "onglet") shell.ActivateTab(AppShell.Tab.Org);
+                else if (niveau == "district") shell.EnterDistrict(3);
+                else shell.ToucherLOnglet(AppShell.Tab.Empire);
+            };
+            if (niveau != "surimpression") aller();
+            yield return Laisser(0.3f);
+            var chevron = shell.TopBar.transform.Find("RetourDuShell").GetComponent<UnityEngine.UI.Button>();
+            int montages = shell.MontagesEffectues;
+            chevron.onClick.Invoke();
+            Assert.Greater(shell.MontagesEffectues, montages, "POSITIF : hors écran, le chevron dépile");
+            yield return Laisser(0.3f);
+            aller();
+            yield return Laisser(0.3f);
+            Assert.AreEqual(niveau, shell.ProchainRetour());
+
+            yield return ArreterParRefus();
+            EcranEchecDeDemarrage ecran = shell.EchecDeDemarrage;
+            montages = shell.MontagesEffectues;
+            Assert.AreEqual("racine", shell.Depiler());
+            chevron.onClick.Invoke();
+            yield return Laisser(0.3f);
+            Assert.AreSame(ecran, shell.EchecDeDemarrage);
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+            Assert.IsFalse(shell.TopBar.RetourVisible);
+            AssertEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F13_EnS2_ReessayerEssaieToutDeSuite()
+        {
+            Monter();
+            yield return EntrerEnS2();
+            maintenant = Envoi.AddSeconds(901);
+            yield return AttendreLEcran();
+            int signins = auth.Signins;
+            Toucher();
+            yield return Attendre(() => auth.Signins == signins + 1, 5f);
+            yield return Laisser(0.3f);
+            Assert.AreEqual(signins + 1, auth.Signins);
+            Assert.AreEqual(0, auth.Signups);
+            AssertEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F13_EnS3_ReessayerRejoueLeLancement_UneSeuleFois()
+        {
+            Monter();
+            yield return Lancement();
+            int aFroid = shell.MontagesEffectues;
+            yield return ArreterParRefus();
+            int montages = shell.MontagesEffectues, remontees = shell.RemonteesDeReprise, signins = auth.Signins;
+
+            auth.Signin = () => Servie("jeton-5");
+            auth.Retenir = true;
+            UnityEngine.UI.Button bouton = shell.EchecDeDemarrage.BoutonReessayer;
+            bouton.onClick.Invoke();
+            bouton.onClick.Invoke();
+            yield return Laisser(0.5f);
+            Assert.AreEqual(signins + 1, auth.Signins, "deux touchers, un seul lancement");
+            Assert.IsNull(shell.Token);
+            AssertSansEcran();   // pas d'écran pendant l'acquisition
+
+            auth.Retenir = false;
+            yield return Lancement();
+            Assert.AreEqual("jeton-5", shell.Token);
+            Assert.AreEqual(aFroid, shell.MontagesEffectues - montages, "les montages d'un lancement à froid");
+            Assert.AreEqual(remontees, shell.RemonteesDeReprise);
+            AssertSansEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F13_LancementRejoueQuiEchoue_MontreSonEcran_EtRepart()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParRefus();
+            auth.Signin = () => Ko(503);
+            int signins = auth.Signins;
+            Toucher();
+            yield return Attendre(() => auth.Signins == signins + 1 && shell.EchecDeDemarrage != null, 5f);
+            Assert.IsNull(shell.Token);
+            AssertEcran();
+
+            auth.Signin = () => Servie("jeton-5");
+            Toucher();
+            yield return Lancement();
+            Assert.AreEqual("jeton-5", shell.Token);
+            AssertSansEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F14_RetourSousLeCompteur_DuPuisSoldeApresReessayer()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParLeCompteur();
+            int envois = renouvellement.Envois.Count, signins = auth.Signins, ouvertures = jeu.Ouvertures, fermetures = jeu.Fermetures;
+
+            Pause(true);
+            DateTime parti = maintenant;
+            maintenant = maintenant.AddMinutes(1);   // le seuil est encore futur : seul l'arrêt retient la séquence
+            Pause(false);
+            yield return Laisser(0.5f);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures);
+            Pause(true);
+            maintenant = maintenant.AddHours(5);
+            Pause(false);
+            yield return Laisser(0.5f);
+            Assert.AreEqual(envois, renouvellement.Envois.Count);
+            Assert.AreEqual(signins, auth.Signins);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures);
+            Assert.AreEqual(fermetures, jeu.Fermetures);
+            Assert.AreEqual(parti, sortie.Lire(), "heure intacte");
+
+            GameObject locataire = shell.MountedTenantGameObject;
+            int montages = shell.MontagesEffectues;
+            Toucher();
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 1, 5f);
+            yield return Laisser(1f);
+            Assert.AreEqual(ouvertures + 1, jeu.Ouvertures, "une séquence");
+            AssertUnMontage(locataire, montages);
+            AssertSansEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator F14_RetourSousUnRefus_LeLancementConsommeLHeure()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParRefus();
+            Pause(true);
+            maintenant = maintenant.AddHours(5);
+            Pause(false);
+            yield return Laisser(0.3f);
+            Assert.IsNotNull(sortie.Lire());
+
+            auth.Signin = () => Servie("jeton-5");
+            Toucher();
+            yield return Lancement();
+            Assert.IsNull(sortie.Lire(), "consommée par le lancement");
+            int ouvertures = jeu.Ouvertures;
+            renouvellement.Reponse = () => Servie("jeton-2");
+            maintenant = maintenant.AddSeconds(780);
+            yield return Controle();
+            yield return Laisser(0.5f);
+            Assert.AreEqual("jeton-2", shell.Token, "POSITIF : le renouvellement suivant a eu lieu");
+            Assert.AreEqual(ouvertures, jeu.Ouvertures, "aucune séquence");
+        }
+
+        [UnityTest]
+        public IEnumerator Lancement_OngletTouchePendantLAcquisition_LEcranRepasseDevant_EtReessayerMonte()
+        {
+            Monter();
+            auth.Retenir = true;
+            yield return Attendre(() => auth.Signins == 1, 5f);
+            shell.ActivateTab(AppShell.Tab.Org);
+            auth.Signin = () => Ko(503);
+            auth.Retenir = false;
+            yield return AttendreLEcran();
+            new GameObject("Tardif", typeof(RectTransform)).transform.SetParent(shell.ContentSlot, false);
+            yield return null;
+            yield return null;
+            AssertEcran();
+
+            auth.Signin = () => Servie("jeton-5");
+            auth.Retenir = true;
+            UnityEngine.UI.Button bouton = shell.EchecDeDemarrage.BoutonReessayer;
+            bouton.onClick.Invoke();
+            bouton.onClick.Invoke();
+            yield return Laisser(0.3f);
+            Assert.AreEqual(2, auth.Signins, "une seule acquisition");
+            auth.Retenir = false;
+            yield return Lancement();
+            Assert.AreEqual("jeton-5", shell.Token);
+            Assert.AreEqual(AppShell.Tab.Empire, shell.CurrentTab);
+            AssertSansEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator Robustesse_EcranDetruitPuisSucces_LaBarreEstRendue()
+        {
+            Monter();
+            yield return EntrerEnS2();
+            maintenant = Envoi.AddSeconds(901);
+            yield return AttendreLEcran();
+            bool detruit = false;
+            auth.Signin = () =>
+            {
+                Object.DestroyImmediate(shell.EchecDeDemarrage.gameObject);   // entre cette réponse et le succès, aucune image
+                detruit = true;
+                return Servie("jeton-3");
+            };
+            permis = 1;
+            yield return Attendre(() => shell.Token == "jeton-3", 5f);
+            Assert.IsTrue(detruit);
+            AssertSansEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator Robustesse_EcranDetruitOuRecouvert_EstReposeAuPremierRang()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParRefus();
+            Object.DestroyImmediate(shell.EchecDeDemarrage.gameObject);
+            yield return null;
+            yield return null;
+            AssertEcran();
+            new GameObject("Tardif", typeof(RectTransform)).transform.SetParent(shell.ContentSlot, false);
+            yield return null;
+            yield return null;
+            AssertEcran();
+        }
+
+        [UnityTest]
+        public IEnumerator Robustesse_SequenceEnVol_NeRemontePasSousLEcran()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);
+            jeu.Ecart = true;
+            jeu.RetenirLaProchaine = true;
+            int rouvertes = shell.SessionsRouvertesAuRetour;
+            Revenir();
+            yield return ArreterParRefus();
+            GameObject locataire = shell.MountedTenantGameObject;
+            EcranEchecDeDemarrage ecran = shell.EchecDeDemarrage;
+            int montages = shell.MontagesEffectues;
+            jeu.Relache = true;
+            yield return Attendre(() => shell.SessionsRouvertesAuRetour == rouvertes + 1, 5f);
+            yield return Laisser(1f);
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+            Assert.AreSame(locataire, shell.MountedTenantGameObject);
+            Assert.AreSame(ecran, shell.EchecDeDemarrage);
+        }
+
+        [UnityTest]
+        public IEnumerator Robustesse_LeCoffreRetireLEcran_EtRienNeSeRepose()
+        {
+            Monter();
+            yield return Lancement();
+            yield return ArreterParRefus();
+            shell.CoffreFerme();
+            yield return Laisser(0.3f);
+            Assert.IsTrue(shell.EchecDeDemarrage == null);
+            Assert.AreEqual(0, Ecrans());
+            Assert.IsFalse(BarreActive(), "le coffre garde la barre éteinte");
+
+            auth.Signin = () => Servie("jeton-5");
+            shell.RouvrirLeCoffre();
+            yield return Lancement();
+            AssertSansEcran();
         }
 
         // ── I-2 : le fil ─────────────────────────────────────────────────────────────────────────────────────────────────────────
