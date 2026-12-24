@@ -84,11 +84,11 @@ namespace MafiaCleanCity.Shell
 
         public static MarqueDuMenuPlus Ordres(CarnetCourantDto pile)
         {
-            if (pile == null) return null;
+            if (pile?.slots == null) return null;   // corps sans `data` : JsonUtility rend un objet vide, sans `slots`
             if (string.IsNullOrEmpty(pile.state)) return AucunOrdre();   // pas de pile : `state` null, que JsonUtility rend ""
             if (pile.state == "committed" || pile.state == "executing")
                 return new MarqueDuMenuPlus { SousLigne = Libelle.Gabarit("plus.attend.lances_en_cours", "lanc\u00E9s, en cours") };
-            if (pile.state != "pending" || pile.slots == null) return null;
+            if (pile.state != "pending") return null;
             int n = pile.slots.Length;
             if (n == 0) return AucunOrdre();
             return new MarqueDuMenuPlus

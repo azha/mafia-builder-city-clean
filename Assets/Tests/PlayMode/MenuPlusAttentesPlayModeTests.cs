@@ -280,6 +280,19 @@ namespace MafiaCleanCity.Shell.Tests
                 Assert.IsNull(MenuPlusAttentes.Semaine(new EtatData { week_state = hors }, null), "week_state " + hors);
         }
 
+        /// <summary>Par `JsonUtility` et les enveloppes des clients : un corps 200 sans `data` rend-il un objet vide ?</summary>
+        [Test]
+        public void Table_CorpsSansData_NAffirmeRien_LaPileVideSiOui()
+        {
+            I18nCatalog.Oublier();
+            const string sansData = "{\"payload\":{}}";
+            Assert.IsNull(MenuPlusAttentes.Ordres(JsonUtility.FromJson<CarnetCourantEnvelope>(sansData)?.payload?.data));
+            Assert.IsNull(MenuPlusAttentes.Revue(JsonUtility.FromJson<FlagReviewEnvelope>(sansData)?.payload?.data));
+            const string sansPile = "{\"payload\":{\"data\":{\"cue_stack_id\":null,\"state\":null,\"committed_at\":null,\"slots\":[]}}}";
+            Attendu(MenuPlusAttentes.Ordres(JsonUtility.FromJson<CarnetCourantEnvelope>(sansPile)?.payload?.data),
+                "aucun ordre préparé", 0, LisereDuMenu.Aucun);
+        }
+
         [Test]
         public void Table_LaPlaque_SemaineEnCoursSurActiveSeulement()
         {
@@ -377,6 +390,9 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual("la semaine s’annonce\u00A0: reporter, ou ouvrir", BancDuMenuPlus.Sous(banc.Entree(Semaine)));
             Assert.IsNull(banc.Entree(Semaine).Find("Compteur"));
             Assert.AreEqual((Color?)Teinte.Hex("#e8c87a", 1f).Resoudre(), BancDuMenuPlus.Lisere(banc.Entree(Semaine)));
+            Transform semaine = banc.Entree(Semaine);   // le liseré est plein : devant le papier, il recouvrirait la rangée
+            Assert.Less(semaine.Find("Ombre").GetSiblingIndex(), semaine.Find("Lisere").GetSiblingIndex());
+            Assert.Less(semaine.Find("Lisere").GetSiblingIndex(), semaine.Find("Papier").GetSiblingIndex());
             Assert.IsNull(BancDuMenuPlus.Lisere(banc.Entree(Revue)));
             Assert.IsNull(banc.Entree("ce_que_vous_avez_confie").Find("SousLigne"));
 

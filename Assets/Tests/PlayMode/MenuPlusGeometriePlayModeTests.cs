@@ -435,6 +435,7 @@ namespace MafiaCleanCity.Shell.Tests
             Transform menu = banc.Ouvrir(LecturesDuMenuPosees.De(3, 17, "pending", 5, "warning", report: true));
             yield return Poser();
             Assert.AreEqual(1280f * 1920f / 1080f, cv.rect.height, 1f, "contrôle : le canvas a la forme demandée");
+            Assert.IsTrue(menu.Find(Plaque).gameObject.activeInHierarchy, "contrôle : la tête est montrée");
 
             Bounds fenetre = BornesPropres(cv, (RectTransform)menu);
             foreach (string id in new[] { "la_revue_du_jour", "les_ordres_du_soir", "ce_que_vous_avez_confie", "la_semaine" })
@@ -449,7 +450,8 @@ namespace MafiaCleanCity.Shell.Tests
         {
             t.ForceMeshUpdate();
             Assert.AreEqual(1, t.textInfo.lineCount, quoi + " : une seule ligne");
-            Assert.AreEqual(t.text.Contains("<") ? t.GetParsedText().Length : t.text.Length, t.textInfo.characterCount, quoi + " : rien d'élidé");
+            string sansBalises = System.Text.RegularExpressions.Regex.Replace(t.text, "<[^>]*>", "");
+            Assert.AreEqual(sansBalises.Length, t.textInfo.characterCount, quoi + " : rien d'élidé");
             Assert.LessOrEqual(t.textBounds.size.x, t.rectTransform.rect.width + 0.5f, $"{quoi} : « {t.text} » déborde de sa boîte");
         }
 
