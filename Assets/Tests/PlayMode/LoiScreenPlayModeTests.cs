@@ -612,7 +612,7 @@ namespace MafiaCleanCity.Operational.Tests
                     string corps;
                     using (var lecteur = new System.IO.StreamReader(ctx.Request.InputStream)) corps = lecteur.ReadToEnd();
                     string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
-                    lock (recus) recus.Add((route, ctx.Request.Headers["Idempotency-Key"], corps));
+                    lock (recus) recus.Add((route, ctx.Request.Headers[MafiaCleanCity.ClientHttp.EnTeteIdempotence], corps));
                     if (!routes.TryGetValue(route, out (int statut, string corps) r)) { ctx.Response.Abort(); return; }
                     if (retardsMs.TryGetValue(route, out int retard)) System.Threading.Thread.Sleep(retard);
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(r.corps);
