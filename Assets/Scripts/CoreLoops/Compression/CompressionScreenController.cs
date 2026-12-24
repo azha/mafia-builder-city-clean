@@ -250,7 +250,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             string cran = Etat == null ? "calm" : Etat.stress_bucket;
             string semaine = Etat == null ? "none" : Etat.week_state;
             // tableau garni, quels que soient `week_state` et `state` (deux lectures : l'ouverture d'office peut passer entre elles)
-            bool panne = !TableauGarni && (DerniereErreur != null || (semaine == "active" && Tableau == null));
+            bool panne = !TableauGarni && (ErreurEtat != null || (semaine == "active" && Tableau == null));
             string texte = null;
             bool ouvrir = false;
             if (!TableauGarni && !panne)

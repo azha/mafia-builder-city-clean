@@ -277,6 +277,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     HttpListenerContext ctx = l.EndGetContext(ar);
                     Suivante();
+                    using (var lecteur = new System.IO.StreamReader(ctx.Request.InputStream)) lecteur.ReadToEnd();   // le corps du POST, avant de répondre
                     string cle = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
                     int rang;
                     lock (appels) { appels.TryGetValue(cle, out rang); appels[cle] = rang + 1; }
@@ -344,6 +345,23 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(Dit(temoin, "Rien ne presse"), "contrôle positif");
             Assert.IsTrue(Dit(temoin, "VOS AFFAIRES RESPIRENT"), "contrôle positif");
             Assert.IsFalse(Dit(temoin, Panne));
+        }
+
+        [UnityTest]
+        public IEnumerator HO6_TableauEnPanne_NeRetirePasLeGesteDUneSemaineAnnoncee()
+        {
+            Servir(new Dictionary<string, (int, string)[]> { [RouteEtat] = new[] { EtatServi("mounting", "warning") }, [RouteTableau] = new[] { Code(500) } });
+            CompressionScreenController e = Monter();
+            yield return Charger(e);
+            Assert.AreEqual(1, Ouvrirs(e), "§4.1 : seuls l'échec de `state` et `active` sans tableau retirent le geste");
+            Assert.IsFalse(Dit(e, Panne));
+
+            // contrôle : semaine ouverte et tableau en 500 ⇒ la panne, aucun geste
+            Servir(new Dictionary<string, (int, string)[]> { [RouteEtat] = new[] { EtatServi("compression_active", "active") }, [RouteTableau] = new[] { Code(500) } });
+            CompressionScreenController temoin = Monter();
+            yield return Charger(temoin);
+            Assert.IsTrue(Dit(temoin, Panne));
+            Assert.AreEqual(0, Ouvrirs(temoin));
         }
 
         [UnityTest]
