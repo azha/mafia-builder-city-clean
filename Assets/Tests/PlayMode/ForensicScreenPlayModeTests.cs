@@ -1347,7 +1347,7 @@ namespace MafiaCleanCity.Operational.Tests
 
                 // la clé SERVIE : la phrase du bundle gagne, le trou est rempli, l'or survit
                 MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { [cle] = "SERVI : {montant} l’acteur" });
-                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, 800000L);
+                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, 800050L);
                 yield return null;
                 StringAssert.StartsWith("SERVI : ", NoteDuPied(), "bundle servant la clé : la phrase servie");
                 StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color>", NoteDuPied(), "l'or survit dans la phrase servie");
