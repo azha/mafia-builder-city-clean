@@ -31,6 +31,13 @@ namespace MafiaCleanCity.Operational
         /// <summary>Ce que les comptables du joueur ont touché, en centimes (chaîne BigInt ; prix exacts, 22/12). ⚠️ Un CUMUL depuis le début,
         /// jamais « ce mois-ci ». Vide sur un back antérieur.</summary>
         public string declared_cut_cents;
+        /// <summary>Audit comptable B2 — `never` | `done` (`ForensicClientProjection` @90c71761, `ForensicInspection`) : `done` si une façade du joueur a été
+        /// contrôlée ou saisie. Des CHAÎNES, pas des booléens : absente (back antérieur) ⇒ null ⇒ la piste comptable reste éteinte.</summary>
+        public string audit_risk_inspection;
+        /// <summary>Idem pour les cuves : `done` si un registre de bloc du joueur a été relevé ; `never` sinon.</summary>
+        public string effluent_visibility_inspection;
+        /// <summary>La façade qui donne `audit_risk_bucket` (`string | null` : null si `clean`). Un identifiant déjà possédé, jamais une jauge ; son nom se lit dans `me/buildings`.</summary>
+        public string audit_risk_building_id;
     }
 
     /// <summary>Une ligne de `GET /v1/me/internal-affairs/actors` (`ActorSummary`, `ia-projection.service.ts`, mesuré @accc9605) : TROIS
