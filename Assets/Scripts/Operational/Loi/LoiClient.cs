@@ -82,7 +82,9 @@ namespace MafiaCleanCity.Operational
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    GetLegalResponseDto dto = LirePanneau(req.downloadHandler.text);
+                    GetLegalResponseDto dto = null;
+                    try { dto = LirePanneau(req.downloadHandler.text); }   // un 200 illisible ne doit pas lever sous un verrou d'envoi (relecture sur 409)
+                    catch (Exception) { dto = null; }
                     if (dto == null) { onErr?.Invoke(0, "corps vide (GetLegal)"); yield break; }
                     onOk?.Invoke(dto);
                 }

@@ -774,8 +774,9 @@ namespace MafiaCleanCity.Operational
 
         // C2-4b — embaucher DÉBITE. Deux gardes (trouvaille A-5-2) : le verrou d'envoi (un double appui n'envoie qu'une fois), et la
         // clé d'idempotence d'un envoi dont on ne sait pas s'il est parti, RÉÉMISE au prochain essai DU MÊME RANG (le back rejoue, il ne
-        // redébite pas). Règle d'« issue inconnue » de ㉙ (`ConflitResolvers.ClasserRefusDEnvoi`, « reseau ») : aucune réponse, ou le même envoi
-        // encore en vol. Une réponse définitive oublie la clé de CE rang (un 4xx est MÉMORISÉ et rejoué par le back).
+        // redébite pas). Issue inconnue : aucune réponse, le même envoi encore en vol, un 5xx (passerelle : le back a pu débiter ; il efface lui-même
+        // la clé sur ses 5xx) ou un 401 (le garde passe AVANT l'intercepteur : il ne dit rien du premier envoi). Toute autre réponse oublie la clé de
+        // CE rang (un 4xx de la route est MÉMORISÉ et rejoué par le back : garder la clé bloquerait l'embauche).
         private bool embaucheEnCours;
         private readonly Dictionary<string, string> clesEnSuspens = new Dictionary<string, string>();
         /// <summary>L'Idempotency-Key émise à la dernière embauche — crochet de test (elle ne s'affiche jamais).</summary>
@@ -793,7 +794,8 @@ namespace MafiaCleanCity.Operational
                 DernierRecrutementOk = false;
                 soldeApresCents = null;
                 var body = new PostLegalLawyersBody { tier = tier };
-                if (!clesEnSuspens.TryGetValue(tier, out string cle)) cle = System.Guid.NewGuid().ToString();
+                bool reemise = clesEnSuspens.TryGetValue(tier, out string cle);
+                if (!reemise) cle = System.Guid.NewGuid().ToString();
                 clesEnSuspens[tier] = cle;
                 DerniereCleDIdempotence = cle;
                 string erreur = null;
@@ -804,7 +806,7 @@ namespace MafiaCleanCity.Operational
                     (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
                 // Un 2xx en échec de transport (réponse coupée après les en-têtes) est lui aussi une issue inconnue.
                 bool inconnue = erreur != null
-                    && (code == 0 || (code >= 200 && code < 300) || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT");
+                    && (code == 0 || (code >= 200 && code < 300) || code >= 500 || code == 401 || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT");
                 if (!inconnue) clesEnSuspens.Remove(tier);
                 if (erreur != null)
                 {
@@ -812,7 +814,9 @@ namespace MafiaCleanCity.Operational
                     string servie = client.DernierePhraseDeRefus;   // table 70 — lue AVANT la relecture, qui l'écrase
                     if (client.DernierCodeApi == "RESOURCE_STATE_CONFLICT")
                     {
-                        // Un avocat libre de ce rang existe déjà : le premier envoi avait sans doute réussi (et débité). On RELIT.
+                        // Un avocat libre de ce rang existe déjà (le seul 409 de ce code sur la route ; « encore en vol » a le sien) : le premier envoi
+                        // avait sans doute réussi (et débité). On le DIT — la clé servie du code est générique, donc muette — et on RELIT.
+                        servie = Libelle.Gabarit("loi.resultat.vous_avez_deja_un_avocat_libre", "Vous avez déjà un avocat libre de ce rang.");
                         GetLegalResponseDto relu = null;
                         yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
                         RelectureDuPortefeuille.Demander();
@@ -831,8 +835,15 @@ namespace MafiaCleanCity.Operational
                 DernierRecrutementOk = true;
                 DerniereErreur = null;
                 PhraseDuRefus = null;
-                soldeApresCents = rep.SoldeApresCents;
-                if (Argent.Servi(soldeApresCents) != null) RelectureDuPortefeuille.Demander();
+                if (Argent.Servi(rep.SoldeApresCents) != null) RelectureDuPortefeuille.Demander();
+                if (reemise)
+                {
+                    // Clé réémise : la réponse peut être l'instantané mémorisé (jusqu'à 24 h). Le panneau se RELIT, le solde rejoué ne s'affiche pas.
+                    GetLegalResponseDto relu = null;
+                    yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                    if (relu != null) { Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker); yield break; }
+                }
+                else soldeApresCents = rep.SoldeApresCents;
                 Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents);
             }
             finally { embaucheEnCours = false; }

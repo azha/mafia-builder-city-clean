@@ -498,7 +498,8 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         private static string Corps(string champs) => "{\"payload\":{\"data\":{" + champs + "}}}";
-        private static string Refus(string code) => "{\"payload\":{\"error\":{\"code\":\"" + code + "\"}}}";
+        private static string Refus(string code, string cle = null) => "{\"payload\":{\"error\":{\"code\":\"" + code + "\""
+            + (cle == null ? "" : ",\"user_facing_i18n_key\":\"" + cle + "\"") + "}}}";
         private const string UnCabinet = "{\"lawyerId\":\"cab\",\"lawyerLabel\":\"Boutique Counsel\",\"tier\":\"boutique\",\"retainer\":false,\"activeCaseCount\":0}";
 
         private LoiScreenController MonterSurServeur()
@@ -595,13 +596,60 @@ namespace MafiaCleanCity.Operational.Tests
         public IEnumerator C24b_DejaEmbauche_409_LePanneauEstRelu()
         {
             LoiScreenController ecran = MonterSurServeur();
-            routes[Embauche] = (409, Refus("RESOURCE_STATE_CONFLICT"));
+            routes[Embauche] = (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"));
             routes["GET /v1/me/legal"] = (200, Corps("\"activeCases\":[],\"lawyerRoster\":[" + UnCabinet + "],\"speaker\":null"));
             yield return ecran.RecruterAvocatEtRecharger("boutique");
             yield return null;
             Assert.AreEqual(1, Recus("GET /v1/me/legal").Count, "le panneau est relu");
             Assert.AreEqual(1, ecran.DernierChargement.lawyerRoster.Length, "l'avocat déjà embauché paraît");
             CollectionAssert.Contains(ecran.RenderedTexts, "Boutique Counsel");
+            Assert.AreEqual("Vous avez déjà un avocat libre de ce rang.", ecran.PhraseDuRefus, "la clé servie du code est générique : l'écran dit la sienne");
+            CollectionAssert.Contains(ecran.RenderedTexts, ecran.PhraseDuRefus);
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_ReponsePerdue_Puis502_Puis401_LaMemeCle()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            string premiere = ecran.DerniereCleDIdempotence;
+            foreach ((int statut, string code) in new[] { (502, "BAD_GATEWAY"), (401, "AUTH_TOKEN_EXPIRED"), (500, "INTERNAL_ERROR") })
+            {
+                routes[Embauche] = (statut, Refus(code));
+                yield return ecran.RecruterAvocatEtRecharger("boutique");
+                Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, statut + " : l'envoi d'après une issue inconnue réémet la clé");
+            }
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, "le dernier refus (500) la garde aussi");
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_CleReemiseQuiReussit_LePanneauEstRelu()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            yield return ecran.RecruterAvocatEtRecharger("boutique");   // réponse perdue
+            routes[Embauche] = (201, Corps("\"activeCases\":[],\"lawyerRoster\":[],\"cash_cents_after\":\"880000\""));   // l'instantané mémorisé, périmé
+            routes["GET /v1/me/legal"] = (200, Corps("\"activeCases\":[],\"lawyerRoster\":[" + UnCabinet + "]"));
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return null;
+            Assert.IsTrue(ecran.DernierRecrutementOk);
+            Assert.AreEqual(1, Recus("GET /v1/me/legal").Count, "clé réémise : le panneau est relu");
+            Assert.AreEqual(1, ecran.DernierChargement.lawyerRoster.Length, "c'est le panneau RELU qui s'affiche");
+            Assert.IsFalse(System.Linq.Enumerable.Any(ecran.RenderedTexts, t => t.StartsWith("Il vous reste")), "le solde rejoué ne s'affiche pas");
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(1, Recus("GET /v1/me/legal").Count, "CONTRÔLE : une clé neuve ne relit pas");
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_RelectureIllisible_LeVerrouEstRendu()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            routes[Embauche] = (409, Refus("RESOURCE_STATE_CONFLICT"));
+            routes["GET /v1/me/legal"] = (200, "<html>portail</html>");
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(2, Recus(Embauche).Count, "l'embauche suivante part : le verrou n'est pas resté pris");
+            Assert.AreEqual("Vous avez déjà un avocat libre de ce rang.", ecran.PhraseDuRefus, "relecture manquée : le 409 reste dit");
         }
 
         [UnityTest]
@@ -669,14 +717,16 @@ namespace MafiaCleanCity.Operational.Tests
         public IEnumerator C24_Refus_LaPhrase_EtLeBoutonRedevientActif()
         {
             LoiScreenController ecran = MonterSurServeur();
-            ServirLeCoursier();
-            routes[Confiee] = (409, Refus("LAWYER_UNAVAILABLE"));
+            const string Phrase = "Cet avocat ne prend plus d’affaires.";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+                { { "loi.prevenu.courier", "Un coursier" }, { "error.legal.lawyer_unavailable", Phrase } });
+            routes[Confiee] = (409, Refus("LAWYER_UNAVAILABLE", "error.legal.lawyer_unavailable"));
             ecran.RendrePourTest(LoiClient.LirePanneau(PanneauDUneAffaire(ClesDuCommis)));
             yield return null;
             yield return ecran.ConfierEtRecharger("aff-1", "cab");
             yield return null;
             Assert.IsFalse(ecran.DerniereConfianceOk);
-            Assert.IsNotEmpty(ecran.PhraseDuRefus);
+            Assert.AreEqual(Phrase, ecran.PhraseDuRefus, "la phrase SERVIE propre au refus, pas le repli");
             CollectionAssert.Contains(ecran.RenderedTexts, ecran.PhraseDuRefus);
             Assert.IsTrue(BoutonsConfier()[0].interactable, "le verrou est rendu");
         }
