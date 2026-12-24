@@ -215,7 +215,7 @@ namespace MafiaCleanCity.CityMap
         public string safehouse_id;   // SANS montant (TD-765) : le back décide ce qui part de la planque
     }
 
-    [Serializable] public class DistrictLaunderResultDto { public string node_id; }
+    [Serializable] public class DistrictLaunderResultDto { public string node_id; public string injected_cents; }
     [Serializable] public class DistrictLaunderResultPayload { public DistrictLaunderResultDto data; }
     [Serializable] public class DistrictLaunderEnvelope { public DistrictLaunderResultPayload payload; }
 
@@ -225,7 +225,14 @@ namespace MafiaCleanCity.CityMap
         public long HttpStatus;
         public string NodeId;
         public string Message;
+        /// <summary>Ce qui est PARTI de la planque, en centimes, lu du 2xx ; null si le back ne le sert pas. Pas un débit du compte.</summary>
+        public string InjectedCents;
     }
+
+    // GET …/laundering/inject/quote : ce que le geste ferait partir de la planque (ne réserve rien).
+    [Serializable] public class DevisBlanchimentDto { public string injected_cents; }
+    [Serializable] public class DevisBlanchimentPayload { public DevisBlanchimentDto data; }
+    [Serializable] public class DevisBlanchimentEnvelope { public DevisBlanchimentPayload payload; }
 
     // Action de fiche COLLECTER : projection volontairement minimale. Le serveur sert d'autres
     // bandes au panneau ㉟, mais la fiche n'a besoin que des deux identités qui réalisent la

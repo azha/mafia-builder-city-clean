@@ -479,6 +479,8 @@ namespace MafiaCleanCity.Operational
         /// Null quand le back ne les sert pas : l'écran ne montre alors aucun montant.</summary>
         public string DebitCents;
         public string SoldeApresCents;
+        /// <summary>Blanchir : ce qui est parti de la planque (centimes). Ni un débit ni un solde du compte.</summary>
+        public string InjecteCents;
 
         public override string ToString() =>
             $"ActionOutcome(ok={Ok}, http={HttpStatus}, endpoint={Endpoint}, id={ResultId}, msg={Message})";
@@ -492,8 +494,8 @@ namespace MafiaCleanCity.Operational
     /// `acquisition_price_cents`, ouverture = `conversion_cost_cents`, commande de précurseur (② pupitre) =
     /// `order_cost_cents`, réparation = `repair_cost_cents`, montées de palier = `upgrade_cost_cents` (back p4) ; `cash_cents_after` sur toutes.
     /// Dépôt et retrait : `cash_cents_after` et `held_cents_after` (le pot de la banque — ce n'est pas `stash_held_cents`, la planque de ①) ;
-    /// `held_cents_after` est déclaré, la fiche relue dit le pot.</summary>
-    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string repair_cost_cents; public string upgrade_cost_cents; public string cash_cents_after; public string held_cents_after; }
+    /// `held_cents_after` est déclaré, la fiche relue dit le pot. Blanchir : `injected_cents`, parti de la PLANQUE (aucun solde du compte).</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string repair_cost_cents; public string upgrade_cost_cents; public string cash_cents_after; public string held_cents_after; public string injected_cents; }
     [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
     [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }

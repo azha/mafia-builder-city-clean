@@ -53,7 +53,14 @@ namespace MafiaCleanCity.CityMap
             Get(D(districtId, "throughput"), token, j => ok(JsonUtility.FromJson<ThroughputEnvelope>(j)?.payload?.data), missing);
 
         public IEnumerator Stash(int districtId, string token, Action<StashDto> ok, Action<long> missing) =>
-            Get(D(districtId, "stash"), token, j => ok(JsonUtility.FromJson<StashEnvelope>(j)?.payload?.data), missing);
+            Get(D(districtId, "stash"), token, j => ok(Lu(() => JsonUtility.FromJson<StashEnvelope>(j)?.payload?.data)), missing);
+
+        /// <summary>Un corps qui n'est pas du JSON vaut une absence : la coroutine appelante n'en meurt pas. Seule la LECTURE est sous `try`.</summary>
+        private static T Lu<T>(Func<T> lire) where T : class
+        {
+            try { return lire(); }
+            catch (ArgumentException) { return null; }
+        }
 
         public IEnumerator Buffer(int districtId, string token, Action<BufferDto> ok, Action<long> missing) =>
             Get(D(districtId, "buffer"), token, j => ok(JsonUtility.FromJson<BufferEnvelope>(j)?.payload?.data), missing);
@@ -108,7 +115,7 @@ namespace MafiaCleanCity.CityMap
         /// collecte. `dealer_spot_id` est une identité de bâtiment possédé, jamais la tuile de lek.</summary>
         public IEnumerator Dealers(string token, Action<DistrictDealerDto[]> ok, Action<long> missing) =>
             Get($"{BaseUrl.TrimEnd('/')}/v1/operational/dealers", token,
-                j => ok(JsonUtility.FromJson<DistrictDealerListEnvelope>(j)?.payload?.data?.dealers), missing);
+                j => ok(Lu(() => JsonUtility.FromJson<DistrictDealerListEnvelope>(j)?.payload?.data?.dealers)), missing);
 
         /// <summary>POST /v1/operational/dealer/:id/collect depuis le CTA de la fiche.</summary>
         public IEnumerator CollectDealer(string dealerId, string safehouseId, string token,
@@ -211,8 +218,9 @@ namespace MafiaCleanCity.CityMap
                 {
                     try
                     {
-                        outcome.NodeId = JsonUtility.FromJson<DistrictLaunderEnvelope>(req.downloadHandler.text)
-                            ?.payload?.data?.node_id;
+                        DistrictLaunderResultDto lu = JsonUtility.FromJson<DistrictLaunderEnvelope>(req.downloadHandler.text)?.payload?.data;
+                        outcome.NodeId = lu?.node_id;
+                        outcome.InjectedCents = string.IsNullOrEmpty(lu?.injected_cents) ? null : lu.injected_cents;
                         outcome.Ok = !string.IsNullOrEmpty(outcome.NodeId);
                         outcome.Message = outcome.Ok ? "ok" : RaisonDInject(RaisonReponseVide);
                     }
@@ -225,6 +233,38 @@ namespace MafiaCleanCity.CityMap
                 else outcome.Message = PhraseDuRefusDInject(req.responseCode, req.downloadHandler != null ? req.downloadHandler.text : null);
             }
             done?.Invoke(outcome);
+        }
+
+        // ── BLANCHIR : le montant AVANT le geste (devis) et ce qui est parti APRÈS ────────────────────────────────────────────
+
+        /// <summary>GET …/laundering/inject/quote. `done` reçoit les centimes servis, ou null pour tout le reste (401, 404 route absente
+        /// comprise, 409, 422, panne, corps illisible) : le bouton garde alors le mot seul, actif.</summary>
+        public IEnumerator DevisBlanchiment(string frontShopId, string safehouseId, string token, Action<string> done) =>
+            Get($"{BaseUrl.TrimEnd('/')}/v1/operational/laundering/inject/quote?front_shop_id={UnityWebRequest.EscapeURL(frontShopId)}&safehouse_id={UnityWebRequest.EscapeURL(safehouseId)}",
+                token, j => done(LireLeDevis(j)), _ => done(null));
+
+        /// <summary>Le corps d'un devis → les centimes ; clé absente, vide ou corps illisible ⇒ null, jamais 0. Pur.</summary>
+        public static string LireLeDevis(string corps)
+        {
+            string cents = Lu(() => JsonUtility.FromJson<DevisBlanchimentEnvelope>(corps)?.payload?.data?.injected_cents);
+            return string.IsNullOrEmpty(cents) ? null : cents;
+        }
+
+        /// <summary>« Blanchir · 100 € » ; sans montant lisible, le mot seul. Au centime (`Argent.Suivi` tronquerait). Pur.</summary>
+        public static string LibelleBlanchir(string mot, string centimes)
+        {
+            string montant = MafiaCleanCity.Shell.Argent.AuCentime(centimes);
+            return montant == null ? mot : mot + " \u00B7 " + montant;
+        }
+
+        /// <summary>APRÈS : « {montant} partent de la planque. », puis `suite` s'il y en a une ; sans montant lisible, `suite` telle quelle. Pur.</summary>
+        public static string PhraseApresLeMontantParti(string centimes, string suite)
+        {
+            string montant = MafiaCleanCity.Shell.Argent.AuCentime(centimes);
+            if (montant == null) return suite;
+            string parti = MafiaCleanCity.I18n.Libelle.GabaritExigeant("filiere.geste.montant_part_de_la_planque", "{montant} partent de la planque.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+            return suite == null ? parti : parti + " " + suite;
         }
 
         // ── BLANCHIR : les raisons d'un échec d'inject (table 84 @1ce62e18, f2 26/09) ─────────────────────────────────────────

@@ -547,6 +547,7 @@ namespace MafiaCleanCity.Operational
                 : !string.IsNullOrEmpty(m.upgrade_cost_cents) ? m.upgrade_cost_cents : m.order_cost_cents;
             issue.DebitCents = string.IsNullOrEmpty(debit) ? null : debit;
             issue.SoldeApresCents = string.IsNullOrEmpty(m.cash_cents_after) ? null : m.cash_cents_after;
+            issue.InjecteCents = string.IsNullOrEmpty(m.injected_cents) ? null : m.injected_cents;
         }
 
         /// <summary>Le corps brut de la fiche → le DTO ; `TypesOuvrablesServis` = `convertible_types` est dans le corps (forme G). Pur.</summary>

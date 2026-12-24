@@ -355,7 +355,12 @@ namespace MafiaCleanCity.Operational
 
             // ② (f2 26/09) : une façade lit la planque la plus chargée de SON quartier — le geste « Blanchir » n'existe que si elle
             // tient de quoi blanchir. Pour les autres types, rien n'est lu.
-            if (CurrentCard != null && CurrentCard.operational_type == "front_shop") yield return RefreshPlanqueDuQuartier(id);
+            devisDeBlanchiment = default;
+            if (CurrentCard != null && CurrentCard.operational_type == "front_shop")
+            {
+                yield return RefreshPlanqueDuQuartier(id);
+                yield return RefreshDevisDeBlanchiment(id);
+            }
             // « Faire sortir » : la destination. Le laboratoire d'Ash n'en a pas (son produit ne se vend pas dans la rue).
             if (CurrentCard != null && ExpedieVersUnCoin(CurrentCard.operational_type)) yield return RefreshCoinDeVente();
             if (Destroyed) yield break;
@@ -487,10 +492,38 @@ namespace MafiaCleanCity.Operational
                 "Cuisson lancée", "Impossible de lancer la cuisson");
 
         /// <summary>Front-shop action: inject dirty cash to launder (front-shop = this building).</summary>
-        public IEnumerator Inject(string safehouseId)
+        public IEnumerator Inject(string safehouseId) =>
+            GesteDuPupitrePuisRelecture(c =>
+            {
+                EffacerLeMontantDeBlanchir();   // le verrou est pris, le POST pas encore parti
+                return client.Inject(buildingId, safehouseId, Token, c);
+            }, LigneDeBlanchiment);
+
+        /// <summary>APRÈS Blanchir : « {montant} partent de la planque. » seul (la ligne d'action est sur une ligne) ; sans montant servi,
+        /// ou sur un refus, la ligne ordinaire.</summary>
+        public static string LigneDeBlanchiment(ActionOutcome outcome) =>
+            MafiaCleanCity.CityMap.CityProjectionsClient.PhraseApresLeMontantParti(outcome != null && outcome.Ok ? outcome.InjecteCents : null, null)
+            ?? LigneDAction(outcome, "Argent injecté", "Impossible d'injecter");
+
+        // Le devis est gardé avec SON couple : il ne s'affiche que si ce couple est celui que le POST enverra.
+        private (string facade, string planque, string cents) devisDeBlanchiment;
+        private TextMeshProUGUI libelleDeBlanchir;
+
+        private IEnumerator RefreshDevisDeBlanchiment(string id)
         {
-            yield return RunAction(c => client.Inject(buildingId, safehouseId, Token, c),
-                "Argent injecté", "Impossible d'injecter");
+            if (!BlanchirOffertSurLaFiche(id, PlanqueDuQuartier)) yield break;
+            string planque = PlanqueDuQuartier.safehouse_id;
+            yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = client.BaseUrl }.DevisBlanchiment(id, planque, Token,
+                cents => { if (buildingId == id) devisDeBlanchiment = (id, planque, cents); });   // une autre fiche est partie : réponse jetée
+        }
+
+        private string LibelleDuBoutonBlanchir(string planque) => MafiaCleanCity.CityMap.CityProjectionsClient.LibelleBlanchir(Cle("action", "Blanchir"),
+            devisDeBlanchiment.facade == buildingId && devisDeBlanchiment.planque == planque ? devisDeBlanchiment.cents : null);
+
+        private void EffacerLeMontantDeBlanchir()
+        {
+            devisDeBlanchiment = default;
+            if (libelleDeBlanchir != null) libelleDeBlanchir.text = Cle("action", "Blanchir");
         }
 
         /// <summary>Ce qu'on sait des coins de vente du joueur. `NonLus` (jamais lus, ou lecture ratée) n'est PAS `Aucun` : le bouton reste
@@ -1574,8 +1607,8 @@ namespace MafiaCleanCity.Operational
                     if (BlanchirOffertSurLaFiche(buildingId, PlanqueDuQuartier))
                     {
                         string planqueVisee = PlanqueDuQuartier.safehouse_id;
-                        AddActionButton(actionBar, "blanchir", Cle("action", "Blanchir"),
-                            () => StartCoroutine(Inject(planqueVisee)));
+                        libelleDeBlanchir = AddActionButton(actionBar, "blanchir", LibelleDuBoutonBlanchir(planqueVisee),
+                            () => StartCoroutine(Inject(planqueVisee))).GetComponentInChildren<TextMeshProUGUI>(true);
                     }
                     break;
                 case "grow_house":
