@@ -49,10 +49,10 @@ namespace MafiaCleanCity.Operational.Tests
 
         private static Transform Corps() => GameObject.Find("HorizonRoot").transform.Find("Corps");
 
-        private static HorizonCardDto Carte(string id, string statut = "seen", bool recule = false) => new HorizonCardDto
+        private static HorizonCardDto Carte(string id, string statut = "seen", bool recule = false, bool abordable = true) => new HorizonCardDto
         {
             card_id = id, capability_key = "capability.vocab_tier_3", name_i18n_key = "capability.vocab_tier_3.name",
-            desc_i18n_key = "capability.vocab_tier_3.desc", view_status = statut, adoption_cost = 3, affordable = true, predicate_regressed = recule,
+            desc_i18n_key = "capability.vocab_tier_3.desc", view_status = statut, adoption_cost = 3, affordable = abordable, predicate_regressed = recule,
             visible_predicates = new[] { new HorizonPredicateDto { predicate_type = "CURRENT_VOCAB_TIER_IS", desc_i18n_key = "capability.vocab_tier_3.predicate.current_vocab_tier_is" } },
         };
 
@@ -152,6 +152,7 @@ namespace MafiaCleanCity.Operational.Tests
         private const string TitreBloc = "Ce qui s’ouvre, et pourquoi";
         private const string Prendre = "Prendre une carte engage votre décision de structure du jour.";
         private const string Reporter = "Mise de côté, elle revient demain.";
+        private const string PhraseVide = "Une possibilité apparaît quand ce que vous faites remplit ses conditions. Rien ici ne s’achète directement.";
 
         [UnityTest]
         public IEnumerator ScreenC6M3_CartesPresentes_LePanneauDitLeTitreEtCeQueChaqueGesteEngage()
@@ -172,8 +173,10 @@ namespace MafiaCleanCity.Operational.Tests
 
             ecran.RendrePourTest(Flux(Carte("c-1", statut: "adopted")));
             yield return null; yield return null;
-            Assert.AreEqual("", Texte(Corps().Find("Panneau"), "Texte"), "aucune carte à prendre ⇒ aucune phrase de geste");
-            Assert.IsFalse(Corps().Find("Panneau/Texte").gameObject.activeSelf, "…et le champ ne tient pas de place");
+            string texte = Texte(Corps().Find("Panneau"), "Texte");
+            Assert.AreEqual(PhraseVide, texte, "rien à prendre ⇒ le panneau dit la phrase de l'état vide");
+            StringAssert.DoesNotContain(Prendre, texte, "aucune carte à prendre ⇒ aucune phrase de geste");
+            StringAssert.DoesNotContain(Reporter, texte, "aucune carte à prendre ⇒ aucune phrase de geste");
         }
 
         [UnityTest]
@@ -362,6 +365,126 @@ namespace MafiaCleanCity.Operational.Tests
             var manque = new float[1];
             yield return MesurerLesCartes(true, manque);
             Assert.Greater(manque[0], 0.5f, "le contrôle DOIT rougir : étiré à la fenêtre, le contenu comprime ses textes");
+        }
+
+        // ═══ M6 — les compteurs, les cartes prises, l'état « que des prises » ════════════════════════════════════
+
+        private static string CarteJson(string id, string statut = "seen", bool recule = false) =>
+            "{\"card_id\":\"" + id + "\",\"view_status\":\"" + statut + "\",\"adoption_cost\":3,\"affordable\":true,\"predicate_regressed\":"
+            + (recule ? "true" : "false") + ",\"visible_predicates\":[]}";
+
+        /// <summary>Le parse RÉEL (l'enveloppe du client) : un DTO construit en C# ne prouve pas que le champ est déclaré sous le bon nom.
+        /// `emplacements` null ⇒ la clé `feed_slots` est ABSENTE du JSON.</summary>
+        private static GetMetaHorizonFeedResponseDto FluxServi(int? emplacements, params string[] cartes) =>
+            JsonUtility.FromJson<GetMetaHorizonFeedEnvelope>("{\"payload\":{\"data\":{\"cards\":[" + string.Join(",", cartes) + "]"
+                + (emplacements.HasValue ? ",\"feed_slots\":" + emplacements.Value : "") + "}}}").payload.data;
+
+        private static string Compteur(int i) =>
+            System.Text.RegularExpressions.Regex.Replace(Texte(Corps(), "Compteurs/Fenetre" + i + "/Nombre"), "<[^>]+>", "");
+
+        private static void AssertCompteurs(string aPortee, string prises, string reculees)
+        {
+            Assert.AreEqual(aPortee, Compteur(0), "À PORTÉE");
+            Assert.AreEqual(prises, Compteur(1), "DÉJÀ PRISES");
+            Assert.AreEqual(reculees, Compteur(2), "ONT RECULÉ");
+        }
+
+        private static List<Transform> CartesDessinees() =>
+            Corps().GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Carte_")).ToList();
+
+        private static bool MessageVidePresent() => Corps().GetComponentsInChildren<Transform>(true).Any(t => t.name == "MessageVide");
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_LeDenominateurEstFeedSlotsServi()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(FluxServi(7, CarteJson("c-1"), CarteJson("c-2")));
+            yield return null;
+            AssertCompteurs("02/7", "00", "00");
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_SansFeedSlots_PasDeBarre_EtPasDeFauxZeroDePrises()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(FluxServi(null, CarteJson("c-1"), CarteJson("c-2")));
+            yield return null;
+            AssertCompteurs("02", "—", "00");
+
+            ecran.RendrePourTest(FluxServi(null, CarteJson("c-1"), CarteJson("c-2", "adopted")));
+            yield return null;
+            AssertCompteurs("01", "01", "00");   // une prise SERVIE se compte, avec ou sans `feed_slots`
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_ListeVide_ZeroSurZero_EtLeMessageVide()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(FluxServi(5));
+            yield return null;
+            AssertCompteurs("00/0", "00", "00");
+            Assert.IsTrue(MessageVidePresent());
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_QueDesPrises_EllesSeDessinent_EtRienNEstAPrendre()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(FluxServi(5, CarteJson("c-1", "adopted"), CarteJson("c-2", "adopted")));
+            yield return null;
+            AssertCompteurs("00/5", "02", "00");
+            Assert.AreEqual(2, CartesDessinees().Count, "les prises ne sont pas effacées");
+            Assert.AreEqual(0, Corps().GetComponentsInChildren<Button>(true).Length);
+            Assert.AreEqual("rien à l'horizon", Texte(GameObject.Find("HorizonRoot").transform, "Corps/Enseigne/SousTitre"));
+            Assert.IsFalse(MessageVidePresent(), "pas de « vide » au-dessus des prises");
+            Assert.AreEqual(TextAnchor.UpperCenter, Corps().Find("Liste/Cartes").GetComponent<VerticalLayoutGroup>().childAlignment, "pile en haut");
+            Assert.AreEqual("", Texte(Corps(), "Panneau/SurTitre"));
+            Assert.IsFalse(Corps().Find("Panneau/SurTitre").gameObject.activeSelf, "la fente du sur-titre est masquée");
+            Assert.AreEqual("Les cartes viennent du monde, pas du menu", Texte(Corps(), "Panneau/Titre"));
+            Assert.AreEqual(PhraseVide, Texte(Corps(), "Panneau/Texte"));
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_Melange_LaPriseNEstPasAPortee_LeDenominateurSuit()
+        {
+            HorizonScreenController ecran = Monter();
+            foreach (int emplacements in new[] { 3, 10 })
+            {
+                ecran.RendrePourTest(FluxServi(emplacements, CarteJson("c-1"), CarteJson("c-2", recule: true), CarteJson("c-3", "adopted")));
+                yield return null;
+                AssertCompteurs("01/" + emplacements, "01", "01");
+                Assert.AreEqual(3, CartesDessinees().Count);
+                Assert.IsNotNull(Corps().Find("Pied/Prendre"), "le pied est présent");
+                Assert.AreEqual("ce qui s’ouvre, et à quel prix", Texte(GameObject.Find("HorizonRoot").transform, "Corps/Enseigne/SousTitre"));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_FeedSlotsNeBorneJamaisLaListe()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(FluxServi(3, CarteJson("p-1", "adopted"), CarteJson("p-2", "adopted"), CarteJson("p-3", "adopted"),
+                                              CarteJson("p-4", "adopted"), CarteJson("c-1")));
+            yield return null;
+            Assert.AreEqual(5, CartesDessinees().Count);
+        }
+
+        [UnityTest]
+        public IEnumerator ScreenC6M6_LaCartePriseSeuleEstAttenuee_EtGardeSonTitreFort()
+        {
+            HorizonScreenController ecran = Monter();
+            ecran.RendrePourTest(Flux(Carte("p-1", statut: "adopted", abordable: false), Carte("c-1", abordable: false)));
+            yield return null;
+            Transform prise = CartesDessinees().First(t => t.name == "Carte_p-1");
+            Transform vue = CartesDessinees().First(t => t.name == "Carte_c-1");
+
+            Assert.IsNotNull(prise.GetComponent<CanvasGroup>(), "la carte prise est atténuée");
+            Assert.AreEqual(HorizonScreenController.AlphaCartePrise, prise.GetComponent<CanvasGroup>().alpha, 0.001f);
+            Assert.IsNull(vue.GetComponent<CanvasGroup>(), "l'effet ne s'étend pas à une carte non prise");
+
+            Color fort = MafiaCleanCity.Theme.DesignTokens.Current.hudCreme;
+            Assert.AreEqual(fort, prise.Find("Titre").GetComponent<TextMeshProUGUI>().color, "prise non abordable : le titre reste fort");
+            Assert.AreNotEqual(fort, vue.Find("Titre").GetComponent<TextMeshProUGUI>().color, "témoin : non prise et non abordable, le titre est éteint");
         }
     }
 }

@@ -129,11 +129,11 @@ namespace MafiaCleanCity.Operational
                 ? dto.cards : new HorizonCardDto[0];
             Cartes = cartes;
 
-            int aPortee = 0, reculees = 0;
+            int aPortee = 0, reculees = 0, prises = 0;
             foreach (HorizonCardDto c in cartes)
             {
                 if (c == null) continue;
-                if (c.view_status == "adopted") continue;
+                if (c.view_status == "adopted") { prises++; continue; }
                 if (c.predicate_regressed) reculees++;
                 else if (c.affordable) aPortee++;
             }
@@ -152,26 +152,38 @@ namespace MafiaCleanCity.Operational
             //    ⇒ Et ça violait le ruling user sur le vide — « ça plafonne et ça BLOQUE, rien
             //      n'est perdu » : quatre fois « serveur », plus « panne » et « capacité ».
             //      *L'écran ne plafonnait pas, il s'excusait.*
-            sousTitre.text = cartes.Length == 0 ? Lib("rien à l'horizon") : Lib("ce qui s’ouvre, et à quel prix");
-            MajCompteur(0, aPortee, cartes.Length, Lib("À PORTÉE"));
-            // « Déjà prises » est INCONNU (« — ») : le flux ne sert que les états non terminaux, une carte prise n'y revient jamais — « 00 » serait un faux (juge données 22/12, D1 ; lot back à ouvrir).
-            MajCompteur(1, -1, -1, Lib("DÉJÀ PRISES"));
+            // « Rien à PRENDRE » (sous-titre, panneau) n'est pas « rien à DESSINER » (`RendreCartes`) : des cartes prises seules se dessinent.
+            HorizonCardDto cible = CarteDuPied(cartes);
+            // Dénominateur : `feed_slots` servi ; absent (0) ⇒ pas de barre ; liste vide ⇒ /0 (cadre 117).
+            int emplacements = dto != null ? dto.feed_slots : 0;
+            int total;
+            if (emplacements <= 0) total = -1;
+            else if (cartes.Length == 0) total = 0;
+            else total = emplacements;
+
+            sousTitre.text = cible == null ? Lib("rien à l'horizon") : Lib("ce qui s’ouvre, et à quel prix");
+            MajCompteur(0, aPortee, total, Lib("À PORTÉE"));
+            // « Déjà prises » : les `adopted` du flux. Zéro prise SANS `feed_slots` ⇒ « — » : un back sans cette clé peut ne pas servir les prises, « 00 » serait un faux.
+            MajCompteur(1, prises == 0 && emplacements <= 0 ? -1 : prises, -1, Lib("DÉJÀ PRISES"));
             MajCompteur(2, reculees, -1, Lib("ONT RECULÉ"));
 
             RendreCartes(cartes);
             RendrePied(cartes);
             // ⛔ LE PANNEAU (lot HORIZON, contrat §2, 21/12) : plus aucun littéral nu dans le panneau des cartes ni dans l'état vide (le chemin d'erreur `RendreEtatIndisponible` garde les siens, TD-1411) — chaque phrase passe par sa clé FIXÉE
             //    (`horizon.bloc.*`, `horizon.geste.*`), repli FR = la valeur du contrat, comptée par `Libelle.Gabarit`.
-            //    Cartes présentes : le titre dit ce que le bloc est, les phrases disent ce que chaque geste ENGAGE (coût de « La prendre »,
-            //    retour de « Plus tard ») — et seulement les gestes que le pied OFFRE (aucune carte à prendre ⇒ aucune phrase de geste).
-            if (cartes.Length == 0)
-                MajPanneau(Lib("pourquoi c'est vide"),
-                    Lib("Les cartes viennent du monde, pas du menu"),
-                    PhraseDeLEtatVide());
+            //    Une carte à prendre : le titre dit ce que le bloc est, les phrases disent ce que chaque geste ENGAGE (coût de « La prendre »,
+            //    retour de « Plus tard »). Rien à prendre : l'explication de l'état vide, aucune phrase de geste.
+            if (cible == null)
+            {
+                string surTitre = "";
+                string phrase = PhraseDeLEtatVide();
+                if (cartes.Length == 0) surTitre = Lib("pourquoi c'est vide");
+                else if (miseDeCote) phrase = PhraseDeRetour();   // des prises dessinées ⇒ pas de `MessageVide` : le panneau dit que la carte reportée revient
+                MajPanneau(surTitre, Lib("Les cartes viennent du monde, pas du menu"), phrase);
+            }
             else
             {
-                HorizonCardDto cible = CarteDuPied(cartes);
-                // `.pann i` (#115) : le surtitre NOMME la carte que le panneau explique ; nom non servi ou rien à prendre ⇒ fente masquée.
+                // `.pann i` (#115) : le surtitre NOMME la carte que le panneau explique ; nom non servi ⇒ fente masquée.
                 MajPanneau(NomServi(cible) ?? "", PhraseDuBlocDesCartes(), PhrasesDesGestes(cible));
             }
         }
@@ -187,6 +199,9 @@ namespace MafiaCleanCity.Operational
             MafiaCleanCity.I18n.Libelle.Gabarit("horizon.bloc.une_possibilite_apparait_quand_ce_que_vous_faites_remplit_ses_conditions",
                 "Une possibilité apparaît quand ce que vous faites remplit ses conditions. Rien ici ne s’achète directement.");
 
+        private static string PhraseDeRetour() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.mise_de_cote_elle_revient_demain", "Mise de côté, elle revient demain.");
+
         /// <summary>Ce que les deux gestes du pied engagent. Pas de carte à prendre ⇒ "" ; carte déjà reportée ⇒ « Plus tard » n'est plus
         /// offert, sa phrase non plus.</summary>
         private static string PhrasesDesGestes(HorizonCardDto cible)
@@ -195,7 +210,7 @@ namespace MafiaCleanCity.Operational
             string prendre = MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.prendre_une_carte_engage_votre_decision_de_structure_du_jour",
                 "Prendre une carte engage votre décision de structure du jour.");
             if (cible.view_status == "deferred") return prendre;
-            return prendre + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.mise_de_cote_elle_revient_demain", "Mise de côté, elle revient demain.");
+            return prendre + "\n" + PhraseDeRetour();
         }
 
         /// <summary>Un texte SERVI pour une clé SERVIE (`….key`) : la valeur du catalogue, ou `null`. Jamais la clé nue (`Traduire` rend la
@@ -246,9 +261,7 @@ namespace MafiaCleanCity.Operational
                 pv.childForceExpandWidth = true; pv.childForceExpandHeight = false;
                 // `.rien` : italique sérif 8 px, #7a838d, centré dans la boîte.
                 // Après « Plus tard », la carte sort du flux jusqu'au lendemain : l'écran vide le DIT, au lieu de « se remplit en jouant » (juge données 22/12, D3).
-                string suite = miseDeCote
-                    ? MafiaCleanCity.I18n.Libelle.Gabarit("horizon.geste.mise_de_cote_elle_revient_demain", "Mise de côté, elle revient demain.")
-                    : Lib("L'horizon se remplit en jouant.");
+                string suite = miseDeCote ? PhraseDeRetour() : Lib("L'horizon se remplit en jouant.");
                 foreach ((string nom, string phrase) in new[] { ("Ligne1", Lib("Rien ne s'ouvre pour l'instant.")), ("Ligne2", suite) })
                 {
                     TextMeshProUGUI ligne = NouveauTexte(vide.transform, nom, phrase, 8f, EncreEteinte);
@@ -281,7 +294,9 @@ namespace MafiaCleanCity.Operational
                 TextMeshProUGUI titre = NouveauTexte(carte.transform, "Titre", NomServi(c) ?? Lib("L'horizon"), 9.4f, TexteFort);   // `.tt6 b`
                 titre.fontStyle = TMPro.FontStyles.Bold;
                 titre.font = DesignTokens.Current.hudSerifFont;
-                if (!c.affordable) titre.color = EncreEteinte;   // `.ct.non .tt6 b`
+                // Une carte PRISE garde son titre crème : éteint par `affordable` PUIS atténué, le nom de ce que le joueur possède serait illisible.
+                if (!c.affordable && c.view_status != "adopted") titre.color = EncreEteinte;   // `.ct.non .tt6 b`
+                if (c.view_status == "adopted") carte.AddComponent<CanvasGroup>().alpha = AlphaCartePrise;   // `.ct.hs`
                 float bas = PoserLEtiquette(carte.transform, titre, c.view_status);
                 if (c.adoption_cost > 0) PoserLePrix(carte.transform, titre, c.adoption_cost, c.affordable, bas);
 
@@ -292,8 +307,8 @@ namespace MafiaCleanCity.Operational
                 {
                     string phrase = PredicatServi(pr);
                     if (phrase == null) continue;
-                    // Le back ne projette QUE les conditions TENUES (juge données 22/12, D2) : jamais de « × » ni de teinte d'échec sur elles, même sur une carte qui
-                    // a reculé — le recul se dit par le bord et la phrase ci-dessous. La condition perdue demanderait `satisfied` par clause (lot back).
+                    // `visible_predicates` = conditions TENUES (juge données 22/12, D2) : jamais de « × » ni de teinte d'échec sur elles, même sur une carte qui a
+                    // reculé — le recul se dit par le bord et la phrase ci-dessous. Les manquantes (`missing_predicates`) ne sont pas dessinées (TD-1460).
                     // `.cnd6 span` : puce grasse à 2 px, texte à 9 px (les lignes repliées s'alignent sur le texte).
                     TextMeshProUGUI cond = NouveauTexte(carte.transform, "Pred",
                         $"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyUnderlineGold)}><b>·</b></color><indent={Px(7f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}px>{phrase}", 6.3f, TexteFaible);
@@ -308,6 +323,10 @@ namespace MafiaCleanCity.Operational
                 }
             }
         }
+
+        /// <summary>Atténuation d'une carte `adopted` (`.ct.hs{opacity:.46}`). PAS 0,46 : Unity compose en linéaire, la maquette en sRGB
+        /// (précédent `ForensicScreenController` : .45 ⇒ 0,2). Calculé, NON rendu.</summary>
+        public const float AlphaCartePrise = 0.2f;
 
         /// <summary>`.etiq` : l'état de la carte, en haut à droite (`neuf` / `vu` / `mis de côté` / `pris`, couleurs de la maquette). Le titre lui laisse sa colonne.
         /// Un état inconnu ne montre rien : jamais la valeur de domaine à l'écran.</summary>
