@@ -42,6 +42,10 @@ namespace MafiaCleanCity.Shell.Tests
                 "d'une réponse — jamais un texte, jamais rendu dans un TMP") },
             { "ChaineDApproClient.cs", (1, "`Regex LitteralNu` : la classe de caractères `[eE]` d'une EXPRESSION RÉGULIÈRE qui reconnaît un scalaire JSON nu " +
                 "(ed92bfab ㉚) — jamais un texte, jamais rendu dans un TMP") },
+            { "RuleModel.cs", (2, "expressions régulières `Forme` et `\\bTHEN\\s+([A-Z_]+)\\b` qui lisent une règle : des classes de caractères, jamais un texte, " +
+                "jamais rendu dans un TMP") },
+            { "LieutenantScreenController.Regle.cs", (1, "`Regex Jeton` : les classes de caractères du découpage d'une règle en jetons — jamais un texte, " +
+                "jamais rendu dans un TMP") },
         };
 
         private static List<string> Instructions(string source) =>
