@@ -15,8 +15,8 @@ namespace MafiaCleanCity.Operational
     //                                                       lui, 422 "building_id query param is required")
     // POST /v1/operational/precursors/order
     // GET /v1/supply-chain/graph                          (⚠️ SANS le préfixe operational/)
-    // GET /v1/supply-chain/upkeep-costs                   (㉚ V15 : coûts + bande de durée par mode — BACK-1 `lot/couts-30` @87820327, pas encore sur la pile)
-    // POST /v1/supply-chain/legs/:id/maintain {mode}       (㉚ gestes : « Entretenir la liaison » — réponse jamais mesurée, voir DTOs)
+    // GET /v1/supply-chain/upkeep-costs                   (㉚ V15 : coûts + bande de durée par mode — BACK-1 `lot/couts-30` @87820327)
+    // POST /v1/supply-chain/legs/:id/maintain {mode}       (㉚ gestes : « Entretenir la liaison » — le solde se lit dans la réponse)
     // POST /v1/operational/routes/:id/rebuild {mode}       (㉚ gestes : « Reconstruire la route » — réponse MESURÉE camelCase)
     public class ChaineDApproClient
     {
@@ -77,9 +77,10 @@ namespace MafiaCleanCity.Operational
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    PostOperationalPrecursorsOrderResponseDto dto =
-                        JsonUtility.FromJson<PostOperationalPrecursorsOrderEnvelope>(req.downloadHandler.text)?.payload?.data;
-                    if (dto == null) { onErr?.Invoke(0, "corps vide (PostOperationalPrecursorsOrder)"); yield break; }
+                    PostOperationalPrecursorsOrderResponseDto dto = null;
+                    try { dto = JsonUtility.FromJson<PostOperationalPrecursorsOrderEnvelope>(req.downloadHandler.text)?.payload?.data; }
+                    catch (Exception) { /* illisible : un échec, ci-dessous */ }
+                    if (dto == null) { onErr?.Invoke(0, "corps vide ou illisible (PostOperationalPrecursorsOrder)"); yield break; }
                     onOk?.Invoke(dto);
                 }
                 else
@@ -339,9 +340,9 @@ namespace MafiaCleanCity.Operational
             return -1;
         }
 
-        /// <summary>`POST /v1/supply-chain/legs/:id/maintain {mode}` — CÂBLÉE par ㉚ « les deux gestes » (`id` = `legs[].leg_id`, servi, jamais dessiné). ⚠️ Le corps de
-        /// réponse n'a JAMAIS été mesuré (TD-1049) : un 2xx est un SUCCÈS quel que soit son corps — l'après-geste vient de la relecture du graphe, jamais
-        /// d'ici (BACK-1 y ajoute `maintenance_duration_band` à côté du tick — contrat ㉚ §1.2 — : NON lu, non déclaré). Un manque d'argent est un 409 `INSUFFICIENT_FUNDS`
+        /// <summary>`POST /v1/supply-chain/legs/:id/maintain {mode}` — CÂBLÉE par ㉚ « les deux gestes » (`id` = `legs[].leg_id`, servi, jamais dessiné). Un 2xx est un SUCCÈS
+        /// quel que soit son corps ; le corps est lu au mieux, pour le solde (`cash_cents_after`). L'état d'après-geste se relit sur le graphe
+        /// (BACK-1 y ajoute `maintenance_duration_band` à côté du tick — contrat ㉚ §1.2 — : NON lu, non déclaré). Un manque d'argent est un 409 `INSUFFICIENT_FUNDS`
         /// (`error.funds.insufficient`, @87820327, au lieu de `state_conflict`) : sa phrase vient de la clé du corps (`RefusServi`), rien à coder ici.
         /// Idempotency-Key posée (patron `PostOperationalPrecursorsOrder`).</summary>
         public IEnumerator PostSupplyChainLegsMaintain(string bearer, string id, PostSupplyChainLegsMaintainBody corps,
@@ -359,7 +360,12 @@ namespace MafiaCleanCity.Operational
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
-                    onOk?.Invoke(new PostSupplyChainLegsMaintainResponseDto());   // réponse jamais mesurée : on ne la lit pas (TD-1049)
+                {
+                    PostSupplyChainLegsMaintainResponseDto dto = null;
+                    try { dto = JsonUtility.FromJson<PostSupplyChainLegsMaintainEnvelope>(req.downloadHandler.text)?.payload?.data; }
+                    catch (Exception) { /* un 2xx reste un succès */ }
+                    onOk?.Invoke(dto ?? new PostSupplyChainLegsMaintainResponseDto());
+                }
                 else
                 {
                     string corpsErr = req.downloadHandler != null ? req.downloadHandler.text : null;
@@ -370,8 +376,8 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>`POST /v1/operational/routes/:id/rebuild {mode}` — ㉚ « Reconstruire la route » (`routeId` = `routes[].route_id`, servi, jamais dessiné). Réponse MESURÉE
-        /// (`mesures/08-rebuild-MINIMAL_REROUTE.json`) : **camelCase** `{routeId, mode, version, rebuildCompletesAtTick}`. Un 2xx est un succès ; le corps est lu au mieux
-        /// et ne sert à RIEN d'affiché (le tick est brut, R2.2) : l'après-geste vient de la relecture du graphe (juge ㉚ E2). Idempotency-Key posée.
+        /// (`mesures/08-rebuild-MINIMAL_REROUTE.json`) : **camelCase** `{routeId, mode, version, rebuildCompletesAtTick}`, plus `cash_cents_after`. Un 2xx est un succès ; le corps est lu au mieux
+        /// (le tick est brut, R2.2, jamais affiché) : l'état d'après-geste se relit sur le graphe, le solde se lit ici. Idempotency-Key posée.
         /// BACK-1 y ajoute `rebuildDurationBand` à côté du tick (contrat ㉚ §1.2) : NON lu, non déclaré. Manque d'argent : 409 `INSUFFICIENT_FUNDS`, phrase lue par `RefusServi` (comme `maintain`).</summary>
         public IEnumerator PostOperationalRoutesRebuild(string bearer, string routeId, PostOperationalRoutesRebuildBody corps,
                                      Action<PostOperationalRoutesRebuildResponseDto> onOk, Action<long, string> onErr)

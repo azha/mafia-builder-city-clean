@@ -30,10 +30,9 @@ Base : `lot/client1-gestes-30-2026-11-11` @d886738a. **Aucun lancement d'Unity c
   l'absent du défaut, donc **la présence se lit dans le CORPS BRUT, par le nom de la clé**, et se pose dans un champ non sérialisé `…Servi`.
 - Même forme ici : `ChaineDApproClient.LireGraphe(string corps)` **static**, qui pose `SupplyChainLegDto.MaintainingServi` et, quand BACK-1 servira les coûts,
   `CoutServi` par mode. Static ⇒ un test PlayMode lui donne un corps brut sans réseau.
-- `rebuild` est le SEUL geste mesuré (`mesures/08-rebuild-MINIMAL_REROUTE.json`) : réponse **camelCase** `{routeId, mode, version, rebuildCompletesAtTick}`.
-  `rebuildCompletesAtTick` est un **tick brut : jamais affiché** (R2.2), gardé par G-D3. `maintain` n'a **jamais** été exercé (le juge n'appelle que
-  `…/maintain` sur un legId inexistant, `mesures/00-commandes.sh:49-50`) ⇒ son DTO de réponse reste VIDE et déclaré tel : l'après-geste vient de la
-  **relecture du graphe**, jamais du corps de réponse (vrai aussi pour `rebuild` — E2 : les deux bandes sont re-dérivées à chaque lecture).
+- Les deux réponses servent le solde, `cash_cents_after` (lot montants-restants, back 02964179). `rebuild` est par ailleurs en **camelCase** (`mesures/08-rebuild-MINIMAL_REROUTE.json`) :
+  `{routeId, mode, version, rebuildCompletesAtTick}`, où `rebuildCompletesAtTick` est un **tick brut : jamais affiché** (R2.2), gardé par G-D3.
+  **L'état d'après-geste se relit sur le graphe (les deux bandes sont re-dérivées à chaque lecture), le solde se lit dans la réponse.**
 - POST par le client existant + `ClientHttp.Idempotent` (patron `:69` et `:131`). Refus = `RefusServi.Phrase` via `DernierePhraseDeRefus` (`:22`) et **rien d'autre** ;
   `onErr` avec `responseCode == 0` (réseau) n'est PAS un refus : la feuille reste ouverte, sans phrase (G-D5).
 
@@ -67,7 +66,7 @@ route « Ouverte » **+** « En reconstruction ». Jeton : `JetonDeStructure.Pla
 ## 7. Dettes (f) — numéros ARBITRÉS par CLIENT-1 (TD-1017..1019 sont PRIS par la branche marché C ; TD-980..989 et 1014..1016 aussi)
 TD-1046 coûts par mode non servis ⇒ les cinq modes éteints, et refus « Pas assez d'argent pour ça. » non servi (le back dit `error.resource.state_conflict`) (BACK-1) ·
 TD-1047 `legs[].maintaining` non servi ⇒ « en entretien » jamais dessiné · TD-1048 mots des feuilles en clés dérivées (DetteDatee) ·
-TD-1049 corps/réponse de `maintain` jamais mesurés + `POST /v1/operational/routes/:id/replan` sans CTA (question produit, juge § Actions) ·
+TD-1049 : `POST /v1/operational/routes/:id/replan` sans CTA (question produit, juge § Actions) ·
 TD-1080 le jeton de structure n'est pas republié après un geste structurel de ㉚ (revue ⊥ M2) : `JetonDeStructure.DepenseLocalement()` n'incrémente que `Utilises` (aucun cap fabriqué), la marque « votre grande décision du jour » n'est dessinée que si `Utilises == 0`, le mode reste actionnable ; une 2ᵉ décision de la même session finit en 409 servi (`structural_cap_exhausted`). Le client ne peut pas calculer `cap_reached` (cap = tunable 1..2, 0 sous fenêtre T4, jamais servi ; `structural_budget` ne sort que de `session/open`) ⇒ BACK-1 : servir `cap`, ou une route de RELECTURE du budget hors `session/open`.
 Plage TD-1040..1050 : 1040-1045 pris, 1046-1050 ici.
 

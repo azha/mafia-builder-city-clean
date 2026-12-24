@@ -110,8 +110,8 @@ namespace MafiaCleanCity.Operational
         public IReadOnlyList<string> RenderedTexts => renderedTexts;
         private readonly List<string> renderedTexts = new List<string>();
 
-        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327, pas encore
-        /// servi sur la pile) : `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
+        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327) :
+        /// `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
         /// injectent des coûts pour prouver le chemin actif (garde G-D1).</summary>
         public ICoutsParMode Couts = CoutsNonServis.Instance;
         private ChaineDApproFeuille feuille;
@@ -200,9 +200,10 @@ namespace MafiaCleanCity.Operational
         // client l'appelait 0 fois. Même famille que `safehouses` le 07/09.
         // ⛔ ET IL PRENAIT LE PREMIER BÂTIMENT VENU : sur le compte de démo, le premier district
         // scanné (1) porte un hub de distribution — la chaîne d'appro s'ouvrait donc sur un hub, pas
-        // sur un labo. Ici on cherche ce qui CUISINE (`lab`, `specialized_lab`, domaine
-        // `building_operational_type` à 12 membres) ; sans labo, l'écran le dit dans les mots de
-        // l'atelier (22/09), et sans aucun site aussi. Une panne réseau ne sort pas : la formule
+        // sur un labo. Ici on cherche ce qui CUISINE (`lab`, `specialized_lab`, `refinery`, `press_house`,
+        // domaine `building_operational_type` à 12 membres), LE LABO D'ABORD : `me/buildings` est trié par
+        // `block_id, building_id`, sans priorité de type (voir `BatimentQuiCuisine`) ; sans rien qui
+        // cuisine, l'écran le dit dans les mots de l'atelier (22/09), et sans aucun site aussi. Une panne réseau ne sort pas : la formule
         // maison de `RendreEtatIndisponible` la dit, l'erreur technique va au journal.
         private IEnumerator DecouvrirBuildingId(Action<string> onOk, Action<string> onErr)
         {
@@ -222,11 +223,11 @@ namespace MafiaCleanCity.Operational
                 onErr?.Invoke(Libelle.De("appro", "etat", "Vous ne tenez encore aucun site."));
                 yield break;
             }
-            foreach (BatimentPossedeDto b in possedes)
+            BatimentPossedeDto choisi = BatimentQuiCuisine(possedes);
+            if (choisi != null)
             {
-                if (b == null || string.IsNullOrEmpty(b.building) || !EstUnLabo(b.operational_type)) continue;
-                LieutenantsDuLabo = b.lieutenant_ids;   // table 64 : qui parle au pied de la fiche
-                onOk?.Invoke(b.building);
+                LieutenantsDuLabo = choisi.lieutenant_ids;   // table 64 : qui parle au pied de la fiche
+                onOk?.Invoke(choisi.building);
                 yield break;
             }
             onErr?.Invoke(Libelle.De("appro", "etat", "Rien à commander — vous ne tenez pas encore de labo."));
@@ -246,9 +247,26 @@ namespace MafiaCleanCity.Operational
             return null;
         }
 
-        /// <summary>Les deux types qui cuisinent, dans le domaine `building_operational_type`.</summary>
+        /// <summary>Le bâtiment sur lequel l'écran s'ouvre : le premier labo servi ; à défaut, la première raffinerie ou presse ;
+        /// ni l'un ni l'autre ⇒ null. Deux passes : la liste servie ne porte aucune priorité de type. Pure.</summary>
+        public static BatimentPossedeDto BatimentQuiCuisine(BatimentPossedeDto[] possedes) =>
+            Premier(possedes, EstUnLabo) ?? Premier(possedes, EstUneRaffinerieOuUnePresse);
+
+        private static BatimentPossedeDto Premier(BatimentPossedeDto[] possedes, Predicate<string> type)
+        {
+            if (possedes == null) return null;
+            foreach (BatimentPossedeDto b in possedes)
+                if (b != null && !string.IsNullOrEmpty(b.building) && type(b.operational_type)) return b;
+            return null;
+        }
+
+        /// <summary>Les deux types de LABO du domaine `building_operational_type`, prioritaires parmi ceux qui cuisinent.</summary>
         private static bool EstUnLabo(string operationalType) =>
             operationalType == "lab" || operationalType == "specialized_lab";
+
+        /// <summary>Les deux autres types qui cuisinent, retenus faute de labo.</summary>
+        private static bool EstUneRaffinerieOuUnePresse(string operationalType) =>
+            operationalType == "refinery" || operationalType == "press_house";
 
         // ═══ Chargement ══════════════════════════════════════════════════════════════════════
 
@@ -423,7 +441,7 @@ namespace MafiaCleanCity.Operational
             RendreSolde();
         }
 
-        /// <summary>`cash_cents_after` de la dernière commande passée sur cet écran, ou `null`.</summary>
+        /// <summary>`cash_cents_after` du dernier débit de cet écran (commande, entretien ou reconstruction), ou `null`.</summary>
         public string SoldeApresCommande { get; private set; }
 
         private void OublierLeSolde()
@@ -436,10 +454,10 @@ namespace MafiaCleanCity.Operational
             Destroy(ligne.gameObject);
         }
 
-        /// <summary>« Il vous reste {montant}. », sous le pied, après une commande.</summary>
+        /// <summary>« Il vous reste {montant}. », sous le pied, après un débit ; sans solde lisible, rien.</summary>
         private void RendreSolde()
         {
-            if (string.IsNullOrEmpty(SoldeApresCommande)) return;
+            if (Argent.Servi(SoldeApresCommande) == null) return;
             TextMeshProUGUI reste = NouveauTexteFiche(piedRoot, "Solde",
                 Libelle.GabaritExigeant("appro.bloc.il_vous_reste", "Il vous reste {montant}.", Montant(SoldeApresCommande), "montant"), 8.6f,
                 DesignTokens.Current.onSurfaceSecondary, false);
@@ -454,26 +472,24 @@ namespace MafiaCleanCity.Operational
 
         private void RendreTitre(GetOperationalPrecursorsResponseDto dto, bool enCours, bool arrivee)
         {
-            string titre, sousTitre;
+            // NOMMER §3 : à l'arrivée depuis le menu, le titre est le MOT DU MENU dans les 3 états ; l'état se dit au sous-titre (et au pied).
+            string sousTitre;
             if (arrivee)
             {
                 // ⛔ PIS-ALLER — aucune maquette ne couvre cet état (voir le commentaire de classe
-                // ci-dessus et implementation-notes.md § Deviations). Copie inventée, dans le
-                // registre des deux autres titres, pas une lecture de m-XX.
-                titre = "La commande est arrivée";
+                // ci-dessus et implementation-notes.md § Deviations). Sous-titre inventé, dans le
+                // registre des deux autres, pas une lecture de m-XX.
                 sousTitre = "Le stock est reconstitué. Vous pouvez commander à nouveau.";
             }
             else if (enCours)
             {
-                titre = "La commande est en route";                              // m-49, verbatim
                 sousTitre = "Elle est payée et partie. Il n'y a plus qu'à attendre."; // m-49, verbatim
             }
             else
             {
-                titre = "Commander de la matière première";                      // m-48, verbatim
                 sousTitre = "Sans elle, aucun labo ne rallume. Le fournisseur, lui, a ses humeurs."; // m-48
             }
-            titreTexte.text = Libelle.De("appro", "titre", titre);
+            titreTexte.text = Libelle.Gabarit("plus.entree.la_chaine_d_appro", "La chaîne d’appro");
             sousTitreTexte.text = Libelle.De("appro", "sous_titre", sousTitre);
             TrackText(titreTexte.text);
             TrackText(sousTitreTexte.text);
@@ -511,8 +527,8 @@ namespace MafiaCleanCity.Operational
             // pis-aller GÉNÉRIQUE plutôt que de recopier un texte faux pour un autre précurseur —
             // voir implementation-notes.md § Deviations pour la portée exacte du trou.
             string usage = string.Equals(dto.precursor_type, "PYRALIN", StringComparison.OrdinalIgnoreCase)
-                ? "pour le brindle"                // m-48, verbatim — seul cas couvert par la mesure
-                : "sert à la production";           // pis-aller générique — aucune source pour les autres types
+                ? Libelle.De("appro", "bloc", "pour le brindle")        // m-48, verbatim — seul cas couvert par la mesure
+                : Libelle.De("appro", "bloc", "sert à la production");  // pis-aller générique — aucune source pour les autres types
             ConstruireLigne(ficheRoot, "a_quoi_ca_sert", "À QUOI ÇA SERT", usage, EncreSombre);
 
             string valeurStock = ChaineDApproResolvers.TexteStock(dto.stock_band) + " · " +
@@ -531,7 +547,7 @@ namespace MafiaCleanCity.Operational
                 ChaineDApproResolvers.CouleurPressionFournisseur(dto.supplier_pressure_bucket, RougeDuBon, EncreSombre));
 
             if (enCours)
-                ConstruireLigne(ficheRoot, "la_commande", "LA COMMANDE", "est en route", VertBon);   // m-49, verbatim
+                ConstruireLigne(ficheRoot, "la_commande", "LA COMMANDE", Libelle.De("appro", "bloc", "est en route"), VertBon);   // m-49, verbatim
 
             if (dto.scarcity_active)
             {
@@ -691,7 +707,7 @@ namespace MafiaCleanCity.Operational
         // ★ CADRE 154 « La chaîne vue du graphe » (atelier `4ae50cca`, RATIFIÉ ; design `Tools/appro-maillons/DESIGN.md`, rulings f2 11/11 (A) et (a)) :
         //   l'en-tête « La chaîne » REMPLACE « LA CHAÎNE, EN REMONTANT » (le titre m-50 d'une trace que le graphe ne porte pas), puis une fenêtre
         //   qui DÉFILE : les maillons (`nodes`), puis les liaisons (`legs`). TD-985 FERMÉE : la phrase provisoire est retirée ; la phrase de la
-        //   table 63 aussi (dès ≥ 1 nœud, chaque maillon dit sa bande) — leurs clés servies n'ont plus de lecteur côté client, rien ne se renomme.
+        //   table 63 aussi (dès ≥ 1 nœud, la bande de chaque maillon se lit : pilule, ou résumé pour `silent`) — leurs clés servies n'ont plus de lecteur côté client, rien ne se renomme.
         //   0 nœud ET 0 liaison : « Rien à remonter… », inchangé.
         private void AppliquerChaine(GetSupplyChainGraphResponseDto dto)
         {
@@ -722,13 +738,31 @@ namespace MafiaCleanCity.Operational
             if (maillons.Count > 0)
             {
                 Titron(contenu, "TitronMaillons", Libelle.Gabarit("appro.titre.les_maillons", "Les maillons"), 0f);
-                foreach (ChaineDApproGraphe.Maillon m in maillons) ConstruireMaillon(contenu, m);
+                bool resumePose = false;
+                foreach (ChaineDApproGraphe.Maillon m in maillons)
+                {
+                    if (!resumePose && m.Rang == ChaineDApproGraphe.RangSansBlocage)
+                    {
+                        ConstruireResume(contenu, "ResumeMaillons", m.Mot, m.Rang);
+                        resumePose = true;
+                    }
+                    ConstruireMaillon(contenu, m);
+                }
             }
             if (liaisons.Count > 0)
             {
                 // `.gr30-titron2{margin-top:9px}` — seulement quand une section le précède
                 Titron(contenu, "TitronLiaisons", Libelle.Gabarit("appro.titre.les_liaisons", "Les liaisons"), maillons.Count > 0 ? 9f : 0f);
-                foreach (ChaineDApproGraphe.Liaison l in liaisons) ConstruireLiaison(contenu, l);
+                bool resumePose = false;
+                foreach (ChaineDApproGraphe.Liaison l in liaisons)
+                {
+                    if (!resumePose && l.Rang == ChaineDApproGraphe.RangSansBlocage)
+                    {
+                        ConstruireResume(contenu, "ResumeLiaisons", l.Mot, l.Rang);
+                        resumePose = true;
+                    }
+                    ConstruireLiaison(contenu, l);
+                }
             }
             if (routes.Count > 0)
             {
@@ -738,7 +772,11 @@ namespace MafiaCleanCity.Operational
             }
             // le titron de tête et sa première ligne : ce que `CorpsAuMoinsPlein` garde entier à l'ouverture
             corps.TitronDeTete = (RectTransform)contenu.GetChild(0);
-            corps.PremiereLigne = (RectTransform)contenu.GetChild(1);
+            // la première ligne est la première CARTE : quand la section de tête n'a que des bandes sans blocage, son résumé la précède (compté à part)
+            Transform apresLeTitron = contenu.GetChild(1);
+            bool resumeDeTete = apresLeTitron.name.StartsWith("Resume", StringComparison.Ordinal);
+            corps.ResumeDeTete = resumeDeTete ? (RectTransform)apresLeTitron : null;
+            corps.PremiereLigne = (RectTransform)contenu.GetChild(resumeDeTete ? 2 : 1);
         }
 
         // ── les pièces du cadre 154 (CSS `.appr6 .entete`, `.titron`, `.noeud.gr30-n`, `.gr30-l`, `.etat`, recopié du cadre @4ae50cca) ──
@@ -800,6 +838,7 @@ namespace MafiaCleanCity.Operational
                 Libelle.Gabarit("appro.sous_titre.chaque_maillon_sa_pression_chaque_liaison_son_entretien", "Chaque maillon, sa pression\u202F; chaque liaison, son entretien."), 7f, EncreSousTitreChaine, false);
             sous.enableWordWrapping = true;
             TrackText(sous.text);
+            corps.PoserLEntete();   // détruit et refait à chaque rendu : le masquage se repose ici
         }
 
         /// <summary>`.abody.gr30-defile{overflow-y:auto}` (E2 du juge : N maillons, N liaisons, sans pagination) — la fenêtre prend la hauteur
@@ -811,7 +850,7 @@ namespace MafiaCleanCity.Operational
             le.flexibleHeight = 1f; le.minHeight = Px(FenetreChaineMinCss); le.preferredHeight = 0f;
             fenetre.AddComponent<RectMask2D>();
             corps.Fenetre = (RectTransform)fenetre.transform;
-            corps.TitronDeTete = null; corps.PremiereLigne = null;
+            corps.TitronDeTete = null; corps.ResumeDeTete = null; corps.PremiereLigne = null;
 
             GameObject contenu = NouveauUI("ContenuChaine", fenetre.transform);
             RectTransform rtc = (RectTransform)contenu.transform;
@@ -861,6 +900,14 @@ namespace MafiaCleanCity.Operational
             TrackText(t.text);
         }
 
+        /// <summary>RÉP-R3 : « Rien ne bloque » / « Entretenu » dit UNE fois, avant la première carte de ce rang — un texte simple, sans cadre, à la teinte du rang.</summary>
+        private void ConstruireResume(Transform parent, string nom, string mot, int rang)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(parent, nom, mot, 7.4f, ChaineDApproGraphe.TeinteDeRang(rang).Resoudre(), true);
+            t.enableWordWrapping = true;
+            TrackText(t.text);
+        }
+
         /// <summary>F9 : le fond suit l'arrondi de son filet (`border-radius:3px`) — carré, il dépassait aux quatre coins.</summary>
         private void ArrondirLeFond(Image fond)
         {
@@ -868,7 +915,7 @@ namespace MafiaCleanCity.Operational
             fond.type = Image.Type.Sliced;
         }
 
-        /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot.</summary>
+        /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot (sauf `silent` : dit une fois par le résumé).</summary>
         private void ConstruireMaillon(Transform parent, ChaineDApproGraphe.Maillon m)
         {
             GameObject go = NouveauUI("Maillon", parent);
@@ -921,10 +968,10 @@ namespace MafiaCleanCity.Operational
                 c.enableWordWrapping = true;
                 TrackText(c.text);
             }
-            Etat(go.transform, m.Mot, m.Rang);
+            if (m.Rang != ChaineDApproGraphe.RangSansBlocage) Etat(go.transform, m.Mot, m.Rang);
         }
 
-        /// <summary>Une liaison (`.gr30-l`) : origine, « → » destination · si `bypassed` : filet TIRETÉ + « contournée » · le mot de la dette.</summary>
+        /// <summary>Une liaison (`.gr30-l`) : origine, « → » destination · si `bypassed` : filet TIRETÉ + « contournée » · le mot de la dette (sauf `fresh` : dit une fois par le résumé).</summary>
         private void ConstruireLiaison(Transform parent, ChaineDApproGraphe.Liaison l)
         {
             GameObject go = NouveauUI("Liaison", parent);
@@ -989,7 +1036,7 @@ namespace MafiaCleanCity.Operational
                 ent.enableWordWrapping = false;
                 TrackText(ent.text);
             }
-            Etat(dr.transform, l.Mot, l.Rang);
+            if (l.Rang != ChaineDApproGraphe.RangSansBlocage) Etat(dr.transform, l.Mot, l.Rang);
         }
 
         /// <summary>Une route (`.gr30-l.gr30-r`, cadre 159) : origine, « → » destination, les deux bandes (sinuosité · effondrement, chacune dans sa couleur) · « En reconstruction » si `rebuilding` · le mot de l'état.
@@ -1146,7 +1193,7 @@ namespace MafiaCleanCity.Operational
             string solde = null;
             yield return client.PostOperationalPrecursorsOrder(token, body,
                 dto => { solde = dto?.cash_cents_after; DernierDebitCommande = dto?.order_cost_cents; },
-                (code, msg) => erreur = $"{code}: {msg}");
+                (code, msg) => { erreur = $"{code}: {msg}"; OublierLeSoldeSiLeDebitEstDouteux(code); });
             if (erreur != null)
             {
                 DerniereErreur = erreur;
@@ -1163,7 +1210,7 @@ namespace MafiaCleanCity.Operational
 
         // ═══ ㉚ « Les deux gestes » — entretenir une liaison, reconstruire une route ═══════════════════
         //
-        // Ouvrir (un `Button` sur la ligne) → choisir un mode (la feuille) → POST → 2xx : fermer + RELIRE le graphe (jamais le corps de réponse : E2) · refus : la phrase SERVIE dans la
+        // Ouvrir (un `Button` sur la ligne) → choisir un mode (la feuille) → POST → 2xx : fermer, dire le solde LU de la réponse, RELIRE l'état sur le graphe · refus : la phrase SERVIE dans la
         // feuille, qui reste ouverte · échec réseau (`responseCode == 0`) : AUCUNE phrase (G-D5). Design `Tools/gestes-30/DESIGN.md`.
 
         private void OuvrirLaFeuille(SpecDeGeste spec, CibleDeGeste cible)
@@ -1196,37 +1243,46 @@ namespace MafiaCleanCity.Operational
             gesteEnCours = true;
             try   // revue ⊥ m5 : le drapeau retombe même si l'écran meurt pendant la relecture
             {
-                bool ok = false; long code = 0; string erreur = null;
+                bool ok = false; long code = 0; string erreur = null, solde = null;
                 if (spec == ChaineDApproGestes.Reconstruction)
                     yield return client.PostOperationalRoutesRebuild(token, cible.Id, new PostOperationalRoutesRebuildBody { mode = mode.Id },
-                        _ => ok = true, (c, m) => { code = c; erreur = m; });
+                        dto => { ok = true; solde = dto.cash_cents_after; }, (c, m) => { code = c; erreur = m; });
                 else
                     yield return client.PostSupplyChainLegsMaintain(token, cible.Id, new PostSupplyChainLegsMaintainBody { mode = mode.Id },
-                        _ => ok = true, (c, m) => { code = c; erreur = m; });
+                        dto => { ok = true; solde = dto.cash_cents_after; }, (c, m) => { code = c; erreur = m; });
                 if (!ok)
                 {
                     TraiterLEchecDuGeste(code, erreur, client.DernierePhraseDeRefus);
                     yield break;
                 }
-                AppliquerLeSucces(mode);
-                // l'après-geste se RELIT (E2 : les deux bandes sont re-dérivées à chaque lecture) — « en entretien » (quand servi) ou « contournée », jamais les deux ; la route « Ouverte » ET « En reconstruction »
+                AppliquerLeSucces(mode, solde);
+                // l'état d'après-geste se RELIT (les deux bandes sont re-dérivées à chaque lecture) — « en entretien » (quand servi) ou « contournée », jamais les deux ; la route « Ouverte » ET « En reconstruction »
                 yield return RechargerChaine();
             }
             finally { gesteEnCours = false; }
         }
 
-        /// <summary>Un 2xx : la feuille se ferme ; une décision STRUCTURELLE est dépensée localement (`JetonDeStructure.DepenseLocalement` : `Utilises` seul, jamais un cap fabriqué — TD-1080).</summary>
-        private void AppliquerLeSucces(ModeDeGeste mode)
+        /// <summary>Un 2xx : la feuille se ferme ; une décision STRUCTURELLE est dépensée localement (`JetonDeStructure.DepenseLocalement` : `Utilises` seul, jamais un cap fabriqué — TD-1080).
+        /// L'argent est parti : le solde SERVI se dit tout de suite, sans attendre la relecture du graphe.</summary>
+        private void AppliquerLeSucces(ModeDeGeste mode, string solde)
         {
             FermerLaFeuille();
             if (mode != null && mode.Structurel) JetonDeStructure.DepenseLocalement();
-            OublierLeSolde();                    // ce geste a payé aussi : « Il vous reste … » serait faux
+            OublierLeSolde();                    // l'ancienne ligne date d'avant ce débit
+            SoldeApresCommande = solde;
+            RendreSolde();
             RelectureDuPortefeuille.Demander();
         }
 
+        /// <summary>Seul un refus (4xx) assure que rien n'a été débité. Tout autre échec (réponse perdue ou coupée, 5xx) laisse le doute : l'ancien solde est oublié.</summary>
+        private void OublierLeSoldeSiLeDebitEstDouteux(long code)
+        {
+            if (code < 400 || code >= 500) OublierLeSolde();
+        }
+
         /// <summary>Un refus n'est QUE la phrase servie (`RefusServi.Phrase`, lue par le client) : `responseCode == 0` (réseau, corps vide) n'est PAS un refus — la feuille reste ouverte, sans phrase (G-D5).
-        /// Aucune phrase du client à la place : le manque d'argent est un 409 `INSUFFICIENT_FUNDS` dont la clé `error.funds.insufficient` est servie par BACK-1 (`lot/couts-30` @87820327, pas encore sur la pile) — sa phrase
-        /// vient du corps (`RefusServi.Phrase`), comme toute autre ; tant que la clé n'est pas servie, la feuille se tait.</summary>
+        /// Aucune phrase du client à la place : le manque d'argent est un 409 `INSUFFICIENT_FUNDS` dont la clé `error.funds.insufficient` est servie par BACK-1 (`lot/couts-30` @87820327) — sa phrase
+        /// vient du corps (`RefusServi.Phrase`), comme toute autre ; sur une pile ancienne qui ne sert pas la clé, la feuille se tait.</summary>
         public static string PhraseDeRefusAMontrer(long code, string phraseServie)
         {
             if (code == 0) return null;
@@ -1237,6 +1293,7 @@ namespace MafiaCleanCity.Operational
         {
             DernierCodeErreur = code;
             DerniereErreur = $"{code}: {message}";   // TECHNIQUE : jamais affichée
+            OublierLeSoldeSiLeDebitEstDouteux(code);
             if (feuille != null) feuille.MontrerRefus(PhraseDeRefusAMontrer(code, phraseServie));
         }
 
@@ -1265,7 +1322,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>Un geste (de mode `mode`) a RÉUSSI et le graphe relu est `relu` : la feuille se ferme, une décision structurelle est dépensée localement, la chaîne est rendue sur ce corps.</summary>
         public void ReussirPourTest(GetSupplyChainGraphResponseDto relu, ModeDeGeste mode = null)
         {
-            AppliquerLeSucces(mode);
+            AppliquerLeSucces(mode, null);
             RendrePourTestChaine(relu, BatimentsServis);
         }
 
@@ -1318,6 +1375,8 @@ namespace MafiaCleanCity.Operational
             corpsLe.preferredHeight = 0f;
             corpsGo.AddComponent<RectMask2D>();
             corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
+            corps.Racine = racinePleinEcran;
+            racine.AddComponent<SuiviDeLaCoupe>().Corps = corps;   // le seuil se relit quand le rect de la racine change
             GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
             var contenuCorps = (RectTransform)contenuGo.transform;
             corps.Contenu = contenuCorps;
@@ -1534,11 +1593,31 @@ namespace MafiaCleanCity.Operational
     /// demande (le corps défile). Quand le corps défile, la fenêtre de la chaîne prend TOUT son contenu et son défilement s'éteint : un seul défilement, jamais deux
     /// imbriqués (juge ㉚ r2 F1). Et si la première ligne de la chaîne passe de peu sous le bas du corps, les trois blancs qui la précèdent se resserrent pour qu'elle
     /// s'ouvre entière. Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte jusqu'ici), sans `LateUpdate` (G10, liste
-    /// fermée).</summary>
+    /// fermée).
+    /// COUPE-APPRO (design `2026-12-24-coupe-ouverture.md` §5) : à 16:9 ou plus court, sous le chrome (<see cref="Cede"/>), l'en-tête « La chaîne » ne s'affiche pas et les trois
+    /// blancs sont à leur plancher, pour que la première carte s'ouvre sans glisser. Au-dessus du seuil, rien ne bouge.</summary>
     public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
     {
-        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, PremiereLigne;
+        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, ResumeDeTete, PremiereLigne;
         public VerticalLayoutGroup Pile, ContenuFenetre;
+        public RectTransform Racine;
+
+        /// <summary>Le seuil, recopié du lot commun (TD-2174) : un chrome au-dessus (`TopInsetPx` publié) et une racine pas plus haute que 16:9, à 0,5 unité près.</summary>
+        public bool Cede
+        {
+            get
+            {
+                if (Racine == null || MafiaCleanCity.Shell.ShellChrome.TopInsetPx <= 0f) return false;
+                Rect r = Racine.rect;
+                return r.width >= 1f && r.height >= 1f && r.height <= r.width * 16f / 9f + 0.5f;
+            }
+        }
+
+        /// <summary>Jamais depuis <see cref="SetLayoutVertical"/> : un `SetActive` pendant la passe de mise en page est interdit.</summary>
+        public void PoserLEntete()
+        {
+            if (Entete != null) Entete.gameObject.SetActive(!Cede);
+        }
         /// <summary>Les blancs de la maquette (unités du canvas) et le plancher sous lequel on ne les resserre pas.</summary>
         public float MargeDeTete, Ecart, MargeDeFenetre, Plancher;
 
@@ -1568,20 +1647,33 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Calculé depuis les blancs NOMINAUX (jamais depuis ceux déjà posés) : deux passes donnent le même résultat. Rien ne se resserre si la ligne tient, ni
-        /// si le resserrement ne suffirait pas à la faire tenir.</summary>
+        /// si le resserrement ne suffirait pas à la faire tenir — sauf sous le seuil (<see cref="Cede"/>), où les blancs sont toujours au plancher.</summary>
         private void Resserrer(float vue)
         {
-            if (Pile == null || ContenuFenetre == null) return;
-            bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
-            float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
-                        + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
-            float manque = bas - vue;
-            float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
-            float part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            if (Pile == null) return;
+            float part = 0f;
+            if (Cede) part = 1f;
+            else if (ContenuFenetre != null)
+            {
+                bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
+                float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
+                            + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
+                if (chaineRendue && ResumeDeTete != null) bas += LayoutUtility.GetPreferredHeight(ResumeDeTete) + ContenuFenetre.spacing;
+                float manque = bas - vue;
+                float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
+                part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            }
             Pile.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeTete, Plancher, part));
             Pile.spacing = Mathf.Lerp(Ecart, Plancher, part);
-            ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
+            if (ContenuFenetre != null) ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
         }
+    }
+
+    /// <summary>Posé sur la racine de ㉚ (jamais sur le corps, dont le rect change PENDANT la mise en page) : au changement de son rect, l'en-tête de la chaîne se repose sur le seuil.</summary>
+    public sealed class SuiviDeLaCoupe : MonoBehaviour
+    {
+        public CorpsAuMoinsPlein Corps;
+        private void OnRectTransformDimensionsChange() { if (Corps != null) Corps.PoserLEntete(); }
     }
 
     /// <summary>La fenêtre de la chaîne : un `ScrollRect` qui, ÉTEINT, rend le glissé et la molette à la page qui le porte (un `ScrollRect` sans course les avalerait, et la page
@@ -1713,21 +1805,23 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>Formatage GÉNÉRIQUE d'un littéral de domaine back (ex. "PYRALIN",
-        /// "VERDANT_ROOT_EXTRACT") en titre lisible — PAS une table de noms par précurseur
-        /// (aucune mesurée au-delà de "PYRALIN"→"Pyralin"). Transforme les soulignés en espaces et
-        /// met chaque mot en casse Titre. NON confirmé sur un nom à plusieurs mots — seule la
-        /// forme à un mot (Pyralin) est réellement mesurée.</summary>
+        /// <summary>Le nom du précurseur : la clé servie `building.precursor.&lt;type&gt;`, repli au FR servi (atelier 39). Même règle que
+        /// `LaSuite.NomDuPrecurseur` (Shell, que cette assembly ne référence pas). Absent : « ? » ; hors domaine : « — », jamais la valeur brute.</summary>
         public static string TitreLisible(string type)
         {
-            if (string.IsNullOrEmpty(type)) return "?";
-            string[] mots = type.Split('_');
-            for (int i = 0; i < mots.Length; i++)
+            if (string.IsNullOrWhiteSpace(type)) return "?";
+            string repli;
+            switch (type.Trim().ToLowerInvariant())
             {
-                if (mots[i].Length == 0) continue;
-                mots[i] = char.ToUpperInvariant(mots[i][0]) + mots[i].Substring(1).ToLowerInvariant();
+                case "pyralin": repli = "Pyralin"; break;
+                case "thalmite": repli = "Thalmite"; break;
+                case "garnet_salt": repli = "Sel de grenat"; break;
+                case "verdant_root_extract": repli = "Racine verdoyante"; break;
+                case "lull_resin": repli = "Résine de lull"; break;
+                case "glass_lily": repli = "Lys de verre"; break;
+                default: return "—";
             }
-            return string.Join(" ", mots);
+            return Libelle.ParValeur("building", "precursor", type, repli);
         }
     }
 
@@ -1739,8 +1833,14 @@ namespace MafiaCleanCity.Operational
     /// (égal à l'octet, apostrophes typographiques comprises — vérifié par la revue ⊥ du 11/11).</summary>
     public static class ChaineDApproGraphe
     {
-        /// <summary>Le rang d'affichage d'une bande : 0 = la pire. Hors domaine ⇒ 4 (en dernier, jamais confondu avec une bande connue).</summary>
+        /// <summary>Le rang d'affichage d'une bande : 0 = la pire. Hors domaine ⇒ 4 (jamais confondu avec une bande connue ; sa PLACE dans la liste est `OrdreDeBande`).</summary>
         public const int RangHorsDomaine = 4;
+
+        /// <summary>Le rang des bandes sans blocage (`silent` / `fresh`) : dites par la ligne de résumé, sans pilule.</summary>
+        public const int RangSansBlocage = 3;
+
+        /// <summary>La place d'un rang dans la liste : une bande hors domaine se range AVANT les bandes sans blocage (après la ligne de résumé, elle se lirait « Rien ne bloque »). La teinte reste celle du rang.</summary>
+        private static int OrdreDeBande(int rang) => rang == RangSansBlocage ? RangHorsDomaine + 1 : rang;
 
         public static int RangPression(string bucket)
         {
@@ -1868,7 +1968,7 @@ namespace MafiaCleanCity.Operational
         private static readonly System.Globalization.CompareInfo Francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
         private static int ParNom(string a, string b) => Francais.Compare(a ?? "", b ?? "", System.Globalization.CompareOptions.None);
 
-        /// <summary>Les maillons dans l'ordre d'affichage : rang de bande (pire → meilleure), puis nom AFFICHÉ (fr-FR), puis l'id (ordre
+        /// <summary>Les maillons dans l'ordre d'affichage : rang de bande (pire → meilleure, hors domaine avant `silent`), puis nom AFFICHÉ (fr-FR), puis l'id (ordre
         /// TOTAL : deux bâtiments détruits ont le même nom). Liste vide si rien n'est servi.</summary>
         public static List<Maillon> Maillons(SupplyChainNodeDto[] nodes, IReadOnlyDictionary<string, BatimentPossedeDto> parId)
         {
@@ -1890,7 +1990,7 @@ namespace MafiaCleanCity.Operational
             }
             l.Sort((a, b) =>
             {
-                int c = a.Rang.CompareTo(b.Rang);
+                int c = OrdreDeBande(a.Rang).CompareTo(OrdreDeBande(b.Rang));
                 if (c == 0) c = ParNom(a.Nom, b.Nom);
                 if (c == 0) c = string.CompareOrdinal(a.Id, b.Id);
                 return c;
@@ -1898,7 +1998,7 @@ namespace MafiaCleanCity.Operational
             return l;
         }
 
-        /// <summary>Les liaisons dans l'ordre d'affichage : rang de dette (Rompu → Entretenu), puis origine, puis destination (noms affichés),
+        /// <summary>Les liaisons dans l'ordre d'affichage : rang de dette (Rompu → Entretenu, hors domaine avant `fresh`), puis origine, puis destination (noms affichés),
         /// puis `leg_id`.</summary>
         public static List<Liaison> Liaisons(SupplyChainLegDto[] legs, IReadOnlyDictionary<string, BatimentPossedeDto> parId)
         {
@@ -1921,7 +2021,7 @@ namespace MafiaCleanCity.Operational
             }
             l.Sort((a, b) =>
             {
-                int c = a.Rang.CompareTo(b.Rang);
+                int c = OrdreDeBande(a.Rang).CompareTo(OrdreDeBande(b.Rang));
                 if (c == 0) c = ParNom(a.Origine, b.Origine);
                 if (c == 0) c = ParNom(a.Destination, b.Destination);
                 if (c == 0) c = string.CompareOrdinal(a.Id, b.Id);
@@ -1994,7 +2094,7 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>Le mot d'un état de route : clé = la VALEUR servie `routes[].state` (`appro.etat_route.active|saturated|severed`, noms recopiés du CODE de BACK-1 `lot/td-1038-etat-route` @3d627b2b, V15 — pas encore sur la pile, TD-1048 ; jamais `appro.sinuosite.severed`, pas de `draft`) ; hors domaine ⇒ le mot générique.</summary>
+        /// <summary>Le mot d'un état de route : clé = la VALEUR servie `routes[].state` (`appro.etat_route.active|saturated|severed`, noms recopiés du CODE de BACK-1 `lot/td-1038-etat-route` @3d627b2b, V15 ; jamais `appro.sinuosite.severed`, pas de `draft`) ; hors domaine ⇒ le mot générique.</summary>
         public static string MotEtatDeRoute(string state)
         {
             switch (state)

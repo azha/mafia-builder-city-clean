@@ -35,6 +35,19 @@ namespace MafiaCleanCity.Operational.Tests
         // Mots servis comparés à du français : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
         [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
+        // Les marges du chrome sont un global qui fuit d'une classe à l'autre, et le seuil de COUPE-APPRO les lit : chaque test part hors shell (0, 0) et rend ce qu'il a trouvé.
+        private float hautAvant, basAvant;
+
+        [SetUp]
+        public void PartirHorsShell()
+        {
+            hautAvant = MafiaCleanCity.Shell.ShellChrome.TopInsetPx;
+            basAvant = MafiaCleanCity.Shell.ShellChrome.BottomInsetPx;
+            MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, 0f);
+        }
+
+        [TearDown] public void RendreLesMarges() => MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
+
         private GameObject hostGo;
         private HashSet<int> ecransAvant = new HashSet<int>();
 
@@ -518,6 +531,41 @@ namespace MafiaCleanCity.Operational.Tests
                 "(m-49 : aucun bouton actif, seulement une note système)");
         }
 
+        /// <summary>Les deux usages et « est en route » passent par le catalogue : valeurs injectées DIFFÉRENTES du repli, clés écrites en
+        /// clair (`ValeurAttendue` retomberait sur le repli). Un des trois sites redevenu littéral nu rougit ici, pas en E2.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproE2b_UsageEtCommande_SontLusAuCatalogue()
+        {
+            var ecran = MonterEcran();
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            {
+                { "appro.bloc.pour_le_brindle", "usage servi brindle" },
+                { "appro.bloc.sert_a_la_production", "usage servi production" },
+                { "appro.bloc.est_en_route", "commande servie" },
+            });
+
+            ecran.RendrePourTest(CorpsFabrique());
+            yield return null;
+            Assert.AreEqual("usage servi brindle", ValeurDeLaLigne("a_quoi_ca_sert"), "PYRALIN : appro.bloc.pour_le_brindle");
+
+            GetOperationalPrecursorsResponseDto autre = CorpsFabrique();
+            autre.precursor_type = "THALMITE";
+            ecran.RendrePourTest(autre);
+            yield return null;   // `ViderLaFiche` détruit en différé : sans cette frame, l'ancienne ligne serait lue
+            Assert.AreEqual("usage servi production", ValeurDeLaLigne("a_quoi_ca_sert"), "autre type : appro.bloc.sert_a_la_production");
+
+            ecran.RendrePourTest(CorpsFabrique(enCours: true, penurie: false));
+            yield return null;
+            Assert.AreEqual("commande servie", ValeurDeLaLigne("la_commande"), "commande en cours : appro.bloc.est_en_route");
+        }
+
+        private string ValeurDeLaLigne(string idStable)
+        {
+            Transform ligne = Trouver(Trouver(RacineEcran().transform, "Fiche"), "Ligne_" + idStable);
+            Assert.IsNotNull(ligne, "ligne absente du bon : " + idStable);
+            return Trouver(ligne, "Valeur").GetComponent<TMPro.TextMeshProUGUI>().text;
+        }
+
         [UnityTest]
         public IEnumerator EcranApproE3_ChaineVide_AfficheUnMessageHonnetePasUneListeFabriquee()
         {
@@ -557,6 +605,26 @@ namespace MafiaCleanCity.Operational.Tests
                     @params = new MafiaCleanCity.Shell.NomDeBatimentParamsDto { enseigne = enseigne, district = "La Lisière", block = block },
                 },
             };
+
+        private static MafiaCleanCity.Shell.BatimentPossedeDto Site(string id, string type) =>
+            new MafiaCleanCity.Shell.BatimentPossedeDto { building = id, operational_type = type, lieutenant_ids = new[] { "lt-" + id } };
+
+        /// <summary>CRICK-APPRO — sur quel bâtiment ㉚ s'ouvre : une raffinerie ou une presse suffit, un labo passe devant. Hors réseau.</summary>
+        [Test]
+        public void EcranApproB1_UneRaffinerieOuUnePresseSuffit_LeLaboDAbord()
+        {
+            Assert.AreEqual("r", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("r", "refinery") })?.building, "raffinerie seule");
+            Assert.AreEqual("p", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("p", "press_house") })?.building, "presse seule");
+            foreach (string labo in new[] { "lab", "specialized_lab" })
+            {
+                var choisi = ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("r", "refinery"), Site("l", labo) });
+                Assert.AreEqual("l", choisi?.building, "raffinerie listée AVANT : " + labo + " l'emporte");
+                CollectionAssert.AreEqual(new[] { "lt-l" }, choisi.lieutenant_ids, "les lieutenants sont ceux du bâtiment choisi");
+            }
+            Assert.AreEqual("l", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("p", "press_house"), Site("l", "lab") })?.building,
+                "presse listée AVANT : le labo l'emporte");
+            Assert.IsNull(ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("g", "grow_house") }), "grow_house seul : rien ne cuisine");
+        }
 
         private static MafiaCleanCity.Shell.BatimentPossedeDto[] BatimentsDuCadre() => new[]
         {
@@ -614,7 +682,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>G1 — l'ORDRE et l'EFFET : les noms SERVIS, dans l'ordre du cadre (bande de la pire à la meilleure, puis nom affiché), chaque
-        /// maillon dit sa bande ; les liaisons idem (Rompu → Entretenu). CONTRÔLE : le corps est donné brouillé — un rendu dans l'ordre servi
+        /// maillon dit sa bande (`silent` : par la ligne de résumé) ; les liaisons idem (Rompu → Entretenu). CONTRÔLE : le corps est donné brouillé — un rendu dans l'ordre servi
         /// rougirait. Et la phrase provisoire de TD-985 n'apparaît plus.</summary>
         [UnityTest]
         public IEnumerator EcranApproG1_Cadre154_LesMaillonsEtLesLiaisonsDansLOrdreDuCadre_AvecLeursBandes()
@@ -634,8 +702,9 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.AreEqual(
                 new[] { ValeurAttendue.Cle("appro.pression.critical", "Ne livre plus"), ValeurAttendue.Cle("appro.pression.warm", "Engorgé"),
                         ValeurAttendue.Cle("appro.pression.warm", "Engorgé"), ValeurAttendue.Cle("appro.pression.mild", "Ça commence à s’accumuler"),
-                        ValeurAttendue.Cle("appro.pression.silent", "Rien ne bloque") },
-                maillons.ConvertAll(m => TexteDe(m, "Mot")), "chaque maillon dit sa bande, par la clé de sa VALEUR servie");
+                        null },
+                maillons.ConvertAll(m => TexteDe(m, "Mot")), "chaque maillon dit sa bande, par la clé de sa VALEUR servie ; `silent` n'a pas de pilule");
+            Assert.AreEqual(ValeurAttendue.Cle("appro.pression.silent", "Rien ne bloque"), contenu.Find("ResumeMaillons").GetComponent<TMPro.TextMeshProUGUI>().text);
 
             var liaisons = new List<Transform>();
             foreach (Transform t in contenu) if (t.name == "Liaison" || t.name == "LiaisonContournee") liaisons.Add(t);
@@ -644,8 +713,9 @@ namespace MafiaCleanCity.Operational.Tests
                 liaisons.ConvertAll(l => TexteDe(l, "Origine")), "les liaisons : dette (Rompu → Entretenu)");
             CollectionAssert.AreEqual(
                 new[] { ValeurAttendue.Cle("appro.dette.fractured", "Rompu"), ValeurAttendue.Cle("appro.dette.stressed", "Tient à peine"),
-                        ValeurAttendue.Cle("appro.dette.accruing", "L’entretien prend du retard"), ValeurAttendue.Cle("appro.dette.fresh", "Entretenu") },
+                        ValeurAttendue.Cle("appro.dette.accruing", "L’entretien prend du retard"), null },
                 liaisons.ConvertAll(l => TexteDe(l, "Mot")));
+            Assert.AreEqual(ValeurAttendue.Cle("appro.dette.fresh", "Entretenu"), contenu.Find("ResumeLiaisons").GetComponent<TMPro.TextMeshProUGUI>().text);
 
             CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.Cle("appro.titre.la_chaine", "La chaîne"), "l'en-tête du cadre remplace « LA CHAÎNE, EN REMONTANT »");
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, ValeurAttendue.De("appro", "bloc", "LA CHAÎNE, EN REMONTANT"));
@@ -826,6 +896,19 @@ namespace MafiaCleanCity.Operational.Tests
         public IEnumerator EcranApproG9_SurUnEcranCourt_LaPremiereCarteSOuvreEntiere_UnSeulDefilement()
         {
             ServirLeNomDesBatiments();
+            yield return SurUnEcranCourt(GrapheDuCadre());
+        }
+
+        /// <summary>G9 bis — toute la chaîne `silent` : la ligne de résumé précède la première carte, et compte dans ce qui doit tenir.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG9b_SurUnEcranCourt_AvecLeResumeDeTete_LaPremiereCarteSOuvreEntiere()
+        {
+            ServirLeNomDesBatiments();
+            yield return SurUnEcranCourt(Graphe(new[] { Noeud("b1501", "silent"), Noeud("b1502", "silent") }, new SupplyChainLegDto[0]));
+        }
+
+        private IEnumerator SurUnEcranCourt(GetSupplyChainGraphResponseDto graphe)
+        {
             hostGo = new GameObject("ToileG9", typeof(Canvas));
             hostGo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             var toile = (RectTransform)hostGo.transform;
@@ -836,7 +919,7 @@ namespace MafiaCleanCity.Operational.Tests
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
             var ecran = hote.AddComponent<ChaineDApproScreenController>();
             ecran.SetMountParent(toile);
-            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());
+            ecran.RendrePourTestChaine(graphe, BatimentsDuCadre());
             ecran.RendrePourTest(CorpsFabrique());
             for (int f = 0; f < 4; f++) yield return null;
             Canvas.ForceUpdateCanvases();
@@ -862,30 +945,222 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(Trouver(racine, "FenetreChaine").GetComponent<DefilementEffacable>().Eteint, "F1 : le seul défilement est celui de la page");
         }
 
-        /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le
-        /// rang DERNIER (après `silent` / `fresh`). CONTRÔLE : les valeurs connues gardent leur mot et leur rang.</summary>
+        // ═══ COUPE-APPRO (design `2026-12-24-coupe-ouverture.md` §6) ══════════════════════════════════
+
+        /// <summary>De haut à haut, dans les unités de `Corps`, liste au repos : premier maillon − `Corps`. Attend la passe de mise en page (les rendus précédents sont détruits en différé).</summary>
+        private IEnumerator MesurerLePremierMaillon(Transform racine, List<float> distances)
+        {
+            for (int f = 0; f < 6; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+            var corps = (RectTransform)Trouver(racine, "Corps");
+            var coins = new Vector3[4];
+            ((RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0]).GetWorldCorners(coins);
+            distances.Add(corps.rect.yMax - corps.InverseTransformPoint(coins[1]).y);
+        }
+
+        private static void RendreLeMondeDeLaCoupe(ChaineDApproScreenController ecran)
+        {
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());
+            ecran.RendrePourTest(CorpsFabrique());   // pénurie comprise : les blancs d'aujourd'hui sont alors nominaux à toutes les hauteurs
+        }
+
+        /// <summary>G10 — à 1920 sous le chrome, le premier maillon remonte de 286 u (en-tête « La chaîne » masqué, trois blancs au plancher) ; à 1921 et 2400, rien ne bouge.
+        /// LA RÉFÉRENCE est le même écran à 1920 SANS chrome (`inset` = 0 : rien ne cède, et la bande de scène de 21 % y dépasse de toute façon l'inset) ; la distance ne dépend pas de la hauteur.
+        /// CONTRÔLE : l'en-tête rallumé à 1920, la distance attendue est manquée.</summary>
         [UnityTest]
-        public IEnumerator EcranApproG7_UneBandeHorsDomaine_DitEtatInconnu_EtPasseEnDernier()
+        public IEnumerator EcranApproG10_A1920_LePremierMaillonRemonteDe286_EtRienAuDessus()
+        {
+            const float Retrait = 286f;
+            ServirLeNomDesBatiments();
+            var d = new List<float>();
+            using (var tel = new TelephoneDebout(1920))
+            {
+                MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, TelephoneDebout.BasDuChrome);
+                var ecran = tel.Monter<ChaineDApproScreenController>();
+                RendreLeMondeDeLaCoupe(ecran);
+                yield return MesurerLePremierMaillon(Trouver(tel.Cadre, "ChaineDApproRoot"), d);
+            }
+            float aujourdHui = d[0];
+            Assert.Greater(aujourdHui, Retrait, "anti-vacuité : le premier maillon est bien sous le bon");
+
+            foreach (int hauteur in new[] { 1920, 1921, 2400 })
+                using (var tel = new TelephoneDebout(hauteur))
+                {
+                    var ecran = tel.Monter<ChaineDApproScreenController>();
+                    RendreLeMondeDeLaCoupe(ecran);
+                    Transform racine = Trouver(tel.Cadre, "ChaineDApproRoot");
+                    float attendu = hauteur == 1920 ? aujourdHui - Retrait : aujourdHui;
+                    d.Clear();
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[0], 1f, "à " + hauteur);
+                    RendreLeMondeDeLaCoupe(ecran);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[1], 1f, "à " + hauteur + ", second rendu : le masquage se repose");
+                    if (hauteur != 1920) continue;
+
+                    // le seuil se relit quand le rect change, sans nouveau rendu
+                    Vector2 debout = tel.Cadre.sizeDelta;
+                    tel.Cadre.sizeDelta = new Vector2(TelephoneDebout.Largeur, TelephoneDebout.Largeur * 2400f / 1080f);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(aujourdHui, d[2], 1f, "1920 → 2400 : rien ne cède");
+                    tel.Cadre.sizeDelta = debout;
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[3], 1f, "2400 → 1920 : la cession revient");
+
+                    Trouver(racine, "EnteteChaine").gameObject.SetActive(true);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.Greater(Mathf.Abs(d[4] - attendu), 1f, "CONTRÔLE : complément coupé (en-tête rallumé), la mesure le voit");
+                }
+        }
+
+        /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le
+        /// rang de teinte à part ; dans la LISTE elle passe AVANT la ligne de résumé et les `silent` / `fresh` (RÉP-R3, R3-4). CONTRÔLE : les valeurs connues gardent leur mot et leur rang.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG7_UneBandeHorsDomaine_DitEtatInconnu_EtPasseAvantLeResume()
         {
             ServirLeNomDesBatiments();
             string inconnu = ValeurAttendue.De("commun", "repli", "état inconnu");
             Assert.AreEqual(inconnu, ChaineDApproGraphe.MotPression("boiling"));
             Assert.AreEqual(inconnu, ChaineDApproGraphe.MotDette("rusted"));
             Assert.AreEqual(ChaineDApproGraphe.RangHorsDomaine, ChaineDApproGraphe.RangPression("boiling"));
-            Assert.Greater(ChaineDApproGraphe.RangPression("boiling"), ChaineDApproGraphe.RangPression("silent"), "hors domaine : après la meilleure bande");
+            Assert.Greater(ChaineDApproGraphe.RangPression("boiling"), ChaineDApproGraphe.RangPression("silent"), "hors domaine : un rang à part (teinte), au-delà des connus");
             Assert.Greater(ChaineDApproGraphe.RangDette("rusted"), ChaineDApproGraphe.RangDette("fresh"));
             Assert.AreEqual(ValeurAttendue.Cle("appro.pression.silent", "Rien ne bloque"), ChaineDApproGraphe.MotPression("silent"), "CONTRÔLE : une valeur connue garde son mot");
 
             var ecran = MonterEcran();
             ecran.RendrePourTestChaine(new GetSupplyChainGraphResponseDto
             {
-                nodes = new[] { Noeud("b1501", "boiling"), Noeud("b1502", "silent") },
-                legs = new SupplyChainLegDto[0], routes = new SupplyChainRouteDto[0],
+                nodes = new[] { Noeud("b1501", "silent"), Noeud("b1502", "boiling") },
+                legs = new[] { Lien("l1", "b1501", "b1502", "fresh"), Lien("l2", "b1503", "b1504", "rusted") },
+                routes = new SupplyChainRouteDto[0],
             }, BatimentsDuCadre());
             yield return null;
-            var mots = Enfants(ContenuDeLaChaine(), "Maillon").ConvertAll(m => TexteDe(m, "Mot"));
-            CollectionAssert.AreEqual(new[] { ValeurAttendue.Cle("appro.pression.silent", "Rien ne bloque"), inconnu }, mots, "la bande inconnue est rendue en DERNIER");
+            CollectionAssert.AreEqual(
+                new[] { "TitronMaillons", "Maillon|" + inconnu, "ResumeMaillons|" + Silencieux, "Maillon|",
+                        "TitronLiaisons", "Liaison|" + inconnu, "ResumeLiaisons|" + Entretenu, "Liaison|" },
+                SuiteDeLaChaine(), "R3-4 : l'inconnue avec sa pilule, puis la ligne, puis le `silent` / `fresh`");
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, "boiling", "jamais la valeur brute");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, "rusted", "jamais la valeur brute");
+        }
+
+        // ═══ RÉP-R3 — « Rien ne bloque » / « Entretenu » dit UNE fois ═══════════════════════════════
+
+        private static string Silencieux => ValeurAttendue.Cle("appro.pression.silent", "Rien ne bloque");
+        private static string Entretenu => ValeurAttendue.Cle("appro.dette.fresh", "Entretenu");
+
+        /// <summary>Les enfants DIRECTS de la chaîne, dans l'ordre : un titron par son nom, un résumé « nom|texte », une carte « nom|mot de sa pilule » (vide : pas de pilule).</summary>
+        private List<string> SuiteDeLaChaine()
+        {
+            var l = new List<string>();
+            foreach (Transform t in ContenuDeLaChaine())
+                if (t.name.StartsWith("Titron")) l.Add(t.name);
+                else if (t.name.StartsWith("Resume")) l.Add(t.name + "|" + t.GetComponent<TMPro.TextMeshProUGUI>().text);
+                else l.Add(t.name + "|" + (Trouver(t, "Etat") != null ? TexteDe(Trouver(t, "Etat"), "Mot") : ""));
+            return l;
+        }
+
+        /// <summary>Combien de textes RENDUS de la chaîne disent exactement ce mot (`RenderedTexts` cumule les rendus, pas l'arbre).</summary>
+        private int FoisALEcran(string mot)
+        {
+            int n = 0;
+            foreach (TMPro.TextMeshProUGUI t in ContenuDeLaChaine().GetComponentsInChildren<TMPro.TextMeshProUGUI>()) if (t.text == mot) n++;
+            return n;
+        }
+
+        private static GetSupplyChainGraphResponseDto Graphe(SupplyChainNodeDto[] nodes, SupplyChainLegDto[] legs) =>
+            new GetSupplyChainGraphResponseDto { nodes = nodes, legs = legs, routes = new SupplyChainRouteDto[0] };
+
+        /// <summary>R3-1 — cinq maillons `silent` et cinq liaisons `fresh` : le mot UNE fois par section, zéro pilule ; la ligne est un texte nu à la teinte du rang.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproR3_1_ToutSansBlocage_LeMotUneFoisParSection_ZeroPilule()
+        {
+            ServirLeNomDesBatiments();
+            var ecran = MonterEcran();
+            var nodes = new SupplyChainNodeDto[5];
+            var legs = new SupplyChainLegDto[5];
+            for (int i = 0; i < 5; i++)
+            {
+                nodes[i] = Noeud("b150" + (i + 1), "silent");
+                legs[i] = Lien("l" + i, "b150" + (i + 1), "b1501", "fresh");
+            }
+            ecran.RendrePourTestChaine(Graphe(nodes, legs), BatimentsDuCadre());
+            yield return null;
+            CollectionAssert.AreEqual(
+                new[] { "TitronMaillons", "ResumeMaillons|" + Silencieux, "Maillon|", "Maillon|", "Maillon|", "Maillon|", "Maillon|",
+                        "TitronLiaisons", "ResumeLiaisons|" + Entretenu, "Liaison|", "Liaison|", "Liaison|", "Liaison|", "Liaison|" },
+                SuiteDeLaChaine());
+            Assert.AreEqual(1, FoisALEcran(Silencieux), "« Rien ne bloque » une fois");
+            Assert.AreEqual(1, FoisALEcran(Entretenu), "« Entretenu » une fois");
+            foreach (string nom in new[] { "ResumeMaillons", "ResumeLiaisons" })
+            {
+                Transform r = ContenuDeLaChaine().Find(nom);
+                // jamais `childCount` : en gras, TMP se crée un enfant `TMP SubMeshUI` au premier rendu (TD-1455)
+                Assert.IsEmpty(r.GetComponentsInChildren<Image>(true), nom + " : un texte simple, aucune Image");
+                Assert.IsNull(Trouver(r, MafiaCleanCity.Shell.Filets.NomConteneur), nom + " : sans cadre");
+                Assert.AreEqual(ChaineDApproGraphe.TeinteDeRang(ChaineDApproGraphe.RangSansBlocage).Resoudre(),
+                    r.GetComponent<TMPro.TextMeshProUGUI>().color, nom + " : la teinte du rang");
+            }
+        }
+
+        /// <summary>R3-2 — `critical`, `mild`, `silent`, `silent` : deux pilules, la ligne, deux maillons nus, dans cet ordre de fratrie. Idem liaisons.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproR3_2_DeuxPilules_PuisLaLigne_PuisDeuxCartesNues()
+        {
+            ServirLeNomDesBatiments();
+            var ecran = MonterEcran();
+            ecran.RendrePourTestChaine(Graphe(
+                new[] { Noeud("b1501", "silent"), Noeud("b1502", "critical"), Noeud("b1503", "silent"), Noeud("b1504", "mild") },
+                new[] { Lien("l1", "b1501", "b1502", "fresh"), Lien("l2", "b1502", "b1503", "fractured"),
+                        Lien("l3", "b1503", "b1504", "fresh", contournee: true), Lien("l4", "b1504", "b1505", "accruing") }), BatimentsDuCadre());
+            yield return null;
+            CollectionAssert.AreEqual(
+                new[] { "TitronMaillons", "Maillon|" + ValeurAttendue.Cle("appro.pression.critical", "Ne livre plus"),
+                        "Maillon|" + ValeurAttendue.Cle("appro.pression.mild", "Ça commence à s’accumuler"), "ResumeMaillons|" + Silencieux, "Maillon|", "Maillon|",
+                        "TitronLiaisons", "Liaison|" + ValeurAttendue.Cle("appro.dette.fractured", "Rompu"),
+                        "Liaison|" + ValeurAttendue.Cle("appro.dette.accruing", "L’entretien prend du retard"), "ResumeLiaisons|" + Entretenu },
+                SuiteDeLaChaine().GetRange(0, 10));
+            Assert.AreEqual(12, SuiteDeLaChaine().Count, "puis les deux liaisons `fresh`");
+            CollectionAssert.AreEquivalent(new[] { "Liaison|", "LiaisonContournee|" }, SuiteDeLaChaine().GetRange(10, 2), "nues, la contournée comprise");
+        }
+
+        /// <summary>R3-3 — aucune carte sans blocage : la ligne est absente, dans les deux sections.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproR3_3_SansCarteSansBlocage_AucuneLigneDeResume()
+        {
+            ServirLeNomDesBatiments();
+            var ecran = MonterEcran();
+            ecran.RendrePourTestChaine(Graphe(new[] { Noeud("b1501", "warm") }, new[] { Lien("l1", "b1501", "b1502", "stressed") }), BatimentsDuCadre());
+            yield return null;
+            CollectionAssert.AreEqual(
+                new[] { "TitronMaillons", "Maillon|" + ValeurAttendue.Cle("appro.pression.warm", "Engorgé"),
+                        "TitronLiaisons", "Liaison|" + ValeurAttendue.Cle("appro.dette.stressed", "Tient à peine") },
+                SuiteDeLaChaine());
+            Assert.AreEqual(0, FoisALEcran(Silencieux));
+            Assert.AreEqual(0, FoisALEcran(Entretenu));
+        }
+
+        /// <summary>NOMMER §3 — dans les 3 états, le titre du bandeau est le mot du menu ; l'état se dit au sous-titre.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproT1_LeTitreEstLeMotDuMenu_DansLesTroisEtats()
+        {
+            var ecran = MonterEcran();
+            string menu = ValeurAttendue.Cle("plus.entree.la_chaine_d_appro", "La chaîne d’appro");
+            var etats = new[]
+            {
+                (CorpsFabrique(penurie: false), "Sans elle, aucun labo ne rallume. Le fournisseur, lui, a ses humeurs."),
+                (CorpsFabrique(enCours: true, penurie: false), "Elle est payée et partie. Il n'y a plus qu'à attendre."),
+                (CorpsFabrique(arrivee: true, penurie: false), "Le stock est reconstitué. Vous pouvez commander à nouveau."),
+            };
+            foreach (var (corps, sousTitre) in etats)
+            {
+                ecran.RendrePourTest(corps);
+                yield return null;
+                Transform bandeau = RacineEcran().transform.Find("Entete");
+                Assert.AreEqual(menu, TexteDe(bandeau, "Titre"));
+                Assert.AreEqual(ValeurAttendue.De("appro", "sous_titre", sousTitre), TexteDe(bandeau, "SousTitre"), "l'état au sous-titre");
+                foreach (string ancien in new[] { "Commander de la matière première", "La commande est en route", "La commande est arrivée" })
+                    CollectionAssert.DoesNotContain(ecran.RenderedTexts, ValeurAttendue.De("appro", "titre", ancien));
+            }
         }
 
         /// <summary>G6 — les clés : chaque mot NEUF de la chaîne et du fournisseur, s'il n'est pas servi, est dans la DetteDatee de ZeroRepli
