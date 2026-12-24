@@ -478,6 +478,16 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>POST /v1/operational/grow-house/:id/send-harvest { to_building_id } — toute la récolte du type que consomme la
+        /// destination part, sur-le-champ et sans frais.</summary>
+        public IEnumerator SendHarvest(string growHouseId, string toBuildingId, string bearer, Action<ActionOutcome> done)
+        {
+            string body = JsonUtility.ToJson(new SendHarvestRequestDto { to_building_id = toBuildingId });
+            return Post(Url($"grow-house/{growHouseId}/send-harvest"), body, bearer,
+                json => JsonUtility.FromJson<SendHarvestEnvelope>(json)?.payload?.data?.to_building_id,
+                done);
+        }
+
         // ----------------------------------------------------------- wallet (affordability gate)
 
         /// <summary>
@@ -537,6 +547,7 @@ namespace MafiaCleanCity.Operational
             if (dto != null)
             {
                 dto.TypesOuvrablesServis = corps != null && corps.Contains("\"convertible_types\"");
+                dto.PousseServie = corps != null && corps.Contains("\"grow_session\"");
                 dto.CoutsDOuverture = MafiaCleanCity.I18n.VariablesDeRefus.LireObjetPlat(corps, "conversion_cost_cents_by_type");
             }
             return dto;

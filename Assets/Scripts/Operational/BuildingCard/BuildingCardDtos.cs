@@ -150,7 +150,36 @@ namespace MafiaCleanCity.Operational
         /// <summary>Devis d'entretien en centimes (chaîne), vrai au jour de jeu de la lecture : se montre COLLÉ à l'échéance
         /// (`days_until_maintenance_due`). Absent quand le geste serait refusé ⇒ aucun montant.</summary>
         public string maintenance_cost_cents;
+
+        // ----- RÉCOLTE-FICHE — serre seulement (les deux clés, toujours ensemble) -----
+        public string grow_session;                    // la pousse non terminée, ou null
+        public HarvestStockEntryDto[] harvest_stock;   // les précurseurs cultivables tenus ici, `[]` si aucun
+        /// <summary>Forme G : `grow_session` est-il dans le corps SERVI ? JsonUtility confond absent et nul (`BuildingCardClient.LireFiche`).</summary>
+        public bool PousseServie { get; set; }
     }
+
+    [Serializable]
+    public class HarvestStockEntryDto
+    {
+        public string precursor_type;   // en MAJUSCULES (`LULL_RESIN`)
+        public string stock_band;       // bande de la somme, jamais la quantité
+        /// <summary>`[]` tant que la serre n'est pas en service, ou si aucun bâtiment en service ne s'en sert.</summary>
+        public HarvestDestinationDto[] destinations;
+    }
+
+    [Serializable]
+    public class HarvestDestinationDto
+    {
+        public string building;              // uuid — le `to_building_id` de l'envoi
+        public BuildingNameI18nDto name_i18n;
+    }
+
+    // POST /v1/operational/grow-house/:id/send-harvest { to_building_id } → { precursor_type, to_building_id, stock_band } (200).
+    // `stock_band` est la bande de la DESTINATION après l'envoi.
+    [Serializable] public class SendHarvestRequestDto { public string to_building_id; }
+    [Serializable] public class SendHarvestResultDto { public string precursor_type; public string to_building_id; public string stock_band; }
+    [Serializable] public class SendHarvestEnvelope { public SendHarvestResultPayload payload; }
+    [Serializable] public class SendHarvestResultPayload { public SendHarvestResultDto data; }
 
     // GET /v1/operational/storage/:id  (COOK buildings only — a lab → BRINDLE, a refinery → CRICK; a non-cook
     //   building → 404). Phase-2b vector #2 (Crick) cold-chain surface:

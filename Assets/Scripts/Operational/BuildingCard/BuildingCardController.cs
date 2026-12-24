@@ -331,6 +331,9 @@ namespace MafiaCleanCity.Operational
                 yield break;
             }
 
+            // RÉCOLTE-FICHE : la pousse suivie vient de la fiche — « Soigner » survit à la fermeture.
+            AccorderLaPousse(id, CurrentCard);
+
             // Phase-2b: read the wallet band (affordability gate for the Repair button). A read failure
             // leaves WalletBand null → the gate is CONSERVATIVE (Repair disabled). Only needed when DAMAGED,
             // but we always refresh it so the card is consistent. Never compares raw cents (R2.2).
@@ -709,6 +712,112 @@ namespace MafiaCleanCity.Operational
             GrowSessionDto grow = null;
             yield return client.GetGrowSession(GrowSessionId, Token, g => grow = g, (code, msg) => grow = null);
             CurrentGrow = grow;
+        }
+
+        // --------------------------------------------- la récolte d'une serre (RÉCOLTE-FICHE)
+
+        private string batimentDeLaFiche;   // la dernière fiche LUE : `BuildingId` peut avoir changé avant la relecture
+        private readonly Dictionary<string, string> destinationChoisie = new Dictionary<string, string>();   // culture → bâtiment
+
+        /// <summary>La pousse suivie, après la lecture d'une fiche. `grow_session` servi ⇒ la fiche fait foi, nul compris ; absent
+        /// (back antérieur, ou pas une serre) ⇒ l'identifiant en mémoire reste si le bâtiment n'a pas changé, sinon il s'efface.</summary>
+        public void AccorderLaPousse(string id, BuildingCardDto card)
+        {
+            if (card.PousseServie) GrowSessionId = string.IsNullOrEmpty(card.grow_session) ? null : card.grow_session;
+            else if (batimentDeLaFiche != null && batimentDeLaFiche != id) GrowSessionId = null;
+            batimentDeLaFiche = id;
+        }
+
+        /// <summary>« Envoyer la récolte », puis la fiche relue : la ligne disparaît. Même verrou et même relecture que le pupitre.</summary>
+        public IEnumerator SendHarvest(string toBuildingId) =>
+            GesteDuPupitrePuisRelecture(c => client.SendHarvest(buildingId, toBuildingId, Token, c),
+                Cle("bloc", "Récolte livrée."), Cle("bloc", "Impossible d’envoyer la récolte"));
+
+        /// <summary>Une ligne « Récolte » par précurseur tenu, que la serre pousse ou soit vide, et son geste SOUS elle. En service :
+        /// une destination ⇒ son nom à côté du bouton ; plusieurs ⇒ ‹ nom › ; aucune ⇒ la phrase, sans bouton. Hors service :
+        /// la ligne seule (le back sert alors `destinations: []`, qui ne veut pas dire « il vous faut un bâtiment »).</summary>
+        private void AddRecolte(BuildingCardDto card)
+        {
+            if (card.harvest_stock == null) return;
+            foreach (HarvestStockEntryDto recolte in card.harvest_stock)
+            {
+                if (recolte == null || string.IsNullOrEmpty(recolte.precursor_type)) continue;
+                string culture = recolte.precursor_type.ToLowerInvariant();   // le serveur sert en MAJUSCULES
+                AddStatusRow("recolte_" + culture, "Récolte",
+                    $"{GrowablePrecursorLabel(culture)} · {StockLabel(recolte.stock_band)}", AccentMild, parent: actionBar);
+                if (!card.operational) continue;
+
+                HarvestDestinationDto[] vers = recolte.destinations;
+                if (vers == null || vers.Length == 0)
+                {
+                    string phrase = PhraseSansPreneur(culture);
+                    if (phrase != null)
+                        AddLigneDEtat("SansPreneur_" + culture, phrase, 13, DesignTokens.Current.onSurfaceSecondaryAlt,
+                            FontStyles.Normal, actionBar);
+                    continue;
+                }
+
+                destinationChoisie.TryGetValue(culture, out string choix);
+                int rang = System.Math.Max(0, System.Array.FindIndex(vers, d => d.building == choix));
+                string destination = vers[rang].building;
+                string envoyer = Cle("bloc", "Envoyer la récolte");
+                Transform rangee = NouvelleRangee("RecolteRow_" + culture);
+                if (vers.Length == 1)
+                {
+                    AddActionButton(rangee, "envoyer_la_recolte_" + culture, envoyer, () => StartCoroutine(SendHarvest(destination)));
+                    AddNomDeDestination(rangee, culture, vers[rang]);
+                }
+                else
+                {
+                    AddActionButton(rangee, "destination_precedente_" + culture, "‹", () => ChoisirLaDestination(card, culture, vers, rang - 1));
+                    AddNomDeDestination(rangee, culture, vers[rang]);
+                    AddActionButton(rangee, "destination_suivante_" + culture, "›", () => ChoisirLaDestination(card, culture, vers, rang + 1));
+                    AddActionButton(actionBar, "envoyer_la_recolte_" + culture, envoyer, () => StartCoroutine(SendHarvest(destination)));
+                }
+            }
+        }
+
+        private void ChoisirLaDestination(BuildingCardDto card, string culture, HarvestDestinationDto[] vers, int rang)
+        {
+            destinationChoisie[culture] = vers[(rang + vers.Length) % vers.Length].building;
+            BuildActions(card);
+        }
+
+        private Transform NouvelleRangee(string nom)
+        {
+            GameObject row = NewUI(nom, actionBar);
+            HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 8;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+            AddLayoutElement(row, minHeight: 34, flexibleHeight: 0);
+            return row.transform;
+        }
+
+        private void AddNomDeDestination(Transform rangee, string culture, HarvestDestinationDto destination)
+        {
+            string nom = NomDuBatiment(destination.name_i18n);
+            TextMeshProUGUI t = NewText("Destination_" + culture, rangee, nom, 15, TextAlignmentOptions.Center);
+            t.color = TextPrimary;
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.overflowMode = TextOverflowModes.Overflow;
+            AddLayoutElement(t.gameObject, minWidth: 130, flexibleWidth: 1);
+            TrackText(t, nom);
+        }
+
+        /// <summary>Trois phrases entières, jamais un nom inséré. Clé écrite en clair (`Gabarit`) : `garde-population-cles` la voit.</summary>
+        private static string PhraseSansPreneur(string culture)
+        {
+            switch (culture)
+            {
+                case "verdant_root_extract": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.verdant_root_extract", "Il vous faut une raffinerie en service pour vous en servir.");
+                case "lull_resin": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.lull_resin", "Il vous faut une imprimerie en service pour vous en servir.");
+                case "glass_lily": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.glass_lily", "Il vous faut un labo spécialisé en service pour vous en servir.");
+                default: return null;
+            }
         }
 
         // --------------------------------------------- distribution_hub logistics actions (Phase-4 vector #4)
@@ -1350,6 +1459,8 @@ namespace MafiaCleanCity.Operational
                     //   - An active grow that is NOT DONE → the Tend button, INTERACTABLE only when tend_due (the current
                     //     stage is still un-tended). The gate is SERVER-AUTHORITATIVE: tend_due comes from the projection;
                     //     a tend on an already-tended stage is rejected 409 even if the client allowed it.
+                    //   - Hors service (chantier, réouverture) : ni sélecteur ni « Planter » (part visible de TD-1831).
+                    AddRecolte(card);
                     PlantSelectorShown = false;
                     TendButtonShown = false;
                     TendButtonEnabled = false;
@@ -1372,7 +1483,7 @@ namespace MafiaCleanCity.Operational
                             TrackText(hint, reason);
                         }
                     }
-                    else
+                    else if (card.operational)
                     {
                         // Idle grow_house (no active grow) → the plant selector + Plant button.
                         PlantSelectorShown = true;
@@ -2291,13 +2402,15 @@ namespace MafiaCleanCity.Operational
         ///   s'accordaient pas sur les noms des paramètres. Un maquillage aurait caché les deux.
         /// Le repli sur le libellé de catégorie ne subsiste que si le serveur n'envoie AUCUNE
         /// clé — là, il n'y a rien à montrer, pas même un trou.</summary>
-        private static string NomDuBatiment(BuildingCardDto card)
+        private static string NomDuBatiment(BuildingCardDto card) => NomDuBatiment(card?.name_i18n);
+
+        private static string NomDuBatiment(BuildingNameI18nDto servi)
         {
-            if (card == null || card.name_i18n == null || string.IsNullOrEmpty(card.name_i18n.key))
+            if (servi == null || string.IsNullOrEmpty(servi.key))
                 return "BÂTIMENT OPÉRATIONNEL";
 
             var p = new Dictionary<string, string>();
-            BuildingNameParamsDto pr = card.name_i18n.@params;
+            BuildingNameParamsDto pr = servi.@params;
             if (pr != null)
             {
                 // ⛔ Les noms sont ceux du BUNDLE, pas ceux d'une charge utile d'hier — voir
@@ -2310,7 +2423,7 @@ namespace MafiaCleanCity.Operational
                 if (!string.IsNullOrEmpty(pr.block))    p["block"] = pr.block;
                 if (!string.IsNullOrEmpty(pr.rang))     p["rang"] = pr.rang;
             }
-            return MafiaCleanCity.I18n.I18nCatalog.Traduire(card.name_i18n.key, p);
+            return MafiaCleanCity.I18n.I18nCatalog.Traduire(servi.key, p);
         }
 
         /// <summary>Le passage par clé vit dans `MafiaCleanCity.I18n.Libelle` — partagé par
