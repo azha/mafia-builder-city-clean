@@ -31,6 +31,8 @@ namespace MafiaCleanCity.Shell
         public bool CommandeEnRoute;           // … → has_pending_order
         public bool CommandeArrivee;           // … → has_arrived_order
         public string CauseDuRefus;            // `cook_blocker` (NONE | PRIMARY | THALMITE | GARNET_SALT) ; null, "" ou inconnue = non lue
+        public SecondaryPrecursorDto[] Secondaires;   // … → secondary_precursors (THALMITE, GARNET_SALT) ; null ou vide = non lus
+        public string Montee;                  // GET /v1/operational/building/:id → equipment_upgrade_state ; null ou "" = non lue
         public string Caisses;                 // GET /v1/operational/storage/:id → product_band (NONE | LOW | MEDIUM | HIGH)
         public string SubstanceDesCaisses;     // … → substance_type (BRINDLE | CRICK | ASH)
         public DealerDto[] Dealers;            // GET /v1/operational/dealers
@@ -48,9 +50,11 @@ namespace MafiaCleanCity.Shell
         }
     }
 
-    public enum GesteDeLaSuite { Aucun, Commander, Cuire, VoirLaVente, Ramasser, EcrireUneRegle, Blanchir, FaireSortir }
+    /// <summary>`Commander` ouvre ㉚ (le précurseur primaire) ; `CommanderSurLaFiche` ouvre la fiche du labo, seule à commander les
+    /// secondaires — même mot à l'écran.</summary>
+    public enum GesteDeLaSuite { Aucun, Commander, Cuire, VoirLaVente, Ramasser, EcrireUneRegle, Blanchir, FaireSortir, CommanderSurLaFiche }
 
-    /// <summary>Une ligne : son identité de table (S, A1, A2, A3, B, C, D), ses deux textes, son geste.</summary>
+    /// <summary>Une ligne : son identité de table (S, A1, A2, A3, A4, B, C, D), ses deux textes, son geste.</summary>
     public sealed class LigneDeLaSuite
     {
         public string Id;
@@ -94,12 +98,15 @@ namespace MafiaCleanCity.Shell
         }
 
         // ── A · le labo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-        // S (la place A, avant tout le reste) : cuisson tirée, des caisses au labo et un dealer au travail ⇒ faire sortir.
+        // S (la place A, avant tout le reste) : labo au repos (IDLE ou DONE), des caisses et un dealer au travail ⇒ faire sortir.
         // A1 : labo au repos (IDLE ou DONE), stock NONE, aucune commande en route ⇒ commander. A3 : du stock, au repos ⇒ cuire. A2 : une commande
         // en route, pas encore arrivée ⇒ attendre (aucun geste) ; au repos, si `CauseDuRefus` lue est PRIMARY, même après une première livraison (TD-1937 : `has_arrived_order` reste vrai à jamais). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
         // ET une autre commande en route), A3 l'emporte — le geste possible passe avant l'attente.
-        // L2-b : au repos, `CauseDuRefus` lue remplace l'axe STOCK (NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ aucune des trois, on ne
-        // peut ni cuire ni le commander). Non lue ⇒ la règle du stock. Hors repos elle ne décide rien, et S passe avant elle.
+        // L2-b : au repos, `CauseDuRefus` lue remplace l'axe STOCK (NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ ci-dessous). Non lue ⇒
+        // la règle du stock. Hors repos elle ne décide rien, et S passe avant elle.
+        // C3 : cause secondaire ET un secondaire ni suffisant ni en route ⇒ A4, qui mène à la fiche ; tous couverts ⇒ A1 si l'étagère
+        // est vide sans commande, sinon rien ; liste non lue ou vide ⇒ rien. La liste seule ne décide jamais (servie au palier 1 aussi).
+        // Montée `IN_PROGRESS` : ni A3 ni A2 (le labo ne cuira pas) ; S, A1 et A4 restent, leurs gestes marchent.
         private static LigneDeLaSuite LigneDuLabo(EtatDeLaSuite e)
         {
             if (string.IsNullOrEmpty(e.LaboId) || string.IsNullOrEmpty(e.Cuisson)) return null;
@@ -118,15 +125,28 @@ namespace MafiaCleanCity.Shell
             var p = new Dictionary<string, string> { { "precurseur", precurseur } };
             bool auRepos = e.Cuisson == "IDLE" || e.Cuisson == "DONE";   // DONE = la DERNIÈRE cuisson est tirée : le labo peut recuire
             bool sansStock = e.Stock == "NONE";
+            bool enMontee = e.Montee == "IN_PROGRESS";
             if (auRepos)
                 switch (e.CauseDuRefus)
                 {
                     case "NONE": sansStock = false; break;
                     case "PRIMARY": sansStock = true; break;
-                    case "THALMITE": case "GARNET_SALT": return null;
+                    case "THALMITE": case "GARNET_SALT":
+                        if (e.Secondaires == null || e.Secondaires.Length == 0) return null;
+                        if (e.Secondaires.Any(s => s != null && !s.enough_for_batch && !s.has_pending_order))
+                            return new LigneDeLaSuite
+                            {
+                                Id = "A4",
+                                Titre = Libelle.Gabarit("accueil.suite.il_manque_un_ingredient_au_labo", "Il manque un ingrédient au labo"),
+                                Phrase = Libelle.Gabarit("accueil.suite.sans_lui_rien_ne_cuit", "Sans lui, rien ne cuit."),
+                                Geste = GesteDeLaSuite.CommanderSurLaFiche,
+                                MotDuGeste = Libelle.Gabarit("accueil.suite.commander", "Commander"),
+                            };
+                        if (!sansStock || e.CommandeEnRoute) return null;   // étagère vide sans commande : A1, plus bas
+                        break;
                 }
 
-            if (auRepos && !sansStock)
+            if (auRepos && !sansStock && !enMontee)
                 return new LigneDeLaSuite
                 {
                     Id = "A3",
@@ -135,7 +155,7 @@ namespace MafiaCleanCity.Shell
                     Geste = GesteDeLaSuite.Cuire,
                     MotDuGeste = Libelle.Gabarit("accueil.suite.cuire", "Cuire"),
                 };
-            if (e.CommandeEnRoute && (!e.CommandeArrivee || (auRepos && e.CauseDuRefus == "PRIMARY")))
+            if (!enMontee && e.CommandeEnRoute && (!e.CommandeArrivee || (auRepos && e.CauseDuRefus == "PRIMARY")))
                 return new LigneDeLaSuite
                 {
                     Id = "A2",
@@ -161,7 +181,7 @@ namespace MafiaCleanCity.Shell
         /// <summary>Ligne S. Ash ne se vend pas au coin ; sans dealer au travail, la ligne B dit déjà quoi faire. Une lecture manquée
         /// (cuisson, caisses, substance, dealers) n'affirme rien.</summary>
         private static bool MarchandiseAFaireSortir(EtatDeLaSuite e) =>
-            e.Cuisson == "DONE"
+            (e.Cuisson == "DONE" || e.Cuisson == "IDLE")   // une montée d'équipement rend IDLE un labo qui a déjà cuit
             && CaissesAuLabo.Contains(e.Caisses)
             && !string.IsNullOrEmpty(e.SubstanceDesCaisses) && e.SubstanceDesCaisses != "ASH"
             && e.Dealers != null && e.Dealers.Any(d => d != null && !d.withdrawn && d.activity_band == "WORKING");
@@ -293,7 +313,7 @@ namespace MafiaCleanCity.Shell
             // f1 26/09 (run VPS) : 7 à 8 requêtes ENCHAÎNÉES contre un back distant ⇒ LA SUITE arrivait tard (absente de la planche P1
             // à 2400) — et c'est le temps pendant lequel le joueur voit un Accueil sans guide. Trois VAGUES parallèles au lieu de huit
             // allers-retours : (1) le palier, qui décide de tout ; (2) me/buildings · dealers · lieutenants ; (3) lab · storage ·
-            // precursors · stash de chaque quartier (tous dépendent de me/buildings).
+            // precursors · building · stash de chaque quartier (tous dépendent de me/buildings).
             BatimentPossedeDto[] possedes = null;
             yield return EnParallele(
                 new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(jeton, bs => possedes = bs, Journal("me/buildings")),
@@ -319,7 +339,10 @@ namespace MafiaCleanCity.Shell
                     e.CommandeEnRoute = pr.has_pending_order;
                     e.CommandeArrivee = pr.has_arrived_order;
                     e.CauseDuRefus = pr.cook_blocker;
+                    e.Secondaires = pr.secondary_precursors;
                 }, Journal("precursors")));
+                vague.Add(new BuildingCardClient { BaseUrl = BaseUrl }.GetBuildingCard(labo.building, jeton,
+                    fiche => e.Montee = fiche?.equipment_upgrade_state, Journal("building")));
             }
             // E · la planque : `district/:id/stash` sur les quartiers du joueur (le chemin de ㊵), la plus chargée.
             if (possedes != null)

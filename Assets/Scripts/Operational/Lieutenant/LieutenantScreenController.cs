@@ -316,6 +316,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // Lot C0 — les deux lectures de « où réaffecter », gardées BRUTES : la liste se compose au rendu, d'après le métier de la fiche affichée.
         private HostEligibiliteData eligibiliteDeReaffectation;
         private MafiaCleanCity.Shell.BatimentPossedeDto[] batimentsDeReaffectation;
+        // Palier C3 — les bâtiments lus avec le roster : le labo d'un cuisinier à qui il manque un ingrédient. null = non lus.
+        private MafiaCleanCity.Shell.BatimentPossedeDto[] batimentsDuRoster;
         private bool hotesLus;                    // les deux lectures sont revenues (réussies ou non)
         private int generationDesHotes;           // une réponse lancée pour une fiche quittée n'écrase rien
         /// <summary>Crochet de test : les deux lectures de la liste sont revenues (réussies ou non).</summary>
@@ -676,7 +678,28 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
                     SetOutcome(client.DernierePhraseDeRefus ?? Lib("Échec du chargement de la famille."), AccentSevere);
                 });
+
+            if (Destroyed) yield break;
+            yield return LireLesLabosDuRoster();
         }
+
+        /// <summary>Palier C3 — le roster ne sert pas le bâtiment : quand une case dit « il manque un ingrédient », `me/buildings` dit dans quel
+        /// labo est ce cuisinier, puis la famille se redessine. Lecture manquée ⇒ labo inconnu, case inerte.</summary>
+        private IEnumerator LireLesLabosDuRoster()
+        {
+            if (CurrentRoster == null || !CurrentRoster.Any(IlManqueUnIngredient)) yield break;
+            MafiaCleanCity.Shell.BatimentPossedeDto[] lus = null;
+            yield return LireMesBatiments(l => lus = l, (c, m) => Debug.LogWarning($"[Lieutenant] me/buildings indisponible ({c}) : {m}"));
+            if (Destroyed) yield break;
+            batimentsDuRoster = lus;
+            RenderRoster();
+        }
+
+        /// <summary>Le bâtiment dont `lieutenant_ids` contient ce lieutenant ; null s'il n'y est pas ou si rien n'a été lu. Pure.</summary>
+        public static string LaboDuCuisinier(string lieutenantId, MafiaCleanCity.Shell.BatimentPossedeDto[] batiments) =>
+            string.IsNullOrEmpty(lieutenantId)
+                ? null
+                : batiments?.FirstOrDefault(b => b?.lieutenant_ids != null && b.lieutenant_ids.Contains(lieutenantId))?.building;
 
         /// <summary>Select a lieutenant from the roster (the Open button / B2 test hook): point the current-lieutenant id
         /// (LastRecruitedId — the SAME field Recruit/RefreshBands/Validate/Attach use) at `id`, then RefreshBands() so its
@@ -2270,9 +2293,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         ///
         /// ⚠️ Elle ne remplace pas le chemin réseau : celui-ci reste le seul qui prouve qu'un
         /// joueur arrive ici. Elle prouve ce que le rendu FAIT d'une donnée, pas qu'on l'obtient.</summary>
-        public void RendreRosterDepuis(RosterRow[] rows)
+        public void RendreRosterDepuis(RosterRow[] rows, MafiaCleanCity.Shell.BatimentPossedeDto[] batiments = null)
         {
             CurrentRoster = rows ?? System.Array.Empty<RosterRow>();
+            batimentsDuRoster = batiments;
             RenderRoster();
         }
 
@@ -2983,8 +3007,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
                    + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.commandez_de_la_matiere_depuis_la_chaine_d_appro", "Commandez de la matière depuis la chaîne d’appro.");
         }
 
-        /// <summary>La case dit « il manque un ingrédient » : bande LOW / MEDIUM / HIGH et `cook_blocker` secondaire. TD-1938 : ㉚ ne commande
-        /// que le précurseur primaire ⇒ cette case n'y renvoie pas (ni ligne, ni contour d'or, ni bouton). Pure.</summary>
+        /// <summary>La case dit « il manque un ingrédient » : bande LOW / MEDIUM / HIGH et `cook_blocker` secondaire. Elle ne mène pas à ㉚
+        /// (le primaire seul) mais à la fiche du labo, quand il est connu (<see cref="LaboDuCuisinier"/>). Pure.</summary>
         public static bool IlManqueUnIngredient(RosterRow row) =>
             row != null && PhraseDeLAtelier(row.precursor_stock_band) != null
             && (row.cook_blocker == "THALMITE" || row.cook_blocker == "GARNET_SALT");
@@ -3012,14 +3036,20 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MafiaCleanCity.Shell.ShellNavigatorLocator.Find()?.MonterLocataireEnSurimpression<ChaineDApproScreenController>();
         }
 
+        private static void OuvrirLaFicheDuLabo(string labo) =>
+            MafiaCleanCity.Shell.OuvreurDeFicheOperationnelleLocator.Find()?.OuvrirFicheOperationnelle(labo);
+
         /// <summary>La case sous un lieutenant : seulement pour un cuisinier AU REPOS, et une fois par phrase distincte (`phrasesDites`,
-        /// local à la passe de rendu). Aucun modèle de subordination lieutenant→hommes n'existe côté back : « Aucune équipe rattachée »
+        /// local à la passe de rendu) — pour « il manque un ingrédient », par phrase ET par labo. Aucun modèle de subordination lieutenant→hommes n'existe côté back : « Aucune équipe rattachée »
         /// serait vrai de tous, toujours — ni case ni rail.</summary>
         private void BuildEquipeSlot(Transform parent, int index, RosterRow row, System.Collections.Generic.HashSet<string> phrasesDites)
         {
             if (!EstCuisinierAuRepos(row)) return;
             string texte = TexteDuCuisinierAuRepos(row);   // ⑥ : suit le stock du labo servi (NONE ⇒ « rien à cuire » + renvoi à ㉚)
-            if (!phrasesDites.Add(texte)) return;   // avant l'enveloppe : pas de rail orphelin
+            bool manque = IlManqueUnIngredient(row);
+            string labo = manque ? LaboDuCuisinier(row.lieutenant_id, batimentsDuRoster) : null;
+            // avant l'enveloppe : pas de rail orphelin. Un second labo à court se dit aussi : la phrase seule le cacherait.
+            if (!phrasesDites.Add(string.IsNullOrEmpty(labo) ? texte : texte + "\n" + labo)) return;
 
             // ⚠️ CORRIGÉ (juge ⊥) : `.equipe{margin-left:48,53}` est une MARGE, comptée depuis le
             // bord du contenu de `.arbre` — c'est-à-dire depuis le même bord que le rang, pas EN
@@ -3048,8 +3078,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
                               filEquipe, degrade: false);
 
             GameObject vide = NewUI("EquipeSlot_" + index, enveloppe.transform);
-            // la case se touche : contour or ; sans renvoi à ㉚ (TD-1938) elle est un `.vide` inerte, contour neutre `#ffffff22`
-            bool inerte = IlManqueUnIngredient(row);
+            // la case se touche : contour or ; ingrédient manquant et labo inconnu, elle est un `.vide` inerte, contour neutre `#ffffff22`
+            bool inerte = manque && string.IsNullOrEmpty(labo);
             Color bord = inerte ? Css(Color.white, 0.133f, SurfaceBg) : DesignTokens.Current.hudMoneyUnderlineGold;
             Image img = vide.AddComponent<Image>();
             // `.vide{border:1px dashed}` — pointillé, et donc `Tiled` : `Sliced` étirerait le
@@ -3075,18 +3105,21 @@ namespace MafiaCleanCity.Operational.Lieutenant
             img.raycastTarget = !inerte;
             if (inerte) return;
 
-            string versLAppro = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›";
-            TextMeshProUGUI v = NewText("VersLAppro", vide.transform, versLAppro, FamilleVideTaille, TextAlignmentOptions.Center);
+            string renvoi;
+            if (manque) renvoi = MafiaCleanCity.I18n.Libelle.Gabarit("district.type_batiment.laboratoire", "Labo") + " ›";
+            else renvoi = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›";
+            TextMeshProUGUI v = NewText(manque ? "VersLeLabo" : "VersLAppro", vide.transform, renvoi, FamilleVideTaille, TextAlignmentOptions.Center);
             v.color = DesignTokens.Current.hudMoneyUnderlineGold;
             v.textWrappingMode = TextWrappingModes.Normal;
             v.overflowMode = TextOverflowModes.Overflow;
-            TrackText(v, versLAppro);
+            TrackText(v, renvoi);
 
             // toute la case reste le bouton
-            Button versAppro = Retour.NouveauBouton(vide);
-            versAppro.transition = Selectable.Transition.None;
-            versAppro.targetGraphic = img;
-            versAppro.onClick.AddListener(OuvrirLaChaineDAppro);
+            Button bouton = Retour.NouveauBouton(vide);
+            bouton.transition = Selectable.Transition.None;
+            bouton.targetGraphic = img;
+            if (manque) bouton.onClick.AddListener(() => OuvrirLaFicheDuLabo(labo));
+            else bouton.onClick.AddListener(OuvrirLaChaineDAppro);
         }
 
         /// <summary>L'appel à l'action du bas — la maquette le montre en pointillés, pleine largeur.</summary>
