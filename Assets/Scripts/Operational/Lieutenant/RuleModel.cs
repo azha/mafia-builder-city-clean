@@ -370,49 +370,99 @@ namespace MafiaCleanCity.Operational.Lieutenant
             return raw;
         }
 
-        private static string NormalizeValue(RuleRow r) => NormalizeLiteral((r.field ?? string.Empty).Trim(), r.value);
+        // --- les mots du joueur ------------------------------------------------------------------------------------
+        // Clés en `Libelle.Gabarit` à clé LITTÉRALE (`garde-population-cles.py`). La saisie et le DSL ne changent pas.
+
+        /// <summary>Le SEUL passage d'un nom de champ vers l'écran (boutons, aperçu, clause). Un champ oui/non dit sa phrase
+        /// entière dans la polarité `vrai` ; un champ numérique l'ignore. Les trois champs d'argent gardent `spec.Label`
+        /// (lot argent) ; hors palette : « type inconnu ». `cook_idle` VRAI est le labo à l'ARRÊT.</summary>
+        public static string MotDuChamp(string cle, bool vrai)
+        {
+            string champ = (cle ?? string.Empty).Trim();
+            switch (champ)
+            {
+                case "cook_idle": return vrai
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("regle.situation.le_labo_ne_cuit_pas", "le labo ne cuit pas")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_labo_cuit", "le labo cuit");
+                case "building_damaged": return vrai
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_batiment_est_endommage", "le bâtiment est endommagé")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_batiment_n_est_pas_endommage", "le bâtiment n’est pas endommagé");
+                case "source_has_product": return vrai
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.du_produit_attend_de_partir", "du produit attend de partir")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.rien_n_attend_de_partir", "rien n’attend de partir");
+                case "safehouse_filled": return vrai
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.de_l_argent_attend_dans_la_planque", "de l’argent attend dans la planque")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.la_planque_est_vide", "la planque est vide");
+                case "node_has_capacity": return vrai
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_commerce_ecran_a_encore_de_la_place", "le commerce-écran a encore de la place")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_commerce_ecran_est_plein", "le commerce-écran est plein");
+                case "heat": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.la_chaleur", "la chaleur");
+                default:
+                    FieldSpec spec = FieldByKey(champ);
+                    return spec != null ? spec.Label : MafiaCleanCity.I18n.Repli.Type(champ);
+            }
+        }
+
+        /// <summary>La polarité d'un champ oui/non : « != true » dit la même chose que « == false ».</summary>
+        public static bool Polarite(string champ, string comparateur, string valeur) =>
+            (NormalizeLiteral(champ, valeur) == "true") != ((comparateur ?? string.Empty).Trim() == "!=");
+
+        public static string MotDeLaSorte(string sorte)
+        {
+            switch (string.IsNullOrEmpty(sorte) ? "NONE" : sorte.Trim())
+            {
+                case "NONE": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.sans_condition", "sans autre condition");
+                case "MY_STATE": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.selon_sa_propre_situation", "selon sa propre situation");
+                case "PEER_STATE": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.selon_la_situation_d_un_autre", "selon la situation d’un autre");
+                default: return MafiaCleanCity.I18n.Repli.Type(sorte);
+            }
+        }
+
+        public static string MotDeLaZone(string zone) => (zone ?? string.Empty).Trim() == "same_building"
+            ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_mon_batiment", "dans mon bâtiment")
+            : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_ma_zone", "dans ma zone");
 
         // --- natural-language preview ------------------------------------------------------------------------------
 
-        /// <summary>
-        /// An EN natural-language preview of a rule (slice-1; i18n deferred — spec §9). Maps the comparator + action to
-        /// words; bool values read as "is true" / "is false". Examples:
-        ///   "When cook_idle is true, run the default behavior (priority 10)."
-        ///   "When heat ≥ 0.5, pause operations (priority 100)."
-        /// </summary>
+        /// <summary>L'aperçu d'une règle, dans la phrase servie `famille.regle.apercu`. Exemples (replis) :
+        ///   « Si le labo ne cuit pas, faire comme d’habitude (priorité 10). »
+        ///   « Si la chaleur ≥ 0.5, suspendre les opérations (priorité 100). »</summary>
         public static string PreviewRule(RuleRow r)
         {
             if (r == null) return string.Empty;
-            string field = string.IsNullOrEmpty(r.field) ? "—" : r.field.Trim();
-            FieldSpec spec = FieldByKey(field);
-            string condition;
-            if (spec != null && spec.IsBool)
-            {
-                // bool field reads naturally: "cook_idle is true" / "cook_idle is not true".
-                string boolWord = NormalizeValue(r);
-                condition = (r.comparator ?? string.Empty).Trim() == "!="
-                    ? $"{field} is not {boolWord}"
-                    : $"{field} is {boolWord}";
-            }
-            else
-            {
-                condition = $"{field} {ComparatorWord(r.comparator)} {NormalizeValue(r)}".TrimEnd();
-            }
-            return $"When {condition}{ConditionClause(r)}, {ActionWord(r.action)} (priority {r.priority.ToString(CultureInfo.InvariantCulture)}).";
+            return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.apercu", "Si {condition}{clause}, {action} (priorité {priorite}).",
+                new Dictionary<string, string>
+                {
+                    { "condition", PhraseDuChamp(r.field, r.comparator, r.value) },
+                    { "clause", ConditionClause(r) },
+                    { "action", ActionWord(r.action) },
+                    { "priorite", r.priority.ToString(CultureInfo.InvariantCulture) },
+                });
         }
 
-        // ", and only if …" — the NL preview of the AND_IF slot ("" when empty). EN slice-1; i18n deferred.
+        // Un champ oui/non : sa phrase. Un champ numérique : « mot comparateur valeur ».
+        private static string PhraseDuChamp(string champ, string comparateur, string valeur)
+        {
+            FieldSpec spec = FieldByKey((champ ?? string.Empty).Trim());
+            if (spec != null && spec.IsBool) return MotDuChamp(champ, Polarite(champ, comparateur, valeur));
+            return $"{MotDuChamp(champ, true)} {ComparatorWord(comparateur)} {NormalizeLiteral(champ, valeur)}".TrimEnd();
+        }
+
+        // La clause AND_IF de l'aperçu ("" quand il n'y en a pas).
         private static string ConditionClause(RuleRow r)
         {
             string kind = (r.condKind ?? "NONE").Trim();
             if (kind == "MY_STATE")
-                return $", and only if my {(r.condField ?? string.Empty).Trim()} {ComparatorWord(r.condComparator)} {NormalizeLiteral(r.condField, r.condValue)}";
+                return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.clause", ", et seulement si {condition}",
+                    new Dictionary<string, string> { { "condition", PhraseDuChamp(r.condField, r.condComparator, r.condValue) } });
             if (kind == "PEER_STATE")
-            {
-                string where = (r.condPeerZone ?? string.Empty).Trim() == "same_building" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "dans mon bâtiment") : "in my zone";
-                return $", and only if the {(r.condPeerRole ?? string.Empty).Trim().ToLowerInvariant()} {where} has " +
-                       $"{(r.condField ?? string.Empty).Trim()} {ComparatorWord(r.condComparator)} {NormalizeLiteral(r.condField, r.condValue)}";
-            }
+                return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.clause_pair", ", et seulement si {condition} ({role}, {zone})",
+                    new Dictionary<string, string>
+                    {
+                        { "condition", PhraseDuChamp(r.condField, r.condComparator, r.condValue) },
+                        { "role", FamilleLabels.Archetype((r.condPeerRole ?? string.Empty).Trim()) },
+                        { "zone", MotDeLaZone(r.condPeerZone) },
+                    });
             return string.Empty;
         }
 

@@ -15,13 +15,17 @@ using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.CityMap.Tests
 {
-    // L'éditeur de règles parle au joueur (C4-3a). Le back est un écouteur HTTP local : il prouve ce que l'écran REND, pas que le back sert ces corps.
+    // L'éditeur de règles parle au joueur (C4-3a, C4-3b). Le back est un écouteur HTTP local : il prouve ce que l'écran REND, pas que le back sert ces corps.
     //   M1  6 métiers × paliers 1 et 2 × éditeur et mode ordre : aucun jeton de grammaire sur les boutons ni à l'écran
     //   M2  contrôle : un « COOK » injecté sur un bouton est vu par le même balayage
     //   M3  hors palette / hors liste d'actions : « type inconnu », jamais la clé brute
     //   M4  « Valider » : une phrase par règle fautive, dans son bloc, jamais empilée, effacée au succès ; « Attacher » : dans la zone
     //   M5  un re-rendu (ajout, retrait, changement de champ) garde la phrase sur SA règle, et l'oublie sur la seule règle changée
     //   M6  « Signer » refusé : la phrase est dans le bloc de la règle
+    //   M7  les 10 phrases oui/non, champ × polarité, en clair ; « != true » rend ce que rend « == false » ; jamais « si il »
+    //   M8  « L'inverse », dans la règle et dans la condition : la phrase du champ et l'aperçu changent, pas le comparateur
+    //   M9  catalogue à sentinelles : aucun mot de l'éditeur ni de « Ce qu'il fera » ne s'écrit hors du catalogue (contrôle : « Cook idle »)
+    //   M10 1080 de large : aucun libellé de l'éditeur tronqué, ligne de palier comprise
     [Category("EcranRegleLieutenant")]
     public class EditeurDeReglesMotsPlayModeTests
     {
@@ -30,6 +34,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private volatile string archetype = "COOK";
         private volatile int palier = 1;
         private volatile bool refuser = true;
+        private volatile string rangees = "";   // les rangées servies de « Ce qu'il fera »
 
         [SetUp]
         public void SetUp()
@@ -40,17 +45,22 @@ namespace MafiaCleanCity.CityMap.Tests
                 { "lieutenant.diagnostic.syntax_error", "§mot-syntaxe" },
                 { "lieutenant.diagnostic.tier_not_unlocked", "§mot-palier" },
             });
-            archetype = "COOK"; palier = 1; refuser = true;
+            archetype = "COOK"; palier = 1; refuser = true; rangees = "";
         }
 
         [TearDown]
         public void TearDown()
         {
             LogAssert.ignoreFailingMessages = false;
+            Fermer();
+            I18nCatalog.Oublier();
+        }
+
+        private void Fermer()
+        {
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
-            I18nCatalog.Oublier();
         }
 
         // ----- l'écouteur
@@ -79,7 +89,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     case "GET /v1/lieutenants/lt-1":
                         reponse = Data("{\"name\":\"Lt. Voss\",\"archetype\":\"" + archetype + "\",\"rule_count_band\":\"NONE\",\"script_source\":\"§script-brut\","
-                            + "\"rule_vocabulary\":{\"phrase_key\":\"\",\"situations\":[],\"gestes\":[],\"rules\":[]}}");
+                            + "\"rule_vocabulary\":{\"phrase_key\":\"\",\"situations\":[],\"gestes\":[],\"rules\":[" + rangees + "]}}");
                         break;
                     case "GET /v1/progression":
                         reponse = Data("{\"vocabulary_tier\":" + palier + ",\"progress_to_next\":\"LOCKED\"}");
@@ -117,6 +127,8 @@ namespace MafiaCleanCity.CityMap.Tests
 
             var host = new GameObject("RegleMotsHost", typeof(RectTransform), typeof(Canvas));
             montes.Add(host);
+            host.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;   // la largeur ne dépend pas de la fenêtre du run
+            ((RectTransform)host.transform).sizeDelta = new Vector2(1080, 2400);
             var ctl = host.AddComponent<LieutenantScreenController>();
             ctl.enabled = false;   // pas de `Start` : il se connecterait
             ctl.SetBaseUrl("http://127.0.0.1:" + port);
@@ -150,7 +162,7 @@ namespace MafiaCleanCity.CityMap.Tests
             foreach (TextMeshProUGUI t in ctl.GetComponentsInChildren<TextMeshProUGUI>())
                 foreach (string jeton in new[] { "REROUTE_TO", "SEQ", "script de conduite", "§script-brut" })
                     if (t.text.IndexOf(jeton, StringComparison.OrdinalIgnoreCase) >= 0) vus.Add(t.name + " porte « " + jeton + " »");
-            // `AND_IF` borné à l'éditeur : « Ce qu'il fera » montre encore le script brut d'une règle avancée (lot C4-3b).
+            // `AND_IF` borné à l'éditeur : « Ce qu'il fera » montre encore le script brut d'une règle avancée (lot « Relire »).
             foreach (TextMeshProUGUI t in Editeur(ctl).GetComponentsInChildren<TextMeshProUGUI>())
             {
                 if (t.text.Contains("AND_IF")) vus.Add(t.name + " porte « AND_IF »");
@@ -205,9 +217,15 @@ namespace MafiaCleanCity.CityMap.Tests
                     foreach (bool ordre in new[] { false, true })
                     {
                         if (ctl.ModeOrdre != ordre) ctl.OuvrirModeOrdre();
-                        ctl.SetRules(Regles(metier));
+                        List<RuleRow> regles = Regles(metier);
+                        ctl.SetRules(regles);
                         yield return null;
-                        Assert.IsNotEmpty(Cycles(ctl, "Cmp"), "rien à inspecter");
+                        Assert.IsNotEmpty(Cycles(ctl, "Field"), "rien à inspecter");
+                        for (int i = 0; i < regles.Count; i++)
+                        {
+                            AssertComparateur(ctl, i, "Controls", regles[i].field);
+                            if (p >= 2 && regles[i].condKind != "NONE") AssertComparateur(ctl, i, "Condition", regles[i].condField);
+                        }
                         if (p >= 2)
                             foreach (string tag in new[] { "Peer", "Zone" })
                                 Assert.IsNotEmpty(Cycles(ctl, tag), "les conditions ne sont pas rendues : " + tag);
@@ -321,6 +339,163 @@ namespace MafiaCleanCity.CityMap.Tests
 
             CollectionAssert.AreEqual(new[] { "§mot-syntaxe" }, Phrases(ctl, "RuleEditor_0"));
             CollectionAssert.AreEqual(new[] { "§mot-palier" }, Phrases(ctl, "DiagnosticsArea"), "une ligne sans règle va dans la zone");
+        }
+
+        // ----- les mots (C4-3b)
+
+        [TestCase("cook_idle", "true", "le labo ne cuit pas")]
+        [TestCase("cook_idle", "false", "le labo cuit")]
+        [TestCase("building_damaged", "true", "le bâtiment est endommagé")]
+        [TestCase("building_damaged", "false", "le bâtiment n’est pas endommagé")]
+        [TestCase("source_has_product", "true", "du produit attend de partir")]
+        [TestCase("source_has_product", "false", "rien n’attend de partir")]
+        [TestCase("safehouse_filled", "true", "de l’argent attend dans la planque")]
+        [TestCase("safehouse_filled", "false", "la planque est vide")]
+        [TestCase("node_has_capacity", "true", "le commerce-écran a encore de la place")]
+        [TestCase("node_has_capacity", "false", "le commerce-écran est plein")]
+        public void M7_LaPhraseDuChamp_DansSaPolarite(string champ, string valeur, string phrase)
+        {
+            var egal = new RuleRow("STATE", champ, "==", valeur, "EXECUTE_DEFAULT", 50);
+            var different = new RuleRow("STATE", champ, "!=", valeur == "true" ? "false" : "true", "EXECUTE_DEFAULT", 50);
+            Assert.AreEqual("Si " + phrase + ", faire comme d’habitude (priorité 50).", RuleModel.PreviewRule(egal));
+            Assert.AreEqual(RuleModel.PreviewRule(egal), RuleModel.PreviewRule(different), "« != » dit la même chose que « == » inversé");
+
+            egal.condKind = "MY_STATE"; egal.condField = champ; egal.condComparator = "==";
+            egal.condValue = valeur;
+            Assert.AreEqual("Si " + phrase + ", et seulement si " + phrase + ", faire comme d’habitude (priorité 50).", RuleModel.PreviewRule(egal));
+            Assert.IsFalse(RuleModel.PreviewRule(egal).ToLowerInvariant().Contains("si il"));
+        }
+
+        [UnityTest]
+        public IEnumerator M8_LInverse_ChangeLaValeurSeule_DansLaRegleEtLaCondition()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            palier = 2;
+            yield return ctl.RefreshProgression();
+            var regle = new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 50)
+            {
+                condKind = "MY_STATE", condField = "cook_idle", condComparator = "!=", condValue = "true",
+            };
+            ctl.SetRules(new List<RuleRow> { regle });
+            yield return null;
+            Assert.AreEqual("le labo ne cuit pas", Legende(Dans(ctl, 0, "Controls", "Cycle_Field")));
+            Assert.AreEqual("le labo cuit", Legende(Dans(ctl, 0, "Condition", "Cycle_Field")));
+
+            foreach (string rangee in new[] { "Controls", "Condition" })
+            {
+                string champ = Legende(Dans(ctl, 0, rangee, "Cycle_Field"));
+                string apercu = Apercu(ctl);
+                Assert.AreEqual("L’inverse", Legende(Dans(ctl, 0, rangee, "Cycle_Val")));
+                Dans(ctl, 0, rangee, "Cycle_Val").onClick.Invoke();
+                yield return null;
+                Assert.AreNotEqual(champ, Legende(Dans(ctl, 0, rangee, "Cycle_Field")), rangee + " : la phrase du champ");
+                Assert.AreNotEqual(apercu, Apercu(ctl), rangee + " : l'aperçu");
+            }
+            Assert.AreEqual("false", ctl.Rules[0].value);
+            Assert.AreEqual("==", ctl.Rules[0].comparator);
+            Assert.AreEqual("false", ctl.Rules[0].condValue);
+            Assert.AreEqual("!=", ctl.Rules[0].condComparator);
+        }
+
+        [UnityTest]
+        public IEnumerator M9_AucunMotHorsDuCatalogue_EditeurEtCeQuIlFera()
+        {
+            rangees = "{\"index\":0,\"kind\":\"AVANCEE\",\"priority\":5,\"source_text\":\"§script-brut\"},"
+                + "{\"index\":1,\"kind\":\"INDETERMINE\",\"priority\":5,\"source_text\":\"\"}";
+
+            // 1er passage, catalogue vide : relever les clés que ces écrans demandent.
+            Libelle.RemettreLesCompteurs();
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            yield return Parcourir(ctl, () => { });
+            var catalogue = Libelle.ClesEnRepli.ToDictionary(cle => cle, cle => "§" + cle);
+            string[] sentinelles = catalogue.Values.OrderByDescending(v => v.Length).ToArray();
+            catalogue["famille.regle.apercu"] += " {condition}{clause} {action} {priorite}";
+            catalogue["famille.regle.clause"] += " {condition}";
+            catalogue["famille.regle.clause_pair"] += " {condition} {role} {zone}";
+            catalogue["famille.regle.priorite"] += " {n}";
+            Fermer();
+            I18nCatalog.ChargerPourTest("fr", catalogue);
+
+            // 2e passage, un écran neuf : les textes posés à la construction se relisent aussi.
+            yield return Ouvrir(c => ctl = c);
+            var hors = new List<string>();
+            yield return Parcourir(ctl, () => hors.AddRange(MotsHorsCatalogue(ctl, sentinelles)));
+            CollectionAssert.IsEmpty(hors.Distinct().ToList());
+
+            Cycles(ctl, "Field")[0].GetComponentInChildren<TextMeshProUGUI>().text = "Cook idle";
+            CollectionAssert.IsNotEmpty(MotsHorsCatalogue(ctl, sentinelles), "contrôle : un mot en dur est vu");
+        }
+
+        [UnityTest]
+        public IEnumerator M10_AucunLibelleTronque_A1080()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            yield return Parcourir(ctl, () =>
+            {
+                Canvas.ForceUpdateCanvases();
+                foreach (TextMeshProUGUI t in Section(ctl, "BuilderSection").GetComponentsInChildren<TextMeshProUGUI>())
+                {
+                    if (t.name != "TierBadge" && t.name != "Preview" && t.name != "PrioCap"
+                        && !t.transform.parent.name.StartsWith("Cycle_")) continue;
+                    t.ForceMeshUpdate();
+                    Assert.IsFalse(t.isTextTruncated, t.name + " tronqué : « " + t.text + " »");
+                }
+                if (ctl.VocabularyTier < 2)
+                    Assert.IsTrue(ctl.GetComponentsInChildren<TextMeshProUGUI>().Any(t => t.name == "TierBadge"), "la ligne de palier est rendue");
+            });
+        }
+
+        /// <summary>6 métiers × paliers 1 et 2, les règles de <see cref="Regles"/> : `voir` à chaque état rendu.</summary>
+        private IEnumerator Parcourir(LieutenantScreenController ctl, Action voir)
+        {
+            foreach (string metier in RuleModel.PaletteByArchetype.Keys)
+                foreach (int p in new[] { 1, 2 })
+                {
+                    archetype = metier; palier = p;
+                    yield return ctl.RefreshProgression();
+                    yield return ctl.RefreshBands();
+                    ctl.SetRules(Regles(metier));
+                    yield return null;
+                    voir();
+                }
+        }
+
+        /// <summary>Les textes actifs qui gardent une lettre une fois ôtés les sentinelles et les trois champs d'argent (lot argent).
+        /// `RegleScript` est le script brut d'une règle avancée (lot « Relire »).</summary>
+        private static List<string> MotsHorsCatalogue(LieutenantScreenController ctl, string[] sentinelles)
+        {
+            var vus = new List<string>();
+            foreach (string section in new[] { "BuilderSection", "RegleSection" })
+                foreach (TextMeshProUGUI t in Section(ctl, section).GetComponentsInChildren<TextMeshProUGUI>())
+                {
+                    if (t.name == "RegleScript") continue;
+                    string reste = t.text;
+                    foreach (string mot in sentinelles.Concat(new[] { "Wallet cents", "Dealer float cents", "Safehouse headroom cents" }))
+                        reste = reste.Replace(mot, "");
+                    if (reste.Any(char.IsLetter)) vus.Add(section + "/" + t.name + " : « " + t.text + " »");
+                }
+            return vus;
+        }
+
+        private static Transform Section(LieutenantScreenController ctl, string nom) =>
+            ctl.GetComponentsInChildren<Transform>().Single(t => t.name == nom);
+
+        private static string Apercu(LieutenantScreenController ctl) =>
+            ctl.GetComponentsInChildren<TextMeshProUGUI>().Single(t => t.name == "Preview").text;
+
+        private static Button Dans(LieutenantScreenController ctl, int regle, string rangee, string nom) =>
+            ctl.GetComponentsInChildren<Button>().Single(b => b.name == nom && b.transform.parent.name == rangee
+                && b.transform.parent.parent.name == "RuleEditor_" + regle);
+
+        private static void AssertComparateur(LieutenantScreenController ctl, int regle, string rangee, string champ)
+        {
+            bool numerique = !RuleModel.FieldByKey(champ).IsBool;
+            Assert.AreEqual(numerique, ctl.GetComponentsInChildren<Button>().Any(b => b.name == "Cycle_Cmp"
+                    && b.transform.parent.name == rangee && b.transform.parent.parent.name == "RuleEditor_" + regle),
+                "RuleEditor_" + regle + "/" + rangee + " (" + champ + ") : comparateur présent si et seulement si numérique");
         }
 
         private static Button Bouton(LieutenantScreenController ctl, string bloc, string nom) =>

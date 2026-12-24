@@ -1172,6 +1172,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             BandLabel("depleted");
             BandLabel("__inconnu__");   // le repli nommé du résolveur
             RejouerLesMotsDesPlans();
+            RejouerLesMotsDeLEditeur();
         }
 
 
@@ -3701,6 +3702,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // Phase-20 : la ligne de palier, sous le palier 2 seulement. Composant suivi, hors du corpus de scan.
             tierBadgeText = NewText("TierBadge", builderSection, "", 12, TextAlignmentOptions.Left);
             tierBadgeText.color = LockedDim;
+            tierBadgeText.textWrappingMode = TextWrappingModes.Normal;
+            tierBadgeText.overflowMode = TextOverflowModes.Overflow;
             AddLayoutElement(tierBadgeText.gameObject, minHeight: 18, flexibleHeight: 0);
             if (!textComponents.Contains(tierBadgeText)) textComponents.Add(tierBadgeText);
             RenderTierBadge();
@@ -3741,7 +3744,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             if (Destroyed || tierBadgeText == null) return;
             tierBadgeText.gameObject.SetActive(!ConditionEditorVisible);
-            tierBadgeText.text = Lib("Palier de vocabulaire 1 — conditions verrouillées 🔒 (résolvez des exceptions et enseignez des règles pour débloquer)");
+            tierBadgeText.text = MotDuPalier();
         }
 
         // Rebuild the per-rule editor rows from the `rules` model. Each rule → a row with: a field dropdown (drives the
@@ -3805,25 +3808,26 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 RenderRuleRows(); // the value editor type may change (bool↔numeric) — rebuild this section.
             });
 
-            // Comparator cycle — within the current field's palette comparator set.
-            AddCycleButton(controls.transform, "Cmp", () => RuleModel.ComparatorWord(rule.comparator), () =>
-            {
-                CycleComparator(rule);
-                if (preview != null) preview.text = RuleModel.PreviewRule(rule);
-            });
-
-            // Value editor — a toggle for a bool field, an TMP_InputField for a numeric one.
+            // Un champ oui/non : le bouton de champ porte la phrase entière, « L'inverse » bascule la valeur seule ; pas de
+            // comparateur. Un champ numérique : comparateur + saisie.
             FieldSpec spec = RuleModel.FieldByKey(CurrentArchetype, rule.field);
             if (spec != null && spec.IsBool)
             {
-                AddCycleButton(controls.transform, "Val", () => BoolValueLabel(rule.value), () =>
+                AddCycleButton(controls.transform, "Val", MotDInverse, () =>
                 {
                     rule.value = (rule.value == "true") ? "false" : "true";
-                    if (preview != null) preview.text = RuleModel.PreviewRule(rule);
+                    RenderRuleRows(); // la phrase du bouton de champ et l'aperçu changent avec la valeur
                 });
             }
             else
             {
+                // Comparator cycle — within the current field's palette comparator set.
+                AddCycleButton(controls.transform, "Cmp", () => RuleModel.ComparatorWord(rule.comparator), () =>
+                {
+                    CycleComparator(rule);
+                    if (preview != null) preview.text = RuleModel.PreviewRule(rule);
+                });
+
                 TMP_InputField input = AddNumberInput(controls.transform, rule.value, v =>
                 {
                     rule.value = v;
@@ -3931,7 +3935,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
             AddLayoutElement(row, minHeight: 44, flexibleHeight: 0);
 
-            AddCycleButton(row.transform, "AND_IF", () => string.IsNullOrEmpty(rule.condKind) ? "aucune" : rule.condKind, () =>
+            AddCycleButton(row.transform, "AND_IF", () => RuleModel.MotDeLaSorte(rule.condKind), () =>
             {
                 CycleConditionKind(rule);
                 RenderRuleRows();
@@ -3948,14 +3952,15 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     ResetConditionField(rule); // the peer's palette changes with the role
                     RenderRuleRows();
                 });
-                AddCycleButton(row.transform, "Zone", () => ZoneLabel(rule.condPeerZone), () =>
+                AddCycleButton(row.transform, "Zone", () => RuleModel.MotDeLaZone(rule.condPeerZone), () =>
                 {
                     rule.condPeerZone = rule.condPeerZone == "same_zone" ? "same_building" : "same_zone";
                     refreshPreview();
                 });
             }
 
-            AddCycleButton(row.transform, "Field", () => rule.condField, () =>
+            AddCycleButton(row.transform, "Field",
+                () => RuleModel.MotDuChamp(rule.condField, RuleModel.Polarite(rule.condField, rule.condComparator, rule.condValue)), () =>
             {
                 FieldSpec[] palette = RuleModel.FieldsFor(ConditionPaletteArchetype(rule));
                 int i = 0;
@@ -3968,26 +3973,25 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 RenderRuleRows(); // the value editor type may change (bool↔numeric)
             });
 
-            AddCycleButton(row.transform, "Cmp", () => RuleModel.ComparatorWord(rule.condComparator), () =>
-            {
-                FieldSpec spec = RuleModel.FieldByKey(rule.condField);
-                string[] set = spec != null ? spec.Comparators : new[] { "==", "!=" };
-                int i = System.Array.IndexOf(set, rule.condComparator);
-                rule.condComparator = set[(i + 1 + set.Length) % set.Length];
-                refreshPreview();
-            });
-
             FieldSpec condSpec = RuleModel.FieldByKey(rule.condField);
             if (condSpec != null && condSpec.IsBool)
             {
-                AddCycleButton(row.transform, "Val", () => BoolValueLabel(rule.condValue), () =>
+                AddCycleButton(row.transform, "Val", MotDInverse, () =>
                 {
                     rule.condValue = rule.condValue == "true" ? "false" : "true";
-                    refreshPreview();
+                    RenderRuleRows();
                 });
             }
             else
             {
+                AddCycleButton(row.transform, "Cmp", () => RuleModel.ComparatorWord(rule.condComparator), () =>
+                {
+                    string[] set = condSpec != null ? condSpec.Comparators : new[] { "==", "!=" };
+                    int i = System.Array.IndexOf(set, rule.condComparator);
+                    rule.condComparator = set[(i + 1 + set.Length) % set.Length];
+                    refreshPreview();
+                });
+
                 TMP_InputField input = AddNumberInput(row.transform, rule.condValue, v => { rule.condValue = v; refreshPreview(); });
                 input.gameObject.name = "CondValueInput";
             }
@@ -4027,19 +4031,48 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private string FieldLabelFor(RuleRow rule)
         {
             FieldSpec spec = RuleModel.FieldByKey(CurrentArchetype, rule.field);
-            return spec != null ? spec.Label : MafiaCleanCity.I18n.Repli.Type(rule.field);
+            return spec != null
+                ? RuleModel.MotDuChamp(rule.field, RuleModel.Polarite(rule.field, rule.comparator, rule.value))
+                : MafiaCleanCity.I18n.Repli.Type(rule.field);
         }
 
         private static string ActionLabelFor(RuleRow rule) =>
             rule.action == "EXECUTE_DEFAULT" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Comme d’habitude") : rule.action == "PAUSE_OPS" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Suspendre") : MafiaCleanCity.I18n.Repli.Type(rule.action);
 
-        private static string BoolValueLabel(string value) => value == "false"
-            ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.non", "non")
-            : MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.oui", "oui");
+        private static string MotDInverse() => MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.l_inverse", "L’inverse");
 
-        private static string ZoneLabel(string zone) => zone == "same_building"
-            ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_mon_batiment", "dans mon bâtiment")
-            : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_ma_zone", "dans ma zone");
+        private static string MotDePriorite(int priorite) => MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.priorite", "Priorité {n}",
+            new System.Collections.Generic.Dictionary<string, string> { { "n", priorite.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
+
+        private static string MotDuPalier() => MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.d_autres_mots_s_ouvriront",
+            "Réglez des exceptions et enseignez des règles\u00A0: d’autres mots s’ouvriront.");
+
+        /// <summary>Le volet « éditeur de règles » de `RendreTousLesLibelles` : chaque champ de la palette dans ses deux
+        /// polarités, les sortes de condition, les deux clauses et leurs zones, la priorité, « L'inverse », le palier.</summary>
+        private static void RejouerLesMotsDeLEditeur()
+        {
+            foreach (FieldSpec[] palette in RuleModel.PaletteByArchetype.Values)
+                foreach (FieldSpec f in palette)
+                {
+                    RuleModel.MotDuChamp(f.Key, true);
+                    RuleModel.MotDuChamp(f.Key, false);
+                }
+            foreach (string sorte in RuleModel.ConditionKinds) RuleModel.MotDeLaSorte(sorte);
+            var regle = new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 0)
+            {
+                condKind = "MY_STATE", condField = "cook_idle", condComparator = "==", condValue = "true", condPeerRole = "COOK",
+            };
+            RuleModel.PreviewRule(regle);
+            regle.condKind = "PEER_STATE";
+            foreach (string zone in RuleModel.PeerZones)
+            {
+                regle.condPeerZone = zone;
+                RuleModel.PreviewRule(regle);
+            }
+            MotDePriorite(0);
+            MotDInverse();
+            MotDuPalier();
+        }
 
         // --- rule-builder widget builders --------------------------------------
 
@@ -4119,12 +4152,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
             hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false;
             hlg.childForceExpandHeight = true;
-            AddLayoutElement(wrap, minHeight: 28, minWidth: 150, flexibleWidth: 1);
+            AddLayoutElement(wrap, minHeight: 28, minWidth: 198, flexibleWidth: 1);
 
-            TextMeshProUGUI cap = NewText("PrioCap", wrap.transform, "P " + initial /* ⛔ « P » est un GLYPHE de préfixe, pas un mot : rien à traduire, et une clé
-                   dérivée d'un fragment d'une lettre serait du bruit dans le bundle */, 13, TextAlignmentOptions.Left);
+            TextMeshProUGUI cap = NewText("PrioCap", wrap.transform, MotDePriorite(initial), 13, TextAlignmentOptions.Left);
             cap.color = TextPrimary;
-            AddLayoutElement(cap.gameObject, minWidth: 48, flexibleWidth: 0);
+            AddLayoutElement(cap.gameObject, minWidth: 96, flexibleWidth: 0);
 
             GameObject sliderGo = NewUI("Slider", wrap.transform);
             AddLayoutElement(sliderGo, minHeight: 20, minWidth: 90, flexibleWidth: 1);
@@ -4151,7 +4183,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             slider.onValueChanged.AddListener(v =>
             {
                 int p = Mathf.RoundToInt(v);
-                if (!Destroyed && cap != null) cap.text = "P " + p;
+                if (!Destroyed && cap != null) cap.text = MotDePriorite(p);
                 onChanged(p);
             });
         }
