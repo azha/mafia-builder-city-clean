@@ -100,12 +100,16 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [Test]
-        public void P4a_LeGesteDuPied_EstOffertTantQuAucunAvocatNEstRetenu()
+        public void P4a_LeGesteDuPied_SeulementAvecUneAffaireEtSansAvocatPaye()
         {
-            Assert.IsTrue(LoiScreenController.GesteDeBasOffert(null));
-            Assert.IsTrue(LoiScreenController.GesteDeBasOffert(new LawyerDto[0]));
-            Assert.IsTrue(LoiScreenController.GesteDeBasOffert(new[] { new LawyerDto { lawyerId = "a", retainer = false } }), "un avocat libéré n'est pas un avocat retenu");
-            Assert.IsFalse(LoiScreenController.GesteDeBasOffert(new[] { new LawyerDto { lawyerId = "a", retainer = false }, new LawyerDto { lawyerId = "b", retainer = true } }));
+            var une = new[] { new LegalCaseDto() };
+            var commis = new LawyerDto { lawyerId = "c", tier = "public_defender" };
+            var cabinet = new LawyerDto { lawyerId = "a", tier = "boutique", retainer = false };
+            Assert.IsFalse(LoiScreenController.GesteDeBasOffert(new LegalCaseDto[0], new LawyerDto[0]), "aucune affaire : « Lui » n'a pas de référent");
+            Assert.IsFalse(LoiScreenController.GesteDeBasOffert(null, null));
+            Assert.IsTrue(LoiScreenController.GesteDeBasOffert(une, new LawyerDto[0]));
+            Assert.IsTrue(LoiScreenController.GesteDeBasOffert(une, new[] { commis }), "le commis d'office n'est pas payé");
+            Assert.IsFalse(LoiScreenController.GesteDeBasOffert(une, new[] { commis, cabinet }), "un avocat payé, même libéré : le geste est « Confier »");
         }
 
         [UnityEngine.TestTools.UnityTest]
@@ -116,7 +120,7 @@ namespace MafiaCleanCity.CityMap.Tests
             try
             {
                 yield return null;
-                ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new LawyerDto[0], activeCases = new LegalCaseDto[0] });
+                ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new LawyerDto[0], activeCases = new[] { new LegalCaseDto() } });
                 yield return null; yield return null;
                 GameObject racine = GameObject.Find("LoiRoot");
                 Assert.IsNotNull(racine);
@@ -124,17 +128,17 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.IsNotNull(bas, "la bande basse existe");
                 Assert.AreEqual((0x14, 0x1a, 0x21), Trio(bas.GetComponent<Image>().color), "plaque `.bas` #141a21");
                 Assert.IsNotNull(bas.Find("Filet"), "le filet haut de 2 px");
-                Assert.IsNotNull(ecran.BoutonDuPied, "aucun avocat retenu : le geste est offert");
+                Assert.IsNotNull(ecran.BoutonDuPied, "une affaire, aucun avocat payé : le geste est offert");
                 Assert.AreEqual((0x24, 0x1c, 0x11), Trio(ecran.BoutonDuPied.GetComponent<Image>().color), "forme `.geste` : fond #241c11 (pas l'or plein)");
                 Assert.IsNotNull(ecran.BoutonDuPied.transform.Find("Cerne"), "le cerne #5a4a2a");
                 Assert.IsFalse(PiedDEcran.EstUnAplatOr(ecran.BoutonDuPied.GetComponent<Image>().color));
                 Assert.IsNull(bas.Find("Voix"), "SANS la voix du lieutenant : aucune donnée servie (TD-848)");
                 Assert.IsNotNull(racine.transform.Find("Corps").GetComponent<ScrollRect>(), "le corps est une liste défilante (cause 7)");
                 ecran.AllerAuRecrutement();   // ne lève rien, tout tienne ou non
-                // un avocat retenu : le pied n'a plus de geste
-                ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new[] { new LawyerDto { lawyerId = "x", lawyerLabel = "Maître", tier = "boutique", retainer = true } }, activeCases = new LegalCaseDto[0] });
+                // un avocat payé : le pied n'a plus de geste
+                ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new[] { new LawyerDto { lawyerId = "x", lawyerLabel = "Maître", tier = "boutique", retainer = true } }, activeCases = new[] { new LegalCaseDto() } });
                 yield return null; yield return null;
-                Assert.IsNull(ecran.BoutonDuPied, "un avocat est retenu : plus de geste « lui trouver un avocat »");
+                Assert.IsNull(ecran.BoutonDuPied, "un avocat est payé : plus de geste « lui trouver un avocat »");
             }
             finally
             {

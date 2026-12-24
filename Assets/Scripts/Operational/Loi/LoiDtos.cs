@@ -52,11 +52,11 @@ namespace MafiaCleanCity.Operational
         public string TarifContracteCents { get; set; }
     }
 
-    /// <summary>Une affaire — `ActiveCaseView`, 7 clés (5 de TD-823 + 2 de LB-1/LB-4, plus bas), RECOPIÉES du CODE (V15) : `legal.types.ts:147-167` (back main) — `caseId`,
+    /// <summary>Une affaire — `ActiveCaseView`, 9 clés (5 de TD-823 + 2 de LB-1/LB-4 + 2 de « dire comment agir » B1, plus bas), RECOPIÉES du CODE (V15) : `legal.types.ts:147-167` (back main) — `caseId`,
     /// `defendantLabel`, `chargeSeverity` (misdemeanor | felony_low | felony_high | major_crime, `:41`), `daysRemaining`, `leak`
     /// (`LeakBandBucket` = silent | low | significant | full_dump, `:63`). Déclarées pour TD-823 (f2 11/11) : la voix du lieutenant de ㉛
     /// se choisit sur le `leak` de la PIRE affaire active. Toujours AUCUN corps non vide mesuré (une affaire naît d'une descente) : la forme
-    /// vient du code, et le contrôleur ne lit que `leak` et `leakedItemI18n`. Forme G : les 7 clés servies sont déclarées, aucune n'est jetée.</summary>
+    /// vient du code. Forme G : les clés servies sont déclarées, aucune n'est jetée.</summary>
     [Serializable]
     public class LegalCaseDto
     {
@@ -69,15 +69,27 @@ namespace MafiaCleanCity.Operational
         /// (`loi.element.*`, 8 valeurs portées par le BACK : aucun `switch` client), ou `null`. ⚠️ JsonUtility rend une INSTANCE VIDE pour `null` :
         /// l'absence se lit `key` vide.</summary>
         public ElementFuiteI18nDto leakedItemI18n;
-        /// <summary>LB-4 (`legal.types.ts:187`) — ADDITIVE : `offered` | `unavailable`. DÉCLARÉE, NON LUE (TD-1082) : elle vaut `offered` sur TOUTE
-        /// affaire active tant que le back n'a pas de vraie offre (TD-383 du back) ; le geste « ACCEPTER L’ACCORD » n'est pas rendu.</summary>
+        /// <summary>LB-4 (`legal.types.ts:187`) — ADDITIVE : `offered` | `unavailable`. Elle ouvre le geste « LE FAIRE PLAIDER » (TD-1082 levée) ; elle vaut
+        /// `offered` sur TOUTE affaire active tant que le back n'a pas de vraie offre (TD-383 du back) : le libellé n'en annonce aucune.</summary>
         public string pleaOffer;
-        /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut. Aucun geste de l'écran ne l'offre.</summary>
+        /// <summary>« Dire comment agir » B1 (back `lot/mots-agir`) — ADDITIVE : l'avocat de l'affaire (un `lawyerRoster[].lawyerId`), `null` = commis
+        /// d'office (JsonUtility : chaîne vide ou null).</summary>
+        public string lawyerId;
+        /// <summary>B1 — ADDITIVE : la clé i18n du TYPE du prévenu (`loi.prevenu.*`), sans identifiant. ⚠️ Un back d'avant le lot ne la sert pas : JsonUtility
+        /// rend alors null ou une INSTANCE VIDE — c'est `key` vide qui dit « back d'avant », jamais `lawyerId` vide.</summary>
+        public PrevenuI18nDto defendantI18n;
+        /// <summary>ADDITIVE (design plaider §3.6, lot back B6-1d) : `offered` | `unavailable`. Elle ouvre le geste « FAIRE CLASSER L’AFFAIRE » ; absente
+        /// (back plus ancien) ⇒ pas de geste. Le prix, lui, est servi sur TOUTE affaire : il n'ouvre rien.</summary>
+        public string payoffOffer;
+        /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut : le montant du libellé « faire classer ».</summary>
         public string PrixDuClassementCents { get; set; }
     }
 
     /// <summary>LB-1 — la référence servie de l'élément fuité : `{key, params: {}}`. `params` est un objet VIDE (aucun trou) : non déclaré.</summary>
     [Serializable] public class ElementFuiteI18nDto { public string key; }
+
+    /// <summary>B1 — la référence servie du type de prévenu : `{key, params: {}}` (aucun trou).</summary>
+    [Serializable] public class PrevenuI18nDto { public string key; }
 
     /// <summary>TD-823 (BACK-2, design dette/b2 @949e5613 §4) — QUI parle : `speaker {id, name} | null`, à la RACINE de `GET /v1/me/legal` et de
     /// `GET /v1/friction/state`. Le bras droit (règle O2′ : le plus ancien primaire ; null si aucun, ex æquo, ou placeholder). `name` porte déjà
@@ -108,6 +120,7 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         /// <summary>PRIX EXACTS — `cost_cents` (débité) et `cash_cents_after`, à côté du panneau ; null quand le back ne les sert pas.</summary>
         public string DebitCents { get; set; }
         public string SoldeApresCents { get; set; }
@@ -136,6 +149,7 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
     [Serializable] public class PutLegalLawyersRetainerPayload { public PutLegalLawyersRetainerResponseDto data; }
@@ -153,16 +167,23 @@ namespace MafiaCleanCity.Operational
         public bool active;
     }
 
-    // ── `POST /v1/me/legal/cases/:id/plea` — ⛔ JAMAIS MESURÉ, JAMAIS CÂBLÉ À L'UI ─────────────
-    // Aucune affaire n'existe sur aucun compte sondé : cette route est STRUCTURELLEMENT
-    // inatteignable aujourd'hui (elle exige un `:id` d'affaire). Le client la porte (le brief l'a
-    // demandée au squelette) mais AUCUN geste de l'écran ne l'appelle — voir
-    // LoiScreenController, section « affaires ». Corps/réponse laissés en placeholder, jamais
-    // remplis sans un corps réel observé.
+    /// <summary>Corps envoyé à `POST /v1/me/legal/cases/:id/lawyer` (`legal.controller.ts`, champs inconnus refusés). La réponse est le panneau (200).</summary>
+    [Serializable]
+    public class PostLegalCaseLawyerBody
+    {
+        public string lawyer_id;
+    }
+
+    // ── `POST /v1/me/legal/cases/:id/plea` ──────────────────────────────────────────────────────
+    /// <summary>La réponse est le PANNEAU (`legal.controller.ts`, `LegalPanelView`), même forme que `GetLegalResponseDto` — recopiée du code, pas mesurée.
+    /// La route ne prend aucun corps.</summary>
     [Serializable]
     public class PostLegalCasesPleaResponseDto
     {
-        // MÉTIER ICI — jamais atteignable sur les comptes sondés (0 affaire active).
+        public LegalCaseDto[] activeCases;
+        public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
 
     [Serializable] public class PostLegalCasesPleaPayload { public PostLegalCasesPleaResponseDto data; }
@@ -171,18 +192,20 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPleaBody
     {
-        // MÉTIER ICI — jamais mesuré, jamais câblé (voir commentaire au-dessus du groupe).
+        // La route n'attend aucun champ : `{}`.
     }
 
-    // ── `POST /v1/me/legal/cases/:id/payoff` — ⛔ JAMAIS MESURÉ, JAMAIS CÂBLÉ À L'UI ───────────
+    // ── `POST /v1/me/legal/cases/:id/payoff` ────────────────────────────────────────────────────
+    /// <summary>`LegalDebitView` (`legal.types.ts`) : le PANNEAU, plus `cost_cents` et `cash_cents_after` — recopiée du code, pas mesurée.</summary>
     [Serializable]
     public class PostLegalCasesPayoffResponseDto
     {
-        // Forme du back lot H (panneau + montants) ; la route reste sans geste à l'écran.
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         public string DebitCents { get; set; }
         public string SoldeApresCents { get; set; }
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
 
     [Serializable] public class PostLegalCasesPayoffPayload { public PostLegalCasesPayoffResponseDto data; }
@@ -191,6 +214,6 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPayoffBody
     {
-        // MÉTIER ICI — jamais mesuré, jamais câblé (voir commentaire au-dessus du groupe).
+        // La route n'attend aucun champ : `{}`.
     }
 }

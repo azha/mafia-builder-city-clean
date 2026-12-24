@@ -105,6 +105,56 @@ namespace MafiaCleanCity.Operational.Tests
                 string.Join(", ", nonMaskable));
         }
 
+        // ═══ L'ouverture à 1080×1920 (design `2026-12-24-coupe-ouverture.md` §5-§6) ═══════════════════════════════════════
+
+        /// <summary>Les rangées remontent de 34 u à 1920 (et seulement là) : distance de haut à haut première rangée − tête, dans
+        /// l'écran, inset du shell publié, liste au repos, 5 sites aux fiches lues, friction légère. ⛔ Les valeurs sont CALCULÉES
+        /// depuis le code et les métriques des fontes, jamais encore jouées. Au-dessus de 16:9, en u : 257,1 (tête : titre sur 2
+        /// lignes) + 43 (marge du corps) + 176,2 (bloc global) + 21,3 + 62,8 (titron) + 21,3 = 581,8 ; à 1920 : −17 (tête 47 → 30)
+        /// −17 (corps 43 → 26) = 547,8.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Ouverture_LesRangeesRemontentDe34u_A1920Seulement()
+        {
+            var sites = Enumerable.Range(1, 5).Select(i => new DistrictBuildingDto
+            {
+                building = "b" + i, block_id = 1500 + i, operational_type = "lab", district_name = "La Lisière",
+            }).ToArray();
+            var mesures = new Dictionary<int, float>();
+            foreach (var (hauteurPx, attendu) in new[] { (1920, 547.8f), (1921, 581.8f), (2400, 581.8f) })
+            {
+                var tel = new MafiaCleanCity.Tests.TelephoneDebout(hauteurPx);
+                try
+                {
+                    var ecran = tel.Monter<DemolitionScreenController>();
+                    ecran.PoserLesFichesPourTest(sites.ToDictionary(s => s.building, s => FicheDe("fair", "1000000")));
+                    ecran.RendrePourTest(new GetFrictionStateResponseDto { friction_bucket = "light", friction_node_count = 0 }, batiments: sites);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    yield return null;
+                    RectTransform racine = tel.AssertPose("DemolitionRoot");
+                    Transform tete = racine.Find("Corps/Tete"), rangee = racine.Find("Corps/Corps/Contenu/Site_1501");
+                    Assert.IsNotNull(rangee, "anti-vacuité : la première rangée est posée");
+                    mesures[hauteurPx] = HautDans(tel.Cadre, (RectTransform)tete) - HautDans(tel.Cadre, (RectTransform)rangee);
+                    Assert.AreEqual(attendu, mesures[hauteurPx], 1f, $"première rangée − tête à 1080×{hauteurPx}");
+                }
+                finally
+                {
+                    tel.Dispose();
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, 0f);   // un global qui fuit
+                }
+                yield return null;
+            }
+            Assert.AreEqual(34f, mesures[1921] - mesures[1920], 1f, "le seuil : 34 u de moins à 1920 qu'à 1921");
+        }
+
+        private static float HautDans(RectTransform repere, RectTransform rt)
+        {
+            var coins = new Vector3[4];
+            rt.GetWorldCorners(coins);
+            return repere.InverseTransformPoint(coins[1]).y;
+        }
+
         // ═══ 2. CAPTURE pour le juge visuel ⊥ — deux résolutions ══════════════════════════════
 
         /// <summary>Patron ㊲ (`CapturerA`) : bascule le Canvas en `ScreenSpaceCamera` sur une

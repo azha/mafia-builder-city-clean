@@ -25,8 +25,8 @@ namespace MafiaCleanCity.Operational
     /// (« lourd »/« mineur »/« un crime »), `daysRemaining` (compte à rebours), `leak` (« SORTI »)
     /// par élément su. AUCUNE de ces clés n'est confirmée par un corps mesuré — `GET /v1/me/legal`
     /// rend `activeCases: []` sur LES DEUX comptes sondés (démo ET un compte fraîchement signé).
-    /// ⇒ Cet écran ne rend AUCUN de ces cadres : `RendreAffaires` déclare le manque (§3) plutôt que
-    /// de le combler. Voir Tools/loi-implementation-notes.md § Deviations pour le détail complet.
+    /// ⇒ Cet écran ne rend AUCUN de ces cadres : `RendreAffaires` rend une plaque par affaire avec les seules clés servies
+    /// (B3, « dire comment agir »). Voir Tools/loi-implementation-notes.md § Deviations pour le détail complet.
     ///
     /// Ce qui EST construit, sur données réelles mesurées (`rtk proxy curl`, 2026-09-03) :
     /// §1 le roster d'avocats déjà engagés (`lawyerRoster[]`, 5 clés) avec le geste de rétention
@@ -205,20 +205,23 @@ namespace MafiaCleanCity.Operational
             RendreTitre();
             RendreRoster(dto.lawyerRoster);
             RendreRecrutement(dto);
-            RendreAffaires(dto.activeCases);
+            RendreAffaires(dto.activeCases, dto.lawyerRoster);
             RendreMessageErreur();
             RendreBande(dto);
         }
 
         // ═══ ㉛ B1 — la bande basse : le geste « LUI TROUVER UN AVOCAT » (cause 3, CLIENT-3 ; décision de f2 07/10) ═══════════════════════════
 
-        /// <summary>Le geste du pied est offert tant qu'AUCUN avocat n'est retenu (aucun `retainer` : roster vide, ou tous libérés). Pure.</summary>
-        public static bool GesteDeBasOffert(LawyerDto[] roster)
+        /// <summary>Le geste du pied (B5) n'est offert que s'il y a AU MOINS UNE affaire (« Lui » a un référent, juste au-dessus) et AUCUN avocat payé.
+        /// Sans affaire, les cartes d'embauche restent ; dès qu'un avocat est payé, le geste utile est « Confier » sur l'affaire. Pure.</summary>
+        public static bool GesteDeBasOffert(LegalCaseDto[] affaires, LawyerDto[] roster)
         {
-            if (roster == null) return true;
-            foreach (LawyerDto a in roster) if (a != null && a.retainer) return false;
+            if (affaires == null || affaires.Length == 0) return false;
+            foreach (LawyerDto a in roster ?? new LawyerDto[0]) if (EstPaye(a)) return false;
             return true;
         }
+
+        private static bool EstPaye(LawyerDto a) => a != null && a.tier != "public_defender";
 
         /// <summary>Le bouton du pied, s'il existe (crochet de test).</summary>
         public Button BoutonDuPied { get; private set; }
@@ -233,7 +236,7 @@ namespace MafiaCleanCity.Operational
             ViderEnfants(basRoot, garder: "Filet");
             BoutonDuPied = null;
             RendreLaVoix(dto);   // `.pl-dit` AVANT `.pl-geste` (cadres #67-#72)
-            if (!GesteDeBasOffert(roster)) return;
+            if (!GesteDeBasOffert(dto?.activeCases, roster)) return;
 
             GameObject bouton = NouveauUI("BoutonDuPied", basRoot);
             AjouterFond(bouton, PiedDEcran.Couleurs(PiedDEcran.Forme.Geste, PiedDEcran.Etat.Allume).fond).raycastTarget = true;
@@ -316,26 +319,24 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Le geste du pied : fait défiler le corps jusqu'aux trois façons de défendre. Sans défilement possible (tout tient), il ne fait rien — les cartes sont déjà là.</summary>
-        public void AllerAuRecrutement()
+        public void AllerAuRecrutement() => DefilerJusqua(recruteRoot as RectTransform);
+
+        /// <summary>Fait défiler le corps pour amener le haut de `cible` en haut de la fenêtre (borné à la fin du contenu).</summary>
+        private void DefilerJusqua(RectTransform cible)
         {
-            if (listeDefilante == null || listeDefilante.Defilement == null || recruteRoot == null) return;
+            if (listeDefilante == null || listeDefilante.Defilement == null || cible == null) return;
             ScrollRect sr = listeDefilante.Defilement;
             Canvas.ForceUpdateCanvases();
             RectTransform contenu = sr.content;
-            RectTransform cible = (RectTransform)recruteRoot;
             float yHaut = contenu.InverseTransformPoint(cible.TransformPoint(new Vector3(0f, cible.rect.yMax, 0f))).y;   // le pivot du contenu est EN HAUT : 0 en haut, négatif en bas
             float maxDecalage = Mathf.Max(0f, contenu.rect.height - sr.viewport.rect.height);
             sr.verticalNormalizedPosition = maxDecalage <= 0f ? 1f : 1f - Mathf.Clamp01((-yHaut - Px(6f)) / maxDecalage);
         }
 
-        /// <summary>Titre/sous-titre — AUCUN cadre de la maquette (m-67..m-72) ne montre cet écran
-        /// à l'état « aucune affaire », donc ce texte n'est PAS une citation : « le parloir » est
-        /// le nom que le chantier donne lui-même à cet écran (brief), le sous-titre est une
-        /// synthèse d'interface, même geste que « VOS COURRIERS » sur ㉘ (aucune maquette non
-        /// plus).</summary>
+        /// <summary>Titre : le mot du menu (nommer-pareil §5, ligne ㉛). Sous-titre : une synthèse d'interface.</summary>
         private void RendreTitre()
         {
-            titreTexte.text = Libelle.De("loi", "titre", "Le parloir");
+            titreTexte.text = Libelle.Gabarit("plus.entree.la_loi", "La loi");
             sousTitreTexte.text = Libelle.De("loi", "sous_titre",
                 "Vos avocats, et ce qu'ils peuvent faire pour vous.");
             TrackText(titreTexte.text);
@@ -405,24 +406,31 @@ namespace MafiaCleanCity.Operational
                     DesignTokens.Current.onSurfaceMuted, false);
                 TrackText(affaires.text);
 
-                GameObject bouton = NouveauUI("BoutonRetainer", bloc.transform);
-                AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
                 string lawyerId = avocat.lawyerId;
                 bool nouvelEtat = !avocat.retainer;
-                Button b = Retour.NouveauBouton(bouton);
-                b.targetGraphic = bouton.GetComponent<Image>();
-                b.onClick.AddListener(() => BasculerRetainer(lawyerId, nouvelEtat));
-                HorizontalLayoutGroup hb = bouton.AddComponent<HorizontalLayoutGroup>();
-                hb.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
-                hb.childAlignment = TextAnchor.MiddleCenter;
-                hb.childControlWidth = true; hb.childControlHeight = true;
-                AddLayoutElement(bouton, preferredHeight: Px(22f), flexibleHeight: 0);
-
-                TextMeshProUGUI libBouton = NouveauTexteFiche(bouton.transform, "Libelle",
+                BoutonDeBloc(bloc.transform, "BoutonRetainer",
                     Libelle.De("loi", "bouton", LoiResolvers.TexteBoutonRetainer(avocat.retainer)),
-                    8f, DesignTokens.Current.onSurfacePrimary, true);
-                TrackText(libBouton.text);
+                    () => BasculerRetainer(lawyerId, nouvelEtat));
             }
+        }
+
+        /// <summary>Le bouton d'une plaque (rétention, « Confier ») — un seul site `Retour.NouveauBouton` pour les deux.</summary>
+        private Button BoutonDeBloc(Transform parent, string nom, string texte, UnityEngine.Events.UnityAction geste)
+        {
+            GameObject bouton = NouveauUI(nom, parent);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
+            Button b = Retour.NouveauBouton(bouton);
+            b.targetGraphic = bouton.GetComponent<Image>();
+            b.onClick.AddListener(geste);
+            HorizontalLayoutGroup hb = bouton.AddComponent<HorizontalLayoutGroup>();
+            hb.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
+            hb.childAlignment = TextAnchor.MiddleCenter;
+            hb.childControlWidth = true; hb.childControlHeight = true;
+            AddLayoutElement(bouton, preferredHeight: Px(22f), flexibleHeight: 0);
+
+            TextMeshProUGUI libBouton = NouveauTexteFiche(bouton.transform, "Libelle", texte, 8f, DesignTokens.Current.onSurfacePrimary, true);
+            TrackText(libBouton.text);
+            return b;
         }
 
         /// <summary>L'état de rétention, suivi du tarif CONTRACTÉ quand il est servi. ⛔ Rien ne le prélève : aucun mot de débit.</summary>
@@ -434,8 +442,11 @@ namespace MafiaCleanCity.Operational
                 new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } });
         }
 
+        /// <summary>Le compte d'affaires, par avocat comme pour la section : une seule source.</summary>
         private static string TexteCompteAffaires(int n) =>
-            n == 0 ? "0 affaire en cours" : n == 1 ? "1 affaire en cours" : $"{n} affaires en cours";
+            Libelle.Gabarit("loi.bloc.affaires_en_cours_compte",
+                "{n, plural, =0 {0 affaire en cours} one {# affaire en cours} other {# affaires en cours}}",
+                new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
 
         /// <summary>PRIX EXACTS — le devis d'embauche d'un palier : la carte servie par palier (roster vide compris), sinon l'avocat de ce palier
         /// au roster. Ni l'un ni l'autre ⇒ null ⇒ aucun montant sur la carte.</summary>
@@ -487,12 +498,17 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI info = NouveauTexteFiche(avert.transform, "InfoFiliere",
                 MettreEnGras(Libelle.De("loi", "bloc",
                     "La filière fait classer une affaire sans procès — mais elle se sert de gens " +
-                    "qui, un jour, peuvent parler à leur tour."), "filière")
+                    "qui, un jour, peuvent parler à leur tour."), Libelle.De("loi", "bloc", "filière"))
                     .Replace("<b>", "<color=#" + ColorUtility.ToHtmlStringRGB(EncreDuDit) + "><b>").Replace("</b>", "</b></color>"),   // `.pl-rien b{color:#cdd6e0}`
                 6.9f, EncreSourde, false);
             info.enableWordWrapping = true;
             TrackText(info.text.Replace("<color=#" + ColorUtility.ToHtmlStringRGB(EncreDuDit) + ">", "").Replace("</color>", "")
                                .Replace("<b>", "").Replace("</b>", ""));   // le corpus scanné reste le texte SERVI, sans balise
+            // La limite du passe-droit se dit AVANT de payer, toujours, avec ou sans affaire.
+            TextMeshProUGUI limite = NouveauTexteFiche(avert.transform, "InfoLimite",
+                Libelle.De("loi", "bloc", "Le passe-droit ne fait classer que les charges légères."), 6.9f, EncreSourde, false);
+            limite.enableWordWrapping = true;
+            TrackText(limite.text);
         }
 
         /// <summary>Le mot nommé, en gras, dans la phrase SERVIE (sa première occurrence, sans égard à la casse) ; la phrase telle quelle s'il n'y est pas.</summary>
@@ -581,16 +597,13 @@ namespace MafiaCleanCity.Operational
             b.onClick.AddListener(() => RecruterAvocat(tier));
         }
 
-        /// <summary>§3 — Affaires en cours, ÉTAT VIDE HONNÊTE (brief §3). `activeCases` mesuré
-        /// VIDE sur les deux comptes sondés — aucun geste de CET écran n'en crée (une affaire
-        /// naît d'une descente, mécanisme hors des 4 routes données). Repli défensif si un jour
-        /// `activeCases` n'est plus vide (jamais observé, jamais exercé par un test réel) :
-        /// affiche le COMPTE seul — pas une réduction R2.2 d'une projection connue, `LegalCaseDto`
-        /// ne porte AUCUN champ mesuré à afficher (voir `LoiDtos.cs`), le compte est la seule
-        /// information honnête disponible sans inventer de domaine.</summary>
-        private void RendreAffaires(LegalCaseDto[] cases)
+        /// <summary>§3 — Affaires en cours. Vide : deux phrases. Sinon le compte, puis une plaque par affaire (B3, « dire comment agir ») :
+        /// le prévenu et les jours restants, qui la défend, et « Confier à … » pour chaque avocat payé qui ne l'a pas. Jamais `defendantLabel`
+        /// (il porte un identifiant). « LE FAIRE PLAIDER » et « FAIRE CLASSER L’AFFAIRE » si leur bande est offerte.</summary>
+        private void RendreAffaires(LegalCaseDto[] cases, LawyerDto[] roster)
         {
             ViderEnfants(affairesRoot);
+            boutonsConfier.Clear();
 
             TrackText(NouveauTitron(affairesRoot, "AffairesLabel", Libelle.De("loi", "bloc", "AFFAIRES EN COURS")).text);
 
@@ -610,19 +623,298 @@ namespace MafiaCleanCity.Operational
                 return;
             }
 
-            // ⛔ JAMAIS EXERCÉ SUR LES COMPTES SONDÉS — voir le commentaire de méthode.
             TextMeshProUGUI compte = NouveauTexteFiche(affairesRoot, "AffairesCompte",
-                n == 1 ? "1 affaire en cours" : $"{n} affaires en cours", 9f,
-                DesignTokens.Current.onSurfacePrimary, true);
+                TexteCompteAffaires(n),
+                9f, DesignTokens.Current.onSurfacePrimary, true);
             TrackText(compte.text);
+
+            foreach (LegalCaseDto affaire in cases)
+                if (affaire != null) RendreUneAffaire(affaire, roster ?? new LawyerDto[0]);
+        }
+
+        private void RendreUneAffaire(LegalCaseDto affaire, LawyerDto[] roster)
+        {
+            GameObject bloc = NouveauUI("Affaire_" + affaire.caseId, affairesRoot);
+            AjouterFond(bloc, DesignTokens.Current.surfaceRow);
+            VerticalLayoutGroup v = bloc.AddComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(6f), PxTrait(6f));
+            v.spacing = Px(3f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            AddLayoutElement(bloc, flexibleHeight: 0);
+
+            GameObject ligne = NouveauUI("Ligne", bloc.transform);
+            HorizontalLayoutGroup h = ligne.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = Px(6f);
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            AddLayoutElement(ligne, minHeight: Px(16f), flexibleHeight: 0);
+
+            TextMeshProUGUI prevenu = NouveauTexteFiche(ligne.transform, "Prevenu",
+                LoiResolvers.MotDuPrevenu(affaire) ?? "", 9.5f, DesignTokens.Current.onSurfacePrimary, true);
+            AddLayoutElement(prevenu.gameObject, flexibleWidth: 1);
+            TrackText(prevenu.text);
+
+            TextMeshProUGUI jours = NouveauTexteFiche(ligne.transform, "Jours",
+                Libelle.Gabarit("loi.bloc.encore_n_jours", "{n, plural, one {encore # jour} other {encore # jours}}",
+                    new Dictionary<string, string> { { "n", affaire.daysRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture) } }),
+                8f, DesignTokens.Current.onSurfaceMuted, false);
+            jours.alignment = TextAlignmentOptions.Right;
+            TrackText(jours.text);
+
+            // Back d'avant le lot (`defendantI18n.key` vide) : il ne dit ni qui défend ni n'accepte de « Confier » — ni ligne ni bouton.
+            if (!string.IsNullOrEmpty(affaire.defendantI18n?.key)) RendreLaDefense(bloc.transform, affaire, roster);
+            // « Faire plaider » ne dépend que de la bande servie ; bande absente (back plus ancien) ⇒ pas de geste.
+            if (affaire.pleaOffer == "offered") BoutonPlaider(bloc.transform, affaire.caseId);
+            // « Faire classer » DÉBITE : la bande ouvre le geste, et il ne s'offre pas sans son montant.
+            if (affaire.payoffOffer == "offered" && Argent.Servi(affaire.PrixDuClassementCents) != null)
+                BoutonClasser(bloc.transform, affaire);
+        }
+
+        private void RendreLaDefense(Transform bloc, LegalCaseDto affaire, LawyerDto[] roster)
+        {
+            LawyerDto defenseur = null;
+            foreach (LawyerDto a in roster)
+                if (a != null && !string.IsNullOrEmpty(affaire.lawyerId) && a.lawyerId == affaire.lawyerId) defenseur = a;
+            TextMeshProUGUI defense = NouveauTexteFiche(bloc, "Defense",
+                Libelle.Gabarit("loi.bloc.defendue_par", "Défense\u00A0: {nom}",
+                    new Dictionary<string, string> { { "nom", LoiResolvers.NomDeLAvocat(defenseur) } }),
+                8f, DesignTokens.Current.onSurfaceMuted, false);
+            TrackText(defense.text);
+
+            foreach (LawyerDto a in roster)
+            {
+                // Un avocat brûlé garde son bouton : le client ne connaît pas cet état (TD-1067), le refus le dit.
+                if (!EstPaye(a) || a.lawyerId == affaire.lawyerId) continue;
+                string caseId = affaire.caseId, lawyerId = a.lawyerId;
+                Button b = BoutonDeBloc(bloc, "BoutonConfier",
+                    Libelle.Gabarit("loi.bouton.confier_a", "CONFIER L\u2019AFFAIRE À {nom}",
+                        new Dictionary<string, string> { { "nom", LoiResolvers.NomDeLAvocat(a) } }),
+                    () => Confier(caseId, lawyerId));
+                b.interactable = !envoiEnCours;
+                boutonsConfier.Add(b);
+            }
+        }
+
+        // ═══ Le geste « Confier l'affaire » (`POST .../cases/:id/lawyer`) ═══════════════════════════════════════════════════════════
+
+        private void BoutonPlaider(Transform parent, string caseId) => BoutonIrreversible(parent, "BoutonPlaider",
+            Libelle.De("loi", "bouton", "LE FAIRE PLAIDER"), Libelle.De("loi", "bloc", "il plaide, et c’est fini"), () => Plaider(caseId));
+
+        private void BoutonClasser(Transform parent, LegalCaseDto affaire)
+        {
+            string caseId = affaire.caseId;
+            BoutonIrreversible(parent, "BoutonClasser",
+                Argent.Suivi(Libelle.De("loi", "bouton", "FAIRE CLASSER L’AFFAIRE"), affaire.PrixDuClassementCents),
+                Libelle.De("revue", "bloc", "appui long"), () => FaireClasser(caseId));
+        }
+
+        /// <summary>Un geste irréversible de la ligne : un APPUI LONG (`LongPressButton`), jamais un `Button`. Un appui court n'envoie rien et dit
+        /// « appui long » en légende.</summary>
+        private void BoutonIrreversible(Transform parent, string nom, string texte, string sousTexte, System.Action geste)
+        {
+            GameObject bouton = NouveauUI(nom, parent);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
+            VerticalLayoutGroup v = bouton.AddComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
+            v.spacing = Px(2f);
+            v.childAlignment = TextAnchor.MiddleCenter;
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            AddLayoutElement(bouton, minHeight: Px(22f), flexibleHeight: 0);
+
+            TextMeshProUGUI libelle = NouveauTexteFiche(bouton.transform, "Libelle", texte, 8f, DesignTokens.Current.onSurfacePrimary, true);
+            libelle.alignment = TextAlignmentOptions.Center;
+            libelle.enableWordWrapping = true;
+            TrackText(libelle.text);
+
+            TextMeshProUGUI legende = NouveauTexteFiche(bouton.transform, "Legende", sousTexte, 6.4f, EncreSourde, false);
+            legende.alignment = TextAlignmentOptions.Center;
+            legende.enableWordWrapping = true;
+            TrackText(legende.text);
+
+            LongPressButton appui = bouton.AddComponent<LongPressButton>();
+            appui.OnLongPressCompleted += geste;
+            appui.OnShortTap += () =>
+            {
+                legende.text = Libelle.De("revue", "bloc", "appui long");
+                TrackText(legende.text);
+            };
+        }
+
+        // ═══ Un envoi à la fois sur l'écran : « Confier », plaider, faire classer, embauche, rétention ══════════════════════════════════════════════
+
+        private bool envoiEnCours;
+
+        /// <summary>false : un envoi est en vol, l'appui est ignoré SANS rien effacer. true : le verrou est pris, et la phrase du geste
+        /// précédent (résultat, refus, solde) s'efface.</summary>
+        private bool PrendreLeVerrou()
+        {
+            if (envoiEnCours) return false;
+            envoiEnCours = true;
+            ActiverLesBoutonsConfier(false);
+            PhraseDuResultat = null;
+            PhraseDuRefus = null;
+            soldeApresCents = null;
+            RendreMessageErreur();
+            return true;
+        }
+
+        private void RendreLeVerrou()
+        {
+            envoiEnCours = false;
+            ActiverLesBoutonsConfier(true);
+        }
+
+        // ═══ Le geste « faire plaider » (`POST .../cases/:id/plea`) ═════════════════════════════════════════════════════════════════
+
+        /// <summary>La phrase du dernier geste réussi : elle vit HORS de la ligne d'affaire, qui disparaît avec l'affaire.</summary>
+        public string PhraseDuResultat { get; private set; }
+        public bool DernierPlaidoyerOk { get; private set; }
+
+        public void Plaider(string caseId) => StartCoroutine(PlaiderEtRecharger(caseId));
+
+        /// <summary>Crochet de test : awaitable, contrairement à `Plaider()`.</summary>
+        public IEnumerator PlaiderEtRecharger(string caseId)
+        {
+            if (!PrendreLeVerrou()) yield break;
+            try
+            {
+                DernierPlaidoyerOk = false;
+                string erreur = null;
+                PostLegalCasesPleaResponseDto rep = null;
+                yield return client.PostLegalCasesPlea(token, caseId, new PostLegalCasesPleaBody(),
+                    dto => rep = dto,
+                    (code, msg) => erreur = $"{code}: {msg}");
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    yield return DireLeRefusPuisRelire();
+                    yield break;
+                }
+                DernierPlaidoyerOk = true;
+                DerniereErreur = null;
+                PhraseDuResultat = Libelle.Gabarit("hl.outcome.legal_case.executed",
+                    "L\u2019avocat a négocié un arrangement. L\u2019affaire se solde à moindre peine.");
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
+                yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
+                DefilerJusqua((RectTransform)erreurRoot);
+            }
+            finally { RendreLeVerrou(); }
+        }
+
+        /// <summary>Le refus d'un geste de clôture : la phrase (lue AVANT la relecture, qui l'écrase), puis le panneau RELU sans passer par
+        /// `Charger()` (il efface la phrase) — sinon un 409 laisse une ligne fantôme. Relecture en échec ⇒ l'écran reste tel quel.</summary>
+        private IEnumerator DireLeRefusPuisRelire()
+        {
+            PhraseDuRefus = client.DernierePhraseDeRefus
+                ?? Libelle.Gabarit("autonomie.resultat.l_action_n_a_pas_abouti", "L\u2019action n\u2019a pas abouti.");
+            RendreMessageErreur();
+            GetLegalResponseDto relu = null;
+            yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+            if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+        }
+
+        // ═══ Le geste « faire classer » (`POST .../cases/:id/payoff`) — il DÉBITE ══════════════════════════════════════════════════
+
+        // La clé d'un envoi dont on ne sait pas s'il est parti, PAR AFFAIRE (jamais celle d'une autre), réémise au prochain essai.
+        private readonly Dictionary<string, string> clesDeClassement = new Dictionary<string, string>();
+        public bool DernierClassementOk { get; private set; }
+
+        public void FaireClasser(string caseId) => StartCoroutine(ClasserEtRecharger(caseId));
+
+        /// <summary>Crochet de test : awaitable, contrairement à `FaireClasser()`.</summary>
+        public IEnumerator ClasserEtRecharger(string caseId)
+        {
+            if (!PrendreLeVerrou()) yield break;
+            try
+            {
+                DernierClassementOk = false;
+                bool reemise = clesDeClassement.TryGetValue(caseId, out string cle);
+                if (!reemise) cle = System.Guid.NewGuid().ToString();
+                clesDeClassement[caseId] = cle;   // AVANT l'envoi : un écran désactivé en plein vol la garde
+                DerniereCleDIdempotence = cle;
+                string erreur = null;
+                long code = 0;
+                PostLegalCasesPayoffResponseDto rep = null;
+                yield return client.PostLegalCasesPayoff(token, caseId, new PostLegalCasesPayoffBody(),
+                    dto => rep = dto,
+                    (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
+                bool inconnue = erreur != null && IssueInconnue(code);
+                if (!inconnue) clesDeClassement.Remove(caseId);
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    if (inconnue) RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
+                    yield return DireLeRefusPuisRelire();
+                    yield break;
+                }
+                DernierClassementOk = true;
+                DerniereErreur = null;
+                PhraseDuResultat = Libelle.Gabarit("loi.resultat.l_affaire_est_classee_sans_proces", "L\u2019affaire est classée, sans procès.");
+                RelectureDuPortefeuille.Demander();
+                GetLegalResponseDto relu = null;
+                // Clé réémise : la réponse peut être l'instantané mémorisé. Le panneau se RELIT, le solde rejoué ne s'affiche pas.
+                if (reemise) yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                else soldeApresCents = rep.SoldeApresCents;
+                if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+                else Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
+                yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
+                DefilerJusqua((RectTransform)erreurRoot);
+            }
+            finally { RendreLeVerrou(); }
+        }
+
+        private readonly List<Button> boutonsConfier = new List<Button>();
+        public bool DerniereConfianceOk { get; private set; }
+
+        public void Confier(string caseId, string lawyerId) => StartCoroutine(ConfierEtRecharger(caseId, lawyerId));
+
+        /// <summary>Crochet de test : awaitable, contrairement à `Confier()`.</summary>
+        public IEnumerator ConfierEtRecharger(string caseId, string lawyerId)
+        {
+            if (!PrendreLeVerrou()) yield break;
+            try
+            {
+                DerniereConfianceOk = false;
+                string erreur = null;
+                GetLegalResponseDto rep = null;
+                yield return client.ConfierAffaire(token, caseId, new PostLegalCaseLawyerBody { lawyer_id = lawyerId },
+                    dto => rep = dto,
+                    (code, msg) => erreur = $"{code}: {msg}");
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    PhraseDuRefus = client.DernierePhraseDeRefus
+                        ?? Libelle.Gabarit("autonomie.resultat.l_action_n_a_pas_abouti", "L\u2019action n\u2019a pas abouti.");
+                    RendreMessageErreur();
+                    yield break;
+                }
+                DerniereConfianceOk = true;
+                DerniereErreur = null;
+                PhraseDuRefus = null;
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
+            }
+            finally { RendreLeVerrou(); }
+        }
+
+        private void ActiverLesBoutonsConfier(bool actifs)
+        {
+            foreach (Button b in boutonsConfier) if (b != null) b.interactable = actifs;
         }
 
         private void RendreMessageErreur()
         {
             ViderEnfants(erreurRoot);
-            // PRIX EXACTS : après une embauche débitée, le solde servi (« Il vous reste … ») ; absent ⇒ rien.
-            string reste = Argent.AvecLeReste(null, soldeApresCents);
-            if (reste != null) TrackText(NouveauTexteFiche(erreurRoot, "SoldeApres", reste, 7.5f, VertBon, false).text);
+            // La phrase du geste réussi, et — PRIX EXACTS — le solde servi après une embauche débitée (« Il vous reste … ») : composés ICI SEULEMENT.
+            string reste = Argent.AvecLeReste(PhraseDuResultat, soldeApresCents);
+            if (reste != null)
+            {
+                TextMeshProUGUI resultat = NouveauTexteFiche(erreurRoot, "SoldeApres", reste, 7.5f, VertBon, false);
+                if (PhraseDuResultat != null) resultat.name = "Resultat";
+                resultat.enableWordWrapping = true;
+                TrackText(resultat.text);
+            }
             // la phrase du refus (servie, sinon celle de l'écran), jamais `DerniereErreur` (garde de classe des refus)
             if (string.IsNullOrEmpty(PhraseDuRefus)) return;
             TextMeshProUGUI msg = NouveauTexteFiche(erreurRoot, "Erreur", PhraseDuRefus, 7.5f,
@@ -657,35 +949,96 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `RecruterAvocat()`.</summary>
         public IEnumerator RecruterAvocatEtRecharger(string tier) => RecruterAvocatCoroutine(tier);
 
+        // Issue inconnue d'un envoi qui DÉBITE (embauche, classement) : aucune réponse (ou un 2xx illisible), le même envoi encore en vol, un 5xx
+        // ou un 401. Lit `DernierCodeApi` : à appeler avant toute autre requête.
+        private bool IssueInconnue(long code) =>
+            code == 0 || (code >= 200 && code < 300) || code >= 500 || code == 401 || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT";
+
+        // C2-4b — embaucher DÉBITE. Deux gardes (trouvaille A-5-2) : le verrou d'envoi (un double appui n'envoie qu'une fois), et la
+        // clé d'idempotence d'un envoi dont on ne sait pas s'il est parti, RÉÉMISE au prochain essai DU MÊME RANG (le back rejoue, il ne
+        // redébite pas). Issue inconnue : aucune réponse, le même envoi encore en vol, un 5xx (passerelle : le back a pu débiter ; il efface lui-même
+        // la clé sur ses 5xx) ou un 401 (le garde passe AVANT l'intercepteur : il ne dit rien du premier envoi). Toute autre réponse oublie la clé de
+        // CE rang (un 4xx de la route est MÉMORISÉ et rejoué par le back : garder la clé bloquerait l'embauche).
+        private readonly Dictionary<string, string> clesEnSuspens = new Dictionary<string, string>();
+        /// <summary>L'Idempotency-Key émise au dernier envoi qui débite (embauche, classement) — crochet de test (elle ne s'affiche jamais).</summary>
+        public string DerniereCleDIdempotence { get; private set; }
+
+        // Unity n'exécute pas le `finally` d'une coroutine arrêtée : un écran désactivé ne garde pas son verrou.
+        private void OnDisable() => RendreLeVerrou();
+
         private IEnumerator RecruterAvocatCoroutine(string tier)
         {
-            DernierRecrutementOk = false;
-            soldeApresCents = null;
-            var body = new PostLegalLawyersBody { tier = tier };
-            string erreur = null;
-            PostLegalLawyersResponseDto rep = null;
-            yield return client.PostLegalLawyers(token, body,
-                dto => rep = dto,
-                (code, msg) => erreur = $"{code}: {msg}");
-            if (erreur != null)
+            if (!PrendreLeVerrou()) yield break;   // AVANT le premier yield et toute écriture d'état : un appui ignoré n'efface rien
+            try
             {
-                DerniereErreur = erreur;
-                PhraseDuRefus = client.DernierePhraseDeRefus   // table 70
-                    ?? Libelle.Gabarit("loi.refus.l_embauche_n_a_pas_abouti_reessayez_plus_tard", "L\u2019embauche n\u2019a pas abouti. Réessayez plus tard.");
-                RendreMessageErreur();
-                yield break;
+                DernierRecrutementOk = false;
+                var body = new PostLegalLawyersBody { tier = tier };
+                bool reemise = clesEnSuspens.TryGetValue(tier, out string cle);
+                if (!reemise) cle = System.Guid.NewGuid().ToString();
+                clesEnSuspens[tier] = cle;
+                DerniereCleDIdempotence = cle;
+                string erreur = null;
+                long code = 0;
+                PostLegalLawyersResponseDto rep = null;
+                yield return client.PostLegalLawyers(token, body,
+                    dto => rep = dto,
+                    (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
+                // Un 2xx en échec de transport (réponse coupée après les en-têtes) est lui aussi une issue inconnue.
+                bool inconnue = erreur != null && IssueInconnue(code);
+                if (!inconnue) clesEnSuspens.Remove(tier);
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    string servie = client.DernierePhraseDeRefus;   // table 70 — lue AVANT la relecture, qui l'écrase
+                    if (client.DernierCodeApi == "RESOURCE_STATE_CONFLICT")
+                    {
+                        // Un avocat libre de ce rang existe déjà (le seul 409 de ce code sur la route ; « encore en vol » a le sien) : le premier envoi
+                        // avait sans doute réussi (et débité). On le DIT — la clé servie du code est générique, donc muette — et on RELIT.
+                        servie = Libelle.Gabarit("loi.resultat.vous_avez_deja_un_avocat_libre", "Vous avez déjà un avocat libre de ce rang.");
+                        GetLegalResponseDto relu = null;
+                        yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                        RelectureDuPortefeuille.Demander();
+                        if (relu != null)
+                        {
+                            PhraseDuRefus = servie;
+                            Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+                            yield break;
+                        }
+                    }
+                    PhraseDuRefus = servie
+                        ?? Libelle.Gabarit("loi.refus.l_embauche_n_a_pas_abouti_reessayez_plus_tard", "L\u2019embauche n\u2019a pas abouti. Réessayez plus tard.");
+                    RendreMessageErreur();
+                    yield break;
+                }
+                DernierRecrutementOk = true;
+                DerniereErreur = null;
+                PhraseDuRefus = null;
+                if (Argent.Servi(rep.SoldeApresCents) != null) RelectureDuPortefeuille.Demander();
+                if (reemise)
+                {
+                    // Clé réémise : la réponse peut être l'instantané mémorisé (jusqu'à 24 h). Le panneau se RELIT, le solde rejoué ne s'affiche pas.
+                    GetLegalResponseDto relu = null;
+                    yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                    if (relu != null) { Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker); yield break; }
+                }
+                else soldeApresCents = rep.SoldeApresCents;
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
             }
-            DernierRecrutementOk = true;
-            DerniereErreur = null;
-            PhraseDuRefus = null;
+            finally { RendreLeVerrou(); }
+        }
+
+        /// <summary>Le panneau reçu d'un geste devient le chargement courant, puis se rend. TD-1890 : les réponses de POST/PUT ne déclarent pas
+        /// toujours un `speaker` — sans valeur neuve, celui d'avant reste ; de même les prix par palier quand la réponse n'en porte aucun.</summary>
+        private void Adopter(LegalCaseDto[] affaires, LawyerDto[] roster, Dictionary<string, string> prix, LocuteurServiDto locuteur = null)
+        {
+            GetLegalResponseDto avant = DernierChargement;
             DernierChargement = new GetLegalResponseDto
             {
-                activeCases = rep.activeCases,
-                lawyerRoster = rep.lawyerRoster,
-                PrixParPalierCents = rep.PrixParPalierCents,
+                activeCases = affaires,
+                lawyerRoster = roster,
+                speaker = LoiResolvers.NomDuLocuteur(locuteur) != null ? locuteur : avant?.speaker,
+                PrixParPalierCents = prix != null && prix.Count > 0 ? prix : avant?.PrixParPalierCents,
             };
-            soldeApresCents = rep.SoldeApresCents;
-            if (Argent.Servi(soldeApresCents) != null) RelectureDuPortefeuille.Demander();
             AppliquerEtat(DernierChargement);
         }
 
@@ -702,32 +1055,30 @@ namespace MafiaCleanCity.Operational
 
         private IEnumerator BasculerRetainerCoroutine(string lawyerId, bool nouvelEtat)
         {
-            DernierBasculementRetainerOk = false;
-            soldeApresCents = null;
-            var body = new PutLegalLawyersRetainerBody { active = nouvelEtat };
-            string erreur = null;
-            PutLegalLawyersRetainerResponseDto rep = null;
-            yield return client.PutLegalLawyersRetainer(token, lawyerId, body,
-                dto => rep = dto,
-                (code, msg) => erreur = $"{code}: {msg}");
-            if (erreur != null)
+            if (!PrendreLeVerrou()) yield break;
+            try
             {
-                DerniereErreur = erreur;
-                PhraseDuRefus = client.DernierePhraseDeRefus   // table 70
-                    ?? Libelle.Gabarit("loi.refus.la_retention_n_a_pas_change_reessayez_plus_tard", "La rétention n\u2019a pas changé. Réessayez plus tard.");
-                RendreMessageErreur();
-                yield break;
+                DernierBasculementRetainerOk = false;
+                var body = new PutLegalLawyersRetainerBody { active = nouvelEtat };
+                string erreur = null;
+                PutLegalLawyersRetainerResponseDto rep = null;
+                yield return client.PutLegalLawyersRetainer(token, lawyerId, body,
+                    dto => rep = dto,
+                    (code, msg) => erreur = $"{code}: {msg}");
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    PhraseDuRefus = client.DernierePhraseDeRefus   // table 70
+                        ?? Libelle.Gabarit("loi.refus.la_retention_n_a_pas_change_reessayez_plus_tard", "La rétention n\u2019a pas changé. Réessayez plus tard.");
+                    RendreMessageErreur();
+                    yield break;
+                }
+                DernierBasculementRetainerOk = true;
+                DerniereErreur = null;
+                PhraseDuRefus = null;
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
             }
-            DernierBasculementRetainerOk = true;
-            DerniereErreur = null;
-            PhraseDuRefus = null;
-            DernierChargement = new GetLegalResponseDto
-            {
-                activeCases = rep.activeCases,
-                lawyerRoster = rep.lawyerRoster,
-                PrixParPalierCents = rep.PrixParPalierCents,
-            };
-            AppliquerEtat(DernierChargement);
+            finally { RendreLeVerrou(); }
         }
 
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════
@@ -781,8 +1132,9 @@ namespace MafiaCleanCity.Operational
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`, + 1 CSS mesuré sur la référence (juge C1)
-            pile.spacing = Px(12f);
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(CssCorpsHaut), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`, + 1 CSS mesuré sur la référence (juge C1)
+            pile.spacing = Px(CssEcartDesBlocs);
+            pileDuContenu = pile;
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             pile.childAlignment = TextAnchor.UpperCenter;
@@ -841,6 +1193,30 @@ namespace MafiaCleanCity.Operational
             filetRt.anchoredPosition = Vector2.zero;
             filet.AddComponent<Image>().color = PiedDEcran.FiletDuBas;
             basRoot = basGo.transform;
+
+            racine.AddComponent<RappelAuRedimensionnement>().Quand = PoserLesMargesDOuverture;
+            PoserLesMargesDOuverture();
+        }
+
+        // ═══ L'ouverture à 1080×1920 (design `2026-12-24-coupe-ouverture.md` §5) ════════════════════════════════════════════════════
+
+        private const float CssCorpsHaut = 10f, CssCorpsHautCourt = 6f;
+        private const float CssEcartDesBlocs = 12f, CssEcartDesBlocsCourt = 8f;
+        private VerticalLayoutGroup pileDuContenu;
+
+        /// <summary>Sous le shell et à 16:9 ou plus court, la marge haute du contenu et l'écart des blocs se resserrent : « AFFAIRES EN
+        /// COURS » reste au-dessus du pli. Au-dessus du seuil, et hors shell, rien ne change. Le seuil est recopié (TD-2174).</summary>
+        private void PoserLesMargesDOuverture()
+        {
+            if (pileDuContenu == null) return;
+            Rect r = racinePleinEcran.rect;
+            bool court = ShellChrome.TopInsetPx > 0f && r.width >= 1f && r.height >= 1f && r.height <= r.width * 16f / 9f + 0.5f;
+            int haut = PxTrait(court ? CssCorpsHautCourt : CssCorpsHaut);
+            float ecart = Px(court ? CssEcartDesBlocsCourt : CssEcartDesBlocs);
+            if (pileDuContenu.padding.top == haut && pileDuContenu.spacing == ecart) return;
+            pileDuContenu.padding.top = haut;
+            pileDuContenu.spacing = ecart;
+            LayoutRebuilder.MarkLayoutForRebuild((RectTransform)pileDuContenu.transform);
         }
 
         private string soldeApresCents;
@@ -1018,6 +1394,22 @@ namespace MafiaCleanCity.Operational
             return null;
         }
 
+        /// <summary>B3 — le mot SERVI du type de prévenu (`defendantI18n.key`, référence du back : aucun `switch` client), ou null. Jamais la clé
+        /// affichée, jamais `defendantLabel`.</summary>
+        public static string MotDuPrevenu(LegalCaseDto a)
+        {
+            if (a?.defendantI18n == null || string.IsNullOrEmpty(a.defendantI18n.key) || !I18nCatalog.Connait(a.defendantI18n.key)) return null;
+            return I18nCatalog.Traduire(a.defendantI18n.key);
+        }
+
+        /// <summary>B3 — le nom de la personne ; sans avocat (commis d'office), sans nom ou sentinelle `unknown_lawyer`, le mot de son rang.</summary>
+        public static string NomDeLAvocat(LawyerDto avocat)
+        {
+            string nom = avocat?.lawyerNameI18n?.@params?.nom;
+            if (!string.IsNullOrWhiteSpace(nom) && nom != "unknown_lawyer") return nom;
+            return TierLabelCourt(avocat == null ? "public_defender" : avocat.tier);
+        }
+
         /// <summary>TD-823 — le nom SERVI du locuteur (`speaker.name`, « Lt. » compris) ; null si `speaker` est null (JsonUtility : instance vide). Pure.</summary>
         public static string NomDuLocuteur(LocuteurServiDto speaker) =>
             speaker == null || string.IsNullOrWhiteSpace(speaker.name) ? null : speaker.name;
@@ -1039,7 +1431,9 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        public static string TexteRetainer(bool retainer) => retainer ? "sous rétention" : "libre";
+        public static string TexteRetainer(bool retainer) => retainer
+            ? MafiaCleanCity.I18n.Libelle.De("loi", "bloc", "sous rétention")
+            : MafiaCleanCity.I18n.Libelle.De("accueil", "jeton", "libre");
 
         public static string TexteBoutonRetainer(bool retainer) => retainer ? "LIBÉRER" : "METTRE SOUS RÉTENTION";
     }
