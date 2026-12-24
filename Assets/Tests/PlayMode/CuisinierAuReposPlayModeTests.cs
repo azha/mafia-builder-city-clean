@@ -16,6 +16,10 @@ namespace MafiaCleanCity.CityMap.Tests
     // (servi : COOK + IDLE — les deux cuisiniers du kit mesuré, corps/007) dit « au repos : rien à cuire » et renvoie à ㉚. Hors réseau.
     //   C2  ⑥ (§G, planche F1) GARDE GÉOMÉTRIQUE : le panneau du cuisinier au repos CONTIENT son texte (hauteur ET largeur) et le
     //       métier « Cuisinier » n'est pas tronqué (« …depuis la chaî », « Cuisinie » sur la planche de 1fba6954)
+    //   R1-1 deux cuisiniers au repos à la même phrase ⇒ UNE case ; deux phrases (LOW, HIGH) ⇒ deux cases
+    //   R1-2 la case dit « La chaîne d'appro › » (clé servie) et l'appui mène à ㉚
+    //   R1-3 un lieutenant qui n'est pas un cuisinier au repos n'a ni case ni rail : « Aucune équipe rattachée » n'est plus rendue
+    //   C-4  la case au repos porte un bouton et la ligne d'or ; aucune case inerte n'est rendue
     [Category("CuisinierAuRepos")]
     public class CuisinierAuReposPlayModeTests
     {
@@ -27,6 +31,79 @@ namespace MafiaCleanCity.CityMap.Tests
             var c = Object.FindFirstObjectByType<Canvas>();
             if (c != null) Object.Destroy(c.gameObject);
             if (hote != null) Object.Destroy(hote);
+            I18nCatalog.Oublier();
+        }
+
+        /// <summary>La Famille montée SANS `Start` (aucun réseau) : un composant désactivé avant sa première frame ne l'appelle jamais
+        /// (patron `RetourGpLotC.MonterLieutenant`).</summary>
+        private LieutenantScreenController Monter()
+        {
+            hote = new GameObject("LieutenantScreenController_Cases");
+            var ecran = hote.AddComponent<LieutenantScreenController>();
+            ecran.enabled = false;
+            ecran.ClearRules();
+            return ecran;
+        }
+
+        private static RosterRow Lieutenant(string id, string archetype, string bande) => new RosterRow
+        {
+            lieutenant_id = id, name = id, archetype = archetype, op_state_band = "IDLE", rule_count_band = "NONE",
+            tenure_bucket = "FRESH", precursor_stock_band = bande,
+        };
+
+        private static Transform[] Arbre() => Object.FindFirstObjectByType<Canvas>().GetComponentsInChildren<Transform>(true);
+        private static Transform[] Cases() => Arbre().Where(t => t.name.StartsWith("EquipeSlot_")).ToArray();
+
+        [UnityTest]
+        public IEnumerator R1_1_UneCaseParPhraseDistincte()
+        {
+            LieutenantScreenController ecran = Monter();
+            ecran.RendreRosterDepuis(new[] { Lieutenant("lt-a", "COOK", "LOW"), Lieutenant("lt-b", "COOK", "LOW") });
+            yield return null;   // `Destroy` est différé
+            Assert.AreEqual(1, Cases().Length, "même phrase : dite une fois");
+            Assert.AreEqual(1, Arbre().Count(t => t.name.StartsWith("EquipeIndent_")), "pas de rail orphelin");
+
+            ecran.RendreRosterDepuis(new[] { Lieutenant("lt-a", "COOK", "LOW"), Lieutenant("lt-b", "COOK", "LOW") });
+            yield return null;
+            Assert.AreEqual(1, Cases().Length, "un rafraîchissement redit la phrase : rien ne survit à la passe de rendu");
+
+            ecran.RendreRosterDepuis(new[] { Lieutenant("lt-a", "COOK", "LOW"), Lieutenant("lt-b", "COOK", "HIGH") });
+            yield return null;
+            Assert.AreEqual(2, Cases().Length, "contrôle : deux stocks différents, deux phrases, deux cases");
+        }
+
+        [UnityTest]
+        public IEnumerator R1_2_C4_LaCaseDitOuElleMene_EtLAppuiYMene()
+        {
+            I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string>
+            {
+                { "plus.entree.la_chaine_d_appro", "§Appro" },
+            });
+            LieutenantScreenController ecran = Monter();
+            ecran.RendreRosterDepuis(new[] { Lieutenant("lt-a", "COOK", "LOW") });
+            yield return null;
+            Transform caseAuRepos = Cases().Single();
+            TextMeshProUGUI ligne = caseAuRepos.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "VersLAppro");
+            Assert.AreEqual("§Appro ›", ligne.text, "le texte SERVI, suivi du chevron");
+            Assert.AreEqual(MafiaCleanCity.Theme.DesignTokens.Current.hudMoneyUnderlineGold, ligne.color, "en or");
+            Button bouton = caseAuRepos.GetComponent<Button>();
+            Assert.IsNotNull(bouton, "toute la case est le bouton");
+            int avant = ecran.RenvoisALaChaineDAppro;
+            bouton.onClick.Invoke();
+            Assert.AreEqual(avant + 1, ecran.RenvoisALaChaineDAppro);
+        }
+
+        [UnityTest]
+        public IEnumerator R1_3_SansCuisinierAuRepos_NiCaseNiRail()
+        {
+            LieutenantScreenController ecran = Monter();
+            ecran.RendreRosterDepuis(new[] { Lieutenant("lt-s", "SECURITY", null) });
+            yield return null;
+            Assert.IsTrue(Arbre().Any(t => t.name.StartsWith("RosterRow_")), "anti-vacuité : le rang est rendu");
+            Assert.IsEmpty(Cases(), "aucune case inerte");
+            Assert.IsFalse(Arbre().Any(t => t.name.StartsWith("EquipeIndent_")), "ni rail");
+            Assert.IsFalse(Object.FindFirstObjectByType<Canvas>().GetComponentsInChildren<TextMeshProUGUI>(true)
+                .Any(t => t.text.Contains("Aucune équipe rattachée")));
         }
 
         [UnityTest]
@@ -60,6 +137,11 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.LessOrEqual(texte.textBounds.size.x, cadre.rect.width + 0.5f, "le texte déborde la largeur du cadre");
             Assert.LessOrEqual(texte.rectTransform.rect.height, cadre.rect.height + 0.5f, "le rect du texte sort du cadre");
             Assert.IsFalse(texte.isTextTruncated, "jamais tronqué");
+
+            TextMeshProUGUI versLAppro = cadre.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "VersLAppro");
+            versLAppro.ForceMeshUpdate();
+            Assert.IsFalse(versLAppro.isTextTruncated, "la ligne d'or n'est pas tronquée");
+            Assert.LessOrEqual(versLAppro.preferredHeight, versLAppro.rectTransform.rect.height + 0.5f, "la ligne d'or tient dans son rect");
 
             TextMeshProUGUI metier = canvas.GetComponentsInChildren<TextMeshProUGUI>(true).FirstOrDefault(t => t.name == "Metier");
             Assert.IsNotNull(metier);

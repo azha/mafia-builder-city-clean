@@ -26,6 +26,10 @@ namespace MafiaCleanCity.Shell.Tests
     //       contrôle positif : une copie fabriquée est vue
     //   S11 table 76, ligne E : planque LOW à HIGH ⇒ « De l'argent attend » ; FULL ⇒ « La planque est pleine » ET la ligne C se retire
     //       (épinglé sur la valeur servie) ; EMPTY, hors domaine, non lue ⇒ rien ; ordre A · B|C · E · D, au plus 3 ; geste ㊵
+    //   C-1 S : cuisson DONE, des caisses (LOW|MEDIUM|HIGH), substance servie ≠ ASH, un dealer au travail ⇒ « La marchandise attend au
+    //       labo » · FAIRE SORTIR, avec ou sans précurseur en stock
+    //   C-2 chaque condition manquante, une par une ⇒ jamais S
+    //   C-3 le geste FAIRE SORTIR ouvre la fiche de CE labo
     [Category("LaSuite")]
     public class LaSuitePlayModeTests
     {
@@ -183,6 +187,89 @@ namespace MafiaCleanCity.Shell.Tests
                 { "building.precursor.pyralin", "§Pyr" }, { "accueil.suite.le_labo_attend_du_precurseur", "L:{precurseur}" },
             });
             Assert.AreEqual("L:§Pyr", LaSuite.Lignes(servi).First().Titre, "la clé servie de la table 72, et le nom servi du précurseur");
+        }
+
+        /// <summary>L'état qui rend S : les mots attendus sont ceux du design « geste visible » §5 (colonne FR, à l'octet).</summary>
+        private static EtatDeLaSuite MarchandiseAuLabo()
+        {
+            EtatDeLaSuite e = Neuf();
+            e.Cuisson = "DONE"; e.Caisses = "LOW"; e.SubstanceDesCaisses = "BRINDLE";
+            e.Dealers = new[] { new DealerDto { dealer = "d1", activity_band = "WORKING", cash_band = "LOW" } };
+            return e;
+        }
+
+        [Test]
+        public void C1_S_LaMarchandiseAttendAuLabo_AvecOuSansStock()
+        {
+            foreach (string stock in new[] { "NONE", "LOW" })
+                foreach (string caisses in new[] { "LOW", "MEDIUM", "HIGH" })
+                {
+                    EtatDeLaSuite e = MarchandiseAuLabo(); e.Stock = stock; e.Caisses = caisses;
+                    LigneDeLaSuite s = LaSuite.Lignes(e).First();
+                    Assert.AreEqual("S", s.Id, $"stock {stock}, caisses {caisses}");
+                    Assert.AreEqual("La marchandise attend au labo", s.Titre);
+                    Assert.AreEqual("Envoyez-la au coin de vente\u00a0: c’est là qu’elle se vend.", s.Phrase);
+                    Assert.AreEqual(GesteDeLaSuite.FaireSortir, s.Geste);
+                    Assert.AreEqual("Faire sortir", s.MotDuGeste);
+                    Assert.IsFalse(Ids(e).Any(i => i.StartsWith("A")), "S occupe la place A");
+                }
+            EtatDeLaSuite sansPrecurseur = MarchandiseAuLabo(); sansPrecurseur.Stock = null; sansPrecurseur.PrecurseurType = null;
+            Assert.AreEqual("S", LaSuite.Lignes(sansPrecurseur).First().Id, "S ne dépend ni du stock ni du précurseur");
+        }
+
+        [Test]
+        public void C2_S_ChaqueConditionManquante_LEteint()
+        {
+            Assert.Contains("S", Ids(MarchandiseAuLabo()), "contrôle positif : l'état de départ rend S");
+            var manques = new Dictionary<string, Action<EtatDeLaSuite>>
+            {
+                { "caisses NONE", e => e.Caisses = "NONE" },
+                { "caisses non lues", e => e.Caisses = null },
+                { "caisses hors domaine", e => e.Caisses = "FULL" },
+                { "substance ASH", e => e.SubstanceDesCaisses = "ASH" },
+                { "substance non servie", e => e.SubstanceDesCaisses = null },
+                { "aucun dealer", e => e.Dealers = new DealerDto[0] },
+                { "dealers non lus", e => e.Dealers = null },
+                { "dealer au repos", e => e.Dealers[0].activity_band = "IDLE" },
+                { "dealer retiré", e => e.Dealers[0].withdrawn = true },
+                { "cuisson IDLE", e => e.Cuisson = "IDLE" },
+                { "cuisson en cours", e => e.Cuisson = "MID" },
+                { "cuisson non lue", e => e.Cuisson = null },
+                { "pas de labo", e => e.LaboId = null },
+            };
+            foreach (var manque in manques)
+            {
+                EtatDeLaSuite e = MarchandiseAuLabo(); manque.Value(e);
+                Assert.IsFalse(Ids(e).Contains("S"), manque.Key);
+            }
+        }
+
+        /// <summary>Monte un composant INERTE (objet désactivé : ni Awake ni Start, aucun réseau) — on lit ce que le geste lui a posé.</summary>
+        private sealed class NavigateurQuiMonte : IShellNavigator
+        {
+            public readonly List<GameObject> Montes = new List<GameObject>();
+            public T MonterLocataireEnSurimpression<T>() where T : MonoBehaviour, IShellTenant
+            {
+                var go = new GameObject(typeof(T).Name);
+                go.SetActive(false);
+                Montes.Add(go);
+                return go.AddComponent<T>();
+            }
+        }
+
+        [Test]
+        public void C3_FaireSortir_OuvreLaFicheDeCeLabo()
+        {
+            var nav = new NavigateurQuiMonte();
+            try
+            {
+                MonoBehaviour ouvert = LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.FaireSortir, "labo-7");
+                Assert.IsInstanceOf<MafiaCleanCity.Operational.BuildingCardController>(ouvert);
+                Assert.AreEqual("labo-7", ((MafiaCleanCity.Operational.BuildingCardController)ouvert).BuildingId);
+                Assert.IsNull(LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.FaireSortir, null), "jamais sans labo");
+                Assert.AreEqual(1, nav.Montes.Count);
+            }
+            finally { foreach (GameObject g in nav.Montes) Object.DestroyImmediate(g); }
         }
 
         private sealed class NavigateurTemoin : IShellNavigator

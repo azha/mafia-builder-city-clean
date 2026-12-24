@@ -14,7 +14,8 @@ namespace MafiaCleanCity.Shell
     // (`72-accueil-la-suite-2026-09-26.tsv`). Le vide du joueur neuf est rempli par ses OBJECTIFS, chacun éteint par SON état servi.
     //   · le bloc n'existe que sans carte à fort levier (`hl_card` null) ET au palier 1 (`vocabulary_tier`) — jamais au-dessus d'une carte ;
     //   · au plus trois lignes, dans l'ordre A (labo) · B ou C (vente / caisse) · D (règles) ; le PREMIER geste est doré ;
-    //   · aucune donnée neuve au back : une requête par écran existant (progression, me/buildings, lab, precursors, dealers, lieutenants).
+    //   · aucune donnée neuve au back : une requête par écran existant (progression, me/buildings, lab, storage, precursors, dealers,
+    //     lieutenants).
     // Tout ce qui décide est PUR (`Lignes`) : les tests le pilotent par état, hors réseau.
 
     /// <summary>Ce que « La suite » lit, déjà réduit à ce qui décide. Une donnée qui n'a pas pu être lue reste null : sa ligne ne se
@@ -29,6 +30,8 @@ namespace MafiaCleanCity.Shell
         public string Stock;                   // … → stock_band (NONE | …)
         public bool CommandeEnRoute;           // … → has_pending_order
         public bool CommandeArrivee;           // … → has_arrived_order
+        public string Caisses;                 // GET /v1/operational/storage/:id → product_band (NONE | LOW | MEDIUM | HIGH)
+        public string SubstanceDesCaisses;     // … → substance_type (BRINDLE | CRICK | ASH)
         public DealerDto[] Dealers;            // GET /v1/operational/dealers
         public RosterRow[] Lieutenants;        // GET /v1/lieutenants
         public string ChargePlanque;           // GET /v1/city/district/:id/stash → load_bucket de la planque la PLUS chargée du joueur
@@ -44,9 +47,9 @@ namespace MafiaCleanCity.Shell
         }
     }
 
-    public enum GesteDeLaSuite { Aucun, Commander, Cuire, VoirLaVente, Ramasser, EcrireUneRegle, Blanchir }
+    public enum GesteDeLaSuite { Aucun, Commander, Cuire, VoirLaVente, Ramasser, EcrireUneRegle, Blanchir, FaireSortir }
 
-    /// <summary>Une ligne : son identité de table (A1, A2, A3, B, C, D), ses deux textes, son geste.</summary>
+    /// <summary>Une ligne : son identité de table (S, A1, A2, A3, B, C, D), ses deux textes, son geste.</summary>
     public sealed class LigneDeLaSuite
     {
         public string Id;
@@ -90,12 +93,23 @@ namespace MafiaCleanCity.Shell
         }
 
         // ── A · le labo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+        // S (la place A, avant tout le reste) : cuisson tirée, des caisses au labo et un dealer au travail ⇒ faire sortir.
         // A1 : labo au repos (IDLE ou DONE), stock NONE, aucune commande en route ⇒ commander. A3 : du stock, au repos ⇒ cuire. A2 : une commande
         // en route, pas encore arrivée ⇒ attendre (aucun geste). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
         // ET une autre commande en route), A3 l'emporte — le geste possible passe avant l'attente.
         private static LigneDeLaSuite LigneDuLabo(EtatDeLaSuite e)
         {
-            if (string.IsNullOrEmpty(e.LaboId) || string.IsNullOrEmpty(e.Cuisson) || string.IsNullOrEmpty(e.Stock)) return null;
+            if (string.IsNullOrEmpty(e.LaboId) || string.IsNullOrEmpty(e.Cuisson)) return null;
+            if (MarchandiseAFaireSortir(e))
+                return new LigneDeLaSuite
+                {
+                    Id = "S",
+                    Titre = Libelle.Gabarit("accueil.suite.la_marchandise_attend_au_labo", "La marchandise attend au labo"),
+                    Phrase = Libelle.Gabarit("accueil.suite.envoyez_la_au_coin_de_vente", "Envoyez-la au coin de vente\u00a0: c’est là qu’elle se vend."),
+                    Geste = GesteDeLaSuite.FaireSortir,
+                    MotDuGeste = Libelle.Gabarit("accueil.suite.faire_sortir", "Faire sortir"),
+                };
+            if (string.IsNullOrEmpty(e.Stock)) return null;
             string precurseur = NomDuPrecurseur(e.PrecurseurType);
             if (precurseur == null) return null;   // un précurseur hors domaine ne s'écrit jamais brut
             var p = new Dictionary<string, string> { { "precurseur", precurseur } };
@@ -130,6 +144,17 @@ namespace MafiaCleanCity.Shell
                 };
             return null;
         }
+
+        /// <summary>Les bandes de `product_band` qui disent « il y a des caisses » ; NONE, absente ou hors domaine n'affirment rien.</summary>
+        private static readonly string[] CaissesAuLabo = { "LOW", "MEDIUM", "HIGH" };
+
+        /// <summary>Ligne S. Ash ne se vend pas au coin ; sans dealer au travail, la ligne B dit déjà quoi faire. Une lecture manquée
+        /// (cuisson, caisses, substance, dealers) n'affirme rien.</summary>
+        private static bool MarchandiseAFaireSortir(EtatDeLaSuite e) =>
+            e.Cuisson == "DONE"
+            && CaissesAuLabo.Contains(e.Caisses)
+            && !string.IsNullOrEmpty(e.SubstanceDesCaisses) && e.SubstanceDesCaisses != "ASH"
+            && e.Dealers != null && e.Dealers.Any(d => d != null && !d.withdrawn && d.activity_band == "WORKING");
 
         /// <summary>Le nom du précurseur : la clé servie `building.precursor.<type>`, repli au nom de l'atelier 39. Hors domaine : null.</summary>
         public static string NomDuPrecurseur(string type)
@@ -259,8 +284,8 @@ namespace MafiaCleanCity.Shell
 
             // f1 26/09 (run VPS) : 7 à 8 requêtes ENCHAÎNÉES contre un back distant ⇒ LA SUITE arrivait tard (absente de la planche P1
             // à 2400) — et c'est le temps pendant lequel le joueur voit un Accueil sans guide. Trois VAGUES parallèles au lieu de huit
-            // allers-retours : (1) le palier, qui décide de tout ; (2) me/buildings · dealers · lieutenants ; (3) lab · precursors ·
-            // stash de chaque quartier (tous dépendent de me/buildings).
+            // allers-retours : (1) le palier, qui décide de tout ; (2) me/buildings · dealers · lieutenants ; (3) lab · storage ·
+            // precursors · stash de chaque quartier (tous dépendent de me/buildings).
             BatimentPossedeDto[] possedes = null;
             yield return EnParallele(
                 new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(jeton, bs => possedes = bs, Journal("me/buildings")),
@@ -273,6 +298,11 @@ namespace MafiaCleanCity.Shell
             {
                 e.LaboId = labo.building;
                 vague.Add(new BuildingCardClient { BaseUrl = BaseUrl }.GetLab(labo.building, jeton, l => e.Cuisson = l?.cook_stage_band, Journal("lab")));
+                vague.Add(new BuildingCardClient { BaseUrl = BaseUrl }.GetStorage(labo.building, jeton, s =>
+                {
+                    e.Caisses = s?.product_band;
+                    e.SubstanceDesCaisses = s?.substance_type;
+                }, Journal("storage")));
                 vague.Add(new ChaineDApproClient { BaseUrl = BaseUrl }.GetOperationalPrecursors(jeton, labo.building, pr =>
                 {
                     if (pr == null) return;

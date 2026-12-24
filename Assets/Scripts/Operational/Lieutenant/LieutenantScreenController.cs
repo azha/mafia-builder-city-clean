@@ -2241,10 +2241,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
             BuildRailVertical(arbre.transform, ArbreRailX, FXSigne(-11.2f), FX(19),
                 DesignTokens.Current.hudHairlineGold);
 
+            var phrasesDites = new System.Collections.Generic.HashSet<string>();   // R1 : une phrase se dit une fois par rendu
             for (int i = 0; i < CurrentRoster.Length; i++)
             {
                 BuildFamilyLieutenantRow(CurrentRoster[i], i);
-                BuildEquipeSlot(arbre.transform, i, CurrentRoster[i]);
+                BuildEquipeSlot(arbre.transform, i, CurrentRoster[i], phrasesDites);
             }
             BuildRecruitCta(rosterRows);
             RefreshFamilySubtitle();
@@ -2872,11 +2873,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
             b.onClick.AddListener(() => OpenLieutenant(id));
         }
 
-        /// <summary>Le slot d'équipe sous chaque lieutenant. ⚠️ Il dit « aucune » et c'est la VÉRITÉ
-        /// mesurée : il n'existe AUCUN modèle de subordination lieutenant→hommes côté back (ni
-        /// colonne `name`, ni FK `lieutenant_id` sur `dealer`/`courier`, ni table de roster nommé —
-        /// mesure Phase 1). La maquette montre des noms d'hommes ; les afficher serait inventer.
-        /// Le slot est là, dimensionné, prêt pour le jour où la donnée existera.</summary>
         /// <summary>Table 63 v2 — un cuisinier AU REPOS (servi : `archetype = COOK`, `op_state_band = IDLE`). Pure.</summary>
         public static bool EstCuisinierAuRepos(RosterRow row) =>
             row != null && row.archetype == "COOK" && row.op_state_band == "IDLE";
@@ -2920,8 +2916,15 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MafiaCleanCity.Shell.ShellNavigatorLocator.Find()?.MonterLocataireEnSurimpression<ChaineDApproScreenController>();
         }
 
-        private void BuildEquipeSlot(Transform parent, int index, RosterRow row)
+        /// <summary>La case sous un lieutenant : seulement pour un cuisinier AU REPOS, et une fois par phrase distincte (`phrasesDites`,
+        /// local à la passe de rendu). Aucun modèle de subordination lieutenant→hommes n'existe côté back : « Aucune équipe rattachée »
+        /// serait vrai de tous, toujours — ni case ni rail.</summary>
+        private void BuildEquipeSlot(Transform parent, int index, RosterRow row, System.Collections.Generic.HashSet<string> phrasesDites)
         {
+            if (!EstCuisinierAuRepos(row)) return;
+            string texte = TexteDuCuisinierAuRepos(row);   // ⑥ : suit le stock du labo servi (NONE ⇒ « rien à cuire » + renvoi à ㉚)
+            if (!phrasesDites.Add(texte)) return;   // avant l'enveloppe : pas de rail orphelin
+
             // ⚠️ CORRIGÉ (juge ⊥) : `.equipe{margin-left:48,53}` est une MARGE, comptée depuis le
             // bord du contenu de `.arbre` — c'est-à-dire depuis le même bord que le rang, pas EN
             // PLUS de l'indentation de l'arbre. J'en avais soustrait `ArbreIndentation`, ce qui
@@ -2949,22 +2952,15 @@ namespace MafiaCleanCity.Operational.Lieutenant
                               filEquipe, degrade: false);
 
             GameObject vide = NewUI("EquipeSlot_" + index, enveloppe.transform);
-            Color bord = Css(Color.white, 0.133f, SurfaceBg);   // #ffffff22 — BLANC, pas le crème
+            Color bord = DesignTokens.Current.hudMoneyUnderlineGold;   // la case se touche : contour or, pas le blanc d'un `.vide` inerte
             Image img = vide.AddComponent<Image>();
             // `.vide{border:1px dashed}` — pointillé, et donc `Tiled` : `Sliced` étirerait le
             // tiret central en une barre continue.
             img.sprite = MafiaCleanCity.Shell.ProceduralUI.RoundedRectDashedOutline(RayonPanneau, FXf(1f), FX(2.5f), FX(2.5f), bord);
             img.type = Image.Type.Tiled;
             img.color = Color.white;
-            img.raycastTarget = false;
             AddLayoutElement(vide, minHeight: FX(71), flexibleHeight: 0);   // .vide mesuré 71,1 u par le juge ⊥
 
-            // ⛔ ÉTAT VIDE FAUX (passe UX 2026-09-26, table 63 v2) : « Aucune équipe rattachée » s'écrivait SANS donnée. Pour un cuisinier
-            // au repos (servi), ce qui est vrai — et ce qu'on peut faire, avec le RENVOI à ㉚ (la case se touche). Ailleurs : inchangé.
-            bool auRepos = EstCuisinierAuRepos(row);
-            string texte = auRepos
-                ? TexteDuCuisinierAuRepos(row)   // ⑥ : suit le stock du labo servi (NONE ⇒ « rien à cuire » + renvoi à ㉚, comme avant)
-                : Lib("Aucune équipe rattachée");
             // ⑥ (§G de la passe UX, 26/09 — planche F1) : « …depuis la chaî » COUPÉ. Le texte était ÉTIRÉ dans un cadre de hauteur
             // FIGÉE (71 u) en `Truncate` : deux phrases longues reviennent à la ligne sur TROIS lignes, la troisième était tronquée.
             // ⇒ le cadre prend la hauteur de son texte (groupe vertical, marges), 71 u restant le plancher ; et rien ne se tronque.
@@ -2978,14 +2974,19 @@ namespace MafiaCleanCity.Operational.Lieutenant
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
             TrackText(t, texte);
-            if (auRepos)
-            {
-                img.raycastTarget = true;
-                Button versAppro = Retour.NouveauBouton(vide);
-                versAppro.transition = Selectable.Transition.None;
-                versAppro.targetGraphic = img;
-                versAppro.onClick.AddListener(OuvrirLaChaineDAppro);
-            }
+
+            string versLAppro = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›";
+            TextMeshProUGUI v = NewText("VersLAppro", vide.transform, versLAppro, FamilleVideTaille, TextAlignmentOptions.Center);
+            v.color = DesignTokens.Current.hudMoneyUnderlineGold;
+            v.textWrappingMode = TextWrappingModes.Normal;
+            v.overflowMode = TextOverflowModes.Overflow;
+            TrackText(v, versLAppro);
+
+            img.raycastTarget = true;   // toute la case reste le bouton
+            Button versAppro = Retour.NouveauBouton(vide);
+            versAppro.transition = Selectable.Transition.None;
+            versAppro.targetGraphic = img;
+            versAppro.onClick.AddListener(OuvrirLaChaineDAppro);
         }
 
         /// <summary>L'appel à l'action du bas — la maquette le montre en pointillés, pleine largeur.</summary>
@@ -2995,7 +2996,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // bordure `#ffffff22` — (53,55,57) composé — et un texte `--creme-2` `#b9ad92`. Je
             // l'avais peint en or vif `#f2c96b` sur bordure (119,99,55), ce qui crée une hiérarchie
             // d'appel-à-l'action que l'artefact ratifié n'a PAS : dans la maquette, « Recruter » a
-            // exactement le même poids que « Aucune équipe rattachée ».
+            // exactement le même poids que la case vide d'équipe.
             // `.vide{margin-top:4px}` s'ajoute au gap du conteneur : 14,93 + 4 = 18,93 avant le CTA,
             // contre 14,93 entre les autres. Un `VerticalLayoutGroup` n'a qu'un espacement ; le
             // supplément passe donc par une enveloppe.
