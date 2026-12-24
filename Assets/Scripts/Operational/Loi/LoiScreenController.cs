@@ -669,9 +669,11 @@ namespace MafiaCleanCity.Operational
             // « Faire plaider » ne dépend que de la bande servie ; bande absente (back plus ancien) ⇒ pas de geste.
             if (affaire.pleaOffer == "offered") BoutonPlaider(bloc.transform, affaire.caseId);
             // « Faire classer » DÉBITE : la bande ouvre le geste, et il ne s'offre pas sans son montant.
-            if (affaire.payoffOffer == "offered" && Argent.Servi(affaire.PrixDuClassementCents) != null)
-                BoutonClasser(bloc.transform, affaire);
+            if (OffreLeClassement(affaire)) BoutonClasser(bloc.transform, affaire);
         }
+
+        private static bool OffreLeClassement(LegalCaseDto affaire) =>
+            affaire.payoffOffer == "offered" && Argent.Servi(affaire.PrixDuClassementCents) != null;
 
         private void RendreLaDefense(Transform bloc, LegalCaseDto affaire, LawyerDto[] roster)
         {
@@ -822,6 +824,10 @@ namespace MafiaCleanCity.Operational
         // La clé d'un envoi dont on ne sait pas s'il est parti, PAR AFFAIRE (jamais celle d'une autre), réémise au prochain essai.
         private readonly Dictionary<string, string> clesDeClassement = new Dictionary<string, string>();
         public bool DernierClassementOk { get; private set; }
+        // Les affaires dont un classement est resté à issue INCONNUE. Distincte de la clé (oubliée sur un 409) : tant qu'une affaire y est,
+        // TOUT refus peut suivre le débit du premier envoi (409 d'état, 4xx sans code d'un proxy). Levée sur un 200 ou un refus
+        // `INSUFFICIENT_FUNDS` (409 : l'affaire était encore active, rien débité).
+        private readonly HashSet<string> classementsEnDoute = new HashSet<string>();
 
         public void FaireClasser(string caseId) => StartCoroutine(ClasserEtRecharger(caseId));
 
@@ -844,11 +850,17 @@ namespace MafiaCleanCity.Operational
                     (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
                 bool inconnue = erreur != null && IssueInconnue(code);
                 if (!inconnue) clesDeClassement.Remove(caseId);
+                if (inconnue || reemise) classementsEnDoute.Add(caseId);   // `reemise` : un envoi resté sans réponse (écran désactivé en plein vol)
+                if (erreur == null || client.DernierCodeApi == "INSUFFICIENT_FUNDS") classementsEnDoute.Remove(caseId);
                 if (erreur != null)
                 {
                     DerniereErreur = erreur;
-                    if (inconnue) RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
-                    yield return DireLeRefusPuisRelire();
+                    if (classementsEnDoute.Contains(caseId))
+                    {
+                        RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
+                        yield return DireQuOnNeSaitPasPuisRelire(caseId);
+                    }
+                    else yield return DireLeRefusPuisRelire();
                     yield break;
                 }
                 DernierClassementOk = true;
@@ -865,6 +877,28 @@ namespace MafiaCleanCity.Operational
                 DefilerJusqua((RectTransform)erreurRoot);
             }
             finally { RendreLeVerrou(); }
+        }
+
+        /// <summary>Issue INCONNUE d'un classement (TD-1915), ou tout refus autre que « fonds insuffisants » tant que l'affaire est en doute : ni « n'a pas abouti » ni la phrase servie, l'argent a pu partir. « Réessayez »
+        /// ne s'ajoute que si le panneau offre ENCORE le geste sur cette affaire (relu, ou resté tel quel si la relecture échoue). Affaire
+        /// close : le back refuse sans débiter (`closeActiveCase`, une transaction), même à clé neuve après avoir quitté l'écran.</summary>
+        private IEnumerator DireQuOnNeSaitPasPuisRelire(string caseId)
+        {
+            PhraseDuRefus = Libelle.Gabarit("loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee",
+                "La ligne a coupé\u00A0: on ne sait pas si l\u2019affaire est classée.");
+            RendreMessageErreur();
+            GetLegalResponseDto relu = null;
+            yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+            if (relu == null || System.Array.Exists(relu.activeCases ?? new LegalCaseDto[0],
+                    a => a != null && a.caseId == caseId && OffreLeClassement(a)))
+                PhraseDuRefus = Libelle.Gabarit(
+                    "loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee_reessayez_vous_ne_paierez_pas_deux_fois",
+                    "La ligne a coupé\u00A0: on ne sait pas si l\u2019affaire est classée. Réessayez, vous ne paierez pas deux fois.");
+            else RelectureDuPortefeuille.Demander();   // le débit a pu tomber entre la première demande et la relecture
+            if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+            else RendreMessageErreur();
+            yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
+            DefilerJusqua((RectTransform)erreurRoot);   // l'affaire a pu disparaître : la phrase reste sous les yeux
         }
 
         private readonly List<Button> boutonsConfier = new List<Button>();
