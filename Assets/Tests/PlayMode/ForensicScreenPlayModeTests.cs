@@ -34,6 +34,8 @@ namespace MafiaCleanCity.Operational.Tests
         // Les captures de cette classe se déclarent `RepliLitteral` (hors shell, l'écran n'amorce pas le catalogue) : un bundle laissé
         // par une classe précédente les ferait refuser. Rendu AVANT chaque test ; ceux qui en chargent un le font eux-mêmes.
         [SetUp] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        // J-7d — les clés d'idempotence gardées sont STATIQUES : sans ceci, un refus « sans réponse » d'un test fuit dans le suivant.
+        [SetUp] public void OublierLesCles() => ForensicClient.OublierLesClesPourTest();
 
         [TearDown]
         public void TearDown()
@@ -43,6 +45,7 @@ namespace MafiaCleanCity.Operational.Tests
             while (reste != null) { Object.DestroyImmediate(reste); reste = GameObject.Find("ForensicRoot"); }
             if (hostGo != null) Object.Destroy(hostGo);
             hostGo = null;
+            ForensicClient.OublierLesClesPourTest();
         }
 
         /// <summary>La racine RÉELLE de l'écran n'est PAS `hostGo` : hors shell, le contrôleur
@@ -1778,6 +1781,170 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.IsTrue(Sous("Panneau/Texte").gameObject.activeSelf, "l'encart des acteurs a son troisième texte");
                 Assert.Greater(pann.GetComponent<LayoutElement>().minHeight, 0f, "l'encart des acteurs retrouve son plancher");
                 Assert.IsFalse(pann.GetComponent<PlancherAuContenu>().Actif, "l'encart des acteurs n'a pas le plancher-contenu du refus");
+            }
+        }
+
+        /// <summary>Un achat sur `actorRef` avec la réponse (statut, corps) imposée ; la clé envoyée est ajoutée à `cles`.</summary>
+        private static IEnumerator Essayer(ForensicClient client, string actorRef, long statut, string corps, List<string> cles)
+        {
+            client.ReponseDAchatPourTest = () => (statut, corps);
+            yield return client.AcheterRenseignement("jeton-sans-valeur", actorRef, "lawyer", null, null);
+            cles.Add(client.DerniereCleDAchat);
+        }
+
+        /// <summary>J-7d — issue INCONNUE ⇒ l'essai suivant réémet la MÊME clé : sans réponse, 5xx, 2xx illisible, requête en vol, 401/408/429,
+        /// `RESOURCE_BUSY`, tout 4xx sans code servi lisible.</summary>
+        [UnityTest, Category("ScreenB7")]
+        public IEnumerator ScreenB7RG11_IssueInconnue_LEssaiSuivantReemetLaMemeCle()
+        {
+            var client = new ForensicClient();
+            var cles = new List<string>();
+            var issues = new (long statut, string corps)[]
+            {
+                (0L, null), (500L, CorpsRefus("INTERNAL_ERROR", null)), (502L, "<html>"), (200L, "illisible"), (200L, "{}"),
+                (409L, CorpsRefus("IDEMPOTENCY_REQUEST_IN_FLIGHT", null)), (409L, CorpsRefus("RESOURCE_BUSY", null)), (409L, "<html>"),
+                (401L, CorpsRefus("AUTH_TOKEN_EXPIRED", null)), (408L, null), (429L, null),
+                (403L, "<html>"), (404L, null), (405L, "<html>405 Not Allowed</html>"),
+            };
+            foreach ((long statut, string corps) in issues)
+                yield return Essayer(client, "4f21aaaa", statut, corps, cles);
+            yield return Essayer(client, "4f21aaaa", 200L, CorpsAchat, cles);
+
+            Assert.IsTrue(System.Guid.TryParse(cles[0], out _), "la clé est un UUID");
+            for (int i = 1; i < cles.Count; i++) Assert.AreEqual(cles[0], cles[i], $"essai {i} (après {issues[i - 1].statut}) : même clé");
+        }
+
+        /// <summary>J-7d — un 200 lu et un refus métier CLOSENT le geste : l'essai suivant porte une clé NEUVE (un refus 4xx est mémorisé par le back
+        /// sous la clé et serait rejoué à vie).</summary>
+        [UnityTest, Category("ScreenB7")]
+        public IEnumerator ScreenB7RG12_AchatLuOuRefusMetier_LEssaiSuivantPorteUneCleNeuve()
+        {
+            var client = new ForensicClient();
+            var cles = new List<string>();
+            var issues = new (long statut, string corps)[]
+            {
+                (402L, CorpsRefus("PAYMENT_REQUIRED", null)), (409L, CorpsRefus("INSUFFICIENT_FUNDS", null)),
+                (404L, CorpsRefus("RESOURCE_NOT_FOUND", null)), (400L, CorpsRefus("VALIDATION_FAILED", null)), (200L, CorpsAchat),
+            };
+            foreach ((long statut, string corps) in issues)
+                yield return Essayer(client, "4f21aaaa", statut, corps, cles);
+            yield return Essayer(client, "4f21aaaa", 0L, null, cles);
+
+            CollectionAssert.AllItemsAreUnique(cles);
+        }
+
+        /// <summary>J-7d — une clé PAR ACTEUR : le second acteur a la sienne, et son achat ne fait pas oublier celle du premier.</summary>
+        [UnityTest, Category("ScreenB7")]
+        public IEnumerator ScreenB7RG13_DeuxActeurs_DeuxCles()
+        {
+            var client = new ForensicClient();
+            var cles = new List<string>();
+            yield return Essayer(client, "4f21aaaa", 0L, null, cles);
+            yield return Essayer(client, "9c07bbbb", 0L, null, cles);
+            yield return Essayer(client, "9c07bbbb", 200L, CorpsAchat, cles);
+            yield return Essayer(client, "4f21aaaa", 0L, null, cles);
+
+            Assert.AreNotEqual(cles[0], cles[1], "deux acteurs, deux clés");
+            Assert.AreEqual(cles[1], cles[2]);
+            Assert.AreEqual(cles[0], cles[3], "le premier acteur garde la sienne");
+        }
+
+        /// <summary>J-7d — réponse perdue, écran FERMÉ puis rouvert (contrôleur et client neufs) : le même geste réémet la même clé.</summary>
+        [UnityTest, Timeout(120000), Category("ScreenB7")]
+        public IEnumerator ScreenB7RG14_EcranRouvert_MemeCle()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                ForensicClient avant = ecran.ClientPourTest;
+                avant.ReponseDAchatPourTest = () => (0L, null);
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(0)));
+                yield return null; yield return null; yield return null;
+                string cle = avant.DerniereCleDAchat;
+                Assert.IsNotNull(cle, "précondition : l'achat est parti");
+
+                Object.DestroyImmediate(RacineEcran());
+                Object.DestroyImmediate(hostGo);
+                ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                Assert.AreNotSame(avant, ecran.ClientPourTest, "précondition : un client neuf");
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (200L, CorpsAchat);
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(0)));
+                yield return null; yield return null; yield return null;
+                Assert.AreEqual(cle, ecran.ClientPourTest.DerniereCleDAchat, "même clé après réouverture");
+                Assert.IsTrue(ecran.BandesAchetees.ContainsKey(RefDe0));
+            }
+        }
+
+        /// <summary>J-7d — l'en-tête RÉELLEMENT envoyé (le substitut du transport le saute) : un écouteur local reçoit les deux POST, la première
+        /// réponse est perdue (502 d'un proxy), la seconde aboutit. Les deux portent la même clé.</summary>
+        [UnityTest, Timeout(120000), Category("ScreenB7")]
+        public IEnumerator ScreenB7RG15_SurLeFil_ReponsePerdue_MemeEnTeteDIdempotence()
+        {
+            var sonde = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            sonde.Start();
+            int port = ((System.Net.IPEndPoint)sonde.LocalEndpoint).Port;
+            sonde.Stop();
+            string racine = "http://127.0.0.1:" + port;
+            var recues = new List<string>();
+            using (var ecouteur = new System.Net.HttpListener())
+            {
+                ecouteur.Prefixes.Add(racine + "/");
+                ecouteur.Start();
+                System.AsyncCallback recu = null;
+                recu = ar =>
+                {
+                    try
+                    {
+                        System.Net.HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                        int rang;
+                        lock (recues) { recues.Add(ctx.Request.Headers[MafiaCleanCity.ClientHttp.EnTeteIdempotence]); rang = recues.Count; }
+                        byte[] octets = System.Text.Encoding.UTF8.GetBytes(rang == 1 ? "<html>502</html>" : CorpsAchat);
+                        ctx.Response.StatusCode = rang == 1 ? 502 : 200;
+                        ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                        ctx.Response.Close();
+                        ecouteur.BeginGetContext(recu, null);
+                    }
+                    catch (System.Exception) { }
+                };
+                ecouteur.BeginGetContext(recu, null);
+
+                var client = new ForensicClient { BaseUrl = racine };
+                AchatRenseignementDto dto = null;
+                long statut = 0;
+                yield return client.AcheterRenseignement("jeton-sans-valeur", RefDe0, "lawyer", null, (s, c) => statut = s);
+                Assert.AreEqual(502L, statut, "précondition : la première réponse est perdue");
+                yield return client.AcheterRenseignement("jeton-sans-valeur", RefDe0, "lawyer", d => dto = d, null);
+                Assert.IsNotNull(dto, "précondition : le second essai aboutit");
+
+                lock (recues)
+                {
+                    Assert.AreEqual(2, recues.Count, "deux POST reçus");
+                    Assert.IsTrue(System.Guid.TryParse(recues[0], out _), "la clé envoyée est un UUID");
+                    Assert.AreEqual(recues[0], recues[1], "même `Idempotency-Key` sur le fil");
+                }
+            }
+        }
+
+        /// <summary>J-7d — un 404 SANS code (proxy) n'est pas « rien à dire » : la phrase de l'issue inconnue, et la ligne ne se fige pas.</summary>
+        [UnityTest, Timeout(120000), Category("ScreenB7")]
+        public IEnumerator ScreenB7RG16_Un404SansCode_NeFigePasLaLigne()
+        {
+            using (new FilEventSystem())
+            {
+                ForensicScreenController ecran = MonterEcran();
+                yield return null;
+                yield return MonterActeurs(ecran, 800000L);
+                ecran.ClientPourTest.ReponseDAchatPourTest = () => (404L, "<html>404</html>");
+                Assert.IsTrue(ProductionClickSupport.Click(GesteDe(0)));
+                yield return null; yield return null; yield return null;
+                Assert.AreEqual(MafiaCleanCity.I18n.Libelle.De("forensic", "bloc", "on n'a pas eu de réponse. Ce n'est pas « tout va bien » : c'est « on ne sait pas »."),
+                    ecran.PhraseDeRefus);
+                Assert.AreEqual(0, ecran.ActeursSansRien.Count);
+                Assert.AreEqual(3, ecran.GestesAllumes, "les 3 gestes se rallument");
             }
         }
 
