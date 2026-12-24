@@ -3324,7 +3324,7 @@ namespace MafiaCleanCity.CityMap
             if (outcome != null && outcome.Ok)
             {
                 FicheBlanchimentReussites++;
-                if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.petit_lot_confie_a_la_filiere", "Un petit lot est confi\u00e9 \u00e0 la fili\u00e8re.");
+                if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere", "L\u2019argent est dans la fili\u00e8re, pas sur votre compte.");
             }
             else if (ficheSortie != null)
             {

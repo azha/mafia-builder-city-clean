@@ -251,6 +251,7 @@ namespace MafiaCleanCity.Operational
             DerniereErreur = null;
             DernierCodeErreur = 0;
             ligneAccrocher = null;   // la ligne de résultat de l'ajout vaut pour CE rendu ; l'appelant la repose après la relecture
+            ligneBlanchir = null;    // même patron pour la ligne d'après BLANCHIR
 
             // ⛔ SANS CETTE LIGNE, LA CONVERSION i18n EST INERTE. `Libelle.De` rend son LITTÉRAL
             // tant que `I18nCatalog` est vide, donc un écran « converti » qui n'amorce jamais le
@@ -749,6 +750,23 @@ namespace MafiaCleanCity.Operational
         public int BlanchimentsTentes { get; private set; }
         public MafiaCleanCity.CityMap.DistrictLaunderOutcome DernierBlanchiment { get; private set; }
         private TextMeshProUGUI resultatBlanchir;
+        private string ligneBlanchir;   // « où est l'argent », posée après la relecture : le pied reconstruit (ou sans bouton) ne la perd pas
+
+        /// <summary>La phrase d'après un BLANCHIR réussi (lot « geste visible », §2 B2), dans l'ordre du tableau : relecture ratée (`rendu` est le même objet qu'`avant`),
+        /// nœud reçu absent de `rendu.stages` (le joueur a plusieurs filières) ou pas de queue ⇒ l'argent est dans la filière ; la queue libère ⇒ il arrivera au bout ;
+        /// sinon ⇒ il n'en sortira qu'une fois la filière complète. Aucun nombre d'étapes : le seuil est un réglage du back. Pure.</summary>
+        public static string PhraseApresBlanchir(LaunderingPipelineDto avant, LaunderingPipelineDto rendu, string nodeId)
+        {
+            LaunderingStageDto queue = QueueDe(rendu);
+            if (queue == null || ReferenceEquals(rendu, avant) || string.IsNullOrEmpty(nodeId) || !rendu.stages.Any(s => s != null && s.node == nodeId))
+                return MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere",
+                    "L\u2019argent est dans la fili\u00E8re, pas sur votre compte.");
+            if (queue.clean_enough_to_release)
+                return MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere_complete",
+                    "L\u2019argent est dans la fili\u00E8re. Il arrivera sur votre compte au bout.");
+            return MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere_incomplete",
+                "L\u2019argent est dans la fili\u00E8re. Il n\u2019en sortira que lorsqu\u2019elle sera compl\u00E8te.");
+        }
 
         private void RendreGesteBlanchir()
         {
@@ -779,27 +797,62 @@ namespace MafiaCleanCity.Operational
                 "l\u2019argent passe de la planque \u00E0 la fili\u00E8re"), Px(6.4f),
                 DesignTokens.Current.onSurfaceSecondary, DesignTokens.Current.primaryFont);
             note.alignment = TextAlignmentOptions.Center;
+            CreerLeResultatBlanchir();
+        }
+
+        private void CreerLeResultatBlanchir()
+        {
             resultatBlanchir = NouveauTexte(pied, "ResultatBlanchir", "", Px(8f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             resultatBlanchir.alignment = TextAlignmentOptions.Center;
             resultatBlanchir.gameObject.SetActive(false);   // vide, elle ajouterait 5 px CSS d'écart sous le dernier bloc (cadre 140)
         }
 
+        /// <summary>Pose la ligne d'après BLANCHIR, une fois la relecture rendue. Sans bouton BLANCHIR (planque vidée, relecture ratée) le nœud naît ici, en TÊTE
+        /// du pied : la phrase se lit au-dessus d'« Accrocher une étape », jamais sous lui.</summary>
+        private void PoserLeResultatBlanchir()
+        {
+            if (pied == null || string.IsNullOrEmpty(ligneBlanchir)) return;
+            pied.gameObject.SetActive(true);
+            if (resultatBlanchir == null)
+            {
+                CreerLeResultatBlanchir();
+                resultatBlanchir.transform.SetAsFirstSibling();
+            }
+            resultatBlanchir.text = ligneBlanchir;
+            resultatBlanchir.gameObject.SetActive(true);
+        }
+
         /// <summary>BLANCHIR depuis ㊵ : `inject` de la planque retenue vers la façade, SANS montant (TD-765 : le back décide ce qui part de la planque).
-        /// Réussi ⇒ un nœud existe : la filière se RELIT (Charger) et montre ses étapes. Échoué ⇒ la phrase du refus (servie spécifique par
-        /// RefusServi, sinon celle du client) sous le geste.</summary>
+        /// Réussi ⇒ un nœud existe : la filière se RELIT (Charger), montre ses étapes et dit où est l'argent (`PhraseApresBlanchir`). Échoué ⇒ la phrase
+        /// du refus (servie spécifique par RefusServi, sinon celle du client) sous le geste.
+        /// TD-1297 : `envoiEnCours`, PARTAGÉ avec `Accrocher` (les deux relisent l'écran par `Charger()`, qui efface leurs lignes et ferme la feuille),
+        /// posé AVANT le `yield` et relâché en `finally`.</summary>
         public IEnumerator Blanchir()
         {
-            if (!GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque) || string.IsNullOrEmpty(token)) yield break;
-            BlanchimentsTentes++;
-            MafiaCleanCity.CityMap.DistrictLaunderOutcome o = null;
-            yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.InjectLaundering(FacadeId, SafehouseIdDeLaPlanque,
-                token, x => o = x);
-            if (this == null) yield break;
-            DernierBlanchiment = o;
-            if (o != null && o.Ok) { yield return Charger(); yield break; }
-            if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
-            if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
+            if (envoiEnCours || !GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque) || string.IsNullOrEmpty(token)) yield break;
+            envoiEnCours = true;
+            try
+            {
+                BlanchimentsTentes++;
+                MafiaCleanCity.CityMap.DistrictLaunderOutcome o = null;
+                yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.InjectLaundering(FacadeId, SafehouseIdDeLaPlanque,
+                    token, x => o = x);
+                if (this == null) yield break;
+                DernierBlanchiment = o;
+                if (o != null && o.Ok)
+                {
+                    LaunderingPipelineDto avant = rendu;
+                    yield return Charger();
+                    if (this == null) yield break;
+                    ligneBlanchir = PhraseApresBlanchir(avant, rendu, o.NodeId);
+                    PoserLeResultatBlanchir();
+                    yield break;
+                }
+                if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
+                if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
+            }
+            finally { envoiEnCours = false; }
         }
 
         // ═══ ㊵ le geste ACCROCHER UNE ÉTAPE (lot « filière-étage », spec §4 b-f, C3) — le frère de BLANCHIR, sous lui, dans le même pied ═══════════════
@@ -878,7 +931,7 @@ namespace MafiaCleanCity.Operational
         private readonly Dictionary<string, Image> fondsDeRangee = new Dictionary<string, Image>();
         private readonly List<Button> boutonsDeFeuille = new List<Button>();
 
-        /// <summary>Un POST d'ajout est en vol (ou la relecture qui le suit) : toute ouverture et toute confirmation sont refusées.</summary>
+        /// <summary>Un POST d'ajout ou de blanchiment est en vol (ou la relecture qui le suit) : toute ouverture, toute confirmation et tout BLANCHIR sont refusés.</summary>
         public bool EnvoiEnCours => envoiEnCours;
         /// <summary>Combien de POST d'ajout ont réellement PARTI — crochet de test (l'anti-double-envoi se mesure ici, pas sur un drapeau).</summary>
         public int AjoutsEnvoyes { get; private set; }
@@ -1192,7 +1245,7 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Le geste, de bout en bout : POST, la feuille se ferme, la ligne de résultat (`LigneDAction` sur refus — jamais `Message`), puis `Charger()` — sur succès COMME sur refus.
         /// §4.f : `envoiEnCours` est posé AVANT le `yield`, les boutons de la feuille sont éteints tant qu'il l'est, et il est relâché dans TOUS les chemins de sortie (succès, refus,
-        /// réponse nulle, `this == null`) — `finally`. Le `Blanchir` voisin n'a pas cette garde (TD-1297) : on ne recopie pas son manque. Crochet de test : awaitable.</summary>
+        /// réponse nulle, `this == null`) — `finally`. Le `Blanchir` voisin partage ce verrou. Crochet de test : awaitable.</summary>
         public IEnumerator Accrocher(string fromNodeId, string buildingId)
         {
             if (envoiEnCours || string.IsNullOrEmpty(token) || string.IsNullOrEmpty(fromNodeId) || string.IsNullOrEmpty(buildingId)) yield break;

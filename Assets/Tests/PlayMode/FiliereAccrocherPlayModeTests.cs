@@ -39,12 +39,16 @@ namespace MafiaCleanCity.Operational.Tests
         private volatile int statutPost = 201;
         private volatile int retardPostMs, retardPipelineMs;
         private string corpsRefus = "";
+        private volatile int statutInject = 201, retardInjectMs;
+        private string noeudInjecte = "n2";
+        private volatile bool pipelineEnPanne;
 
         [SetUp]
         public void SetUp()
         {
             I18nCatalog.Oublier();   // le repli du client est la valeur lue : aucun bundle résiduel d'un test voisin
             ajoute = false; statutPost = 201; retardPostMs = 0; retardPipelineMs = 0; corpsRefus = "";
+            statutInject = 201; retardInjectMs = 0; noeudInjecte = "n2"; pipelineEnPanne = false;
             lock (recues) recues.Clear();
         }
 
@@ -114,12 +118,18 @@ namespace MafiaCleanCity.Operational.Tests
                 bool get = ctx.Request.HttpMethod == "GET";
                 if (get && route == "/v1/operational/laundering") { statut = 200; reponse = CorpsDesNoeuds(); }
                 else if (get && route == "/v1/operational/laundering/n1") { statut = 200; reponse = "{\"payload\":{\"data\":{\"node\":\"n1\",\"cleanliness_band\":\"PARTIAL\",\"deviation_active\":false}}}"; }
-                else if (get && route == "/v1/operational/laundering/n1/pipeline")
+                else if (get && route == "/v1/operational/laundering/n1/pipeline" && !pipelineEnPanne)
                 {
                     if (retardPipelineMs > 0) System.Threading.Thread.Sleep(retardPipelineMs);
                     statut = 200; reponse = CorpsDuPipeline();
                 }
                 else if (get && route == "/v1/me/buildings") { statut = 200; reponse = CorpsDesBatiments; }
+                else if (ctx.Request.HttpMethod == "POST" && route == "/v1/operational/laundering/inject")
+                {
+                    if (retardInjectMs > 0) System.Threading.Thread.Sleep(retardInjectMs);
+                    statut = statutInject;
+                    if (statut == 201) reponse = "{\"payload\":{\"data\":{\"node_id\":\"" + noeudInjecte + "\"}}}";
+                }
                 else if (ctx.Request.HttpMethod == "POST" && route == "/v1/operational/laundering/stage")
                 {
                     if (retardPostMs > 0) System.Threading.Thread.Sleep(retardPostMs);
@@ -614,6 +624,143 @@ namespace MafiaCleanCity.Operational.Tests
             StringAssert.DoesNotContain("o.Message", corps, "jamais `ActionOutcome.Message` (prose de développeur)");
             StringAssert.DoesNotContain("ResultId", corps, "`{rang}` vient de la relecture, jamais de `ResultId`");
             StringAssert.Contains("finally { envoiEnCours = false; }", corps, "l'anti-double-envoi est relâché par un `finally` : TOUS les chemins de sortie");
+        }
+
+        // ═══ 5. APRÈS « BLANCHIR » : où est l'argent (lot « geste visible », B-1 à B-4) et le double envoi (TD-1297) ═══════════════
+
+        private const string K1 = "L\u2019argent est dans la fili\u00E8re, pas sur votre compte.";
+        private const string K2 = "L\u2019argent est dans la fili\u00E8re. Il arrivera sur votre compte au bout.";
+        private const string K3 = "L\u2019argent est dans la fili\u00E8re. Il n\u2019en sortira que lorsqu\u2019elle sera compl\u00E8te.";
+
+        private FiliereScreenController MonterAvecPlanque()
+        {
+            DemarrerLeBack();
+            FiliereScreenController ecran = Monter();
+            ecran.SetToken("jeton-de-test");
+            ecran.PoserLaPlanquePourTest("NOMINAL", "facade-1", "planque-1");
+            ecran.RendrePourTest(Chaine(false, "b-1"), Liste(), null);
+            return ecran;
+        }
+
+        private int Injections() => Recues().Count(x => x.StartsWith("POST /v1/operational/laundering/inject "));
+
+        [Test]
+        [Category("EcranFiliere")]
+        public void F1_PhraseApresBlanchir_QueuePropre_QueueSale_NoeudAbsent_RelectureRatee()
+        {
+            LaunderingPipelineDto avant = Chaine(false, "b-1");
+            Assert.AreEqual(K2, FiliereScreenController.PhraseApresBlanchir(avant, Chaine(true, "b-1"), "n1"), "queue propre");
+            Assert.AreEqual(K3, FiliereScreenController.PhraseApresBlanchir(avant, Chaine(false, "b-1"), "n1"), "queue sale");
+            Assert.AreEqual(K1, FiliereScreenController.PhraseApresBlanchir(avant, Chaine(true, "b-1"), "n9"), "nœud d'une AUTRE filière, même avec une queue propre");
+            Assert.AreEqual(K1, FiliereScreenController.PhraseApresBlanchir(avant, avant, "n1"), "relecture ratée : le même objet qu'avant");
+            Assert.AreEqual(K1, FiliereScreenController.PhraseApresBlanchir(null, null, "n1"), "rien de rendu");
+            var sansQueue = new LaunderingPipelineDto { stages = new[] { Stage("n1", 1, "PARTIAL") } };
+            Assert.AreEqual(K1, FiliereScreenController.PhraseApresBlanchir(avant, sansQueue, "n1"), "pas de queue");
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator F2_Succes_PlanqueVidee_LaLigneSurvitALaRelecture_AuDessusDAccrocher()
+        {
+            FiliereScreenController ecran = MonterAvecPlanque();
+            yield return ecran.Blanchir();
+            yield return null;   // `Destroy` est différé : l'ancien pied reste enfant jusqu'à la fin de l'image
+            Transform pied = Racine().Find("Pied");
+            Assert.AreEqual(1, Injections(), "le POST part");
+            Assert.IsNull(pied.Find("BoutonBlanchir"), "le monde du cas : la relecture ne trouve plus de planque, le bouton est parti");
+            Transform ligne = pied.Find("ResultatBlanchir");
+            Assert.IsNotNull(ligne, "la ligne est posée même sans le geste");
+            Assert.IsTrue(ligne.gameObject.activeInHierarchy, "et visible");
+            Assert.AreEqual(K3, Texte(ligne), "la queue relue (n2) ne libère pas");
+            Assert.Less(ligne.GetSiblingIndex(), pied.Find("BoutonAccrocher").GetSiblingIndex(), "K3 se lit AU-DESSUS d'« Accrocher une étape »");
+            GardesStructurelles(pied, "le pied");
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator F3_Succes_QueuePropre_LaLigneSAffiche_SansAucunGeste()
+        {
+            ajoute = true; noeudInjecte = "n3";
+            FiliereScreenController ecran = MonterAvecPlanque();
+            yield return ecran.Blanchir();
+            yield return null;
+            Transform pied = Racine().Find("Pied");
+            Assert.IsNull(pied.Find("BoutonAccrocher"), "queue propre : pas de geste d'accrochage");
+            Assert.IsNull(pied.Find("BoutonBlanchir"), "planque non relue : pas de geste BLANCHIR");
+            Assert.IsTrue(pied.gameObject.activeSelf, "le pied est réveillé par la ligne");
+            Assert.AreEqual(K2, Texte(pied.Find("ResultatBlanchir")));
+            Assert.IsTrue(pied.Find("ResultatBlanchir").gameObject.activeSelf);
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator F4_RelectureRatee_PiedVide_LaLigneDitQuandMemeOuEstLArgent()
+        {
+            noeudInjecte = "n1";
+            FiliereScreenController ecran = MonterAvecPlanque();
+            // le pipeline tombe : la relecture échoue
+            pipelineEnPanne = true;
+            yield return ecran.Blanchir();
+            yield return null;
+            Transform ligne = Racine().Find("Pied/ResultatBlanchir");
+            Assert.IsNotNull(ligne);
+            Assert.IsTrue(ligne.gameObject.activeInHierarchy);
+            Assert.AreEqual(K1, Texte(ligne));
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator F5_DeuxTouchersDansLaMemeImage_UnSeulEnvoi_PuisLeVerrouEstRelache_SuccesCommeRefus()
+        {
+            retardInjectMs = 300;
+            FiliereScreenController ecran = MonterAvecPlanque();
+            ecran.StartCoroutine(ecran.Blanchir());
+            ecran.StartCoroutine(ecran.Blanchir());
+            Assert.AreEqual(1, ecran.BlanchimentsTentes, "le second toucher est refusé");
+            yield return Jusque(() => !ecran.EnvoiEnCours);
+            Assert.IsFalse(ecran.EnvoiEnCours);
+            Assert.AreEqual(1, Injections(), "un seul POST");
+
+            // contrôle : un appel après la fin compte. La relecture a effacé la planque (le faux back n'en sert pas) : on la repose.
+            statutInject = 409;
+            ecran.PoserLaPlanquePourTest("NOMINAL", "facade-1", "planque-1");
+            yield return ecran.Blanchir();
+            Assert.AreEqual(2, ecran.BlanchimentsTentes);
+            Assert.IsFalse(ecran.EnvoiEnCours, "relâché après un refus aussi");
+            yield return ecran.Blanchir();
+            Assert.AreEqual(3, ecran.BlanchimentsTentes, "un refus ne laisse pas le verrou posé");
+        }
+
+        [Test]
+        [Category("EcranFiliere")]
+        public void F6_LesTroisPhrases_NiNuitNiChiffre_FRetEN()
+        {
+            LaunderingPipelineDto avant = Chaine(false, "b-1");
+            Func<string[]> trois = () => new[]
+            {
+                FiliereScreenController.PhraseApresBlanchir(avant, avant, "n1"),
+                FiliereScreenController.PhraseApresBlanchir(avant, Chaine(true, "b-1"), "n1"),
+                FiliereScreenController.PhraseApresBlanchir(avant, Chaine(false, "b-1"), "n1"),
+            };
+            string[] fr = trois();
+            CollectionAssert.AreEqual(new[] { K1, K2, K3 }, fr);
+            // EN : les valeurs de la table du design (§5) posées au catalogue — prouve que les trois phrases passent par leur clé
+            string[] attendues =
+            {
+                "The money is in the pipeline, not in your account.",
+                "The money is in the pipeline. It reaches your account at the end.",
+                "The money is in the pipeline. It won\u2019t come out until the pipeline is complete.",
+            };
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "blanchiment.etat.dans_la_filiere", attendues[0] },
+                { "blanchiment.etat.dans_la_filiere_complete", attendues[1] },
+                { "blanchiment.etat.dans_la_filiere_incomplete", attendues[2] },
+            });
+            string[] en = trois();
+            CollectionAssert.AreEqual(attendues, en);
+            foreach (string phrase in fr.Concat(en))
+                Assert.IsFalse(Regex.IsMatch(phrase, @"\d|\bnuit|\bnight", RegexOptions.IgnoreCase), "ni « nuit » ni chiffre : " + phrase);
         }
     }
 }

@@ -100,6 +100,11 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(SeederSupport.IsUuid(screen.DernierBlanchiment.NodeId),
                 "le serveur rend le nœud de blanchiment réellement alimenté");
             Assert.AreEqual(1, screen.FicheBlanchimentReussites, "le succès est observé par la fiche");
+            TMPro.TextMeshProUGUI sortie = screen.ScreenRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+                .FirstOrDefault(t => t.gameObject.name == "Sortie");
+            Assert.IsNotNull(sortie, "la fiche porte sa ligne de résultat");
+            Assert.AreEqual("L\u2019argent est dans la fili\u00e8re, pas sur votre compte.", sortie.text,
+                "le succès dit que l'argent est dans la filière et que le compte n'a pas bougé");
 
             // Le listener ne doit jamais modifier la maquette : position et taille restent identiques.
             Assert.AreEqual(positionAvant, rt.anchoredPosition, "BLANCHIR ne déplace pas le CTA");
