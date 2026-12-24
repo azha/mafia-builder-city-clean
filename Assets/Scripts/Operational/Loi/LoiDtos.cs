@@ -81,6 +81,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>ADDITIVE (design plaider §3.6, lot back B6-1d) : `offered` | `unavailable`. Elle ouvre le geste « FAIRE CLASSER L’AFFAIRE » ; absente
         /// (back plus ancien) ⇒ pas de geste. Le prix, lui, est servi sur TOUTE affaire : il n'ouvre rien.</summary>
         public string payoffOffer;
+        /// <summary>« Plaider coûte » L2a — ADDITIVE : `full` (plaider livre à la police tout ce qu'il sait encore) | `none`. Absente (back d'avant le lot) :
+        /// phrase d'avant sous le geste, et le corps de `/plea` n'en dit rien.</summary>
+        public string pleaDisclosure;
         /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut : le montant du libellé « faire classer ».</summary>
         public string PrixDuClassementCents { get; set; }
     }
@@ -176,7 +179,7 @@ namespace MafiaCleanCity.Operational
 
     // ── `POST /v1/me/legal/cases/:id/plea` ──────────────────────────────────────────────────────
     /// <summary>La réponse est le PANNEAU (`legal.controller.ts`, `LegalPanelView`), même forme que `GetLegalResponseDto` — recopiée du code, pas mesurée.
-    /// La route ne prend aucun corps.</summary>
+    /// Le corps, lui, est `PostLegalCasesPleaBody`.</summary>
     [Serializable]
     public class PostLegalCasesPleaResponseDto
     {
@@ -192,7 +195,9 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPleaBody
     {
-        // La route n'attend aucun champ : `{}`.
+        /// <summary>« Plaider coûte » L2a : la bande AFFICHÉE au joueur au moment de l'appui (`full` | `none`). Vide ⇒ champ OMIS du corps
+        /// (`LoiClient.PostLegalCasesPlea` : `JsonUtility` écrirait un nul en "", refusé 422).</summary>
+        public string plea_disclosure_seen;
     }
 
     // ── `POST /v1/me/legal/cases/:id/payoff` ────────────────────────────────────────────────────
