@@ -91,8 +91,8 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class PostOperationalDistributionDispatchPayload { public PostOperationalDistributionDispatchResponseDto data; }
     [Serializable] public class PostOperationalDistributionDispatchEnvelope { public PostOperationalDistributionDispatchPayload payload; }
 
-    /// <summary>Corps envoyé à `POST /v1/operational/distribution/dispatch`, SANS quantité : `{from_building_id, to_building_id}`. Ni
-    /// `vehicle_type` ni `route_id` — la route ne prend PAS le `route_id` de la projection (le mapping route affichée ↔ bâtiments envoyés
+    /// <summary>Corps envoyé à `POST /v1/operational/distribution/dispatch`, SANS quantité : `{from_building_id, to_building_id, vehicle_type}`. Pas de
+    /// `route_id` — la route ne prend PAS le `route_id` de la projection (le mapping route affichée ↔ bâtiments envoyés
     /// est INDISCOUVRABLE depuis les routes données). `cargo_grams` est facultatif côté serveur et doit être ABSENT du DTO :
     /// `JsonUtility.ToJson` écrirait `cargo_grams: 0`, refusé en 422. Patron : `FaireSortirRequestDto`.</summary>
     [Serializable]
@@ -100,6 +100,8 @@ namespace MafiaCleanCity.Operational
     {
         public string from_building_id;
         public string to_building_id;
+        /// <summary>`foot | bike | car` (minuscules). TOUJOURS rempli : `JsonUtility` écrirait `""` pour un nul, refusé par le back.</summary>
+        public string vehicle_type = "foot";
     }
 
     /// <summary>`POST /v1/operational/vehicles/purchase` — réponse MESURÉE (succès réel obtenu,

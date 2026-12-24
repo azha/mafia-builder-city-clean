@@ -24,8 +24,8 @@ namespace MafiaCleanCity.Operational
     /// ⛔⛔ TROIS CONTRATS DU BRIEF ÉTAIENT FAUX OU INCOMPLETS, CORRIGÉS PAR LA MESURE DU 2026-09-03
     /// (`rtk proxy curl` — un `curl` nu sur cet arbre rend un SCHÉMA DE TYPES au lieu du corps
     /// réel, voir implementation-notes.md § Deviations) :
-    ///  1. `POST .../dispatch` prend `{from_building_id, to_building_id}` (`cargo_grams` facultatif, OMIS : le serveur choisit) — PAS de
-    ///     `vehicle_type` ni de `route_id`. La projection (`GET .../projection`) NE PORTE AUCUN
+    ///  1. `POST .../dispatch` prend `{from_building_id, to_building_id, vehicle_type}` (`cargo_grams` facultatif, OMIS : le serveur choisit) — PAS de
+    ///     `route_id`. La projection (`GET .../projection`) NE PORTE AUCUN
     ///     identifiant de bâtiment : la « route » affichée sur le liège et le couple
     ///     (from,to) que `dispatch` exige sont STRUCTURELLEMENT INDISCOUVRABLES l'un depuis
     ///     l'autre par les 4 routes données. Voir `DecouvrirRoute`.
@@ -342,11 +342,19 @@ namespace MafiaCleanCity.Operational
         public IEnumerator Charger()
         {
             ProposeAchatTermine = false;
-            try { yield return ChargerCorps(); }
-            finally { ProposeAchatTermine = true; }
+            LectureDesModesTerminee = false;
+            lectureDesModes++;   // une lecture des modes partie d'un chargement précédent est ignorée
+            phraseSousLeGeste = null;
+            bool modesDemandes = false;
+            try { yield return ChargerCorps(() => modesDemandes = true); }
+            finally
+            {
+                ProposeAchatTermine = true;
+                if (!modesDemandes) LectureDesModesTerminee = true;   // sans relais (ou sans écran rendu), aucune lecture ne part
+            }
         }
 
-        private IEnumerator ChargerCorps()
+        private IEnumerator ChargerCorps(Action modesDemandes)
         {
             EnsureInitialized();
             DerniereErreur = null;
@@ -380,7 +388,64 @@ namespace MafiaCleanCity.Operational
             // de casser tout l'écran pour une section secondaire.
             yield return LireStockEtCoins();
             if (renduExpliciteDemande) yield break;
+            bool relais = PremierRelais(PossedesLus) != null;
+            if (!relais) RamenerAPied(false);   // sans relais : rien de connu d'un chargement précédent ne reste
             AppliquerEtat();
+            // VEH-28 : APRÈS le rendu, jamais attendue — la lecture des modes ne retarde rien.
+            if (relais) { modesDemandes(); StartCoroutine(LireLesModes()); }
+        }
+
+        // ═══ VEH-28 — le véhicule au départ ═════════════════════════════════════════════════════
+
+        /// <summary>Le mode qui partira, en minuscules (`foot | bike | car`) : survit à `Charger()` et à l'envoi, pas à la fermeture de l'écran.</summary>
+        public string VehiculeChoisi { get; private set; } = DistributionResolvers.APied;
+        /// <summary>Faux de l'entrée dans `Charger()` (ou d'une relance) jusqu'à la réponse de la fiche du relais ; vrai dès qu'aucune lecture n'est à attendre. Crochet de test.</summary>
+        public bool LectureDesModesTerminee { get; private set; }
+        private List<string> modesConnus = new List<string>();
+        private bool modesEnEchec;
+        private int lectureDesModes;      // la dernière lecture partie : une réponse plus ancienne est ignorée
+        private bool renduEnAttente;      // modes reçus pendant un envoi : re-rendus à sa fin
+        private string phraseSousLeGeste; // reposée à chaque re-rendu où le bouton est posé ; un envoi ou un `Charger()` l'efface
+
+        /// <summary>Les modes du meilleur relais en service, lus sur la fiche d'un relais (`available_vehicles`). N'écrit JAMAIS `DerniereErreur`.</summary>
+        private IEnumerator LireLesModes()
+        {
+            BatimentPossedeDto relais = PremierRelais(PossedesLus);
+            if (relais == null) yield break;
+            int lecture = ++lectureDesModes;
+            LectureDesModesTerminee = false;
+            BuildingCardDto fiche = null;
+            yield return new BuildingCardClient { BaseUrl = baseUrl }.GetBuildingCard(relais.building, token, d => fiche = d, (c, m) => { });
+            if (this == null || renduExpliciteDemande || lecture != lectureDesModes) yield break;
+            if (fiche?.available_vehicles == null || fiche.available_vehicles.Length == 0) RamenerAPied(true);
+            else
+            {
+                modesConnus = DistributionResolvers.ModesProposables(fiche.available_vehicles);
+                modesEnEchec = false;
+                if (!modesConnus.Contains(VehiculeChoisi)) VehiculeChoisi = DistributionResolvers.APied;
+            }
+            ReRendre();
+            LectureDesModesTerminee = true;
+        }
+
+        private void RamenerAPied(bool echec)
+        {
+            modesConnus.Clear();
+            modesEnEchec = echec;
+            VehiculeChoisi = DistributionResolvers.APied;
+        }
+
+        /// <summary>Pendant un envoi les coursiers sont relus (nuls un instant) : le rendu attend la fin de l'envoi.</summary>
+        private void ReRendre()
+        {
+            if (envoiEnVol) renduEnAttente = true;
+            else AppliquerEtat();
+        }
+
+        private void ChoisirLeVehicule(string mode)
+        {
+            VehiculeChoisi = mode;
+            ReRendre();
         }
 
         private IEnumerator RechargerCouriers()
@@ -412,7 +477,7 @@ namespace MafiaCleanCity.Operational
         public void RendrePourTest(GetOperationalCouriersResponseDto couriers,
             GetOperationalDistributionProjectionResponseDto projection,
             string fromLabel = "L'entrepôt de test", string toLabel = "La boutique de test",
-            string lieutenantLabel = null)
+            string lieutenantLabel = null, string[] modes = null)
         {
             // ⛔ Arrêter ce qui est DÉJÀ parti, en plus d'interdire un départ — voir `coroutineChargement`.
             renduExpliciteDemande = true;
@@ -433,8 +498,14 @@ namespace MafiaCleanCity.Operational
             LieutenantLabel = lieutenantLabel;
             EtatDuStock = EtatStock.NonLus;
             CoinsInjoignables = false;
+            lectureDesModes++;
+            modesConnus = DistributionResolvers.ModesProposables(modes);
+            modesEnEchec = false;
+            phraseSousLeGeste = null;
+            if (!modesConnus.Contains(VehiculeChoisi)) VehiculeChoisi = DistributionResolvers.APied;
             AppliquerEtat();
             ProposeAchatTermine = true;   // rendu explicite : aucun chargement ne court
+            LectureDesModesTerminee = true;
         }
 
         // ═══ Rendu — piloté par l'agrégat des `transit_band` des courriers (voir le commentaire
@@ -448,6 +519,7 @@ namespace MafiaCleanCity.Operational
         // clé mesurée ne les porte (voir implementation-notes.md § Deviations).
         private void AppliquerEtat()
         {
+            renduEnAttente = false;
             renderedTexts.Clear();
 
             bool enTransit = false, arrivee = false;
@@ -816,7 +888,9 @@ namespace MafiaCleanCity.Operational
             if (enTransit)
             {
                 replique = null;   // table 80 @26ce8926 (12ᵉ ligne) : le coursier part TOUT DE SUITE — « à la nuit » était faux ; clé gardée
-                repliqueServie = MafiaCleanCity.I18n.Libelle.Gabarit(
+                // VEH-28 : la réplique parle du pont du Threnny, qu'une voiture passe — elle se tait si un coursier en route est en voiture.
+                if (!UneVoitureEstEnRoute())
+                    repliqueServie = MafiaCleanCity.I18n.Libelle.Gabarit(
                     "distribution.bloc.il_est_parti_a_la_nuit_ca_serpente_mais_c_est_la_seule_qui_evite_le_pont_du_threnny",
                     "Il est en route. Ça serpente, mais c\u2019est la seule qui évite le pont du Threnny.");
             }
@@ -861,7 +935,7 @@ namespace MafiaCleanCity.Operational
             TrackText(roleTexte.text);
 
             // « La marchandise est prête au labo… » serait FAUX labo vide : au repos, stock `Aucun`, la réplique se tait.
-            if (repliqueServie != null || replique != null || EtatDuStock != EtatStock.Aucun)
+            if (repliqueServie != null || replique != null || (!enTransit && EtatDuStock != EtatStock.Aucun))
             {
                 TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique",
                     repliqueServie ?? (replique != null ? Libelle.De("distribution", "bloc", replique)
@@ -904,6 +978,8 @@ namespace MafiaCleanCity.Operational
                 return;
             }
 
+            RendreChoixDuVehicule();   // juste au-dessus du bouton d'envoi, et jamais sans lui
+
             GameObject bouton = NouveauUI("BoutonEnvoyer", piedRoot);
             AjouterFond(bouton, Or).raycastTarget = true;
             Button b = Retour.NouveauBouton(bouton);
@@ -928,16 +1004,74 @@ namespace MafiaCleanCity.Operational
             // cause 3 (CLIENT-3 ㉘ M2, 07/10) : « bouton sombre à liseré, texte or / pavé or plein, texte sombre — bouton criard » : la forme `.geste` de SON cadre (`.lieg6 .geste`)
             PiedDEcran.StylerLeBouton(bouton, libBouton, PiedDEcran.Forme.Geste);
 
-            // « à pied · ça vide le stock du labo » (m-54, verbatim) — pis-aller conservé même en
-            // état « livré » : aucun sous-texte alternatif n'est sourcé pour m-56.
+            // VEH-28 : la légende dit le mode qui partira (`m-54` disait « à pied · ça vide le stock du labo » ; la seconde moitié était fausse dès que le stock dépasse la charge du mode).
             // cause 3 (㉘ M2) : dans la maquette (`.lieg6 .geste small`) la LÉGENDE est DANS le bouton, à droite (6,5 px, #9a8a6a) — le jeu la posait en dessous, hors du geste.
             LayoutElement lel = libBouton.gameObject.GetComponent<LayoutElement>() ?? libBouton.gameObject.AddComponent<LayoutElement>();
             lel.flexibleWidth = 1f;   // le libellé prend la place : la légende se range à droite (`justify-content:space-between`)
             TextMeshProUGUI sousBouton = NouveauTexteFiche(bouton.transform, "SousBouton",
-                Libelle.De("distribution", "bloc", "à pied · ça vide le stock du labo"), 7f,
+                DistributionResolvers.TexteVehicule(VehiculeChoisi), 7f,
                 PiedDEcran.Legende(PiedDEcran.Etat.Allume), false);
             sousBouton.alignment = TextAlignmentOptions.MidlineRight;
             TrackText(sousBouton.text);
+
+            if (phraseSousLeGeste != null) PoserSousLeGeste(phraseSousLeGeste);
+        }
+
+        private bool UneVoitureEstEnRoute()
+        {
+            if (DernierChargementCouriers?.couriers == null) return false;
+            foreach (CourierDto c in DernierChargementCouriers.couriers)
+                if (c.transit_band == "IN_TRANSIT" && DistributionResolvers.EstDuMode(c.vehicle_type, "car")) return true;
+            return false;
+        }
+
+        /// <summary>Plus d'un mode : le titre, la rangée, la phrase du mode choisi. Lecture ratée : la phrase qui dit que l'envoi part à pied.</summary>
+        private void RendreChoixDuVehicule()
+        {
+            if (modesEnEchec)
+            {
+                LigneDuVehicule("NoteVehicules", Libelle.Gabarit("distribution.bloc.vos_vehicules_n_ont_pas_repondu_cet_envoi_part_a_pied",
+                    "Vos véhicules n\u2019ont pas répondu\u00A0: cet envoi part à pied."));
+                return;
+            }
+            if (modesConnus.Count <= 1) return;
+            LigneDuVehicule("TitreVehicule", Libelle.Gabarit("distribution.bloc.comment_ca_part", "COMMENT ÇA PART"));
+            GameObject rangee = NouveauUI("ChoixVehicule", piedRoot);
+            HorizontalLayoutGroup h = rangee.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = Px(6f);
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = true; h.childForceExpandHeight = false;
+            AddLayoutElement(rangee, flexibleHeight: 0);
+            foreach (string mode in modesConnus) PoserUnMode(rangee.transform, mode);
+            LigneDuVehicule("EffetVehicule", DistributionResolvers.TexteEffetVehicule(VehiculeChoisi));
+        }
+
+        private void LigneDuVehicule(string nom, string phrase)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(piedRoot, nom, phrase, 8.5f, DesignTokens.Current.onSurfaceSecondary, false);
+            t.enableWordWrapping = true;
+            TrackText(t.text);
+        }
+
+        /// <summary>Le choisi à la forme `.geste`, les autres à la `.cta6` éteinte (`.geste` rend les mêmes couleurs éteinte ou allumée) ; tous restent touchables.</summary>
+        private void PoserUnMode(Transform rangee, string mode)
+        {
+            GameObject bouton = NouveauUI("Mode_" + mode, rangee);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
+            Button b = Retour.NouveauBouton(bouton);
+            b.targetGraphic = bouton.GetComponent<Image>();
+            b.onClick.AddListener(() => ChoisirLeVehicule(mode));
+            HorizontalLayoutGroup h = bouton.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(8f), PxTrait(8f));
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = true; h.childControlHeight = true;
+            AddLayoutElement(bouton, preferredHeight: Px(29.5f), flexibleHeight: 0, flexibleWidth: 1);
+            TextMeshProUGUI lib = NouveauTexteFiche(bouton.transform, "Libelle", DistributionResolvers.TexteVehicule(mode), 9.5f,
+                DesignTokens.Current.onSurfacePrimary, true);
+            TrackText(lib.text);
+            bool choisi = mode == VehiculeChoisi;
+            PiedDEcran.StylerLeBouton(bouton, lib, choisi ? PiedDEcran.Forme.Geste : PiedDEcran.Forme.Cta6,
+                choisi ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint);
         }
 
         /// <summary>Le premier `distribution_hub` possédé (le relais : il relève le plafond d'envois, la source de l'envoi est le labo) ; null s'il n'y en a pas. Pure.</summary>
@@ -1163,10 +1297,15 @@ namespace MafiaCleanCity.Operational
             envoiEnVol = true;
             try { yield return EnvoyerCorps(); }
             finally { envoiEnVol = false; }
+            if (renduEnAttente) AppliquerEtat();   // modes reçus pendant l'envoi, refus compris
         }
 
         private IEnumerator EnvoyerCorps()
         {
+            string vehicule = VehiculeChoisi;   // le mode AFFICHÉ au toucher : c'est cette copie qui part, quoi que réponde la fiche entre-temps
+            phraseSousLeGeste = null;
+            Transform ancienRefus = piedRoot != null ? piedRoot.Find("RefusDuGeste") : null;
+            if (ancienRefus != null) Destroy(ancienRefus.gameObject);
             if (EtatDuStock != EtatStock.Disponibles)
             {
                 yield return LireStockEtCoins();   // le toucher relit d'abord
@@ -1183,16 +1322,35 @@ namespace MafiaCleanCity.Operational
             {
                 from_building_id = FromBuildingId,
                 to_building_id = ToBuildingId,
+                vehicle_type = vehicule,
             };
-            string erreur = null;
+            string erreur = null, phrase = null, codeDeRefus = null;
+            long statut = 0;
             yield return client.PostOperationalDistributionDispatch(token, body,
                 dto => { },
-                (code, msg) => erreur = $"{code}: {msg}");
+                (code, msg) =>
+                {
+                    erreur = $"{code}: {msg}";
+                    statut = code;
+                    phrase = client.DernierePhraseDeRefus;
+                    codeDeRefus = client.DernierCodeDeRefus;
+                });
             if (erreur != null)
             {
                 DerniereErreur = erreur;
                 // table 67 (26/09) : le refus était SILENCIEUX pour le joueur (diagnostic seulement). Sa phrase servie se pose sous le geste.
-                if (client.DernierePhraseDeRefus != null) PoserSousLeGeste(client.DernierePhraseDeRefus);
+                if (phrase != null) PoserSousLeGeste(phrase);
+                else if (statut < 400) { }   // pas de réponse (statut 0) : l'envoi a pu partir, ce n'est pas un refus — muet
+                else if (codeDeRefus == "VALIDATION_FAILED" && vehicule != DistributionResolvers.APied)
+                {
+                    // le relais n'est plus ouvert : retour à pied rendu tout de suite, puis la fiche est relue (seule relance)
+                    phraseSousLeGeste = Libelle.Gabarit("distribution.bloc.ni_velo_ni_voiture_sans_relais_ouvert_rien_n_est_parti",
+                        "Ni vélo ni voiture sans relais ouvert. Rien n\u2019est parti.");
+                    RamenerAPied(false);
+                    AppliquerEtat();
+                    StartCoroutine(LireLesModes());
+                }
+                else PoserSousLeGeste(Libelle.De("distribution", "sous_titre", "Réessayez dans un instant."));
                 yield break;
             }
             yield return RechargerCouriers();
@@ -1203,6 +1361,7 @@ namespace MafiaCleanCity.Operational
 
         private void PoserSousLeGeste(string phrase)
         {
+            phraseSousLeGeste = phrase;
             if (piedRoot == null) return;
             Transform ancien = piedRoot.Find("RefusDuGeste");   // un toucher raté remplace sa ligne, il n'en empile pas
             if (ancien != null) Destroy(ancien.gameObject);
@@ -1567,6 +1726,38 @@ namespace MafiaCleanCity.Operational
                 case "IDLE": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "disponible");
                 case "IN_TRANSIT": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "en chemin"); // hypothèse — jamais observée sur ce compte
                 default: return MafiaCleanCity.I18n.Repli.Etat(band);   // hors domaine : le mot de la famille (atelier 28) ; absent : « — » ; jamais la valeur brute
+            }
+        }
+
+        /// <summary>Le mode par défaut, tel qu'envoyé.</summary>
+        public const string APied = "foot";
+        private static readonly string[] ModesDeLEcran = { APied, "bike", "car" };
+
+        /// <summary>Le seul endroit qui rapproche les deux casses : le back SERT `FOOT|BIKE|CAR`, l'envoi attend `foot|bike|car`.</summary>
+        public static bool EstDuMode(string servi, string mode) => string.Equals(servi, mode, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Les modes servis que ㉘ montre, en minuscules et dans l'ordre pied, vélo, voiture ; toute autre valeur est ignorée.</summary>
+        public static List<string> ModesProposables(string[] servis)
+        {
+            var modes = new List<string>();
+            if (servis == null) return modes;
+            foreach (string mode in ModesDeLEcran)
+                foreach (string servi in servis)
+                    if (EstDuMode(servi, mode)) { modes.Add(mode); break; }
+            return modes;
+        }
+
+        /// <summary>Ce que change le mode (visibilité, vitesse, charge) — jamais le risque d'un trajet.</summary>
+        public static string TexteEffetVehicule(string mode)
+        {
+            switch (mode)
+            {
+                case "bike": return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_a_velo_effet",
+                    "On le remarque un peu plus, mais il va plus vite et peut porter davantage.");
+                case "car": return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_en_voiture_effet",
+                    "On le remarque davantage, mais il va bien plus vite et peut porter beaucoup plus.");
+                default: return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_a_pied_effet",
+                    "On le remarque peu, mais il va lentement et porte peu.");
             }
         }
 

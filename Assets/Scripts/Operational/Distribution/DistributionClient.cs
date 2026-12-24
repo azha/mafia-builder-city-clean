@@ -12,7 +12,7 @@ namespace MafiaCleanCity.Operational
     // `DailyReviewClient`/`ReputationClient` (㊲, la référence à deux juges). Routes couvertes :
     // GET /v1/operational/couriers                    (aucun paramètre)
     // GET /v1/operational/distribution/projection      (aucun paramètre)
-    // POST /v1/operational/distribution/dispatch        {from_building_id, to_building_id}  (cargo_grams facultatif, omis)
+    // POST /v1/operational/distribution/dispatch        {from_building_id, to_building_id, vehicle_type}  (cargo_grams facultatif, omis)
     // POST /v1/operational/vehicles/purchase             {vehicle_type: foot|bike|car|refrigerated_van}
     public class DistributionClient
     {
@@ -30,6 +30,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                DernierCodeDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Code(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     GetOperationalCouriersResponseDto dto =
@@ -53,6 +54,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                DernierCodeDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Code(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     GetOperationalDistributionProjectionResponseDto dto =
@@ -67,8 +69,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>Table 67 (26/09) — la phrase SERVIE du dernier refus (clé + payload_vars résolues ; R6, R7, R16… à l'envoi), posée après
         /// CHAQUE requête (garde de classe des refus) : null sur un 2xx ou sans clé servie.</summary>
         public string DernierePhraseDeRefus { get; private set; }
+        /// <summary>Le `code` du même refus (`RefusServi.Code`), posé à côté de la phrase : null sur un 2xx ou sans code.</summary>
+        public string DernierCodeDeRefus { get; private set; }
 
-        /// <summary>`POST /v1/operational/distribution/dispatch` — corps `{from_building_id, to_building_id}`, sans quantité (le serveur
+        /// <summary>`POST /v1/operational/distribution/dispatch` — corps `{from_building_id, to_building_id, vehicle_type}`, sans quantité (le serveur
         /// choisit). Idempotency-Key posée par défaut
         /// (l'`IdempotencyInterceptor` global du back l'honore, qu'un `@Idempotent` explicite
         /// soit présent ou non côté contrôleur — patron `DailyReviewClient`) : à RETIRER si la
@@ -87,6 +91,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                DernierCodeDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Code(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     PostOperationalDistributionDispatchResponseDto dto =
@@ -122,6 +127,7 @@ namespace MafiaCleanCity.Operational
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                DernierCodeDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Code(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
                     PostOperationalVehiclesPurchaseResponseDto dto =

@@ -57,6 +57,7 @@ namespace MafiaCleanCity.Operational.Tests
             hostGo = null;
             LogAssert.ignoreFailingMessages = false;
             if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
+            lock (recues) { statuts.Clear(); aRetenir.Clear(); retenues.Clear(); }
             MafiaCleanCity.AdresseDuBack.Oublier();
             JetonDeStructure.OublierPourTest();
         }
@@ -385,6 +386,9 @@ namespace MafiaCleanCity.Operational.Tests
         private HttpListener ecouteur;
         private readonly List<string> recues = new List<string>();
         private Dictionary<string, string> routes;
+        private readonly Dictionary<string, int> statuts = new Dictionary<string, int>();   // statut choisi par route (sinon 200, ou 503 inconnue)
+        private readonly HashSet<string> aRetenir = new HashSet<string>();
+        private readonly List<KeyValuePair<string, HttpListenerContext>> retenues = new List<KeyValuePair<string, HttpListenerContext>>();
 
         private static string Data(string champs) => "{\"payload\":{\"data\":{" + champs + "}}}";
 
@@ -435,22 +439,49 @@ namespace MafiaCleanCity.Operational.Tests
 
         private void Recu(IAsyncResult ar)
         {
+            HttpListenerContext ctx;
+            try { ctx = ecouteur.EndGetContext(ar); }
+            catch (Exception) { return; }
+            Ecouter();   // AVANT de répondre : une réponse retenue ne bloque pas les suivantes
             try
             {
-                HttpListenerContext ctx = ecouteur.EndGetContext(ar);
                 string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath, corps;
                 using (var lecteur = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) corps = lecteur.ReadToEnd();
-                lock (recues) recues.Add(corps.Length > 0 ? route + " " + corps : route);
-                bool connue = routes.TryGetValue(route, out string reponse);
-                byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? reponse : "");
-                ctx.Response.StatusCode = connue ? 200 : 503;
-                ctx.Response.ContentType = "application/json";
-                ctx.Response.OutputStream.Write(octets, 0, octets.Length);
-                ctx.Response.Close();
+                lock (recues)
+                {
+                    recues.Add(corps.Length > 0 ? route + " " + corps : route);
+                    if (aRetenir.Contains(route)) retenues.Add(new KeyValuePair<string, HttpListenerContext>(route, ctx));
+                    else Repondre(route, ctx);
+                }
             }
-            catch (Exception) { return; }
-            Ecouter();
+            catch (Exception) { }
         }
+
+        /// <summary>Sous le verrou de `recues`. Statut et corps sont lus à l'instant de la réponse.</summary>
+        private void Repondre(string route, HttpListenerContext ctx)
+        {
+            bool connue = routes.TryGetValue(route, out string reponse);
+            byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? reponse : "");
+            ctx.Response.StatusCode = statuts.TryGetValue(route, out int statut) ? statut : connue ? 200 : 503;
+            ctx.Response.ContentType = "application/json";
+            ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+            ctx.Response.Close();
+        }
+
+        private void Servir(string route, string corps, int statut = 200) { lock (recues) { routes[route] = corps; statuts[route] = statut; } }
+
+        private void Retenir(string route) { lock (recues) aRetenir.Add(route); }
+
+        private void Relacher(string route)
+        {
+            lock (recues)
+            {
+                aRetenir.Remove(route);
+                foreach (var r in retenues.Where(r => r.Key == route).ToList()) { Repondre(r.Key, r.Value); retenues.Remove(r); }
+            }
+        }
+
+        private int Demandes(string route) => Recues().Count(r => r.StartsWith(route));
 
         private string[] Recues() { lock (recues) return recues.ToArray(); }
 
@@ -568,6 +599,303 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(Pied().Find("ResultatAchatRelais"), "la ligne de résultat");
             Assert.IsNull(Pied().Find("BoutonAcheterRelais"), "le geste se retire");
             Assert.IsNull(Pied().Find("CoutAchatRelais"), "et son coût");
+        }
+
+        // ═══ V — VEH-28 : le véhicule au départ (mêmes couture et back local que §Q) ═══════════════════════════════════
+
+        private const string Fiche = "GET /v1/operational/building/b-hub";
+        private const string Stock = "GET /v1/operational/storage/b-lab";
+
+        private static string ModesServis(params string[] modes) =>
+            Data("\"building\":\"b-hub\",\"available_vehicles\":[" + string.Join(",", modes.Select(m => "\"" + m + "\"")) + "]");
+
+        /// <summary>Labo, coins et un relais (`typeDuRelais` vide : acheté, pas ouvert) ; `modes` null : la fiche n'est pas servie (503).</summary>
+        private static Dictionary<string, string> MondeAvecRelais(string[] modes, string bande = "LOW", string typeDuRelais = "distribution_hub")
+        {
+            Dictionary<string, string> monde = MondeSansRelais(bande);
+            monde["GET /v1/me/buildings"] = Data("\"buildings\":[{\"building\":\"b-lab\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"},"
+                + "{\"building\":\"b-hub\",\"block_id\":3,\"district_id\":1,\"operational_type\":\"" + typeDuRelais + "\"},"
+                + "{\"building\":\"coin-1\",\"block_id\":2,\"district_id\":1,\"operational_type\":\"dealer_spot_front\"}]");
+            if (modes != null) monde[Fiche] = ModesServis(modes);
+            return monde;
+        }
+
+        private static readonly string[] TousLesModes = { "FOOT", "BIKE", "CAR" };
+
+        /// <summary>Attend le rendu ET la lecture des modes, l'ASSERTE (sinon `Attendre` expire sans rougir), puis une trame : `Destroy` est différé.</summary>
+        private IEnumerator Charge(DistributionScreenController ecran)
+        {
+            yield return Attendre(() => ecran.ProposeAchatTermine && ecran.LectureDesModesTerminee);
+            Assert.IsTrue(ecran.ProposeAchatTermine, "l'écran est rendu");
+            Assert.IsTrue(ecran.LectureDesModesTerminee, "la lecture des modes est finie");
+            yield return null;
+        }
+
+        private void Toucher(string chemin)
+        {
+            Transform t = Pied().Find(chemin);
+            Assert.IsNotNull(t, "rien à toucher : " + chemin);
+            t.GetComponent<Button>().onClick.Invoke();
+        }
+
+        private string TexteDuPied(string chemin)
+        {
+            Transform t = Pied().Find(chemin);
+            Assert.IsNotNull(t, "absent du pied : " + chemin);
+            return t.GetComponent<TMPro.TextMeshProUGUI>().text;
+        }
+
+        private IEnumerator ToucherEnvoyerEtAttendreLeCorps(string vehiculeAttendu)
+        {
+            Toucher("BoutonEnvoyer");
+            yield return Attendre(() => Demandes(Envoi) > 0);
+            string envoi = Recues().FirstOrDefault(r => r.StartsWith(Envoi));
+            Assert.IsNotNull(envoi, "aucun envoi reçu : " + string.Join(" | ", Recues()));
+            StringAssert.Contains("\"vehicle_type\":\"" + vehiculeAttendu + "\"", envoi);
+            StringAssert.DoesNotContain("cargo_grams", envoi);
+        }
+
+        private static string Refus(string code, string cle) =>
+            "{\"payload\":{\"error\":{\"code\":\"" + code + "\",\"user_facing_i18n_key\":\"" + cle + "\"}}}";
+
+        private static string PhraseM5 => ValeurAttendue.Cle("distribution.bloc.vos_vehicules_n_ont_pas_repondu_cet_envoi_part_a_pied",
+            "Vos véhicules n\u2019ont pas répondu\u00A0: cet envoi part à pied.");
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH1_AVeloChoisi_LeCorpsPorteBike()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Toucher("ChoixVehicule/Mode_bike");
+            yield return null;
+            yield return ToucherEnvoyerEtAttendreLeCorps("bike");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH2_SansRelais_PasDeRangee_AucuneFiche_PartAPied()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansRelais("LOW"));
+            yield return Charge(ecran);
+            Assert.IsNull(Pied().Find("ChoixVehicule"), "pas de choix sans relais");
+            Assert.AreEqual(0, Demandes("GET /v1/operational/building/"), "aucune fiche demandée");
+            yield return ToucherEnvoyerEtAttendreLeCorps("foot");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH3a_RelaisAcheteNonOuvert_BoutonSansRangee()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes, typeDuRelais: ""));
+            yield return Charge(ecran);
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"));
+            Assert.IsNull(Pied().Find("ChoixVehicule"));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH3b_RelaisAUnSeulMode_BoutonSansRangee()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(new[] { "FOOT" }));
+            yield return Charge(ecran);
+            Assert.AreEqual(1, Demandes(Fiche), "anti-vacuité : la fiche a été lue");
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"));
+            Assert.IsNull(Pied().Find("ChoixVehicule"), "un seul mode : rien à choisir");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH4_FicheEnEchec_M5_EtLEnvoiAPied()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(null));
+            yield return Charge(ecran);
+            Assert.AreEqual(PhraseM5, TexteDuPied("NoteVehicules"));
+            Assert.IsNull(ecran.DerniereErreur, "la lecture des modes n'écrit pas l'erreur : " + ecran.DerniereErreur);
+            yield return ToucherEnvoyerEtAttendreLeCorps("foot");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH4b_FicheEnEchec_LaboVide_PasDeM5()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(null, bande: "NONE"));
+            yield return Charge(ecran);
+            Assert.AreEqual(1, Demandes(Fiche), "anti-vacuité : la fiche a été demandée");
+            Assert.IsNull(Pied().Find("BoutonEnvoyer"));
+            Assert.IsNull(Pied().Find("NoteVehicules"), "pas de bouton, pas de M5");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH4b_FicheEnEchec_CoursierEnRoute_PasDeM5()
+        {
+            Dictionary<string, string> monde = MondeAvecRelais(null);
+            monde["GET /v1/operational/couriers"] = Data("\"couriers\":[{\"courier\":\"c1\",\"vehicle_type\":\"FOOT\",\"transit_band\":\"IN_TRANSIT\"}]");
+            var ecran = MonterContreLeBackLocal(monde);
+            yield return Charge(ecran);
+            Assert.AreEqual(1, Demandes(Fiche), "anti-vacuité : la fiche a été demandée");
+            Assert.IsNull(Pied().Find("BoutonEnvoyer"));
+            Assert.IsNull(Pied().Find("NoteVehicules"), "pas de bouton, pas de M5");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH4c_FicheRetenue_LeBoutonEstDejaPose_EtPartAPied()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            Retenir(Fiche);   // avant le `Start()` de l'écran : aucune requête n'est encore partie
+            yield return Attendre(() => ecran.ProposeAchatTermine && Demandes(Fiche) > 0);
+            yield return null;
+            Assert.IsTrue(ecran.ProposeAchatTermine, "l'écran est rendu sans attendre la fiche");
+            Assert.IsFalse(ecran.LectureDesModesTerminee, "anti-vacuité : la fiche est bien retenue");
+            yield return ToucherEnvoyerEtAttendreLeCorps("foot");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH4c_FicheRelachee_LaRangeeApparait()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            Retenir(Fiche);
+            yield return Attendre(() => ecran.ProposeAchatTermine && Demandes(Fiche) > 0);
+            yield return null;
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"));
+            Assert.IsNull(Pied().Find("ChoixVehicule"), "pas de choix tant que la fiche n'a pas répondu");
+            Relacher(Fiche);
+            yield return Charge(ecran);
+            Assert.IsNotNull(Pied().Find("ChoixVehicule/Mode_car"), "la rangée apparaît à l'arrivée des modes");
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH5_LeModeChoisiNEstPlusServi_RetourAPied()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Toucher("ChoixVehicule/Mode_car");
+            yield return null;
+            Assert.AreEqual("car", ecran.VehiculeChoisi);
+            Servir(Fiche, ModesServis("FOOT"));
+            yield return ecran.Charger();
+            yield return Charge(ecran);
+            Assert.AreEqual("foot", ecran.VehiculeChoisi);
+            Assert.AreEqual(ValeurAttendue.De("distribution", "bloc", "à pied"), TexteDuPied("BoutonEnvoyer/SousBouton"));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH6_LeChoixSurvitALEnvoiEtAuRechargement()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Toucher("ChoixVehicule/Mode_bike");
+            yield return null;
+            yield return ecran.EnvoyerCeSoirEtRecharger();
+            Assert.AreEqual(1, Demandes(Envoi), "anti-vacuité : l'envoi est parti");
+            yield return ecran.Charger();
+            yield return Charge(ecran);
+            Assert.AreEqual(2, Demandes(Fiche), "anti-vacuité : les modes ont été relus");
+            Assert.AreEqual("bike", ecran.VehiculeChoisi);
+            Assert.AreEqual(ValeurAttendue.De("distribution", "bloc", "à vélo"), TexteDuPied("BoutonEnvoyer/SousBouton"));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH7_RefusDeValidationEnVoiture_M6_AvantEtApresLaRelecture()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Toucher("ChoixVehicule/Mode_car");
+            yield return null;
+            Servir(Envoi, Refus("VALIDATION_FAILED", "error.validation.failed"), 422);
+            Servir(Fiche, ModesServis("FOOT"));
+            Retenir(Fiche);
+            string m6 = ValeurAttendue.Cle("distribution.bloc.ni_velo_ni_voiture_sans_relais_ouvert_rien_n_est_parti",
+                "Ni vélo ni voiture sans relais ouvert. Rien n\u2019est parti.");
+
+            yield return ToucherEnvoyerEtAttendreLeCorps("car");
+            yield return Attendre(() => Demandes(Fiche) == 2);
+            yield return null;
+            Assert.AreEqual(2, Demandes(Fiche), "la fiche est redemandée");
+            Assert.IsFalse(ecran.LectureDesModesTerminee, "anti-vacuité : la relecture est retenue");
+            Assert.AreEqual(m6, TexteDuPied("RefusDuGeste"), "avant la relecture");
+            Assert.AreEqual(ValeurAttendue.De("distribution", "bloc", "à pied"), TexteDuPied("BoutonEnvoyer/SousBouton"));
+            Assert.IsNull(Pied().Find("ChoixVehicule"));
+
+            Relacher(Fiche);
+            yield return Charge(ecran);
+            Assert.AreEqual(m6, TexteDuPied("RefusDuGeste"), "après la relecture");
+            Assert.AreEqual(2, Demandes(Fiche));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH7b_RefusSansPhrase_AReessayer()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Servir(Envoi, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"), 409);
+            yield return ecran.EnvoyerCeSoirEtRecharger();
+            yield return null;
+            Assert.AreEqual(ValeurAttendue.De("distribution", "sous_titre", "Réessayez dans un instant."), TexteDuPied("RefusDuGeste"));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH7c_LaFicheRatePendantLEnvoi_LaVoitureDemandeePart()
+        {
+            var ecran = MonterContreLeBackLocal(MondeAvecRelais(TousLesModes));
+            yield return Charge(ecran);
+            Toucher("ChoixVehicule/Mode_car");
+            yield return null;
+
+            Retenir(Fiche);
+            Servir(Stock, "", 503);
+            ecran.StartCoroutine(ecran.Charger());
+            yield return Attendre(() => ecran.ProposeAchatTermine && Demandes(Fiche) == 2);
+            yield return null;
+            Assert.AreEqual(DistributionScreenController.EtatStock.NonLus, ecran.EtatDuStock, "le stock n'a pas été lu");
+
+            Servir(Stock, Data("\"building\":\"b-lab\",\"product_band\":\"LOW\""));
+            Retenir(Stock);
+            int lecturesDuStock = Demandes(Stock);
+            Toucher("BoutonEnvoyer");   // le toucher relit d'abord le stock, retenu
+            yield return Attendre(() => Demandes(Stock) > lecturesDuStock);
+            Servir(Fiche, "", 503);
+            Relacher(Fiche);
+            yield return Attendre(() => ecran.LectureDesModesTerminee);
+            Assert.IsTrue(ecran.LectureDesModesTerminee);
+            Assert.AreEqual("foot", ecran.VehiculeChoisi, "anti-vacuité : la fiche a raté AVANT que le corps soit bâti");
+            Assert.AreEqual(0, Demandes(Envoi));
+
+            Relacher(Stock);
+            yield return Attendre(() => Demandes(Envoi) > 0);
+            string envoi = Recues().FirstOrDefault(r => r.StartsWith(Envoi));
+            Assert.IsNotNull(envoi, "aucun envoi reçu : " + string.Join(" | ", Recues()));
+            StringAssert.Contains("\"vehicle_type\":\"car\"", envoi);
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH8_UneVoitureEnRoute_AucuneReplique_APiedLaReplique()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(CouriersFabrique(Courier("IN_TRANSIT", "CAR")), ProjectionFabrique(RouteFabrique()));
+            yield return null;
+            Assert.IsNotNull(Pied().Find("NoteTransit"), "« Il est en chemin » reste");
+            Assert.IsNull(Pied().Find("Replique"), "ni le pont, ni « La marchandise est prête… »");
+
+            ecran.RendrePourTest(CouriersFabrique(Courier("IN_TRANSIT", "FOOT")), ProjectionFabrique(RouteFabrique()));
+            yield return null;
+            Assert.AreEqual(ValeurAttendue.Cle("distribution.bloc.il_est_parti_a_la_nuit_ca_serpente_mais_c_est_la_seule_qui_evite_le_pont_du_threnny",
+                "Il est en route. Ça serpente, mais c\u2019est la seule qui évite le pont du Threnny."), TexteDuPied("Replique"));
+        }
+
+        [UnityTest]
+        public IEnumerator EcranDistributionVH9_LeModeChoisiSeDistingue_EtSuitLeToucher()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(CouriersFabrique(Courier("IDLE")), ProjectionFabrique(RouteFabrique()), modes: TousLesModes);
+            yield return null;
+            Color Encre(string mode)
+            {
+                Transform t = Pied().Find("ChoixVehicule/Mode_" + mode + "/Libelle");
+                Assert.IsNotNull(t, "mode absent : " + mode);
+                return t.GetComponent<TMPro.TextMeshProUGUI>().color;
+            }
+            Assert.AreNotEqual(Encre("foot"), Encre("bike"));
+            Assert.AreEqual(Encre("bike"), Encre("car"));
+
+            Toucher("ChoixVehicule/Mode_bike");
+            yield return null;
+            Assert.AreNotEqual(Encre("bike"), Encre("foot"));
+            Assert.AreEqual(Encre("foot"), Encre("car"));
         }
 
         // ═══ E — États pilotés par la donnée (RendrePourTest) ══════════════════════════════════
