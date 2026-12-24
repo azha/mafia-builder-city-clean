@@ -981,7 +981,8 @@ namespace MafiaCleanCity.Operational.Tests
                 yield return Attendre(() => GesteVivant() != null);
                 Assert.AreEqual(DelegationScreenController.LectureDesRegles.Lue, ecran.EtatDesRegles);
                 Assert.AreEqual(0, Blocs("Apercu").Length, "charge fabriquée : l'aperçu est refusé");
-                Assert.IsFalse(TexteDeLEcran().Contains(Attente), "le refus (409) se dit à la place de la note d'attente");
+                Assert.IsFalse(TexteDeLEcran().Contains(MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.on_demande_ce_que_ca_couterait", Attente)),   // bundle servi : le mot RÉSOLU
+                               "le refus (409) se dit à la place de la note d'attente");
                 if (!avecRegle) { Assert.IsEmpty(Paves(), "contrôle : un compte sans règle n'a aucun pavé"); continue; }
                 string cle = servies.rules.Single(r => r.declared).name_i18n_key;
                 Assert.IsTrue(MafiaCleanCity.I18n.Libelle.EstServie(cle), "le nom est servi : " + cle);
