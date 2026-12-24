@@ -10,7 +10,9 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using MafiaCleanCity.Operational;
+using MafiaCleanCity.Shell;
 using MafiaCleanCity.Operational.Lieutenant;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
@@ -384,7 +386,174 @@ namespace MafiaCleanCity.Operational.Tests
             yield return controller.RefreshBands();
         }
 
+        // -------- lot C0 : les gestes du joueur (aucune destination n'est écrite par le test) --
+
+        private static Button Bouton(LieutenantScreenController c, string nom) =>
+            c.GetComponentsInChildren<Button>(false).FirstOrDefault(b => b.name == nom);
+
+        private static int LignesDHotes(LieutenantScreenController c) =>
+            c.GetComponentsInChildren<Button>(false).Count(b => b.name.StartsWith("Action_hote_"));
+
+        private static IEnumerator Attendre(System.Func<bool> quand, string sinon)
+        {
+            float fin = Time.realtimeSinceStartup + 30f;
+            while (!quand() && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.IsTrue(quand(), sinon);
+            yield return null;   // les blocs détruits (différé) sortent de l'arbre
+        }
+
+        private static IEnumerator Toucher(LieutenantScreenController c, string nom)
+        {
+            Button b = Bouton(c, nom);
+            Assert.IsNotNull(b, $"bouton « {nom} » absent (outcome='{c.LastOutcome}')");
+            Assert.IsTrue(b.interactable, $"bouton « {nom} » éteint");
+            b.onClick.Invoke();
+            yield return null;
+        }
+
+        private static IEnumerator OuvrirLaFiche(LieutenantScreenController c, string lieutenantId)
+        {
+            c.OpenLieutenant(lieutenantId);
+            yield return c.RefreshBands();
+        }
+
+        private static IEnumerator OuvrirLaReaffectation(LieutenantScreenController c)
+        {
+            yield return Toucher(c, "Action_reaffecter");
+            yield return Attendre(() => c.HotesDeReaffectationLus, "les hôtes n'ont pas été lus");
+        }
+
+        private static IEnumerator RecruterParLeBouton(LieutenantScreenController c, string archetype)
+        {
+            string avant = c.LastRecruitedId, retourAvant = c.LastOutcome;
+            if (!c.RecrutementDeplie) c.BasculerRecrutement();   // le panneau est replié par défaut : le geste du CTA de l'organigramme
+            c.PickedArchetype = archetype;   // l'hôte reste vide : il est LU du back
+            yield return Toucher(c, "Action_recruter");
+            yield return Attendre(() => c.LastRecruitedId != avant && c.LastOutcome != retourAvant, $"recrutement {archetype} (outcome='{c.LastOutcome}')");
+            yield return Attendre(() => c.CurrentBands != null && c.CurrentBands.archetype == archetype, "la fiche de la recrue n'est pas arrivée");
+        }
+
+        private static IEnumerator MesBatiments(LieutenantScreenController c, System.Action<BatimentPossedeDto[]> lus)
+        {
+            BatimentPossedeDto[] tout = null;
+            yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(c.Token, l => tout = l,
+                (code, m) => Assert.Fail($"me/buildings {code} {m}"));
+            lus(tout);
+        }
+
+        private static IEnumerator LectureRetenue(System.Func<bool> quand, string token, System.Action<BatimentPossedeDto[]> ok, System.Action<long, string> ko)
+        {
+            while (!quand()) yield return null;
+            yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(token, ok, ko);
+        }
+
+        private static string HoteDe(BatimentPossedeDto[] tout, string lieutenantId) =>
+            tout.FirstOrDefault(b => b.lieutenant_ids != null && b.lieutenant_ids.Contains(lieutenantId))?.building;
+
+        // Le monde de C0 : une BANQUE classée première (les hôtes sortent dans l'ordre block_id, building_id) et deux façades derrière elle. Rend (banque, 2e façade).
+        private static (string banque, string facade) BanquePremiereEtDeuxFacades()
+        {
+            const string Tri = "ORDER BY b.block_id, b.building_id";
+            string de = "FROM buildings b JOIN building_operational_state s ON s.building_id=b.building_id " +
+                        $"WHERE b.player_id='{playerId}' AND b.structural_state<>'demolished' AND s.conversion_stage='operational' ";
+            string banque = Psql($"SELECT b.building_id {de}AND s.operational_type IN ('money_holding','front_shop') {Tri} LIMIT 1;");
+            Psql($"UPDATE building_operational_state SET operational_type='money_holding' WHERE building_id='{banque}';");
+            string[] facades = Psql($"SELECT string_agg(b.building_id::text, ',' {Tri}) {de}AND s.operational_type='front_shop';").Split(',');
+            Assert.GreaterOrEqual(facades.Length, 2, "deux façades");
+            return (banque, facades[1]);
+        }
+
         // ------------------------------------------------------------ the tests --
+
+        // Lot C0 (1) — le comptable recruté par le bouton va à la banque ; « Réaffecter… », la ligne de la 2e façade, « Confirmer » : il y est.
+        [UnityTest]
+        public IEnumerator C0_UnComptableALaBanque_SeReaffecteSurLaSecondeFacade()
+        {
+            LieutenantScreenController controller = null;
+            yield return BringUpSignedIn(c => controller = c);
+            yield return controller.AmorcerLeDictionnaire();
+            (string banque, string facade) = BanquePremiereEtDeuxFacades();
+
+            // le nom du bâtiment est RETENU : la fiche de la recrue (attendue par le geste ci-dessous) ne doit pas l'attendre
+            bool lireLeNom = false;
+            controller.LectureMesBatiments = (ok, ko) => LectureRetenue(() => lireLeNom, controller.Token, ok, ko);
+            yield return RecruterParLeBouton(controller, "BOOKKEEPER");
+            controller.LectureMesBatiments = null;
+            string comptable = controller.LastRecruitedId;
+            BatimentPossedeDto[] tout = null;
+            yield return MesBatiments(controller, l => tout = l);
+            Assert.AreEqual(banque, HoteDe(tout, comptable), "précondition : le comptable est à la banque");
+            string nomDeLaBanque = ChaineDApproGraphe.NomDuBatiment(banque, ChaineDApproGraphe.ParId(tout));
+            StringAssert.StartsWith("Nouvelle recrue", controller.LastOutcome, "le succès est dit sans attendre le nom");
+            StringAssert.DoesNotContain(nomDeLaBanque, controller.LastOutcome, "précondition : la lecture du nom est encore retenue");
+            lireLeNom = true;
+            yield return Attendre(() => controller.LastOutcome.Contains(nomDeLaBanque), $"le retour de recrutement nomme le bâtiment (outcome='{controller.LastOutcome}')");
+
+            yield return OuvrirLaFiche(controller, comptable);
+            yield return OuvrirLaReaffectation(controller);
+            Assert.IsNull(Bouton(controller, "Action_hote_" + banque), "le bâtiment actuel n'est pas offert");
+            Assert.IsFalse(Bouton(controller, "Action_confirmer_la_reaffectation").interactable, "rien de choisi : « Confirmer » éteint");
+            CollectionAssert.Contains(controller.LignesDeReaffectationRendues, "Choisissez un bâtiment de destination.");
+            // R2.2 — les noms de bâtiment portent des chiffres : hors du corpus, qui ne doit toujours porter aucun scalaire avec la liste ouverte
+            foreach (string t in controller.RenderedTexts)
+                Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"), $"scalaire brut dans le corpus : '{t}'");
+
+            yield return Toucher(controller, "Action_hote_" + facade);
+            Assert.AreEqual(facade, controller.ReassignBuildingId, "toucher la ligne la choisit");
+            yield return Toucher(controller, "Action_confirmer_la_reaffectation");
+            yield return Attendre(() => !controller.ReassignConfirmOpen, $"la réaffectation n'a pas abouti (outcome='{controller.LastOutcome}')");
+
+            yield return MesBatiments(controller, l => tout = l);
+            Assert.AreEqual(facade, HoteDe(tout, comptable), "me/buildings porte le comptable sur la façade");
+            CollectionAssert.DoesNotContain(tout.First(b => b.building == banque).lieutenant_ids ?? new string[0], comptable, "et plus sur la banque");
+        }
+
+        // Lot C0 (2) — un cuisinier et un seul labo : zéro ligne, « Confirmer » inerte, et la phrase qui le dit.
+        [UnityTest]
+        public IEnumerator C0_UnCuisinierEtUnSeulLabo_AucunAutreBatiment()
+        {
+            LieutenantScreenController controller = null;
+            yield return BringUpSignedIn(c => controller = c);
+            yield return controller.AmorcerLeDictionnaire();
+            Assert.AreEqual("1", Psql("SELECT count(*) FROM buildings b JOIN building_operational_state s ON s.building_id=b.building_id " +
+                $"WHERE b.player_id='{playerId}' AND b.structural_state<>'demolished' AND s.conversion_stage='operational' AND s.operational_type='lab';"),
+                "précondition : un seul labo");
+
+            yield return RecruterParLeBouton(controller, "COOK");
+            yield return OuvrirLaFiche(controller, controller.LastRecruitedId);
+            yield return OuvrirLaReaffectation(controller);
+
+            Assert.AreEqual(0, LignesDHotes(controller), "aucune ligne");
+            Assert.IsFalse(Bouton(controller, "Action_confirmer_la_reaffectation").interactable, "« Confirmer » inerte");
+            CollectionAssert.Contains(controller.LignesDeReaffectationRendues, "Aucun autre bâtiment ne peut l’accueillir.");
+        }
+
+        // Lot C0 (3) — une ligne choisie, puis une autre fiche ouverte : plus rien de choisi.
+        [UnityTest]
+        public IEnumerator C0_UneAutreFiche_OublieLaLigneChoisie()
+        {
+            LieutenantScreenController controller = null;
+            yield return BringUpSignedIn(c => controller = c);
+            yield return controller.AmorcerLeDictionnaire();
+            (string _, string facade) = BanquePremiereEtDeuxFacades();
+            PrepLab(0.1);
+
+            yield return RecruterParLeBouton(controller, "COOK");
+            string cuisinier = controller.LastRecruitedId;
+            yield return RecruterParLeBouton(controller, "BOOKKEEPER");
+
+            yield return OuvrirLaFiche(controller, controller.LastRecruitedId);
+            yield return OuvrirLaReaffectation(controller);
+            yield return Toucher(controller, "Action_hote_" + facade);
+            Assert.AreEqual(facade, controller.ReassignBuildingId, "précondition : une ligne est choisie");
+
+            yield return OuvrirLaFiche(controller, cuisinier);
+            Assert.AreEqual("", controller.ReassignBuildingId, "une autre fiche : plus rien de choisi");
+            Assert.IsFalse(controller.ReassignConfirmOpen, "le dialogue de l'autre fiche est refermé");
+            yield return OuvrirLaReaffectation(controller);
+            Assert.AreEqual("", controller.ReassignBuildingId);
+            Assert.IsFalse(Bouton(controller, "Action_confirmer_la_reaffectation").interactable, "rien de choisi : « Confirmer » éteint");
+        }
 
         // (1) ACCRUAL + CHIPS: recruit + delegate a COOK on the lab, author + attach the delegated cook rule, fast-forward
         //     ticks → the tenure_bucket chip PROMOTES past FRESH (default thresholds 3/6/9/12 → past FRESH at streak ≥ 3) and
@@ -539,11 +708,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreNotEqual("FRESH", controller.CurrentBands.tenure_bucket,
                 $"the SECURITY accrued tenure past FRESH before the reassign (got '{controller.CurrentBands.tenure_bucket}')");
 
-            // Reassign to the SECOND operational building (the distribution_hub) — the canonical TRIGGER_REASSIGNMENT. The
-            // controller sets ReassignBuildingId, calls ReassignChosen() (POST .../reassign), and RefreshBands() on ok.
-            controller.ReassignBuildingId = secondHostId;
-            controller.ReassignTargetBuildingId = ""; // SECURITY is single-building (no dispatch target on the new host).
-            yield return controller.ReassignChosen();
+            // Reassign to the SECOND operational building (the distribution_hub) — the canonical TRIGGER_REASSIGNMENT, by the
+            // player's buttons : « Réaffecter… », the row of the destination, « Confirmer » (POST .../reassign).
+            yield return OuvrirLaFiche(controller, securityId);
+            yield return OuvrirLaReaffectation(controller);
+            yield return Toucher(controller, "Action_hote_" + secondHostId);
+            yield return Toucher(controller, "Action_confirmer_la_reaffectation");
+            yield return Attendre(() => !controller.ReassignConfirmOpen, "la réaffectation n'a pas abouti");
+            yield return controller.RefreshBands();
 
             // The move forfeits the tenure → the freshly-projected bands show tenure_bucket FRESH (bucket lost).
             LieutenantBands b = controller.CurrentBands;

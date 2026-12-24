@@ -275,11 +275,24 @@ namespace MafiaCleanCity.Tests
         public IEnumerator GP_Lieutenant_ReaffectationOuverte()
         {
             LieutenantScreenController ecran = OuvrirLeDetail(Bandes("DIRECT_ALIGNED", "NONE", false), out Canvas canvas);
-            ecran.SetToken("jeton-de-test");   // APRÈS l'ouverture : `OpenReassign` exige l'authentification, et aucun appel réseau ne part ensuite
+            ecran.SetToken("jeton-de-test");   // APRÈS l'ouverture : `OpenReassign` exige l'authentification
+            // Ses deux lectures (hôtes éligibles, bâtiments du joueur) passent par les coutures : aucun appel réseau ne part.
+            var eligibilite = new HostEligibiliteData
+            {
+                archetypes = new[] { new HostArchetypeDto { archetype = "COOK", eligible_host_building_ids = new[] { "b1" } } },
+            };
+            ecran.LectureHostEligibilite = (ok, ko) => { ok(eligibilite); return Enumerable.Empty<object>().GetEnumerator(); };
+            ecran.LectureMesBatiments = (ok, ko) => { ok(new[] { Bat("b1", "Outillage Halde", "specialized_lab") }); return Enumerable.Empty<object>().GetEnumerator(); };
             ecran.OpenReassign();
             Assert.IsTrue(ecran.ReassignConfirmOpen, "précondition : la confirmation de réaffectation est ouverte");
             yield return Attendre();
-            Monte(canvas, "réaffectation ouverte", "« Confirmer la réaffectation » (:3050)", b => b.name == "Action_confirmer_la_reaffectation");
+            // « Confirmer » n'est pressable qu'une destination choisie : la ligne est touchée par son bouton
+            Button ligne = canvas.GetComponentsInChildren<Button>(false).FirstOrDefault(b => b.name == "Action_hote_b1");
+            Assert.IsNotNull(ligne, "précondition : la ligne de l'hôte est offerte");
+            ligne.onClick.Invoke();
+            yield return Attendre();
+            Monte(canvas, "réaffectation ouverte", "la ligne d'un hôte", b => b.name == "Action_hote_b1");
+            Monte(canvas, "réaffectation ouverte", "« Confirmer la réaffectation » (:3050), allumé", b => b.name == "Action_confirmer_la_reaffectation" && b.interactable);
             Verifier("Lieutenant/réaffectation ouverte", Relever("Lieutenant", "réaffectation ouverte", canvas));
         }
 
