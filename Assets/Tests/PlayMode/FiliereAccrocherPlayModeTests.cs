@@ -42,6 +42,10 @@ namespace MafiaCleanCity.Operational.Tests
         private volatile int statutInject = 201, retardInjectMs;
         private string noeudInjecte = "n2";
         private volatile bool pipelineEnPanne;
+        // TD-2596 : façades et planque servies (éteint par défaut), montant du devis par façade (absente ⇒ 409), façades demandées dans l'ordre
+        private string[] facadesServies;
+        private readonly Dictionary<string, string> montantsDuDevis = new Dictionary<string, string>();
+        private readonly List<string> devisDemandes = new List<string>();
 
         [SetUp]
         public void SetUp()
@@ -50,6 +54,9 @@ namespace MafiaCleanCity.Operational.Tests
             ajoute = false; statutPost = 201; retardPostMs = 0; retardPipelineMs = 0; corpsRefus = "";
             statutInject = 201; retardInjectMs = 0; noeudInjecte = "n2"; pipelineEnPanne = false;
             lock (recues) recues.Clear();
+            facadesServies = null;
+            lock (montantsDuDevis) montantsDuDevis.Clear();
+            lock (devisDemandes) devisDemandes.Clear();
         }
 
         [TearDown]
@@ -123,7 +130,16 @@ namespace MafiaCleanCity.Operational.Tests
                     if (retardPipelineMs > 0) System.Threading.Thread.Sleep(retardPipelineMs);
                     statut = 200; reponse = CorpsDuPipeline();
                 }
-                else if (get && route == "/v1/me/buildings") { statut = 200; reponse = CorpsDesBatiments; }
+                else if (get && route == "/v1/me/buildings") { statut = 200; reponse = facadesServies == null ? CorpsDesBatiments : CorpsDesFacades(); }
+                else if (get && route == "/v1/city/district/1/stash" && facadesServies != null) { statut = 200; reponse = "{\"payload\":{\"data\":{\"safehouses\":[{\"safehouse_id\":\"planque-1\",\"load_bucket\":\"HIGH\"}]}}}"; }
+                else if (get && route == "/v1/operational/laundering/inject/quote")
+                {
+                    string facade = ctx.Request.QueryString["front_shop_id"], cents;
+                    lock (devisDemandes) devisDemandes.Add(facade);
+                    bool chiffre; lock (montantsDuDevis) chiffre = montantsDuDevis.TryGetValue(facade, out cents);
+                    statut = chiffre ? 200 : 409;
+                    if (chiffre) reponse = "{\"payload\":{\"data\":{\"injected_cents\":\"" + cents + "\"}}}";
+                }
                 else if (ctx.Request.HttpMethod == "POST" && route == "/v1/operational/laundering/inject")
                 {
                     if (retardInjectMs > 0) System.Threading.Thread.Sleep(retardInjectMs);
@@ -761,6 +777,91 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.AreEqual(attendues, en);
             foreach (string phrase in fr.Concat(en))
                 Assert.IsFalse(Regex.IsMatch(phrase, @"\d|\bnuit|\bnight", RegexOptions.IgnoreCase), "ni « nuit » ni chiffre : " + phrase);
+        }
+
+        // ═══ TD-2596 : la façade que BLANCHIR vise ═══════════════════════════════════════════════════════════════
+
+        private string CorpsDesFacades() => "{\"payload\":{\"data\":{\"buildings\":["
+            + string.Join(",", facadesServies.Select((f, i) => "{\"building\":\"" + f + "\",\"block_id\":" + (i + 1) + ",\"district_id\":1,\"operational_type\":\"front_shop\"}"))
+            + "]}}}";
+
+        private void Chiffrer(string facade, string cents) { lock (montantsDuDevis) { if (cents == null) montantsDuDevis.Remove(facade); else montantsDuDevis[facade] = cents; } }
+        private List<string> DevisDemandes() { lock (devisDemandes) return devisDemandes.ToList(); }
+        private string DernierInject() => Recues().Last(x => x.StartsWith("POST /v1/operational/laundering/inject "));
+        private static string LibelleDeBlanchir() => Texte(Racine().Find("Pied/BoutonBlanchir/Libelle"));
+        private static string LeMot(string cents) => MafiaCleanCity.CityMap.CityProjectionsClient.LibelleBlanchir("BLANCHIR", cents);
+
+        /// <summary>Le VRAI chargement (la sélection n'est pas traversée par `PoserLaPlanquePourTest`).</summary>
+        private IEnumerator ChargerAvecFacades(Action<FiliereScreenController> pret)
+        {
+            facadesServies = new[] { "facade-1", "facade-2" };
+            DemarrerLeBack();
+            FiliereScreenController ecran = Monter();
+            ecran.SetToken("jeton-de-test");
+            yield return Jusque(() => ecran.RenduTermine);
+            yield return null;
+            pret(ecran);
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator H1_PremiereFacadeSansDevis_BlanchirViseLaSeconde()
+        {
+            Chiffrer("facade-2", "20000");
+            FiliereScreenController ecran = null;
+            yield return ChargerAvecFacades(e => ecran = e);
+            CollectionAssert.AreEqual(new[] { "facade-1", "facade-2" }, DevisDemandes());
+            Assert.AreEqual("facade-2", ecran.FacadeId);
+            Assert.AreEqual(LeMot("20000"), LibelleDeBlanchir(), "le devis affiché est celui de la façade visée");
+            yield return ecran.Blanchir();
+            StringAssert.Contains("\"front_shop_id\":\"facade-2\"", DernierInject());
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator H2_AucunDevis_LaPremiereFacadeEstGardee_LeGesteReste()
+        {
+            FiliereScreenController ecran = null;
+            yield return ChargerAvecFacades(e => ecran = e);
+            CollectionAssert.AreEqual(new[] { "facade-1", "facade-2" }, DevisDemandes());
+            Assert.AreEqual("facade-1", ecran.FacadeId);
+            Assert.AreEqual(LeMot(null), LibelleDeBlanchir());
+            yield return ecran.Blanchir();
+            StringAssert.Contains("\"front_shop_id\":\"facade-1\"", DernierInject());
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator H3_PremiereFacadeChiffree_UnSeulDevisDemande()
+        {
+            Chiffrer("facade-1", "10000");
+            Chiffrer("facade-2", "20000");
+            FiliereScreenController ecran = null;
+            yield return ChargerAvecFacades(e => ecran = e);
+            CollectionAssert.AreEqual(new[] { "facade-1" }, DevisDemandes());
+            Assert.AreEqual("facade-1", ecran.FacadeId);
+            Assert.AreEqual(LeMot("10000"), LibelleDeBlanchir());
+            yield return ecran.Blanchir();
+            StringAssert.Contains("\"front_shop_id\":\"facade-1\"", DernierInject());
+        }
+
+        [UnityTest, Timeout(60000)]
+        [Category("EcranFiliere")]
+        public IEnumerator H4_PanneSurvenue_ApresLeRefus_LaFacadeSeRechoisit()
+        {
+            Chiffrer("facade-1", "10000");
+            Chiffrer("facade-2", "20000");
+            FiliereScreenController ecran = null;
+            yield return ChargerAvecFacades(e => ecran = e);
+            Assert.AreEqual("facade-1", ecran.FacadeId);
+            Chiffrer("facade-1", null);   // la façade tombe en panne après le chargement
+            statutInject = 409;
+            yield return ecran.Blanchir();
+            Assert.AreEqual("facade-2", ecran.FacadeId);
+            Assert.AreEqual(LeMot("20000"), LibelleDeBlanchir(), "le bouton est repeint avec le devis de la nouvelle façade");
+            Assert.IsTrue(Racine().Find("Pied/ResultatBlanchir").gameObject.activeSelf, "la phrase du refus reste");
+            yield return ecran.Blanchir();
+            StringAssert.Contains("\"front_shop_id\":\"facade-2\"", DernierInject());
         }
     }
 }

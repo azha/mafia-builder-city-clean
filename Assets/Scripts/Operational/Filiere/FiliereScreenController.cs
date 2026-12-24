@@ -174,10 +174,13 @@ namespace MafiaCleanCity.Operational
         public bool PlanqueTrouvee { get; private set; }
         public string EnseigneDeLaPlanque { get; private set; }
         /// <summary>㊵ (f2 26/09, relevé f1 §K.5) : la CHARGE servie de la planque retenue (`load_bucket`), son id, et la façade du joueur —
-        /// ce qu'`inject` attend (front_shop_id, safehouse_id). Null tant que non lus.</summary>
+        /// ce qu'`inject` attend (front_shop_id, safehouse_id). Null tant que non lus. La façade : la première possédée dont le DEVIS rend un
+        /// montant, à défaut la première (TD-2596) ; elle ne sert qu'à BLANCHIR.</summary>
         public string ChargeDeLaPlanque { get; private set; }
         public string SafehouseIdDeLaPlanque { get; private set; }
         public string FacadeId { get; private set; }
+        /// <summary>Les façades candidates, dans l'ordre servi. Une liste NEUVE à chaque lecture de la planque : sa référence date le chargement.</summary>
+        private List<string> facades = new List<string>();
 
         /// <summary>La planque la plus chargée parmi celles servies (ChargeDePlanque.Rang, la règle de l'Accueil) ; à rang égal, la première
         /// servie. Null si aucune. Pure.</summary>
@@ -201,12 +204,15 @@ namespace MafiaCleanCity.Operational
             PlanqueTrouvee = false; EnseigneDeLaPlanque = null;
             ChargeDeLaPlanque = null; SafehouseIdDeLaPlanque = null; FacadeId = null;
             devisDeBlanchiment = default;
+            facades = new List<string>();
             MafiaCleanCity.Shell.BatimentPossedeDto[] possedes = null;
             PossedesLus = null;
             yield return new MafiaCleanCity.Shell.MesBatimentsClient { BaseUrl = baseUrl }.Lire(token, b => possedes = b, (c, m) => { });
             if (possedes == null) yield break;
             PossedesLus = possedes;   // ㊵ « accrocher une étape » : de quoi NOMMER les candidats (enseigne + district servis) — aucune clé back de plus
-            FacadeId = possedes.FirstOrDefault(b => b != null && b.operational_type == "front_shop" && !string.IsNullOrEmpty(b.building))?.building;
+            facades = possedes.Where(b => b != null && b.operational_type == "front_shop" && !string.IsNullOrEmpty(b.building))
+                .Select(b => b.building).ToList();
+            FacadeId = facades.FirstOrDefault();
             var projections = new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl };
             // ㊵ (f2 26/09) : TOUTES les planques servies de ses quartiers, puis la plus chargée — la règle de l'Accueil (« La suite »)
             var toutes = new List<MafiaCleanCity.CityMap.SafehouseDto>();
@@ -225,12 +231,26 @@ namespace MafiaCleanCity.Operational
             if (GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque)) yield return LireLeDevisDeBlanchiment();
         }
 
-        /// <summary>Le devis du couple courant, pour le libellé de BLANCHIR.</summary>
+        /// <summary>Choisit la façade que BLANCHIR visera et lit son devis, pour le libellé. Les façades sont demandées une à une, dans l'ordre
+        /// servi, jusqu'au premier montant ; aucun montant (route absente, réseau, toutes en panne) ⇒ la première, le geste reste offert.
+        /// `FacadeId` ne change qu'à la décision. Un chargement plus récent (liste ou planque changée) abandonne sans rien écrire.</summary>
         private IEnumerator LireLeDevisDeBlanchiment()
         {
-            string facade = FacadeId, planque = SafehouseIdDeLaPlanque;
-            yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.DevisBlanchiment(facade, planque, token,
-                cents => devisDeBlanchiment = (facade, planque, cents));
+            List<string> candidates = facades;
+            string planque = SafehouseIdDeLaPlanque;
+            foreach (string facade in candidates)
+            {
+                string cents = null;
+                yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.DevisBlanchiment(facade, planque, token,
+                    x => cents = x);
+                if (this == null || candidates != facades || planque != SafehouseIdDeLaPlanque) yield break;
+                if (cents == null) continue;
+                FacadeId = facade;
+                devisDeBlanchiment = (facade, planque, cents);
+                yield break;
+            }
+            FacadeId = candidates.FirstOrDefault();
+            devisDeBlanchiment = default;
         }
 
         /// <summary>L'enseigne SERVIE du bâtiment (`name_i18n.params.enseigne`) ; null si le bâtiment ou l'enseigne manquent. Pure.</summary>
@@ -387,6 +407,7 @@ namespace MafiaCleanCity.Operational
         public void PoserLaPlanquePourTest(string charge, string facadeId, string safehouseId, string enseigne = null)
         {
             PlanqueTrouvee = true; ChargeDeLaPlanque = charge; FacadeId = facadeId; SafehouseIdDeLaPlanque = safehouseId;
+            facades = string.IsNullOrEmpty(facadeId) ? new List<string>() : new List<string> { facadeId };
             EnseigneDeLaPlanque = enseigne;
         }
 
@@ -870,12 +891,13 @@ namespace MafiaCleanCity.Operational
                 }
                 if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
                 if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
-                // Refus : le seul devis se relit, encore sous `envoiEnCours` (aucun second geste ne croise la réponse), sans `Charger()`.
+                // Refus : la façade se rechoisit (une panne survenue depuis le chargement) et son devis se relit, encore sous `envoiEnCours`
+                // (aucun second geste ne croise la réponse), sans `Charger()`.
                 TextMeshProUGUI retenu = libelleDuGesteBlanchir;
-                string facade = FacadeId, planque = SafehouseIdDeLaPlanque;
+                string planque = SafehouseIdDeLaPlanque;
                 yield return LireLeDevisDeBlanchiment();
                 if (this == null) yield break;
-                if (retenu != null && retenu == libelleDuGesteBlanchir && facade == FacadeId && planque == SafehouseIdDeLaPlanque)
+                if (retenu != null && retenu == libelleDuGesteBlanchir && planque == SafehouseIdDeLaPlanque)
                     retenu.text = TexteDuGesteBlanchir();
             }
             finally { envoiEnCours = false; }
