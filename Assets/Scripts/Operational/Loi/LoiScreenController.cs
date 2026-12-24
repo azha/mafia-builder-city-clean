@@ -823,7 +823,8 @@ namespace MafiaCleanCity.Operational
         private readonly Dictionary<string, string> clesDeClassement = new Dictionary<string, string>();
         public bool DernierClassementOk { get; private set; }
         // Les affaires dont un classement est resté à issue INCONNUE. Distincte de la clé (oubliée sur un 409) : tant qu'une affaire y est,
-        // un 409 d'état peut être la trace du débit du premier envoi. Levée sur un 200 ou un 402 (l'affaire était encore active : rien débité).
+        // TOUT refus peut suivre le débit du premier envoi (409 d'état, 4xx sans code d'un proxy). Levée sur un 200 ou un refus
+        // `INSUFFICIENT_FUNDS` (409 : l'affaire était encore active, rien débité).
         private readonly HashSet<string> classementsEnDoute = new HashSet<string>();
 
         public void FaireClasser(string caseId) => StartCoroutine(ClasserEtRecharger(caseId));
@@ -847,12 +848,12 @@ namespace MafiaCleanCity.Operational
                     (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
                 bool inconnue = erreur != null && IssueInconnue(code);
                 if (!inconnue) clesDeClassement.Remove(caseId);
-                if (inconnue) classementsEnDoute.Add(caseId);
-                else if (erreur == null || code == 402) classementsEnDoute.Remove(caseId);
+                if (inconnue || reemise) classementsEnDoute.Add(caseId);   // `reemise` : un envoi resté sans réponse (écran désactivé en plein vol)
+                if (erreur == null || client.DernierCodeApi == "INSUFFICIENT_FUNDS") classementsEnDoute.Remove(caseId);
                 if (erreur != null)
                 {
                     DerniereErreur = erreur;
-                    if (inconnue || (classementsEnDoute.Contains(caseId) && client.DernierCodeApi == "RESOURCE_STATE_CONFLICT"))
+                    if (classementsEnDoute.Contains(caseId))
                     {
                         RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
                         yield return DireQuOnNeSaitPasPuisRelire(caseId);
@@ -876,7 +877,7 @@ namespace MafiaCleanCity.Operational
             finally { RendreLeVerrou(); }
         }
 
-        /// <summary>Issue INCONNUE d'un classement (TD-1915), ou 409 d'état après une issue inconnue sur la même affaire : ni « n'a pas abouti » ni la phrase servie, l'argent a pu partir. « Réessayez »
+        /// <summary>Issue INCONNUE d'un classement (TD-1915), ou tout refus autre que « fonds insuffisants » tant que l'affaire est en doute : ni « n'a pas abouti » ni la phrase servie, l'argent a pu partir. « Réessayez »
         /// ne s'ajoute que si le panneau offre ENCORE le geste sur cette affaire (relu, ou resté tel quel si la relecture échoue). Affaire
         /// close : le back refuse sans débiter (`closeActiveCase`, une transaction), même à clé neuve après avoir quitté l'écran.</summary>
         private IEnumerator DireQuOnNeSaitPasPuisRelire(string caseId)

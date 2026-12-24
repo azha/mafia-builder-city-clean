@@ -179,7 +179,7 @@ courte et non précédée.
 
 ## TD-1915 — classement à issue inconnue (24/12, NON joué, NON rendu)
 
-- `DireQuOnNeSaitPasPuisRelire` : remplace, pour le seul classement, « L’action n’a pas abouti » du design §4.4. Refus 4xx, plaidoyer, confier, embauche inchangés (embauche : TD-2531).
+- `DireQuOnNeSaitPasPuisRelire` : remplace, pour le seul classement, « L’action n’a pas abouti » du design §4.4. Tant que l’affaire est en doute (revue BB1), tout refus autre que `INSUFFICIENT_FUNDS` (409) la dit aussi et redemande le portefeuille ; hors doute, refus inchangés. Plaidoyer, confier, embauche inchangés (embauche : TD-2531).
 - Clés `loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee[_reessayez_vous_ne_paierez_pas_deux_fois]`.
 - « Réessayez » : seulement si la ligne offre encore le geste (relecture en échec : l’ancienne ligne reste, donc oui).
-- Tests PC9 et PC10 écrits et compilés, jamais joués.
+- Tests PC9 à PC13 écrits et compilés, jamais joués.

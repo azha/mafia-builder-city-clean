@@ -676,7 +676,7 @@ namespace MafiaCleanCity.Operational.Tests
             string apresSucces = ecran.DerniereCleDIdempotence;
             Assert.AreNotEqual(premiere, apresSucces, "après un succès : clé neuve");
 
-            routes[Embauche] = (402, Refus("INSUFFICIENT_FUNDS"));
+            routes[Embauche] = (409, Refus("INSUFFICIENT_FUNDS"));
             yield return ecran.RecruterAvocatEtRecharger("boutique");
             string refusee = ecran.DerniereCleDIdempotence;
             yield return ecran.RecruterAvocatEtRecharger("boutique");
@@ -1277,7 +1277,8 @@ namespace MafiaCleanCity.Operational.Tests
             routes[Relecture] = (200, un);
             foreach (var (statut, corps, attendu) in new (int, string, string)[]
             {
-                (402, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), FondsServis),
+                (409, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), FondsServis),
+                (405, "<html>405 Not Allowed</html>", "L\u2019action n\u2019a pas abouti."),
                 (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"), "L\u2019action n\u2019a pas abouti."),
             })
             {
@@ -1293,7 +1294,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>TD-1915 (revue B1) : après une issue inconnue, un 409 d'état ne dit jamais « n'a pas abouti », au 2e envoi (clé réémise)
-        /// comme au 3e (clé neuve) ; un 402 lève le doute.</summary>
+        /// comme au 3e (clé neuve) ; « fonds insuffisants » (409) lève le doute.</summary>
         [UnityTest]
         public IEnumerator PC11_ApresIssueInconnue_Le409DitQuOnNeSaitPas_JusquAu3eEnvoi()
         {
@@ -1336,12 +1337,91 @@ namespace MafiaCleanCity.Operational.Tests
 
                 ecran.RendrePourTest(LoiClient.LirePanneau(un));
                 yield return null;
-                yield return Appui(402, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), un);
+                yield return Appui(409, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), un);
                 Assert.AreEqual(FondsServis, Textes("Erreur")[0].text);
                 yield return Appui(409, conflit, un);
-                Assert.AreEqual("L\u2019action n\u2019a pas abouti.", Textes("Erreur")[0].text, "CONTRÔLE : le 402 a levé le doute");
+                Assert.AreEqual("L\u2019action n\u2019a pas abouti.", Textes("Erreur")[0].text, "CONTRÔLE : « fonds insuffisants » a levé le doute");
             }
             finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
+        }
+
+        /// <summary>TD-1915 (revue BB1) : tant que l'affaire est en doute, chaque classe de réponse autre que « fonds insuffisants » dit qu'on
+        /// ne sait pas et redemande le portefeuille ; un 200 lève le doute.</summary>
+        [UnityTest]
+        public IEnumerator PC12_EnDoute_ToutRefusDitQuOnNeSaitPas_LeSuccesLeveLeDoute()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLIssue();
+            int relectures = 0;
+            System.Action abonne = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                string un = Panneau(AClasser("c1", "2000000"), UnCommis);
+                IEnumerator Appui()   // aucune route de relecture : elle échoue, la ligne reste
+                {
+                    Classer("c1").SimulateCompletedLongPress();
+                    yield return new WaitForSecondsRealtime(1f);
+                    yield return null;
+                }
+
+                ecran.RendrePourTest(LoiClient.LirePanneau(un));
+                yield return null;
+                int attendues = 0;
+                foreach ((int statut, string corps) in new[]
+                {
+                    (500, Refus("INTERNAL_ERROR")),
+                    (405, "<html>405 Not Allowed</html>"),
+                    (401, Refus("AUTH_TOKEN_EXPIRED")),
+                    (404, Refus("RESOURCE_NOT_FOUND", "error.resource.not_found")),
+                    (409, Refus("IDEMPOTENCY_REQUEST_IN_FLIGHT")),
+                    (409, Refus("RESOURCE_BUSY", "error.service.maintenance")),   // clé non générique : la phrase servie ne passe pas devant
+                    (200, "<html>portail</html>"),
+                    (422, Refus("VALIDATION_FAILED", "error.validation.failed")),
+                })
+                {
+                    routes[Classement("c1")] = (statut, corps);
+                    yield return Appui();
+                    attendues++;
+                    Assert.AreEqual(1, Textes("Erreur").Length, statut + " " + corps);
+                    Assert.AreEqual(RepriseServie, Textes("Erreur")[0].text, statut + " " + corps);
+                    Assert.AreEqual(attendues, relectures, statut + " : le portefeuille est redemandé");
+                }
+
+                routes[Classement("c1")] = (200, un);
+                yield return Appui();
+                Assert.IsTrue(ecran.DernierClassementOk);
+                ecran.RendrePourTest(LoiClient.LirePanneau(un));
+                yield return null;
+                routes[Classement("c1")] = (405, "<html>405 Not Allowed</html>");
+                yield return Appui();
+                Assert.AreEqual("L\u2019action n\u2019a pas abouti.", Textes("Erreur")[0].text, "CONTRÔLE : le succès a levé le doute");
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
+        }
+
+        /// <summary>TD-1915 (revue m-1) : écran désactivé en plein envoi, aucune réponse lue ; la clé réémise suffit à mettre l'affaire en doute.</summary>
+        [UnityTest]
+        public IEnumerator PC13_EnvoiCoupeParLaDesactivation_LeRefusSuivantDitQuOnNeSaitPas()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLIssue();
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(AClasser("c1", "2000000"), UnCommis)));
+            yield return null;
+            routes[Classement("c1")] = (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"));
+            retardsMs[Classement("c1")] = 600;
+            ecran.FaireClasser("c1");
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.AreEqual(1, Recus(Classement("c1")).Count, "CONTRÔLE : l'envoi est parti");
+            string premiere = ecran.DerniereCleDIdempotence;
+            ecran.gameObject.SetActive(false);
+            ecran.gameObject.SetActive(true);
+            yield return new WaitForSecondsRealtime(1f);
+            retardsMs.Clear();
+
+            yield return ecran.ClasserEtRecharger("c1");
+            Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, "CONTRÔLE : la clé est réémise");
+            Assert.AreEqual(RepriseServie, ecran.PhraseDuRefus);
         }
 
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════
