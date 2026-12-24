@@ -223,8 +223,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNull(Chercher(sousShell.FeuillePourTest.transform, "Btn_escalate"));
         }
 
-        // A-4-1 — la carte « le lieutenant demande votre avis » : le back sert `"suggested_action":{}` et `"candidate_actions":[]`.
-        // Le corps BRUT passe par l'enveloppe du client : `JsonUtility` en fait un objet non nul aux champs vides.
+        // A-4-1 — la carte « le lieutenant demande votre avis » : la route sert `"suggested_action":null` et `"candidate_actions":[]`
+        // (`{}` est la forme en base, gardée aussi). Le corps BRUT passe par l'enveloppe du client ; seul l'`id` décide.
         private static ExceptionCardDto CarteServie(string candidates, string suggestion) =>
             JsonUtility.FromJson<ExceptionQueueEnvelope>("{\"payload\":{\"data\":{\"exceptions\":[{\"exception_id\":\"avis\","
                 + "\"event_descriptor\":\"operator_input_requested\",\"severity_band\":\"MODERATE\",\"priority_band\":\"watching\","
@@ -237,31 +237,34 @@ namespace MafiaCleanCity.Operational.Tests
         [UnityTest]
         public IEnumerator R19quater_SansSuggestionServie_PasDeCarteSuggeree_EscaladerPartAvecSonSlug()
         {
-            ExceptionCardDto carte = CarteServie("[]", "{}");
-            Assert.IsNotNull(carte.suggested_action, "précondition : `{}` servi devient un objet NON NULL");
-            Assert.IsTrue(string.IsNullOrEmpty(carte.suggested_action.id), "précondition : à `id` vide");
-
-            ExceptionDetailController d = Main(carte);
             var corps = new List<string>();
-            d.ClientPourTest.SubstitutResolvePourTest = r =>
+            foreach (string sansSuggestion in new[] { "null", "{}" })   // le corps SERVI, puis la forme en base
             {
-                corps.Add(r.Corps);
-                return new ResolveResponse { resolved = true, outcome = "ESCALATED" };
-            };
-            Assert.AreEqual(0, d.CartesPourTest.Count, "aucune carte avant le dépliage");
-            Assert.AreEqual(0, RolesSuggere(d), "pas de carte « Suggéré » vide");
-            Assert.IsNull(d.SelectionId, "pas de sélection fantôme");
-            Assert.IsNull(d.TamponAppuiPourTest, "rien de choisi : pas de tampon");
-            Assert.IsNotNull(d.TalonPourTest, "le talon reste");
+                ExceptionCardDto carte = CarteServie("[]", sansSuggestion);
+                Assert.IsTrue(string.IsNullOrEmpty(carte.suggested_action?.id), "précondition : aucun id de suggestion — " + sansSuggestion);
 
-            d.TalonPourTest.onClick.Invoke();
-            var escalader = d.CartesPourTest.Single();
-            Assert.IsTrue(escalader.Escalade, "le talon se déplie en « Escalader »");
-            escalader.Bouton.onClick.Invoke();
-            Assert.AreEqual("ESCALADER", d.SelectionId);
-            d.TamponAppuiPourTest.SimulateCompletedLongPress();
-            for (int i = 0; i < 3; i++) yield return null;
-            CollectionAssert.AreEqual(new[] { "{\"method\":\"ESCALATE\",\"chosen_action_id\":\"escalate\"}" }, corps);
+                ExceptionDetailController d = Main(carte);
+                corps.Clear();
+                d.ClientPourTest.SubstitutResolvePourTest = r =>
+                {
+                    corps.Add(r.Corps);
+                    return new ResolveResponse { resolved = true, outcome = "ESCALATED" };
+                };
+                Assert.AreEqual(0, d.CartesPourTest.Count, "aucune carte avant le dépliage");
+                Assert.AreEqual(0, RolesSuggere(d), "pas de carte « Suggéré » vide");
+                Assert.IsNull(d.SelectionId, "pas de sélection fantôme");
+                Assert.IsNull(d.TamponAppuiPourTest, "rien de choisi : pas de tampon");
+                Assert.IsNotNull(d.TalonPourTest, "le talon reste");
+
+                d.TalonPourTest.onClick.Invoke();
+                var escalader = d.CartesPourTest.Single();
+                Assert.IsTrue(escalader.Escalade, "le talon se déplie en « Escalader »");
+                escalader.Bouton.onClick.Invoke();
+                Assert.AreEqual("ESCALADER", d.SelectionId);
+                d.TamponAppuiPourTest.SimulateCompletedLongPress();
+                for (int i = 0; i < 3; i++) yield return null;
+                CollectionAssert.AreEqual(new[] { "{\"method\":\"ESCALATE\",\"chosen_action_id\":\"escalate\"}" }, corps);
+            }
 
             // TÉMOIN — suggestion servie : carte « Suggéré » présente, et c'est son id qui part
             ExceptionDetailController temoin = Main(CarteServie("[]", "{\"id\":\"teach_idle\",\"label\":\"Teach\",\"method\":\"ONE_TIME\"}"));

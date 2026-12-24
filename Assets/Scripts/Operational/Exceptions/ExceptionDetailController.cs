@@ -178,8 +178,9 @@ namespace MafiaCleanCity.Operational.Exceptions
         /// <summary>Le slug d'action canonique du back pour une escalade sans suggestion (la route exige une chaîne non vide).</summary>
         private const string ActionEscalader = "escalate";
 
-        /// <summary>La suggestion SERVIE, ou null : sur `"suggested_action":{}`, `JsonUtility` rend un objet NON NULL aux champs
-        /// vides (carte « le lieutenant demande votre avis ») — c'est l'`id` qui dit s'il y en a une.</summary>
+        /// <summary>La suggestion SERVIE, ou null. Sans suggestion (carte « le lieutenant demande votre avis »), la route sert
+        /// `"suggested_action":null` (`{}` est la forme en base) ; `JsonUtility` peut rendre un objet NON NULL aux champs vides —
+        /// c'est l'`id` qui dit s'il y en a une.</summary>
         private static CandidateActionDto Suggestion(ExceptionCardDto c) =>
             c != null && c.suggested_action != null && !string.IsNullOrEmpty(c.suggested_action.id) ? c.suggested_action : null;
 
@@ -187,7 +188,12 @@ namespace MafiaCleanCity.Operational.Exceptions
 
         private IEnumerator DoResolve(string method, string chosenActionId, CandidateActionDto action)
         {
-            if (CurrentCard == null || resolving || ferme || string.IsNullOrEmpty(chosenActionId)) yield break;   // jamais "" sur le fil (422)
+            if (CurrentCard == null || resolving || ferme) yield break;
+            if (string.IsNullOrEmpty(chosenActionId))
+            {
+                Debug.LogWarning($"[⑩] résolution non envoyée : id d'action vide (method={method}, carte={CurrentCard.exception_id})");
+                yield break;   // jamais "" sur le fil (422)
+            }
             resolving = true;
             LastError = null;
             PhraseDuRefus = null;
