@@ -78,7 +78,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>B1 — ADDITIVE : la clé i18n du TYPE du prévenu (`loi.prevenu.*`), sans identifiant. ⚠️ Un back d'avant le lot ne la sert pas : JsonUtility
         /// rend alors null ou une INSTANCE VIDE — c'est `key` vide qui dit « back d'avant », jamais `lawyerId` vide.</summary>
         public PrevenuI18nDto defendantI18n;
-        /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut. Aucun geste de l'écran ne l'offre.</summary>
+        /// <summary>ADDITIVE (design plaider §3.6, lot back B6-1d) : `offered` | `unavailable`. Elle ouvre le geste « FAIRE CLASSER L’AFFAIRE » ; absente
+        /// (back plus ancien) ⇒ pas de geste. Le prix, lui, est servi sur TOUTE affaire : il n'ouvre rien.</summary>
+        public string payoffOffer;
+        /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut : le montant du libellé « faire classer ».</summary>
         public string PrixDuClassementCents { get; set; }
     }
 
@@ -192,15 +195,17 @@ namespace MafiaCleanCity.Operational
         // La route n'attend aucun champ : `{}`.
     }
 
-    // ── `POST /v1/me/legal/cases/:id/payoff` — ⛔ JAMAIS MESURÉ, JAMAIS CÂBLÉ À L'UI ───────────
+    // ── `POST /v1/me/legal/cases/:id/payoff` ────────────────────────────────────────────────────
+    /// <summary>`LegalDebitView` (`legal.types.ts`) : le PANNEAU, plus `cost_cents` et `cash_cents_after` — recopiée du code, pas mesurée.</summary>
     [Serializable]
     public class PostLegalCasesPayoffResponseDto
     {
-        // Forme du back lot H (panneau + montants) ; la route reste sans geste à l'écran.
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         public string DebitCents { get; set; }
         public string SoldeApresCents { get; set; }
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
 
     [Serializable] public class PostLegalCasesPayoffPayload { public PostLegalCasesPayoffResponseDto data; }
@@ -209,6 +214,6 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPayoffBody
     {
-        // MÉTIER ICI — jamais mesuré, jamais câblé (voir commentaire au-dessus du groupe).
+        // La route n'attend aucun champ : `{}`.
     }
 }

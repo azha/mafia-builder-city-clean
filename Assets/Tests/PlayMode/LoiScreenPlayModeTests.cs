@@ -952,6 +952,183 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(limite[0].transform.GetSiblingIndex(), existante[0].transform.GetSiblingIndex(), "APRÈS la phrase existante");
         }
 
+        // ═══ PC — « faire classer » (design plaider §4). NON joués. ═════════════
+
+        private const string ClasseeServie = "Classée servie.";
+        private static string Classement(string id) => "POST /v1/me/legal/cases/" + id + "/payoff";
+        private static string AClasser(string id, string cents, string bande = ",\"payoffOffer\":\"offered\"") =>
+            "{\"caseId\":\"" + id + "\",\"daysRemaining\":3,\"leak\":\"low\",\"pleaOffer\":\"offered\",\"payoff_cost_cents\":" + cents + bande + ClesDuCommis + "}";
+
+        private static void ServirLesMotsDuClassement() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr",
+            new Dictionary<string, string> { { "loi.prevenu.courier", "Un coursier" }, { "loi.resultat.l_affaire_est_classee_sans_proces", ClasseeServie } });
+
+        private MafiaCleanCity.Shell.LongPressButton Classer(string caseId)
+        {
+            Transform ligne = Noeud("Affaire_" + caseId);
+            Assert.IsNotNull(ligne, "la ligne de l'affaire " + caseId);
+            Transform bouton = Trouver(ligne, "BoutonClasser");
+            Assert.IsNotNull(bouton, "son geste « FAIRE CLASSER L’AFFAIRE »");
+            return bouton.GetComponent<MafiaCleanCity.Shell.LongPressButton>();
+        }
+
+        private string TexteDe(Transform racine, string nom) => Trouver(racine, nom).GetComponent<TMPro.TextMeshProUGUI>().text;
+
+        [UnityTest]
+        public IEnumerator PC2_ApresFaireClasser_PrixAvant_PhraseEtSoldeUneFois_RienNeSePerd()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuClassement();
+            int relectures = 0;
+            System.Action abonne = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(AClasser("c1", "2000000") + "," + AClasser("c2", "2500000"), UnCommis,
+                    LocuteurRin + Filiere("4000000"))));
+                yield return null;
+                StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi("2000000"), TexteDe(Classer("c1").transform, "Libelle"), "le montant exact AVANT l'appui");
+                routes[Classement("c1")] = (200, Panneau(AClasser("c2", "2600000"), UnCommis,
+                    ",\"speaker\":{\"id\":\"s\",\"name\":\"Lt. Sol\"}" + Filiere("4500000") + ",\"cost_cents\":2000000,\"cash_cents_after\":\"880000\""));
+
+                Classer("c1").SimulateCompletedLongPress();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return null;
+
+                Assert.AreEqual(1, Recus(Classement("c1")).Count);
+                Assert.IsTrue(ecran.DernierClassementOk);
+                Assert.IsNull(Noeud("Affaire_c1"), "sa ligne n'existe plus");
+                Assert.AreEqual(1, Textes("Resultat").Length);
+                StringAssert.StartsWith(ClasseeServie, Textes("Resultat")[0].text);
+                string solde = MafiaCleanCity.Shell.Argent.Servi("880000");
+                int fois = 0;
+                foreach (var t in RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>()) fois += t.text.Split(new[] { solde }, System.StringSplitOptions.None).Length - 1;
+                Assert.AreEqual(1, fois, "le solde servi, une seule fois");
+                Assert.AreEqual(1, relectures, "le portefeuille est redemandé une fois");
+                Assert.AreEqual(0, Recus(Relecture).Count, "CONTRÔLE : clé neuve, le panneau de la réponse suffit");
+                StringAssert.StartsWith("Lt. Sol", ecran.RepliqueRendue, "le `speaker` de la RÉPONSE");
+                StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi("4500000"), TexteDe(Noeud("Carte_la_filiere"), "Titre"), "palier absent du roster : le montant de la réponse");
+                StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi("2600000"), TexteDe(Classer("c2").transform, "Libelle"), "le prix de l'affaire, lu de la réponse");
+                Assert.IsNotNull(ecran.BoutonDuPied);
+                Assert.IsTrue(ecran.BoutonDuPied.interactable, "le pied reste utilisable");
+
+                routes[Classement("c2")] = (200, Panneau("", UnCommis));   // aucun solde servi
+                Classer("c2").SimulateCompletedLongPress();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return null;
+                Assert.AreEqual(ClasseeServie, Textes("Resultat")[0].text, "CONTRÔLE : solde absent ⇒ la phrase seule");
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
+        }
+
+        [UnityTest]
+        public IEnumerator PC3_SansBandeOfferte_AucunGesteDeClassement()
+        {
+            var ecran = MonterEcran();
+            foreach ((string bande, int attendu) in new[] { ("", 0), (",\"payoffOffer\":\"unavailable\"", 0), (",\"payoffOffer\":\"offered\"", 1) })
+            {
+                ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(AClasser("c1", "2000000", bande), UnCommis)));
+                yield return null;
+                Assert.AreEqual(attendu, Trouver(Noeud("Affaire_c1"), "BoutonClasser") == null ? 0 : 1, "bande « " + bande + " »");
+            }
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(AClasser("c1", "null"), UnCommis)));
+            yield return null;
+            Assert.IsNull(Trouver(Noeud("Affaire_c1"), "BoutonClasser"), "offerte sans montant servi : pas de geste payant");
+        }
+
+        [UnityTest]
+        public IEnumerator PC4b_Classer_AppuiCourtRien_UnSeulEnvoi_VerrouPartage()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuClassement();
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(AClasser("c1", "2000000") + "," + AClasser("c2", "2500000"), UnCabinet)));
+            yield return null;
+            routes[Classement("c1")] = (200, Panneau(AClasser("c2", "2500000"), UnCabinet));
+            routes[Classement("c2")] = (200, Panneau("", UnCabinet));
+            retardsMs[Classement("c1")] = 600;
+
+            Classer("c1").SimulateShortTap();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(0, Recus(Classement("c1")).Count, "un appui court n'envoie rien");
+
+            var geste = Classer("c1");
+            geste.SimulateCompletedLongPress();
+            geste.SimulateCompletedLongPress();
+            ecran.Confier("c1", "cab");
+            Plaidoyer("c2").SimulateCompletedLongPress();
+            Classer("c2").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return null;
+            Assert.AreEqual(1, Recus(Classement("c1")).Count, "double appui, envoi en vol : une requête");
+            Assert.AreEqual(0, Recus(Confiee.Replace("aff-1", "c1")).Count, "« Confier » partage le verrou");
+            Assert.AreEqual(0, Recus(Plaidee("c2")).Count, "plaider aussi");
+            Assert.AreEqual(0, Recus(Classement("c2")).Count, "un autre classement aussi");
+
+            Classer("c2").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(1, Recus(Classement("c2")).Count, "CONTRÔLE : après la réponse, un nouvel appui compte");
+        }
+
+        [UnityTest]
+        public IEnumerator PC8_IssueInconnue_LaMemeCleParAffaire_RefusDefinitifCleNeuve()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuClassement();
+            int relectures = 0;
+            System.Action abonne = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                string deux = Panneau(AClasser("c1", "2000000") + "," + AClasser("c2", "2500000"), UnCommis);
+                ecran.RendrePourTest(LoiClient.LirePanneau(deux));
+                yield return null;
+                routes[Relecture] = (200, deux);   // le panneau relu reconstruit les lignes : la clé survit
+                IEnumerator Appui(string id)
+                {
+                    yield return null;
+                    Classer(id).SimulateCompletedLongPress();
+                    yield return new WaitForSecondsRealtime(1f);
+                }
+
+                yield return Appui("c1");   // aucune route : la réponse est perdue
+                string premiere = ecran.DerniereCleDIdempotence;
+                Assert.IsTrue(Recus(Classement("c1")).Count > 0 && Recus(Classement("c1")).TrueForAll(r => r.cle == premiere));
+                Assert.AreEqual(1, relectures, "issue inconnue : le portefeuille est relu");
+                Assert.AreEqual(1, Recus(Relecture).Count, "et le panneau");
+
+                routes[Classement("c2")] = (500, Refus("INTERNAL_ERROR"));
+                yield return Appui("c2");
+                string autre = ecran.DerniereCleDIdempotence;
+                Assert.AreNotEqual(premiere, autre, "autre affaire : autre clé");
+
+                foreach ((int statut, string corps) in new[] { (409, Refus("IDEMPOTENCY_REQUEST_IN_FLIGHT")), (401, Refus("AUTH_TOKEN_EXPIRED")),
+                                                              (200, "<html>portail</html>"), (502, Refus("BAD_GATEWAY")) })
+                {
+                    routes[Classement("c1")] = (statut, corps);
+                    yield return Appui("c1");
+                    Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, statut + " : la clé est réémise");
+                    Assert.IsFalse(ecran.DernierClassementOk);
+                }
+
+                routes[Classement("c2")] = (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"));
+                int avant = relectures;
+                yield return Appui("c2");
+                Assert.AreEqual(autre, ecran.DerniereCleDIdempotence);
+                Assert.AreEqual(avant, relectures, "refus définitif : aucun débit possible");
+                yield return Appui("c2");
+                Assert.AreNotEqual(autre, ecran.DerniereCleDIdempotence, "après un refus définitif : clé neuve (le back rejouerait le refus)");
+
+                string reste = Panneau(AClasser("c2", "2500000"), UnCommis);
+                routes[Classement("c1")] = (200, Panneau(AClasser("c2", "2500000"), UnCommis, ",\"cash_cents_after\":\"880000\""));   // l'instantané mémorisé
+                routes[Relecture] = (200, reste);
+                yield return Appui("c1");
+                Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence);
+                Assert.IsTrue(ecran.DernierClassementOk);
+                Assert.IsNull(Noeud("Affaire_c1"));
+                Assert.AreEqual(ClasseeServie, Textes("Resultat")[0].text, "clé réémise : le solde rejoué ne s'affiche pas");
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
+        }
+
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════
 
         [Test]
@@ -1089,20 +1266,23 @@ namespace MafiaCleanCity.Operational.Tests
         {
             const string corps = "{\"payload\":{\"data\":{\"activeCases\":["
                 + "{\"caseId\":\"c1\",\"defendantLabel\":\"Courier #3\",\"chargeSeverity\":\"felony_low\",\"daysRemaining\":5,\"leak\":\"low\","
-                + "\"leakedItemI18n\":{\"key\":\"loi.element.la_planque\",\"params\":{}},\"pleaOffer\":\"offered\"},"
+                + "\"leakedItemI18n\":{\"key\":\"loi.element.la_planque\",\"params\":{}},\"pleaOffer\":\"offered\",\"payoffOffer\":\"offered\"},"
                 + "{\"caseId\":\"c2\",\"defendantLabel\":\"Lt. Tull\",\"chargeSeverity\":\"misdemeanor\",\"daysRemaining\":9,\"leak\":\"silent\","
-                + "\"leakedItemI18n\":null,\"pleaOffer\":\"offered\"}],\"lawyerRoster\":[],\"speaker\":null}}}";
+                + "\"leakedItemI18n\":null,\"pleaOffer\":\"offered\",\"payoffOffer\":\"unavailable\"}],\"lawyerRoster\":[],\"speaker\":null}}}";
             LegalCaseDto[] lues = JsonUtility.FromJson<GetLegalEnvelope>(corps).payload.data.activeCases;
             Assert.AreEqual(2, lues.Length);
             Assert.AreEqual(CleLaPlanque, lues[0].leakedItemI18n.key);
             Assert.AreEqual("offered", lues[0].pleaOffer);
             Assert.IsTrue(lues[1].leakedItemI18n == null || string.IsNullOrEmpty(lues[1].leakedItemI18n.key), "`null` servi ⇒ `key` vide (instance vide ou null)");
             Assert.AreEqual("offered", lues[1].pleaOffer);
+            Assert.AreEqual("offered", lues[0].payoffOffer);
+            Assert.AreEqual("unavailable", lues[1].payoffOffer);
 
             LegalCaseDto sans = JsonUtility.FromJson<GetLegalEnvelope>(
                 "{\"payload\":{\"data\":{\"activeCases\":[{\"caseId\":\"c1\",\"leak\":\"low\"}],\"lawyerRoster\":[]}}}").payload.data.activeCases[0];
             Assert.IsTrue(sans.leakedItemI18n == null || string.IsNullOrEmpty(sans.leakedItemI18n.key), "CONTRÔLE : un back d'avant le lot ⇒ aucun élément");
             Assert.IsTrue(string.IsNullOrEmpty(sans.pleaOffer), "CONTRÔLE : un back d'avant le lot ⇒ aucune bande d'accord inventée");
+            Assert.IsTrue(string.IsNullOrEmpty(sans.payoffOffer), "CONTRÔLE : bande de classement absente ⇒ rien d'inventé");
             ServirLeCatalogue(avecLaPhrase: false);
             Assert.IsNull(LoiResolvers.ElementDonne(new[] { sans }, "low"));
             Assert.AreEqual("la planque", LoiResolvers.ElementDonne(lues, "low"), "le corps LU nomme son élément");

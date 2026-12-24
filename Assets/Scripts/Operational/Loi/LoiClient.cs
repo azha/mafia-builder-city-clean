@@ -16,15 +16,15 @@ namespace MafiaCleanCity.Operational
     // PUT /v1/me/legal/lawyers/:id/retainer              {active: bool} — MESURÉE PAR CE LOT, absente du brief
     // POST /v1/me/legal/cases/:id/lawyer                 {lawyer_id}
     // POST /v1/me/legal/cases/:id/plea                   câblée à la ligne d'affaire (« LE FAIRE PLAIDER ») ; forme recopiée du back, non mesurée
-    // POST /v1/me/legal/cases/:id/payoff                 ⛔ jamais mesurée, jamais câblée (idem)
+    // POST /v1/me/legal/cases/:id/payoff                 câblée à la ligne d'affaire (« FAIRE CLASSER L’AFFAIRE ») ; DÉBITE ; forme recopiée du back, non mesurée
     public class LoiClient
     {
         /// <summary>Garde de classe des refus (f2 2026-09-26) — la phrase SERVIE du DERNIER refus de ce client (clé + payload_vars
         /// résolues, `RefusServi`), posée après CHAQUE requête : null sur un 2xx, ou quand le corps ne porte pas de clé servie.
         /// ⛔ C'est la SEULE phrase de refus qu'un écran montre au joueur (sinon la sienne) ; le `message` d'onErr est TECHNIQUE.</summary>
         public string DernierePhraseDeRefus { get; private set; }
-        /// <summary>Le `code` d'API du dernier refus (`RefusServi.Code`), posé par `PostLegalLawyers` : il sépare les 409 (embauche déjà faite /
-        /// envoi encore en vol). Null sur un 2xx ou sans code.</summary>
+        /// <summary>Le `code` d'API du dernier refus (`RefusServi.Code`), posé par les deux routes qui débitent (`PostLegalLawyers`,
+        /// `PostLegalCasesPayoff`) : il dit « envoi encore en vol » et sépare les 409 de l'embauche. Null sur un 2xx ou sans code.</summary>
         public string DernierCodeApi { get; private set; }
 
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
@@ -263,10 +263,11 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>`POST /v1/me/legal/cases/:id/payoff` → ⛔ JAMAIS MESURÉE, JAMAIS APPELÉE PAR
-        /// L'ÉCRAN : aucun geste de l'écran ne l'offre encore.</summary>
+        /// <summary>`POST /v1/me/legal/cases/:id/payoff` — faire classer l'affaire : DÉBITE. 200 = le panneau, plus le débit et le solde.
+        /// `cleIdempotence` RÉÉMET la clé d'un envoi à issue inconnue, comme `PostLegalLawyers`.</summary>
         public IEnumerator PostLegalCasesPayoff(string bearer, string id, PostLegalCasesPayoffBody corps,
-                                     Action<PostLegalCasesPayoffResponseDto> onOk, Action<long, string> onErr)
+                                     Action<PostLegalCasesPayoffResponseDto> onOk, Action<long, string> onErr,
+                                     string cleIdempotence = null)
         {
             string json = corps != null ? JsonUtility.ToJson(corps) : "{}";
             using (var req = new UnityWebRequest(BaseUrl.TrimEnd('/') + "/v1/me/legal/cases/" + UnityWebRequest.EscapeURL(id) + "/payoff", "POST"))
@@ -274,19 +275,28 @@ namespace MafiaCleanCity.Operational
                 req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));
                 req.downloadHandler = new DownloadHandlerBuffer();
                 MafiaCleanCity.ClientHttp.Json(req);
-                MafiaCleanCity.ClientHttp.Idempotent(req);
+                if (string.IsNullOrEmpty(cleIdempotence)) MafiaCleanCity.ClientHttp.Idempotent(req); else MafiaCleanCity.ClientHttp.IdempotentAvec(req, cleIdempotence);
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 yield return req.SendWebRequest();
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                DernierCodeApi = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Code(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    PostLegalCasesPayoffResponseDto dto =
-                        JsonUtility.FromJson<PostLegalCasesPayoffEnvelope>(req.downloadHandler.text)?.payload?.data;
+                    PostLegalCasesPayoffResponseDto dto = null;
+                    try   // un 2xx illisible est une issue INCONNUE (code 0), jamais une exception sous le verrou d'envoi
+                    {
+                        dto = JsonUtility.FromJson<PostLegalCasesPayoffEnvelope>(req.downloadHandler.text)?.payload?.data;
+                        if (dto != null)
+                        {
+                            PoserLesPrix(req.downloadHandler.text, dto.lawyerRoster, dto.activeCases);
+                            dto.PrixParPalierCents = LirePrixParPalier(req.downloadHandler.text);
+                            LireLeDebit(req.downloadHandler.text, out string debit, out string solde);
+                            dto.DebitCents = debit; dto.SoldeApresCents = solde;
+                        }
+                    }
+                    catch (Exception) { dto = null; }
                     if (dto == null) { onErr?.Invoke(0, "corps vide (PostLegalCasesPayoff)"); yield break; }
-                    PoserLesPrix(req.downloadHandler.text, dto.lawyerRoster, dto.activeCases);
-                    LireLeDebit(req.downloadHandler.text, out string debit, out string solde);
-                    dto.DebitCents = debit; dto.SoldeApresCents = solde;
                     onOk?.Invoke(dto);
                 }
                 else

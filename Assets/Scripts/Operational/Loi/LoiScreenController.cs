@@ -600,7 +600,7 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>§3 — Affaires en cours. Vide : deux phrases. Sinon le compte, puis une plaque par affaire (B3, « dire comment agir ») :
         /// le prévenu et les jours restants, qui la défend, et « Confier à … » pour chaque avocat payé qui ne l'a pas. Jamais `defendantLabel`
-        /// (il porte un identifiant). « LE FAIRE PLAIDER » si la bande est offerte.</summary>
+        /// (il porte un identifiant). « LE FAIRE PLAIDER » et « FAIRE CLASSER L’AFFAIRE » si leur bande est offerte.</summary>
         private void RendreAffaires(LegalCaseDto[] cases, LawyerDto[] roster)
         {
             ViderEnfants(affairesRoot);
@@ -669,6 +669,9 @@ namespace MafiaCleanCity.Operational
             if (!string.IsNullOrEmpty(affaire.defendantI18n?.key)) RendreLaDefense(bloc.transform, affaire, roster);
             // « Faire plaider » ne dépend que de la bande servie ; bande absente (back plus ancien) ⇒ pas de geste.
             if (affaire.pleaOffer == "offered") BoutonPlaider(bloc.transform, affaire.caseId);
+            // « Faire classer » DÉBITE : la bande ouvre le geste, et il ne s'offre pas sans son montant.
+            if (affaire.payoffOffer == "offered" && Argent.Servi(affaire.PrixDuClassementCents) != null)
+                BoutonClasser(bloc.transform, affaire);
         }
 
         private void RendreLaDefense(Transform bloc, LegalCaseDto affaire, LawyerDto[] roster)
@@ -698,11 +701,22 @@ namespace MafiaCleanCity.Operational
 
         // ═══ Le geste « Confier l'affaire » (`POST .../cases/:id/lawyer`) ═══════════════════════════════════════════════════════════
 
-        /// <summary>Le geste irréversible de la ligne : un APPUI LONG (`LongPressButton`), jamais un `Button`. Un appui court n'envoie rien et dit
-        /// « appui long » en légende.</summary>
-        private void BoutonPlaider(Transform parent, string caseId)
+        private void BoutonPlaider(Transform parent, string caseId) => BoutonIrreversible(parent, "BoutonPlaider",
+            Libelle.De("loi", "bouton", "LE FAIRE PLAIDER"), Libelle.De("loi", "bloc", "il plaide, et c’est fini"), () => Plaider(caseId));
+
+        private void BoutonClasser(Transform parent, LegalCaseDto affaire)
         {
-            GameObject bouton = NouveauUI("BoutonPlaider", parent);
+            string caseId = affaire.caseId;
+            BoutonIrreversible(parent, "BoutonClasser",
+                Argent.Suivi(Libelle.De("loi", "bouton", "FAIRE CLASSER L’AFFAIRE"), affaire.PrixDuClassementCents),
+                Libelle.De("revue", "bloc", "appui long"), () => FaireClasser(caseId));
+        }
+
+        /// <summary>Un geste irréversible de la ligne : un APPUI LONG (`LongPressButton`), jamais un `Button`. Un appui court n'envoie rien et dit
+        /// « appui long » en légende.</summary>
+        private void BoutonIrreversible(Transform parent, string nom, string texte, string sousTexte, System.Action geste)
+        {
+            GameObject bouton = NouveauUI(nom, parent);
             AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
             VerticalLayoutGroup v = bouton.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
@@ -712,20 +726,18 @@ namespace MafiaCleanCity.Operational
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             AddLayoutElement(bouton, minHeight: Px(22f), flexibleHeight: 0);
 
-            TextMeshProUGUI libelle = NouveauTexteFiche(bouton.transform, "Libelle",
-                Libelle.De("loi", "bouton", "LE FAIRE PLAIDER"), 8f, DesignTokens.Current.onSurfacePrimary, true);
+            TextMeshProUGUI libelle = NouveauTexteFiche(bouton.transform, "Libelle", texte, 8f, DesignTokens.Current.onSurfacePrimary, true);
             libelle.alignment = TextAlignmentOptions.Center;
             libelle.enableWordWrapping = true;
             TrackText(libelle.text);
 
-            TextMeshProUGUI legende = NouveauTexteFiche(bouton.transform, "Legende",
-                Libelle.De("loi", "bloc", "il plaide, et c’est fini"), 6.4f, EncreSourde, false);
+            TextMeshProUGUI legende = NouveauTexteFiche(bouton.transform, "Legende", sousTexte, 6.4f, EncreSourde, false);
             legende.alignment = TextAlignmentOptions.Center;
             legende.enableWordWrapping = true;
             TrackText(legende.text);
 
             LongPressButton appui = bouton.AddComponent<LongPressButton>();
-            appui.OnLongPressCompleted += () => Plaider(caseId);
+            appui.OnLongPressCompleted += geste;
             appui.OnShortTap += () =>
             {
                 legende.text = Libelle.De("revue", "bloc", "appui long");
@@ -733,7 +745,7 @@ namespace MafiaCleanCity.Operational
             };
         }
 
-        // ═══ Un envoi à la fois sur l'écran : « Confier », plaider, embauche, rétention ══════════════════════════════════════════════
+        // ═══ Un envoi à la fois sur l'écran : « Confier », plaider, faire classer, embauche, rétention ══════════════════════════════════════════════
 
         private bool envoiEnCours;
 
@@ -780,14 +792,7 @@ namespace MafiaCleanCity.Operational
                 if (erreur != null)
                 {
                     DerniereErreur = erreur;
-                    string refus = client.DernierePhraseDeRefus   // lue AVANT la relecture, qui l'écrase
-                        ?? Libelle.Gabarit("autonomie.resultat.l_action_n_a_pas_abouti", "L\u2019action n\u2019a pas abouti.");
-                    PhraseDuRefus = refus;
-                    RendreMessageErreur();
-                    // Relire sans passer par `Charger()` (il efface la phrase) : sinon un 409 laisse une ligne fantôme.
-                    GetLegalResponseDto relu = null;
-                    yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
-                    if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+                    yield return DireLeRefusPuisRelire();
                     yield break;
                 }
                 DernierPlaidoyerOk = true;
@@ -795,6 +800,68 @@ namespace MafiaCleanCity.Operational
                 PhraseDuResultat = Libelle.Gabarit("hl.outcome.legal_case.executed",
                     "L\u2019avocat a négocié un arrangement. L\u2019affaire se solde à moindre peine.");
                 Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
+                yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
+                DefilerJusqua((RectTransform)erreurRoot);
+            }
+            finally { RendreLeVerrou(); }
+        }
+
+        /// <summary>Le refus d'un geste de clôture : la phrase (lue AVANT la relecture, qui l'écrase), puis le panneau RELU sans passer par
+        /// `Charger()` (il efface la phrase) — sinon un 409 laisse une ligne fantôme. Relecture en échec ⇒ l'écran reste tel quel.</summary>
+        private IEnumerator DireLeRefusPuisRelire()
+        {
+            PhraseDuRefus = client.DernierePhraseDeRefus
+                ?? Libelle.Gabarit("autonomie.resultat.l_action_n_a_pas_abouti", "L\u2019action n\u2019a pas abouti.");
+            RendreMessageErreur();
+            GetLegalResponseDto relu = null;
+            yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+            if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+        }
+
+        // ═══ Le geste « faire classer » (`POST .../cases/:id/payoff`) — il DÉBITE ══════════════════════════════════════════════════
+
+        // La clé d'un envoi dont on ne sait pas s'il est parti, PAR AFFAIRE (jamais celle d'une autre), réémise au prochain essai.
+        private readonly Dictionary<string, string> clesDeClassement = new Dictionary<string, string>();
+        public bool DernierClassementOk { get; private set; }
+
+        public void FaireClasser(string caseId) => StartCoroutine(ClasserEtRecharger(caseId));
+
+        /// <summary>Crochet de test : awaitable, contrairement à `FaireClasser()`.</summary>
+        public IEnumerator ClasserEtRecharger(string caseId)
+        {
+            if (!PrendreLeVerrou()) yield break;
+            try
+            {
+                DernierClassementOk = false;
+                bool reemise = clesDeClassement.TryGetValue(caseId, out string cle);
+                if (!reemise) cle = System.Guid.NewGuid().ToString();
+                clesDeClassement[caseId] = cle;   // AVANT l'envoi : un écran désactivé en plein vol la garde
+                DerniereCleDIdempotence = cle;
+                string erreur = null;
+                long code = 0;
+                PostLegalCasesPayoffResponseDto rep = null;
+                yield return client.PostLegalCasesPayoff(token, caseId, new PostLegalCasesPayoffBody(),
+                    dto => rep = dto,
+                    (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
+                bool inconnue = erreur != null && IssueInconnue(code);
+                if (!inconnue) clesDeClassement.Remove(caseId);
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    if (inconnue) RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
+                    yield return DireLeRefusPuisRelire();
+                    yield break;
+                }
+                DernierClassementOk = true;
+                DerniereErreur = null;
+                PhraseDuResultat = Libelle.Gabarit("loi.resultat.l_affaire_est_classee_sans_proces", "L\u2019affaire est classée, sans procès.");
+                RelectureDuPortefeuille.Demander();
+                GetLegalResponseDto relu = null;
+                // Clé réémise : la réponse peut être l'instantané mémorisé. Le panneau se RELIT, le solde rejoué ne s'affiche pas.
+                if (reemise) yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                else soldeApresCents = rep.SoldeApresCents;
+                if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+                else Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
                 yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
                 DefilerJusqua((RectTransform)erreurRoot);
             }
@@ -885,13 +952,18 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `RecruterAvocat()`.</summary>
         public IEnumerator RecruterAvocatEtRecharger(string tier) => RecruterAvocatCoroutine(tier);
 
+        // Issue inconnue d'un envoi qui DÉBITE (embauche, classement) : aucune réponse (ou un 2xx illisible), le même envoi encore en vol, un 5xx
+        // ou un 401. Lit `DernierCodeApi` : à appeler avant toute autre requête.
+        private bool IssueInconnue(long code) =>
+            code == 0 || (code >= 200 && code < 300) || code >= 500 || code == 401 || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT";
+
         // C2-4b — embaucher DÉBITE. Deux gardes (trouvaille A-5-2) : le verrou d'envoi (un double appui n'envoie qu'une fois), et la
         // clé d'idempotence d'un envoi dont on ne sait pas s'il est parti, RÉÉMISE au prochain essai DU MÊME RANG (le back rejoue, il ne
         // redébite pas). Issue inconnue : aucune réponse, le même envoi encore en vol, un 5xx (passerelle : le back a pu débiter ; il efface lui-même
         // la clé sur ses 5xx) ou un 401 (le garde passe AVANT l'intercepteur : il ne dit rien du premier envoi). Toute autre réponse oublie la clé de
         // CE rang (un 4xx de la route est MÉMORISÉ et rejoué par le back : garder la clé bloquerait l'embauche).
         private readonly Dictionary<string, string> clesEnSuspens = new Dictionary<string, string>();
-        /// <summary>L'Idempotency-Key émise à la dernière embauche — crochet de test (elle ne s'affiche jamais).</summary>
+        /// <summary>L'Idempotency-Key émise au dernier envoi qui débite (embauche, classement) — crochet de test (elle ne s'affiche jamais).</summary>
         public string DerniereCleDIdempotence { get; private set; }
 
         // Unity n'exécute pas le `finally` d'une coroutine arrêtée : un écran désactivé ne garde pas son verrou.
@@ -915,8 +987,7 @@ namespace MafiaCleanCity.Operational
                     dto => rep = dto,
                     (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
                 // Un 2xx en échec de transport (réponse coupée après les en-têtes) est lui aussi une issue inconnue.
-                bool inconnue = erreur != null
-                    && (code == 0 || (code >= 200 && code < 300) || code >= 500 || code == 401 || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT");
+                bool inconnue = erreur != null && IssueInconnue(code);
                 if (!inconnue) clesEnSuspens.Remove(tier);
                 if (erreur != null)
                 {
