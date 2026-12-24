@@ -30,12 +30,14 @@ namespace MafiaCleanCity.Shell.Tests
     //       contrôle positif : une copie fabriquée est vue
     //   S11 table 76, ligne E : planque LOW à HIGH ⇒ « De l'argent attend » ; FULL ⇒ « La planque est pleine » ET la ligne C se retire
     //       (épinglé sur la valeur servie) ; EMPTY, hors domaine, non lue ⇒ rien ; ordre A · B|C · E · D, au plus 3 ; geste ㊵
-    //   C-1 S : cuisson DONE, des caisses (LOW|MEDIUM|HIGH), substance servie ≠ ASH, un dealer au travail ⇒ « La marchandise attend au
+    //   C-1 S : cuisson DONE ou IDLE, des caisses (LOW|MEDIUM|HIGH), substance servie ≠ ASH, un dealer au travail ⇒ « La marchandise attend au
     //       labo » · FAIRE SORTIR, avec ou sans précurseur en stock
     //   C-2 chaque condition manquante, une par une ⇒ jamais S
     //   C-3 le geste FAIRE SORTIR ouvre la fiche de CE labo
-    //   K1-K5 L2-b, `CauseDuRefus` (`cook_blocker`), au repos seulement : NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ ni A1, ni A2,
-    //       ni A3 (S reste) ; non lue ⇒ la règle du stock
+    //   K1-K5 L2-b, `CauseDuRefus` (`cook_blocker`), au repos seulement : NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire sans liste ⇒ ni A1,
+    //       ni A2, ni A3 (S reste) ; non lue ⇒ la règle du stock
+    //   P1-P5 palier C3 : secondaire manquant ⇒ A4 « Il manque un ingrédient au labo », qui ouvre la FICHE ; couverts ⇒ A1 ou rien ;
+    //       montée `IN_PROGRESS` ⇒ ni A2 ni A3 ; S aussi à IDLE ; la source réseau lit la liste et la montée
     //   K6  TD-1937 : PRIMARY, commande en route ET une livraison passée, au repos ⇒ A2 ; cause non lue ⇒ aucune ligne de labo
     //   K7-K8 `cook_blocker` se lit sur le DTO precursors, puis par `SourceDeLaSuiteReseau.Lire` (écouteur local)
     //   C4-7 `garnet_salt` se nomme ; la source réseau retient le bâtiment que ㉚ retient (raffinerie seule ; labo avant une presse)
@@ -241,7 +243,6 @@ namespace MafiaCleanCity.Shell.Tests
                 { "dealers non lus", e => e.Dealers = null },
                 { "dealer au repos", e => e.Dealers[0].activity_band = "IDLE" },
                 { "dealer retiré", e => e.Dealers[0].withdrawn = true },
-                { "cuisson IDLE", e => e.Cuisson = "IDLE" },
                 { "cuisson en cours", e => e.Cuisson = "MID" },
                 { "cuisson non lue", e => e.Cuisson = null },
                 { "pas de labo", e => e.LaboId = null },
@@ -371,6 +372,122 @@ namespace MafiaCleanCity.Shell.Tests
             finally { ecouteur.Close(); }
         }
 
+        // ── Palier C3 ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+        // Contrôles positifs (spec C3), chacun doit rougir : décider par la liste sans la cause ⇒ P2 (palier 1) ; ouvrir ㉚ depuis la
+        // ligne d'ingrédient ⇒ P1 ; ignorer `equipment_upgrade_state` ⇒ P3 (et P5 par la source réseau).
+
+        private static SecondaryPrecursorDto Secondaire(string type, bool suffit = false, bool enRoute = false) =>
+            new SecondaryPrecursorDto { precursor_type = type, enough_for_batch = suffit, has_pending_order = enRoute };
+
+        private static SecondaryPrecursorDto[] UnManque() => new[] { Secondaire("THALMITE", suffit: true), Secondaire("GARNET_SALT") };
+
+        private static EtatDeLaSuite AvecListe(string cause, string stock, SecondaryPrecursorDto[] liste, bool enRoute = false,
+            string cuisson = "IDLE")
+        {
+            EtatDeLaSuite e = Bloque(cause, stock, cuisson, enRoute); e.Secondaires = liste;
+            return e;
+        }
+
+        [Test]
+        public void P1_SecondaireManquant_LaLigneDIngredient_OuvreLaFiche_JamaisLAppro()
+        {
+            foreach (string cause in new[] { "THALMITE", "GARNET_SALT" })
+                foreach (string cuisson in new[] { "IDLE", "DONE" })
+                    foreach (string stock in new[] { "NONE", "LOW" })
+                        foreach (bool enRoute in new[] { false, true })
+                            Assert.AreEqual("A4", DuLabo(AvecListe(cause, stock, UnManque(), enRoute, cuisson)), $"{cause} {cuisson} {stock} {enRoute}");
+
+            LigneDeLaSuite a = LaSuite.Lignes(AvecListe("THALMITE", "LOW", UnManque())).First();
+            Assert.AreEqual("Il manque un ingrédient au labo", a.Titre);
+            Assert.AreEqual("Sans lui, rien ne cuit.", a.Phrase);
+            Assert.AreEqual("Commander", a.MotDuGeste);
+            Assert.AreEqual(GesteDeLaSuite.CommanderSurLaFiche, a.Geste);
+
+            var nav = new NavigateurQuiMonte();
+            try
+            {
+                MonoBehaviour ouvert = LaSuitePanelController.OuvrirPar(nav, a.Geste, "labo-7");
+                Assert.IsInstanceOf<MafiaCleanCity.Operational.BuildingCardController>(ouvert, "la fiche, jamais ㉚");
+                Assert.AreEqual("labo-7", ((MafiaCleanCity.Operational.BuildingCardController)ouvert).BuildingId);
+                Assert.AreEqual(1, nav.Montes.Count);
+            }
+            finally { foreach (GameObject g in nav.Montes) Object.DestroyImmediate(g); }
+        }
+
+        [Test]
+        public void P2_Palier1_CauseNone_DeuxEntreesInsuffisantes_A3_AucuneLigneDIngredient()
+        {
+            var deux = new[] { Secondaire("THALMITE"), Secondaire("GARNET_SALT") };
+            Assert.AreEqual("A3", DuLabo(AvecListe("NONE", "LOW", deux)));
+            foreach (string cause in new[] { "NONE", "PRIMARY", null, "", "INCONNUE" })
+                Assert.IsFalse(Ids(AvecListe(cause, "LOW", deux)).Contains("A4"), $"cause « {cause} » : la liste seule ne décide pas");
+            Assert.IsNull(DuLabo(AvecListe("THALMITE", "LOW", deux, cuisson: "MID")), "hors repos la cause ne décide rien");
+        }
+
+        [Test]
+        public void P2bis_SecondairesCouverts_A1SeulementEtagereVideSansCommande()
+        {
+            var listes = new[]
+            {
+                new[] { Secondaire("THALMITE", enRoute: true), Secondaire("GARNET_SALT", enRoute: true) },
+                new[] { Secondaire("THALMITE", suffit: true), Secondaire("GARNET_SALT", suffit: true) },
+                new[] { Secondaire("THALMITE", suffit: true), Secondaire("GARNET_SALT", enRoute: true) },
+            };
+            foreach (SecondaryPrecursorDto[] liste in listes)
+            {
+                Assert.AreEqual("A1", DuLabo(AvecListe("THALMITE", "NONE", liste)), "étagère vide, primaire pas en route");
+                Assert.IsNull(DuLabo(AvecListe("THALMITE", "NONE", liste, enRoute: true)), "primaire en route : aucune ligne");
+                Assert.IsNull(DuLabo(AvecListe("THALMITE", "LOW", liste)), "étagère garnie : aucune ligne");
+            }
+            Assert.IsNull(DuLabo(AvecListe("THALMITE", "NONE", new SecondaryPrecursorDto[0])), "liste vide : comme avant");
+        }
+
+        [Test]
+        public void P3_MonteeEnCours_NiA2NiA3_LeResteDemeure()
+        {
+            EtatDeLaSuite Montee(EtatDeLaSuite e, string montee = "IN_PROGRESS") { e.Montee = montee; return e; }
+
+            Assert.IsNull(DuLabo(Montee(Bloque("NONE", "LOW"))), "pas de « Cuire »");
+            Assert.IsNull(DuLabo(Montee(Bloque("NONE", "NONE", enRoute: true))), "pas de « lancez la cuisson »");
+            Assert.IsNull(DuLabo(Montee(Bloque("NONE", "NONE", "MID", enRoute: true))), "ni hors repos");
+            Assert.AreEqual("A1", DuLabo(Montee(Bloque("PRIMARY", "NONE"))), "commander marche pendant la montée");
+            Assert.AreEqual("A4", DuLabo(Montee(AvecListe("THALMITE", "LOW", UnManque()))));
+            Assert.AreEqual("S", DuLabo(Montee(MarchandiseAuLabo())));
+            foreach (string montee in new[] { null, "", "AVAILABLE", "AT_MAX", "NOT_APPLICABLE" })
+            {
+                Assert.AreEqual("A3", DuLabo(Montee(Bloque("NONE", "LOW"), montee)), $"« {montee} » : inchangé");
+                Assert.AreEqual("A2", DuLabo(Montee(Bloque("NONE", "NONE", "MID", enRoute: true), montee)), $"« {montee} » : inchangé");
+            }
+        }
+
+        [Test]
+        public void P4_IdleEtMedium_LaLigneFaireSortir()
+        {
+            EtatDeLaSuite e = MarchandiseAuLabo(); e.Cuisson = "IDLE"; e.Caisses = "MEDIUM";
+            Assert.AreEqual("S", LaSuite.Lignes(e).First().Id);
+        }
+
+        [UnityTest]
+        public IEnumerator P5_LaSourceReseauLitLesSecondairesEtLaMontee()
+        {
+            const string precurseurs = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"precursor_type\":\"PYRALIN\",\"stock_band\":\"LOW\"," +
+                "\"cook_blocker\":\"THALMITE\",\"secondary_precursors\":[{\"precursor_type\":\"THALMITE\",\"has_pending_order\":false," +
+                "\"enough_for_batch\":false}]}}}";
+            const string fiche = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"equipment_upgrade_state\":\"IN_PROGRESS\"}}}";
+            HttpListener ecouteur = Ecouter(out string url);
+            try
+            {
+                Servir(ecouteur, precurseurs: precurseurs, fiche: fiche);
+                EtatDeLaSuite e = null;
+                yield return new SourceDeLaSuiteReseau { BaseUrl = url }.Lire("jeton", false, lu => e = lu);
+                Assert.IsNotNull(e);
+                Assert.AreEqual("IN_PROGRESS", e.Montee);
+                Assert.AreEqual(1, e.Secondaires.Length);
+                Assert.AreEqual("A4", DuLabo(e));
+            }
+            finally { ecouteur.Close(); }
+        }
+
         [Test]
         public void C47_LeSelDeGrenat_SeNomme()
         {
@@ -419,7 +536,7 @@ namespace MafiaCleanCity.Shell.Tests
         /// <summary>Les routes que la source lit pour le labo ; toute autre rend 503 (sa donnée reste non lue). `servis` : les bâtiments
         /// de me/buildings ; `cuisine` : le seul dont la route `lab/:id` répond.</summary>
         private static void Servir(HttpListener ecouteur, string servis = "{\"building\":\"b-lab\",\"operational_type\":\"lab\"}",
-            string cuisine = "b-lab")
+            string cuisine = "b-lab", string precurseurs = CorpsDesPrecurseurs, string fiche = null)
         {
             ecouteur.BeginGetContext(ar =>
             {
@@ -430,18 +547,19 @@ namespace MafiaCleanCity.Shell.Tests
                     string chemin = ctx.Request.Url.AbsolutePath;
                     if (chemin == "/v1/operational/lab/" + cuisine)
                         reponse = "{\"payload\":{\"data\":{\"building\":\"" + cuisine + "\",\"cook_stage_band\":\"IDLE\"}}}";
+                    if (chemin == "/v1/operational/building/" + cuisine) reponse = fiche;
                     switch (chemin)
                     {
                         case "/v1/progression": reponse = "{\"payload\":{\"data\":{\"vocabulary_tier\":1}}}"; break;
                         case "/v1/me/buildings": reponse = "{\"payload\":{\"data\":{\"buildings\":[" + servis + "]}}}"; break;
-                        case "/v1/operational/precursors": reponse = CorpsDesPrecurseurs; break;
+                        case "/v1/operational/precursors": reponse = precurseurs; break;
                     }
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse ?? "");
                     ctx.Response.StatusCode = reponse == null ? 503 : 200;
                     ctx.Response.ContentType = "application/json";
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
                     ctx.Response.Close();
-                    Servir(ecouteur, servis, cuisine);
+                    Servir(ecouteur, servis, cuisine, precurseurs, fiche);
                 }
                 catch (Exception) { }   // écouteur fermé : fin du test
             }, null);
@@ -493,6 +611,7 @@ namespace MafiaCleanCity.Shell.Tests
             LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.Blanchir, "labo-1");
             LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.Cuire, null);
             LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.Aucun, "labo-1");
+            LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.CommanderSurLaFiche, "labo-1");
             CollectionAssert.AreEqual(new[]
             {
                 typeof(MafiaCleanCity.Operational.ChaineDApproScreenController),
@@ -500,7 +619,8 @@ namespace MafiaCleanCity.Shell.Tests
                 typeof(SellingScreenController), typeof(SellingScreenController),
                 typeof(LieutenantScreenController),
                 typeof(MafiaCleanCity.Operational.FiliereScreenController),
-            }, nav.Montes, "㉚ · ② (avec son labo, jamais sans) · ㉟ · ㉟ · ⑧ · ㊵ — et rien pour « aucun »");
+                typeof(MafiaCleanCity.Operational.BuildingCardController),
+            }, nav.Montes, "㉚ · ② (avec son labo, jamais sans) · ㉟ · ㉟ · ⑧ · ㊵ — rien pour « aucun » — puis ② (ingrédient)");
         }
 
         [Test]
