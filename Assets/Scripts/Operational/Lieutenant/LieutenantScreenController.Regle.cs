@@ -520,8 +520,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     Ecrire(rang.transform, "RegleTexte", (i + 1) + ". " + Phrase(v, s, g), 15, TextPrimary);
                 else if (!string.IsNullOrEmpty(r.source_text))
                 {
-                    Ecrire(rang.transform, "RegleTexte", (i + 1) + ". " + Libelle.Gabarit("regle.liste.regle_avancee", "Règle avancée"), 15, TextPrimary);
-                    Ecrire(rang.transform, "RegleScript", r.source_text, 13, DesignTokens.Current.onSurfaceSecondaryAlt).richText = false;
+                    // « Relire » : la phrase quand elle est sûre, sinon le nom, l'action si elle est connue et la priorité servie.
+                    string dit = RuleModel.PhraseDe(r.source_text) ?? string.Join(" · ", new[]
+                    {
+                        Libelle.Gabarit("regle.liste.regle_avancee", "Règle avancée"),
+                        RuleModel.ActionDe(r.source_text),
+                        MotDePriorite(r.priority),
+                    }.Where(x => x != null));
+                    Ecrire(rang.transform, "RegleTexte", (i + 1) + ". " + dit, 15, TextPrimary);
                 }
                 else
                     Ecrire(rang.transform, "RegleTexte", Libelle.Gabarit("regle.liste.ligne_non_lisible",

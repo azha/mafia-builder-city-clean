@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
+using MafiaCleanCity.Shell;
 
 namespace MafiaCleanCity.Operational.Lieutenant
 {
@@ -29,7 +31,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public string triggerKind; // "STATE" | "EVENT" — the trigger primitive (07 §GrammarPrimitiveEnum Tier 1).
         public string field;       // the trigger field/event-type — a COOK whitelist key ("cook_idle" | "heat").
         public string comparator;  // "==" | "!=" | ">=" | "<=" | ">" | "<" — a CompareOp the parser accepts.
-        public string value;       // the comparison literal — "true"/"false" for a bool field, a number for a numeric one.
+        public string value;       // the comparison literal — "true"/"false" for a bool field, a number for a numeric one (money: CENTS).
         public string action;      // "EXECUTE_DEFAULT" | "PAUSE_OPS" — the action atom (no-arg, Tier 1).
         public int priority;       // the @priority integer (within [PriorityMin, PriorityMax]).
 
@@ -64,15 +66,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
     public class FieldSpec
     {
         public readonly string Key;            // the canonical DSL field name (e.g. "cook_idle", "heat").
-        public readonly string Label;          // a human label for the dropdown (e.g. "Cook idle", "Heat").
         public readonly string TriggerKind;    // the trigger primitive this field is read through — "STATE" | "EVENT".
         public readonly bool IsBool;           // true → a bool toggle (value "true"/"false"); false → a numeric input.
         public readonly string[] Comparators;  // the comparator set offered for this field (parser-accepted CompareOps).
 
-        public FieldSpec(string key, string label, string triggerKind, bool isBool, string[] comparators)
+        public FieldSpec(string key, string triggerKind, bool isBool, string[] comparators)
         {
             Key = key;
-            Label = label;
             TriggerKind = triggerKind;
             IsBool = isBool;
             Comparators = comparators;
@@ -128,30 +128,30 @@ namespace MafiaCleanCity.Operational.Lieutenant
             {
                 ["COOK"] = new[]
                 {
-                    new FieldSpec("cook_idle", "Cook idle", "STATE", isBool: true, comparators: BoolComparators),
-                    new FieldSpec("heat", "Heat", "EVENT", isBool: false, comparators: NumberComparators),
+                    new FieldSpec("cook_idle", "STATE", isBool: true, comparators: BoolComparators),
+                    new FieldSpec("heat", "EVENT", isBool: false, comparators: NumberComparators),
                 },
                 ["SECURITY"] = new[]
                 {
-                    new FieldSpec("building_damaged", "Building damaged", "STATE", isBool: true, comparators: BoolComparators),
+                    new FieldSpec("building_damaged", "STATE", isBool: true, comparators: BoolComparators),
                 },
                 ["BOOKKEEPER"] = new[]
                 {
-                    new FieldSpec("wallet_cents", "Wallet cents", "STATE", isBool: false, comparators: NumberComparators),
+                    new FieldSpec("wallet_cents", "STATE", isBool: false, comparators: NumberComparators),
                 },
                 ["LOGISTICS"] = new[]
                 {
-                    new FieldSpec("source_has_product", "Source has product", "STATE", isBool: true, comparators: BoolComparators),
+                    new FieldSpec("source_has_product", "STATE", isBool: true, comparators: BoolComparators),
                 },
                 ["LAUNDERING"] = new[]
                 {
-                    new FieldSpec("safehouse_filled", "Safehouse filled", "STATE", isBool: true, comparators: BoolComparators),
-                    new FieldSpec("node_has_capacity", "Node has capacity", "STATE", isBool: true, comparators: BoolComparators),
+                    new FieldSpec("safehouse_filled", "STATE", isBool: true, comparators: BoolComparators),
+                    new FieldSpec("node_has_capacity", "STATE", isBool: true, comparators: BoolComparators),
                 },
                 ["DISTRIBUTION"] = new[]
                 {
-                    new FieldSpec("dealer_float_cents", "Dealer float cents", "STATE", isBool: false, comparators: NumberComparators),
-                    new FieldSpec("safehouse_headroom_cents", "Safehouse headroom cents", "STATE", isBool: false, comparators: NumberComparators),
+                    new FieldSpec("dealer_float_cents", "STATE", isBool: false, comparators: NumberComparators),
+                    new FieldSpec("safehouse_headroom_cents", "STATE", isBool: false, comparators: NumberComparators),
                 },
             };
 
@@ -374,8 +374,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // Clés en `Libelle.Gabarit` à clé LITTÉRALE (`garde-population-cles.py`). La saisie et le DSL ne changent pas.
 
         /// <summary>Le SEUL passage d'un nom de champ vers l'écran (boutons, aperçu, clause). Un champ oui/non dit sa phrase
-        /// entière dans la polarité `vrai` ; un champ numérique l'ignore. Les trois champs d'argent gardent `spec.Label`
-        /// (lot argent) ; hors palette : « type inconnu ». `cook_idle` VRAI est le labo à l'ARRÊT.</summary>
+        /// entière dans la polarité `vrai` ; un champ numérique l'ignore. Hors palette : « type inconnu ». `cook_idle` VRAI est
+        /// le labo à l'ARRÊT.</summary>
         public static string MotDuChamp(string cle, bool vrai)
         {
             string champ = (cle ?? string.Empty).Trim();
@@ -397,10 +397,18 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_commerce_ecran_a_encore_de_la_place", "le commerce-écran a encore de la place")
                     : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.le_commerce_ecran_est_plein", "le commerce-écran est plein");
                 case "heat": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.la_chaleur", "la chaleur");
-                default:
-                    FieldSpec spec = FieldByKey(champ);
-                    return spec != null ? spec.Label : MafiaCleanCity.I18n.Repli.Type(champ);
+                case "wallet_cents": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.votre_portefeuille", "votre portefeuille");
+                case "dealer_float_cents": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.la_caisse_du_dealer", "la caisse du dealer");
+                case "safehouse_headroom_cents": return MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.la_place_libre_dans_la_planque", "la place libre dans la planque");
+                default: return MafiaCleanCity.I18n.Repli.Type(champ);
             }
+        }
+
+        /// <summary>Les champs dont le modèle et le DSL comptent en centimes, et l'écran en unités.</summary>
+        public static bool EstArgent(string cle)
+        {
+            string champ = (cle ?? string.Empty).Trim();
+            return champ == "wallet_cents" || champ == "dealer_float_cents" || champ == "safehouse_headroom_cents";
         }
 
         /// <summary>La polarité d'un champ oui/non : « != true » dit la même chose que « == false ».</summary>
@@ -426,7 +434,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         /// <summary>L'aperçu d'une règle, dans la phrase servie `famille.regle.apercu`. Exemples (replis) :
         ///   « Si le labo ne cuit pas, faire comme d’habitude (priorité 10). »
-        ///   « Si la chaleur ≥ 0.5, suspendre les opérations (priorité 100). »</summary>
+        ///   « Si la chaleur ≥ 0,5, suspendre les opérations (priorité 100). »</summary>
         public static string PreviewRule(RuleRow r)
         {
             if (r == null) return string.Empty;
@@ -445,7 +453,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             FieldSpec spec = FieldByKey((champ ?? string.Empty).Trim());
             if (spec != null && spec.IsBool) return MotDuChamp(champ, Polarite(champ, comparateur, valeur));
-            return $"{MotDuChamp(champ, true)} {ComparatorWord(comparateur)} {NormalizeLiteral(champ, valeur)}".TrimEnd();
+            string brut = NormalizeLiteral(champ, valeur);
+            string montre = EstArgent(champ) ? Argent.AuCentime(brut) : SaisieDecimale.AvecSeparateur(brut, Argent.LocaleCourante);
+            if (string.IsNullOrEmpty(montre)) montre = Argent.Absent;
+            return $"{MotDuChamp(champ, true)} {ComparatorWord(comparateur)} {montre}";
         }
 
         // La clause AND_IF de l'aperçu ("" quand il n'y en a pas).
@@ -464,6 +475,68 @@ namespace MafiaCleanCity.Operational.Lieutenant
                         { "zone", MotDeLaZone(r.condPeerZone) },
                     });
             return string.Empty;
+        }
+
+        // --- « Relire » : la tranche servie d'une règle avancée, dite en phrase -------------------------------------
+
+        // La forme EXACTE de `SerializeRule`, sur la tranche entière.
+        private static readonly Regex Forme = new Regex(
+            @"^WHEN (?<t>STATE|EVENT)\((?<f>[a-z_]+),(?<c>==|=|!=|>=|<=|>|<),(?<v>[^,() ]+)\)"
+            + @"(?: AND_IF (?:(?<k>MY_STATE)\(|(?<k>PEER_STATE)\((?<r>[a-z_]+)(?:@(?<z>[a-z_]+))?,)(?<cf>[a-z_]+),(?<cc>==|=|!=|>=|<=|>|<),(?<cv>[^,() ]+)\))?"
+            + @" THEN (?<a>[A-Z_]+) @(?<p>[0-9]+);\z");
+
+        /// <summary>La phrase d'une tranche, ou null dès qu'on n'est pas sûr de tout dire. Jamais un `RuleRow` : rien ne peut la
+        /// verser dans les règles de l'éditeur.</summary>
+        public static string PhraseDe(string tranche)
+        {
+            string texte = (tranche ?? string.Empty).Trim();
+            Match m = Forme.Match(texte);
+            if (!m.Success || !int.TryParse(m.Groups["p"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int priorite))
+                return null;
+            var r = new RuleRow(m.Groups["t"].Value, m.Groups["f"].Value, m.Groups["c"].Value, m.Groups["v"].Value, m.Groups["a"].Value, priorite);
+            FieldSpec spec = FieldByKey(r.field);
+            if (!Actions.Contains(r.action) || spec == null || spec.TriggerKind != r.triggerKind
+                || !SeDit(spec, r.comparator, r.value)) return null;
+
+            if (m.Groups["k"].Success)
+            {
+                r.condKind = m.Groups["k"].Value;
+                r.condField = m.Groups["cf"].Value;
+                r.condComparator = m.Groups["cc"].Value;
+                r.condValue = m.Groups["cv"].Value;
+                FieldSpec condition = FieldByKey(r.condField);
+                if (r.condKind == "PEER_STATE")
+                {
+                    r.condPeerRole = m.Groups["r"].Value.ToUpperInvariant();
+                    r.condPeerZone = m.Groups["z"].Success ? m.Groups["z"].Value : "same_zone";
+                    // `FieldsFor` rend la palette du cuisinier à un rôle inconnu : le rôle se vérifie d'abord.
+                    if (!Archetypes.Contains(r.condPeerRole) || !PeerZones.Contains(r.condPeerZone)) return null;
+                    condition = FieldByKey(r.condPeerRole, r.condField);
+                }
+                // Une condition se lit dans `state` seul : la chaleur (EVENT) n'y est pas (TD-2324).
+                if (condition == null || condition.TriggerKind != "STATE" || !SeDit(condition, r.condComparator, r.condValue))
+                    return null;
+            }
+
+            string[] lue = RegleSource.Signatures(texte), ecrite = RegleSource.Signatures(SerializeRule(r));
+            return lue.Length == 1 && ecrite.Length == 1 && lue[0] == ecrite[0] ? PreviewRule(r) : null;
+        }
+
+        // Le comparateur est du jeu du champ (`=` vaut `==`) et la valeur de son type.
+        private static bool SeDit(FieldSpec spec, string comparateur, string valeur)
+        {
+            if (!spec.Comparators.Contains(comparateur == "=" ? "==" : comparateur)) return false;
+            if (spec.IsBool) return valeur == "true" || valeur == "false";
+            if (EstArgent(spec.Key)) return Regex.IsMatch(valeur, @"^[0-9]+\z") && Argent.AuCentime(valeur) != null;
+            return Regex.IsMatch(valeur, @"^-?[0-9]+(\.[0-9]+)?\z");
+        }
+
+        /// <summary>L'action d'une tranche qui ne se dit pas en phrase ; null hors de <see cref="Actions"/> (jamais le jeton brut).</summary>
+        public static string ActionDe(string tranche)
+        {
+            string code = Regex.Replace(tranche ?? string.Empty, @"//[^\n]*|\{\{.*?\}\}", " ");
+            string action = Regex.Match(code, @"\bTHEN\s+([A-Z_]+)\b").Groups[1].Value;
+            return Actions.Contains(action) ? ActionWord(action) : null;
         }
 
         // Comparator → a readable symbol/word for the preview (the math symbols read clearer than "==").

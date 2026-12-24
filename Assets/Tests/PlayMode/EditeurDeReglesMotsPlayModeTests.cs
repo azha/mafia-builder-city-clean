@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -11,11 +12,12 @@ using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational.Lieutenant;
+using MafiaCleanCity.Shell;
 using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.CityMap.Tests
 {
-    // L'éditeur de règles parle au joueur (C4-3a, C4-3b). Le back est un écouteur HTTP local : il prouve ce que l'écran REND, pas que le back sert ces corps.
+    // L'éditeur de règles parle au joueur (C4-3a, C4-3b, C4-3c). Le back est un écouteur HTTP local : il prouve ce que l'écran REND, pas que le back sert ces corps.
     //   M1  6 métiers × paliers 1 et 2 × éditeur et mode ordre : aucun jeton de grammaire sur les boutons ni à l'écran
     //   M2  contrôle : un « COOK » injecté sur un bouton est vu par le même balayage
     //   M3  hors palette / hors liste d'actions : « type inconnu », jamais la clé brute
@@ -27,6 +29,9 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M9  catalogue à sentinelles : aucun mot de l'éditeur ni de « Ce qu'il fera » ne s'écrit hors du catalogue (contrôle : « Cook idle »)
     //   M10 1080 de large : aucun libellé de l'éditeur tronqué, ligne de palier comprise
     //   M11 la fiche d'un autre métier réaligne les règles en cours ; le même métier relu ne reconstruit rien
+    //   M12 argent TAPÉ, règle et condition : unités à l'écran, centimes au DSL posté, refus = vide ; langue du jeu ≠ culture de l'appareil
+    //   M13 la chaleur : séparateur de la langue du jeu au champ et à l'aperçu, point au DSL
+    //   M14 « Relire » : une phrase quand c'est sûr, sinon « Règle avancée · action · Priorité »
     [Category("EcranRegleLieutenant")]
     public class EditeurDeReglesMotsPlayModeTests
     {
@@ -36,10 +41,13 @@ namespace MafiaCleanCity.CityMap.Tests
         private volatile int palier = 1;
         private volatile bool refuser = true;
         private volatile string rangees = "";   // les rangées servies de « Ce qu'il fera »
+        private volatile string corpsPoste = "";
+        private CultureInfo cultureDuRun;
 
         [SetUp]
         public void SetUp()
         {
+            cultureDuRun = CultureInfo.CurrentCulture;
             I18nCatalog.Oublier();
             I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
             {
@@ -55,6 +63,7 @@ namespace MafiaCleanCity.CityMap.Tests
             LogAssert.ignoreFailingMessages = false;
             Fermer();
             I18nCatalog.Oublier();
+            CultureInfo.CurrentCulture = cultureDuRun;
         }
 
         private void Fermer()
@@ -98,6 +107,7 @@ namespace MafiaCleanCity.CityMap.Tests
                     case "POST /v1/lieutenants/lt-1/behavior-script/validate":
                     case "POST /v1/lieutenants/lt-1/behavior-script":
                     case "POST /v1/lieutenants/lt-1/standing-order":
+                        corpsPoste = new System.IO.StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8).ReadToEnd();
                         statut = refuser ? 422 : 200;
                         reponse = refuser ? Refus : Data("{\"valid\":true}");
                         break;
@@ -161,14 +171,10 @@ namespace MafiaCleanCity.CityMap.Tests
                     foreach (string jeton in surBouton)
                         if (Legende(b).Contains(jeton)) vus.Add("Cycle_" + tag + " porte « " + jeton + " »");
             foreach (TextMeshProUGUI t in ctl.GetComponentsInChildren<TextMeshProUGUI>())
-                foreach (string jeton in new[] { "REROUTE_TO", "SEQ", "script de conduite", "§script-brut" })
+                foreach (string jeton in new[] { "REROUTE_TO", "SEQ", "AND_IF", "script de conduite", "§script-brut" })
                     if (t.text.IndexOf(jeton, StringComparison.OrdinalIgnoreCase) >= 0) vus.Add(t.name + " porte « " + jeton + " »");
-            // `AND_IF` borné à l'éditeur : « Ce qu'il fera » montre encore le script brut d'une règle avancée (lot « Relire »).
             foreach (TextMeshProUGUI t in Editeur(ctl).GetComponentsInChildren<TextMeshProUGUI>())
-            {
-                if (t.text.Contains("AND_IF")) vus.Add(t.name + " porte « AND_IF »");
                 if (t.text == "Diagnostics") vus.Add("l'intertitre « Diagnostics » est revenu");
-            }
             return vus;
         }
 
@@ -403,7 +409,8 @@ namespace MafiaCleanCity.CityMap.Tests
         public IEnumerator M9_AucunMotHorsDuCatalogue_EditeurEtCeQuIlFera()
         {
             rangees = "{\"index\":0,\"kind\":\"AVANCEE\",\"priority\":5,\"source_text\":\"§script-brut\"},"
-                + "{\"index\":1,\"kind\":\"INDETERMINE\",\"priority\":5,\"source_text\":\"\"}";
+                + "{\"index\":1,\"kind\":\"INDETERMINE\",\"priority\":5,\"source_text\":\"\"},"
+                + "{\"index\":2,\"kind\":\"AVANCEE\",\"priority\":5,\"source_text\":\"WHEN STATE(wallet_cents,>=,1250) THEN PAUSE_OPS @5;\"}";
 
             // 1er passage, catalogue vide : relever les clés que ces écrans demandent.
             Libelle.RemettreLesCompteurs();
@@ -478,6 +485,141 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("false", ctl.Rules[0].value);
         }
 
+        // ----- l'argent et « Relire » (C4-3c)
+
+        [UnityTest]
+        public IEnumerator M12_LArgentTape_EnUnites_PartEnCentimes([Values("fr", "en")] string langue)
+        {
+            I18nCatalog.ChargerPourTest(langue, new Dictionary<string, string>());
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(langue == "fr" ? "en-US" : "fr-FR");
+            archetype = "BOOKKEEPER"; palier = 2; refuser = false;
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            yield return ctl.RefreshProgression();
+            ctl.SetRules(new List<RuleRow>
+            {
+                new RuleRow("STATE", "wallet_cents", ">=", "0", "EXECUTE_DEFAULT", 50)
+                    { condKind = "MY_STATE", condField = "wallet_cents", condComparator = ">=", condValue = "0" },
+            });
+            yield return null;
+
+            foreach ((string tape, string centimes) in new[]
+            {
+                ("12,50", "1250"), ("12.50", "1250"), ("1 2,5", "1250"), ("500", "50000"),
+                ("12.505", ""), ("1,000", ""), ("1,250.50", ""), ("1e3", ""), ("12;50", ""), ("-5", ""),
+            })
+            {
+                Taper(ctl, "ValueInput", tape);
+                Taper(ctl, "CondValueInput", tape);
+                Assert.AreEqual(centimes, ctl.Rules[0].value, tape);
+                Assert.AreEqual(centimes, ctl.Rules[0].condValue, tape);
+                string mot = "votre portefeuille ≥ " + (Argent.AuCentime(centimes, langue) ?? "—");
+                Assert.AreEqual("Si " + mot + ", et seulement si " + mot + ", faire comme d’habitude (priorité 50).", Apercu(ctl), tape);
+                yield return ctl.ValidateRules();
+                StringAssert.Contains("STATE(wallet_cents,>=," + centimes + ") AND_IF MY_STATE(wallet_cents,>=," + centimes + ")", corpsPoste, tape);
+            }
+
+            // Relu : des unités, au séparateur de la langue du jeu.
+            foreach ((string centimes, string relu) in new[] { ("50000", "500"), ("1205", langue == "fr" ? "12,05" : "12.05") })
+            {
+                ctl.Rules[0].value = ctl.Rules[0].condValue = centimes;
+                ctl.SetRules(new List<RuleRow>(ctl.Rules));
+                yield return null;
+                Assert.AreEqual(relu, Champ(ctl, "ValueInput").text);
+                Assert.AreEqual(relu, Champ(ctl, "CondValueInput").text);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator M13_LaChaleur_SeparateurDuJeu_PointAuDsl([Values("fr", "en")] string langue)
+        {
+            I18nCatalog.ChargerPourTest(langue, new Dictionary<string, string>());
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(langue == "fr" ? "en-US" : "fr-FR");
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            ctl.SetRules(new List<RuleRow> { new RuleRow("EVENT", "heat", ">=", "0", "PAUSE_OPS", 10) });
+            yield return null;
+            string attendu = langue == "fr" ? "0,5" : "0.5";
+
+            foreach (string tape in new[] { "0,5", "0.5", ",5" })
+            {
+                Taper(ctl, "ValueInput", tape);
+                Assert.AreEqual("0.5", ctl.Rules[0].value, tape);
+                StringAssert.Contains("la chaleur ≥ " + attendu + ",", Apercu(ctl), tape);
+            }
+            ctl.SetRules(new List<RuleRow>(ctl.Rules));
+            yield return null;
+            Assert.AreEqual(attendu, Champ(ctl, "ValueInput").text);
+        }
+
+        [TestCase("12.505", "")]
+        [TestCase("79228162514264337593543950335", "")]
+        [TestCase("1234567890123456789012345678901234567890", "")]
+        [TestCase("92233720368547758.08", "")]
+        [TestCase("92233720368547758.07", "9223372036854775807")]
+        [TestCase("-5", "")]
+        [TestCase(".", "")]
+        [TestCase("１２", "")]
+        public void M12_LaConversionSeule(string saisie, string centimes) => Assert.AreEqual(centimes, SaisieDecimale.VersCentimes(saisie));
+
+        [TestCase("WHEN EVENT(heat,>=,0.50) THEN PAUSE_OPS @100;", "Si la chaleur ≥ 0,50, suspendre les opérations (priorité 100).")]
+        [TestCase("WHEN STATE(cook_idle,=,true) THEN EXECUTE_DEFAULT @10;", "Si le labo ne cuit pas, faire comme d’habitude (priorité 10).")]
+        [TestCase("WHEN STATE(wallet_cents,<,1250) THEN PAUSE_OPS @10;", "Si votre portefeuille < 12,50\u202f€, suspendre les opérations (priorité 10).")]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@same_zone,cook_idle,!=,true) THEN PAUSE_OPS @9;", "(Cuisinier, dans ma zone)")]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(security@same_building,building_damaged,==,true) THEN PAUSE_OPS @9;", "dans mon bâtiment")]
+        // Null : forme, signature, action, champ, déclencheur, comparateur, types, rôle, zone, condition.
+        [TestCase("WHEN STATE(cook_idle, ==, true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) THEN PAUSE_OPS @9; // note", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) THEN REROUTE_TO @9;", null)]
+        [TestCase("WHEN STATE(regime_pressure_band,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN EVENT(cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,>=,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,TRUE) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(wallet_cents,>=,12.50) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN EVENT(heat,>=,chaud) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF MY_STATE(heat,>=,0.5) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(muscle,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(COOK,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@ailleurs,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(security,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        public void M14_Relire(string tranche, string phrase)
+        {
+            string lue = RuleModel.PhraseDe(tranche);
+            if (phrase == null) Assert.IsNull(lue);
+            else StringAssert.Contains(phrase, lue);
+        }
+
+        [UnityTest]
+        public IEnumerator M14_CeQuIlFera_PhraseOuRegleAvancee()
+        {
+            rangees = "{\"index\":0,\"kind\":\"AVANCEE\",\"priority\":5,\"source_text\":\"WHEN EVENT(heat,>=,0.5) THEN PAUSE_OPS @5;\"},"
+                + "{\"index\":1,\"kind\":\"AVANCEE\",\"priority\":7,\"source_text\":\"WHEN STATE(regime_pressure_band,==,HIGH) THEN PAUSE_OPS @7;\"},"
+                + "{\"index\":2,\"kind\":\"AVANCEE\",\"priority\":8,\"source_text\":\"WHEN STATE(cook_idle,==,true) THEN REROUTE_TO @8;\"}";
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "1. Si la chaleur ≥ 0,5, suspendre les opérations (priorité 5).",
+                "2. Règle avancée · suspendre les opérations · Priorité 7",
+                "3. Règle avancée · Priorité 8",
+            }, ctl.GetComponentsInChildren<TextMeshProUGUI>().Where(t => t.name == "RegleTexte").Select(t => t.text).ToArray());
+        }
+
+        private static TMP_InputField Champ(LieutenantScreenController ctl, string nom) =>
+            ctl.GetComponentsInChildren<TMP_InputField>().Single(c => c.name == nom);
+
+        // Par la FRAPPE, caractère par caractère : `.text` ne passe pas par `onValidateInput`.
+        private static void Taper(LieutenantScreenController ctl, string nom, string frappe)
+        {
+            TMP_InputField champ = Champ(ctl, nom);
+            champ.text = "";
+            champ.stringPosition = 0;
+            champ.caretPosition = 0;
+            foreach (char c in frappe) champ.ProcessEvent(new Event { type = EventType.KeyDown, character = c });
+            Assert.AreEqual(frappe.Replace(" ", ""), champ.text, "seules les espaces tombent à la frappe");
+        }
+
         /// <summary>6 métiers × paliers 1 et 2, les règles de <see cref="Regles"/> : `voir` à chaque état rendu.</summary>
         private IEnumerator Parcourir(LieutenantScreenController ctl, Action voir)
         {
@@ -493,17 +635,15 @@ namespace MafiaCleanCity.CityMap.Tests
                 }
         }
 
-        /// <summary>Les textes actifs qui gardent une lettre une fois ôtés les sentinelles et les trois champs d'argent (lot argent).
-        /// `RegleScript` est le script brut d'une règle avancée (lot « Relire »).</summary>
+        /// <summary>Les textes actifs qui gardent une lettre une fois ôtées les sentinelles.</summary>
         private static List<string> MotsHorsCatalogue(LieutenantScreenController ctl, string[] sentinelles)
         {
             var vus = new List<string>();
             foreach (string section in new[] { "BuilderSection", "RegleSection" })
                 foreach (TextMeshProUGUI t in Section(ctl, section).GetComponentsInChildren<TextMeshProUGUI>())
                 {
-                    if (t.name == "RegleScript") continue;
                     string reste = t.text;
-                    foreach (string mot in sentinelles.Concat(new[] { "Wallet cents", "Dealer float cents", "Safehouse headroom cents" }))
+                    foreach (string mot in sentinelles)
                         reste = reste.Replace(mot, "");
                     if (reste.Any(char.IsLetter)) vus.Add(section + "/" + t.name + " : « " + t.text + " »");
                 }

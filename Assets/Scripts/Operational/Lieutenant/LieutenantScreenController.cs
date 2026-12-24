@@ -3837,7 +3837,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     if (preview != null) preview.text = RuleModel.PreviewRule(rule);
                 });
 
-                TMP_InputField input = AddNumberInput(controls.transform, rule.value, v =>
+                TMP_InputField input = AddNumberInput(controls.transform, rule.field, rule.value, v =>
                 {
                     rule.value = v;
                     if (preview != null) preview.text = RuleModel.PreviewRule(rule);
@@ -4001,7 +4001,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                     refreshPreview();
                 });
 
-                TMP_InputField input = AddNumberInput(row.transform, rule.condValue, v => { rule.condValue = v; refreshPreview(); });
+                TMP_InputField input = AddNumberInput(row.transform, rule.condField, rule.condValue, v => { rule.condValue = v; refreshPreview(); });
                 input.gameObject.name = "CondValueInput";
             }
         }
@@ -4126,10 +4126,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
             return b;
         }
 
-        // A numeric TMP_InputField for a numeric field's value. onChanged fires per keystroke; the model stores the raw text
-        // (the backend judges validity — a non-numeric value still serializes + returns a diagnostic).
-        private TMP_InputField AddNumberInput(Transform parent, string initial, UnityEngine.Events.UnityAction<string> onChanged)
+        // A numeric TMP_InputField for a numeric field's value. onChanged fires per keystroke with the DSL value (money: cents);
+        // the field shows units with the game language's separator. A refused entry gives "" (the backend then rejects the rule).
+        private TMP_InputField AddNumberInput(Transform parent, string champ, string valeur, UnityEngine.Events.UnityAction<string> onChanged)
         {
+            bool argent = RuleModel.EstArgent(champ);
+            string locale = MafiaCleanCity.Shell.Argent.LocaleCourante;
+            string initial = argent ? SaisieDecimale.DepuisCentimes(valeur, locale) : SaisieDecimale.AvecSeparateur(valeur, locale);
             GameObject go = NewUI("Value", parent);
             Image img = go.AddComponent<Image>();
             img.color = DesignTokens.Current.lieutenantMutedDeep;
@@ -4138,14 +4141,17 @@ namespace MafiaCleanCity.Operational.Lieutenant
             TMP_InputField input = go.AddComponent<TMP_InputField>();
             input.contentType = TMP_InputField.ContentType.DecimalNumber;
 
-            TextMeshProUGUI text = NewText("Text", go.transform, initial ?? string.Empty, 13, TextAlignmentOptions.Left);
+            // `DecimalNumber` seul jette le séparateur qui n'est pas celui de l'appareil : « 12,50 » deviendrait 1250.
+            input.onValidateInput = (_, __, c) => SaisieDecimale.Frappe(c);
+
+            TextMeshProUGUI text = NewText("Text", go.transform, initial, 13, TextAlignmentOptions.Left);
             text.color = TextPrimary;
             text.richText = false;
             Stretch((RectTransform)text.transform, new Vector2(8, 2), new Vector2(-8, -2));
 
             input.textComponent = text;
-            input.text = initial ?? string.Empty;
-            input.onValueChanged.AddListener(v => onChanged(v));
+            input.text = initial;
+            input.onValueChanged.AddListener(v => onChanged(argent ? SaisieDecimale.VersCentimes(v) : SaisieDecimale.VersNombre(v)));
             return input;
         }
 
