@@ -929,6 +929,10 @@ namespace MafiaCleanCity.Shell
             }
             else if (EchecDeDemarrage.transform.GetSiblingIndex() != ContentSlot.childCount - 1)
                 EchecDeDemarrage.transform.SetAsLastSibling();   // rien ne le recouvre
+            // Un canvas trié (la feuille de la Filière) passerait devant quel que soit son rang. Rien à rendre : toute sortie de
+            // l'écran remonte l'écran courant ou rejoue le lancement.
+            foreach (Canvas c in ContentSlot.GetComponentsInChildren<Canvas>(true))
+                if (c.overrideSorting) c.overrideSorting = false;
         }
 
         // Les trois verrous : le retour (`ProchainRetour`), le bandeau (action de tête et annonce), la barre d'onglets.
@@ -995,6 +999,7 @@ namespace MafiaCleanCity.Shell
             UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
             CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
             remonterLaRacine = null;                      // et rien à remonter : une reprise tardive rebâtirait l'écran fermé
+            surimpressionsALaRacine = SurimpressionsMontees;   // ni rien à dépiler : le retour monterait la carte sans jeton
             CityTabDistrictId = -1;
         }
 
@@ -1383,6 +1388,10 @@ namespace MafiaCleanCity.Shell
                 issue.Refresh = null;   // l'issue survit dans `DerniereIssueDuCompte` : le refresh_token n'y reste pas
                 repriseDeSession?.Oublier();
             }
+            // La fin du lancement appartient à SA session : coffre fermé ou lancement rejoué pendant une attente ⇒ elle s'arrête là, sans
+            // consommer `relanceApresFermeture`. Lue APRÈS la pose : un compte neuf jette tout, et change l'époque.
+            int epoqueDuLancement = sessionRenouvelable.Epoque;
+            bool Perime() => this == null || sessionRenouvelable.Epoque != epoqueDuLancement;
             SessionOpenDto dto = null;
             string sessionErr = null;
             // B4 — au démarrage à froid : l'ouverture habituelle, puis, si le jour de la famille a changé (ou, en repli, si l'absence
@@ -1391,7 +1400,7 @@ namespace MafiaCleanCity.Shell
             HorodatageDeSortie.Effacer();
             retourDu = remonteeDue = false;   // le lancement joue la séquence d'un retour qui l'attendait
             yield return CycleDeSession.AuDemarrage(t, Transport(), sortie, Horloge(), d => dto = d, e => sessionErr = e);
-            if (this == null) yield break;
+            if (Perime()) yield break;
 
             // ⛔⛔ LE DICTIONNAIRE S'AMORCE ICI, UNE FOIS, AVANT TOUT RENDU — et c'est une mesure du
             // chantier B, pas une préférence : sur SEPT écrans convertis à `Libelle`, **ZÉRO**
@@ -1409,10 +1418,10 @@ namespace MafiaCleanCity.Shell
             if (!string.IsNullOrEmpty(t))
             {
                 yield return LireLaLangueDuCompte(t);   // avant l'amorce : la langue du compte choisit le bundle
-                if (this == null) yield break;
+                if (Perime()) yield break;
                 yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(
                     new MafiaCleanCity.I18n.I18nClient { BaseUrl = baseUrl }, t);
-                if (this == null) yield break;
+                if (Perime()) yield break;
                 // La GÉNÉRATION au moment de l'amorçage — la grandeur qu'une garde peut lire pour
                 // savoir si un écran a été monté AVANT. Un booléen « chargé » ne le dirait pas :
                 // il est vrai aussi quand on l'amorce trop tard. Même patron que
@@ -1423,7 +1432,7 @@ namespace MafiaCleanCity.Shell
             if (dto != null)
             {
                 yield return PublierOuverture(t, dto);
-                if (this == null) yield break;
+                if (Perime()) yield break;
             }
             else
             {
@@ -1497,7 +1506,7 @@ namespace MafiaCleanCity.Shell
                 //      les mêmes, et la première est VRAIE dans le cas exact qu'on veut exclure.
                 //    ⚠️ `UneSurimpressionAEteMontee` ne pouvait pas servir : le shell vient de le
                 //      mettre à vrai en montant l'Accueil. D'où la génération.
-                if (this == null) yield break; // shell torn down mid-fetch
+                if (Perime()) yield break; // shell torn down mid-fetch
                 if (CurrentTab == Tab.Empire && MontagesEffectues == generation) MonterPanneauxAccueil(dto);
                 // ㉕ (spec 2026-11-12-tutoriel-ouverture-auto) — le tutoriel s'ouvre SEUL, une fois par exécution du lancement : D1 régime
                 // Appareil seulement (le compte de démo a un `next_tutorial_id` non nul et poserait un voile opaque sur 36 suites), D2 le
@@ -1507,7 +1516,7 @@ namespace MafiaCleanCity.Shell
                 {
                     TutorielData etatTuto = null;
                     yield return (SourceDuTutorielPourTest ?? new SourceDuTutorielReseau { BaseUrl = baseUrl }).Lire(t, e => etatTuto = e);
-                    if (this == null) yield break;
+                    if (Perime()) yield break;
                     // le monde a-t-il bougé pendant l'aller-retour ? (même question que la garde des panneaux, plus haut)
                     if (etatTuto != null && CurrentTab == Tab.Empire && MontagesEffectues == generation
                         && TutorialScreenController.LeconMontrable(etatTuto, out _) != null)
@@ -1525,13 +1534,13 @@ namespace MafiaCleanCity.Shell
             yield return world.GetDistrictHeat(HeatProbeDistrictId, t,
                 heat => PublishCitywideHeat(heat.citywide_bucket),
                 errMsg => Debug.LogWarning($"[AppShell] sonde heat (best-effort) échouée : {errMsg}"));
-            if (this == null) yield break;
+            if (Perime()) yield break;
             // ①-3 (lot F) — le 1ᵉʳ rapport OUVERT, UNE fois par session : la route ne sert que les ouverts. Best-effort,
             // comme la sonde : un échec laisse le rapport muet, jamais un bandeau inventé.
             yield return new MafiaCleanCity.Operational.Autonomy.AutonomyClient { BaseUrl = baseUrl }.GetReports(t,
                 rapports => { nomDuRapport = AnnonceDuBandeau.NomDuPremierRapport(rapports, out idDuRapport); PoserPastilleFamille(rapports); },
                 (code, msg) => Debug.LogWarning($"[AppShell] rapports d'autonomie (best-effort) : {code} {msg}"));
-            if (this == null) yield break;
+            if (Perime()) yield break;
             // ①-3 — le premier bandeau de la session : la ville si elle chauffe, sinon la 1ʳᵉ carte de la file, sinon le
             // rapport. Jamais la descente ici : l'`escalated` de la sonde est celui d'un district que le joueur ne regarde pas.
             AnnoncerAuBandeau(false, null);
