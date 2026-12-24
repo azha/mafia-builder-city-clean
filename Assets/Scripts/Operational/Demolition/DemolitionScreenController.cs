@@ -497,7 +497,7 @@ namespace MafiaCleanCity.Operational
             string sous = MafiaCleanCity.I18n.Libelle.Gabarit("demolition.ecran.n_endroits_se_genent",
                     "{n, plural, =0 {Aucun endroit ne se gêne.} one {Un endroit en gêne un autre.} other {# endroits se gênent entre eux.}}",
                     new System.Collections.Generic.Dictionary<string, string> { { "n", noeuds.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
-            if (noeuds > 0) sous += " Chacun coûte un peu de ce que les autres rapportent.";
+            if (noeuds > 0) sous += " " + Bloc("Chacun coûte un peu de ce que les autres rapportent.");
             NouveauTexte(q.transform, "Sous", sous,
                 Px(CssGlobSous), DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
 
@@ -543,7 +543,7 @@ namespace MafiaCleanCity.Operational
                                 : Bloc("aucun site trouvé"),
                             !possible, false,
                             possible ? (System.Action)(() => StartCoroutine(OuvrirFiche(batimentVise))) : null);
-            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), DeuxPoints(refusAffiche));
         }
 
         /// <summary>La liste des sites, et le COÛT du seul chemin joueur qui y mène. Elle n'est pas
@@ -674,7 +674,7 @@ namespace MafiaCleanCity.Operational
             {
                 // un refus remplace la suite de la phrase : seul le fragment en emphase est alors repris de la phrase servie
                 Couper("{La fiche n’est pas lisible} — on n’a pas eu de réponse.", out string avant, out string gras, out string apres);
-                ConstruireRien(zoneCentrale, gras, refusAffiche != null ? " : " + refusAffiche : apres, avant);
+                ConstruireRien(zoneCentrale, gras, refusAffiche != null ? DeuxPoints(refusAffiche) : apres, avant);
             }
             else
             {
@@ -717,7 +717,7 @@ namespace MafiaCleanCity.Operational
                 ConstruireRien(pied, gras, apres, avant);
             }
 
-            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), DeuxPoints(refusAffiche));
         }
 
         /// <summary>`.dm-fiche` — la fiche cartonnée : crème sur fond sombre, dos brun à gauche,
@@ -798,10 +798,10 @@ namespace MafiaCleanCity.Operational
                 vv.childControlWidth = true; vv.childControlHeight = true;
                 vv.childForceExpandWidth = true; vv.childForceExpandHeight = false;
                 verdict.GetComponent<LayoutElement>();
-                NouveauTexte(verdict.transform, "Titre", Lib("Il vous coûte plus qu'il ne vous rapporte."),
+                NouveauTexte(verdict.transform, "Titre", Lib("Il vous coûte plus qu’il ne vous rapporte."),
                              Px(CssVerdictTitre), DemolitionResolvers.VerdictEncre,
                              DesignTokens.Current.primaryFont).fontStyle = FontStyles.Bold;
-                NouveauTexte(verdict.transform, "Sous", Lib("Le garder, c'est payer pour gêner les autres."),
+                NouveauTexte(verdict.transform, "Sous", Lib("Le garder, c’est payer pour gêner les autres."),
                              Px(CssVerdictSous), DemolitionResolvers.VerdictSous,
                              DesignTokens.Current.primaryFont);
             }
@@ -833,10 +833,10 @@ namespace MafiaCleanCity.Operational
         private void RendreParcelle(bool fermee)
         {
             if (fermee)
-                EcrireTete("Cette offre est fermée", "On a trop attendu, ou quelqu'un l'a prise avant.");
+                EcrireTete(Bloc("Cette offre est fermée"), Bloc("On a trop attendu, ou quelqu’un l’a prise avant."));
             else
-                EcrireTete("La parcelle est libre",
-                           "Deux offres, classées. Elles ne restent pas ouvertes longtemps.");
+                EcrireTete(Bloc("La parcelle est libre"),
+                           Bloc("Deux offres, classées. Elles ne restent pas ouvertes longtemps."));
 
             GameObject parc = NouveauUI("Parcelle", zoneCentrale);
             Image fondParc = AjouterImage(parc);   // `.dm-parcelle{background:#1c1e19}`, le pointillé par-dessus
@@ -881,7 +881,7 @@ namespace MafiaCleanCity.Operational
                 Px(CssParcTitre), DemolitionResolvers.ParcelleEncre, DesignTokens.Current.hudSerifFont);
             pb.fontStyle = FontStyles.Bold; pb.alignment = TextAlignmentOptions.Center;
             TextMeshProUGUI pi = NouveauTexte(parc.transform, "Sous",
-                "ce qu'il y avait là n'y est plus.", Px(CssParcSous),
+                Bloc("ce qu’il y avait là n’y est plus."), Px(CssParcSous),
                 DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
             pi.alignment = TextAlignmentOptions.Center;
             Espaceur(zoneCentrale, CssParcBas - CssOffreBas);
@@ -891,15 +891,15 @@ namespace MafiaCleanCity.Operational
             vt.padding = new RectOffset(0, 0, 0, PxTrait(CssTitronBas));
             vt.childControlWidth = true; vt.childControlHeight = true;
             vt.childForceExpandWidth = true; vt.childForceExpandHeight = false;
-            NouveauTexte(titron.transform, "Texte", Lib("CE QU'ON PEUT Y METTRE"), Px(CssTitron),
+            NouveauTexte(titron.transform, "Texte", Lib("CE QU’ON PEUT Y METTRE"), Px(CssTitron),
                          DemolitionResolvers.Muet, DesignTokens.Current.primaryFont)
                 .characterSpacing = 22f;
 
             ReplacementOptionDto[] offres = DernieresOffres != null ? DernieresOffres.options : null;
             if (offres == null || offres.Length == 0)
             {
-                ConstruireRien(zoneCentrale, "Plus aucune offre",
-                    " — elles se ferment (prises, expirées, retirées). Ce n'est pas une liste qui attend.");
+                Couper("{Plus aucune offre} — elles se ferment (prises, expirées, retirées). Ce n’est pas une liste qui attend.", out string avant, out string gras, out string apres);
+                ConstruireRien(zoneCentrale, gras, apres, avant);
             }
             else
             {
@@ -912,26 +912,25 @@ namespace MafiaCleanCity.Operational
             // ⛔ D9 — jeton dépensé, une offre non exemptée est un refus CERTAIN (409 STRUCTURAL_CAP_EXHAUSTED, mesuré par un juge ⊥ ; il fermait les deux
             //    offres avant le correctif du back) : le geste s'éteint, et sa RAISON suit le même prédicat, par offre (`JetonManque`).
                 ReplacementOptionDto autre = PremiereOffreOuverte(offres, 2);
-                ConstruireGeste(pied, "PRENDRE L'AUTRE",
+                ConstruireGeste(pied, Bloc("PRENDRE L’AUTRE"),
                                 JetonManque(autre) ? JetonDejaPris()
-                                : autre != null ? Argent.Suivi("tant qu'elle est encore là", autre.acquisition_price_cents) : "il n'en reste aucune",
+                                : autre != null ? Argent.Suivi(Bloc("tant qu’elle est encore là"), autre.acquisition_price_cents) : Bloc("il n’en reste aucune"),
                                 autre == null || JetonManque(autre), false,
                                 autre != null && !JetonManque(autre)
                                     ? (System.Action)(() => StartCoroutine(Prendre(autre))) : null);
-                ConstruireRien(pied, "se ferme",
-                    " — prise, expirée, ou retirée. Ce n'est pas une liste qui attend.",
-                    "Une offre de remplacement ");
+                Couper("Une offre de remplacement {se ferme} — prise, expirée, ou retirée. Ce n’est pas une liste qui attend.", out string avant, out string gras, out string apres);
+                ConstruireRien(pied, gras, apres, avant);
             }
             else
             {
                 Dit(pied, "demolition.dit.deux_propositions_la_premiere_est_mieux_placee_elles_ne_resteront_pas_sur_la_table",
                     "{nom}\u00A0: «\u00A0Deux propositions. La première est mieux placée. Elles ne resteront pas sur la table.\u00A0»", Locuteur(Roster, null, DerniereFriction?.speaker));
                 ReplacementOptionDto premiere = PremiereOffreOuverte(offres, 1);
-                ConstruireGeste(pied, "PRENDRE LA PREMIÈRE",
+                ConstruireGeste(pied, Bloc("PRENDRE LA PREMIÈRE"),
                                 JetonManque(premiere) ? JetonDejaPris()
                                 : premiere != null
                                     ? Argent.Suivi(DemolitionResolvers.NomDeType(premiere.candidate_building_type), premiere.acquisition_price_cents)
-                                    : "il n'en reste aucune",
+                                    : Bloc("il n’en reste aucune"),
                                 premiere == null || JetonManque(premiere), false,
                                 premiere != null && !JetonManque(premiere)
                                     ? (System.Action)(() => StartCoroutine(Prendre(premiere))) : null);
@@ -939,15 +938,20 @@ namespace MafiaCleanCity.Operational
             string reste = Argent.AvecLeReste(null, SoldeApresGesteCents);
             if (reste != null) ConstruireRien(pied, reste, "");
 
-            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), DeuxPoints(refusAffiche));
         }
 
         /// <summary>« Parcelle libre — {district}, îlot {n} » (cadres 83/84) ; le district n'est dit que si le site rasé dans cette session est bien celui-là.</summary>
         private string TitreDeParcelle()
         {
-            if (blocLibere <= 0) return "Parcelle libre";
+            if (blocLibere <= 0) return Bloc("Parcelle libre");
             bool connu = batimentVise != null && batimentVise.block_id == blocLibere && !string.IsNullOrEmpty(batimentVise.district_name);
-            return connu ? $"Parcelle libre — {batimentVise.district_name}, îlot {blocLibere}" : $"Parcelle libre — îlot {blocLibere}";
+            var p = new System.Collections.Generic.Dictionary<string, string>
+                { { "ilot", blocLibere.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "district", batimentVise?.district_name } };
+            return connu
+                ? MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.parcelle_libre_batimentvise_district_name_ilot_bloclibere",
+                    "Parcelle libre — {district}, îlot {ilot}", p)
+                : MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.parcelle_libre_ilot_bloclibere", "Parcelle libre — îlot {ilot}", p);
         }
 
         private static ReplacementOptionDto PremiereOffreOuverte(ReplacementOptionDto[] offres, int rang)
@@ -1010,7 +1014,7 @@ namespace MafiaCleanCity.Operational
             // ⛔ Ce que l'offre PROJETTE vient du corps, pas d'une phrase écrite d'avance : la
             // maquette met « proche des routes déjà tenues », que rien ne sert. Deux bandes le
             // disent honnêtement.
-            string proj = o.projected == null ? "projection non servie"
+            string proj = o.projected == null ? Bloc("projection non servie")
                 : DemolitionResolvers.PhraseDeRendement(o.projected.output_value_bucket)
                   + " · " + DemolitionResolvers.PhraseDeFriction(o.projected.friction_load_bucket);
             NouveauTexte(q.transform, "Sous", proj, Px(CssOffreSous),
@@ -1031,7 +1035,7 @@ namespace MafiaCleanCity.Operational
             ht.childForceExpandWidth = false; ht.childForceExpandHeight = false;
             tag.AddComponent<LayoutElement>().flexibleWidth = 0f;
             TextMeshProUGUI tt = NouveauTexte(tag.transform, "Texte",
-                fermee ? "DÉJÀ PRISE" : premiere ? "LE MIEUX PLACÉ" : "AUTRE OPTION",
+                fermee ? Bloc("DÉJÀ PRISE") : premiere ? Bloc("LE MIEUX PLACÉ") : Bloc("AUTRE OPTION"),
                 Px(CssTagCorps), teinte, DesignTokens.Current.primaryFont);
             tt.fontStyle = FontStyles.Bold;
             tt.characterSpacing = 12f;   // .tag{letter-spacing:.8px} sur 6,6px
@@ -1055,9 +1059,10 @@ namespace MafiaCleanCity.Operational
         {
             Vider(zoneCentrale);
             Vider(pied);
-            EcrireTete("L'état de la friction n'a pas répondu",
-                       "On n'a pas pu lire ce que vous tenez. Rien n'a été changé.");
-            ConstruireRien(zoneCentrale, "Raison", " : " + (DerniereErreur ?? "inconnue"));
+            EcrireTete(Bloc("L’état de la friction n’a pas répondu"),
+                       MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.on_n_a_pas_pu_lire_ce_que_vous_tenez_rien_n_a_ete_change",
+                           "On n’a pas pu lire ce que vous tenez. Rien n’a été changé."));
+            ConstruireRien(zoneCentrale, Bloc("Raison"), DeuxPoints(DerniereErreur ?? Bloc("inconnue")));
         }
 
         // ═══ Gestes ══════════════════════════════════════════════════════════════════════════
@@ -1186,6 +1191,20 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le titre de la fiche cartonnée (cadre 80) : « {enseigne} — {district}, îlot {n} », sur deux lignes s'il le faut.</summary>
         private static string TitreDeFiche(DistrictBuildingDto b)
         {
+            // La phrase entière servie par le back (`game.fiction.building.name[.rang]`, la clé du corps), dans la langue du joueur ; le
+            // recollage ci-dessous n'est que le repli : clé non servie, enseigne ou district absent, rang attendu et pas reçu.
+            BuildingNameParamsDto pr = b?.name_i18n?.@params;
+            if (pr != null && !string.IsNullOrEmpty(pr.enseigne) && MafiaCleanCity.I18n.I18nCatalog.Connait(b.name_i18n.key))
+            {
+                string district = string.IsNullOrEmpty(pr.district) ? b.district_name : pr.district;
+                bool rangManque = string.IsNullOrEmpty(pr.rang) && MafiaCleanCity.I18n.I18nCatalog.PorteLeTrou(b.name_i18n.key, "rang");
+                if (!string.IsNullOrEmpty(district) && !rangManque)
+                    return MafiaCleanCity.I18n.I18nCatalog.Traduire(b.name_i18n.key, new System.Collections.Generic.Dictionary<string, string>
+                    {
+                        { "enseigne", pr.enseigne }, { "district", district }, { "rang", pr.rang ?? "" },
+                        { "block", string.IsNullOrEmpty(pr.block) ? b.block_id.ToString(System.Globalization.CultureInfo.InvariantCulture) : pr.block },
+                    });
+            }
             string lieu = LieuDuSite(b);
             return lieu.Length > 0 ? NomDuSite(b) + " — " + lieu : NomDuSite(b);
         }
@@ -1528,6 +1547,11 @@ namespace MafiaCleanCity.Operational
 
         private static string Bloc(string litteral) =>
             MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", litteral);
+
+        /// <summary>La suite « : motif » derrière un mot en gras (refus, panne) : la ponctuation suit la langue.</summary>
+        private static string DeuxPoints(string motif) =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.deux_points_motif", "\u00A0: {motif}",
+                new System.Collections.Generic.Dictionary<string, string> { { "motif", motif } });
 
         private static string PlusDeDecision() =>
             MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.plus_de_decision_aujourd_hui", "décision de structure déjà prise");
@@ -1882,7 +1906,8 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireRapport(b))
             {
-                case Rapport.Poor:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "poor", "il coûte plus qu’il ne rapporte");
+                // la phrase graduée « poor » a sa clé (non servie) ; son repli est le mot déjà servi pour la même phrase, l'anglais compris
+                case Rapport.Poor:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "poor", MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "il coûte plus qu’il ne rapporte"));
                 case Rapport.Fair:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "fair", "il gêne au moins autant qu’il rapporte");
                 case Rapport.Good:      return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "good", "il rapporte plus qu’il ne gêne");
                 case Rapport.Excellent: return MafiaCleanCity.I18n.Libelle.ParValeur("demolition", "rapport", "excellent", "il rapporte bien plus qu’il ne gêne");

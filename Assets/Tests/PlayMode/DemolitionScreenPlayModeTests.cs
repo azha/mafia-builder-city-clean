@@ -456,6 +456,56 @@ namespace MafiaCleanCity.Operational.Tests
             Verifier("la décision de structure du jour");
         }
 
+        /// <summary>Sur une valeur SERVIE et en anglais : le fragment anglais entre accolades sort en gras, aucune accolade à l'écran. Et le
+        /// titre de fiche est la phrase servie par la clé du corps (rang compris) ; sans district, ou rang attendu et absent, le recollage.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Anglais_LeGrasSurvit_EtLeTitreDeFicheEstServi()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "demolition.bloc.plus_aucune_offre_elles_se_ferment_prises_expirees_retirees_ce_n_est_pas_une_liste_qui_attend",
+                  "{No offer left} — they close (taken, expired, pulled). This is not a list that waits." },
+                { "demolition.bloc.une_offre_de_remplacement_se_ferme_prise_expiree_ou_retiree_ce_n_est_pas_une_liste_qui_attend",
+                  "A replacement offer {is closing} — taken, expired, or pulled. This is not a list that waits." },
+                { "game.fiction.building.name", "{enseigne} — {district}, block {block}" },
+                { "game.fiction.building.name.rang", "{enseigne} — {district}, block {block}, no. {rang}" },
+            });
+            var friction = new GetFrictionStateResponseDto { friction_bucket = "light" };
+            var ecran = MonterEcran();
+            string[] Textes() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+
+            ecran.RendrePourTest(friction, offres: new GetFrictionReplacementOptionsResponseDto { options = new ReplacementOptionDto[0] });
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Fermee);
+            yield return null;
+            foreach (string fragment in new[] { "No offer left", "is closing" })
+                Assert.IsTrue(Textes().Any(t => t.Contains(fragment + "</color></b>")), "emphase absente : " + fragment + " — " + string.Join(" | ", Textes()));
+            Assert.IsEmpty(Textes().Where(t => t.IndexOf('{') >= 0 || t.IndexOf('}') >= 0).ToArray(), "accolade à l'écran");
+
+            IEnumerator Fiche(string cle, string district, string rang, string attendu)
+            {
+                var site = new DistrictBuildingDto
+                {
+                    building = "b", block_id = 1604, district_name = district,
+                    name_i18n = new BuildingNameI18nDto
+                    {
+                        key = cle,
+                        @params = new BuildingNameParamsDto { enseigne = "Skeld Print", district = district, block = "4", rang = rang },
+                    },
+                };
+                var fiche = FicheDe("fair", null);
+                fiche.decommission_cost_bucket = "cheap";   // la fiche affichée lit la bande de coût
+                ecran.RendrePourTest(friction, fiche: fiche, batiments: new[] { site }, jetonDepense: false);
+                ecran.AllerA(DemolitionScreenController.EtatEcran.Fiche);
+                yield return null;
+                CollectionAssert.Contains(Textes(), attendu, cle);
+            }
+            yield return Fiche("game.fiction.building.name", "Les Friches", null, "Skeld Print — Les Friches, block 4");
+            yield return Fiche("game.fiction.building.name.rang", "Les Friches", "2", "Skeld Print — Les Friches, block 4, no. 2");
+            yield return Fiche("game.fiction.building.name.rang", "Les Friches", null, "Skeld Print — Les Friches, îlot 4");
+            yield return Fiche("game.fiction.building.name", null, null, "Skeld Print — îlot 4");
+        }
+
         // ═══ O13 — la phrase graduée et le prix sur la liste ═══
 
         private static DistrictBuildingDto[] QuatreSites() => Enumerable.Range(1, 4).Select(i => new DistrictBuildingDto
