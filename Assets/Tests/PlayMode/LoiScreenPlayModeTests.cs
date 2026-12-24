@@ -101,6 +101,48 @@ namespace MafiaCleanCity.Operational.Tests
                 string.Join(", ", nonMaskable));
         }
 
+        // ═══ L'ouverture à 1080×1920 (design `2026-12-24-coupe-ouverture.md` §5-§6) ═══════════════════════════════════════
+
+        /// <summary>« AFFAIRES » remonte de 51 u à 1920 (et seulement là) : distance de haut à haut `Affaires` − `Corps`, dans l'écran,
+        /// inset du shell publié, liste au repos, parloir vide. ⛔ Les valeurs sont CALCULÉES depuis le code et les métriques des
+        /// fontes, jamais encore jouées. Au-dessus de 16:9, en u : 43 (marge) + 94,5 (roster vide) + 51,2 + 773,2 (titron, 3 cartes de
+        /// 161,4, avertissement de 170,8, 4 écarts de 21,3) + 51,2 = 1013,2 ; à 1920 : −17 (marge 43 → 26) − 34,1 (2 écarts) = 962,1.</summary>
+        [UnityTest]
+        public IEnumerator Ouverture_AffairesRemonteDe51u_A1920Seulement()
+        {
+            var mesures = new Dictionary<int, float>();
+            foreach (var (hauteurPx, attendu) in new[] { (1920, 962.1f), (1921, 1013.2f), (2400, 1013.2f) })
+            {
+                var tel = new TelephoneDebout(hauteurPx);
+                try
+                {
+                    tel.Monter<LoiScreenController>().RendrePourTest(Etat());
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    yield return null;
+                    RectTransform racine = tel.AssertPose("LoiRoot");
+                    Transform corps = racine.Find("Corps"), affaires = racine.Find("Corps/Contenu/Affaires");
+                    Assert.IsNotNull(affaires, "anti-vacuité : le bloc des affaires est posé");
+                    mesures[hauteurPx] = HautDans(tel.Cadre, (RectTransform)corps) - HautDans(tel.Cadre, (RectTransform)affaires);
+                    Assert.AreEqual(attendu, mesures[hauteurPx], 1f, $"Affaires − Corps à 1080×{hauteurPx}");
+                }
+                finally
+                {
+                    tel.Dispose();
+                    MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, 0f);   // un global qui fuit
+                }
+                yield return null;
+            }
+            Assert.AreEqual(51f, mesures[1921] - mesures[1920], 1f, "le seuil : 51 u de moins à 1920 qu'à 1921");
+        }
+
+        private static float HautDans(RectTransform repere, RectTransform rt)
+        {
+            var coins = new Vector3[4];
+            rt.GetWorldCorners(coins);
+            return repere.InverseTransformPoint(coins[1]).y;
+        }
+
         // ═══ 2. LA CAPTURE HORS SHELL A ÉTÉ RETIRÉE — mesurée VIDE, et sa garde la certifiait ═
         //
         // ⛔⛔ Ce que le gabarit posait ici photographiait un écran NON MONTÉ et NON CHARGÉ :

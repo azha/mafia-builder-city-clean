@@ -114,11 +114,13 @@ namespace MafiaCleanCity.Operational
         // ── Géométrie de la maquette, en px CSS — lue dans `generateur-demol.py`.
         private const float CssMargeH        = 13f;
         private const float CssTetePadHaut   = 11f;
+        private const float CssTetePadHautCourt = 7f;   // à l'ouverture sous 16:9 (`PoserLesMargesDOuverture`)
         private const float CssTetePadBas    = 9f;
         private const float CssTeteTitre     = 12f;
         private const float CssTeteSous      = 7f;
         private const float CssTeteEcart     = 4f;
         private const float CssBodyPadHaut   = 10f;
+        private const float CssBodyPadHautCourt = 6f;
         private const float CssTitron        = 6.6f;
         private const float CssTitronBas     = 7f;
         private const float CssFichePadX     = 11f;   // .dm-fiche{padding:10px 11px 11px}
@@ -1242,6 +1244,31 @@ namespace MafiaCleanCity.Operational
             ConstruireTete(corpsGo.transform);
             zoneCentrale = ConstruireZoneCentrale(corpsGo.transform);
             pied = ConstruirePied(corpsGo.transform);
+
+            racine.AddComponent<RappelAuRedimensionnement>().Quand = PoserLesMargesDOuverture;
+            PoserLesMargesDOuverture();
+        }
+
+        // ═══ L'ouverture à 1080×1920 (design `2026-12-24-coupe-ouverture.md` §5) ════════════
+
+        private VerticalLayoutGroup pileDeTete, pileDeZone;
+
+        /// <summary>Sous le shell et à 16:9 ou plus court, les marges hautes de la tête et du corps se resserrent : les rangées de sites
+        /// restent au-dessus du pli. Au-dessus du seuil, et hors shell, rien ne change. Le seuil est recopié (TD-2174).</summary>
+        private void PoserLesMargesDOuverture()
+        {
+            if (pileDeTete == null || pileDeZone == null) return;
+            Rect r = racinePleinEcran.rect;
+            bool court = ShellChrome.TopInsetPx > 0f && r.width >= 1f && r.height >= 1f && r.height <= r.width * 16f / 9f + 0.5f;
+            PoserLaMargeHaute(pileDeTete, PxTrait(court ? CssTetePadHautCourt : CssTetePadHaut));
+            PoserLaMargeHaute(pileDeZone, PxTrait(court ? CssBodyPadHautCourt : CssBodyPadHaut));
+        }
+
+        private static void PoserLaMargeHaute(VerticalLayoutGroup pile, int haut)
+        {
+            if (pile.padding.top == haut) return;
+            pile.padding.top = haut;
+            LayoutRebuilder.MarkLayoutForRebuild((RectTransform)pile.transform);
         }
 
         private void ConstruireTete(Transform parent)
@@ -1253,6 +1280,7 @@ namespace MafiaCleanCity.Operational
             v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH),
                                        PxTrait(CssTetePadHaut), PxTrait(CssTetePadBas));
             v.spacing = Px(CssTeteEcart);
+            pileDeTete = v;
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             titreTete = NouveauTexte(go.transform, "Titre", "", Px(CssTeteTitre),
@@ -1310,6 +1338,7 @@ namespace MafiaCleanCity.Operational
 
             VerticalLayoutGroup v = contenu.AddComponent<VerticalLayoutGroup>();
             v.padding = new RectOffset(PxTrait(CssMargeH), PxTrait(CssMargeH), PxTrait(CssBodyPadHaut), 0);
+            pileDeZone = v;
             v.spacing = Px(CssOffreBas);
             v.childAlignment = TextAnchor.UpperCenter;
             v.childControlWidth = true; v.childControlHeight = true;

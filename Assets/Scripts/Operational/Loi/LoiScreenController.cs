@@ -1135,8 +1135,9 @@ namespace MafiaCleanCity.Operational
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero; contenuRt.offsetMax = Vector2.zero;
             VerticalLayoutGroup pile = contenuGo.AddComponent<VerticalLayoutGroup>();
-            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(10f), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`, + 1 CSS mesuré sur la référence (juge C1)
-            pile.spacing = Px(12f);
+            pile.padding = new RectOffset(PxTrait(14f), PxTrait(14f), PxTrait(CssCorpsHaut), PxTrait(14f));   // `.pl-body{padding:10px 13px 0}`, + 1 CSS mesuré sur la référence (juge C1)
+            pile.spacing = Px(CssEcartDesBlocs);
+            pileDuContenu = pile;
             pile.childControlWidth = true; pile.childControlHeight = true;
             pile.childForceExpandWidth = true; pile.childForceExpandHeight = false;
             pile.childAlignment = TextAnchor.UpperCenter;
@@ -1195,6 +1196,30 @@ namespace MafiaCleanCity.Operational
             filetRt.anchoredPosition = Vector2.zero;
             filet.AddComponent<Image>().color = PiedDEcran.FiletDuBas;
             basRoot = basGo.transform;
+
+            racine.AddComponent<RappelAuRedimensionnement>().Quand = PoserLesMargesDOuverture;
+            PoserLesMargesDOuverture();
+        }
+
+        // ═══ L'ouverture à 1080×1920 (design `2026-12-24-coupe-ouverture.md` §5) ════════════════════════════════════════════════════
+
+        private const float CssCorpsHaut = 10f, CssCorpsHautCourt = 6f;
+        private const float CssEcartDesBlocs = 12f, CssEcartDesBlocsCourt = 8f;
+        private VerticalLayoutGroup pileDuContenu;
+
+        /// <summary>Sous le shell et à 16:9 ou plus court, la marge haute du contenu et l'écart des blocs se resserrent : « AFFAIRES EN
+        /// COURS » reste au-dessus du pli. Au-dessus du seuil, et hors shell, rien ne change. Le seuil est recopié (TD-2174).</summary>
+        private void PoserLesMargesDOuverture()
+        {
+            if (pileDuContenu == null) return;
+            Rect r = racinePleinEcran.rect;
+            bool court = ShellChrome.TopInsetPx > 0f && r.width >= 1f && r.height >= 1f && r.height <= r.width * 16f / 9f + 0.5f;
+            int haut = PxTrait(court ? CssCorpsHautCourt : CssCorpsHaut);
+            float ecart = Px(court ? CssEcartDesBlocsCourt : CssEcartDesBlocs);
+            if (pileDuContenu.padding.top == haut && pileDuContenu.spacing == ecart) return;
+            pileDuContenu.padding.top = haut;
+            pileDuContenu.spacing = ecart;
+            LayoutRebuilder.MarkLayoutForRebuild((RectTransform)pileDuContenu.transform);
         }
 
         private string soldeApresCents;
