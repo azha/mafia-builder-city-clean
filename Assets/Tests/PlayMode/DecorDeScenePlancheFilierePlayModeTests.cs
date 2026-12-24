@@ -21,6 +21,9 @@ namespace MafiaCleanCity.Operational.Tests
     {
         private GameObject hostGo;
 
+        // Capture déclarée `RepliLitteral` : aucun bundle ne doit traîner d'une classe précédente.
+        [SetUp] public void SansCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -99,6 +102,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, chemin);
             File.WriteAllBytes(chemin, tex.EncodeToPNG());
             Debug.Log($"[PLANCHE ㊵ décor] {largeur}×{hauteur} → {chemin}");
 

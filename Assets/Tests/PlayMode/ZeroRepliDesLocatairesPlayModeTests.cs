@@ -222,7 +222,12 @@ namespace MafiaCleanCity.Operational.Tests
         };
 
         [SetUp]
-        public void SetUp() { I18nCatalog.Oublier(); Libelle.RemettreLesCompteurs(); }
+        public void SetUp()
+        {
+            I18nCatalog.Oublier();
+            I18nCatalog.EpinglerLaLangue("fr");   // le boot du shell écrit la langue du compte : seule l'épingle y survit
+            Libelle.RemettreLesCompteurs();
+        }
 
         [TearDown]
         public void TearDown()
@@ -232,6 +237,8 @@ namespace MafiaCleanCity.Operational.Tests
             if (shellGo != null) Object.DestroyImmediate(shellGo);
             shell = null; shellGo = null;
             I18nCatalog.Oublier();
+            I18nCatalog.LeverLEpingle();
+            I18nCatalog.LocaleVoulue = "en";
             Libelle.RemettreLesCompteurs();
         }
 
@@ -265,6 +272,7 @@ namespace MafiaCleanCity.Operational.Tests
                 yield return null;
             Assert.IsTrue(I18nCatalog.Charge, "le shell n'a pas amorcé le bundle réel en 45 s — rien de ce qui suit ne vaudrait");
             Assert.Greater(I18nCatalog.NbClesServies, 400, $"le bundle ne sert que {I18nCatalog.NbClesServies} clés : la pile n'a pas l'image à jour");
+            Assert.AreEqual("fr", I18nCatalog.Locale, "l'effet de l'épingle : c'est le bundle français qui est mesuré");
 
             var horsDette = new List<string>();
             var appelsParEcran = new Dictionary<string, int>();

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -27,19 +28,45 @@ namespace MafiaCleanCity.I18n
     ///   Ce qui compte n'est pas le nombre servi, c'est le RECOUVREMENT.</summary>
     public static class I18nCatalog
     {
-        // ⛔ « fr » RÉPOND 200 ET EST ANGLAIS À 94 % — mesuré par la session back le 2026-09-02 :
-        // `?locale=fr` rend 67 clés dont **63 byte-identiques à l'anglais** ; seules les 4 `game.*`
-        // sont vraiment traduites, et une locale inconnue retombe silencieusement sur « en ».
-        // ⇒ Ne JAMAIS lire `Locale` comme « la langue est en place ». Une locale acceptée, un
-        //   corps de taille voisine et un 200 ressemblent trait pour trait à un dictionnaire
-        //   servi — c'est ce qui m'avait fait douter de mon cache plutôt que du bundle.
-        // ★ Même famille que « 67 clés servies » : le signal disponible décrit une population
-        //   qui n'est pas celle qu'on croit mesurer.
+        // ⛔ UNE LOCALE ACCEPTÉE NE PROUVE PAS UNE LANGUE EN PLACE. En septembre, le bundle français était presque entièrement de
+        // l'anglais recopié, et une locale inconnue retombe toujours en silence sur « en » : un 200 de taille voisine ressemble à un
+        // dictionnaire servi. Depuis, les deux bundles sont tenus à ensembles de clés égaux.
+        // ⇒ Ce qui décide de la langue, c'est `LocaleVoulue` (ou l'épingle d'un banc), lue dans `Amorcer`.
 
         private static readonly Dictionary<string, string> Messages = new Dictionary<string, string>();
 
         public static string Locale { get; private set; }
         public static bool Charge { get; private set; }
+
+        /// <summary>La langue que le jeu DEMANDE au prochain chargement. L'anglais est la langue du jeu, le français la 2ᵉ (ruling du
+        /// 12/11) ; c'est l'unique littéral de défaut du client. Écrite par le boot (la langue du compte), le geste de ⑲ (l'écho du
+        /// serveur) et la déconnexion — jamais remise par `Oublier()`.</summary>
+        public static string LocaleVoulue { get; set; } = "en";
+
+        /// <summary>RÉSERVÉ AUX BANCS — null en jeu. Lue DANS `Amorcer`, au point d'usage : elle gagne quel que soit l'ordre des
+        /// écritures, donc le boot du shell ne peut pas l'écraser. Seul `LeverLEpingle()` la lève, jamais `Oublier()`.</summary>
+        public static string LangueEpinglee { get; private set; }
+        public static void EpinglerLaLangue(string code) => LangueEpinglee = code;
+        public static void LeverLEpingle() => LangueEpinglee = null;
+
+        /// <summary>La langue que le jeu veut MAINTENANT : l'épingle d'un banc, sinon `LocaleVoulue`.</summary>
+        public static string LangueVoulue => LangueEpinglee ?? LocaleVoulue;
+
+        // Le code DEMANDÉ du bundle chargé (pas celui que le serveur rend) ; null si rien n'est chargé ou si le bundle est injecté.
+        private static string langueDemandee;
+        private static bool injecte;
+
+        /// <summary>Vrai si un bundle SERVI est chargé dans une autre langue que la voulue : `Amorcer` le redemandera. Toujours faux
+        /// sur une injection de test, qui n'est jamais rechargée.</summary>
+        public static bool ChargeDansUneAutreLangue => Charge && !injecte && langueDemandee != LangueVoulue;
+
+        /// <summary>Levé à chaque chargement RÉUSSI (boot, geste, succès tardif) : le chrome persistant repose ses mots sur lui. La
+        /// ré-application pend au chargement, pas à l'appelant — `Account` ne peut pas voir le shell.</summary>
+        public static event Action ApresChargement;
+
+        /// <summary>La langue de ce qui est AFFICHÉ, pour les formats (argent, milliers) : « en » si le catalogue est anglais, sinon
+        /// « fr » — catalogue vide compris, puisque les écrans rendent alors leurs littéraux français. Un code de langue, pas un format.</summary>
+        public static string LocaleDArgent() => Locale == "en" ? "en" : "fr";
 
         /// <summary>⛔ ATTRIBUTION (TD-576, 2026-09-23) — le contexte qui COURT, posé de l'extérieur (le lanceur de tests MafiaCI
         /// y écrit le nom du test au démarrage de chacun ; en jeu il reste null). Lu à la DEMANDE d'un chargement, pas à son
@@ -53,8 +80,10 @@ namespace MafiaCleanCity.I18n
         /// <summary>Nombre de clés servies — un compte, jamais une preuve de couverture.</summary>
         public static int NbClesServies => Messages.Count;
 
-        /// <summary>Charge le bundle UNE fois par session — le bundle ne change pas pendant une
-        /// partie, et le recharger à chaque écran ferait dépendre l'affichage d'un aléa réseau.
+        /// <summary>Charge le bundle de la langue voulue, et ne fait rien s'il est déjà là : le recharger à chaque écran ferait
+        /// dépendre l'affichage d'un aléa réseau. Au changement de langue, l'ancien bundle reste en place jusqu'à l'arrivée du
+        /// nouveau (rien n'est vidé avant). Un bundle qui arrive dans une langue qui n'est plus voulue est jeté, et la voulue est
+        /// redemandée. Un échec sort sans reprise.
         ///
         /// ⚠️ LA POLITIQUE EXACTE, parce que « cache par session » n'était pas tout à fait vrai :
         /// `Charge` ne passe à `true` qu'au SUCCÈS. Un bundle indisponible est donc **re-tenté par
@@ -64,40 +93,51 @@ namespace MafiaCleanCity.I18n
         /// ⇒ Écrit ici parce qu'un lecteur qui lit « cache » n'attend pas N appels réseau.</summary>
         public static IEnumerator Amorcer(I18nClient client, string token)
         {
-            if (Charge) yield break;
             string demande = ContexteCourant;   // à la DEMANDE : c'est elle qu'on attribue, même si la réponse arrive plus tard
-            yield return client.GetBundle(token,
-                (locale, messages) =>
-                {
-                    Locale = locale;
-                    Messages.Clear();
-                    foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
-                    Charge = true;
-                    DemandePendant = demande;
-                    ArrivePendant = ContexteCourant;
-                },
-                // ⛔⛔ CE MESSAGE DÉCRIVAIT UN SYMPTÔME QUI N'ARRIVE JAMAIS, et ça a coûté cher.
-                // Il annonçait des identifiants bruts à l'écran. Or `Libelle.De` rend
-                // `Connait(cle) ? Traduire(cle) : litteral` : catalogue vide ⇒ **le LITTÉRAL**.
-                // Un bundle en panne donne donc un écran parfaitement lisible en français, pas un
-                // écran couvert d'identifiants.
-                // ★ *Une documentation qui promet un symptôme plus spectaculaire que le vrai
-                //   apprend à chercher le mauvais signe — et son absence rassure.* Mesuré le
-                //   2026-09-04 : mes 7 écrans « convertis » n'amorçaient pas du tout ce
-                //   dictionnaire, donc leur i18n était INERTE depuis le début. Personne ne l'a
-                //   vu, parce que tout le monde guettait le symptôme annoncé ici — qui ne
-                //   pouvait pas se produire.
-                (code, msg) => Debug.LogWarning(
-                    $"[i18n] bundle indisponible ({code} {msg}) — les écrans rendent leur " +
-                    "LITTÉRAL de repli (français, lisible), jamais un identifiant brut. " +
-                    "⚠️ L'écran a donc l'air NORMAL : ce message est le seul signe. Aucune " +
-                    "traduction n'est fabriquée, et un nouvel essai aura lieu au prochain écran."));
+            while (!Charge || ChargeDansUneAutreLangue)
+            {
+                string voulue = LangueVoulue;
+                bool perime = false;
+                client.Locale = voulue;
+                yield return client.GetBundle(token,
+                    (locale, messages) =>
+                    {
+                        if (injecte) return;   // injecté pendant le vol : le bundle du banc n'est pas écrasé
+                        if (voulue != LangueVoulue) { perime = true; return; }
+                        Locale = locale;
+                        Messages.Clear();
+                        foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
+                        Charge = true;
+                        langueDemandee = voulue;
+                        DemandePendant = demande;
+                        ArrivePendant = ContexteCourant;
+                        ApresChargement?.Invoke();
+                    },
+                    // ⛔⛔ CE MESSAGE DÉCRIVAIT UN SYMPTÔME QUI N'ARRIVE JAMAIS, et ça a coûté cher.
+                    // Il annonçait des identifiants bruts à l'écran. Or `Libelle.De` rend
+                    // `Connait(cle) ? Traduire(cle) : litteral` : catalogue vide ⇒ **le LITTÉRAL**.
+                    // Un bundle en panne donne donc un écran parfaitement lisible en français, pas un
+                    // écran couvert d'identifiants.
+                    // ★ *Une documentation qui promet un symptôme plus spectaculaire que le vrai
+                    //   apprend à chercher le mauvais signe — et son absence rassure.* Mesuré le
+                    //   2026-09-04 : mes 7 écrans « convertis » n'amorçaient pas du tout ce
+                    //   dictionnaire, donc leur i18n était INERTE depuis le début. Personne ne l'a
+                    //   vu, parce que tout le monde guettait le symptôme annoncé ici — qui ne
+                    //   pouvait pas se produire.
+                    (code, msg) => Debug.LogWarning(
+                        $"[i18n] bundle indisponible ({code} {msg}) — les écrans gardent le bundle déjà chargé, sinon " +
+                        "rendent leur LITTÉRAL de repli (français, lisible), jamais un identifiant brut. " +
+                        "⚠️ L'écran a donc l'air NORMAL : ce message est le seul signe. Aucune " +
+                        "traduction n'est fabriquée, et un nouvel essai aura lieu au prochain écran."));
+                if (!perime) yield break;
+            }
         }
 
-        /// <summary>Réinitialise — pour les tests, et pour un changement de compte.</summary>
+        /// <summary>Réinitialise le bundle chargé (changement de compte, tests). Ne touche NI `LocaleVoulue` NI l'épingle.</summary>
         public static void Oublier()
         {
             Messages.Clear(); Charge = false; Locale = null; DemandePendant = null; ArrivePendant = null;
+            langueDemandee = null; injecte = false;
         }
 
         /// <summary>Injecte un bundle sans réseau — RÉSERVÉ AUX TESTS. Ne prouve jamais que le
@@ -113,6 +153,7 @@ namespace MafiaCleanCity.I18n
             Locale = locale;
             if (messages != null) foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
             Charge = true;
+            injecte = true;
             DemandePendant = demandePendant;
             ArrivePendant = ContexteCourant;
         }
@@ -287,12 +328,12 @@ namespace MafiaCleanCity.I18n
 
         /// <summary>Le `#` d'un `plural` ICU est un NOMBRE FORMATÉ selon la locale, pas l'entier brut (planche M7 ㉓, f1 26/09 :
         /// « Liasse de 1 400 Marks » servi, puis « donne 1400 Marks » rendu par `#`). Groupement par milliers : l'espace fine
-        /// insécable U+202F en français (la forme que le back sert, `boutique.sku.*`), la virgule en anglais. Le client parle français
-        /// tant qu'aucune locale « en » n'est chargée (ses replis sont français). Public pour les gardes.</summary>
+        /// insécable U+202F en français (la forme que le back sert, `boutique.sku.*`), la virgule en anglais. La langue est celle de
+        /// l'AFFICHÉ (`LocaleDArgent`) : sans catalogue, les replis sont français ; le défaut du jeu, lui, est l'anglais. Public pour les gardes.</summary>
         public static string Nombre(long n)
         {
             string brut = System.Math.Abs(n).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            string sep = I18nCatalog.Locale == "en" ? "," : " ";   // U+202F réel
+            string sep = I18nCatalog.LocaleDArgent() == "en" ? "," : " ";   // U+202F réel
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < brut.Length; i++)
             {

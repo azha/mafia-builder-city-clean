@@ -27,6 +27,10 @@ namespace MafiaCleanCity.Operational.Tests
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
         private GameObject hostGo;
 
+        // Les captures de cette classe se déclarent `RepliLitteral` (hors shell, l'écran n'amorce pas le catalogue) : un bundle laissé
+        // par une classe précédente les ferait refuser. Rendu AVANT chaque test ; ceux qui en chargent un le font eux-mêmes.
+        [SetUp] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -187,8 +191,8 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(1, compteursVides,
                 $"{compteursVides} compteur(s) à « — » au lieu du seul « déjà prises » : la coquille, ou un faux « 00 » revenu");
 
-            yield return CapturerA(1080, 1920, "Assets/Screenshots/screen_c6_1080x1920.png");
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/screen_c6_1080x2400.png");
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 1920, "Assets/Screenshots/screen_c6_1080x1920.png");
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 2400, "Assets/Screenshots/screen_c6_1080x2400.png");
         }
 
         /// <summary>㊱ — capture de l'ÉTAT VIDE, chargé par le vrai chemin réseau.
@@ -240,7 +244,7 @@ namespace MafiaCleanCity.Operational.Tests
                 $"le compte porte {cartes} carte(s) : ce n'est plus l'état vide, il faut renommer " +
                 "la capture — une image nommée `_etat-vide_` qui montre des cartes ment deux fois.");
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 2400,
                 "Assets/Screenshots/screen_c6_horizon_etat-vide_1080x2400.png");
             // ⛔ LA SECONDE RÉSOLUTION N'EST PAS UN DOUBLON, ET SON ABSENCE EST UNE CLASSE.
             //    Mesuré le 2026-09-07 sur `Assets/Tests/PlayMode` : **11 captures rendent DEUX
@@ -253,19 +257,19 @@ namespace MafiaCleanCity.Operational.Tests
             //      qu'on voit. Le 2400 ouvre 232 px au-dessus du cadre que le 1920 n'ouvre pas —
             //      mesuré sur ㊲, où le même écart rendait un manque invisible à 1920 et béant à
             //      2400. *La résolution ne crée pas le défaut, elle le rend visible.*
-            yield return CapturerA(1080, 1920,
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 1920,
                 "Assets/Screenshots/screen_c6_horizon_etat-vide_1080x1920.png");
 
         }
 
         /// <summary>Délègue au support partagé : la garde posée là vaut pour tous les écrans
         /// capturés hors shell, celle qui vivait ici ne protégeait que ㊱.</summary>
-        private IEnumerator CapturerA(int largeur, int hauteur, string chemin)
+        private IEnumerator CapturerA(MafiaCleanCity.Tests.Langue langue, int largeur, int hauteur, string chemin)
         {
             GameObject racine = RacineEcran();
             Canvas canvas = racine.GetComponentInParent<Canvas>();
             yield return MafiaCleanCity.Tests.CaptureSupport.CapturerCanvas(
-                canvas, (RectTransform)racine.transform, largeur, hauteur, chemin);
+                canvas, (RectTransform)racine.transform, largeur, hauteur, chemin, langue);
             MafiaCleanCity.Tests.CaptureSupport.GarderLaCapture(chemin);
         }
 

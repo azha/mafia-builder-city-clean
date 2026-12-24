@@ -52,7 +52,7 @@ namespace MafiaCleanCity.Capture.Tests
         /// <summary>Les listes qui débordent à la résolution de capture sans que le défilement atteigne leur bout (contenu INATTEIGNABLE).</summary>
         private readonly List<string> trous = new List<string>();
 
-        [SetUp] public void SetUp() { echecsNotes.Clear(); trous.Clear(); urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); }
+        [SetUp] public void SetUp() { echecsNotes.Clear(); trous.Clear(); urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr"); }
 
         [TearDown]
         public void TearDown()
@@ -63,6 +63,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();   // TD-576 : le shell amorce le catalogue, la classe le rend
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             CibleDuParcours.Restaurer(urlAvant);
         }
 
@@ -94,6 +96,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "P1 : le shell n'a pas ouvert de session avec le compte neuf");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_planches_gestes_du_jour");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc (§5.3 c)
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, "P1 : " + string.Join(" · ", echecs));
@@ -160,13 +163,13 @@ namespace MafiaCleanCity.Capture.Tests
             int chezMoi = miens[0].Model.id;
             string presence = string.Join(" · ", miens.Select(c => $"quartier {c.Model.id} : {c.BatimentsPossedes} bâtiment(s), ligne « {CityMapController.LignePresence(c.BatimentsPossedes) ?? "NON SERVIE"} »"));
             Noter("K01", "③ La carte", "carte et présence SERVIES · " + presence, "carte/reference-1080x2102.png (cadre 22) + reference-presence-1080x2102.png");
-            yield return Planche("K01", "CarteVille", EffacerLesToasts, false, "③ La carte");
+            yield return Planche(Langue.Fr, "K01", "CarteVille", EffacerLesToasts, false, "③ La carte");
 
             carte.SelectDistrict(chezMoi);
             for (float fin = Time.realtimeSinceStartup + 20f; !carte.DetailLoaded && Time.realtimeSinceStartup < fin;) yield return null;
             yield return Frames(20);
             Noter("K02", "③ La carte — chez vous", carte.DetailLoaded ? $"détail du quartier {chezMoi} SERVI" : $"ÉCHEC : détail du quartier {chezMoi} non chargé", "carte/reference-chez-vous-1080x2102.png (cadre 24)");
-            yield return Planche("K02", "CarteChezVous", EffacerLesToasts, true, "③ La carte — chez vous");
+            yield return Planche(Langue.Fr, "K02", "CarteChezVous", EffacerLesToasts, true, "③ La carte — chez vous");
             carte.HideDetail();
 
             shell.MonterLocataireEnSurimpression<DecisionDetailScreenController>();
@@ -185,7 +188,7 @@ namespace MafiaCleanCity.Capture.Tests
                                   new StructuralBudgetDto { used = 0, cap_reached = false });
                 yield return Frames(20);
                 Noter("K03", "⑤ La décision", Fabrique + "carte FABRIQUÉE (un compte neuf n'en a pas de servie) : tactique, portée modérée, urgence faible, jeton libre", "ecrans-brennar-6.html cadre 4");
-                yield return Planche("K03", "Decision", EffacerLesToasts, true, "⑤ La décision");
+                yield return Planche(Langue.Fr, "K03", "Decision", EffacerLesToasts, true, "⑤ La décision");
             }
             yield return RamenerALaCarte();
 
@@ -200,7 +203,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsTrue(district != null && district.LastFetch != null && district.RenderedBuildingCount > 0, $"① : intérieur du quartier {chezMoi} non rendu");
             yield return Frames(30);
             Noter("K04", "① Intérieur de district", $"quartier {chezMoi} SERVI · {district.LastFetch.buildings.Length} bâtiment(s) servi(s), {district.RenderedBuildingCount} rendu(s)", "ecran-principal/ecran-canon-propre.png");
-            yield return Planche("K04", "District", EffacerLesToasts, false, "① Intérieur de district");
+            yield return Planche(Langue.Fr, "K04", "District", EffacerLesToasts, false, "① Intérieur de district");
 
             Assert.IsEmpty(trous, "liste(s) qui débordent sans que le défilement atteigne leur bout :\n" + string.Join("\n", trous));
             Assert.IsEmpty(echecsNotes, "état(s) non photographié(s) :\n" + string.Join("\n", echecsNotes));
@@ -270,7 +273,7 @@ namespace MafiaCleanCity.Capture.Tests
             foreach ((int largeur, int hauteur) in Resolutions)
             {
                 string mesure = null;
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier("J01a", "AchatDuLocalAvant", largeur, hauteur), false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier("J01a", "AchatDuLocalAvant", largeur, hauteur), Langue.Fr, false, () =>
                 {
                     Poser(false);
                     mesure = !ecran.AchatEntreeOfferte ? "entrée absente" : ecran.AchatOuvert ? "panneau déjà ouvert" : MesurerLEntree(ecran);
@@ -286,7 +289,7 @@ namespace MafiaCleanCity.Capture.Tests
             bool ouvert = true;
             foreach ((int largeur, int hauteur) in Resolutions)
             {
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier("J01b", "AchatDuLocalApres", largeur, hauteur), false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier("J01b", "AchatDuLocalApres", largeur, hauteur), Langue.Fr, false, () =>
                 {
                     Poser(true);
                     ouvert &= ecran.AchatOuvert;
@@ -361,7 +364,7 @@ namespace MafiaCleanCity.Capture.Tests
             }
             if (manques.Count > 0) { Noter("J02", "㉙ Les rivaux", "ÉCHEC : la ligne Rival n'est pas rendue comme la règle la produit : " + string.Join(" · ", manques), RefRivaux); yield break; }
 
-            yield return Planche("J02", "RivauxConflit", null, true, "㉙ Les rivaux");
+            yield return Planche(Langue.Fr, "J02", "RivauxConflit", null, true, "㉙ Les rivaux");
             Noter("J02", "㉙ Les rivaux", Fabrique + "ConflitScreenController · lieutenants et engagements vides, 4 rivaux FABRIQUÉS (coil coordinated/mounting, tarcum holding_reserve/silent, iron_throat supply_lines_thin/crushing, saltline scattered/silent) · lignes lues : "
                   + string.Join(" · ", lignes) + " · mots des bandes saturation, route et trophique NON rendus (différés, TD-1401)", RefRivaux);
         }
@@ -412,7 +415,7 @@ namespace MafiaCleanCity.Capture.Tests
                 yield break;
             }
 
-            yield return Planche("J03", "HorizonPied", null, true, "㊱ L'horizon — le pied");
+            yield return Planche(Langue.Fr, "J03", "HorizonPied", null, true, "㊱ L'horizon — le pied");
             Noter("J03", "㊱ L'horizon — le pied", Fabrique + $"HorizonScreenController · flux FABRIQUÉ d'UNE carte (clés RÉELLES de capability.vocab_tier_3 : nom, description, une condition, résolues par le bundle SERVI), abordable, `seen` · textes rendus : {string.Join(" | ", textes.Where(t => t.Length > 0))} · "
                   + $"gestes « {prendre.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {prendre.interactable}) et « {plusTard.GetComponentInChildren<TextMeshProUGUI>().text} » (allumé {plusTard.interactable}) dans `Corps/Pied` · aucun geste touché (aucun POST)", RefHorizon);
         }
@@ -437,7 +440,7 @@ namespace MafiaCleanCity.Capture.Tests
             yield return Frames(10);
             EffacerLesToasts();
             yield return null;
-            yield return Planche("J05", "HorizonVide", null, true, "㊱ L'horizon — vide");
+            yield return Planche(Langue.Fr, "J05", "HorizonVide", null, true, "㊱ L'horizon — vide");
             Noter("J05", "㊱ L'horizon — vide", "état SERVI (compte neuf, flux réel, rien de fabriqué) · textes rendus : "
                   + string.Join(" | ", corps.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).Where(t => !string.IsNullOrEmpty(t))), RefHorizon);
         }
@@ -492,7 +495,7 @@ namespace MafiaCleanCity.Capture.Tests
             string rangees = string.Join(" | ", Enumerable.Range(0, contenu.childCount).Select(i => contenu.GetChild(i).name + " « " + contenu.GetChild(i).GetComponentInChildren<TextMeshProUGUI>(true).text + " »"));
             string mots = string.Join(" | ", new[] { "Titre", "Prix", "Effet" }.Select(n => n + " « " + (panneau.Find(n) != null ? panneau.Find(n).GetComponent<TextMeshProUGUI>().text : "absent") + " »"));
 
-            yield return Planche("J04a", "FiliereFeuille", null, true, "㊵ La filière — la feuille");
+            yield return Planche(Langue.Fr, "J04a", "FiliereFeuille", null, true, "㊵ La filière — la feuille");
             Noter("J04a", "㊵ La filière — la feuille", Fabrique + $"FiliereScreenController · chaîne FABRIQUÉE (n1 PARTIAL, n2 MOSTLY_CLEAN terminal, queue qui ne libère pas ; candidats b-1 et b-2 ; planque NOMINAL, façade et planque FABRIQUÉES ⇒ BLANCHIR ET ACCROCHER au pied) · "
                   + $"feuille OUVERTE par le clic de production, aucune rangée choisie · {mots} · rangées : {rangees} · AUCUN POST (la confirmation n'est pas touchée)", RefFiliere);
 
@@ -506,7 +509,7 @@ namespace MafiaCleanCity.Capture.Tests
             yield return Frames(10);
             EffacerLesToasts();
             yield return null;
-            yield return Planche("J04b", "FiliereChoix", null, true, "㊵ La filière — rangée choisie");
+            yield return Planche(Langue.Fr, "J04b", "FiliereChoix", null, true, "㊵ La filière — rangée choisie");
             Noter("J04b", "㊵ La filière — rangée choisie", Fabrique + $"FiliereScreenController · même chaîne FABRIQUÉE · rangée 2 choisie par le clic de production (ChoixDeLaFeuille « {ecran.ChoixDeLaFeuille} », « {contenu.Find("Rangee_2/Confirmer/Libelle").GetComponent<TextMeshProUGUI>().text} » visible sur elle seule) · "
                   + $"AJOUTS ENVOYÉS {ecran.AjoutsEnvoyes} (la confirmation n'est jamais touchée)", RefFiliere);
         }
@@ -534,17 +537,17 @@ namespace MafiaCleanCity.Capture.Tests
 
         /// <summary>La planche aux deux résolutions, puis — si la liste défilante de l'écran DÉBORDE dans le régime de capture (mesuré par résolution, cause 7) — la planche `<nom>Bas` défilée jusqu'au bout ;
         /// une liste qui déborde sans atteindre son bout est un TROU (le test rougit). Une liste qui tient n'a pas de planche « bas » (le fichier est retiré).</summary>
-        private IEnumerator Planche(string pas, string nom, System.Action avantRendu, bool avecBas, string ecran)
+        private IEnumerator Planche(Langue langue, string pas, string nom, System.Action avantRendu, bool avecBas, string ecran)
         {
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier(pas, nom, largeur, hauteur), false, avantRendu);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Fichier(pas, nom, largeur, hauteur), langue, false, avantRendu);
             if (!avecBas) yield break;
             foreach ((int largeur, int hauteur) in Resolutions)
             {
                 string bas = Fichier(pas, nom + "Bas", largeur, hauteur);
                 ListeDefilante liste = null;
                 ListeTests.Course course = default;
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, false, () =>
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, bas, langue, false, () =>
                 {
                     avantRendu?.Invoke();
                     liste = ListeQuiDeborde(shell.ContentSlot);

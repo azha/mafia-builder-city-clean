@@ -178,7 +178,7 @@ namespace MafiaCleanCity.Operational
         private void ConstruireUnMode(SpecDeGeste spec, ModeDeGeste mode, ICoutsParMode couts, bool jetonDisponible)
         {
             string centimes = ChaineDApproGestes.CentimesLisibles(couts, mode.Id);   // illisible = non servi
-            string locale = LocaleDArgent();
+            string locale = I18nCatalog.LocaleDArgent();
             bool actionnable = ChaineDApproGestes.Actionnable(mode, centimes, jetonDisponible);
             bool jetonPris = mode.Structurel && !jetonDisponible;
 
@@ -270,12 +270,6 @@ namespace MafiaCleanCity.Operational
         }
 
         // ── primitives (dupliquées par convention : aucun fichier du dépôt ne les partage, voir `ChaineDApproScreenController`) ──
-
-        internal static string LocaleDArgent()
-        {
-            if (I18nCatalog.Locale == "en") return "en";
-            return "fr";   // catalogue vide ou « fr » : le français, la langue de la maquette
-        }
 
         private static GameObject Nouveau(string nom, Transform parent)
         {

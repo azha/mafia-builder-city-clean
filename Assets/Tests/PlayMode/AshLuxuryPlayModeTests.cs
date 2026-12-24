@@ -47,7 +47,12 @@ namespace MafiaCleanCity.Operational.Tests
         {
             if (controllerGo != null) Object.Destroy(controllerGo);
             I18nCatalog.Oublier();
+            I18nCatalog.LeverLEpingle();
+            I18nCatalog.LocaleVoulue = "en";
         }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         [OneTimeSetUp]
         public void OneTimeSeed()
@@ -269,7 +274,7 @@ namespace MafiaCleanCity.Operational.Tests
             yield return controller.LoadBuilding(specializedLabId);
             Assert.IsTrue(controller.PurityBandShown, "purity row shown for the screenshot");
             for (int i = 0; i < 3; i++) yield return null;
-            yield return CaptureTo(canvas, largeur, hauteur, "ash_luxury_specialized_lab.png");
+            yield return CaptureTo(Langue.Fr, canvas, largeur, hauteur, "ash_luxury_specialized_lab.png");
         }
 
         // RENDU FABRIQUÉ (décision de l'orchestrateur, 24/09) : cette capture n'est PAS une capture de compte servi. Les données sont
@@ -302,17 +307,17 @@ namespace MafiaCleanCity.Operational.Tests
             precursors: new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "MEDIUM", precursor_type = "PYRALIN", order_cost_cents_for_ten_units = "120000" },
             lieutenant: new LieutenantRowDto { lieutenant_id = "lt-cook", archetype = "COOK", name = "Nom volontairement non affiché" });
             for (int i = 0; i < 3; i++) yield return null;
-            yield return CaptureTo(canvas, largeur, hauteur, "building_card_pupitre_lieutenant.png");
+            yield return CaptureTo(Langue.Fr, canvas, largeur, hauteur, "building_card_pupitre_lieutenant.png");
         }
 
-        private static IEnumerator CaptureTo(Canvas canvas, int largeur, int hauteur, string fileName)
+        private static IEnumerator CaptureTo(Langue langue, Canvas canvas, int largeur, int hauteur, string fileName)
         {
             string dir = Path.Combine(Application.dataPath, "Screenshots");
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, fileName);
             Transform fiche = canvas.transform.Find("BuildingCardSheet");
             Assert.IsNotNull(fiche, "la fiche Ash à capturer existe sous son canvas");
-            yield return CaptureSupport.CapturerCanvas(canvas, (RectTransform)fiche, largeur, hauteur, path);
+            yield return CaptureSupport.CapturerCanvas(canvas, (RectTransform)fiche, largeur, hauteur, path, langue);
             CaptureSupport.GarderLaCapture(path);
             Debug.Log($"[AshLuxuryE2E] screenshot → {path}");
         }

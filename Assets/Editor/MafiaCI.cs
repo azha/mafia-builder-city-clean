@@ -334,6 +334,11 @@ public static class MafiaCI
         // C4 (CLIENT-1, 07/10) — l'horloge légère `GET /v1/me/clock` en appel de FOND (`X-Mafia-Background: 1`) : 6 tests hors réseau, sans
         // paire. Catégorie NEUVE, inscrite le jour où elle naît (la garde I1 l'exige) ; verte au créneau suivant, jamais déclarée verte avant.
         "HorlogeLegere",
+        // LA LANGUE DU JEU (23/12) — producteur unique, déconnexion, chrome, argent, parcours ⑲. Catégorie NEUVE inscrite le jour où elle
+        // naît (garde I1) ; NON jouée. C4 et P1 attendent le déploiement du back (clés `chrome.onglet.*`, défaut `en`).
+        "LangueDuJeu",
+        // K5 (23/12, partie B2) — le vérificateur de langue des captures : contrôles refusés/admis, hors réseau, aucune image écrite. NON joué.
+        "VerificateurDeLangue",
         // COLLECTE (CLIENT-1, 07/10) — les bandes et les codes du ramassage de la caisse (tables 75/85 de l'atelier), 8 tests hors réseau, sans
         // paire. Catégorie NEUVE inscrite le jour où elle naît (garde I1) ; verte au créneau suivant, jamais déclarée verte avant.
         "CollecteMots",
@@ -613,6 +618,9 @@ public static class MafiaCI
         {
             if (test.IsSuite) return;
             MafiaCleanCity.I18n.I18nCatalog.ContexteCourant = test.FullName;   // attribution des chargements (TD-576)
+            // LA LANGUE VOULUE, MÊME CROCHET (23/12) — tout boot d'un vrai shell l'écrit depuis `GET /v1/me` et `Oublier()` ne la remet pas :
+            // sans ce point unique, un `Amorcer` direct dépendrait du compte du test d'avant. Avant le `SetUp`, donc un banc peut la reposer.
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             if (test.Categories != null)
                 foreach (string c in test.Categories) categoriesVues.Add(c);
             Debug.Log($"MafiaCI: RUN {test.FullName}");

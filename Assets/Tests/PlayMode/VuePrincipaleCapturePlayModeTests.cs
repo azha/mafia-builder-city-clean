@@ -27,7 +27,10 @@ namespace MafiaCleanCity.Capture.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
         private static int seq;
@@ -176,6 +179,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsNotNull(shell.TopBar, "le chrome haut doit exister sur la capture");
             Assert.AreEqual(16, shell.CityTabDistrictId, "on doit être DANS le district au moment de la capture");
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/vue_principale_batiments_hud.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/vue_principale_batiments_hud.png");
             for (int i = 0; i < 12; i++) yield return null;
 
@@ -183,7 +187,7 @@ namespace MafiaCleanCity.Capture.Tests
             //    hors écran, sous le chrome réel. Celle du dessus passe par la vue de jeu, que le
             //    batchmode borne à 640 de large — elle ne montre pas la géométrie du joueur.
             GarderLeRectDuLocataire("l'intérieur de district");
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_1_district_sous_chrome_1080x2400.png");
 
             Debug.Log($"[CAPTURE] vue principale — batiments={batiments} district={shell.CityTabDistrictId} " +
@@ -228,8 +232,8 @@ namespace MafiaCleanCity.Capture.Tests
             //     projet vise le portrait. On capture DANS ce repère.
             // Et on capture à DEUX formats, parce qu'un seul ne prouve rien sur l'autre : 1080×1920
             // (résolution native de l'art) et 1080×2400 (le téléphone 19,5:9 réellement visé).
-            yield return CapturerA(1080, 1920, "Assets/Screenshots/vue_principale_fiche.png");
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/vue_principale_fiche_1080x2400.png");
+            yield return CapturerA(Langue.Fr, 1080, 1920, "Assets/Screenshots/vue_principale_fiche.png");
+            yield return CapturerA(Langue.Fr, 1080, 2400, "Assets/Screenshots/vue_principale_fiche_1080x2400.png");
             Debug.Log($"[CAPTURE] fiche bâtiment — type={premier.operational_type} " +
                       $"conversion={premier.conversion_band} actions={actions}");
         }
@@ -322,6 +326,7 @@ namespace MafiaCleanCity.Capture.Tests
                 $"la carte doit avoir construit son contenu (mesuré {noeuds} noeuds) — une carte vide " +
                 "produirait une image qui ment sur l'état de l'écran");
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/carte_de_ville_hud.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/carte_de_ville_hud.png");
             for (int i = 0; i < 12; i++) yield return null;
             Debug.Log($"[CAPTURE] carte de ville — noeuds={noeuds} ecran={Screen.width}x{Screen.height}");
@@ -332,14 +337,14 @@ namespace MafiaCleanCity.Capture.Tests
             //    le joueur verra. `CapturerA` rend hors écran DANS la cible et porte les gardes
             //    d'échelle. La seule capture opposable de cet écran est donc celle-ci.
             GarderLeRectDuLocataire("la carte de ville");
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_2_carte_sous_chrome_1080x2400.png");
             // ⛔ LES DEUX RÉSOLUTIONS, DANS LE MÊME RUN — le juge de ③ les demande ensemble, et
             // c'est le seul moyen d'attribuer un écart à l'ÉCRAN plutôt qu'au format. Ce dépôt a
             // déjà mesuré qu'un même dock rend 8,2:1 à 2400 et 4,2:1 à 1920 parce que l'art sous
             // lui n'est pas le même : *un défaut qui ne se voit qu'à une résolution se diagnostique
             // faux tant qu'on ne dispose que de cette résolution.*
-            yield return CapturerA(1080, 1920,
+            yield return CapturerA(Langue.Fr, 1080, 1920,
                 "Assets/Screenshots/screen_2_carte_sous_chrome_1080x1920.png");
         }
 
@@ -454,7 +459,7 @@ namespace MafiaCleanCity.Capture.Tests
             //   (`vue_principale_batiments_hud`, `carte_de_ville_hud`, `ecran_lieutenants`) ont le
             //   même mode d'échec en batchmode et n'ont PAS été repassés — chacun peut avoir sa
             //   raison d'être lancé depuis l'éditeur, et ce n'est pas à cette passe d'en décider.
-            yield return CapturerA(1080, 1920, "Assets/Screenshots/vue_principale_nuit_1080x1920.png");
+            yield return CapturerA(Langue.Fr, 1080, 1920, "Assets/Screenshots/vue_principale_nuit_1080x1920.png");
             // ⛔ LA SECONDE RÉSOLUTION N'EST PAS UN CONFORT : ELLE TRANCHE UNE QUESTION OUVERTE.
             //    Un juge ⊥ a mesuré les centres de badge sur une maille de pas 192 px, et blender a
             //    trouvé que 192 = hauteur d'écran / 10. Le `CanvasScaler` est calé sur la LARGEUR
@@ -465,7 +470,7 @@ namespace MafiaCleanCity.Capture.Tests
             //    Une seule capture départage, là où trois hypothèses successives ont échoué.
             //    ⚠️ Et la doctrine l'exige déjà : 0 test du dépôt ne fixait de résolution jusqu'au
             //    2026-08-21, tout était certifié en paysage sur un projet en portrait.
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/vue_principale_nuit_1080x2400.png");
+            yield return CapturerA(Langue.Fr, 1080, 2400, "Assets/Screenshots/vue_principale_nuit_1080x2400.png");
             Debug.Log($"[CAPTURE] vue de nuit — batiments={batiments} ecran={Screen.width}x{Screen.height}");
         }
 
@@ -624,9 +629,9 @@ namespace MafiaCleanCity.Capture.Tests
         }
 
         /// <summary>Déplacée dans `CaptureSousShell.CapturerLeShell` le 2026-09-26 (ClicheParcours la partage) — corps inchangé.</summary>
-        private IEnumerator CapturerA(int largeur, int hauteur, string chemin)
+        private IEnumerator CapturerA(Langue langue, int largeur, int hauteur, string chemin)
         {
-            return MafiaCleanCity.Shell.Tests.CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, chemin);
+            return MafiaCleanCity.Shell.Tests.CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, chemin, langue);
         }
 
         /// <summary>Cherche un descendant par nom, inactifs compris. `Transform.Find` ne
@@ -652,6 +657,7 @@ namespace MafiaCleanCity.Capture.Tests
         
         public IEnumerator Capture_FicheBatiment()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // déclarée `RepliLitteral` plus bas : aucun bundle ne doit traîner d'un test précédent
             // ⛔ UN COMPTE SEMÉ, PAS UN SIGNUP FRAIS. ⚠️ Le fait qui justifiait ce choix est PÉRIMÉ :
             // « `GET /v1/me/buildings` rend une liste vide sur un compte neuf » — mesuré le 2026-09-22,
             // un signup frais y porte 4 bâtiments (lab, stash, front_shop, cash_safehouse, La Lisière) — 5 depuis
@@ -759,7 +765,8 @@ namespace MafiaCleanCity.Capture.Tests
             // précédentes, révélée seulement quand la hauteur s'est mise à épouser le contenu.
             const string chemin = "Assets/Screenshots/screen_2a_fiche_1080x2400.png";
             yield return MafiaCleanCity.Tests.CaptureSupport.CapturerCanvas(
-                cv, (RectTransform)canvasGo.transform, 1080, 2400, chemin);
+                cv, (RectTransform)canvasGo.transform, 1080, 2400, chemin,
+                Langue.RepliLitteral);   // ② hors shell : aucun catalogue (la fiche ne l'amorce pas)
             MafiaCleanCity.Tests.CaptureSupport.GarderLaCapture(chemin);
         }
 
@@ -882,7 +889,8 @@ namespace MafiaCleanCity.Capture.Tests
 
             const string cheminExc = "Assets/Screenshots/screen_5_exceptions_1080x2400.png";
             yield return MafiaCleanCity.Tests.CaptureSupport.CapturerCanvas(
-                cv, (RectTransform)canvasGo.transform, 1080, 2400, cheminExc);
+                cv, (RectTransform)canvasGo.transform, 1080, 2400, cheminExc,
+                Langue.Fr);   // ⑨ hors shell : son `Boot()` amorce le vrai bundle
             MafiaCleanCity.Tests.CaptureSupport.GarderLaCapture(cheminExc);
         }
 
@@ -966,7 +974,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(racineUI);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_c6_horizon_etat-vide_sous_chrome_1080x2400.png");
         }
 
@@ -1042,7 +1050,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(feuille);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_2a_fiche_sous_chrome_1080x2400.png");
         }
 
@@ -1121,7 +1129,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(racineUI);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_5_exceptions_personne-en-file_sous_chrome_1080x2400.png");
         }
 
@@ -1210,7 +1218,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsNotNull(racineFile, "⑨ n'a construit aucune racine sous le chrome");
             LisibiliteDuTexte(racineFile);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_5_file_apres-resolution_sous_chrome_1080x2400.png");
         }
 
@@ -1274,7 +1282,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(feuille);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_5a_detail_main-de-cartes_sous_chrome_1080x2400.png");
         }
 
@@ -1367,7 +1375,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(racineUI);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_5_exceptions_sous_chrome_1080x2400.png");
         }
 
@@ -1437,7 +1445,7 @@ namespace MafiaCleanCity.Capture.Tests
             // en ouvrant Plus — et sans dupliquer les ~30 lignes de signup/session de ce test. Sans
             // elle, le compte d'écrans saute de l'onglet à sa destination et l'étape où le joueur
             // CHOISIT n'est montrée à personne.
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/menu_plus_1080x2400.png");
+            yield return CapturerA(Langue.Fr, 1080, 2400, "Assets/Screenshots/menu_plus_1080x2400.png");
 
             UnityEngine.UI.Button entree = null;
             foreach (var b in shell.ContentSlot.GetComponentsInChildren<UnityEngine.UI.Button>(true))
@@ -1481,8 +1489,8 @@ namespace MafiaCleanCity.Capture.Tests
                 yield return MesurerCadreA(format.x, format.y);
             }
 
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/screen_b3_reputation_sous_chrome_1080x2400.png");
-            yield return CapturerA(1080, 1920, "Assets/Screenshots/screen_b3_reputation_sous_chrome_1080x1920.png");
+            yield return CapturerA(Langue.Fr, 1080, 2400, "Assets/Screenshots/screen_b3_reputation_sous_chrome_1080x2400.png");
+            yield return CapturerA(Langue.Fr, 1080, 1920, "Assets/Screenshots/screen_b3_reputation_sous_chrome_1080x1920.png");
 
             // ⛔ PAS DE SONDE DE GÉOMÉTRIE ICI — j'en ai écrit une, elle a rendu n'importe quoi,
             // et je la retire plutôt que de livrer son nombre. Elle lisait `ContentSlot.rect` APRÈS
@@ -1675,7 +1683,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(shell.ContentSlot.gameObject);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_b7_dossier_sous_chrome_1080x2400.png");
         }
 
@@ -1847,7 +1855,7 @@ namespace MafiaCleanCity.Capture.Tests
                                                   + (semis.MondeSeme ? " (semée par ce run)" : " (possiblement semée par un run antérieur : le gabarit "
                                                   + MafiaCleanCity.Operational.Tests.SemisDuJournal.GabaritSeme + " n'est jamais activé par la pile de dev)") : ""));
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_c1_journal_sous_chrome_1080x2400.png");
         }
 
@@ -2109,7 +2117,7 @@ namespace MafiaCleanCity.Capture.Tests
 
             LisibiliteDuTexte(shell.ContentSlot.gameObject);
 
-            yield return CapturerA(1080, 2400,
+            yield return CapturerA(Langue.Fr, 1080, 2400,
                 "Assets/Screenshots/screen_c2_filiere_sous_chrome_1080x2400.png");
         }
 
@@ -2262,6 +2270,7 @@ namespace MafiaCleanCity.Capture.Tests
                     "défilement vertical est désactivé : le bas de l'écran est inatteignable.");
             }
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/ecran_lieutenants.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/ecran_lieutenants.png");
             for (int i = 0; i < 12; i++) yield return null;
             Debug.Log($"[CAPTURE] lieutenants — noeuds={noeuds} ecran={Screen.width}x{Screen.height}");
@@ -2275,7 +2284,7 @@ namespace MafiaCleanCity.Capture.Tests
             // du canvas, pas celle de l'écran).
             // 1080×2400 = le format téléphone que le projet vise (19,5:9), très éloigné du 3:4 de
             // la fenêtre d'éditeur : c'est là que les grandeurs qui dépendent du ratio se trahissent.
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/ecran_lieutenants_1080x2400.png");
+            yield return CapturerA(Langue.Fr, 1080, 2400, "Assets/Screenshots/ecran_lieutenants_1080x2400.png");
         }
 
 

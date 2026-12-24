@@ -17,7 +17,7 @@ namespace MafiaCleanCity.CityMap.Tests
             I18nCatalog.Oublier();
             Assert.AreEqual("en règle", ProfileScreenController.EtatDuCompte("ACTIVE"));
             Assert.AreEqual("Français", ProfileScreenController.LangueDuCompte("fr"));
-            Assert.AreEqual("Anglais", ProfileScreenController.LangueDuCompte("en"));
+            Assert.AreEqual("English", ProfileScreenController.LangueDuCompte("en"));
             Assert.AreEqual("—", ProfileScreenController.EtatDuCompte(null));
             Assert.AreEqual("—", ProfileScreenController.LangueDuCompte(""));
         }

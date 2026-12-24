@@ -7,6 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Operational;
+using MafiaCleanCity.Tests;
 
 namespace MafiaCleanCity.Shell.Tests
 {
@@ -42,7 +43,10 @@ namespace MafiaCleanCity.Shell.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         /// <summary>Lève le MODE CAPTURE du résolveur en fin de test (voie 1, 22/09) : posé par
         /// `IdentiteDeCaptureOuEchoue`, il ne doit jamais survivre au test qui l'a posé.</summary>
@@ -121,7 +125,7 @@ namespace MafiaCleanCity.Shell.Tests
             // expirer la capture au lieu de montrer l'écran d'erreur — qui est un écran réel.
             yield return CaptureSousShell.CapturerLocataire<ChaineDApproScreenController>(
                 shell, "la_chaine_d_appro",
-                (e, _) => e.DernierChargement != null || e.DerniereErreur != null, echecs);
+                (e, _) => e.DernierChargement != null || e.DerniereErreur != null, echecs, Langue.Fr);
             // ⚠️ PAS de `nomFeuille` — et c'est le contraire de ce que je croyais ce matin.
             // Le gabarit corrigé (merge du 2026-09-03) fait bâtir la racine sous `transform`,
             // donc sous l'HÔTE : elle est son ENFANT, et les gardes en `GetComponentsInChildren`
@@ -138,7 +142,7 @@ namespace MafiaCleanCity.Shell.Tests
             yield return CaptureSousShell.CapturerLocataire<DistributionScreenController>(
                 shell, "la_distribution",
                 (e, _) => (e.DernierChargementCouriers != null && e.DernierChargementProjection != null)
-                          || e.DerniereErreur != null, echecs);
+                          || e.DerniereErreur != null, echecs, Langue.Fr);
 
             // ㉛ LA LOI — « le parloir ».
             // ⚠️ CE QUE CETTE CAPTURE MONTRE, et il faut le savoir : `GET /v1/me/legal` rend
@@ -149,7 +153,7 @@ namespace MafiaCleanCity.Shell.Tests
             // parloir sans affaire — l'état réel, pas un état d'échec.
             yield return CaptureSousShell.CapturerLocataire<LoiScreenController>(
                 shell, "la_loi",
-                (e, _) => e.DernierChargement != null || e.DerniereErreur != null, echecs);
+                (e, _) => e.DernierChargement != null || e.DerniereErreur != null, echecs, Langue.Fr);
 
             // ㉙ LE CONFLIT — « la table du fond ».
             // ⚠️ CE QUE CETTE CAPTURE MONTRE : un écran dont l'unique action NE PEUT PAS ABOUTIR.
@@ -167,7 +171,7 @@ namespace MafiaCleanCity.Shell.Tests
             yield return CaptureSousShell.CapturerLocataire<ConflitScreenController>(
                 shell, "le_conflit",
                 (e, _) => e.RenderedTexts.Count > 0,
-                echecs);
+                echecs, Langue.Fr);
             if (echecs.Count == echecsAvant) CorpsEncreOuEchec("Assets/Screenshots/planche_le_conflit_1080x2400.png", echecs);
 
             Assert.IsEmpty(echecs,

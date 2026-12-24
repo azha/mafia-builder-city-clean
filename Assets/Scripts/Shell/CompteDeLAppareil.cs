@@ -72,9 +72,9 @@ namespace MafiaCleanCity.Shell
             Poster("/v1/auth/signin", JsonUtility.ToJson(new SigninRequestDto { identifier = identifiant, password = secret }), null, fin);
 
         public IEnumerator SInscrire(string nom, string secret, string cleDIdempotence, Action<ReponseDAuth> fin) =>
-            Poster("/v1/auth/signup", JsonUtility.ToJson(new InscriptionDto { callsign = nom, password = secret, locale = "fr" }), cleDIdempotence, fin);
+            Poster("/v1/auth/signup", JsonUtility.ToJson(new InscriptionDto { callsign = nom, password = secret }), cleDIdempotence, fin);
 
-        [Serializable] private class InscriptionDto { public string callsign; public string password; public string locale; }
+        [Serializable] private class InscriptionDto { public string callsign; public string password; }
 
         private IEnumerator Poster(string chemin, string corps, string cle, Action<ReponseDAuth> fin)
         {

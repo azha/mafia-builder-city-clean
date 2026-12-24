@@ -26,7 +26,10 @@ namespace MafiaCleanCity.Shell.Tests
         // AppShell amorce le catalogue i18n, et la classe ne le rendait pas. Nommée par la garde de sortie AVEC ATTRIBUTION (partie 1
         // du 23/09 03:51 : « chargé pendant …Capture_CarteVille_1080x2400 ») — la même classe que la garde avait, à 02:44, montrée en
         // VICTIME d'AppShell : les deux étaient vrais. Le balayage statique la ratait (il ne cherchait que `LoadSceneAsync(0`).
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         private GameObject controllerGo;
         private string sceneDeDemarrage;
@@ -40,6 +43,7 @@ namespace MafiaCleanCity.Shell.Tests
         [UnityTest, Category("ScreenCarte")]
         public IEnumerator CarteVille_MontePeintureEt18MarqueursSurAncres()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // déclarée `RepliLitteral` : aucun bundle ne doit traîner
             controllerGo = new GameObject("CityMapController");
             CityMapController c = controllerGo.AddComponent<CityMapController>();
             float t = 0f;
@@ -160,6 +164,7 @@ namespace MafiaCleanCity.Shell.Tests
                     tex2.ReadPixels(new Rect(0, 0, L, H), 0, 0);
                     tex2.Apply();
                     RenderTexture.active = prev2;
+                    MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, CheminHC);
                     System.IO.File.WriteAllBytes(CheminHC, tex2.EncodeToPNG());
                     // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
                     MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex2, CheminHC);
@@ -277,6 +282,7 @@ namespace MafiaCleanCity.Shell.Tests
             canvas.renderMode = modePrecedent;
             canvas.worldCamera = cameraPrecedente;
             canvas.planeDistance = planPrecedent;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, Chemin, shell);
             System.IO.File.WriteAllBytes(Chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, Chemin);

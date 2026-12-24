@@ -15,6 +15,9 @@ namespace MafiaCleanCity.Operational.Tests
     {
         private GameObject host;
 
+        // Capture déclarée `RepliLitteral` : aucun bundle ne doit traîner d'une classe précédente.
+        [SetUp] public void SansCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -81,6 +84,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.Apply();
             RenderTexture.active = precedent;
             const string chemin = "Assets/Screenshots/filiere_quatre_cuves_deterministe.png";
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, chemin);
             File.WriteAllBytes(chemin, tex.EncodeToPNG());
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
 

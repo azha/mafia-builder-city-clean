@@ -17,6 +17,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   K2  aucun test de capture ne porte AUSSI une catégorie d'écran — ni sur la méthode, ni par sa CLASSE
     //   K3  un test qui ÉCRIT une image (par ce qu'il FAIT : `File.WriteAllBytes`, `ScreenCapture.CaptureScreenshot`, directement ou
     //       par une méthode qu'il appelle) porte une catégorie de capture, ou figure dans une liste EXACTE d'exceptions
+    //   K4  une image écrite DÉCLARE sa langue (spec 2026-11-12-locale-reglages §5.3, moitié 1) : K4a un `VerifierLaLangue(` avant
+    //       CHAQUE écriture, dans le même corps ; K4b avec une langue nommée ; K4c les lecteurs de `.locale`, liste exacte
     [Category("GardeCategories")]
     public class CategoriesDeCapturePlayModeTests
     {
@@ -181,6 +183,149 @@ namespace MafiaCleanCity.CityMap.Tests
             return sources.SelectMany(Tests)
                 .Where(t => ecr.Contains((t.fichier, t.methode)) && !t.cats.Any(EstCapture) && !admises.Contains($"{t.fichier}:{t.methode}"))
                 .Select(t => $"{t.fichier}:{t.methode} [{string.Join(", ", t.cats.OrderBy(c => c))}]").ToList();
+        }
+
+        // ═══ K4 — chaque image écrite déclare sa langue ═══════════════════════════════════════════════════════════════════════
+        // `Tools/garde-k4-langue-des-captures.py` porte les mêmes règles (hors porte) : il LIT les trois listes exactes ci-dessous et
+        // dans `LangueDeCapture`, il recopie les motifs — un motif changé ici se change là-bas.
+
+        /// <summary>K4a — les écritures admises SANS vérificateur, `fichier:méthode`, chacune avec sa raison. Liste EXACTE, vide.</summary>
+        internal static readonly HashSet<string> EcrituresSansLangue = new HashSet<string>
+        {
+        };
+
+        /// <summary>K4c — les fichiers de `Assets/Scripts` qui lisent `.locale` sans être un écran capturé. Liste EXACTE :
+        /// · `SettingsClient.cs` envoie la langue choisie (`PATCH /v1/me/settings`), il n'affiche rien ;
+        /// · `AppShell.cs` la lit pour choisir le bundle — ce que K5 juge par le bundle.</summary>
+        internal static readonly HashSet<string> LecteursDeLocaleHorsEcran = new HashSet<string>
+        {
+            "SettingsClient.cs",
+            "AppShell.cs",
+        };
+
+        private static readonly Regex Verificateur = new Regex(@"\bVerifierLaLangue\s*\(");
+        private static readonly Regex LangueNommee = new Regex(@"\bLangue\s*\.\s*(?:Fr|En|RepliLitteral)\b");
+        private static readonly Regex ParametreLangue = new Regex(@"\bLangue\s+(\w+)\s*[,)=]");
+        private static readonly Regex LitLaLocale = new Regex(@"\.locale\b");
+
+        /// <summary>Comme `Declaration`, le nom pouvant être suivi de ses paramètres de type (`Capturer&lt;T&gt;(`). `Declaration` reste
+        /// telle quelle : K3 en dépend.</summary>
+        private static readonly Regex DeclarationK4 = new Regex(
+            @"(?:(?:public|private|internal|protected|static|async|override|virtual)\s+)+[\w<>\[\],\.\s]+?\s(\w+)\s*(?:<[\w,\s]+>\s*)?\([^;{]*?\)\s*(?:where[^{]*)?\{");
+
+        internal struct Ecriture { public string fichier, methode; public int position; public string appel; public HashSet<string> parametresLangue; }
+
+        /// <summary>Chaque occurrence d'`Api`, avec sa méthode (le corps le plus INTÉRIEUR) et le premier argument du
+        /// `VerifierLaLangue(` qui la précède dans ce corps SANS autre écriture entre les deux ; `appel` nul s'il n'y en a pas.</summary>
+        internal static IEnumerable<Ecriture> Ecritures(IEnumerable<Source> sources)
+        {
+            foreach (Source s in sources)
+            {
+                var corps = new List<(string nom, int debut, int fin, string signature)>();
+                foreach (Match m in DeclarationK4.Matches(s.code))
+                {
+                    int debut = m.Index + m.Length - 1, d = 0;
+                    for (int j = debut; j < s.code.Length; j++)
+                    {
+                        if (s.code[j] == '{') d++;
+                        else if (s.code[j] == '}' && --d == 0) { corps.Add((m.Groups[1].Value, debut, j, m.Value)); break; }
+                    }
+                }
+                foreach (Match a in Api.Matches(s.code))
+                {
+                    var dedans = corps.Where(c => c.debut < a.Index && a.Index < c.fin).OrderByDescending(c => c.debut).ToList();
+                    var e = new Ecriture { fichier = s.nom, methode = "?", position = a.Index, parametresLangue = new HashSet<string>() };
+                    if (dedans.Count > 0)
+                    {
+                        var c = dedans[0];
+                        e.methode = c.nom;
+                        e.parametresLangue.UnionWith(ParametreLangue.Matches(c.signature).Cast<Match>().Select(x => x.Groups[1].Value));
+                        string avant = s.code.Substring(c.debut, a.Index - c.debut);
+                        Match precedente = Api.Matches(avant).Cast<Match>().LastOrDefault();
+                        int depuis = precedente == null ? 0 : precedente.Index + precedente.Length;
+                        Match appel = Verificateur.Matches(avant).Cast<Match>().LastOrDefault(v => v.Index >= depuis);
+                        if (appel != null) e.appel = PremierArgument(avant, appel.Index + appel.Length);
+                    }
+                    yield return e;
+                }
+            }
+        }
+
+        private static string PremierArgument(string code, int depuis)
+        {
+            int profondeur = 0, j = depuis;
+            for (; j < code.Length; j++)
+            {
+                char c = code[j];
+                if (c == '(' || c == '[' || c == '{') profondeur++;
+                else if (c == ')' || c == ']' || c == '}') { if (profondeur == 0) break; profondeur--; }
+                else if (c == ',' && profondeur == 0) break;
+            }
+            return code.Substring(depuis, j - depuis).Trim();
+        }
+
+        internal static List<string> ViolationsK4a(IEnumerable<Source> sources, HashSet<string> exceptions) =>
+            Ecritures(sources).Where(e => e.appel == null && !exceptions.Contains($"{e.fichier}:{e.methode}"))
+                .Select(e => $"{e.fichier}:{e.methode}").ToList();
+
+        internal static List<string> ViolationsK4b(IEnumerable<Source> sources) =>
+            Ecritures(sources).Where(e => e.appel != null && !LangueNommee.IsMatch(e.appel) && !e.parametresLangue.Contains(e.appel))
+                .Select(e => $"{e.fichier}:{e.methode} [{e.appel}]").ToList();
+
+        /// <summary>K4c, dans les DEUX sens : un lecteur de `.locale` non inscrit, et une inscription qui ne lit plus rien.</summary>
+        internal static List<string> ViolationsK4c(IEnumerable<Source> scripts, IEnumerable<string> inscrits)
+        {
+            var lecteurs = new HashSet<string>(scripts.Where(s => LitLaLocale.IsMatch(s.code)).Select(s => s.nom));
+            var liste = new HashSet<string>(inscrits);
+            return lecteurs.Except(liste).Select(f => $"{f} : lit `.locale` sans être inscrit")
+                .Concat(liste.Except(lecteurs).Select(f => $"{f} : inscrit, ne lit plus `.locale`")).ToList();
+        }
+
+        [Test, Timeout(400000)]
+        public void K4a_K4b_ChaqueImageEcrite_DeclareSaLangue()
+        {
+            var synth = new List<Source>
+            {
+                Lire("SansAppel.cs", "public class A {\n public void Muette() { System.IO.File.WriteAllBytes(\"a\", null); }\n}"),
+                Lire("Deux.cs", "public class B {\n public void UnSeulAppel() { LangueDeCapture.VerifierLaLangue(Langue.Fr, \"a\"); "
+                    + "System.IO.File.WriteAllBytes(\"a\", null); System.IO.File.WriteAllBytes(\"b\", null); }\n}"),
+                Lire("Defaut.cs", "public class C {\n public void Indeclaree() { LangueDeCapture.VerifierLaLangue(default, \"a\"); "
+                    + "System.IO.File.WriteAllBytes(\"a\", null); }\n}"),
+                Lire("Temoin.cs", "public class D {\n private void Conforme(string l, Langue p) { VerifierLaLangue(l == \"fr\" ? Langue.Fr : Langue.En, \"a\"); "
+                    + "System.IO.File.WriteAllBytes(\"a\", null); VerifierLaLangue(p, \"b\"); UnityEngine.ScreenCapture.CaptureScreenshot(\"b\"); }\n}"),
+            };
+            CollectionAssert.AreEquivalent(new[] { "SansAppel.cs:Muette", "Deux.cs:UnSeulAppel" }, ViolationsK4a(synth, new HashSet<string>()),
+                "contrôle positif : (a) aucune déclaration, (b) deux écritures et un seul appel — la seconde ; le témoin passe");
+            CollectionAssert.AreEquivalent(new[] { "Defaut.cs:Indeclaree [default]" }, ViolationsK4b(synth),
+                "contrôle positif : (c) `default` n'est pas une langue déclarée ; l'expression et le paramètre typé le sont");
+
+            var sources = Sources();
+            var ecritures = Ecritures(sources).ToList();
+            Assert.GreaterOrEqual(ecritures.Count, 30, "anti-vacuité : les écritures d'image sont vues");
+            Assert.GreaterOrEqual(ecritures.Select(e => e.fichier).Distinct().Count(), 25, "anti-vacuité : les fichiers qui écrivent sont vus");
+            var muettes = ViolationsK4a(sources, EcrituresSansLangue);
+            Assert.IsEmpty(muettes, "une image est écrite sans `VerifierLaLangue(` avant elle : " + string.Join(" · ", muettes));
+            var indeclarees = ViolationsK4b(sources);
+            Assert.IsEmpty(indeclarees, "le vérificateur est appelé sans langue DÉCLARÉE : " + string.Join(" · ", indeclarees));
+            var connues = new HashSet<string>(ecritures.Select(e => $"{e.fichier}:{e.methode}"));
+            Assert.IsEmpty(EcrituresSansLangue.Where(x => !connues.Contains(x)), "une exception nommée ne désigne plus aucune écriture : la retirer");
+        }
+
+        [Test, Timeout(400000)]
+        public void K4c_LesLecteursDeLaLocale_SontUneListeExacte()
+        {
+            CollectionAssert.AreEquivalent(new[] { "Trois.cs : lit `.locale` sans être inscrit", "Mort.cs : inscrit, ne lit plus `.locale`" },
+                ViolationsK4c(new[] { Lire("Trois.cs", "public class E { void F() { var l = profil?.locale; } }"),
+                                      Lire("Mort.cs", "public class G { /* profil.locale */ string s = \".locale\"; }") }, new[] { "Mort.cs" }),
+                "contrôle positif, dans les deux sens ; une note et une chaîne ne lisent rien");
+
+            var scripts = Directory.GetFiles(Path.Combine(Application.dataPath, "Scripts"), "*.cs", SearchOption.AllDirectories)
+                .Select(f => Lire(Path.GetFileName(f), File.ReadAllText(f))).ToList();
+            var inscrits = MafiaCleanCity.Tests.LangueDeCapture.LocatairesDeLaLangueDuCompte.Select(x => x.type.Name + ".cs")
+                .Concat(LecteursDeLocaleHorsEcran).ToList();
+            Assert.GreaterOrEqual(scripts.Count(s => LitLaLocale.IsMatch(s.code)), 2, "anti-vacuité : les lecteurs de `.locale` sont vus");
+            var v = ViolationsK4c(scripts, inscrits);
+            Assert.IsEmpty(v, "un écran qui lit `.locale` s'inscrit dans `LangueDeCapture.LocatairesDeLaLangueDuCompte` : " + string.Join(" · ", v));
         }
 
         [Test]

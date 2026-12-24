@@ -129,11 +129,12 @@ namespace MafiaCleanCity.Tests
             RegieMouvement.PourTest();
         }
 
-        private static void Ecrire(string dossier, string etat, int l, int h, int n, Color32[] px)
+        private void Ecrire(string dossier, string etat, int l, int h, int n, Color32[] px)
         {
             var tex = new Texture2D(l, h, TextureFormat.RGB24, false);
             tex.SetPixels32(px);
             tex.Apply();
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, etat + "-" + l + "x" + h + "-" + n, shell);
             File.WriteAllBytes(Path.Combine(dossier, etat + "-" + l + "x" + h + "-" + n + ".png"), tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
         }

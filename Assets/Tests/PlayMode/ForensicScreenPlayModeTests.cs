@@ -31,6 +31,10 @@ namespace MafiaCleanCity.Operational.Tests
         private static string BaseUrl => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
         private GameObject hostGo;
 
+        // Les captures de cette classe se déclarent `RepliLitteral` (hors shell, l'écran n'amorce pas le catalogue) : un bundle laissé
+        // par une classe précédente les ferait refuser. Rendu AVANT chaque test ; ceux qui en chargent un le font eux-mêmes.
+        [SetUp] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -124,8 +128,8 @@ namespace MafiaCleanCity.Operational.Tests
             MonterEcran();
             yield return null;
 
-            yield return CapturerA(1080, 1920, "Assets/Screenshots/screen_b7_1080x1920.png");
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/screen_b7_1080x2400.png");
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 1920, "Assets/Screenshots/screen_b7_1080x1920.png");
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 2400, "Assets/Screenshots/screen_b7_1080x2400.png");
         }
 
         /// <summary>Délègue au support partagé — ses gardes (anti-vacuité, recouvrement,
@@ -194,7 +198,7 @@ namespace MafiaCleanCity.Operational.Tests
                 "l'état d'indisponibilité, pas les signaux");
             Assert.IsNotNull(ecran.DernierChargement, "aucun corps reçu");
 
-            yield return CapturerA(1080, 2400, "Assets/Screenshots/screen_b7_forensic_1080x2400.png");
+            yield return CapturerA(MafiaCleanCity.Tests.Langue.RepliLitteral, 1080, 2400, "Assets/Screenshots/screen_b7_forensic_1080x2400.png");
         }
 
         /// <summary>Les résolveurs de bande, avec leurs contrôles NÉGATIFS.
@@ -266,12 +270,12 @@ namespace MafiaCleanCity.Operational.Tests
                     "« subpoenaed » : le mot servi n'est pas celui de la clé convocation_recue");
         }
 
-        private IEnumerator CapturerA(int largeur, int hauteur, string chemin)
+        private IEnumerator CapturerA(MafiaCleanCity.Tests.Langue langue, int largeur, int hauteur, string chemin)
         {
             GameObject racine = RacineEcran();
             Canvas canvas = racine.GetComponentInParent<Canvas>();
             yield return MafiaCleanCity.Tests.CaptureSupport.CapturerCanvas(
-                canvas, (RectTransform)racine.transform, largeur, hauteur, chemin);
+                canvas, (RectTransform)racine.transform, largeur, hauteur, chemin, langue);
             MafiaCleanCity.Tests.CaptureSupport.GarderLaCapture(chemin);
         }
 

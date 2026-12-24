@@ -111,6 +111,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = precedent;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, chemin, shell);
             File.WriteAllBytes(chemin, tex.EncodeToPNG());
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
             Assert.IsNotNull(GameObject.Find("OrdreChoisi"), "la capture nominale doit montrer la serviette choisie");
@@ -139,6 +140,7 @@ namespace MafiaCleanCity.Operational.Tests
                 tex.Apply();
                 RenderTexture.active = precedent;
                 string cheminBas = $"Assets/Screenshots/planche_le_conflit_design_system_{largeur}x{hauteur}_bas.png";
+                MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, cheminBas, shell);
                 File.WriteAllBytes(cheminBas, tex.EncodeToPNG());
                 MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, cheminBas);
                 Debug.Log($"[CAPTURE-CONFLIT-DESIGN-SYSTEM-BAS] {cheminBas} {largeur}x{hauteur}");

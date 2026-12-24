@@ -30,7 +30,10 @@ namespace MafiaCleanCity.Operational.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Mots servis comparés à du français : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         private GameObject hostGo;
         private HashSet<int> ecransAvant = new HashSet<int>();
@@ -400,7 +403,7 @@ namespace MafiaCleanCity.Operational.Tests
                 CollectionAssert.Contains(ecran.RenderedTexts, "Il vous reste " + Montant(ecran.SoldeApresCommande) + ".");
 
                 string attendu = MafiaCleanCity.Shell.TopBarController.FormatCash(ecran.SoldeApresCommande,
-                    barre.CurrentMe != null ? barre.CurrentMe.locale : null);
+                    MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
                 Assert.AreNotEqual(attendu, avant, "prémisse : le débit change le texte du HUD");
                 float fin = Time.realtimeSinceStartup + 10f;
                 while (barre.RenderedCashText != attendu && Time.realtimeSinceStartup < fin) yield return null;

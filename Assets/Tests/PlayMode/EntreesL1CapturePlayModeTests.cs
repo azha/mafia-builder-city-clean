@@ -34,7 +34,7 @@ namespace MafiaCleanCity.Capture.Tests
         private string dossier, journal, urlAvant;
         private float horloge = 0f;   // chaque scénario prend un instant NEUF (jamais tické) ET PETIT : un float vers 1e6 n’a que 62,5 ms de résolution (run21 : alpha figé entre deux ticks)
 
-        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); }
+        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable(VariableCible)); MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr"); }
 
         [TearDown]
         public void TearDown()
@@ -45,6 +45,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             MouvementReduit.OublierPourTest();
             CibleDuParcours.Restaurer(urlAvant);
         }
@@ -74,6 +76,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "le shell n'a pas ouvert de session avec le compte neuf");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_entrees_l1");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc (§5.3 c)
             var echecs = new System.Collections.Generic.List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, string.Join(" · ", echecs));
@@ -113,14 +116,14 @@ namespace MafiaCleanCity.Capture.Tests
             return $"alpha ContentSlot {AlphaSlot()} · piste shell.entree {(h.EstNul ? "nulle" : RegieMouvement.EstVivant(h) ? "VIVANTE" : "finie")} · locataire #{id}";
         }
 
-        private IEnumerator Cliche(string scenario, string instant, string mesure, System.Func<string> lire, int nResolutions = 2)
+        private IEnumerator Cliche(Langue langue, string scenario, string instant, string mesure, System.Func<string> lire, int nResolutions = 2)
         {
             string avant = lire();
             string dernier = null;
             for (int k = 0; k < nResolutions; k++)
             {
                 string nom = $"{scenario}_{instant}_{Resolutions[k].l}x{Resolutions[k].h}.png";
-                yield return CaptureSousShell.CapturerLeShell(shell, Resolutions[k].l, Resolutions[k].h, Path.Combine(dossier, nom), false, null);
+                yield return CaptureSousShell.CapturerLeShell(shell, Resolutions[k].l, Resolutions[k].h, Path.Combine(dossier, nom), langue, false, null);
                 dernier = nom;
             }
             Noter(scenario, instant, mesure + " (avant le rendu)", avant, dernier);
@@ -173,7 +176,7 @@ namespace MafiaCleanCity.Capture.Tests
             Transform ligne = Ligne(nomLigne);
             Assert.IsNotNull(ligne, $"la ligne {nomLigne} est rendue");
             string Course() => $"curseur x={CurseurDe(nomLigne).anchoredPosition.x:0.00} u · {EtatEntree()}";
-            if (avantCliche) yield return Cliche(scenario, "avant", "curseur", Course, nResolutions);
+            if (avantCliche) yield return Cliche(Langue.Fr, scenario, "avant", "curseur", Course, nResolutions);
             Regie r = Fige(out float t0);
             A(r, t0);
             int rendusAvant = reglages.RendusEffectues;
@@ -196,7 +199,7 @@ namespace MafiaCleanCity.Capture.Tests
             foreach ((string nom, float d) in new[] { ("t0", 0f), ("t70ms", 0.07f), ("t140ms", 0.15f) })
             {
                 A(r, tNaissance + d);
-                if (capturer) yield return Cliche(scenario, nom, "curseur", Course, nResolutions);
+                if (capturer) yield return Cliche(Langue.Fr, scenario, nom, "curseur", Course, nResolutions);
                 else Noter(scenario, nom, "curseur", Course(), "—");
             }
         }
@@ -209,18 +212,18 @@ namespace MafiaCleanCity.Capture.Tests
             yield return Ouvrir();
 
             // ───────────────────────── shell.entree : Empire (déjà monté) → Org, 160 ms, fondu de ContentSlot
-            yield return Cliche("shell-entree", "avant", "alpha ContentSlot", AlphaSlot);
+            yield return Cliche(Langue.Fr, "shell-entree", "avant", "alpha ContentSlot", AlphaSlot);
             Regie r = Fige(out float t0);
             shell.ActivateTab(AppShell.Tab.Org);
             yield return null;   // le `Start()` du locataire a bâti son UI ; `Update` tique à t0 : âge 0
             Assert.IsFalse(shell.EntreeOngletPourTest.EstNul, "le 2ᵉ montage d'onglet pose `shell.entree`");
-            yield return Cliche("shell-entree", "t0", "alpha ContentSlot", AlphaSlot);
+            yield return Cliche(Langue.Fr, "shell-entree", "t0", "alpha ContentSlot", AlphaSlot);
             foreach (float d in new[] { 0.02f, 0.04f, 0.06f }) { A(r, t0 + d); Noter("shell-entree", $"échantillon {d * 1000:0} ms", "alpha ContentSlot", AlphaSlot(), "—"); }
             A(r, t0 + 0.08f);
-            yield return Cliche("shell-entree", "t80ms", "alpha ContentSlot", AlphaSlot);
+            yield return Cliche(Langue.Fr, "shell-entree", "t80ms", "alpha ContentSlot", AlphaSlot);
             foreach (float d in new[] { 0.10f, 0.12f, 0.14f }) { A(r, t0 + d); Noter("shell-entree", $"échantillon {d * 1000:0} ms", "alpha ContentSlot", AlphaSlot(), "—"); }
             A(r, t0 + 0.17f);
-            yield return Cliche("shell-entree", "t160ms", "alpha ContentSlot", AlphaSlot);
+            yield return Cliche(Langue.Fr, "shell-entree", "t160ms", "alpha ContentSlot", AlphaSlot);
 
             // ───────────────────────── bandeau.entree : une annonce HOT, 200 ms, descend de 10 u et paraît (t0, 50, 70, 100, 200 ms)
             r = Fige(out t0);
@@ -232,15 +235,15 @@ namespace MafiaCleanCity.Capture.Tests
             Noter("bandeau-entree", "avant", "repos y", repos.ToString("0.00"), "—");
             Assert.IsTrue(bandeau.Annoncer(AnnonceDuBandeau.Choisir(false, null, "HOT", null, null), null, 30f), "l'annonce est acceptée");
             yield return null;
-            yield return Cliche("bandeau-entree", "t0", "bandeau", Bande);
+            yield return Cliche(Langue.Fr, "bandeau-entree", "t0", "bandeau", Bande);
             A(r, t0 + 0.05f);
-            yield return Cliche("bandeau-entree", "t50ms", "bandeau", Bande);
+            yield return Cliche(Langue.Fr, "bandeau-entree", "t50ms", "bandeau", Bande);
             A(r, t0 + 0.07f);
-            yield return Cliche("bandeau-entree", "t70ms", "bandeau", Bande);
+            yield return Cliche(Langue.Fr, "bandeau-entree", "t70ms", "bandeau", Bande);
             A(r, t0 + 0.10f);
-            yield return Cliche("bandeau-entree", "t100ms", "bandeau", Bande);
+            yield return Cliche(Langue.Fr, "bandeau-entree", "t100ms", "bandeau", Bande);
             A(r, t0 + 0.21f);
-            yield return Cliche("bandeau-entree", "t200ms", "bandeau", Bande);
+            yield return Cliche(Langue.Fr, "bandeau-entree", "t200ms", "bandeau", Bande);
             bandeau.Effacer();
             yield return null;
 
@@ -272,7 +275,7 @@ namespace MafiaCleanCity.Capture.Tests
             shell.ActivateTab(AppShell.Tab.Org);
             yield return null;
             A(r, t0 + 0.001f);
-            yield return Cliche("reduit-shell-entree", "apres-montage", "alpha ContentSlot", AlphaSlot, 1);
+            yield return Cliche(Langue.Fr, "reduit-shell-entree", "apres-montage", "alpha ContentSlot", AlphaSlot, 1);
 
             r = Fige(out t0);
             BandeauEphemere bandeau = BandeauDuShell();
@@ -282,7 +285,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsTrue(bandeau.Annoncer(AnnonceDuBandeau.Choisir(false, null, "HOT", null, null), null, 30f), "l'annonce est acceptée");
             yield return null;
             A(r, t0 + 0.001f);
-            yield return Cliche("reduit-bandeau-entree", "apres-annonce", "bandeau", () => $"y−repos={rt.anchoredPosition.y - repos:0.00} u · alpha={g.alpha:0.000}", 1);
+            yield return Cliche(Langue.Fr, "reduit-bandeau-entree", "apres-annonce", "bandeau", () => $"y−repos={rt.anchoredPosition.y - repos:0.00} u · alpha={g.alpha:0.000}", 1);
             bandeau.Effacer();
             yield return null;
 

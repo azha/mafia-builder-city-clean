@@ -107,6 +107,10 @@ namespace MafiaCleanCity.Account.Settings
         private Transform mountParent;
         private RectTransform corps;
         private TextMeshProUGUI videTexte;
+        private TextMeshProUGUI titreTexte;
+
+        private static string TitreDeLEcran() =>
+            MafiaCleanCity.I18n.Libelle.De("plus", "entree", "Les réglages").ToUpperInvariant();
 
         private void Awake() => Init();
 
@@ -174,6 +178,7 @@ namespace MafiaCleanCity.Account.Settings
 
         private void Rendre()
         {
+            titreTexte.text = TitreDeLEcran();   // posé à la construction, il resterait sinon dans la langue d'avant le geste
             for (int i = corps.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(corps.GetChild(i).gameObject);
 
@@ -348,8 +353,7 @@ namespace MafiaCleanCity.Account.Settings
             else Rendre();
         }
 
-        /// <summary>Un choix de langue. ⚠️ Les libellés sont écrits en DUR et c'est assumé : il
-        /// n'existe aucune clé i18n servie par ce back (178 référencées, 0 servie), et une langue
+        /// <summary>Un choix de langue. ⚠️ Les libellés sont écrits en DUR et c'est assumé : une langue
         /// doit se reconnaître dans SA propre langue, jamais traduite.</summary>
         private void Langue(string code)
         {
@@ -393,8 +397,17 @@ namespace MafiaCleanCity.Account.Settings
         private IEnumerator Changer(string code)
         {
             if (string.IsNullOrEmpty(token)) yield break;
-            yield return client.DefinirLangue(code, token, l => LangueCourante = l,
+            string echo = null;
+            yield return client.DefinirLangue(code, token, l => { LangueCourante = l; echo = l; },
                                               (c, m) => DerniereErreur = $"langue {c}: {m}");
+            // L'ÉCHO du serveur, jamais le code touché : son bundle est demandé, l'ancien reste jusqu'à son arrivée (un échec ne vide
+            // rien), et le chrome se repose sur le chargement.
+            if (!string.IsNullOrEmpty(echo))
+            {
+                MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = echo;
+                yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(
+                    new MafiaCleanCity.I18n.I18nClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url }, token);
+            }
             // On RELIT le profil : le serveur seul décide de ce qui a été écrit.
             yield return Charger(token);
         }
@@ -442,9 +455,9 @@ namespace MafiaCleanCity.Account.Settings
             v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.UpperCenter;
 
-            TextMeshProUGUI titre = Texte(transform, "Titre", "LES RÉGLAGES", Px(13f), Or,
-                                          DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
-            titre.characterSpacing = 18f;
+            titreTexte = Texte(transform, "Titre", TitreDeLEcran(), Px(13f), Or,
+                               DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
+            titreTexte.characterSpacing = 18f;
 
             GameObject c = Bloc("Corps", transform, false, Px(7f));
             corps = (RectTransform)c.transform;

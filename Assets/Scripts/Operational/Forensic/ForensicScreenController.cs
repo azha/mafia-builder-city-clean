@@ -459,16 +459,13 @@ namespace MafiaCleanCity.Operational
         private string NoteDuPrixServi()
         {
             if (Vue != VueDossier.Acteurs) return Lib("sur un acteur, pas sur une piste — on n’achète pas un dossier");
-            string montant = Argent.DepuisCentimes(PrixDuRenseignementCents.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), LocaleDArgent());
+            string montant = Argent.DepuisCentimes(PrixDuRenseignementCents.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
             string montantOr = $"<b><color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color></b>";
             string note = MafiaCleanCity.I18n.Libelle.Gabarit(MafiaCleanCity.I18n.Libelle.CleDe("forensic", "bloc", MotDuPrix), MotDuPrix,
                                                               new Dictionary<string, string> { ["montant"] = montantOr });
             if (bandesAchetees.Count > 0) note += "\n" + Lib("ce que vous venez d’apprendre ne sera pas redit : notez-le");
             return note;
         }
-
-        /// <summary>La langue du montant : « en » si le catalogue est anglais, sinon le français de la maquette (patron `ChaineDApproFeuille`).</summary>
-        private static string LocaleDArgent() => MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr";
 
         // ── les pistes (150) ──────────────────────────────────────────────────────────────────
 

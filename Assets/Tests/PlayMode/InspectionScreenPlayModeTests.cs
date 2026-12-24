@@ -43,9 +43,14 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.IsNotEmpty(password, "le seeder a rendu son mot de passe");
         }
 
+        // Ce banc asserte un mot FRANÇAIS servi par le vrai bundle : il épingle `fr` (lue dans `Amorcer`).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
+
         [TearDown]
         public void Nettoyer()
         {
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             if (host != null) Object.Destroy(host);
             NettoyerLeCanevas();
         }

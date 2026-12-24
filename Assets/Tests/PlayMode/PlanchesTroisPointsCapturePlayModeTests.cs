@@ -31,7 +31,7 @@ namespace MafiaCleanCity.Capture.Tests
         private AppShell shell;
         private string dossier, journal, urlAvant;
 
-        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable("MAFIA_PARCOURS_BACK_URL")); }
+        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable("MAFIA_PARCOURS_BACK_URL")); MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr"); }
 
         [TearDown]
         public void TearDown()
@@ -42,6 +42,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             CibleDuParcours.Restaurer(urlAvant);
         }
 
@@ -71,6 +73,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "le shell n'a pas ouvert de session");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_trois_points");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, string.Join(" · ", echecs));
@@ -200,7 +203,7 @@ namespace MafiaCleanCity.Capture.Tests
             // rouvre après le recuit du chrome, à chaque résolution.
             foreach ((int largeur, int hauteur) in Resolutions)
                 yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur,
-                    Path.Combine(dossier, $"g6_filiere_feuille_{largeur}x{hauteur}.png"), false,
+                    Path.Combine(dossier, $"g6_filiere_feuille_{largeur}x{hauteur}.png"), Langue.Fr, false,
                     () => { filiere.FermerLaFeuille(); ouvrirLaFeuille(); }, bandeauSousVoile: true);
             Noter("g6_filiere_feuille", $"rangée choisie : {filiere.ChoixDeLaFeuille}");
         }
@@ -215,7 +218,7 @@ namespace MafiaCleanCity.Capture.Tests
             foreach (BandeauEphemere b in Object.FindObjectsByType<BandeauEphemere>(FindObjectsSortMode.None)) b.Effacer();
             yield return null;
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{nom}_{largeur}x{hauteur}.png"), false, avantRendu);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{nom}_{largeur}x{hauteur}.png"), Langue.Fr, false, avantRendu);
             Noter(nom, $"onglet {shell.CurrentTab} · retour montré={shell.TopBar.RetourVisible} · locataire {shell.MountedTenantType?.Name}");
         }
 

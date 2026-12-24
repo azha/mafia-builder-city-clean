@@ -38,6 +38,7 @@ namespace MafiaCleanCity.Operational.Tests
             // fabriqué par la co-tenance, exactement ce que ce dépôt a déjà payé.
             Libelle.RemettreLesCompteurs();
             I18nCatalog.Oublier();
+            I18nCatalog.EpinglerLaLangue("fr");   // le bundle mesuré est le français, comme avant le défaut « en » ; lue dans `Amorcer`
         }
 
         [TearDown]
@@ -45,6 +46,8 @@ namespace MafiaCleanCity.Operational.Tests
         {
             Libelle.RemettreLesCompteurs();
             I18nCatalog.Oublier();
+            I18nCatalog.LeverLEpingle();
+            I18nCatalog.LocaleVoulue = "en";
             if (hote != null) Object.Destroy(hote);
             hote = null;
         }

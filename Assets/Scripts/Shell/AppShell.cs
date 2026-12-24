@@ -242,6 +242,7 @@ namespace MafiaCleanCity.Shell
         private void OnDestroy()
         {
             UnmountCurrentTenant();
+            MafiaCleanCity.I18n.I18nCatalog.ApresChargement -= ReappliquerLesMotsDuChrome;
             // La régie vit avec le shell : elle est sur ce GameObject (détruite avec lui, `Regie.OnDestroy` se retire du registre) ;
             // on retire ici la publication explicitement, sans toucher à celle d'un autre (une régie de test).
             if (RegieDeMouvement != null && ReferenceEquals(RegieMouvement.Courante, RegieDeMouvement)) RegieMouvement.Publier(null);
@@ -264,6 +265,42 @@ namespace MafiaCleanCity.Shell
             CreerLaRegie();
             BuildLayout();
             EnsureEventSystem();
+            MafiaCleanCity.I18n.I18nCatalog.ApresChargement += ReappliquerLesMotsDuChrome;   // rendu dans `OnDestroy`
+        }
+
+        /// <summary>Repose les mots du chrome persistant (barre haute et dock) dans la langue du catalogue chargé. Abonnée à
+        /// `I18nCatalog.ApresChargement` ; publique pour les gardes.</summary>
+        public void ReappliquerLesMotsDuChrome()
+        {
+            if (TopBar != null) TopBar.ReappliquerLesMots();
+            for (int i = 0; i < tabButtons.Count && i < DockRatifie.Length; i++)
+            {
+                TextMeshProUGUI t = tabButtons[i].GetComponentInChildren<TextMeshProUGUI>();
+                if (t != null) t.text = LibelleDuDock(DockRatifie[i].libelle);
+            }
+        }
+
+        private static string LibelleDuDock(string libelle) =>
+            MafiaCleanCity.I18n.Libelle.De("chrome", "onglet", libelle).ToUpperInvariant();
+
+        /// <summary>Les langues du bundle, recopiées de `SUPPORTED_LOCALES` (back, `i18n/string_table.ts`). Toute autre valeur de
+        /// compte est ignorée : le back la rabattrait sur « en » et `I18nClient` refuserait ce bundle.</summary>
+        private static readonly string[] LanguesDuBundle = { "en", "fr" };
+
+        /// <summary>La langue du COMPTE (`GET /v1/me`) devient la langue voulue, avant l'amorce. Panne, `null` ou valeur hors
+        /// domaine : la valeur courante reste — on n'invente pas une préférence.</summary>
+        private IEnumerator LireLaLangueDuCompte(string jeton)
+        {
+            MeDto moi = null;
+            yield return new DashboardClient { BaseUrl = baseUrl }.GetMe(jeton, m => moi = m,
+                (code, msg) => Debug.LogWarning($"[AppShell] langue du compte non lue ({code} {msg})"));
+            if (moi == null || string.IsNullOrEmpty(moi.locale)) yield break;
+            if (System.Array.IndexOf(LanguesDuBundle, moi.locale) < 0)
+            {
+                Debug.LogWarning($"[AppShell] langue du compte hors domaine « {moi.locale} » — ignorée");
+                yield break;
+            }
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = moi.locale;
         }
 
         /// <summary>Switch the shell to `tab`: unmount the current tenant (if any), then mount the
@@ -1120,14 +1157,16 @@ namespace MafiaCleanCity.Shell
             // conversion sûre est exactement ce qui a caché qu'elle ne servait à rien.
             // ⇒ Le catalogue est un global de SESSION. L'amorcer par écran, c'est onze appels qui
             //   peuvent tous manquer ; l'amorcer ici, c'est un endroit qu'aucun écran ne contourne
-            //   — les appels par écran deviennent des no-op (`Amorcer` sort si `Charge`).
+            //   — les appels par écran deviennent des no-op (`Amorcer` ne demande rien si la langue voulue est déjà chargée).
             // ⚠️ AVANT `TopBar.Load` et avant le premier `MountTenant` : la barre haute rend du
             // texte elle aussi, et un écran monté avant l'amorçage afficherait ses replis pour
-            // toute la session (le cache est par session, il ne se recharge pas).
+            // toute la session (un écran ne se re-rend pas au chargement ; seul le chrome le fait, par `ApresChargement`).
             // ⚠️ Sur les DEUX branches, y compris quand `session/open` échoue : le jeton existe
             // dans les deux cas, et un écran d'erreur mérite d'être lisible.
             if (!string.IsNullOrEmpty(t))
             {
+                yield return LireLaLangueDuCompte(t);   // avant l'amorce : la langue du compte choisit le bundle
+                if (this == null) yield break;
                 yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(
                     new MafiaCleanCity.I18n.I18nClient { BaseUrl = baseUrl }, t);
                 if (this == null) yield break;
@@ -1309,6 +1348,10 @@ namespace MafiaCleanCity.Shell
             // shell n'a pas encore résolu, ou a échoué) ⇒ repli inchangé — le locataire signe
             // lui-même (`IShellTenant.cs`).
             if (!string.IsNullOrEmpty(Token)) tenant.SetToken(Token);
+            // Le changement de langue de ⑲ court sur ⑲, qu'un onglet détruit : le shell, qui survit, le reprend au montage suivant.
+            if (MafiaCleanCity.I18n.I18nCatalog.ChargeDansUneAutreLangue && !string.IsNullOrEmpty(Token))
+                StartCoroutine(MafiaCleanCity.I18n.I18nCatalog.Amorcer(
+                    new MafiaCleanCity.I18n.I18nClient { BaseUrl = baseUrl }, Token));
             return tenant;
         }
 
@@ -2110,6 +2153,10 @@ namespace MafiaCleanCity.Shell
             Button b = Retour.NouveauBouton(geste);
             b.targetGraphic = cadre;
             b.onClick.AddListener(RouvrirLeCoffre);
+            // ⛔ EN DERNIER : le panneau ci-dessus est bâti dans la langue du joueur SORTANT. Puis le catalogue est rendu — le processus
+            // survit à la déconnexion, un second compte hériterait sinon de la langue du premier.
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
         }
 
         /// <summary>« Rouvrir le coffre » : le lancement REJOUÉ tel quel. Le jeton obtenu est NEUF (différent de `JetonAvantFermeture`).</summary>
@@ -3114,7 +3161,7 @@ namespace MafiaCleanCity.Shell
             AddLayoutElementLocal(textGo, Px(TabDockLabelHeightCss));
             TextMeshProUGUI t = textGo.AddComponent<TextMeshProUGUI>();
             t.font = DesignTokens.Current.primaryFont;
-            t.text = label.ToUpperInvariant();
+            t.text = LibelleDuDock(label);
             t.fontSize = Px(TabDockLabelSizeCss);
             t.characterSpacing = 16f;                                  // .16em
             t.alignment = TextAlignmentOptions.Top;

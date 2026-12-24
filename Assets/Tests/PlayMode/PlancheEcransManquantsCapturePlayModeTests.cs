@@ -7,6 +7,7 @@ using UnityEngine.TestTools;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Operational.Autonomy;
+using MafiaCleanCity.Tests;
 
 namespace MafiaCleanCity.Shell.Tests
 {
@@ -51,7 +52,10 @@ namespace MafiaCleanCity.Shell.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         /// <summary>Lève le MODE CAPTURE du résolveur en fin de test (voie 1, 22/09) : posé par
         /// `IdentiteDeCaptureOuEchoue`, il ne doit jamais survivre au test qui l'a posé.</summary>
@@ -115,7 +119,7 @@ namespace MafiaCleanCity.Shell.Tests
             // livré, et on le DÉCLARE au lieu de le subir. La capture montre les deux couches, ce
             // que le joueur a effectivement sous les yeux à l'ouverture de session.
             yield return CaptureSousShell.CapturerLocataire<DashboardController>(
-                shell, "l_accueil", (e, _) => e.DashboardLoaded, echecs, monter: false,
+                shell, "l_accueil", (e, _) => e.DashboardLoaded, echecs, Langue.Fr, monter: false,
                 // AMENDÉ (passe UX du 26/09, §G P1) : l'Accueil canon n'a plus de feuille (éteinte) ni de vitaux ni de chrome — la
                 // feuille mesurée est la ZONE DE TÊTE, et la file est son seul frère attendu au-dessus.
                 nomFeuille: "AccueilHlCard",
@@ -123,7 +127,7 @@ namespace MafiaCleanCity.Shell.Tests
 
             // ㉔ L'AUTONOMIE — se charge seule (signin + rapports).
             yield return CaptureSousShell.CapturerLocataire<AutonomyInboxController>(
-                shell, "l_autonomie", (e, _) => e.ReportsLoaded, echecs,
+                shell, "l_autonomie", (e, _) => e.ReportsLoaded, echecs, Langue.Fr,
                 nomFeuille: "AutonomyInboxSheet");
 
             // ⑪ LA FILIÈRE et ⑫ LE PIPELINE — capturés DANS LEUR ÉTAT NON CHARGÉ, sciemment.
@@ -160,11 +164,11 @@ namespace MafiaCleanCity.Shell.Tests
             // passe), donc aucun état vide légitime ici : s'il ne porte pas de texte, il n'a pas
             // reçu ce que le shell tient.
             yield return CaptureSousShell.CapturerLocataire<MafiaCleanCity.Shell.DecisionDetailScreenController>(
-                shell, "la_decision_du_jour", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs);
+                shell, "la_decision_du_jour", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs, Langue.Fr);
 
             // ⑯ « la revue du jour ».
             yield return CaptureSousShell.CapturerLocataire<MafiaCleanCity.Shell.DailyReviewScreenController>(
-                shell, "la_revue_du_jour", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs);
+                shell, "la_revue_du_jour", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs, Langue.Fr);
 
             // ⑥ « la famille » — MÊME contrôleur que ⑧, vu du HAUT de la feuille. ⑧ est déjà
             // capturé dans la planche voisine, mais son prédicat DÉFILE jusqu'à l'éditeur de
@@ -172,7 +176,7 @@ namespace MafiaCleanCity.Shell.Tests
             // ⇒ *Deux écrans du canon peuvent partager un contrôleur ; ce qui les distingue est
             //   la position de la vue, pas la classe.* Ici on ne défile pas.
             yield return CaptureSousShell.CapturerLocataire<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>(
-                shell, "la_famille", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs,
+                shell, "la_famille", (e, racine) => CaptureSousShell.PorteDuTexte(racine), echecs, Langue.Fr,
                 nomFeuille: "LieutenantSheet");
 
             Assert.IsEmpty(echecs, "écrans en défaut :\n  · " + string.Join("\n  · ", echecs));

@@ -350,6 +350,7 @@ namespace MafiaCleanCity.Operational.Tests
         [Category("Screenshot")]
         public IEnumerator CaptureCapstoneScreenshot()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // déclarée `RepliLitteral` : aucun bundle ne doit traîner
             var dashboard = Spawn<DashboardController>("DashboardController");
 
             yield return dashboard.SignIn();
@@ -370,6 +371,7 @@ namespace MafiaCleanCity.Operational.Tests
             string path = System.IO.Path.Combine(dir, "operational_loop_capstone.png");
             if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, path);
             ScreenCapture.CaptureScreenshot(path);
 
             float waited = 0f;

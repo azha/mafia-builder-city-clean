@@ -66,6 +66,7 @@ namespace MafiaCleanCity.Operational.Tests
         [SetUp]
         public void NormalizeVault()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // capture déclarée `RepliLitteral` : aucun bundle d'une classe précédente
             if (!SeederSupport.IsUuid(moneyHoldingId)) return; // OneTimeSetUp not run / failed — let the test assert it.
             // Restore the seeded baseline in ONE statement: tier 2, held $50k (5_000_000 cents), last_yield_tick = the live
             // clock (so no stale accrual bumps the held band), and forfeiture armed at clock + a far lead (→ PENDING).
@@ -322,6 +323,7 @@ namespace MafiaCleanCity.Operational.Tests
             string path = Path.Combine(dir, fileName);
             if (File.Exists(path)) File.Delete(path);
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, path);
             ScreenCapture.CaptureScreenshot(path);
             float waited = 0f;
             while (!File.Exists(path) && waited < 10f) { waited += Time.deltaTime; yield return null; }
