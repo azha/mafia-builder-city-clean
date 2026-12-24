@@ -2,8 +2,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using MafiaCleanCity.Operational;
 using MafiaCleanCity.Operational.Lieutenant;
 using MafiaCleanCity.Operational.Selling;
 using Object = UnityEngine.Object;
@@ -26,6 +30,14 @@ namespace MafiaCleanCity.Shell.Tests
     //       contrôle positif : une copie fabriquée est vue
     //   S11 table 76, ligne E : planque LOW à HIGH ⇒ « De l'argent attend » ; FULL ⇒ « La planque est pleine » ET la ligne C se retire
     //       (épinglé sur la valeur servie) ; EMPTY, hors domaine, non lue ⇒ rien ; ordre A · B|C · E · D, au plus 3 ; geste ㊵
+    //   C-1 S : cuisson DONE, des caisses (LOW|MEDIUM|HIGH), substance servie ≠ ASH, un dealer au travail ⇒ « La marchandise attend au
+    //       labo » · FAIRE SORTIR, avec ou sans précurseur en stock
+    //   C-2 chaque condition manquante, une par une ⇒ jamais S
+    //   C-3 le geste FAIRE SORTIR ouvre la fiche de CE labo
+    //   K1-K5 L2-b, `CauseDuRefus` (`cook_blocker`), au repos seulement : NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ ni A1, ni A2,
+    //       ni A3 (S reste) ; non lue ⇒ la règle du stock
+    //   K6  TD-1937 : PRIMARY, commande en route ET une livraison passée, au repos ⇒ A2 ; cause non lue ⇒ aucune ligne de labo
+    //   K7-K8 `cook_blocker` se lit sur le DTO precursors, puis par `SourceDeLaSuiteReseau.Lire` (écouteur local)
     [Category("LaSuite")]
     public class LaSuitePlayModeTests
     {
@@ -183,6 +195,240 @@ namespace MafiaCleanCity.Shell.Tests
                 { "building.precursor.pyralin", "§Pyr" }, { "accueil.suite.le_labo_attend_du_precurseur", "L:{precurseur}" },
             });
             Assert.AreEqual("L:§Pyr", LaSuite.Lignes(servi).First().Titre, "la clé servie de la table 72, et le nom servi du précurseur");
+        }
+
+        /// <summary>L'état qui rend S : les mots attendus sont ceux du design « geste visible » §5 (colonne FR, à l'octet).</summary>
+        private static EtatDeLaSuite MarchandiseAuLabo()
+        {
+            EtatDeLaSuite e = Neuf();
+            e.Cuisson = "DONE"; e.Caisses = "LOW"; e.SubstanceDesCaisses = "BRINDLE";
+            e.Dealers = new[] { new DealerDto { dealer = "d1", activity_band = "WORKING", cash_band = "LOW" } };
+            return e;
+        }
+
+        [Test]
+        public void C1_S_LaMarchandiseAttendAuLabo_AvecOuSansStock()
+        {
+            foreach (string stock in new[] { "NONE", "LOW" })
+                foreach (string caisses in new[] { "LOW", "MEDIUM", "HIGH" })
+                {
+                    EtatDeLaSuite e = MarchandiseAuLabo(); e.Stock = stock; e.Caisses = caisses;
+                    LigneDeLaSuite s = LaSuite.Lignes(e).First();
+                    Assert.AreEqual("S", s.Id, $"stock {stock}, caisses {caisses}");
+                    Assert.AreEqual("La marchandise attend au labo", s.Titre);
+                    Assert.AreEqual("Envoyez-la au coin de vente\u00a0: c’est là qu’elle se vend.", s.Phrase);
+                    Assert.AreEqual(GesteDeLaSuite.FaireSortir, s.Geste);
+                    Assert.AreEqual("Faire sortir", s.MotDuGeste);
+                    Assert.IsFalse(Ids(e).Any(i => i.StartsWith("A")), "S occupe la place A");
+                }
+            EtatDeLaSuite sansPrecurseur = MarchandiseAuLabo(); sansPrecurseur.Stock = null; sansPrecurseur.PrecurseurType = null;
+            Assert.AreEqual("S", LaSuite.Lignes(sansPrecurseur).First().Id, "S ne dépend ni du stock ni du précurseur");
+        }
+
+        [Test]
+        public void C2_S_ChaqueConditionManquante_LEteint()
+        {
+            Assert.Contains("S", Ids(MarchandiseAuLabo()), "contrôle positif : l'état de départ rend S");
+            var manques = new Dictionary<string, Action<EtatDeLaSuite>>
+            {
+                { "caisses NONE", e => e.Caisses = "NONE" },
+                { "caisses non lues", e => e.Caisses = null },
+                { "caisses hors domaine", e => e.Caisses = "FULL" },
+                { "substance ASH", e => e.SubstanceDesCaisses = "ASH" },
+                { "substance non servie", e => e.SubstanceDesCaisses = null },
+                { "aucun dealer", e => e.Dealers = new DealerDto[0] },
+                { "dealers non lus", e => e.Dealers = null },
+                { "dealer au repos", e => e.Dealers[0].activity_band = "IDLE" },
+                { "dealer retiré", e => e.Dealers[0].withdrawn = true },
+                { "cuisson IDLE", e => e.Cuisson = "IDLE" },
+                { "cuisson en cours", e => e.Cuisson = "MID" },
+                { "cuisson non lue", e => e.Cuisson = null },
+                { "pas de labo", e => e.LaboId = null },
+            };
+            foreach (var manque in manques)
+            {
+                EtatDeLaSuite e = MarchandiseAuLabo(); manque.Value(e);
+                Assert.IsFalse(Ids(e).Contains("S"), manque.Key);
+            }
+        }
+
+        private static EtatDeLaSuite Bloque(string cause, string stock, string cuisson = "IDLE", bool enRoute = false)
+        {
+            EtatDeLaSuite e = Neuf(); e.CauseDuRefus = cause; e.Stock = stock; e.Cuisson = cuisson; e.CommandeEnRoute = enRoute;
+            return e;
+        }
+
+        /// <summary>La ligne du labo rendue (S, A1, A2, A3), ou null.</summary>
+        private static string DuLabo(EtatDeLaSuite e) => Ids(e).FirstOrDefault(i => i == "S" || i.StartsWith("A"));
+
+        [Test]
+        public void K1_DeQuoiCuire_OuLePrimaireManque_QuelQueSoitLeStock()
+        {
+            foreach (string cuisson in new[] { "IDLE", "DONE" })
+                foreach (string stock in new[] { "NONE", "LOW" })
+                {
+                    Assert.AreEqual("A3", DuLabo(Bloque("NONE", stock, cuisson)), $"NONE, {cuisson}, stock {stock}");
+                    Assert.AreEqual("A3", DuLabo(Bloque("NONE", stock, cuisson, enRoute: true)), "le geste avant l'attente");
+                    Assert.AreEqual("A1", DuLabo(Bloque("PRIMARY", stock, cuisson)), $"PRIMARY, {cuisson}, stock {stock}");
+                    Assert.AreEqual("A2", DuLabo(Bloque("PRIMARY", stock, cuisson, enRoute: true)), "commande en route : attendre");
+                }
+        }
+
+        [Test]
+        public void K2_UnSecondaireManque_AucuneLigneDeLabo_LeResteDemeure()
+        {
+            foreach (string cause in new[] { "THALMITE", "GARNET_SALT" })
+                foreach (string cuisson in new[] { "IDLE", "DONE" })
+                    foreach (string stock in new[] { "NONE", "LOW" })
+                        foreach (bool enRoute in new[] { false, true })
+                            CollectionAssert.AreEqual(new[] { "B", "D" }, Ids(Bloque(cause, stock, cuisson, enRoute)),
+                                $"{cause}, {cuisson}, stock {stock}, en route {enRoute}");
+        }
+
+        [Test]
+        public void K3_DoneEtSecondaireManquant_LaLigneFaireSortirReste()
+        {
+            foreach (string cause in new[] { "THALMITE", "GARNET_SALT" })
+            {
+                EtatDeLaSuite e = MarchandiseAuLabo(); e.CauseDuRefus = cause;
+                LigneDeLaSuite s = LaSuite.Lignes(e).First();
+                Assert.AreEqual("S", s.Id, cause);
+                Assert.AreEqual(GesteDeLaSuite.FaireSortir, s.Geste);
+                Assert.IsFalse(LaSuite.Lignes(e).Any(l => l.Geste == GesteDeLaSuite.Cuire), "seul le geste de cuisson disparaît");
+            }
+        }
+
+        [Test]
+        public void K4_CauseNonLueOuInconnue_LaRegleDuStock()
+        {
+            foreach (string cause in new[] { null, "", "INCONNUE" })
+            {
+                foreach (string cuisson in new[] { "IDLE", "DONE" })
+                {
+                    Assert.AreEqual("A1", DuLabo(Bloque(cause, "NONE", cuisson)), $"« {cause} », {cuisson}, stock NONE");
+                    Assert.AreEqual("A2", DuLabo(Bloque(cause, "NONE", cuisson, enRoute: true)));
+                    Assert.AreEqual("A3", DuLabo(Bloque(cause, "LOW", cuisson)));
+                    Assert.AreEqual("A3", DuLabo(Bloque(cause, "LOW", cuisson, enRoute: true)));
+                }
+                Assert.IsNull(DuLabo(Bloque(cause, "LOW", "MID")));
+            }
+        }
+
+        [Test]
+        public void K5_HorsRepos_LaCauseNeDecideRien()
+        {
+            foreach (string cause in new[] { "NONE", "PRIMARY", "THALMITE", "GARNET_SALT" })
+            {
+                Assert.IsNull(DuLabo(Bloque(cause, "LOW", "MID")), $"{cause} : une cuisson en cours");
+                Assert.AreEqual("A2", DuLabo(Bloque(cause, "NONE", "MID", enRoute: true)), $"{cause} : la ligne d'avant");
+            }
+        }
+
+        [Test]
+        public void K6_PrimaireEnRoute_ApresUnePremiereLivraison_A2()
+        {
+            foreach (string cuisson in new[] { "IDLE", "DONE" })
+                foreach (string stock in new[] { "NONE", "LOW" })
+                {
+                    EtatDeLaSuite e = Bloque("PRIMARY", stock, cuisson, enRoute: true); e.CommandeArrivee = true;
+                    Assert.AreEqual("A2", DuLabo(e), $"PRIMARY, {cuisson}, stock {stock}");
+                }
+            foreach (string cause in new[] { null, "", "INCONNUE", "NONE" })
+            {
+                EtatDeLaSuite e = Bloque(cause, "NONE", enRoute: true); e.CommandeArrivee = true;
+                Assert.AreEqual(cause == "NONE" ? "A3" : null, DuLabo(e), $"« {cause} » : inchangé");
+            }
+            EtatDeLaSuite enCours = Bloque("PRIMARY", "NONE", "MID", enRoute: true); enCours.CommandeArrivee = true;
+            Assert.IsNull(DuLabo(enCours), "cuisson en cours : inchangé");
+        }
+
+        private const string CorpsDesPrecurseurs = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"precursor_type\":\"PYRALIN\",\"stock_band\":\"LOW\"," +
+            "\"cook_blocker\":\"PRIMARY\",\"has_pending_order\":true,\"has_arrived_order\":true}}}";
+
+        [Test]
+        public void K7_LeBlocageSeLitSurLeDtoDesPrecurseurs()
+        {
+            Assert.AreEqual("PRIMARY", JsonUtility.FromJson<GetOperationalPrecursorsEnvelope>(CorpsDesPrecurseurs).payload.data.cook_blocker);
+            Assert.IsNull(JsonUtility.FromJson<GetOperationalPrecursorsEnvelope>(CorpsDesPrecurseurs.Replace("\"cook_blocker\":\"PRIMARY\",", ""))
+                .payload.data.cook_blocker, "non servi : non lu");
+        }
+
+        [UnityTest]
+        public IEnumerator K8_LaSourceReseauPorteLeBlocageJusquaLEtat()
+        {
+            var sonde = new TcpListener(IPAddress.Loopback, 0);
+            sonde.Start();
+            int port = ((IPEndPoint)sonde.LocalEndpoint).Port;
+            sonde.Stop();
+            var ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            ecouteur.Start();
+            try
+            {
+                Servir(ecouteur);
+                EtatDeLaSuite e = null;
+                yield return new SourceDeLaSuiteReseau { BaseUrl = "http://127.0.0.1:" + port }.Lire("jeton", false, lu => e = lu);
+                Assert.IsNotNull(e);
+                Assert.AreEqual("b-lab", e.LaboId, "anti-vacuité : le labo est découvert");
+                Assert.AreEqual("PRIMARY", e.CauseDuRefus);
+                Assert.AreEqual("A2", DuLabo(e), "stock LOW, mais le primaire manque et une commande est en route");
+            }
+            finally { ecouteur.Close(); }
+        }
+
+        /// <summary>Les routes que la source lit pour le labo ; toute autre rend 503 (sa donnée reste non lue).</summary>
+        private static void Servir(HttpListener ecouteur)
+        {
+            ecouteur.BeginGetContext(ar =>
+            {
+                try
+                {
+                    HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                    string reponse = null;
+                    switch (ctx.Request.Url.AbsolutePath)
+                    {
+                        case "/v1/progression": reponse = "{\"payload\":{\"data\":{\"vocabulary_tier\":1}}}"; break;
+                        case "/v1/me/buildings": reponse = "{\"payload\":{\"data\":{\"buildings\":[{\"building\":\"b-lab\",\"operational_type\":\"lab\"}]}}}"; break;
+                        case "/v1/operational/lab/b-lab": reponse = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"cook_stage_band\":\"IDLE\"}}}"; break;
+                        case "/v1/operational/precursors": reponse = CorpsDesPrecurseurs; break;
+                    }
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse ?? "");
+                    ctx.Response.StatusCode = reponse == null ? 503 : 200;
+                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                    Servir(ecouteur);
+                }
+                catch (Exception) { }   // écouteur fermé : fin du test
+            }, null);
+        }
+
+        /// <summary>Monte un composant INERTE (objet désactivé : ni Awake ni Start, aucun réseau) — on lit ce que le geste lui a posé.</summary>
+        private sealed class NavigateurQuiMonte : IShellNavigator
+        {
+            public readonly List<GameObject> Montes = new List<GameObject>();
+            public T MonterLocataireEnSurimpression<T>() where T : MonoBehaviour, IShellTenant
+            {
+                var go = new GameObject(typeof(T).Name);
+                go.SetActive(false);
+                Montes.Add(go);
+                return go.AddComponent<T>();
+            }
+        }
+
+        [Test]
+        public void C3_FaireSortir_OuvreLaFicheDeCeLabo()
+        {
+            var nav = new NavigateurQuiMonte();
+            try
+            {
+                MonoBehaviour ouvert = LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.FaireSortir, "labo-7");
+                Assert.IsInstanceOf<MafiaCleanCity.Operational.BuildingCardController>(ouvert);
+                Assert.AreEqual("labo-7", ((MafiaCleanCity.Operational.BuildingCardController)ouvert).BuildingId);
+                Assert.IsNull(LaSuitePanelController.OuvrirPar(nav, GesteDeLaSuite.FaireSortir, null), "jamais sans labo");
+                Assert.AreEqual(1, nav.Montes.Count);
+            }
+            finally { foreach (GameObject g in nav.Montes) Object.DestroyImmediate(g); }
         }
 
         private sealed class NavigateurTemoin : IShellNavigator

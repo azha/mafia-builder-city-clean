@@ -25,3 +25,4 @@ Operational/Loi/LoiScreenController.cs	1	ENUMEREE		`replique.Value.cle` : table 
 Operational/Marche/MarcheScreenController.cs	1	ENUMEREE		`BandeDeLane[bucket].cle` : table à littéraux
 Shell/ApresGesteHl.cs	1	SERVI_PAR_LE_BACK		`outcome_i18n_key`
 Shell/GestesDeLaCarte.cs	2	SERVI_PAR_LE_BACK		`option.label` / `projected_consequence` servis ; `<label>.projected_consequence` composé sur un label servi (les gestes de ④ et de ⑤, 2026-12-23)
+Operational/Lieutenant/LieutenantScreenController.Regle.cs	1	PREFIXE		`PhraseDOption` : `regle.frein.` + `et_quand_` + le dernier segment du `label_key` SERVI de la situation ; lue seulement si `EstServie`

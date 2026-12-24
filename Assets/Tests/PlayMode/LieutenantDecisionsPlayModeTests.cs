@@ -166,14 +166,15 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(ctl.ModeOrdre, "l'éditeur de ⑧ est en mode ORDRE PERMANENT");
             Assert.AreEqual(1, ctl.Rules.Count, "un ordre = UNE règle (la règle par défaut de l'archétype)");
             ctl.ChoisirLapse("REVERT_DEFAULT");
+            string editee = RuleModel.SerializeRules(new System.Collections.Generic.List<RuleRow>(ctl.Rules));
             yield return ctl.SignerOrdre();
             Assert.IsNull(ctl.DerniereClasseDeRefus, $"l'ordre signé a été refusé : {ctl.LastOutcome}");
             // VALEUR : la règle ENVOYÉE == la règle ÉDITÉE (même sérialiseur), et la lapse choisie.
             StringAssert.Contains("/standing-order", ctl.ClientDesDecisions.DerniereRequeteOrdre);
             StringAssert.Contains(JsonUtility.ToJson(new StandingOrderIssueRequest { rule_source = ctl.DerniereRegleSignee, lapse_action = "REVERT_DEFAULT" }),
                 ctl.ClientDesDecisions.DerniereRequeteOrdre, "le corps envoyé porte la règle éditée et la lapse choisie");
-            Assert.AreEqual(RuleModel.SerializeRules(new System.Collections.Generic.List<RuleRow>(ctl.Rules)), ctl.DerniereRegleSignee,
-                "la règle signée est celle de l'éditeur");
+            Assert.AreEqual(editee, ctl.DerniereRegleSignee, "la règle signée est celle de l'éditeur");
+            Assert.AreEqual(0, ctl.Rules.Count, "après la signature, l'éditeur est vide : la règle de l'ordre ne partira pas avec « Attacher »");
             // L'état affiché vient de la RE-LECTURE : FRESH, « en cours », le cadre 2 paraît.
             Assert.AreEqual("FRESH", ctl.CurrentBands.standing_order.freshness, "le re-GET dit l'ordre en cours");
             Assert.IsTrue(ctl.RenderedTexts.Contains(FamilleLabels.OrdrePermanent("FRESH")));

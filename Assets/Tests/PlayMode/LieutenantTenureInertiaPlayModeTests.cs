@@ -477,8 +477,10 @@ namespace MafiaCleanCity.Operational.Tests
             // Accrue a little so the lieutenant is genuinely delegated/active before the revision.
             yield return Advance(2);
 
-            // RE-script (a valid→valid REVISION — the SAME rule re-attached is still a revision) → the settling window opens.
+            // RE-script (a valid→valid REVISION) → the settling window opens. It takes a NEW rule: a rule already in the script is
+            // never posted again.
             // No Advance between the re-attach and the read, so settling_until_tick > now → op_state_band SETTLING.
+            controller.SetRules(new List<RuleRow> { new RuleRow("EVENT", "heat", ">=", "0.9", "PAUSE_OPS", 90) });
             yield return controller.AttachRules();
             Assert.AreEqual(0, controller.LastDiagnostics.Length, "the re-script validates + attaches clean");
             yield return controller.RefreshBands();

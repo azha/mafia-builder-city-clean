@@ -136,7 +136,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         }
 
         /// <summary>Un écran désactivé perd ses coroutines en route : sans cette remise à zéro, les gestes de plan resteraient muets au retour.</summary>
-        private void OnDisable() { planEnCours = false; relectureALEcheance = null; }
+        private void OnDisable() { planEnCours = false; relectureALEcheance = null; gesteDeRegleEnCours = false; }   // coroutine arrêtée : pas de `finally`
 
         private void OnApplicationPause(bool enPause) => ChangerDePlan(enPause);
 

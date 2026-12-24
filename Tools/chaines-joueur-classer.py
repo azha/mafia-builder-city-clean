@@ -48,7 +48,7 @@ VERDICTS = [
  (C, "{dto.profile}",                           0, "CLOS — 1ab5cd91 (22/09) : `TissuDeDistrict.EnLigne/Valeur`, les six mots de fiction de l'atelier ; le code brut n'atteint plus le joueur (un profil inconnu se montre brut, déclaré)"),
  (C, "Heat: Unavailable",                       0, "⚠️ LOT ANGLAIS — le panneau entier est encore anglais (`RenderBar(heatText, \"Heat\", …)`, idem Friction/Stress) ; la conversion i18n du 2026-09-03 n'a converti que Cohésion. Je ne devance pas ce lot. · lot D1 22/09, chrome (1→0)"),
 
- (R, "AND_IF",                                  1, "RETIRÉ DE C — c'est le token de la GRAMMAIRE BACK que le joueur écrit dans ses règles. LieutenantUiExtensionPlayModeTests:607 asserte que ces tokens sont exposés « grounded VERBATIM in the backend grammar », et RuleEditorTier2:219 épingle la source sérialisée. L'afficher est délibéré."),
+ (R, "AND_IF",                                  0, "CLOS C4-3a (1→0) : la ligne de palier ≥ 2 est masquée, le joueur ne lit plus le jeton de grammaire ; il reste dans la source sérialisée (RuleEditorTier2) et le catalogue RuleModel.Locked* (tests)."),
  (R, "(sans clé)",                              1, "RETIRÉ DE C — HorizonScreenController:180 porte, en code, « Le titre EST la clé : c'est ce que la maquette ratifiée montre ». RÉÉPINGLÉ 22/12 (2→1) : le commentaire Horizon a disparu au lot HORIZON (rouge depuis cb83725a)."),
  (R, "l'identifiant tient lieu de contenu",     0, "CLOS 23/09 (㉕, 049a863e : D10-h close, le TEXTE servi remplace l'identifiant ; la note sort) — était : RETIRÉ DE C — même doctrine du trou honnête : l'écran DIT que l'identifiant remplace un texte non écrit. Aucun commentaire ne le ratifie explicitement ⇒ laissé en l'état plutôt que tranché sans maquette."),
 
@@ -75,7 +75,7 @@ VERDICTS = [
  (L, "Citywide heat", 0, "④ ligne (:389, :398)"),
  (L, "Escalat", 0, "④ ligne « Escalation / Escalating » (:391)"),
  (L, "Steady", 0, "④ valeur (:391)"),
- (L, "Vocabulary", 1, "④ ligne (:405) fermée ; l'occurrence restante est le PARAMÈTRE `{VocabularyTier}` d'une phrase déjà française (⑥:3137 « Palier de vocabulaire {VocabularyTier} — … ») — un nom de variable, pas un libellé"),
+ (L, "Vocabulary", 0, "④ ligne (:405) fermée ; C4-3a (1→0) : la phrase interpolée `{VocabularyTier}` de ⑥ a disparu"),
  (L, "Tier {", 0, "④ valeur (:406) ; RuleModel.cs:210 « 🔒 Tier {n} » n'est pas dans la population (hors lot atelier, signalé)"),
  (L, "Wallet unavailable", 0, "④ repli du portefeuille (:423)"),
  (L, "Alerts", 0, "④ ligne (:456)"),

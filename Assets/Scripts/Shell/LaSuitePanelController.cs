@@ -395,7 +395,7 @@ namespace MafiaCleanCity.Shell
             return filetLaiton[0];
         }
 
-        /// <summary>Le geste d'une ligne, PAR LE SHELL (en surimpression) : ㉚ la chaîne d'appro, ② la fiche du labo, ㉟ la vente, ⑧ les règles,
+        /// <summary>Le geste d'une ligne, PAR LE SHELL (en surimpression) : ㉚ la chaîne d'appro, ② la fiche du labo (cuire, faire sortir), ㉟ la vente, ⑧ les règles,
         /// ㊵ la filière (blanchir).</summary>
         public void Ouvrir(GesteDeLaSuite geste)
         {
@@ -413,12 +413,15 @@ namespace MafiaCleanCity.Shell
                 case GesteDeLaSuite.Commander:
                     return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.ChaineDApproScreenController>();
                 case GesteDeLaSuite.Cuire:
+                case GesteDeLaSuite.FaireSortir:   // le pupitre du labo porte « Faire sortir la marchandise » en premier geste
                     return OuvertureFicheOperationnelle.Ouvrir(nav, laboId);
                 case GesteDeLaSuite.VoirLaVente:
                 case GesteDeLaSuite.Ramasser:
                     return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Selling.SellingScreenController>();
                 case GesteDeLaSuite.EcrireUneRegle:
-                    return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
+                    var famille = nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController>();
+                    if (famille != null) famille.OuvrirLaFeuilleDeRegle();
+                    return famille;
                 case GesteDeLaSuite.Blanchir:
                     return nav.MonterLocataireEnSurimpression<MafiaCleanCity.Operational.FiliereScreenController>();   // ㊵ la filière
                 default:

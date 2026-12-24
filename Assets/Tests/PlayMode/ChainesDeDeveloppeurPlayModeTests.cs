@@ -99,24 +99,23 @@ namespace MafiaCleanCity.Shell.Tests
         };
 
         [Test]
-        public void C3_LigneDeDiagnostic_GabaritDeLaTable66_JamaisLeKind()
+        public void C3_MotDeDiagnostic_LeMotDuKind_NiLigneNiColonneNiMessage()
         {
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
             var d = new MafiaCleanCity.Operational.Lieutenant.DslDiagnostic { line = 3, col = 7, message = "unexpected token", kind = "SYNTAX_ERROR" };
-            Assert.AreEqual("Ligne 3, colonne 7 — unexpected token",
-                MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController.LigneDeDiagnostic(d),
-                "repli : le gabarit de la table 66, le message servi à la place du mot");
+            Assert.AreEqual("Ces règles ne passent pas.",
+                MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController.MotDeDiagnostic(d),
+                "repli : la phrase de refus de l'écran, jamais le message du compilateur");
 
             var servi = KindsDuBack.ToDictionary(k => "lieutenant.diagnostic." + k.ToLowerInvariant(), k => "§" + k);
-            servi["lieutenant.editeur.ligne_colonne_message"] = "L{ligne}C{colonne}:{message}";
             MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", servi);
             try
             {
                 foreach (string k in KindsDuBack)
                 {
                     d.kind = k;
-                    Assert.AreEqual("L3C7:§" + k, MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController.LigneDeDiagnostic(d),
-                        $"{k} lit sa clé de la table 66, dans le gabarit servi");
+                    Assert.AreEqual("§" + k, MafiaCleanCity.Operational.Lieutenant.LieutenantScreenController.MotDeDiagnostic(d),
+                        $"{k} lit son mot, seul");
                 }
             }
             finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }

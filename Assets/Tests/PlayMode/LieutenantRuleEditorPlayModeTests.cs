@@ -548,16 +548,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("PAUSED", controller.CurrentBands.op_state_band,
                 "with the heat≥0.5 PAUSE_OPS rule attached and the city heat high → op_state_band PAUSED");
 
-            // --- ACTIVE again: re-attach ONLY the cook rule (drop the PAUSE rule) → PAUSE_OPS no longer present →
-            //     the lieutenant resumes → ACTIVE (again heat-independent, robust against the hot city).
+            // --- Re-attacher la seule règle de cuisson N'ÔTE RIEN (design « écrire une règle » 2026-12-22 §6.2) : « Attacher » ajoute au
+            //     script servi ; retirer une règle est le geste « Retirer » de la feuille. (Avant : le script était REMPLACÉ → ACTIVE.)
+            //     La règle de cuisson y est déjà : rien n'est même posté.
             controller.SetRules(cookOnly);
             yield return controller.ValidateRules();
             yield return controller.AttachRules();
-            PrepLab(0.1);
-            yield return Advance(3);
-            yield return controller.RefreshBands();
-            Assert.AreEqual("ACTIVE", controller.CurrentBands.op_state_band,
-                "the PAUSE rule removed → the lieutenant resumes → op_state_band ACTIVE");
+            StringAssert.Contains("PAUSE_OPS", controller.CurrentBands.script_source,
+                "attacher n'efface jamais une règle servie");
 
             // ⛔⛔ CETTE ASSERTION ÉPINGLAIT « Active / Paused / Idle » — trois libellés ANGLAIS,
             // rouges depuis que le client demande le français. Mais la réparer a mis au jour un
@@ -592,7 +590,7 @@ namespace MafiaCleanCity.Operational.Tests
                 $"l'état servi est « {controller.CurrentBands.op_state_band} » et aucun texte de " +
                 "l'écran ne porte le libellé correspondant : la valeur n'a pas atteint le rendu.");
 
-            Debug.Log("[LieutenantE2E] delegated status OK — ACTIVE → PAUSED → ACTIVE (driven by the attached rules)");
+            Debug.Log("[LieutenantE2E] delegated status OK — ACTIVE → PAUSED, puis re-attache sans rien ôter");
         }
 
         // (3) DIAGNOSTICS: an INVALID rule (priority out of [0,100]) → ValidateRules → LastDiagnostics non-empty AND a
