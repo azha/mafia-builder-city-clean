@@ -28,6 +28,10 @@ namespace MafiaCleanCity.Operational.Tests
         private GameObject hostGo, revueGo;
         private ExceptionQueueController ecran;
 
+        // un catalogue laissé par une fixture voisine servirait le mot en apostrophe typographique : on part des replis
+        [SetUp]
+        public void SetUp() => I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -185,7 +189,10 @@ namespace MafiaCleanCity.Operational.Tests
             yield return EnTempsBorne(ecran.LoadQueue());
             LErreurEstAffichee();
 
-            ecran.RendrePourTest(new[] { Carte("c") });
+            // par `LoadQueue`, comme le joueur : `RendrePourTest` lèverait l'erreur de lui-même et ne prouverait rien du rechargement
+            ecran.ClientPourTest.SubstitutFilePourTest = () => new[] { Carte("c") };
+            yield return EnTempsBorne(ecran.LoadQueue());
+            Assert.IsTrue(ecran.QueueLoaded);
             Assert.IsFalse(ecran.PlaqueDuSoir.activeSelf, "l'erreur est retirée");
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, MotDErreur);
             Assert.IsTrue(ecran.LigneSoir.activeSelf);
