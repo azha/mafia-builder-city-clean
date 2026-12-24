@@ -333,18 +333,39 @@ namespace MafiaCleanCity.CoreLoops.Compression
                 Texte(r.transform, "Traite", "TRANCHÉ", Px(7.5f), Or, DesignTokens.Current.primaryFont);
                 return;
             }
-            Gestes(r.transform, p.id);
+            Gestes(r.transform, p);
         }
 
-        /// <summary>Les TROIS choix servis par `DecideChoice`, et eux seuls. Un quatrième bouton
-        /// serait un geste que le back refuse — pire qu'un geste absent.</summary>
-        private void Gestes(Transform parent, string problemeId)
+        /// <summary>§4.6 — les gestes PAR GENRE : on n'offre que ceux que le back sait appliquer à ce genre ET qui ne dépensent ni ne
+        /// détruisent rien sans le dire. PASSER partout ; RÉGLER sur `flag` et `cue_cascade_card` ; ÉCARTER sur `flag`. Sur les trois
+        /// genres qui se règlent ailleurs, la ligne le DIT tant qu'il reste une décision : la payer ailleurs ne la traite pas.</summary>
+        private void Gestes(Transform parent, ProblemeDto p)
         {
             GameObject g = Bloc("Gestes", parent, true, Px(5f));
             g.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-            Geste(g.transform, problemeId, "resolve", "RÉGLER", Or);
-            Geste(g.transform, problemeId, "dismiss", "ÉCARTER", Creme2);
-            Geste(g.transform, problemeId, "skip", "PASSER", Eteint);
+            bool signalement = p.source_kind == "flag";
+            if (signalement || p.source_kind == "cue_cascade_card") Geste(g.transform, p.id, "resolve", "RÉGLER", Or);
+            if (signalement) Geste(g.transform, p.id, "dismiss", "ÉCARTER", Creme2);
+            Geste(g.transform, p.id, "skip", "PASSER", Eteint);
+
+            string lieu = LieuOuRegler(p.source_kind);
+            if (lieu == null || Tableau == null || Tableau.decisions_remaining <= 0) return;
+            string phrase = MafiaCleanCity.I18n.Libelle.GabaritExigeant("semaine.bloc.a_regler_ailleurs",
+                "À régler ailleurs : {lieu}. Ensuite, passez cette ligne.",
+                new System.Collections.Generic.Dictionary<string, string> { { "lieu", lieu } }, "lieu");
+            Texte(parent, "Ailleurs", phrase, Px(8f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Left, true);
+        }
+
+        /// <summary>L'écran où régler ce genre, par son nom DÉJÀ servi ; null quand aucun n'est établi.</summary>
+        private static string LieuOuRegler(string genre)
+        {
+            switch (genre)
+            {
+                case "exception_card": return MafiaCleanCity.I18n.Libelle.De("accueil", "chrome", "Les exceptions");
+                case "stressed_leg":
+                case "severed_route": return MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro");
+                default: return null;
+            }
         }
 
         private void Geste(Transform parent, string problemeId, string choix, string libelle, Color teinte)
@@ -503,7 +524,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
         }
 
         private static Color TeintePalier(string t) =>
-            t == "SEVERE" ? Braise : t == "MODERATE" ? Or : Creme2;
+            t == "critical" ? Braise : t == "moderate" ? Or : Creme2;
 
         /// <summary>F3 (juge d'ensemble r3, 08/10) : le FILET D'OR pleine largeur qui sépare la scène du corps. Maquette série 6 : `.tole{border-top:4px solid #b08d3e}` (`ecrans-brennar-6.html:286`) — le bord HAUT de la tôle,
         /// 4 px CSS (cadre 18 : 14 lignes d'image, (176,141,62), ≥ 880 px de large). La tôle EST le `Decor/Support` (sous la bande de scène) : le filet est la recette MESURÉE `Filets.Compression.Tole` (jeton `hudHairlineGold`),

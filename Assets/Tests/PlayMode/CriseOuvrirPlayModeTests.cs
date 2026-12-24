@@ -19,6 +19,7 @@ namespace MafiaCleanCity.CityMap.Tests
 {
     // ⑭ OUVRIR LA SEMAINE DE CRISE (spec `2026-12-24-crise-ouvrir-reporter.md` §4). Catalogue vide : les textes lus sont les REPLIS.
     //   HO-1/2/3/4  ce que l'écran montre (état × tableau), rendu imposé par `RendrePourTest`
+    //   HO-5        les gestes par genre, M12 et les teintes de palier
     //   HO-6/7/8    la panne, l'appui, la relecture : un back LOCAL (un code et une suite de réponses par route)
     [Category("JaugeDeTension")]
     public class CriseOuvrirPlayModeTests
@@ -202,6 +203,42 @@ namespace MafiaCleanCity.CityMap.Tests
             // contrôle positif de l'instrument
             Assert.AreEqual(1, Fuites(new[] { "compression_active" }, servies).Length);
             Assert.AreEqual(1, Fuites(new[] { "Pression : CRUSHING" }, servies).Length);
+        }
+
+        [UnityTest]
+        public IEnumerator HO5_LesGestesParGenre_EtCeQuiSeRegleAilleurs()
+        {
+            var lieux = new Dictionary<string, string>
+            {
+                ["exception_card"] = "Les exceptions", ["stressed_leg"] = "La chaîne d’appro", ["severed_route"] = "La chaîne d’appro",
+            };
+            CompressionScreenController e = Monter();
+            foreach (string genre in Genres)
+            {
+                yield return Rendre(e, Etat("compression_active", "active"), Tableau(3, Probleme(genre)));
+                string[] attendus = genre == "flag" ? new[] { "G_resolve", "G_dismiss", "G_skip" }
+                    : genre == "cue_cascade_card" ? new[] { "G_resolve", "G_skip" } : new[] { "G_skip" };
+                CollectionAssert.AreEqual(attendus, Noms(e, "G_"), genre);
+                string[] ailleurs = e.GetComponentsInChildren<TextMeshProUGUI>(false).Where(t => t.name == "Ailleurs").Select(t => t.text).ToArray();
+                if (lieux.TryGetValue(genre, out string lieu))
+                    CollectionAssert.AreEqual(new[] { "À régler ailleurs : " + lieu + ". Ensuite, passez cette ligne." }, ailleurs, genre);
+                else
+                    Assert.IsEmpty(ailleurs, genre);
+            }
+            yield return Rendre(e, Etat("compression_active", "active"), Tableau(3, Probleme("stressed_leg", traite: true)));
+            Assert.IsEmpty(Noms(e, "Ailleurs"), "ligne traitée : sans M12");
+            yield return Rendre(e, Etat("compression_active", "active"), Tableau(0, Probleme("stressed_leg")));
+            Assert.IsEmpty(Noms(e, "Ailleurs"), "plus de décision : sans M12");
+
+            var teintes = new Dictionary<string, Color>();
+            foreach (string palier in new[] { "critical", "moderate", "minor" })
+            {
+                yield return Rendre(e, Etat("compression_active", "active"), Tableau(3, Probleme("flag", palier)));
+                teintes[palier] = e.GetComponentsInChildren<TextMeshProUGUI>(false).Single(t => t.name == "Palier").color;
+            }
+            Assert.AreEqual(DesignTokens.Current.hudGaugeArcHot, teintes["critical"]);
+            Assert.AreEqual(DesignTokens.Current.hudMoneyUnderlineGold, teintes["moderate"]);
+            Assert.AreEqual(DesignTokens.Current.hudCremeSecondary, teintes["minor"]);
         }
 
         // ───────────────────────────── le back local (patron `Servir` de PrixExacts, étendu) ─────────────────────────────
