@@ -222,11 +222,13 @@ namespace MafiaCleanCity.Operational.Tests
             if (carte != null && (EstLeDevis(t, "Réparer", carte.repair_cost_cents)
                 || EstLeDevis(t, "Agrandir le labo", carte.next_tier_upgrade_cost_cents)
                 || EstLeDevis(t, "Agrandir le relais", carte.next_tier_upgrade_cost_cents)
-                || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents))) return true;
+                || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents)
+                || EstLeDevis(t, BuildingCardController.LibelleEntretien, carte.maintenance_cost_cents)
+                || EstLeDevis(t, BuildingCardController.LibelleEntretienMaintenant, carte.maintenance_cost_cents))) return true;
             ActionOutcome o = fiche.LastActionOutcome;
             return o != null && o.Ok && o.SoldeApresCents != null
                 && (t == BuildingCardController.LigneDeCommande(o)
-                    || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie" }
+                    || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie", BuildingCardController.PhraseEntretienProgramme }
                         .Any(succes => t == BuildingCardController.LigneDAction(o, succes, "")));
         }
 

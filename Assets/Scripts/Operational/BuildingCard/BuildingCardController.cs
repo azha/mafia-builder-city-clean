@@ -312,6 +312,7 @@ namespace MafiaCleanCity.Operational
         {
             EnsureInitialized();
             buildingId = id;
+            annonceDEntretienOuverte = false;   // l'annonce de l'entretien tombe à toute relecture (pas à un simple redessin des boutons)
             CardLoaded = false;
             CardError = null;
             CurrentCard = null;
@@ -996,6 +997,94 @@ namespace MafiaCleanCity.Operational
             PoserLaPhraseDAction(phrase);
         }
 
+        // --------------------------------------------- entretien (design 24/12, lot C1b)
+
+        /// <summary>Le bouton qui paie refuse tout toucher pendant ce délai après l'ouverture de l'annonce (double toucher).</summary>
+        public const float DelaiAvantDePayerLEntretien = 0.6f;
+        private bool annonceDEntretienOuverte;
+        private float annonceDEntretienOuverteA;
+        /// <summary>Un geste qui agit est en cours (verrou commun aux gestes qui débitent).</summary>
+        public bool GesteEnVol => gesteDuPupitreEnVol;
+
+        public static string LibelleEntretien => MafiaCleanCity.I18n.Libelle.Gabarit("carnet.ordre.maintenance_batch", "Faire l’entretien");
+        public static string LibelleEntretienMaintenant => MafiaCleanCity.I18n.Libelle.Gabarit("autonomy.facility.schedule_now", "Faire l’entretien maintenant");
+        public static string PhraseEntretienProgramme => MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.resultat.entretien_programme", "Entretien programmé.");
+
+        public static string PhraseEntretienPasEncoreDu(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.entretien_pas_encore_du",
+            "{jours, plural, =0 {L’échéance est aujourd’hui.} one {Il reste # jour avant l’échéance.} other {Il reste # jours avant l’échéance.}} Payer maintenant relance une échéance complète\u00A0: les jours restants ne s’ajoutent pas.",
+            new Dictionary<string, string> { { "jours", jours.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
+
+        /// <summary>La fiche `relue` offre-t-elle toujours l'entretien que `affichee` montrait : en service, aucun travail armé, même prix,
+        /// même échéance. Appliquée à une fiche contre elle-même, elle dit si le bouton existe.</summary>
+        private static bool MemeOffreDEntretien(BuildingCardDto affichee, BuildingCardDto relue) =>
+            relue.operational && !relue.maintenance_in_progress && PrixEntretien(relue) != null
+            && PrixEntretien(relue) == PrixEntretien(affichee) && relue.days_until_maintenance_due == affichee.days_until_maintenance_due;
+
+        /// <summary>« Faire l'entretien » (`maintenant` faux) et « Faire l'entretien maintenant » (vrai). Le bouton retient l'identifiant et la
+        /// fiche AFFICHÉS ; la fiche est relue avant d'agir, sans toucher à l'écran. En retard : ce toucher paie ; sinon il ouvre l'annonce.
+        /// Même verrou que les autres gestes qui débitent : il couvre la relecture, le POST et le rechargement.</summary>
+        public IEnumerator FaireLEntretien(string id, BuildingCardDto affichee, bool maintenant)
+        {
+            if (maintenant && (!annonceDEntretienOuverte || Time.unscaledTime - annonceDEntretienOuverteA < DelaiAvantDePayerLEntretien)) yield break;
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                BuildingCardDto relue = null;
+                yield return client.GetBuildingCard(id, Token, c => relue = c, (code, msg) => relue = null);
+                if (Destroyed || buildingId != id) yield break;   // un autre bâtiment a été ouvert : rien, pas même une phrase
+                if (maintenant && !annonceDEntretienOuverte) yield break;   // « Pas maintenant » touché pendant la relecture
+                string echec = Cle("bloc", "Impossible de faire l’entretien");
+                if (relue == null || !MemeOffreDEntretien(affichee, relue))
+                {
+                    string phrase = relue == null ? LigneDAction(null, null, echec) : Cle("bloc", "La situation a changé. Ce geste n’a rien coûté.");
+                    yield return LoadBuilding(id);
+                    if (Destroyed || buildingId != id || actionStatusText == null) yield break;
+                    PoserLaPhraseDAction(phrase);
+                }
+                else if (!maintenant && affichee.days_until_maintenance_due >= 0)
+                {
+                    annonceDEntretienOuverte = true;
+                    annonceDEntretienOuverteA = Time.unscaledTime;
+                    if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+                }
+                else
+                    yield return AgirPuisRelire(c => client.ScheduleMaintenance(id, Token, c),
+                        o => LigneDAction(o, PhraseEntretienProgramme, echec));
+            }
+            finally { gesteDuPupitreEnVol = false; }
+        }
+
+        private void FermerLAnnonceDEntretien()
+        {
+            annonceDEntretienOuverte = false;
+            if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+        }
+
+        /// <summary>Le bouton, ou l'annonce qui le remplace. Second rang : sans l'habillage de `HabillerLeGeste`.</summary>
+        private void AddEntretien(BuildingCardDto card)
+        {
+            string id = buildingId;
+            if (!annonceDEntretienOuverte)
+            {
+                AddActionButton(actionBar, "faire_l_entretien", MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretien, PrixEntretien(card)),
+                    () => StartCoroutine(FaireLEntretien(id, card, false)));
+                return;
+            }
+            AddAnnonce(PhraseEntretienPasEncoreDu(card.days_until_maintenance_due), "faire_l_entretien_maintenant",
+                MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretienMaintenant, PrixEntretien(card)),
+                () => StartCoroutine(FaireLEntretien(id, card, true)), FermerLAnnonceDEntretien);
+        }
+
+        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, puis le oui.</summary>
+        private void AddAnnonce(string phrase, string idDuOui, string libelleDuOui, UnityEngine.Events.UnityAction oui,
+                                UnityEngine.Events.UnityAction non)
+        {
+            AddActionButton(actionBar, "pas_maintenant", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.pas_maintenant", "Pas maintenant"), non);
+            AddLigneDEtat("Annonce", phrase, 14, DesignTokens.Current.onSurfaceSecondaryAlt, FontStyles.Normal, actionBar);
+            AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
+        }
+
         // --------------------------------------------------------------- render
 
         private void Render(BuildingCardDto card)
@@ -1529,6 +1618,10 @@ namespace MafiaCleanCity.Operational
                     // No M1 player-triggered action on these surfaces beyond convert; keep the affordance honest.
                     break;
             }
+
+            // L'entretien, sous les gestes du type. Il reste sous le pupitre, qui retire « Ouvrir » : en retard, le labo tire moins de
+            // marchandise et aucun autre écran n'offre ce geste direct (écart à la maquette, déclaré).
+            if (MemeOffreDEntretien(card, card)) AddEntretien(card);
 
             // Hors des compositions focales, une ouverture/conversion reste disponible. Dans le pupitre actif, ce bouton
             // sans rapport avec l'état de cuisson brouillait le seul geste appelé par les bandes servies.

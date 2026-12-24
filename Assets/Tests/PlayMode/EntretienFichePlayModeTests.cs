@@ -1,8 +1,13 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Theme;
@@ -10,10 +15,15 @@ using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.CityMap.Tests
 {
-    // Entretien depuis la fiche, lot C1a (design 24/12) — LA LIGNE, sans réseau : corps BRUTS lus par `LireFiche` puis rendus.
+    // Entretien depuis la fiche (design 24/12). Lot C1a — LA LIGNE, sans réseau : corps BRUTS lus par `LireFiche` puis rendus.
     //   F1  une ligne « Entretien » exactement par hôte : fiche ordinaire, `lab` et `specialized_lab` sous pupitre ; aucune en écrin Ash
     //   F2  un travail en cours se dit « En cours… », sans prix, en ambre, AVANT l'échéance
     //   F3  sans vente possible (clé absente, vide, illisible, bâtiment pas en service) : l'échéance seule
+    // Lot C1b — LE GESTE, contre un « back » local qui note chaque requête (méthode et chemin) :
+    //   F4  le bouton : un par hôte, sous le geste du feu ; aucun en écrin, en cours, hors service ou sans prix
+    //   F5  pas en retard : un toucher ouvre l'annonce, le bouton qui paie refuse 0,6 s ; puis un seul POST, et la fiche relue
+    //   F6  en retard : deux touchers pendant une relecture lente ⇒ un seul POST
+    //   F7  fiche changée ou illisible ⇒ aucun POST, au premier comme au second toucher ; F8 autre bâtiment ; F9 refus du serveur
     [Category("FicheBatiment")]
     public class EntretienFichePlayModeTests
     {
@@ -27,25 +37,31 @@ namespace MafiaCleanCity.CityMap.Tests
         [TearDown]
         public void Demonter()
         {
+            if (ecouteur != null) { ecouteur.Close(); ecouteur = null; }
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             I18nCatalog.Oublier();
         }
 
         private static BuildingCardDto Carte(string type, string champs, bool enService = true, string echeance = "WITHIN_WINDOW", int jours = 5) =>
-            BuildingCardClient.LireFiche("{\"payload\":{\"data\":{\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"cover_band\":\"STANDARD\","
+            BuildingCardClient.LireFiche(Fiche(type, champs, enService, echeance, jours));
+
+        private static string Fiche(string type, string champs, bool enService = true, string echeance = "WITHIN_WINDOW", int jours = 5) =>
+            "{\"payload\":{\"data\":{\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"cover_band\":\"STANDARD\","
                 + "\"operational\":" + (enService ? "true" : "false") + ",\"operational_type\":\"" + type + "\",\"structural_state\":\"OPERATIONAL\","
-                + "\"raid_risk\":\"LOW\",\"lapse_phase_bucket\":\"" + echeance + "\",\"days_until_maintenance_due\":" + jours + champs + "}}}");
+                + "\"raid_risk\":\"LOW\",\"lapse_phase_bucket\":\"" + echeance + "\",\"days_until_maintenance_due\":" + jours + champs + "}}}";
 
         /// <summary>Un hôte NEUF par rendu : `ClearRows` détruit en différé, un second rendu dans la même trame compterait double.</summary>
-        private Transform Rendre(BuildingCardDto carte, bool cuisson = false, string rendezVous = null)
+        private Transform Rendre(BuildingCardDto carte, bool cuisson = false, string rendezVous = null, string url = "http://127.0.0.1:9")
         {
             var hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
             var fiche = hote.AddComponent<BuildingCardController>();
-            fiche.SetBaseUrl("http://127.0.0.1:9");
+            fiche.SetBaseUrl(url);
             fiche.SetMountParent(hote.transform);
             fiche.enabled = false;
-            fiche.RendrePourTest(carte, lab: cuisson ? new LabCookDto { cook_stage_band = "IDLE" } : null,
+            fiche.BuildingId = "b";
+            fiche.SetToken("jeton");
+            fiche.RendrePourTest(carte, lab: cuisson ? new LabCookDto { cook_stage_band = "IDLE", substance_type = "BRINDLE" } : null,
                 rendezVous: rendezVous == null ? null : new AppointmentDto { appointment_id = "a-1", status = rendezVous, payout_band = "PENDING" });
             return hote.transform;
         }
@@ -107,6 +123,236 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual("Dans 5 j", Valeur(Rendre(carte)).text, nom);
             }
             Assert.AreEqual("120000", BuildingCardController.PrixEntretien(Carte("front_shop", Prix)), "en service et prix servi");
+        }
+
+        // ───────────────────────────── lot C1b : le geste ─────────────────────────────
+
+        private const string Route = "/v1/operational/building/b";
+        private const string Paiement = "POST " + Route + "/schedule-maintenance";
+        private const string Bouton = "faire_l_entretien", Maintenant = "faire_l_entretien_maintenant";
+        private const string Changee = "La situation a changé. Ce geste n’a rien coûté.";
+        private const string Echec = "Impossible de faire l’entretien.";
+        private const string Programme = "Entretien programmé.";
+
+        private HttpListener ecouteur;
+        private readonly List<string> recues = new List<string>();
+        private volatile string servie, servieApresPaiement;
+        private volatile int codeDeLecture, codeDuPaiement, lenteurDeLecture;
+        private volatile string corpsDuPaiement;
+
+        /// <summary>Un « back » local : la fiche `servie` et le paiement ; chaque requête est notée, le reste répond 503.</summary>
+        private string Servir(string fiche)
+        {
+            servie = fiche; servieApresPaiement = null; codeDeLecture = 200; codeDuPaiement = 200; lenteurDeLecture = 0;
+            corpsDuPaiement = "{\"payload\":{\"data\":{\"scheduled\":true,\"cash_cents_after\":\"880000\"}}}";
+            recues.Clear();
+            LogAssert.ignoreFailingMessages = true;   // routes hors sujet en 503, relectures en échec voulues
+            var libre = new TcpListener(IPAddress.Loopback, 0);
+            libre.Start();
+            string url = "http://127.0.0.1:" + ((IPEndPoint)libre.LocalEndpoint).Port;
+            libre.Stop();
+            var l = new HttpListener();
+            l.Prefixes.Add(url + "/");
+            l.Start();
+            ecouteur = l;
+            void Suivante() { try { l.BeginGetContext(Repondre, null); } catch (System.Exception) { } }
+            void Repondre(System.IAsyncResult ar)
+            {
+                try
+                {
+                    HttpListenerContext ctx = l.EndGetContext(ar);
+                    Suivante();
+                    string requete = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
+                    lock (recues) recues.Add(requete);
+                    int code = 503;
+                    string corps = "";
+                    if (requete == "GET " + Route)
+                    {
+                        if (lenteurDeLecture > 0) System.Threading.Thread.Sleep(lenteurDeLecture);
+                        code = codeDeLecture; corps = servie;
+                    }
+                    else if (requete == Paiement)
+                    {
+                        code = codeDuPaiement; corps = corpsDuPaiement;
+                        if (servieApresPaiement != null) servie = servieApresPaiement;
+                    }
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
+                    ctx.Response.StatusCode = code;
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                }
+                catch (System.Exception) { }
+            }
+            Suivante();
+            return url;
+        }
+
+        private int Recues(string requete) { lock (recues) return recues.Count(r => r == requete); }
+        private List<string> Posts() { lock (recues) return recues.Where(r => r.StartsWith("POST ")).ToList(); }
+
+        /// <summary>Une fiche `stash` (le moins de routes) servie par le back local et rendue telle quelle.</summary>
+        private BuildingCardController Ouvrir(int jours, string champs = Prix)
+        {
+            string fiche = Fiche("stash", champs, jours: jours, echeance: jours < 0 ? "HARD" : "WITHIN_WINDOW");
+            string url = Servir(fiche);
+            return Rendre(BuildingCardClient.LireFiche(fiche), url: url).GetComponent<BuildingCardController>();
+        }
+
+        private static Button LeBouton(BuildingCardController f, string id) =>
+            f.GetComponentsInChildren<Button>(true).SingleOrDefault(b => b.name == "Action_" + id);
+        private static string Texte(BuildingCardController f, string nom) =>
+            f.GetComponentsInChildren<TextMeshProUGUI>(true).SingleOrDefault(t => t.name == nom)?.text;
+
+        private static IEnumerator Attendre(BuildingCardController f)
+        {
+            float fin = Time.realtimeSinceStartup + 10f;
+            while (f.GesteEnVol && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.IsFalse(f.GesteEnVol, "le geste est resté en vol");
+            yield return null;   // les boutons remplacés ne sont détruits qu'en fin de trame
+        }
+
+        private static IEnumerator Toucher(BuildingCardController f, string id)
+        {
+            LeBouton(f, id).onClick.Invoke();
+            yield return Attendre(f);
+        }
+
+        [Test]
+        public void F4_UnBoutonParHote_SousLeGesteDuFeu_AucunSansOffre()
+        {
+            string attendu = "Faire l’entretien · " + MafiaCleanCity.Shell.Argent.Servi("120000");
+            foreach ((string type, bool cuisson) in new[] { ("front_shop", false), ("stash", false), ("lab", true), ("specialized_lab", true) })
+            {
+                var f = Rendre(Carte(type, Prix), cuisson: cuisson).GetComponent<BuildingCardController>();
+                Button b = LeBouton(f, Bouton);
+                Assert.IsNotNull(b, type);
+                Assert.AreEqual(attendu, b.GetComponentInChildren<TextMeshProUGUI>().text, type);
+                if (!cuisson) continue;
+                Button feu = LeBouton(f, "allumer_le_feu");
+                Assert.IsNotNull(feu, type + " : précondition, le geste du feu");
+                Assert.Greater(b.transform.GetSiblingIndex(), feu.transform.GetSiblingIndex(), type);
+                Assert.Less(b.GetComponent<LayoutElement>().minHeight, feu.GetComponent<LayoutElement>().minHeight, type + " : second rang");
+            }
+
+            var sans = new[]
+            {
+                ("écrin Ash", Rendre(Carte("specialized_lab", Prix), cuisson: true, rendezVous: "SCHEDULED")),
+                ("en cours", Rendre(Carte("front_shop", ",\"maintenance_in_progress\":true" + Prix))),
+                ("pas en service", Rendre(Carte("front_shop", Prix, enService: false))),
+                ("prix absent", Rendre(Carte("front_shop", ""))),
+                ("prix null", Rendre(Carte("front_shop", ",\"maintenance_cost_cents\":null"))),
+                ("prix vide", Rendre(Carte("front_shop", ",\"maintenance_cost_cents\":\"\""))),
+            };
+            foreach ((string nom, Transform r) in sans)
+                Assert.IsNull(LeBouton(r.GetComponent<BuildingCardController>(), Bouton), nom);
+        }
+
+        [UnityTest]
+        public IEnumerator F5_PasEnRetard_UnToucherNePaiePas_LeSecondApresLeDelaiPaie()
+        {
+            foreach (int jours in new[] { 12, 0 })
+            {
+                BuildingCardController f = Ouvrir(jours);
+                yield return Toucher(f, Bouton);
+                Assert.AreEqual(0, Posts().Count, jours + " j : le premier toucher ne paie pas");
+                Assert.IsNull(LeBouton(f, Bouton), "l'annonce remplace le bouton");
+                Assert.AreEqual(BuildingCardController.PhraseEntretienPasEncoreDu(jours), Texte(f, "Annonce"));
+                StringAssert.StartsWith(jours == 0 ? "L’échéance est aujourd’hui." : "Il reste 12 jours avant l’échéance.", Texte(f, "Annonce"));
+
+                yield return Toucher(f, Maintenant);   // double toucher : aussitôt ouverte
+                Assert.AreEqual(0, Posts().Count, "avant le délai");
+
+                yield return Toucher(f, "pas_maintenant");
+                Assert.IsNull(LeBouton(f, Maintenant));
+                yield return Toucher(f, Bouton);
+                servieApresPaiement = Fiche("stash", ",\"maintenance_in_progress\":true", jours: jours);
+                yield return new WaitForSecondsRealtime(BuildingCardController.DelaiAvantDePayerLEntretien + 0.1f);
+                yield return Toucher(f, Maintenant);
+                CollectionAssert.AreEqual(new[] { Paiement }, Posts());
+                Assert.AreEqual(MafiaCleanCity.Shell.Argent.AvecLeReste(Programme, "880000"), Texte(f, "ActionStatus"));
+                Assert.AreEqual(EnCours, Valeur(f.transform).text);
+                Assert.IsNull(LeBouton(f, Bouton));
+                Assert.IsNull(LeBouton(f, Maintenant));
+                ecouteur.Close();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F6_EnRetard_DeuxTouchers_UnSeulPaiement()
+        {
+            BuildingCardController f = Ouvrir(-3);
+            lenteurDeLecture = 600;
+            Button b = LeBouton(f, Bouton);
+            b.onClick.Invoke();
+            b.onClick.Invoke();
+            yield return Attendre(f);
+            CollectionAssert.AreEqual(new[] { Paiement }, Posts());
+        }
+
+        [UnityTest]
+        public IEnumerator F7_FicheChangeeOuIllisible_AucunPaiement()
+        {
+            // trois touchers : en retard (celui qui paierait), pas en retard (celui qui annoncerait), et « maintenant » dans l'annonce
+            foreach ((int jours, bool auSecond) in new[] { (-3, false), (12, false), (12, true) })
+            {
+                var cas = new (string nom, string relue, int code, string phrase)[]
+                {
+                    ("prix changé", Fiche("stash", ",\"maintenance_cost_cents\":\"130000\"", jours: jours), 200, Changee),
+                    ("prix absent", Fiche("stash", "", jours: jours), 200, Changee),
+                    ("échéance changée", Fiche("stash", Prix, jours: jours - 1), 200, Changee),
+                    ("travail armé", Fiche("stash", Prix + ",\"maintenance_in_progress\":true", jours: jours), 200, Changee),
+                    ("relecture en échec", "", 503, Echec),
+                };
+                foreach ((string nom, string relue, int code, string phrase) in cas)
+                {
+                    string ou = nom + " (" + jours + " j" + (auSecond ? ", second toucher)" : ")");
+                    BuildingCardController f = Ouvrir(jours);
+                    if (auSecond)
+                    {
+                        yield return Toucher(f, Bouton);
+                        yield return new WaitForSecondsRealtime(BuildingCardController.DelaiAvantDePayerLEntretien + 0.1f);
+                    }
+                    servie = relue; codeDeLecture = code;
+                    yield return Toucher(f, auSecond ? Maintenant : Bouton);
+                    Assert.AreEqual(0, Posts().Count, ou);
+                    Assert.AreEqual(phrase, Texte(f, "ActionStatus"), ou);
+                    Assert.IsNull(LeBouton(f, Maintenant), ou + " : annonce fermée");
+                    ecouteur.Close();
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F8_UnAutreBatimentOuvertPendantLaRelecture_RienNePart()
+        {
+            BuildingCardController f = Ouvrir(-3);
+            lenteurDeLecture = 600;
+            LeBouton(f, Bouton).onClick.Invoke();
+            f.BuildingId = "autre";
+            yield return Attendre(f);
+            Assert.AreEqual(0, Posts().Count);
+            Assert.AreEqual("", Texte(f, "ActionStatus"), "aucune phrase");
+        }
+
+        [UnityTest]
+        public IEnumerator F9_RefusDuServeur_LaPhrase_PuisLaFicheRelue()
+        {
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "error.funds.insufficient", "Pas assez d’argent pour ça." } });
+            var cas = new (int statut, string cle, string phrase)[]
+            {
+                (409, "error.funds.insufficient", "Impossible de faire l’entretien — Pas assez d’argent pour ça."),
+                (409, "error.resource.state_conflict", Echec),
+            };
+            foreach ((int statut, string cle, string phrase) in cas)
+            {
+                BuildingCardController f = Ouvrir(-3);
+                codeDuPaiement = statut;
+                corpsDuPaiement = "{\"payload\":{\"error\":{\"user_facing_i18n_key\":\"" + cle + "\"}}}";
+                yield return Toucher(f, Bouton);
+                Assert.AreEqual(phrase, Texte(f, "ActionStatus"), cle);
+                Assert.AreEqual(2, Recues("GET " + Route), cle + " : relue avant d'agir, puis après le refus");
+                ecouteur.Close();
+            }
         }
     }
 }

@@ -242,6 +242,15 @@ namespace MafiaCleanCity.Operational
                 done);
         }
 
+        /// <summary>POST /v1/operational/building/:id/schedule-maintenance — corps vide, sans `emergency` ; le back débite et arme le travail.
+        /// 200 { scheduled: true, cash_cents_after } ; 409 fonds ou état, 404 bâtiment d'un autre.</summary>
+        public IEnumerator ScheduleMaintenance(string buildingId, string bearer, Action<ActionOutcome> done)
+        {
+            return Post(Url($"building/{buildingId}/schedule-maintenance"), "{}", bearer,
+                json => JsonUtility.FromJson<MaintenanceEnvelope>(json)?.payload?.data?.scheduled == true ? "scheduled" : null,
+                done);
+        }
+
         // ----------------------------------------------------------- Ash luxury channel (Phase-2c vector #2c)
 
         /// <summary>
