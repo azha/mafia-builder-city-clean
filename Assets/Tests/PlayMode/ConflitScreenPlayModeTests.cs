@@ -1326,7 +1326,7 @@ namespace MafiaCleanCity.Operational.Tests
                             TexteDe(ecran, "Famille_coil", "Rival"));
             Assert.AreEqual(Attendu("indicateur", "holding_reserve", "ils gardent leurs forces") + sep + Attendu("tension", "silent", "rien ne bouge"),
                             TexteDe(ecran, "Famille_tarcum", "Rival"));
-            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "ils tirent sur la corde") + sep + Attendu("tension", "crushing", "ça déborde"),
+            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "leur approvisionnement faiblit") + sep + Attendu("tension", "crushing", "ça déborde"),
                             TexteDe(ecran, "Famille_iron_throat", "Rival"));
             Assert.AreEqual(Attendu("indicateur", "scattered", "ils partent en morceaux") + sep + Attendu("tension", "silent", "rien ne bouge"),
                             TexteDe(ecran, "Famille_saltline", "Rival"));
@@ -1451,7 +1451,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(Attendu("indicateur", "coordinated", "ils marchent au pas"), ConflitResolvers.IndicateurRival("coordinated"));
             Assert.AreEqual(Attendu("indicateur", "holding_reserve", "ils gardent leurs forces"), ConflitResolvers.IndicateurRival("holding_reserve"));
             Assert.AreEqual(Attendu("indicateur", "pressed", "ça les serre"), ConflitResolvers.IndicateurRival("pressed"));
-            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "ils tirent sur la corde"), ConflitResolvers.IndicateurRival("supply_lines_thin"));
+            Assert.AreEqual(Attendu("indicateur", "supply_lines_thin", "leur approvisionnement faiblit"), ConflitResolvers.IndicateurRival("supply_lines_thin"));
             Assert.AreEqual(Attendu("indicateur", "scattered", "ils partent en morceaux"), ConflitResolvers.IndicateurRival("scattered"));
             Assert.AreEqual(Attendu("tension", "silent", "rien ne bouge"), ConflitResolvers.TensionRival("silent"));
             Assert.AreEqual(Attendu("tension", "mounting", "ça monte"), ConflitResolvers.TensionRival("mounting"));

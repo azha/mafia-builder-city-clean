@@ -1681,7 +1681,7 @@ namespace MafiaCleanCity.Operational
                 case "coordinated": repli = "ils marchent au pas"; break;
                 case "holding_reserve": repli = "ils gardent leurs forces"; break;
                 case "pressed": repli = "ça les serre"; break;
-                case "supply_lines_thin": repli = "ils tirent sur la corde"; break;
+                case "supply_lines_thin": repli = "leur approvisionnement faiblit"; break;
                 case "scattered": repli = "ils partent en morceaux"; break;
                 default: repli = string.Empty; break;
             }
