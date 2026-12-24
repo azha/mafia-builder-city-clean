@@ -183,13 +183,13 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostFrictionReplacementOptionsPickBody { }
 
-    // ═══ Le chemin joueur vers un `building_id` — et il n'y en a qu'un ═══════════════════════
+    // ═══ Les quartiers servis et le site rendu ═══════════════════════════════════════════════
 
     /// <summary>Une entrée de `GET /v1/world/districts` → `payload.data.districts[]`. Corps réel :
     /// <code>{ "id":1, "profile":"tidewater", "index":"1", "name_canonical":"Tidewater-1",
     ///          "block_count":37, "bank_side":"north", "control_state":"UNCONTESTED",
     ///          "name":"Les Bassins", "precinct_id":1 }</code>
-    /// Seuls `id` et `name` servent ici — le reste est déclaré pour que la forme soit complète.</summary>
+    /// Lue par le journal ㊳ (`JournalClient`) pour nommer un quartier, pas par ㉝.</summary>
     [Serializable]
     public class WorldDistrictDto
     {
@@ -207,19 +207,10 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class GetWorldDistrictsPayload { public GetWorldDistrictsResponseDto data; }
     [Serializable] public class GetWorldDistrictsEnvelope { public GetWorldDistrictsPayload payload; }
 
-    /// <summary>Un bâtiment de `GET /v1/city/district/{id}/interior` → `payload.data.buildings[]`.
-    /// C'est la SEULE source d'un `building_id` accessible à un joueur (voir l'en-tête de
-    /// `DemolitionScreenController`). Corps réel mesuré :
-    /// <code>
-    /// { "building":"eac3d60b-…", "block_id":1501, "operational_type":"lab",
-    ///   "conversion_band":"OPERATIONAL", "shell_state":"STANDING", "condition_band":"SOUND",
-    ///   "revenue_band":"IDLE", "revenue_chain":"UNWIRED", "activity_band":"IDLE",
-    ///   "lieutenant_ids":[…], "maintenance_in_progress":…, "lapse_phase_bucket":…,
-    ///   "name_i18n":{ "key":"game.fiction.building.name",
-    ///                 "params":{ "enseigne":"Atelier Vesk", "district":"La Lisière", "block":"1501" } } }
-    /// </code>
-    /// ⚠️ Le champ s'appelle `building`, PAS `building_id` — un DTO qui aurait deviné le nom long
-    /// aurait rendu `null` en silence, et l'écran aurait cherché la fiche d'un site vide.</summary>
+    /// <summary>Un site tel que ㉝ le rend. L'écran le remplit depuis `GET /v1/me/buildings`
+    /// (`DemolitionScreenController.DepuisMesBatiments`) ; `shell_state`, `condition_band`,
+    /// `revenue_band` et `activity_band` n'y sont pas servis et restent nuls.
+    /// ⚠️ Le champ s'appelle `building`, PAS `building_id`.</summary>
     [Serializable]
     public class DistrictBuildingDto
     {
@@ -254,18 +245,4 @@ namespace MafiaCleanCity.Operational
     //   qui l'accompagne (le serveur l'omet quand il vaut 1, et un client qui le complèterait
     //   écrirait « n° 1 » sur tous les bâtiments uniques). Ma copie l'aurait perdu en silence.
     //   *Un doublon ne se contente pas de dupliquer : il retire ce que l'original avait appris.*
-
-    /// <summary>`GET /v1/city/district/{id}/interior` — l'écran n'en lit que `buildings` et `name`.
-    /// Le corps en porte bien plus (`blocks[]`, `grid`, `lieutenants`, `day_phase`…) ; les déclarer
-    /// tous ferait croire que cet écran les consomme.</summary>
-    [Serializable]
-    public class GetCityDistrictInteriorResponseDto
-    {
-        public int district_id;
-        public string name;
-        public DistrictBuildingDto[] buildings;
-    }
-
-    [Serializable] public class GetCityDistrictInteriorPayload { public GetCityDistrictInteriorResponseDto data; }
-    [Serializable] public class GetCityDistrictInteriorEnvelope { public GetCityDistrictInteriorPayload payload; }
 }
