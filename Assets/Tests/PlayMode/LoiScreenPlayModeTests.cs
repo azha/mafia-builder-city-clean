@@ -23,8 +23,7 @@ namespace MafiaCleanCity.Operational.Tests
     /// NON EXÉCUTÉ cette passe (aucun test n'a tourné, seule la COMPILATION est prouvée — voir
     /// Tools/loi-implementation-notes.md). Régime de la semaine : pas de suite complète, pas de
     /// revue ⊥, pas de gate.
-    /// NON COUVERT : `cases/:id/plea`/`cases/:id/payoff` (0 affaire active sur les deux comptes
-    /// sondés — structurellement inatteignables, voir `LoiClient.cs`).</summary>
+    /// `cases/:id/plea` : couvert sur serveur de boucle (PC-1, PC-4 à PC-7), jamais contre la pile. NON COUVERT : `cases/:id/payoff` (aucun geste).</summary>
     [Category("EcranLoi")]
     public class LoiScreenPlayModeTests
     {
@@ -488,6 +487,7 @@ namespace MafiaCleanCity.Operational.Tests
         private System.Net.HttpListener ecouteur;
         private readonly Dictionary<string, (int statut, string corps)> routes = new Dictionary<string, (int, string)>();   // route absente ⇒ réponse PERDUE
         private readonly List<(string route, string cle, string corps)> recus = new List<(string, string, string)>();
+        private readonly Dictionary<string, int> retardsMs = new Dictionary<string, int>();   // réponse retenue : l'envoi reste EN VOL
 
         [TearDown]
         public void FermerLeServeur()
@@ -495,6 +495,7 @@ namespace MafiaCleanCity.Operational.Tests
             if (ecouteur != null) { ecouteur.Close(); ecouteur = null; MafiaCleanCity.AdresseDuBack.Oublier(); }
             routes.Clear();
             recus.Clear();
+            retardsMs.Clear();
         }
 
         private static string Corps(string champs) => "{\"payload\":{\"data\":{" + champs + "}}}";
@@ -524,6 +525,7 @@ namespace MafiaCleanCity.Operational.Tests
                     string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
                     lock (recus) recus.Add((route, ctx.Request.Headers["Idempotency-Key"], corps));
                     if (!routes.TryGetValue(route, out (int statut, string corps) r)) { ctx.Response.Abort(); return; }
+                    if (retardsMs.TryGetValue(route, out int retard)) System.Threading.Thread.Sleep(retard);
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(r.corps);
                     ctx.Response.StatusCode = r.statut;
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
@@ -753,6 +755,201 @@ namespace MafiaCleanCity.Operational.Tests
             l.lawyerNameI18n.@params.nom = "unknown_lawyer";
             Assert.AreEqual("cabinet", LoiResolvers.NomDeLAvocat(l), "la sentinelle n'est pas un nom");
             Assert.AreEqual("Commis d’office", LoiResolvers.NomDeLAvocat(null));
+        }
+
+        // ═══ PC — « faire plaider » (design plaider §4) ═══════════════════════════════════════════════════════════════════════════════
+
+        private const string Retention = "PUT /v1/me/legal/lawyers/cab/retainer";
+        private const string Relecture = "GET /v1/me/legal";
+        private const string Arrangement = "Arrangement servi.";
+        private const string Limite = "Le passe-droit ne fait classer que les charges légères.";
+        private const string SansLocuteur = ",\"speaker\":null";
+        private const string LocuteurRin = ",\"speaker\":{\"id\":\"r\",\"name\":\"Lt. Rin\"}";
+        private static string Plaidee(string id) => "POST /v1/me/legal/cases/" + id + "/plea";
+        private static string UneAffaire(string id) => "{\"caseId\":\"" + id + "\",\"daysRemaining\":3,\"leak\":\"low\",\"pleaOffer\":\"offered\"" + ClesDuCommis + "}";
+        private static string Panneau(string affaires, string roster, string reste = "") =>
+            Corps("\"activeCases\":[" + affaires + "],\"lawyerRoster\":[" + roster + "]" + reste);
+        private static string Filiere(string cents) => ",\"hire_cost_cents_by_tier\":{\"corruption_pipeline\":" + cents + "}";
+
+        private static void ServirLesMotsDuPlaidoyer(string refus = null)
+        {
+            var mots = new Dictionary<string, string> { { "loi.prevenu.courier", "Un coursier" }, { "hl.outcome.legal_case.executed", Arrangement } };
+            if (refus != null) mots["error.resource.state_conflict"] = refus;
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", mots);
+        }
+
+        private Transform Noeud(string nom) => System.Array.Find(RacineEcran().GetComponentsInChildren<Transform>(), t => t.name == nom);
+        private TMPro.TextMeshProUGUI[] Textes(string nom) =>
+            System.Array.FindAll(RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(), t => t.name == nom);
+        private MafiaCleanCity.Shell.LongPressButton Plaidoyer(string caseId)
+        {
+            Transform ligne = Noeud("Affaire_" + caseId);
+            Assert.IsNotNull(ligne, "la ligne de l'affaire " + caseId);
+            var bouton = ligne.GetComponentInChildren<MafiaCleanCity.Shell.LongPressButton>();
+            Assert.IsNotNull(bouton, "son geste « LE FAIRE PLAIDER » (appui long)");
+            return bouton;
+        }
+
+        [UnityTest]
+        public IEnumerator PC1_ApresPlaider_LaLignePart_LaPhraseEstVisible_RienNeSePerd()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuPlaidoyer();
+            var cabinets = new List<string>();
+            for (int i = 0; i < 8; i++) cabinets.Add(UnCabinet.Replace("\"cab\"", "\"cab" + i + "\""));   // assez de plaques pour que le corps DÉFILE
+            string roster = string.Join(",", cabinets);
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(UneAffaire("c1") + "," + UneAffaire("c2"), roster, LocuteurRin + Filiere("4000000"))));
+            yield return null;
+            yield return null;
+            string reponse = Panneau(UneAffaire("c2"), roster, LocuteurRin + Filiere("4500000"));
+            routes[Plaidee("c1")] = (200, reponse);
+            routes[Plaidee("c2")] = (200, reponse);
+            ScrollRect defilement = RacineEcran().GetComponentInChildren<ScrollRect>();
+            defilement.verticalNormalizedPosition = 1f;
+            CollectionAssert.Contains(ecran.RenderedTexts, "LE FAIRE PLAIDER");
+            CollectionAssert.Contains(ecran.RenderedTexts, "il plaide, et c’est fini");
+
+            Plaidoyer("c1").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            Assert.AreEqual(1, Recus(Plaidee("c1")).Count, "une requête, sur CETTE affaire");
+            Assert.IsTrue(ecran.DernierPlaidoyerOk);
+            Assert.IsNull(Noeud("Affaire_c1"), "sa ligne n'existe plus");
+            Assert.IsNotNull(Noeud("Affaire_c2"), "CONTRÔLE : la seconde ligne existe toujours");
+            TMPro.TextMeshProUGUI[] resultat = Textes("Resultat");
+            Assert.AreEqual(1, resultat.Length);
+            Assert.AreEqual(Arrangement, resultat[0].text);
+            Assert.Greater(defilement.content.rect.height, defilement.viewport.rect.height, "CONTRÔLE : le corps défile, la visibilité n'est pas acquise d'office");
+            Rect fenetre = Monde(defilement.viewport), phrase = Monde(resultat[0].rectTransform);
+            Assert.GreaterOrEqual(phrase.yMin, fenetre.yMin - 0.5f, "la phrase est DANS la fenêtre visible (bas)");
+            Assert.LessOrEqual(phrase.yMax, fenetre.yMax + 0.5f, "la phrase est DANS la fenêtre visible (haut)");
+            StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, "la voix est toujours là");
+            StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi("4500000"), Trouver(Noeud("Carte_la_filiere"), "Titre").GetComponent<TMPro.TextMeshProUGUI>().text,
+                "palier absent du roster : la carte porte le montant SERVI PAR LA RÉPONSE");
+
+            Plaidoyer("c2").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(1, Recus(Plaidee("c2")).Count, "un second geste part");
+        }
+
+        [UnityTest]
+        public IEnumerator PC4_AppuiCourtRien_UnEnvoiALaFois_PartageEntreLesQuatreGestes()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuPlaidoyer();
+            string deux = UneAffaire("c1") + "," + UneAffaire("c2");
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(deux, UnCabinet)));
+            yield return null;
+            routes[Plaidee("c1")] = (200, Panneau(UneAffaire("c2"), UnCabinet));
+            routes[Plaidee("c2")] = (200, Panneau("", UnCabinet));
+            retardsMs[Plaidee("c1")] = 600;
+
+            Plaidoyer("c1").SimulateShortTap();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(0, Recus(Plaidee("c1")).Count, "un appui court n'envoie rien");
+            Assert.AreEqual("appui long", Trouver(Plaidoyer("c1").transform, "Legende").GetComponent<TMPro.TextMeshProUGUI>().text);
+
+            var geste = Plaidoyer("c1");
+            geste.SimulateCompletedLongPress();
+            geste.SimulateCompletedLongPress();
+            ecran.Confier("c1", "cab");
+            ecran.RecruterAvocat("boutique");
+            ecran.BasculerRetainer("cab", true);
+            Assert.IsFalse(BoutonsConfier()[0].interactable, "« Confier » inerte pendant l'appel");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return null;
+            Assert.AreEqual(1, Recus(Plaidee("c1")).Count, "deux appuis longs, envoi en vol : une requête");
+            Assert.AreEqual(0, Recus(Confiee.Replace("aff-1", "c1")).Count, "« Confier » partage le verrou");
+            Assert.AreEqual(0, Recus(Embauche).Count, "l'embauche aussi");
+            Assert.AreEqual(0, Recus(Retention).Count, "la rétention aussi");
+            Assert.IsTrue(BoutonsConfier()[0].interactable, "le verrou est rendu");
+
+            // Dans l'autre sens : une rétention en vol retient le plaidoyer ; un 200 illisible rend quand même le verrou.
+            routes[Retention] = (200, "<html>portail</html>");
+            retardsMs[Retention] = 600;
+            ecran.BasculerRetainer("cab", true);
+            Plaidoyer("c2").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1.5f);
+            Assert.AreEqual(1, Recus(Retention).Count);
+            Assert.AreEqual(0, Recus(Plaidee("c2")).Count, "le plaidoyer attend la rétention");
+            Plaidoyer("c2").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(1, Recus(Plaidee("c2")).Count, "CONTRÔLE : après la réponse, un nouvel appui compte");
+        }
+
+        [UnityTest]
+        public IEnumerator PC5_Refus409_LaPhrase_PuisLePanneauEstRelu()
+        {
+            // Le 409 de `/plea` porte une clé GÉNÉRIQUE (`error.resource.*`), que `RefusServi` tait : l'écran dit sa phrase, même si la clé est servie.
+            const string Generique = "La situation a changé. Rechargez.";
+            const string Refuse = "L\u2019action n\u2019a pas abouti.";
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDuPlaidoyer(Generique);
+            string deux = UneAffaire("c1") + "," + UneAffaire("c2");
+            foreach (bool relectureServie in new[] { false, true })
+            {
+                ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(deux, UnCabinet)));
+                yield return null;
+                routes[Plaidee("c1")] = (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"));
+                routes[Relecture] = relectureServie ? (200, Panneau(UneAffaire("c2"), UnCabinet)) : (500, Refus("INTERNAL_ERROR"));
+                int avant = Recus(Relecture).Count;
+                Plaidoyer("c1").SimulateCompletedLongPress();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return null;
+                Assert.IsFalse(ecran.DernierPlaidoyerOk);
+                Assert.AreEqual(avant + 1, Recus(Relecture).Count, "le panneau est relu");
+                Assert.AreEqual(1, Textes("Erreur").Length, "la phrase est rendue, et le reste après la relecture");
+                Assert.AreEqual(Refuse, Textes("Erreur")[0].text);
+                Assert.AreEqual(relectureServie, Noeud("Affaire_c1") == null,
+                    relectureServie ? "la ligne fantôme a disparu" : "relecture en 500 : les lignes restent");
+                Assert.IsNotNull(Noeud("Affaire_c2"));
+            }
+
+            routes[Plaidee("c2")] = (200, Panneau("", UnCabinet));
+            retardsMs[Plaidee("c2")] = 500;
+            Plaidoyer("c2").SimulateCompletedLongPress();
+            yield return null;
+            Assert.AreEqual(0, Textes("Erreur").Length, "la phrase s'efface au DÉPART du geste suivant");
+            yield return new WaitForSecondsRealtime(1f);
+        }
+
+        [UnityTest]
+        public IEnumerator PC6_EmbaucheEtRetention_LisentLeLocuteurServi()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            foreach (string route in new[] { Embauche, Retention })
+                foreach (string locuteur in new[] { SansLocuteur, LocuteurRin })
+                {
+                    ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(UneAffaire("c1"), UnCabinet, SansLocuteur)));
+                    yield return null;
+                    Assert.IsNull(ecran.RepliqueRendue, "CONTRÔLE : personne ne parle avant le geste");
+                    routes[route] = (200, Panneau(UneAffaire("c1"), UnCabinet, locuteur));
+                    if (route == Embauche) yield return ecran.RecruterAvocatEtRecharger("boutique");
+                    else yield return ecran.BasculerRetainerEtRecharger("cab", true);
+                    yield return null;
+                    if (locuteur == SansLocuteur) Assert.IsNull(ecran.RepliqueRendue, route + " : `speaker` nul ⇒ aucune voix");
+                    else StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, route + " : le `speaker` SERVI par la réponse parle");
+                    Assert.IsTrue(BoutonsConfier()[0].interactable, route + " : « Confier » reconstruit sous verrou redevient actif");
+                }
+        }
+
+        [UnityTest]
+        public IEnumerator PC7_LaLimiteDuPasseDroit_EstDiteAvantDePayer()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau("", "")));
+            yield return null;
+            Transform avert = Noeud("AvertissementFiliere");
+            Assert.IsNotNull(avert);
+            TMPro.TextMeshProUGUI[] limite = Textes("InfoLimite"), existante = Textes("InfoFiliere");
+            Assert.AreEqual(1, limite.Length, "une fois");
+            Assert.AreEqual(Limite, limite[0].text);
+            Assert.AreSame(avert, limite[0].transform.parent, "dans le bloc d'avertissement");
+            Assert.AreEqual(1, existante.Length, "CONTRÔLE : la phrase existante y est toujours");
+            Assert.AreSame(avert, existante[0].transform.parent);
+            Assert.Greater(limite[0].transform.GetSiblingIndex(), existante[0].transform.GetSiblingIndex(), "APRÈS la phrase existante");
         }
 
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════

@@ -69,8 +69,8 @@ namespace MafiaCleanCity.Operational
         /// (`loi.element.*`, 8 valeurs portées par le BACK : aucun `switch` client), ou `null`. ⚠️ JsonUtility rend une INSTANCE VIDE pour `null` :
         /// l'absence se lit `key` vide.</summary>
         public ElementFuiteI18nDto leakedItemI18n;
-        /// <summary>LB-4 (`legal.types.ts:187`) — ADDITIVE : `offered` | `unavailable`. DÉCLARÉE, NON LUE (TD-1082) : elle vaut `offered` sur TOUTE
-        /// affaire active tant que le back n'a pas de vraie offre (TD-383 du back) ; le geste « ACCEPTER L’ACCORD » n'est pas rendu.</summary>
+        /// <summary>LB-4 (`legal.types.ts:187`) — ADDITIVE : `offered` | `unavailable`. Elle ouvre le geste « LE FAIRE PLAIDER » (TD-1082 levée) ; elle vaut
+        /// `offered` sur TOUTE affaire active tant que le back n'a pas de vraie offre (TD-383 du back) : le libellé n'en annonce aucune.</summary>
         public string pleaOffer;
         /// <summary>« Dire comment agir » B1 (back `lot/mots-agir`) — ADDITIVE : l'avocat de l'affaire (un `lawyerRoster[].lawyerId`), `null` = commis
         /// d'office (JsonUtility : chaîne vide ou null).</summary>
@@ -117,6 +117,7 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         /// <summary>PRIX EXACTS — `cost_cents` (débité) et `cash_cents_after`, à côté du panneau ; null quand le back ne les sert pas.</summary>
         public string DebitCents { get; set; }
         public string SoldeApresCents { get; set; }
@@ -145,6 +146,7 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
         public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
     [Serializable] public class PutLegalLawyersRetainerPayload { public PutLegalLawyersRetainerResponseDto data; }
@@ -169,16 +171,16 @@ namespace MafiaCleanCity.Operational
         public string lawyer_id;
     }
 
-    // ── `POST /v1/me/legal/cases/:id/plea` — ⛔ JAMAIS MESURÉ, JAMAIS CÂBLÉ À L'UI ─────────────
-    // Aucune affaire n'existe sur aucun compte sondé : cette route est STRUCTURELLEMENT
-    // inatteignable aujourd'hui (elle exige un `:id` d'affaire). Le client la porte (le brief l'a
-    // demandée au squelette) mais AUCUN geste de l'écran ne l'appelle — voir
-    // LoiScreenController, section « affaires ». Corps/réponse laissés en placeholder, jamais
-    // remplis sans un corps réel observé.
+    // ── `POST /v1/me/legal/cases/:id/plea` ──────────────────────────────────────────────────────
+    /// <summary>La réponse est le PANNEAU (`legal.controller.ts`, `LegalPanelView`), même forme que `GetLegalResponseDto` — recopiée du code, pas mesurée.
+    /// La route ne prend aucun corps.</summary>
     [Serializable]
     public class PostLegalCasesPleaResponseDto
     {
-        // MÉTIER ICI — jamais atteignable sur les comptes sondés (0 affaire active).
+        public LegalCaseDto[] activeCases;
+        public LawyerDto[] lawyerRoster;
+        public LocuteurServiDto speaker;
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
 
     [Serializable] public class PostLegalCasesPleaPayload { public PostLegalCasesPleaResponseDto data; }
@@ -187,7 +189,7 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPleaBody
     {
-        // MÉTIER ICI — jamais mesuré, jamais câblé (voir commentaire au-dessus du groupe).
+        // La route n'attend aucun champ : `{}`.
     }
 
     // ── `POST /v1/me/legal/cases/:id/payoff` — ⛔ JAMAIS MESURÉ, JAMAIS CÂBLÉ À L'UI ───────────
