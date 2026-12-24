@@ -492,6 +492,9 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
+        // Le titre de la carte comme ㉛ le rend (`LoiScreenController`) : clé `loi.bloc.la_filiere`, repli « La filière ».
+        private static string TitreFiliere => Libelle.De("loi", "bloc", "La filière");
+
         private static string Parloir(string avocats, string suite = "") =>
             Corps("\"activeCases\":[{\"caseId\":\"c\",\"leak\":\"low\",\"payoff_cost_cents\":4000000},{\"caseId\":\"d\",\"leak\":\"low\"}],\"lawyerRoster\":[" + avocats + "]" + suite);
 
@@ -525,7 +528,7 @@ namespace MafiaCleanCity.CityMap.Tests
             ecran.RendrePourTest(lu);
             yield return null;
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"), "devis null : le titre seul");
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere), "devis null : le titre seul");
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "sous rétention · tarif contracté\u00A0: " + Montant(5000)));
             Assert.AreEqual(2, ecran.RenderedTexts.Count(t => t == "sous rétention"), "tarif null ou absent : l'état seul");
             Assert.IsFalse(ecran.RenderedTexts.Any(t => t.StartsWith("Il vous reste")), "avant le geste : aucun solde");
@@ -558,13 +561,13 @@ namespace MafiaCleanCity.CityMap.Tests
             ecran.RendrePourTest(LoiClient.LirePanneau(Parloir("", parPalier)));
             yield return null;
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière · " + Montant(40000)));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere + " · " + Montant(40000)));
 
             yield return ecran.RecruterAvocatEtRecharger("boutique");
             yield return null;
             Assert.IsTrue(ecran.DernierRecrutementOk);
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière · " + Montant(40000)));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere + " · " + Montant(40000)));
         }
 
         // ㉛ champ absent (ou palier absent de la carte) et roster sans avocat de ce palier : le titre seul.
@@ -579,12 +582,12 @@ namespace MafiaCleanCity.CityMap.Tests
             ecran.RendrePourTest(LoiClient.LirePanneau(Parloir(Avocat("z", "public_defender", ""))));
             yield return null;
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet"));
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere));
 
             ecran.RendrePourTest(LoiClient.LirePanneau(Parloir("", ",\"hire_cost_cents_by_tier\":{\"boutique\":1000000}")));
             yield return null;
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"), "palier absent de la carte : le titre seul");
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere), "palier absent de la carte : le titre seul");
         }
 
         // ㉛ les deux gestes d'après l'embauche : la rétention efface le solde et garde les prix par palier (servis par le `PUT`) ; un refus
@@ -621,7 +624,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.IsTrue(ecran.DernierBasculementRetainerOk);
                 Assert.IsFalse(Textes(hote.transform).Any(t => t.StartsWith("Il vous reste")), "rétention : aucun solde périmé");
                 Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "Un cabinet · " + DixMille));
-                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "La filière · " + Montant(40000)));
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == TitreFiliere + " · " + Montant(40000)));
 
                 yield return ecran.RecruterAvocatEtRecharger("boutique");
                 yield return null;
