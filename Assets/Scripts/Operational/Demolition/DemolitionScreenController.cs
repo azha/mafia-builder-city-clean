@@ -686,9 +686,11 @@ namespace MafiaCleanCity.Operational
 
             if (!confirmation)
             {
-                Dit(pied, "demolition.dit.celui_la_on_le_garde_par_habitude_il_gene_les_voisins_et_il_ne_rend_presque_rien",
-                    "{nom}\u00A0: «\u00A0Celui-là, on le garde par habitude. Il gêne les voisins et il ne rend presque rien.\u00A0»",
-                    Locuteur(Roster, batimentVise != null ? batimentVise.lieutenant_ids : null, LocuteurServiDeLaFiche(DerniereFiche, DerniereFriction)));
+                // TD-2601 : la réplique juge le site — elle ne se dit que d'une fiche lue dont la bande de rendement est `poor`.
+                if (DerniereFiche != null && DerniereFiche.output_to_friction_ratio_bucket == "poor")
+                    Dit(pied, "demolition.dit.celui_la_on_le_garde_par_habitude_il_gene_les_voisins_et_il_ne_rend_presque_rien",
+                        "{nom}\u00A0: «\u00A0Celui-là, on le garde par habitude. Il gêne les voisins et il ne rend presque rien.\u00A0»",
+                        Locuteur(Roster, batimentVise != null ? batimentVise.lieutenant_ids : null, LocuteurServiDeLaFiche(DerniereFiche, DerniereFriction)));
                 ConstruireGeste(pied, Bloc("Le raser").ToUpperInvariant(),   // la clé sert le titre « Le raser » ; le bouton garde ses capitales
                                 bloque ? Bloc("un lieutenant y travaille")
                                        : !JetonDisponible ? PlusDeDecision()

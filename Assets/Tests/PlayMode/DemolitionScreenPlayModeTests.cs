@@ -560,6 +560,32 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(sites[3].Find("Droite/Etat"), "l'état reste");
         }
 
+        /// <summary>TD-2601 : « on le garde par habitude » ne se dit que d'un site dont la bande de rendement est `poor` ; fiche non lue, rien.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Fiche_LaRepliqueDHabitude_SeulementSurUnRendementPoor()
+        {
+            // Un locuteur est servi : sans lui la ligne est tue de toute façon, et l'absence ne prouverait rien.
+            var friction = new GetFrictionStateResponseDto { friction_bucket = "light", speaker = new LocuteurServiDto { id = "l1", name = "Dima" } };
+            var site = new[] { new DistrictBuildingDto { building = "b", block_id = 7 } };
+            var ecran = MonterEcran();
+            foreach (string bande in new[] { "poor", "fair", "good", "excellent" })
+            {
+                var fiche = FicheDe(bande, null);
+                fiche.decommission_cost_bucket = "cheap";   // la fiche affichée lit la bande de coût
+                ecran.RendrePourTest(friction, fiche: fiche, batiments: site, jetonDepense: false);
+                ecran.AllerA(DemolitionScreenController.EtatEcran.Fiche);
+                yield return null;
+                Assert.AreEqual(bande == "poor", Repliques(), "bande : " + bande);
+            }
+            ecran.RendrePourTest(friction, batiments: site, jetonDepense: false);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Fiche);
+            yield return null;
+            Assert.IsFalse(Repliques(), "fiche non lue");
+
+            bool Repliques() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(x => x.text.Contains("on le garde par habitude"));
+        }
+
         // ═══ TD-1661 — les offres après une démolition : prenables, et gardées après un refus ═══
 
         private static GetFrictionReplacementOptionsResponseDto DeuxOffres(string prixUn = null, string prixDeux = null) =>
