@@ -397,6 +397,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 reponseDAchat = Refus(409, "RESOURCE_STATE_CONFLICT");
                 yield return Attendre(() => ecran.PhraseDeRefus != null);
                 Assert.AreEqual("vous l’avez déjà", ecran.PhraseDeRefus);
+                yield return null;   // `Destroy` est différé : sans cette frame, l'ancienne carte est encore là, devant la neuve
                 Assert.IsNotNull(Trouver(hote.transform, "Sku_save_slot_2").Find("Acquis"), "possessions relues");
 
                 // 409 sur un article non possédé, puis pas de réponse : la phrase neutre, rien de technique
