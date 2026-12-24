@@ -34,6 +34,9 @@ namespace MafiaCleanCity.Operational.Tests
     // op fixture's re-seed can't invalidate the ids this fixture loads.
     public class AshLuxuryPlayModeTests
     {
+        // Un uuid qu'aucun bâtiment ne porte : sa fiche ne se charge pas.
+        private const string BatimentInconnu = "00000000-0000-4000-8000-000000000000";
+
         private static string LocalStack => MafiaCleanCity.AdresseDuBack.Url;   // la source du shell (garde de classe, 26/09)
 
         private GameObject controllerGo;
@@ -233,6 +236,10 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("HONORED", controller.CurrentAppointment.status, "appointment is HONORED after the sale");
             Assert.AreEqual("PREMIUM", controller.CurrentAppointment.payout_band,
                 "a CRYSTALLINE-batch honor realizes the PREMIUM payout band");
+            // Le montant crédité remonte du POST, et c'est celui que la projection relue sert.
+            Assert.IsNotNull(honor.RecuCents, "`honor` sert `payout_cents`, porté jusqu'à l'issue");
+            Assert.AreEqual(controller.CurrentAppointment.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                honor.RecuCents, "le reçu du POST et le `payout_cents` relu sont le même montant");
 
             var texts = controller.RenderedTexts;
             Assert.IsTrue(texts.Any(t => t == "Honoré"), "appointment status band 'Honored' rendered after honor");
@@ -263,6 +270,18 @@ namespace MafiaCleanCity.Operational.Tests
             controller.AppointmentId = ashAppointmentId;
             yield return controller.LoadBuilding(specializedLabId);
             Assert.IsNotNull(controller.CurrentAppointment, $"rendez-vous suivi sur le labo d'Ash (err={controller.CardError})");
+
+            // Une fiche qui ne charge pas sort avant toute lecture Ash : seul l'oubli à l'entrée de `LoadBuilding` peut agir ici
+            // (c'est aussi lui seul qui protège un labo d'Ash d'un autre).
+            LogAssert.Expect(LogType.Error, new Regex(@"^\[BuildingCard\] load failed"));
+            yield return controller.LoadBuilding(BatimentInconnu);
+            Assert.IsFalse(controller.CardLoaded, "précondition : la fiche inconnue ne charge pas");
+            Assert.IsNull(controller.AppointmentId, "l'id est oublié dès l'entrée dans l'autre fiche");
+            Assert.IsNull(controller.CurrentAppointment, "sa projection aussi");
+
+            controller.AppointmentId = ashAppointmentId;
+            yield return controller.LoadBuilding(specializedLabId);
+            Assert.IsNotNull(controller.CurrentAppointment, $"rendez-vous de nouveau suivi (err={controller.CardError})");
 
             yield return controller.LoadBuilding(labId);
             Assert.IsTrue(controller.CardLoaded, $"lab card loaded (err={controller.CardError})");
@@ -352,6 +371,44 @@ namespace MafiaCleanCity.Operational.Tests
             yield return CaptureSupport.CapturerCanvas(canvas, (RectTransform)fiche, largeur, hauteur, path, langue);
             CaptureSupport.GarderLaCapture(path);
             Debug.Log($"[AshLuxuryE2E] screenshot → {path}");
+        }
+    }
+
+    // Sans pile ni semis (classe à part : le `OneTimeSetUp` d'au-dessus n'a pas à tourner). `JsonUtility` rend 0 ou null sur un nom
+    // faux, sans erreur : chaque champ lu du contrat back 13dadd61 est comparé à une valeur non vide.
+    public class AshVentesLecturePlayModeTests
+    {
+        private static string Corps(string data) => "{\"payload\":{\"data\":{" + data + "}}}";
+        private const string Noms = "\"glass_district_names\":[\"Verre Un\",\"Verre Deux\"]";
+        private const string Lieux = "\"venues\":[{\"glass_venue_building_id\":\"b-1\",\"appointment_id\":\"a-1\",\"sale_quote_cents\":\"12345\"}]";
+
+        [Test]
+        [Category("AshLuxury")]
+        public void ListeDesVentes_ChampsDuContrat_EtCleManquanteNEstPasUneListeVide()
+        {
+            AshAppointmentsDto lu = BuildingCardClient.LireVentesAsh(Corps(Noms + "," + Lieux));
+            Assert.IsNotNull(lu);
+            CollectionAssert.AreEqual(new[] { "Verre Un", "Verre Deux" }, lu.glass_district_names);
+            Assert.AreEqual(1, lu.venues.Length);
+            Assert.AreEqual(("b-1", "a-1", "12345"),
+                (lu.venues[0].glass_venue_building_id, lu.venues[0].appointment_id, lu.venues[0].sale_quote_cents));
+
+            AshAppointmentsDto sansLieu = BuildingCardClient.LireVentesAsh(Corps(Noms + ",\"venues\":[]"));
+            Assert.IsNotNull(sansLieu, "aucun lieu est une réponse");
+            Assert.AreEqual(0, sansLieu.venues.Length);
+
+            Assert.IsNull(BuildingCardClient.LireVentesAsh(Corps(Noms)), "sans `venues` : non lue");
+            Assert.IsNull(BuildingCardClient.LireVentesAsh(Corps(Lieux)), "sans `glass_district_names` : non lue");
+        }
+
+        [Test]
+        [Category("AshLuxury")]
+        public void PayoutCents_LuDesDeuxReponses()
+        {
+            Assert.AreEqual(8000000000L, JsonUtility.FromJson<HonorAppointmentEnvelope>(
+                Corps("\"honored\":true,\"payout_cents\":8000000000")).payload.data.payout_cents);
+            Assert.AreEqual(8000000000L, JsonUtility.FromJson<AppointmentEnvelope>(
+                Corps("\"status\":\"HONORED\",\"payout_cents\":8000000000")).payload.data.payout_cents);
         }
     }
 }
