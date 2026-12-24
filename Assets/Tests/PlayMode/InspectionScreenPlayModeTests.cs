@@ -493,6 +493,222 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             }
         }
 
+        // ═══ LIS-REGISTRE (design `2026-12-24-textes-illisibles.md` §3 et §7 : R-1, R-2, R-3) ══════════════════════════════════════
+        // Banc 540 × 960 (les proportions de 1080 × 1920), canvas de 1280 unités de large. Les files sont POSÉES par `RendrePourTest`, sans réseau.
+        // ⚠️ Gardes écrites, NON jouées : leurs contrôles positifs n'ont jamais été vus rouges.
+
+        private const float PlancherDp = 11.7f;
+        private static float UnitesParCss => 1280f / 300f;
+
+        private static FileData FileDe(string charge, string regime, string bande) => new FileData
+        {
+            queue_load = charge, dispatcher_regime = regime,
+            type_distribution = new BandesSource { SCHEDULED = bande, INFORMANT = bande, FALSE_REPORT = bande, GENUINE_REPORT = bande, CASCADE = bande, FORENSIC = bande },
+        };
+
+        private static FileData[] DixHuitFiles(System.Func<int, FileData> file) =>
+            Enumerable.Range(1, InspectionScreenController.NombreDeDistricts).Select(file).ToArray();
+
+        private InspectionScreenController MonterSurBanc(BancVide banc)
+        {
+            ShellChrome.PublierInsets(0f, 61f * UnitesParCss);
+            host = new GameObject("InspectionHost", typeof(RectTransform));
+            host.transform.SetParent(banc.Canvas.transform, false);
+            var rt = (RectTransform)host.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+            return host.AddComponent<InspectionScreenController>();
+        }
+
+        /// <summary>Repeint le registre, puis attend la fin d'image : les rangs du rendu précédent ne sont détruits qu'alors.</summary>
+        private IEnumerator Repeindre(InspectionScreenController ecran, BancVide banc, FileData[] files)
+        {
+            ecran.RendrePourTest(files, new BatimentPossedeDto { building = "b-1", district_id = 1, district_name = "La Lisière" }, "jeton-de-test");
+            yield return null; yield return null;
+            Reconstruire(banc);
+        }
+
+        private static void Reconstruire(BancVide banc)
+        {
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)banc.Canvas.transform);
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private Transform Papier() => host.transform.Find("Defile/Contenu/Papier");
+
+        private Transform[] Rangs(string prefixe) =>
+            Papier().Find("Corps").Cast<Transform>().Where(t => t.name.StartsWith(prefixe, System.StringComparison.Ordinal)).ToArray();
+
+        private static float Dp(TMPro.TextMeshProUGUI t, Canvas canvas)
+        {
+            t.ForceMeshUpdate();
+            return t.fontSize * (t.transform.lossyScale.x / canvas.transform.lossyScale.x) / ((RectTransform)canvas.transform).rect.width * 392f;
+        }
+
+        private static float SurFondOpaque(Color encre, Color fond) => ProceduralUI.ContrasteApresVoile(encre, fond, fond, 0f);
+
+        /// <summary>R-1 — chaque texte des rangs, des origines, de l'en-tête de colonnes et du pied ≥ 11,7 dp et ≥ 4,5:1 sur le papier ET sur le zébrage.</summary>
+        [UnityTest]
+        public IEnumerator R1_Registre_TextesAuPlancher_EtContrastes_SurPapierEtZebrage()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(960);
+            try
+            {
+                var ecran = MonterSurBanc(banc);
+                // un rang sans file (404 : encre faible et tirets), un régime tendu (encre rouge), des origines
+                yield return Repeindre(ecran, banc, DixHuitFiles(id => id == 5 ? null : FileDe("SATURATED", id == 3 ? "SURGE" : "BUDGET_CUT", "SOME")));
+
+                Color papier = Papier().Find("Feuille").GetComponent<UnityEngine.UI.Image>().color;
+                Color zebre = Papier().Find("Corps/L_1").GetComponent<UnityEngine.UI.Image>().color;
+                Assert.AreNotEqual(papier, zebre, "prémisse : deux fonds différents");
+
+                var rangs = Rangs("L_").Concat(Rangs("O_")).ToArray();
+                Assert.AreEqual(InspectionScreenController.NombreDeDistricts, Rangs("L_").Length, "anti-vacuité : 18 rangs");
+                Assert.AreEqual(17, Rangs("O_").Length, "anti-vacuité : 17 rangs d'origines (le rang sans file n'en a pas)");
+                var lus = rangs.Concat(new[] { Papier().Find("EnTete"), Papier().Find("EnTeteOrigines"), Papier().Find("Pied") })
+                    .SelectMany(r => r.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
+                    .Where(t => !string.IsNullOrEmpty(t.text)).ToArray();
+                Assert.GreaterOrEqual(lus.Length, 18 * 3 + 17 + 6, "anti-vacuité : trois colonnes par rang, les origines, l'en-tête et le pied");
+                foreach (TMPro.TextMeshProUGUI t in lus)
+                {
+                    string quoi = $"{t.transform.parent.name}/{t.name} « {t.text} »";
+                    Assert.Greater(t.rectTransform.rect.width, 0f, quoi + " : largeur nulle");
+                    Assert.AreEqual(1f, t.color.a, 0.001f, quoi + " : encre opaque");
+                    Assert.GreaterOrEqual(Dp(t, banc.Canvas), PlancherDp, quoi + " : corps sous le plancher");
+                    Assert.GreaterOrEqual(SurFondOpaque(t.color, papier), 4.5f, quoi + " sur le papier");
+                    Assert.GreaterOrEqual(SurFondOpaque(t.color, zebre), 4.5f, quoi + " sur le zébrage");
+                }
+
+                // CONTRÔLES POSITIFS : l'ancienne encre faible et l'ancien corps ne passent pas les mêmes mesures
+                Assert.Less(SurFondOpaque(new Color32(0x5a, 0x6b, 0x60, 255), zebre), 4.5f, "contrôle positif : #5a6b60 sur le zébrage");
+                lus[0].fontSize = 7f * UnitesParCss;
+                Assert.Less(Dp(lus[0], banc.Canvas), PlancherDp, "contrôle positif : 7 CSS");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
+            }
+        }
+
+        private static float LargeurVoulue(TMPro.TextMeshProUGUI t) => t.GetPreferredValues(t.text).x;   // sans retour à la ligne
+
+        /// <summary>R-2 — les textes les plus longs (nom, charge EN, régime FR : mélange voulu, donc INJECTÉS, sans langue) tiennent chacun sur une ligne dans sa
+        /// colonne, et aucune colonne n'en recouvre une autre.</summary>
+        [UnityTest]
+        public IEnumerator R2_Registre_LesTextesLesPlusLongsTiennentDansLeurColonne()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(960);
+            try
+            {
+                var ecran = MonterSurBanc(banc);
+                yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "NOMINAL", "NONE")));
+                var longs = new[] { ("Nom", "PLACE DES COMPTES"), ("Charge", "SATURATED"), ("Regime", "BUDGET COUPÉ") };
+                foreach (string rang in new[] { "Corps/L_1", "Corps/L_2" })
+                {
+                    Transform l = Papier().Find(rang);
+                    foreach ((string nom, string texte) in longs) l.Find(nom).GetComponent<TMPro.TextMeshProUGUI>().text = texte;
+                    Reconstruire(banc);
+                    var colonnes = new[] { "Nom", "Compte", "Charge", "Regime" }.Select(n => l.Find(n).GetComponent<TMPro.TextMeshProUGUI>()).ToArray();
+                    float droitePrecedente = float.NegativeInfinity;
+                    foreach (TMPro.TextMeshProUGUI t in colonnes)
+                    {
+                        t.ForceMeshUpdate();
+                        Assert.Greater(t.rectTransform.rect.width, 0f, $"{rang}/{t.name} : largeur nulle");
+                        Assert.LessOrEqual(LargeurVoulue(t), t.rectTransform.rect.width + 0.01f, $"{rang}/{t.name} « {t.text} » déborde sa colonne");
+                        Assert.AreEqual(1, t.textInfo.lineCount, $"{rang}/{t.name} « {t.text} » sur une ligne");
+                        var coins = new Vector3[4]; t.rectTransform.GetWorldCorners(coins);
+                        float gauche = l.InverseTransformPoint(coins[0]).x, droite = l.InverseTransformPoint(coins[3]).x;
+                        Assert.GreaterOrEqual(gauche, droitePrecedente - 0.01f, $"{rang}/{t.name} recouvre la colonne précédente");
+                        droitePrecedente = droite;
+                    }
+                }
+
+                // CONTRÔLE POSITIF : les anciennes colonnes (82 / 44 / 50) ne contiennent pas ces textes
+                Transform temoin = Papier().Find("Corps/L_1");
+                foreach ((string nom, float css) in new[] { ("Nom", 82f), ("Charge", 44f), ("Regime", 50f) })
+                {
+                    var le = temoin.Find(nom).GetComponent<UnityEngine.UI.LayoutElement>();
+                    le.minWidth = le.preferredWidth = css * UnitesParCss;
+                }
+                Reconstruire(banc);
+                foreach ((string nom, string _) in longs)
+                {
+                    var t = temoin.Find(nom).GetComponent<TMPro.TextMeshProUGUI>();
+                    Assert.Greater(LargeurVoulue(t), t.rectTransform.rect.width, $"contrôle positif : « {t.text} » déborde l'ancienne colonne");
+                }
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
+            }
+        }
+
+        /// <summary>R-3 — `O_*` et l'en-tête « ORIGINES » seulement quand il y a des origines, y compris après une REPEINTE (six → aucune → six), et « DÉPOSER »
+        /// atteint en bas de course avec 18 rangs à six origines. Contrôle positif (mutation, hors du test) : créer `O_*` sans condition.</summary>
+        [UnityTest]
+        public IEnumerator R3_Registre_OriginesEnSecondeLigne_SansResteApresRepeinte_DeposerAtteint()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(960);
+            try
+            {
+                var ecran = MonterSurBanc(banc);
+                int n = InspectionScreenController.NombreDeDistricts;
+                foreach (string bande in new[] { "PREDOMINANT", "NONE", "PREDOMINANT" })
+                {
+                    yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "NOMINAL", bande)));
+                    int attendus = bande == "NONE" ? 0 : n;
+                    Assert.AreEqual(n, Rangs("L_").Length, bande + " : 18 rangs");
+                    Assert.AreEqual(attendus, Rangs("O_").Length, bande + " : rangs d'origines");
+                    var entetes = Papier().Cast<Transform>().Where(t => t.name == "EnTeteOrigines").ToArray();
+                    Assert.AreEqual(1, entetes.Length, bande + " : une seule seconde ligne d'en-tête");
+                    Assert.AreEqual(attendus > 0, entetes[0].gameObject.activeSelf, bande + " : « ORIGINES » montré si et seulement si un rang en a");
+                    foreach (Transform o in Rangs("O_"))
+                    {
+                        int id = int.Parse(o.name.Substring(2));
+                        Transform l = Papier().Find("Corps/L_" + id);
+                        Assert.AreEqual(l.GetSiblingIndex() + 1, o.GetSiblingIndex(), o.name + " suit son rang");
+                        Assert.AreEqual(id % 2 == 1, l.GetComponent<UnityEngine.UI.Image>() != null, l.name + " : zébrage par rang de district");
+                        Assert.AreEqual(id % 2 == 1, o.GetComponent<UnityEngine.UI.Image>() != null, o.name + " : même zébrage que son rang");
+                    }
+                    var graphiques = Papier().Find("Corps").GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
+                    Assert.Greater(graphiques.Length, n, bande + " : anti-vacuité");
+                    foreach (UnityEngine.UI.Graphic g in graphiques)
+                    {
+                        Assert.IsNotNull(g.GetComponent<CanvasRenderer>(), g.name + " porte son CanvasRenderer");
+                        Assert.IsInstanceOf<UnityEngine.UI.MaskableGraphic>(g, g.name + " est découpable sous la liste défilante");
+                    }
+                }
+
+                var defile = (RectTransform)host.transform.Find("Defile");
+                var bouton = defile.GetComponentsInChildren<RectTransform>(true).First(r => r.name == "Deposer");
+                var defilement = host.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true);
+                float dock = 61f * BancVide.W / 300f;
+                var cb = new Vector3[4]; var cv = new Vector3[4];
+                defilement.verticalNormalizedPosition = 1f;
+                Canvas.ForceUpdateCanvases();
+                bouton.GetWorldCorners(cb);
+                Assert.Less(banc.YDepuisLeBas(cb[0]), dock, "prémisse : en haut de course « DÉPOSER » est sous la flottaison");
+                defilement.verticalNormalizedPosition = 0f;
+                Canvas.ForceUpdateCanvases();
+                bouton.GetWorldCorners(cb); defile.GetWorldCorners(cv);
+                Assert.GreaterOrEqual(banc.YDepuisLeBas(cb[0]), Mathf.Max(dock, banc.YDepuisLeBas(cv[0])) - 1f, "en bas de course, « DÉPOSER » est au-dessus du dock");
+                Assert.LessOrEqual(banc.YDepuisLeBas(cb[1]), banc.YDepuisLeBas(cv[1]) + 1f, "en bas de course, le haut de « DÉPOSER » est dans la fenêtre");
+                Assert.Greater(banc.YDepuisLeBas(cb[1]) - banc.YDepuisLeBas(cb[0]), 20f, "anti-vacuité : le bouton a une hauteur");
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
+            }
+        }
+
         // ═══ D3 — le dépôt ══════════════════════════════════════════════════════════════════════
 
         [UnityTest]
