@@ -544,6 +544,24 @@ namespace MafiaCleanCity.Operational.Tests
                 },
             };
 
+        private static MafiaCleanCity.Shell.BatimentPossedeDto Site(string id, string type) =>
+            new MafiaCleanCity.Shell.BatimentPossedeDto { building = id, operational_type = type, lieutenant_ids = new[] { "lt-" + id } };
+
+        /// <summary>CRICK-APPRO — sur quel bâtiment ㉚ s'ouvre : une raffinerie ou une presse suffit, un labo passe devant. Hors réseau.</summary>
+        [Test]
+        public void EcranApproB1_UneRaffinerieOuUnePresseSuffit_LeLaboDAbord()
+        {
+            Assert.AreEqual("r", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("r", "refinery") })?.building, "raffinerie seule");
+            Assert.AreEqual("p", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("p", "press_house") })?.building, "presse seule");
+            foreach (string labo in new[] { "lab", "specialized_lab" })
+            {
+                var choisi = ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("r", "refinery"), Site("l", labo) });
+                Assert.AreEqual("l", choisi?.building, "raffinerie listée AVANT : " + labo + " l'emporte");
+                CollectionAssert.AreEqual(new[] { "lt-l" }, choisi.lieutenant_ids, "les lieutenants sont ceux du bâtiment choisi");
+            }
+            Assert.IsNull(ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("g", "grow_house") }), "grow_house seul : rien ne cuisine");
+        }
+
         private static MafiaCleanCity.Shell.BatimentPossedeDto[] BatimentsDuCadre() => new[]
         {
             Batiment("b1501", "Soudure Varne", "1501"), Batiment("b1502", "Réserve Nock", "1502"), Batiment("b1503", "Clés-Minute Rook", "1503"),

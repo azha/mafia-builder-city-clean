@@ -200,9 +200,10 @@ namespace MafiaCleanCity.Operational
         // client l'appelait 0 fois. Même famille que `safehouses` le 07/09.
         // ⛔ ET IL PRENAIT LE PREMIER BÂTIMENT VENU : sur le compte de démo, le premier district
         // scanné (1) porte un hub de distribution — la chaîne d'appro s'ouvrait donc sur un hub, pas
-        // sur un labo. Ici on cherche ce qui CUISINE (`lab`, `specialized_lab`, domaine
-        // `building_operational_type` à 12 membres) ; sans labo, l'écran le dit dans les mots de
-        // l'atelier (22/09), et sans aucun site aussi. Une panne réseau ne sort pas : la formule
+        // sur un labo. Ici on cherche ce qui CUISINE (`lab`, `specialized_lab`, `refinery`, `press_house`,
+        // domaine `building_operational_type` à 12 membres), LE LABO D'ABORD : `me/buildings` est trié par
+        // `block_id, building_id`, sans priorité de type (voir `BatimentQuiCuisine`) ; sans rien qui
+        // cuisine, l'écran le dit dans les mots de l'atelier (22/09), et sans aucun site aussi. Une panne réseau ne sort pas : la formule
         // maison de `RendreEtatIndisponible` la dit, l'erreur technique va au journal.
         private IEnumerator DecouvrirBuildingId(Action<string> onOk, Action<string> onErr)
         {
@@ -222,11 +223,11 @@ namespace MafiaCleanCity.Operational
                 onErr?.Invoke(Libelle.De("appro", "etat", "Vous ne tenez encore aucun site."));
                 yield break;
             }
-            foreach (BatimentPossedeDto b in possedes)
+            BatimentPossedeDto choisi = BatimentQuiCuisine(possedes);
+            if (choisi != null)
             {
-                if (b == null || string.IsNullOrEmpty(b.building) || !EstUnLabo(b.operational_type)) continue;
-                LieutenantsDuLabo = b.lieutenant_ids;   // table 64 : qui parle au pied de la fiche
-                onOk?.Invoke(b.building);
+                LieutenantsDuLabo = choisi.lieutenant_ids;   // table 64 : qui parle au pied de la fiche
+                onOk?.Invoke(choisi.building);
                 yield break;
             }
             onErr?.Invoke(Libelle.De("appro", "etat", "Rien à commander — vous ne tenez pas encore de labo."));
@@ -246,9 +247,26 @@ namespace MafiaCleanCity.Operational
             return null;
         }
 
-        /// <summary>Les deux types qui cuisinent, dans le domaine `building_operational_type`.</summary>
+        /// <summary>Le bâtiment sur lequel l'écran s'ouvre : le premier labo servi ; à défaut, la première raffinerie ou presse ;
+        /// ni l'un ni l'autre ⇒ null. Deux passes : la liste servie ne porte aucune priorité de type. Pure.</summary>
+        public static BatimentPossedeDto BatimentQuiCuisine(BatimentPossedeDto[] possedes) =>
+            Premier(possedes, EstUnLabo) ?? Premier(possedes, EstUneRaffinerieOuUnePresse);
+
+        private static BatimentPossedeDto Premier(BatimentPossedeDto[] possedes, Predicate<string> type)
+        {
+            if (possedes == null) return null;
+            foreach (BatimentPossedeDto b in possedes)
+                if (b != null && !string.IsNullOrEmpty(b.building) && type(b.operational_type)) return b;
+            return null;
+        }
+
+        /// <summary>Les deux types de LABO du domaine `building_operational_type`, prioritaires parmi ceux qui cuisinent.</summary>
         private static bool EstUnLabo(string operationalType) =>
             operationalType == "lab" || operationalType == "specialized_lab";
+
+        /// <summary>Les deux autres types qui cuisinent, retenus faute de labo.</summary>
+        private static bool EstUneRaffinerieOuUnePresse(string operationalType) =>
+            operationalType == "refinery" || operationalType == "press_house";
 
         // ═══ Chargement ══════════════════════════════════════════════════════════════════════
 
