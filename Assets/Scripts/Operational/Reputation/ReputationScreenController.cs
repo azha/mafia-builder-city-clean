@@ -748,21 +748,26 @@ namespace MafiaCleanCity.Operational
             LayoutElement fenetreLe = corpsGo.AddComponent<LayoutElement>();
             fenetreLe.minHeight = 0f;
             fenetreLe.preferredHeight = 0f;
-            corpsGo.AddComponent<RectMask2D>();
-            ScrollRect defilement = corpsGo.AddComponent<ScrollRect>();
+            // ⛔ COUPE-MIROIR : la fenêtre est un ENFANT de `Corps`, plus `Corps` lui-même. Le pied sort de la partie qui défile (à 1920 son
+            //   bouton était coupé à l'ouverture) ; `Corps` garde sa borne et le suivi du décor. Son bas est posé plus loin, au-dessus du pied.
+            GameObject fenetreGo = NouveauUI("Fenetre", corpsGo.transform);
+            RectTransform fenetreRt = (RectTransform)fenetreGo.transform;
+            Etirer(fenetreRt);
+            fenetreGo.AddComponent<RectMask2D>();
+            ScrollRect defilement = fenetreGo.AddComponent<ScrollRect>();
             defilement.horizontal = false;
             defilement.vertical = true;
             defilement.movementType = ScrollRect.MovementType.Clamped;
             defilement.scrollSensitivity = 40f;
 
-            GameObject contenuGo = NouveauUI("Contenu", corpsGo.transform);
+            GameObject contenuGo = NouveauUI("Contenu", fenetreGo.transform);
             RectTransform contenuRt = (RectTransform)contenuGo.transform;
             contenuRt.anchorMin = new Vector2(0f, 1f);
             contenuRt.anchorMax = new Vector2(1f, 1f);
             contenuRt.pivot = new Vector2(0.5f, 1f);
             contenuRt.offsetMin = Vector2.zero;
             contenuRt.offsetMax = Vector2.zero;
-            defilement.viewport = (RectTransform)corpsGo.transform;
+            defilement.viewport = fenetreRt;
             defilement.content = contenuRt;
             ListeDefilante.Indiquer(defilement, DesignTokens.Current.surfaceBase);   // cause 7 (f2) : fondu en fin de course + ascenseur — un ScrollRect sans indice cache du contenu
             // ⛔⛔⛔ PAS DE `ContentSizeFitter` — ET C'EST LE CORRECTIF DE ㊲ M3, une régression que
@@ -857,7 +862,7 @@ namespace MafiaCleanCity.Operational
             //    monté en permanence et c'est `IndicateurDeSuite` qui l'éteint quand il n'y a pas
             //    de course, plutôt que l'inverse.
             {
-                GameObject barreGo = NouveauUI("AscenseurDeSuite", corpsGo.transform);
+                GameObject barreGo = NouveauUI("AscenseurDeSuite", fenetreGo.transform);
                 RectTransform barreRt = (RectTransform)barreGo.transform;
                 barreRt.anchorMin = new Vector2(1f, 0f);
                 barreRt.anchorMax = new Vector2(1f, 1f);
@@ -921,19 +926,33 @@ namespace MafiaCleanCity.Operational
                 defilement.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
 
                 var suite = barreGo.AddComponent<IndicateurDeSuite>();
-                suite.fenetre = (RectTransform)corpsGo.transform;
+                suite.fenetre = fenetreRt;
                 suite.contenu = contenuRt;
                 suite.piste = piste;
                 suite.curseur = curseur;
             }
 
-            // Le cerne est celui du DÉCOR (`Decor/Cerne`, sur le rect de cette fenêtre) ; les cinq blocs dans le
+            // Le cerne est celui du DÉCOR (`Decor/Cerne`, sur le rect de `Corps`) ; quatre blocs dans le
             // CONTENU (c'est eux qui défilent). Aucun d'eux n'a à savoir qu'il y a un défilement.
             ConstruireEnseigne(contenuGo.transform);
             ConstruireCompteurs(contenuGo.transform);
             ConstruireMiroir(contenuGo.transform);
             ConstruirePanneau(contenuGo.transform);
-            ConstruirePied(contenuGo.transform);
+
+            // Le pied : enfant direct de `Corps`, APRÈS la fenêtre (dessiné et touché par-dessus elle), aux marges latérales de la pile.
+            RectTransform pied = ConstruirePied(corpsGo.transform);
+            float hauteurDuPied = pied.GetComponent<LayoutElement>().preferredHeight;
+            pied.anchorMin = new Vector2(0f, 1f);
+            pied.anchorMax = new Vector2(1f, 1f);
+            pied.pivot = new Vector2(0.5f, 1f);
+            pied.sizeDelta = new Vector2(-2f * PxTrait(CssMargeH), hauteurDuPied);
+            pied.anchoredPosition = Vector2.zero;
+            fenetreRt.offsetMin = new Vector2(0f, hauteurDuPied + pile.spacing);
+            PiedAuPlusHaut placement = corpsGo.AddComponent<PiedAuPlusHaut>();
+            placement.contenu = contenuRt;
+            placement.pied = pied;
+            placement.ecart = pile.spacing;
+            LayoutRebuilder.MarkLayoutForRebuild(corps);
         }
 
         /// <summary>Le liseré doré qui encadre l'écran (`.cerne{inset:5px}`).</summary>
@@ -1303,7 +1322,7 @@ namespace MafiaCleanCity.Operational
 
         public Button CtaDonnerRegle { get; private set; }
 
-        private void ConstruirePied(Transform parent)
+        private RectTransform ConstruirePied(Transform parent)
         {
             GameObject go = NouveauUI("Pied", parent);
             // ⚠️ UN SEUL LayoutElement — il y en avait DEUX sur ce même GameObject, l'un posé à
@@ -1358,6 +1377,7 @@ namespace MafiaCleanCity.Operational
             vp.padding = new RectOffset(0, 0, 0, PxTrait(CssPiedPadBas));
             vp.childControlWidth = true; vp.childControlHeight = true;
             vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
+            return (RectTransform)go.transform;
         }
 
         // ═══ Primitives ══════════════════════════════════════════════════════════════════════
@@ -1498,6 +1518,28 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>Pose le pied AU PLUS HAUT entre la fin du flux (contenu + un écart) et le bas du cadre : contenu court, le bouton reste à sa
+        /// place de flux ; contenu long, il tient au bas de `Corps` et la fenêtre défile au-dessus de lui.
+        /// ⚠️ `ILayoutGroup` sur `Corps` : toute reconstruction venue du contenu remonte jusqu'ici (contenu → fenêtre `ScrollRect` → `Corps`), sans
+        /// `LateUpdate`. Le parent passe AVANT ses enfants : on lit la hauteur PRÉFÉRÉE du contenu, son rect n'est pas encore posé.</summary>
+        private sealed class PiedAuPlusHaut : UnityEngine.EventSystems.UIBehaviour, ILayoutGroup
+        {
+            public RectTransform contenu, pied;
+            public float ecart;
+
+            protected override void OnRectTransformDimensionsChange() { LayoutRebuilder.MarkLayoutForRebuild((RectTransform)transform); }
+
+            public void SetLayoutHorizontal() { }
+
+            public void SetLayoutVertical()
+            {
+                if (contenu == null || pied == null || pied.parent != transform) return;
+                float basDuCadre = ((RectTransform)transform).rect.height - pied.rect.height;
+                float haut = Mathf.Min(LayoutUtility.GetPreferredHeight(contenu) + ecart, basDuCadre);
+                pied.anchoredPosition = new Vector2(pied.anchoredPosition.x, -haut);
+            }
+        }
+
         /// <summary>Borne la hauteur du cadre par la place réellement disponible sous le bandeau.
         ///
         /// ⛔ Un composant plutôt qu'un calcul au montage : `OnRectTransformDimensionsChange` est le
@@ -1562,9 +1604,9 @@ namespace MafiaCleanCity.Operational
                 //    par le bas (le CTA passe sous le filet). **Une cause, deux symptômes opposés**,
                 //    qui ressemblent à s'y méprendre à « une borne sur deux a été traitée ».
                 float rendu = rt.rect.height;
-                // ⚠️ LE GROUPE VIT DÉSORMAIS SUR L'ENFANT `Contenu`, pas sur la fenêtre. Lire le
+                // ⚠️ LE GROUPE VIT SUR L'ENFANT `Fenetre/Contenu`, pas sur le cadre. Lire le
                 //    groupe ici rendrait −1 et le journal se tairait sur la grandeur qui décide.
-                Transform contenuT = rt.Find("Contenu");
+                Transform contenuT = rt.Find("Fenetre/Contenu");
                 var rtMesure = contenuT != null ? (RectTransform)contenuT : rt;
                 var lg = rtMesure.GetComponent<UnityEngine.UI.LayoutGroup>();
                 float prefere = lg != null ? UnityEngine.UI.LayoutUtility.GetPreferredHeight(rtMesure) : -1f;

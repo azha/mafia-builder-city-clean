@@ -1133,12 +1133,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(canvas, "ReputationRoot n'est sous aucun Canvas");
 
             Transform corps = racine.transform.Find("Corps");
-            Assert.IsNotNull(corps, "la FENÊTRE du défilement ('Corps') est introuvable");
-            Transform contenu = corps.Find("Contenu");
+            Assert.IsNotNull(corps, "le cadre ('Corps') est introuvable");
+            Transform fenetreT = corps.Find("Fenetre");
+            Assert.IsNotNull(fenetreT, "la FENÊTRE du défilement ('Corps/Fenetre') est introuvable");
+            Transform contenu = fenetreT.Find("Contenu");
             Assert.IsNotNull(contenu, "le CONTENU défilant ('Contenu') est introuvable — si le "
                 + "défilement a été retiré, cette garde doit l'être aussi, pas rester verte à vide");
 
-            var fenetreRt = (RectTransform)corps;
+            var fenetreRt = (RectTransform)fenetreT;
             var contenuRt = (RectTransform)contenu;
 
             bool vuTient = false, vuDeborde = false;
