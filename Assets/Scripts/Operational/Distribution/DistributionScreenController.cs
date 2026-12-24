@@ -24,8 +24,8 @@ namespace MafiaCleanCity.Operational
     /// ⛔⛔ TROIS CONTRATS DU BRIEF ÉTAIENT FAUX OU INCOMPLETS, CORRIGÉS PAR LA MESURE DU 2026-09-03
     /// (`rtk proxy curl` — un `curl` nu sur cet arbre rend un SCHÉMA DE TYPES au lieu du corps
     /// réel, voir implementation-notes.md § Deviations) :
-    ///  1. `POST .../dispatch` prend `{from_building_id, to_building_id, cargo_grams}` — PAS de
-    ///     `vehicle_type` ni de `route_id`. La projection (`GET .../projection`) NE PORTE AUCUN
+    ///  1. `POST .../dispatch` prend `{from_building_id, to_building_id, vehicle_type}` (`cargo_grams` facultatif, OMIS : le serveur choisit) — PAS de
+    ///     `route_id`. La projection (`GET .../projection`) NE PORTE AUCUN
     ///     identifiant de bâtiment : la « route » affichée sur le liège et le couple
     ///     (from,to) que `dispatch` exige sont STRUCTURELLEMENT INDISCOUVRABLES l'un depuis
     ///     l'autre par les 4 routes données. Voir `DecouvrirRoute`.
@@ -88,12 +88,11 @@ namespace MafiaCleanCity.Operational
         /// de l'écran. `DerniereErreur` reste TECHNIQUE (crochet de test), jamais affiché.</summary>
         public string PhraseDuRefus { get; private set; }
         public long DernierCodeErreur { get; private set; }
-        /// <summary>Le hub de distribution découvert par `DecouvrirRoute` — crochet de test.</summary>
+        /// <summary>La SOURCE de l'envoi : le labo découvert par `DecouvrirRoute`, `null` sans labo possédé — crochet de test.</summary>
         public string FromBuildingId { get; private set; }
         public string FromLabel { get; private set; }
-        /// <summary>Peut rester `null` — voir `DecouvrirRoute` : aucune destination n'est
-        /// garantie découvrable (aucun `front_shop`/`dealer_spot_front` sur ce compte au-delà du
-        /// hub lui-même n'est une prémisse assurée).</summary>
+        /// <summary>La DESTINATION : le premier coin de vente tenu (`activity_band == "WORKING"`, ordre `dealer_spot_id`) ; `null` sans coin
+        /// au travail ou si la liste n'a pas été lue (`CoinsInjoignables`).</summary>
         public string ToBuildingId { get; private set; }
         public string ToLabel { get; private set; }
         public string LieutenantLabel { get; private set; }
@@ -165,26 +164,23 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        // ═══ §3/§4 — Découverte du hub de distribution (et, si possible, d'une destination) ═════
+        // ═══ §3/§4 — Découverte de la source (le labo) ═════════════════════════════════════════
         //
         // ★ `GET /v1/me/buildings` liste les bâtiments du joueur en UN appel (mesuré 2026-09-22 : 200,
         // 17 bâtiments sur 4 districts pour le compte de démo ; corps commité sous
         // `Tools/juge-donnees/police/pont-district-2026-09-22/`). Avant, cet écran tenait pour mesuré
         // qu'aucune route ne les listait et balayait jusqu'à 18 intérieurs — la route existait
         // (`player-buildings.controller.ts:89`) et le client l'appelait 0 fois.
-        // Le hub (`from`) est le premier `distribution_hub` possédé ; la destination (`to`) reste un
-        // HEURISTIQUE (le premier point de vente hors du hub) — voir implementation-notes.md
-        // § Deviations. Sans destination, `ToBuildingId` reste `null` et `RendrePied` le dit.
+        // La source (`from`) est le premier `lab` possédé : c'est là que la cuisson remplit le stock — un relais (`distribution_hub`) ne fait que
+        // relever le plafond d'envois. La destination (`to`) vient des coins de vente, voir `LireStockEtCoins`.
         // ⚠️ CE QUE `me/buildings` NE SERT PAS : le nom du lieutenant affecté (seulement ses ids) et le
         // nom canon du district. Ils vivent dans l'intérieur du district — donc UN appel `interior`,
-        // celui du district du hub, au lieu de dix-huit. Les libellés de bâtiment portent le nom de
+        // celui du district du labo, au lieu de dix-huit. Les libellés de bâtiment portent le nom de
         // fiction du district (`district_name`, servi par bâtiment).
         //
         // ⛔⛔ CE QUI N'EST PAS RÉSOLU, ET NE PEUT PAS L'ÊTRE PAR CES ROUTES : la « route »
         // affichée sur le liège (`sinuosity_bucket`/`river_crossings_count_bucket`/`route_state`)
-        // n'a AUCUN identifiant de bâtiment — `dispatch` en exige deux. Ce hub-ci (`from`) est
-        // donc RÉEL et mesuré ; la destination (`to`) est un HEURISTIQUE et non une lecture d'une
-        // route affichée.
+        // n'a AUCUN identifiant de bâtiment — le couple envoyé ne se lit pas d'une route affichée.
         private IEnumerator DecouvrirRoute(Action onOk, Action<string> onErr)
         {
             var mes = new MesBatimentsClient { BaseUrl = baseUrl };
@@ -198,27 +194,86 @@ namespace MafiaCleanCity.Operational
                 onErr?.Invoke(null);   // null = panne : le sous-titre retombe sur la formule maison
                 yield break;
             }
-            BatimentPossedeDto hub = PremierRelais(possedes), destination = null;
-            if (hub == null)
+            BatimentPossedeDto labo = PremierLabo(possedes);
+            if (labo == null)
             {
-                AucunRelais = true;   // réponse VIDE, pas une erreur : l'état vide de la table 63 le dit
-                onErr?.Invoke("aucun distribution_hub trouvé parmi les districts possédés — la " +
-                              "prémisse de cet écran (un hub de distribution) ne tient pas ici");
+                // La réponse est VIDE, pas une panne (table 63) : l'écran se charge comme pour un labo vide, et le stock sera `Aucun`.
+                FromBuildingId = null;
+                FromLabel = LabelBatiment(new BatimentPossedeDto { operational_type = "lab" });   // « Le labo », sans quartier — jamais « ? »
+                LieutenantLabel = null;
+                onOk?.Invoke();
                 yield break;
             }
-            foreach (BatimentPossedeDto b in possedes)
-                if (b != null && !string.IsNullOrEmpty(b.building) && b.building != hub.building &&
-                    (b.operational_type == "front_shop" || b.operational_type == "dealer_spot_front")) { destination = b; break; }
-            // le nom du lieutenant ne vit que dans l'intérieur : UN appel, celui du district du hub
+            // le nom du lieutenant ne vit que dans l'intérieur : UN appel, celui du district du labo
             var proj = new CityProjectionsClient { BaseUrl = baseUrl };
-            DistrictInteriorDto interieurDuHub = null;
-            yield return proj.Interior(hub.district_id, token, i => interieurDuHub = i, _ => { });
-            FromBuildingId = hub.building;
-            FromLabel = LabelBatiment(hub);
-            ToBuildingId = destination?.building;   // peut rester null — voir RendrePied
-            ToLabel = destination == null ? null : LabelBatiment(destination);
-            LieutenantLabel = LabelLieutenant(hub.lieutenant_ids, interieurDuHub);
+            DistrictInteriorDto interieurDuLabo = null;
+            yield return proj.Interior(labo.district_id, token, i => interieurDuLabo = i, _ => { });
+            FromBuildingId = labo.building;
+            FromLabel = LabelBatiment(labo);
+            LieutenantLabel = LabelLieutenant(labo.lieutenant_ids, interieurDuLabo);
             onOk?.Invoke();
+        }
+
+        /// <summary>Le premier `lab` possédé (la source de l'envoi) ; null s'il n'y en a pas. Pure.</summary>
+        public static BatimentPossedeDto PremierLabo(BatimentPossedeDto[] possedes)
+        {
+            if (possedes == null) return null;
+            foreach (BatimentPossedeDto b in possedes)
+                if (b != null && !string.IsNullOrEmpty(b.building) && b.operational_type == "lab") return b;
+            return null;
+        }
+
+        // ═══ Le stock du labo et la destination ═════════════════════════════════════════════════
+
+        /// <summary>Ce qu'on sait du stock du labo. `NonLus` (jamais lu, lecture ratée, bande vide) n'est PAS `Aucun` : le bouton reste posé et
+        /// le toucher relit d'abord. Le serveur ne rend qu'une BANDE (`product_band`), jamais des grammes.</summary>
+        public enum EtatStock { NonLus, Aucun, Disponibles }
+        public EtatStock EtatDuStock { get; private set; }
+
+        /// <summary>Vrai seulement si la liste des coins a ÉCHOUÉ (`onErr` reçu) — jamais lue n'est pas injoignable.</summary>
+        public bool CoinsInjoignables { get; private set; }
+
+        /// <summary>Lit le stock du labo puis les coins de vente. N'écrit JAMAIS `DerniereErreur` : ni l'un ni l'autre ne casse l'écran.</summary>
+        private IEnumerator LireStockEtCoins()
+        {
+            bool dejaExplicite = renduExpliciteDemande;   // une relecture au toucher sur un rendu explicite écrit ; un chargement doublé, non
+
+            // ⛔ Jamais de test sur `null` : c'est le RAPPEL qui a tiré qui décide (`GetStorage` garde lui-même le corps vide).
+            // Aucun labo possédé : rien à lire, et rien à faire sortir.
+            EtatStock stock = string.IsNullOrEmpty(FromBuildingId) ? EtatStock.Aucun : EtatStock.NonLus;
+            if (!string.IsNullOrEmpty(FromBuildingId))
+                yield return new BuildingCardClient { BaseUrl = baseUrl }.GetStorage(FromBuildingId, token,
+                    dto => stock = string.IsNullOrEmpty(dto.product_band) ? EtatStock.NonLus
+                                 : dto.product_band == "NONE" ? EtatStock.Aucun : EtatStock.Disponibles,
+                    (c, m) => { });
+            if (renduExpliciteDemande && !dejaExplicite) yield break;
+            EtatDuStock = stock;
+
+            MafiaCleanCity.Operational.Selling.DealerDto[] coins = null;
+            bool injoignables = false;
+            yield return new MafiaCleanCity.Operational.Selling.SellingClient { BaseUrl = baseUrl }.ListDealers(token,
+                d => coins = d, (c, m) => injoignables = true);
+            if (renduExpliciteDemande && !dejaExplicite) yield break;
+            CoinsInjoignables = injoignables;
+            PoserLaDestination(coins);
+        }
+
+        private void PoserLaDestination(MafiaCleanCity.Operational.Selling.DealerDto[] coins)
+        {
+            MafiaCleanCity.Operational.Selling.DealerDto coin = null;
+            if (coins != null)
+                foreach (var d in coins)
+                    if (d != null && d.activity_band == "WORKING" && !string.IsNullOrEmpty(d.dealer_spot_id)
+                        && (coin == null || string.CompareOrdinal(d.dealer_spot_id, coin.dealer_spot_id) < 0))
+                        coin = d;
+            ToBuildingId = coin?.dealer_spot_id;   // peut rester null — voir RendrePied
+            if (coin == null) { ToLabel = null; return; }
+            BatimentPossedeDto batiment = null;
+            if (PossedesLus != null)
+                foreach (BatimentPossedeDto b in PossedesLus)
+                    if (b != null && b.building == coin.dealer_spot_id) { batiment = b; break; }
+            ToLabel = LabelBatiment(batiment ?? new BatimentPossedeDto
+                { operational_type = "dealer_spot_front", district_name = coin.district_name });
         }
 
         /// <summary>Traduction GÉNÉRIQUE `operational_type` → nom de bâtiment lisible — seuls les
@@ -280,19 +335,26 @@ namespace MafiaCleanCity.Operational
 
         // ═══ Chargement ══════════════════════════════════════════════════════════════════════
 
-        /// <summary>Faux de l'entrée dans `Charger()` jusqu'à sa FIN — recherche du geste « acheter un relais » comprise (`ProposerAchatDeRelais` : `GetDistricts` puis un `Interior` par
-        /// quartier, réseau), vrai ensuite (un chargement abandonné, arrêté ou terminé en repli le rend vrai aussi : `finally`). Crochet de test : `DerniereErreur` est posée AVANT le rendu
-        /// de l'état « aucun relais » et AVANT le geste — la capture qui s'y fie photographie l'écran avec OU sans geste selon la course au réseau (juge d'ensemble r2, F5-b).</summary>
+        /// <summary>Faux de l'entrée dans `Charger()` jusqu'à sa FIN, vrai ensuite (un chargement abandonné, arrêté ou terminé en repli le rend vrai aussi : `finally`). Crochet de test.
+        /// La recherche du geste « acheter un relais » n'en fait PAS partie (lancée par `AppliquerEtat`, réseau) : qui attend le geste attend `BlocDAchatDeRelais >= 0`.</summary>
         public bool ProposeAchatTermine { get; private set; }
 
         public IEnumerator Charger()
         {
             ProposeAchatTermine = false;
-            try { yield return ChargerCorps(); }
-            finally { ProposeAchatTermine = true; }
+            LectureDesModesTerminee = false;
+            lectureDesModes++;   // une lecture des modes partie d'un chargement précédent est ignorée
+            phraseSousLeGeste = null;
+            bool modesDemandes = false;
+            try { yield return ChargerCorps(() => modesDemandes = true); }
+            finally
+            {
+                ProposeAchatTermine = true;
+                if (!modesDemandes) LectureDesModesTerminee = true;   // sans relais (ou sans écran rendu), aucune lecture ne part
+            }
         }
 
-        private IEnumerator ChargerCorps()
+        private IEnumerator ChargerCorps(Action modesDemandes)
         {
             EnsureInitialized();
             DerniereErreur = null;
@@ -303,19 +365,7 @@ namespace MafiaCleanCity.Operational
             AucunRelais = false;
             yield return DecouvrirRoute(() => { }, e => errRoute = e);
             if (renduExpliciteDemande) yield break;   // un test a rendu pendant l'attente : on n'écrase pas
-            if (string.IsNullOrEmpty(FromBuildingId) && AucunRelais)
-            {
-                // ⛔ ÉTAT VIDE FAUX (passe UX 2026-09-26, table 63) : sans relais possédé (le joueur neuf), l'écran disait « La distribution
-                // n'a pas répondu » + une phrase de DÉVELOPPEUR (« la prémisse de cet écran… ne tient pas ici »). Ce n'est pas une panne :
-                // la réponse est VIDE. Le catalogue s'amorce ICI (plus bas, il ne l'est qu'après la route) : sinon les mots retomberaient.
-                DerniereErreur = errRoute;   // le DIAGNOSTIC nommé reste (EcranDistributionP1) ; il n'est pas affiché dans cet état
-                yield return I18nCatalog.Amorcer(new I18nClient { BaseUrl = baseUrl }, token);
-                if (renduExpliciteDemande) yield break;
-                RendreAucunRelais();
-                yield return ProposerAchatDeRelais();
-                yield break;
-            }
-            if (string.IsNullOrEmpty(FromBuildingId))
+            if (PossedesLus == null)   // « indisponible » = une lecture qui ÉCHOUE, jamais une réponse sans labo
             {
                 DerniereErreur = errRoute;   // null = panne : le sous-titre dit la formule maison
                 RendreEtatIndisponible();
@@ -336,7 +386,66 @@ namespace MafiaCleanCity.Operational
             // Non bloquant si la projection échoue — même idiome que `ChaineDApproScreenController.
             // RechargerChaine` : le board rend un état honnête (« aucune route connue ») plutôt que
             // de casser tout l'écran pour une section secondaire.
+            yield return LireStockEtCoins();
+            if (renduExpliciteDemande) yield break;
+            bool relais = PremierRelais(PossedesLus) != null;
+            if (!relais) RamenerAPied(false);   // sans relais : rien de connu d'un chargement précédent ne reste
             AppliquerEtat();
+            // VEH-28 : APRÈS le rendu, jamais attendue — la lecture des modes ne retarde rien.
+            if (relais) { modesDemandes(); StartCoroutine(LireLesModes()); }
+        }
+
+        // ═══ VEH-28 — le véhicule au départ ═════════════════════════════════════════════════════
+
+        /// <summary>Le mode qui partira, en minuscules (`foot | bike | car`) : survit à `Charger()` et à l'envoi, pas à la fermeture de l'écran.</summary>
+        public string VehiculeChoisi { get; private set; } = DistributionResolvers.APied;
+        /// <summary>Faux de l'entrée dans `Charger()` (ou d'une relance) jusqu'à la réponse de la fiche du relais ; vrai dès qu'aucune lecture n'est à attendre. Crochet de test.</summary>
+        public bool LectureDesModesTerminee { get; private set; }
+        private List<string> modesConnus = new List<string>();
+        private bool modesEnEchec;
+        private int lectureDesModes;      // la dernière lecture partie : une réponse plus ancienne est ignorée
+        private bool renduEnAttente;      // modes reçus pendant un envoi : re-rendus à sa fin
+        private string phraseSousLeGeste; // reposée à chaque re-rendu où le bouton est posé ; un envoi ou un `Charger()` l'efface
+
+        /// <summary>Les modes du meilleur relais en service, lus sur la fiche d'un relais (`available_vehicles`). N'écrit JAMAIS `DerniereErreur`.</summary>
+        private IEnumerator LireLesModes()
+        {
+            BatimentPossedeDto relais = PremierRelais(PossedesLus);
+            if (relais == null) yield break;
+            int lecture = ++lectureDesModes;
+            LectureDesModesTerminee = false;
+            BuildingCardDto fiche = null;
+            yield return new BuildingCardClient { BaseUrl = baseUrl }.GetBuildingCard(relais.building, token, d => fiche = d, (c, m) => { });
+            if (this == null || renduExpliciteDemande || lecture != lectureDesModes) yield break;
+            if (fiche?.available_vehicles == null || fiche.available_vehicles.Length == 0) RamenerAPied(true);
+            else
+            {
+                modesConnus = DistributionResolvers.ModesProposables(fiche.available_vehicles);
+                modesEnEchec = false;
+                if (!modesConnus.Contains(VehiculeChoisi)) VehiculeChoisi = DistributionResolvers.APied;
+            }
+            ReRendre();
+            LectureDesModesTerminee = true;
+        }
+
+        private void RamenerAPied(bool echec)
+        {
+            modesConnus.Clear();
+            modesEnEchec = echec;
+            VehiculeChoisi = DistributionResolvers.APied;
+        }
+
+        /// <summary>Pendant un envoi les coursiers sont relus (nuls un instant) : le rendu attend la fin de l'envoi.</summary>
+        private void ReRendre()
+        {
+            if (envoiEnVol) renduEnAttente = true;
+            else AppliquerEtat();
+        }
+
+        private void ChoisirLeVehicule(string mode)
+        {
+            VehiculeChoisi = mode;
+            ReRendre();
         }
 
         private IEnumerator RechargerCouriers()
@@ -368,7 +477,7 @@ namespace MafiaCleanCity.Operational
         public void RendrePourTest(GetOperationalCouriersResponseDto couriers,
             GetOperationalDistributionProjectionResponseDto projection,
             string fromLabel = "L'entrepôt de test", string toLabel = "La boutique de test",
-            string lieutenantLabel = null)
+            string lieutenantLabel = null, string[] modes = null)
         {
             // ⛔ Arrêter ce qui est DÉJÀ parti, en plus d'interdire un départ — voir `coroutineChargement`.
             renduExpliciteDemande = true;
@@ -387,8 +496,16 @@ namespace MafiaCleanCity.Operational
             ToBuildingId = toLabel != null ? "00000000-0000-4000-8000-000000000001" : null;
             ToLabel = toLabel;
             LieutenantLabel = lieutenantLabel;
+            EtatDuStock = EtatStock.NonLus;
+            CoinsInjoignables = false;
+            lectureDesModes++;
+            modesConnus = DistributionResolvers.ModesProposables(modes);
+            modesEnEchec = false;
+            phraseSousLeGeste = null;
+            if (!modesConnus.Contains(VehiculeChoisi)) VehiculeChoisi = DistributionResolvers.APied;
             AppliquerEtat();
             ProposeAchatTermine = true;   // rendu explicite : aucun chargement ne court
+            LectureDesModesTerminee = true;
         }
 
         // ═══ Rendu — piloté par l'agrégat des `transit_band` des courriers (voir le commentaire
@@ -402,6 +519,7 @@ namespace MafiaCleanCity.Operational
         // clé mesurée ne les porte (voir implementation-notes.md § Deviations).
         private void AppliquerEtat()
         {
+            renduEnAttente = false;
             renderedTexts.Clear();
 
             bool enTransit = false, arrivee = false;
@@ -420,6 +538,14 @@ namespace MafiaCleanCity.Operational
             RendreCorkboard();
             RendreCouriers();
             RendrePied(enTransit, arrivee, boutonVisible);
+
+            // Le geste « acheter un relais » s'empile SOUS le pied (`RendrePied` le vide : posé après, jamais avant), tant qu'aucun relais n'est
+            // ouvert. La recherche (N appels réseau) ne part qu'UNE fois ; les rendus suivants re-posent le geste depuis son cache.
+            if (!renduExpliciteDemande && PremierRelais(PossedesLus) == null)
+            {
+                if (!rechercheDeRelaisLancee) { rechercheDeRelaisLancee = true; StartCoroutine(ProposerAchatDeRelais()); }
+                else if (BlocDAchatDeRelais >= 0) RendreGesteAchatDeRelais(etatVide: false);
+            }
         }
 
         private void RendreTitre(bool enTransit, bool arrivee)
@@ -747,9 +873,10 @@ namespace MafiaCleanCity.Operational
         /// source dynamique) + bouton — gated en 3 façons, dans cet ordre :
         /// (1) `boutonVisible == false` (un courrier `IN_TRANSIT`) → note, PAS de bouton (brief
         ///     §2, correctif payé sur l'écran précédent : le DIRE, pas seulement griser) ;
-        /// (2) `ToBuildingId == null` (aucune destination découverte, voir `DecouvrirRoute`) →
+        /// (2) stock du labo `Aucun` → la ligne « rien à faire sortir » remplace le bouton ;
+        /// (3) `ToBuildingId == null` (aucun coin au travail, ou liste injoignable) →
         ///     note honnête, PAS de bouton fabriqué sur un id inventé ;
-        /// (3) sinon, le bouton, câblé sur `EnvoyerCeSoir()`.</summary>
+        /// (4) sinon, le bouton, câblé sur `EnvoyerCeSoir()`.</summary>
         private void RendrePied(bool enTransit, bool arrivee, bool boutonVisible)
         {
             ViderEnfants(piedRoot);
@@ -761,7 +888,9 @@ namespace MafiaCleanCity.Operational
             if (enTransit)
             {
                 replique = null;   // table 80 @26ce8926 (12ᵉ ligne) : le coursier part TOUT DE SUITE — « à la nuit » était faux ; clé gardée
-                repliqueServie = MafiaCleanCity.I18n.Libelle.Gabarit(
+                // VEH-28 : la réplique parle du pont du Threnny, qu'une voiture passe — elle se tait si un coursier en route est en voiture.
+                if (!UneVoitureEstEnRoute())
+                    repliqueServie = MafiaCleanCity.I18n.Libelle.Gabarit(
                     "distribution.bloc.il_est_parti_a_la_nuit_ca_serpente_mais_c_est_la_seule_qui_evite_le_pont_du_threnny",
                     "Il est en route. Ça serpente, mais c\u2019est la seule qui évite le pont du Threnny.");
             }
@@ -805,12 +934,16 @@ namespace MafiaCleanCity.Operational
             roleTexte.characterSpacing = 2f;
             TrackText(roleTexte.text);
 
-            TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique",
-                repliqueServie ?? (replique != null ? Libelle.De("distribution", "bloc", replique)
-                    : MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.la_marchandise_est_prete_au_labo_dites_moi_qui_part_et_par_ou_et_je_l_enverrai_ce_soir", "La marchandise est prête au labo. Dites-moi qui part et par où, et je l\u2019envoie tout de suite.")), 9f, DesignTokens.Current.onSurfaceSecondary, false);
-            q.fontStyle = FontStyles.Italic;
-            q.enableWordWrapping = true;
-            TrackText(q.text);
+            // « La marchandise est prête au labo… » serait FAUX labo vide : au repos, stock `Aucun`, la réplique se tait.
+            if (repliqueServie != null || replique != null || (!enTransit && EtatDuStock != EtatStock.Aucun))
+            {
+                TextMeshProUGUI q = NouveauTexteFiche(piedRoot, "Replique",
+                    repliqueServie ?? (replique != null ? Libelle.De("distribution", "bloc", replique)
+                        : MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.la_marchandise_est_prete_au_labo_dites_moi_qui_part_et_par_ou_et_je_l_enverrai_ce_soir", "La marchandise est prête au labo. Dites-moi qui part et par où, et je l\u2019envoie tout de suite.")), 9f, DesignTokens.Current.onSurfaceSecondary, false);
+                q.fontStyle = FontStyles.Italic;
+                q.enableWordWrapping = true;
+                TrackText(q.text);
+            }
 
             if (!boutonVisible)
             {
@@ -823,15 +956,29 @@ namespace MafiaCleanCity.Operational
                 return;
             }
 
+            if (EtatDuStock == EtatStock.Aucun)
+            {
+                TextMeshProUGUI noteStock = NouveauTexteFiche(piedRoot, "NoteSansStock",
+                    MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.rien_a_faire_sortir_du_labo_pour_l_instant", "Rien à faire sortir du labo pour l\u2019instant."), 8.5f,
+                    DesignTokens.Current.onSurfaceMuted, false);
+                noteStock.enableWordWrapping = true;
+                TrackText(noteStock.text);
+                return;
+            }
+
             if (string.IsNullOrEmpty(ToBuildingId))
             {
                 TextMeshProUGUI noteDest = NouveauTexteFiche(piedRoot, "NoteSansDestination",
-                    MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.aucune_destination_connue_pour_l_envoi_de_ce_soir", "Aucune destination connue pour le prochain envoi."), 8.5f, // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
+                    CoinsInjoignables
+                        ? MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.impossible_de_joindre_vos_coins_de_vente", "Impossible de joindre vos coins de vente.")
+                        : MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.aucune_destination_connue_pour_l_envoi_de_ce_soir", "Aucune destination connue pour le prochain envoi."), 8.5f, // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
                     RougeMauvais, false);
                 noteDest.enableWordWrapping = true;
                 TrackText(noteDest.text);
                 return;
             }
+
+            RendreChoixDuVehicule();   // juste au-dessus du bouton d'envoi, et jamais sans lui
 
             GameObject bouton = NouveauUI("BoutonEnvoyer", piedRoot);
             AjouterFond(bouton, Or).raycastTarget = true;
@@ -857,19 +1004,77 @@ namespace MafiaCleanCity.Operational
             // cause 3 (CLIENT-3 ㉘ M2, 07/10) : « bouton sombre à liseré, texte or / pavé or plein, texte sombre — bouton criard » : la forme `.geste` de SON cadre (`.lieg6 .geste`)
             PiedDEcran.StylerLeBouton(bouton, libBouton, PiedDEcran.Forme.Geste);
 
-            // « à pied · ça vide le stock du labo » (m-54, verbatim) — pis-aller conservé même en
-            // état « livré » : aucun sous-texte alternatif n'est sourcé pour m-56.
+            // VEH-28 : la légende dit le mode qui partira (`m-54` disait « à pied · ça vide le stock du labo » ; la seconde moitié était fausse dès que le stock dépasse la charge du mode).
             // cause 3 (㉘ M2) : dans la maquette (`.lieg6 .geste small`) la LÉGENDE est DANS le bouton, à droite (6,5 px, #9a8a6a) — le jeu la posait en dessous, hors du geste.
             LayoutElement lel = libBouton.gameObject.GetComponent<LayoutElement>() ?? libBouton.gameObject.AddComponent<LayoutElement>();
             lel.flexibleWidth = 1f;   // le libellé prend la place : la légende se range à droite (`justify-content:space-between`)
             TextMeshProUGUI sousBouton = NouveauTexteFiche(bouton.transform, "SousBouton",
-                Libelle.De("distribution", "bloc", "à pied · ça vide le stock du labo"), 7f,
+                DistributionResolvers.TexteVehicule(VehiculeChoisi), 7f,
                 PiedDEcran.Legende(PiedDEcran.Etat.Allume), false);
             sousBouton.alignment = TextAlignmentOptions.MidlineRight;
             TrackText(sousBouton.text);
+
+            if (phraseSousLeGeste != null) PoserSousLeGeste(phraseSousLeGeste);
         }
 
-        /// <summary>Le premier `distribution_hub` possédé (le relais d'où partent les coursiers) ; null s'il n'y en a pas. Pure.</summary>
+        private bool UneVoitureEstEnRoute()
+        {
+            if (DernierChargementCouriers?.couriers == null) return false;
+            foreach (CourierDto c in DernierChargementCouriers.couriers)
+                if (c.transit_band == "IN_TRANSIT" && DistributionResolvers.EstDuMode(c.vehicle_type, "car")) return true;
+            return false;
+        }
+
+        /// <summary>Plus d'un mode : le titre, la rangée, la phrase du mode choisi. Lecture ratée : la phrase qui dit que l'envoi part à pied.</summary>
+        private void RendreChoixDuVehicule()
+        {
+            if (modesEnEchec)
+            {
+                LigneDuVehicule("NoteVehicules", Libelle.Gabarit("distribution.bloc.vos_vehicules_n_ont_pas_repondu_cet_envoi_part_a_pied",
+                    "Vos véhicules n\u2019ont pas répondu\u00A0: cet envoi part à pied."));
+                return;
+            }
+            if (modesConnus.Count <= 1) return;
+            LigneDuVehicule("TitreVehicule", Libelle.Gabarit("distribution.bloc.comment_ca_part", "COMMENT ÇA PART"));
+            GameObject rangee = NouveauUI("ChoixVehicule", piedRoot);
+            HorizontalLayoutGroup h = rangee.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = Px(6f);
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = true; h.childForceExpandHeight = false;
+            AddLayoutElement(rangee, flexibleHeight: 0);
+            foreach (string mode in modesConnus) PoserUnMode(rangee.transform, mode);
+            LigneDuVehicule("EffetVehicule", DistributionResolvers.TexteEffetVehicule(VehiculeChoisi));
+        }
+
+        private void LigneDuVehicule(string nom, string phrase)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(piedRoot, nom, phrase, 8.5f, DesignTokens.Current.onSurfaceSecondary, false);
+            t.enableWordWrapping = true;
+            TrackText(t.text);
+        }
+
+        /// <summary>Le choisi à la forme `.geste`, les autres à la `.cta6` éteinte (`.geste` rend les mêmes couleurs éteinte ou allumée) ; tous restent touchables.</summary>
+        private void PoserUnMode(Transform rangee, string mode)
+        {
+            GameObject bouton = NouveauUI("Mode_" + mode, rangee);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
+            Button b = Retour.NouveauBouton(bouton);
+            b.targetGraphic = bouton.GetComponent<Image>();
+            b.onClick.AddListener(() => ChoisirLeVehicule(mode));
+            HorizontalLayoutGroup h = bouton.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(PxTrait(6f), PxTrait(6f), PxTrait(8f), PxTrait(8f));
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.childControlWidth = true; h.childControlHeight = true;
+            AddLayoutElement(bouton, preferredHeight: Px(29.5f), flexibleHeight: 0, flexibleWidth: 1);
+            TextMeshProUGUI lib = NouveauTexteFiche(bouton.transform, "Libelle", DistributionResolvers.TexteVehicule(mode), 9.5f,
+                DesignTokens.Current.onSurfacePrimary, true);
+            TrackText(lib.text);
+            bool choisi = mode == VehiculeChoisi;
+            PiedDEcran.StylerLeBouton(bouton, lib, choisi ? PiedDEcran.Forme.Geste : PiedDEcran.Forme.Cta6,
+                choisi ? PiedDEcran.Etat.Allume : PiedDEcran.Etat.Eteint);
+        }
+
+        /// <summary>Le premier `distribution_hub` possédé (le relais : il relève le plafond d'envois, la source de l'envoi est le labo) ; null s'il n'y en a pas. Pure.</summary>
         public static BatimentPossedeDto PremierRelais(BatimentPossedeDto[] possedes)
         {
             if (possedes == null) return null;
@@ -891,7 +1096,9 @@ namespace MafiaCleanCity.Operational
         public int AchatsDeRelaisTentes { get; private set; }
         public ActionOutcome DernierAchatDeRelais { get; private set; }
 
-        /// <summary>Dans l'état « aucun relais » : cherche un bloc LIBRE dans un district où un relais peut s'OUVRIR
+        private bool rechercheDeRelaisLancee;   // jamais rabaissé pendant la vie de l'écran : une seule recherche
+
+        /// <summary>Tant qu'aucun relais n'est ouvert : cherche un bloc LIBRE dans un district où un relais peut s'OUVRIR
         /// (`RelaisAAcheter`, TD-762) ; trouvé ⇒ la ligne de coût (dite AVANT l'appui) et le bouton ; sinon, PAS de geste. Un relais
         /// déjà acheté et pas encore ouvert ⇒ pas de geste (on ne rachète pas).</summary>
         private IEnumerator ProposerAchatDeRelais()
@@ -901,28 +1108,33 @@ namespace MafiaCleanCity.Operational
                 yield break;
             List<DistrictDto> districts = null;
             yield return new WorldApiClient { BaseUrl = baseUrl }.GetDistricts(d => districts = d, _ => { });
-            if (this == null) yield break;
+            if (this == null || renduExpliciteDemande) yield break;
             var proj = new CityProjectionsClient { BaseUrl = baseUrl };
             foreach (int quartier in MafiaCleanCity.Operational.Distribution.RelaisAAcheter.QuartiersOuvrables(districts))
             {
                 DistrictInteriorDto interieur = null;
                 yield return proj.Interior(quartier, token, i => interieur = i, _ => { });
-                if (this == null) yield break;
+                if (this == null || renduExpliciteDemande) yield break;
                 int bloc = MafiaCleanCity.Operational.Selling.PointsDeVente.BlocLibre(interieur, PossedesLus);
                 if (bloc < 0) continue;
                 BlocDAchatDeRelais = bloc; QuartierDAchatDeRelais = quartier;
                 PrixDuRelaisCents = AchatDuLocal.PrixServi(interieur, MafiaCleanCity.Operational.Distribution.RelaisAAcheter.TypeRelais);
                 break;
             }
-            if (BlocDAchatDeRelais < 0 || piedRoot == null || !AucunRelais) yield break;
-            RendreGesteAchatDeRelais();
+            if (BlocDAchatDeRelais < 0 || piedRoot == null || PremierRelais(PossedesLus) != null) yield break;
+            RendreGesteAchatDeRelais(etatVide: false);
         }
 
-        private void RendreGesteAchatDeRelais()
+        /// <summary>`etatVide` : l'état « aucun relais » (crochet) — lui seul éteint les coursiers et réécrit le sous-titre ; sous le pied
+        /// nominal, le geste s'ajoute sans rien éteindre.</summary>
+        private void RendreGesteAchatDeRelais(bool etatVide)
         {
-            MontrerLesZones(couriers: false, pied: true);
-            sousTitreTexte.text = SousTitreDuVide(gesteOffert: true);   // ㉘ B1 : la règle d'achat n'est pas redite ici, elle l'est au-dessus du geste
-            TrackText(sousTitreTexte.text);
+            if (etatVide)
+            {
+                MontrerLesZones(couriers: false, pied: true);
+                sousTitreTexte.text = SousTitreDuVide(gesteOffert: true);   // ㉘ B1 : la règle d'achat n'est pas redite ici, elle l'est au-dessus du geste
+                TrackText(sousTitreTexte.text);
+            }
             // le coût, dit AVANT l'appui (table 71 ; D18 « demain »), sans montant
             TextMeshProUGUI cout = NouveauTexteFiche(piedRoot, "CoutAchatRelais", Libelle.Gabarit(
                 "distribution.geste.coute_de_l_argent_et_votre_decision_de_structure_du_jour_il_s_ouvre_ensuite_depuis_sa_fiche_sur_le_port_ou_dans_les_cheminees_seulement_et_en_demandera_une_autre_demain",
@@ -958,8 +1170,7 @@ namespace MafiaCleanCity.Operational
             PiedDEcran.StylerLeBouton(bouton, libelle, PiedDEcran.Forme.Geste);
         }
 
-        /// <summary>L'achat, sur le bloc proposé. Réussi ⇒ « Relais acheté. Reste à l'ouvrir, depuis sa fiche. » et le geste se retire
-        /// (relecture : le relais acheté se voit, `DejaUnRelaisAOuvrir`) ; échoué ⇒ la phrase servie du refus (spécifique), sinon
+        /// <summary>L'achat, sur le bloc proposé. Réussi ⇒ le pied se re-rend SANS le geste (l'envoi reste), puis « Relais acheté. Reste à l'ouvrir, depuis sa fiche. » ; échoué ⇒ la phrase servie du refus (spécifique), sinon
         /// « L'achat n'a pas abouti. » (`LigneDAction`, filtre générique).</summary>
         public IEnumerator AcheterUnRelais()
         {
@@ -972,8 +1183,8 @@ namespace MafiaCleanCity.Operational
             DernierAchatDeRelais = resultat;
             if (resultat != null && resultat.Ok)
             {
-                ViderEnfants(piedRoot);
-                BlocDAchatDeRelais = -1;
+                BlocDAchatDeRelais = -1;   // AVANT le re-rendu, sinon la re-pose depuis le cache remettrait le geste
+                if (piedRoot != null) AppliquerEtat();   // jamais un pied vidé seul : il porte aussi l'envoi
                 RelectureDuPortefeuille.Demander();
             }
             if (piedRoot == null) yield break;
@@ -985,7 +1196,7 @@ namespace MafiaCleanCity.Operational
             TrackText(ligne.text);
         }
 
-        /// <summary>État vide (table 63, client 8979d626) : aucun `distribution_hub` possédé. Ce qui est vrai, et ce qu'on peut faire.</summary>
+        /// <summary>État « aucun relais » (table 63, client 8979d626). Un chargement ne le pose PLUS (la source est le labo) : seul `MontrerAucunRelaisPourTest` l'amène.</summary>
         public bool AucunRelais { get; private set; }
 
         /// <summary>Le sous-titre de l'état « aucun relais ». ㉘ B1 (juge du 07/10 ; décision de f2 du 08/10) : la règle d'achat était dite DEUX fois quand le geste
@@ -1015,7 +1226,7 @@ namespace MafiaCleanCity.Operational
             AucunRelais = true;
             PrixDuRelaisCents = prixCents;
             RendreAucunRelais();
-            if (gesteOffert) RendreGesteAchatDeRelais();
+            if (gesteOffert) RendreGesteAchatDeRelais(etatVide: true);
             ProposeAchatTermine = true;
         }
 
@@ -1078,37 +1289,89 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `EnvoyerCeSoir()`.</summary>
         public IEnumerator EnvoyerCeSoirEtRecharger() => EnvoyerCeSoirCoroutine();
 
+        private bool envoiEnVol;   // sans quantité, deux touchers feraient deux envois
+
         private IEnumerator EnvoyerCeSoirCoroutine()
         {
-            // ⚠️ `cargo_grams: 1` — pis-aller minimal, AUCUNE UI de quantité dans la maquette
-            // (m-54..m-58 : un bouton, zéro sélecteur) — même idiome que `ChaineDApproScreenController.
-            // PasserCommandeCoroutine` avant L2-a (là-bas, `units_per_batch` servi depuis le 23/12).
-            var body = new PostOperationalDistributionDispatchBody
+            if (envoiEnVol) yield break;
+            envoiEnVol = true;
+            try { yield return EnvoyerCorps(); }
+            finally { envoiEnVol = false; }
+            if (renduEnAttente) AppliquerEtat();   // modes reçus pendant l'envoi, refus compris
+        }
+
+        private IEnumerator EnvoyerCorps()
+        {
+            string vehicule = VehiculeChoisi;   // le mode AFFICHÉ au toucher : c'est cette copie qui part, quoi que réponde la fiche entre-temps
+            phraseSousLeGeste = null;
+            Transform ancienRefus = piedRoot != null ? piedRoot.Find("RefusDuGeste") : null;
+            if (ancienRefus != null) Destroy(ancienRefus.gameObject);
+            if (EtatDuStock != EtatStock.Disponibles)
+            {
+                yield return LireStockEtCoins();   // le toucher relit d'abord
+                if (this == null) yield break;
+                if (EtatDuStock == EtatStock.Aucun || string.IsNullOrEmpty(ToBuildingId)) { AppliquerEtat(); yield break; }   // la ligne remplace le bouton
+                if (EtatDuStock == EtatStock.NonLus)
+                {
+                    PoserSousLeGeste(Libelle.De("distribution", "sous_titre", "Réessayez dans un instant."));
+                    yield break;
+                }
+            }
+            // Aucune quantité : `cargo_grams` est ABSENT du corps, le serveur choisit.
+            var body = new PostOperationalDistributionDispatchSansQuantiteBody
             {
                 from_building_id = FromBuildingId,
                 to_building_id = ToBuildingId,
-                cargo_grams = 1,
+                vehicle_type = vehicule,
             };
-            string erreur = null;
+            string erreur = null, phrase = null, codeDeRefus = null;
+            long statut = 0;
             yield return client.PostOperationalDistributionDispatch(token, body,
-                dto => { /* réponse JAMAIS mesurée sur ce compte — stock source à zéro */ },
-                (code, msg) => erreur = $"{code}: {msg}");
+                dto => { },
+                (code, msg) =>
+                {
+                    erreur = $"{code}: {msg}";
+                    statut = code;
+                    phrase = client.DernierePhraseDeRefus;
+                    codeDeRefus = client.DernierCodeDeRefus;
+                });
             if (erreur != null)
             {
                 DerniereErreur = erreur;
                 // table 67 (26/09) : le refus était SILENCIEUX pour le joueur (diagnostic seulement). Sa phrase servie se pose sous le geste.
-                if (client.DernierePhraseDeRefus != null && piedRoot != null)
+                if (phrase != null) PoserSousLeGeste(phrase);
+                else if (statut < 400) { }   // pas de réponse (statut 0) : l'envoi a pu partir, ce n'est pas un refus — muet
+                else if (codeDeRefus == "VALIDATION_FAILED" && vehicule != DistributionResolvers.APied)
                 {
-                    TextMeshProUGUI refus = NouveauTexteFiche(piedRoot, "RefusDuGeste", client.DernierePhraseDeRefus, 8.5f,
-                        DesignTokens.Current.onSurfaceSecondary, false);
-                    refus.enableWordWrapping = true;
-                    TrackText(refus.text);
+                    // le relais n'est plus ouvert : retour à pied rendu tout de suite, puis la fiche est relue (seule relance)
+                    phraseSousLeGeste = Libelle.Gabarit("distribution.bloc.ni_velo_ni_voiture_sans_relais_ouvert_rien_n_est_parti",
+                        "Ni vélo ni voiture sans relais ouvert. Rien n\u2019est parti.");
+                    RamenerAPied(false);
+                    AppliquerEtat();
+                    StartCoroutine(LireLesModes());
                 }
+                else PoserSousLeGeste(Libelle.De("distribution", "sous_titre", "Réessayez dans un instant."));
                 yield break;
             }
             yield return RechargerCouriers();
             yield return RechargerProjection();
+            yield return LireStockEtCoins();   // l'envoi a pu vider le labo
             AppliquerEtat();
+        }
+
+        private void PoserSousLeGeste(string phrase)
+        {
+            phraseSousLeGeste = phrase;
+            if (piedRoot == null) return;
+            Transform ancien = piedRoot.Find("RefusDuGeste");   // un toucher raté remplace sa ligne, il n'en empile pas
+            if (ancien != null) Destroy(ancien.gameObject);
+            TextMeshProUGUI refus = NouveauTexteFiche(piedRoot, "RefusDuGeste", phrase, 8.5f,
+                DesignTokens.Current.onSurfaceSecondary, false);
+            refus.enableWordWrapping = true;
+            // SOUS le bouton d'envoi, pas en fin de pied : là, elle se lirait comme un refus de l'achat du relais.
+            if (boutonEnvoyer != null && boutonEnvoyer.transform.parent == piedRoot)
+                refus.transform.SetSiblingIndex(boutonEnvoyer.transform.GetSiblingIndex() + 1);
+            TrackText(refus.text);
         }
 
         // ═══ Le geste « ACHETER UN VÉLO » ════════════════════════════════════════════════════
@@ -1463,6 +1726,38 @@ namespace MafiaCleanCity.Operational
                 case "IDLE": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "disponible");
                 case "IN_TRANSIT": return MafiaCleanCity.I18n.Libelle.De("distribution", "bloc", "en chemin"); // hypothèse — jamais observée sur ce compte
                 default: return MafiaCleanCity.I18n.Repli.Etat(band);   // hors domaine : le mot de la famille (atelier 28) ; absent : « — » ; jamais la valeur brute
+            }
+        }
+
+        /// <summary>Le mode par défaut, tel qu'envoyé.</summary>
+        public const string APied = "foot";
+        private static readonly string[] ModesDeLEcran = { APied, "bike", "car" };
+
+        /// <summary>Le seul endroit qui rapproche les deux casses : le back SERT `FOOT|BIKE|CAR`, l'envoi attend `foot|bike|car`.</summary>
+        public static bool EstDuMode(string servi, string mode) => string.Equals(servi, mode, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Les modes servis que ㉘ montre, en minuscules et dans l'ordre pied, vélo, voiture ; toute autre valeur est ignorée.</summary>
+        public static List<string> ModesProposables(string[] servis)
+        {
+            var modes = new List<string>();
+            if (servis == null) return modes;
+            foreach (string mode in ModesDeLEcran)
+                foreach (string servi in servis)
+                    if (EstDuMode(servi, mode)) { modes.Add(mode); break; }
+            return modes;
+        }
+
+        /// <summary>Ce que change le mode (visibilité, vitesse, charge) — jamais le risque d'un trajet.</summary>
+        public static string TexteEffetVehicule(string mode)
+        {
+            switch (mode)
+            {
+                case "bike": return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_a_velo_effet",
+                    "On le remarque un peu plus, mais il va plus vite et peut porter davantage.");
+                case "car": return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_en_voiture_effet",
+                    "On le remarque davantage, mais il va bien plus vite et peut porter beaucoup plus.");
+                default: return MafiaCleanCity.I18n.Libelle.Gabarit("distribution.bloc.vehicule_a_pied_effet",
+                    "On le remarque peu, mais il va lentement et porte peu.");
             }
         }
 
