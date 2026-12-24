@@ -24,7 +24,7 @@ namespace MafiaCleanCity.Shell
     {
         public bool CarteDeTete;               // session/open : hl_card présent
         public int? Palier;                    // GET /v1/progression → vocabulary_tier
-        public string LaboId;                  // me/buildings : le premier bâtiment qui cuisine
+        public string LaboId;                  // me/buildings : le bâtiment qui cuisine, choisi comme ㉚ (labo d'abord, à défaut raffinerie ou presse)
         public string Cuisson;                 // GET /v1/operational/lab/:id → cook_stage_band (IDLE | EARLY | MID | LATE | DONE)
         public string PrecurseurType;          // GET /v1/operational/precursors → precursor_type (PYRALIN…)
         public string Stock;                   // … → stock_band (NONE | …)
@@ -175,6 +175,7 @@ namespace MafiaCleanCity.Shell
             {
                 case "pyralin": repli = "Pyralin"; break;
                 case "thalmite": repli = "Thalmite"; break;
+                case "garnet_salt": repli = "Sel de grenat"; break;
                 case "verdant_root_extract": repli = "Racine verdoyante"; break;
                 case "lull_resin": repli = "Résine de lull"; break;
                 case "glass_lily": repli = "Lys de verre"; break;
@@ -266,9 +267,6 @@ namespace MafiaCleanCity.Shell
                 MotDuGeste = Libelle.Gabarit("accueil.suite.ecrire_une_regle", "Écrire une règle"),
             };
         }
-
-        /// <summary>Les deux types qui cuisinent, dans le domaine `building_operational_type` (le même tri que ㉚).</summary>
-        public static bool EstUnLabo(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
     }
 
     /// <summary>D'où « La suite » tient son état. Le shell prend la source réseau ; un test pose la sienne (hors réseau).</summary>
@@ -303,7 +301,7 @@ namespace MafiaCleanCity.Shell
                 new LieutenantClient { BaseUrl = BaseUrl }.ListLieutenants(jeton, r => e.Lieutenants = r ?? new RosterRow[0], Journal("lieutenants")));
 
             var vague = new List<IEnumerator>();
-            BatimentPossedeDto labo = possedes?.FirstOrDefault(b => b != null && !string.IsNullOrEmpty(b.building) && LaSuite.EstUnLabo(b.operational_type));
+            BatimentPossedeDto labo = ChaineDApproScreenController.BatimentQuiCuisine(possedes);   // la règle de ㉚, jamais une copie
             if (labo != null)
             {
                 e.LaboId = labo.building;
