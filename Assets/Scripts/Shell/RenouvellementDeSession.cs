@@ -228,14 +228,15 @@ namespace MafiaCleanCity.Shell
         private readonly Func<bool> enArrierePlan;
         private readonly Func<DateTime> horloge;
         private readonly Func<float, object> attente;
-        private readonly Action remonter;
+        private readonly Action<bool> aboutie;
         private Episode courant;
         private bool relance;
 
         /// <param name="lancer">le `StartCoroutine` DU SHELL : un hôte qui s'arrête laisserait le vol pris à vie.</param>
         /// <param name="attente">ce qui sépare deux essais de S2 : en production `WaitForSecondsRealtime`. Un `IEnumerator` est interruptible.</param>
+        /// <param name="aboutie">appelé à CHAQUE succès ; vrai = le joueur a pu voir un refus (R2), l'écran est à remonter.</param>
         public RepriseDeSession(SessionRenouvelable session, VolDeRenouvellement vol, Action<IEnumerator> lancer, Func<bool> enArrierePlan,
-                                Func<DateTime> horloge, Func<float, object> attente, Action remonter)
+                                Func<DateTime> horloge, Func<float, object> attente, Action<bool> aboutie)
         {
             this.session = session;
             this.vol = vol;
@@ -243,13 +244,16 @@ namespace MafiaCleanCity.Shell
             this.enArrierePlan = enArrierePlan;
             this.horloge = horloge;
             this.attente = attente;
-            this.remonter = remonter;
+            this.aboutie = aboutie;
         }
+
+        /// <summary>Une reprise de la session courante est ouverte (S1 ou S2).</summary>
+        public bool EnCours => courant != null && courant.Epoque == session.Epoque;
 
         /// <summary>Ouvre une reprise, ou rend celle qui est déjà ouverte (sa cause ne change pas). Null : plus d'essai automatique.</summary>
         public Episode Declencher(bool par401)
         {
-            if (courant != null && courant.Epoque == session.Epoque) return courant;
+            if (EnCours) return courant;
             if (vol.EssaiAutomatiqueArrete) return null;
             relance = false;
             DateTime? echeance = session.Echeance;
@@ -258,7 +262,8 @@ namespace MafiaCleanCity.Shell
             return e;
         }
 
-        /// <summary>S2 : l'essai suivant part tout de suite, et le barème repart du premier palier. Hors S2 : rien.</summary>
+        /// <summary>S2 : le barème repart du premier palier ; un essai en attente part tout de suite, un essai en vol n'en appelle
+        /// pas un second. Hors S2 : rien.</summary>
         public void Relancer() => relance = courant != null && courant.PremierVolFini;
 
         /// <summary>Coffre fermé ou session neuve : cause, palier et S2 sont jetés, avec les verdicts du vol.</summary>
@@ -281,6 +286,7 @@ namespace MafiaCleanCity.Shell
                 yield return vol.Voler();
                 e.PremierVolFini = true;
                 if (Jetee(e) || vol.DerniereIssue != IssueDeReprise.Etat.Ambigu) break;
+                if (relance) { relance = false; essai = 0; }   // demandée pendant ce vol : il vient de partir
                 object delai = attente(PaliersS[Math.Min(essai, PaliersS.Length - 1)]);
                 if (delai is IEnumerator minuterie)
                     while (!relance && !Jetee(e) && minuterie.MoveNext()) yield return minuterie.Current;
@@ -291,8 +297,8 @@ namespace MafiaCleanCity.Shell
             e.PremierVolFini = true;
             if (Jetee(e)) yield break;
             courant = null;   // avant la remontée : si elle lève, la reprise suivante reste possible
-            // R2 : l'écran n'est remonté que si le joueur a pu voir un refus.
-            if (vol.DerniereIssue == IssueDeReprise.Etat.Connecte && (e.Par401 || e.Echue || Passee(e.Echeance))) remonter();
+            // R2 : l'écran n'est remonté que si le joueur a pu voir un refus. Le succès, lui, est toujours dit : un retour peut l'attendre.
+            if (vol.DerniereIssue == IssueDeReprise.Etat.Connecte) aboutie(e.Par401 || e.Echue || Passee(e.Echeance));
         }
     }
 
