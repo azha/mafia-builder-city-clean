@@ -2883,11 +2883,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// <summary>⑥ — le texte de la case d'un cuisinier AU REPOS, qui doit SUIVRE le stock du labo servi au roster (`precursor_stock_band`).
         /// ⛔ REVUE ⊥ DE CLIENT-2 (M3, 07/10) : les trois phrases que j'avais dérivées étaient INVENTÉES (« HIGH ⇒ la réserve est pleine » : faux, HIGH = stock > 50
         /// en ABSOLU). Elles sont désormais celles que l'ATELIER a ratifiées (08/10, <see cref="PhraseDeLAtelier"/>) pour LOW / MEDIUM / HIGH, renvoi à ㉚ compris ;
-        /// NONE, absente ou inconnue disent les deux phrases d'avant — « rien à cuire » + le renvoi à ㉚. La bande est LUE et sa valeur épinglée (S1-S3). Pure.</summary>
+        /// NONE, absente ou inconnue disent les deux phrases d'avant — « rien à cuire » + le renvoi à ㉚. La bande est LUE et sa valeur épinglée (S1-S3).
+        /// L2-b : bande LOW / MEDIUM / HIGH mais `cook_blocker` secondaire ⇒ il manque un ingrédient, et la phrase ratifiée mentirait. Pure.</summary>
         public static string TexteDuCuisinierAuRepos(RosterRow row)
         {
             string bande = row != null ? row.precursor_stock_band : null;
             string ratifiee = PhraseDeLAtelier(bande);
+            if (ratifiee != null && (row.cook_blocker == "THALMITE" || row.cook_blocker == "GARNET_SALT"))
+                return MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.manque_un_ingredient", "Au repos\u00A0: il manque un ingrédient, pas de la matière première.");
             if (ratifiee != null) return MafiaCleanCity.I18n.Libelle.ParValeur("famille", "vide.au_repos_stock", bande, ratifiee);
             return MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.au_repos_rien_a_cuire_pour_l_instant", "Au repos\u00A0: rien à cuire pour l’instant.")
                    + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.commandez_de_la_matiere_depuis_la_chaine_d_appro", "Commandez de la matière depuis la chaîne d’appro.");

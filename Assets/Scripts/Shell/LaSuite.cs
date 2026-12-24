@@ -30,6 +30,7 @@ namespace MafiaCleanCity.Shell
         public string Stock;                   // … → stock_band (NONE | …)
         public bool CommandeEnRoute;           // … → has_pending_order
         public bool CommandeArrivee;           // … → has_arrived_order
+        public string CauseDuRefus;            // `cook_blocker` (NONE | PRIMARY | THALMITE | GARNET_SALT) ; null, "" ou inconnue = non lue
         public string Caisses;                 // GET /v1/operational/storage/:id → product_band (NONE | LOW | MEDIUM | HIGH)
         public string SubstanceDesCaisses;     // … → substance_type (BRINDLE | CRICK | ASH)
         public DealerDto[] Dealers;            // GET /v1/operational/dealers
@@ -97,6 +98,8 @@ namespace MafiaCleanCity.Shell
         // A1 : labo au repos (IDLE ou DONE), stock NONE, aucune commande en route ⇒ commander. A3 : du stock, au repos ⇒ cuire. A2 : une commande
         // en route, pas encore arrivée ⇒ attendre (aucun geste). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
         // ET une autre commande en route), A3 l'emporte — le geste possible passe avant l'attente.
+        // L2-b : au repos, `CauseDuRefus` lue remplace l'axe STOCK (NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ aucune des trois, on ne
+        // peut ni cuire ni le commander). Non lue ⇒ la règle du stock. Hors repos elle ne décide rien, et S passe avant elle.
         private static LigneDeLaSuite LigneDuLabo(EtatDeLaSuite e)
         {
             if (string.IsNullOrEmpty(e.LaboId) || string.IsNullOrEmpty(e.Cuisson)) return null;
@@ -115,6 +118,13 @@ namespace MafiaCleanCity.Shell
             var p = new Dictionary<string, string> { { "precurseur", precurseur } };
             bool auRepos = e.Cuisson == "IDLE" || e.Cuisson == "DONE";   // DONE = la DERNIÈRE cuisson est tirée : le labo peut recuire
             bool sansStock = e.Stock == "NONE";
+            if (auRepos)
+                switch (e.CauseDuRefus)
+                {
+                    case "NONE": sansStock = false; break;
+                    case "PRIMARY": sansStock = true; break;
+                    case "THALMITE": case "GARNET_SALT": return null;
+                }
 
             if (auRepos && !sansStock)
                 return new LigneDeLaSuite
@@ -310,6 +320,7 @@ namespace MafiaCleanCity.Shell
                     e.Stock = pr.stock_band;
                     e.CommandeEnRoute = pr.has_pending_order;
                     e.CommandeArrivee = pr.has_arrived_order;
+                    // `CauseDuRefus` reste non lue : ce DTO (Operational/ChaineDAppro) ne porte pas encore `cook_blocker` (champ demandé).
                 }, Journal("precursors")));
             }
             // E · la planque : `district/:id/stash` sur les quartiers du joueur (le chemin de ㊵), la plus chargée.

@@ -216,5 +216,41 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(JsonUtility.FromJson<RosterListEnvelope>(corps.Replace("\"precursor_stock_band\":\"MEDIUM\",", ""))
                 .payload.data.lieutenants[0].precursor_stock_band, "un back antérieur au lot ne la sert pas : null ⇒ la phrase d'avant");
         }
+
+        // ── L2-b — `cook_blocker` au roster : la table Famille, 4 bandes × 4 colonnes ───────────────────────────────────────────────
+        //   B1  secondaire + LOW/MEDIUM/HIGH ⇒ « il manque un ingrédient » ; toutes les autres cases gardent la phrase d'avant le lot
+        //   B2  la clé se lit dans le corps du roster ; absente ⇒ null
+
+        private static string Texte(string bande, string bloque) =>
+            LieutenantScreenController.TexteDuCuisinierAuRepos(new RosterRow
+            {
+                archetype = "COOK", op_state_band = "IDLE", precursor_stock_band = bande, cook_blocker = bloque,
+            });
+
+        [Test]
+        public void B1_LaTableBandeFoisBlocage_CaseParCase()
+        {
+            Libelle.RemettreLesCompteurs();
+            const string manque = "Au repos\u00A0: il manque un ingr\u00e9dient, pas de la mati\u00e8re premi\u00e8re.";
+            foreach (string bande in new[] { "NONE", "LOW", "MEDIUM", "HIGH", null, "INCONNUE" })
+            {
+                string avant = Texte(bande);
+                bool connue = bande == "LOW" || bande == "MEDIUM" || bande == "HIGH";
+                foreach (string bloque in new[] { "NONE", "PRIMARY", "", null, "INCONNU" })
+                    Assert.AreEqual(avant, Texte(bande, bloque), $"bande {bande}, blocage « {bloque} » : la phrase d'avant");
+                foreach (string bloque in new[] { "THALMITE", "GARNET_SALT" })
+                    Assert.AreEqual(connue ? manque : avant, Texte(bande, bloque), $"bande {bande}, blocage {bloque}");
+            }
+            CollectionAssert.Contains(Libelle.ClesEnRepli.ToArray(), "famille.vide.manque_un_ingredient");
+        }
+
+        [Test]
+        public void B2_LeBlocageSeLitDansLeRoster()
+        {
+            const string corps = "{\"payload\":{\"data\":{\"lieutenants\":[{\"lieutenant_id\":\"lt\",\"cook_blocker\":\"GARNET_SALT\"}]}}}";
+            Assert.AreEqual("GARNET_SALT", JsonUtility.FromJson<RosterListEnvelope>(corps).payload.data.lieutenants[0].cook_blocker);
+            Assert.IsNull(JsonUtility.FromJson<RosterListEnvelope>(corps.Replace(",\"cook_blocker\":\"GARNET_SALT\"", ""))
+                .payload.data.lieutenants[0].cook_blocker, "non servi : non lu");
+        }
     }
 }

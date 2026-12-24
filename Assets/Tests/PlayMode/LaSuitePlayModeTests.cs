@@ -30,6 +30,8 @@ namespace MafiaCleanCity.Shell.Tests
     //       labo » · FAIRE SORTIR, avec ou sans précurseur en stock
     //   C-2 chaque condition manquante, une par une ⇒ jamais S
     //   C-3 le geste FAIRE SORTIR ouvre la fiche de CE labo
+    //   K1-K5 L2-b, `CauseDuRefus` (`cook_blocker`), au repos seulement : NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ ni A1, ni A2,
+    //       ni A3 (S reste) ; non lue ⇒ la règle du stock
     [Category("LaSuite")]
     public class LaSuitePlayModeTests
     {
@@ -241,6 +243,78 @@ namespace MafiaCleanCity.Shell.Tests
             {
                 EtatDeLaSuite e = MarchandiseAuLabo(); manque.Value(e);
                 Assert.IsFalse(Ids(e).Contains("S"), manque.Key);
+            }
+        }
+
+        private static EtatDeLaSuite Bloque(string cause, string stock, string cuisson = "IDLE", bool enRoute = false)
+        {
+            EtatDeLaSuite e = Neuf(); e.CauseDuRefus = cause; e.Stock = stock; e.Cuisson = cuisson; e.CommandeEnRoute = enRoute;
+            return e;
+        }
+
+        /// <summary>La ligne du labo rendue (S, A1, A2, A3), ou null.</summary>
+        private static string DuLabo(EtatDeLaSuite e) => Ids(e).FirstOrDefault(i => i == "S" || i.StartsWith("A"));
+
+        [Test]
+        public void K1_DeQuoiCuire_OuLePrimaireManque_QuelQueSoitLeStock()
+        {
+            foreach (string cuisson in new[] { "IDLE", "DONE" })
+                foreach (string stock in new[] { "NONE", "LOW" })
+                {
+                    Assert.AreEqual("A3", DuLabo(Bloque("NONE", stock, cuisson)), $"NONE, {cuisson}, stock {stock}");
+                    Assert.AreEqual("A3", DuLabo(Bloque("NONE", stock, cuisson, enRoute: true)), "le geste avant l'attente");
+                    Assert.AreEqual("A1", DuLabo(Bloque("PRIMARY", stock, cuisson)), $"PRIMARY, {cuisson}, stock {stock}");
+                    Assert.AreEqual("A2", DuLabo(Bloque("PRIMARY", stock, cuisson, enRoute: true)), "commande en route : attendre");
+                }
+        }
+
+        [Test]
+        public void K2_UnSecondaireManque_AucuneLigneDeLabo_LeResteDemeure()
+        {
+            foreach (string cause in new[] { "THALMITE", "GARNET_SALT" })
+                foreach (string cuisson in new[] { "IDLE", "DONE" })
+                    foreach (string stock in new[] { "NONE", "LOW" })
+                        foreach (bool enRoute in new[] { false, true })
+                            CollectionAssert.AreEqual(new[] { "B", "D" }, Ids(Bloque(cause, stock, cuisson, enRoute)),
+                                $"{cause}, {cuisson}, stock {stock}, en route {enRoute}");
+        }
+
+        [Test]
+        public void K3_DoneEtSecondaireManquant_LaLigneFaireSortirReste()
+        {
+            foreach (string cause in new[] { "THALMITE", "GARNET_SALT" })
+            {
+                EtatDeLaSuite e = MarchandiseAuLabo(); e.CauseDuRefus = cause;
+                LigneDeLaSuite s = LaSuite.Lignes(e).First();
+                Assert.AreEqual("S", s.Id, cause);
+                Assert.AreEqual(GesteDeLaSuite.FaireSortir, s.Geste);
+                Assert.IsFalse(LaSuite.Lignes(e).Any(l => l.Geste == GesteDeLaSuite.Cuire), "seul le geste de cuisson disparaît");
+            }
+        }
+
+        [Test]
+        public void K4_CauseNonLueOuInconnue_LaRegleDuStock()
+        {
+            foreach (string cause in new[] { null, "", "INCONNUE" })
+            {
+                foreach (string cuisson in new[] { "IDLE", "DONE" })
+                {
+                    Assert.AreEqual("A1", DuLabo(Bloque(cause, "NONE", cuisson)), $"« {cause} », {cuisson}, stock NONE");
+                    Assert.AreEqual("A2", DuLabo(Bloque(cause, "NONE", cuisson, enRoute: true)));
+                    Assert.AreEqual("A3", DuLabo(Bloque(cause, "LOW", cuisson)));
+                    Assert.AreEqual("A3", DuLabo(Bloque(cause, "LOW", cuisson, enRoute: true)));
+                }
+                Assert.IsNull(DuLabo(Bloque(cause, "LOW", "MID")));
+            }
+        }
+
+        [Test]
+        public void K5_HorsRepos_LaCauseNeDecideRien()
+        {
+            foreach (string cause in new[] { "NONE", "PRIMARY", "THALMITE", "GARNET_SALT" })
+            {
+                Assert.IsNull(DuLabo(Bloque(cause, "LOW", "MID")), $"{cause} : une cuisson en cours");
+                Assert.AreEqual("A2", DuLabo(Bloque(cause, "NONE", "MID", enRoute: true)), $"{cause} : la ligne d'avant");
             }
         }
 

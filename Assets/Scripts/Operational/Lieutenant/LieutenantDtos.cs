@@ -244,6 +244,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// aucun précurseur · stock à zéro) : « rien à cuire » n'est sûr que pour un cuisinier AU REPOS, qui a donc un labo. Null tant que le
         /// back ne la sert pas ⇒ la phrase d'avant.</summary>
         public string precursor_stock_band;
+        /// <summary>L2-b — ce qui BLOQUE la cuisson : 'NONE' (de quoi cuire) | 'PRIMARY' | 'THALMITE' | 'GARNET_SALT' (`cook-matter-blocker.ts:17`,
+        /// back b5811246). Absent ⇒ null ou "" = « non lu » ⇒ la phrase d'avant.</summary>
+        public string cook_blocker;
         public string tenure_bucket;    // FRESH | ACCLIMATED | SEASONED | SENIOR | ENTRENCHED — the roster's tenure band (Phase-11; the filter-by-bucket teaser surface). The roster carries ONLY the bucket (NOT the 3 effect bands — those live on the detail GET /:id).
     }
 
