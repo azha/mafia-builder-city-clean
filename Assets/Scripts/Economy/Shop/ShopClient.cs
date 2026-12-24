@@ -19,10 +19,46 @@ namespace MafiaCleanCity.Economy.Shop
 
         private string Url(string leaf) => $"{BaseUrl.TrimEnd('/')}/v1/{leaf}";
 
-        private static bool Recu(UnityWebRequest req, Action<long, string> onErr)
+        /// <summary>⛔ RÉSERVÉ AUX TESTS hors réseau : remplace le TRANSPORT des quatre routes. Reçoit la requête PRÊTE (en-têtes posés), rend
+        /// (statut, corps), ou null tant que la réponse n'est pas arrivée. Au moins une frame passe, comme sur le réseau.</summary>
+        public Func<UnityWebRequest, (long statut, string corps)?> TransportPourTest { set { substitut = value; } }
+        private Func<UnityWebRequest, (long statut, string corps)?> substitut;
+
+        private class Reponse
         {
-            if (req.result == UnityWebRequest.Result.Success) return true;
-            onErr?.Invoke(req.responseCode, req.error ?? "network error");
+            public long Statut;
+            public bool Succes;
+            public string Corps;
+            public string Erreur;
+        }
+
+        private IEnumerator Envoyer(UnityWebRequest req, Reponse r)
+        {
+            if (substitut != null)
+            {
+                (long statut, string corps)? servi = null;
+                while (servi == null)
+                {
+                    yield return null;
+                    servi = substitut(req);
+                }
+                r.Statut = servi.Value.statut;
+                r.Corps = servi.Value.corps;
+                r.Succes = r.Statut >= 200 && r.Statut < 300;
+                r.Erreur = r.Succes ? null : "HTTP " + r.Statut;
+                yield break;
+            }
+            yield return req.SendWebRequest();
+            r.Statut = req.responseCode;
+            r.Succes = req.result == UnityWebRequest.Result.Success;
+            r.Corps = req.downloadHandler?.text;
+            r.Erreur = req.error;
+        }
+
+        private static bool Recu(Reponse r, Action<long, string> onErr)
+        {
+            if (r.Succes) return true;
+            onErr?.Invoke(r.Statut, r.Erreur ?? "network error");
             return false;
         }
 
@@ -33,14 +69,15 @@ namespace MafiaCleanCity.Economy.Shop
             {
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
-                yield return req.SendWebRequest();
-                if (!Recu(req, onErr)) yield break;
+                var r = new Reponse();
+                yield return Envoyer(req, r);
+                if (!Recu(r, onErr)) yield break;
                 SkuDto[] dto = null;
                 // ⚠️ `JsonUtility` ne lève PAS sur une forme qui ne correspond pas : il rend un
                 // champ nul en silence. On teste le null, jamais l'absence d'exception.
-                try { dto = JsonUtility.FromJson<CatalogueEnvelope>(req.downloadHandler.text)?.payload?.data?.skus; }
-                catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                if (dto == null) { onErr?.Invoke(req.responseCode, "corps sans `payload.data.skus`"); yield break; }
+                try { dto = JsonUtility.FromJson<CatalogueEnvelope>(r.Corps)?.payload?.data?.skus; }
+                catch (Exception ex) { onErr?.Invoke(r.Statut, "parse error: " + ex.Message); yield break; }
+                if (dto == null) { onErr?.Invoke(r.Statut, "corps sans `payload.data.skus`"); yield break; }
                 onOk?.Invoke(dto);
             }
         }
@@ -56,12 +93,13 @@ namespace MafiaCleanCity.Economy.Shop
             {
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
-                yield return req.SendWebRequest();
-                if (!Recu(req, onErr)) yield break;
+                var r = new Reponse();
+                yield return Envoyer(req, r);
+                if (!Recu(r, onErr)) yield break;
                 BalanceData dto = null;
-                try { dto = JsonUtility.FromJson<BalanceEnvelope>(req.downloadHandler.text)?.payload?.data; }
-                catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                if (dto == null) { onErr?.Invoke(req.responseCode, "corps sans `payload.data`"); yield break; }
+                try { dto = JsonUtility.FromJson<BalanceEnvelope>(r.Corps)?.payload?.data; }
+                catch (Exception ex) { onErr?.Invoke(r.Statut, "parse error: " + ex.Message); yield break; }
+                if (dto == null) { onErr?.Invoke(r.Statut, "corps sans `payload.data`"); yield break; }
                 onOk?.Invoke(dto.marks_balance);
             }
         }
@@ -73,12 +111,13 @@ namespace MafiaCleanCity.Economy.Shop
             {
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
-                yield return req.SendWebRequest();
-                if (!Recu(req, onErr)) yield break;
+                var r = new Reponse();
+                yield return Envoyer(req, r);
+                if (!Recu(r, onErr)) yield break;
                 string[] dto = null;
-                try { dto = JsonUtility.FromJson<EntitlementsEnvelope>(req.downloadHandler.text)?.payload?.data?.skus; }
-                catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                if (dto == null) { onErr?.Invoke(req.responseCode, "corps sans `payload.data.skus`"); yield break; }
+                try { dto = JsonUtility.FromJson<EntitlementsEnvelope>(r.Corps)?.payload?.data?.skus; }
+                catch (Exception ex) { onErr?.Invoke(r.Statut, "parse error: " + ex.Message); yield break; }
+                if (dto == null) { onErr?.Invoke(r.Statut, "corps sans `payload.data.skus`"); yield break; }
                 onOk?.Invoke(dto);
             }
         }
@@ -90,10 +129,12 @@ namespace MafiaCleanCity.Economy.Shop
         /// vulnérabilité par construction ». Le serveur le résout depuis le catalogue. Ne jamais
         /// « aider » en ajoutant `cost_marks` au corps.
         ///
-        /// ⚠️ La route exige un en-tête d'idempotence (`@Idempotent({ required: true })`) — sans
-        /// lui elle refuse. On en pose donc un, dérivé du SKU et de l'horloge : deux clics sur le
-        /// même article produisent deux clés distinctes (deux achats voulus), un re-envoi réseau
-        /// de la MÊME requête rejoue la même clé (un seul débit).
+        /// ⚠️ La route exige un en-tête d'idempotence (`@Idempotent({ required: true })`), et le back veut un UUID v4
+        /// (400 `IDEMPOTENCY_KEY_FORMAT_INVALID` sinon) : une clé NEUVE à chaque envoi, aucune n'est mémorisée. Un nouvel
+        /// essai ne débite pas deux fois : le back refuse sans débit un SKU déjà possédé.
+        ///
+        /// `onErr` reçoit ici le CORPS du refus (et non le message technique des trois lectures) : l'appelant y lit le
+        /// code par `RefusServi.Code`. Null ou vide quand rien n'a répondu.
         ///
         /// ⛔⛔ N'ACHÈTE QUE DU COSMETIC / SAVE_SLOT. Les MARKS_PACK et SUPPORT sont en argent
         /// réel et passent par `iap/purchase/validate` — que ce client n'appelle pas, parce
@@ -108,13 +149,14 @@ namespace MafiaCleanCity.Economy.Shop
             {
                 MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                 MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
-                MafiaCleanCity.ClientHttp.IdempotentAvec(req, $"vitrine-{skuId}-{DateTime.UtcNow.Ticks}");
-                yield return req.SendWebRequest();
-                if (!Recu(req, onErr)) yield break;
+                MafiaCleanCity.ClientHttp.Idempotent(req);
+                var r = new Reponse();
+                yield return Envoyer(req, r);
+                if (!r.Succes) { onErr?.Invoke(r.Statut, r.Corps); yield break; }
                 PurchaseData dto = null;
-                try { dto = LireRecu(req.downloadHandler.text); }
-                catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                if (dto == null) { onErr?.Invoke(req.responseCode, "corps sans `payload.data`"); yield break; }
+                try { dto = LireRecu(r.Corps); }
+                catch (Exception) { dto = null; }
+                if (dto == null) { onErr?.Invoke(r.Statut, r.Corps); yield break; }
                 onOk?.Invoke(dto);
             }
         }

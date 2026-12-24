@@ -26,6 +26,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //       la bande basse SANS cadre rond de portrait (décision de f2, 08/10). V3 INJECTE les quatre SKU à effet : la production n'en a aucun.
     //   V4  (design vitrine D1/D4) la production ne VEND rien : derrière la vitre, « Bientôt », Wexler muet ; contrôle positif par injection d'un SKU
     //   V5  (design vitrine D2) un seul nom par carte : le `display_name` servi n'est que le repli de `boutique.sku.*`
+    //   V6  l'achat (audit A-5-1) : la clé émise est un UUID v4, le refus se montre et s'efface, jamais deux envois en vol
     [Category("EcranVitrine")]
     public class VitrinePlayModeTests
     {
@@ -338,6 +339,86 @@ namespace MafiaCleanCity.CityMap.Tests
             {
                 Object.DestroyImmediate(canvasGo);
             }
+        }
+
+        // ═══ V6 — l'achat, transport SUBSTITUÉ (aucune requête ne part) ═══════════════════════════════════════════════
+
+        private const string UuidV4 = "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
+
+        private static (long, string)? Refus(long statut, string code) => (statut, "{\"payload\":{\"error\":{\"code\":\"" + code + "\"}}}");
+
+        [UnityTest]
+        public IEnumerator V6_Achat_CleUuidV4_RefusMontre_UnSeulEnvoiEnVol()
+        {
+            var cles = new System.Collections.Generic.List<string>();
+            (long, string)? reponseDAchat = null;   // null : la réponse n'est pas arrivée
+            string possessions = "[]";
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.TransportPourTest = req =>
+                {
+                    if (req.url.EndsWith("/iap/catalogue")) return (200, "{\"payload\":{\"data\":{\"skus\":[{\"sku_id\":\"save_slot_2\",\"kind\":\"SAVE_SLOT\",\"price_marks\":100}]}}}");
+                    if (req.url.EndsWith("/iap/balance")) return (200, "{\"payload\":{\"data\":{\"marks_balance\":500}}}");
+                    if (req.url.EndsWith("/iap/entitlements")) return (200, "{\"payload\":{\"data\":{\"skus\":" + possessions + "}}}");
+                    string cle = req.GetRequestHeader(MafiaCleanCity.ClientHttp.EnTeteIdempotence);
+                    if (!cles.Contains(cle)) cles.Add(cle);   // le transport est rappelé à chaque frame : une clé = un envoi
+                    return reponseDAchat;
+                };
+                ecran.SetToken("jeton-de-test");
+                yield return Attendre(() => ecran.RendusEffectues >= 1);
+                Transform refus = Trouver(hote.transform, "Refus");
+                Assert.IsFalse(refus.gameObject.activeSelf, "au repos, aucun refus");
+
+                // deux gestes avant la réponse : un seul envoi
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                yield return null; yield return null; yield return null;
+                Assert.AreEqual(1, cles.Count, "pas deux envois en vol");
+                StringAssert.IsMatch(UuidV4, cles[0], "le back exige un UUID v4");
+
+                int rendus = ecran.RendusEffectues;
+                reponseDAchat = Refus(409, "INSUFFICIENT_MARKS");
+                yield return Attendre(() => ecran.RendusEffectues > rendus && ecran.PhraseDeRefus != null);
+                Assert.IsTrue(refus.gameObject.activeInHierarchy, "le refus se voit");
+                Assert.AreEqual("pas assez de Marks", refus.GetComponent<TextMeshProUGUI>().text);
+                Assert.IsNull(ecran.DerniereErreur, "le refus d'achat a son état à part");
+
+                // nouvel essai : le refus s'efface, clé neuve ; 409 partagé, départagé par les possessions relues
+                reponseDAchat = null;
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                Assert.IsNull(ecran.PhraseDeRefus, "effacé au prochain essai");
+                Assert.IsFalse(refus.gameObject.activeSelf);
+                yield return null; yield return null;
+                Assert.AreEqual(2, cles.Count, "la garde s'est relâchée");
+                Assert.AreNotEqual(cles[0], cles[1]);
+                possessions = "[\"save_slot_2\"]";
+                reponseDAchat = Refus(409, "RESOURCE_STATE_CONFLICT");
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("vous l’avez déjà", ecran.PhraseDeRefus);
+                Assert.IsNotNull(Trouver(hote.transform, "Sku_save_slot_2").Find("Acquis"), "possessions relues");
+
+                // 409 sur un article non possédé, puis pas de réponse : la phrase neutre, rien de technique
+                possessions = "[]";
+                foreach ((long, string)? servi in new[] { Refus(409, "RESOURCE_STATE_CONFLICT"), ((long, string)?)(0, null) })
+                {
+                    reponseDAchat = servi;
+                    ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                    yield return Attendre(() => ecran.PhraseDeRefus != null);
+                    Assert.AreEqual("La vitrine n'a pas confirmé l'achat.", ecran.PhraseDeRefus);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        private static IEnumerator Attendre(System.Func<bool> fini)
+        {
+            for (int i = 0; i < 120 && !fini(); i++) yield return null;
+            Assert.IsTrue(fini(), "attente dépassée");
         }
 
         private static Transform Trouver(Transform racine, string nom)

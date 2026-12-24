@@ -68,6 +68,17 @@ namespace MafiaCleanCity.Economy.Shop
         public int AchatsDemandes { get; private set; }
         private readonly List<LongPressButton> appuis = new List<LongPressButton>();
 
+        /// <summary>La phrase du dernier refus d'achat, MONTRÉE dans la bande `.voix` ; null si aucun. Séparée de <see cref="DerniereErreur"/>, qui
+        /// porte du technique et sert aux trois lectures. S'efface au prochain essai.</summary>
+        public string PhraseDeRefus { get; private set; }
+        private TextMeshProUGUI refusTexte;
+        private bool achatEnVol;
+        /// <summary>⛔ RÉSERVÉ AUX TESTS : voir `ShopClient.TransportPourTest`.</summary>
+        public System.Func<UnityEngine.Networking.UnityWebRequest, (long statut, string corps)?> TransportPourTest
+        {
+            set { Init(); client.TransportPourTest = value; }
+        }
+
         /// <summary>⛔ La vitrine DÉFILE, et un doigt qui la fait glisser reste posé sur une carte : sans ceci, un glissement lent de plus d'une
         /// seconde achèterait l'article sous le doigt. Tout mouvement de la vitre lâche les appuis en cours.</summary>
         private void LacherLesAppuis()
@@ -624,14 +635,41 @@ namespace MafiaCleanCity.Economy.Shop
             Ligne(a.transform, "Texte", Lib("ACQUIS"), 6.5f, VertAcquis, Sans, true).characterSpacing = 12f;
         }
 
+        // Un seul achat en vol : la garde tient jusqu'à la fin de la relecture, et un second geste entre-temps n'envoie rien.
         private IEnumerator Acheter(string skuId)
         {
-            if (string.IsNullOrEmpty(token)) yield break;
+            if (string.IsNullOrEmpty(token) || achatEnVol) yield break;
+            achatEnVol = true;
+            MontrerLeRefus(null);   // le texte seul : `Rendre()` détruirait la carte au milieu de son propre geste
+            bool echec = false;
+            string code = null;
             yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; },
-                                        (c, m) => DerniereErreur = $"achat {c}: {m}");
+                                        (c, corps) => { echec = true; code = MafiaCleanCity.I18n.RefusServi.Code(corps); });
             // On RELIT le solde et les possessions au lieu de les décrémenter localement : le
             // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde du reçu tient si la relecture échoue.
             yield return Charger(token);
+            if (echec) MontrerLeRefus(PhraseDuRefus(skuId, code));
+            achatEnVol = false;
+        }
+
+        private void OnDisable() => achatEnVol = false;   // une coroutine coupée ne rend pas la garde elle-même
+
+        /// <summary>Lue APRÈS la relecture : le back sert le même `RESOURCE_STATE_CONFLICT` pour « déjà possédé » et « article retiré »
+        /// (`iap.controller.ts`), seules les possessions relues les départagent.</summary>
+        private string PhraseDuRefus(string skuId, string code)
+        {
+            if (code == "INSUFFICIENT_MARKS") return Solde == 0 ? PlusAucunMark() : PasAssezDeMarks();
+            bool possede = Possedes != null && System.Array.IndexOf(Possedes, skuId) >= 0;
+            if (possede && code == "RESOURCE_STATE_CONFLICT") return Lib("vous l’avez déjà");
+            if (possede && code == null) return null;   // pas de réponse lisible, mais l'article est là : l'achat est passé, la carte dit ACQUIS
+            return Lib("La vitrine n'a pas confirmé l'achat.");   // on ne dit pas que rien n'a été débité : on ne le sait pas
+        }
+
+        private void MontrerLeRefus(string phrase)
+        {
+            PhraseDeRefus = phrase;
+            refusTexte.text = phrase ?? "";
+            refusTexte.gameObject.SetActive(phrase != null);
         }
 
         private void Construire()
@@ -773,6 +811,10 @@ namespace MafiaCleanCity.Economy.Shop
             // `font:italic 8.5px/1.4` : TMP compte l'interligne AJOUTÉ à celui de la police, en centièmes de corps.
             var face = repliqueTexte.font.faceInfo;
             repliqueTexte.lineSpacing = (1.4f - face.lineHeight / face.pointSize) * 100f;
+
+            // le refus d'achat : hors des étagères (que chaque rendu rebâtit), dans la bande toujours visible ; absent au repos
+            refusTexte = Colonne(colonne.transform, "Refus", "", 8.5f, RougeDuManque, Sans, true, TextAlignmentOptions.Left);
+            refusTexte.gameObject.SetActive(false);
 
             // `.mort` : filet gauche rouge de 2 px, retrait de 6 px, encre rosée
             terminalBloc = Bloc("Terminal", colonne.transform, false, 0f);
