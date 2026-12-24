@@ -88,7 +88,7 @@ namespace MafiaCleanCity.Operational
         /// de l'écran. `DerniereErreur` reste TECHNIQUE (crochet de test), jamais affiché.</summary>
         public string PhraseDuRefus { get; private set; }
         public long DernierCodeErreur { get; private set; }
-        /// <summary>La SOURCE de l'envoi : le labo découvert par `DecouvrirRoute` — crochet de test.</summary>
+        /// <summary>La SOURCE de l'envoi : le labo découvert par `DecouvrirRoute`, `null` sans labo possédé — crochet de test.</summary>
         public string FromBuildingId { get; private set; }
         public string FromLabel { get; private set; }
         /// <summary>La DESTINATION : le premier coin de vente tenu (`activity_band == "WORKING"`, ordre `dealer_spot_id`) ; `null` sans coin
@@ -197,7 +197,11 @@ namespace MafiaCleanCity.Operational
             BatimentPossedeDto labo = PremierLabo(possedes);
             if (labo == null)
             {
-                onErr?.Invoke("aucun labo (`lab`) parmi les bâtiments possédés — rien à faire sortir d'ici");
+                // La réponse est VIDE, pas une panne (table 63) : l'écran se charge comme pour un labo vide, et le stock sera `Aucun`.
+                FromBuildingId = null;
+                FromLabel = LabelBatiment(new BatimentPossedeDto { operational_type = "lab" });   // « Le labo », sans quartier — jamais « ? »
+                LieutenantLabel = null;
+                onOk?.Invoke();
                 yield break;
             }
             // le nom du lieutenant ne vit que dans l'intérieur : UN appel, celui du district du labo
@@ -235,11 +239,13 @@ namespace MafiaCleanCity.Operational
             bool dejaExplicite = renduExpliciteDemande;   // une relecture au toucher sur un rendu explicite écrit ; un chargement doublé, non
 
             // ⛔ Jamais de test sur `null` : c'est le RAPPEL qui a tiré qui décide (`GetStorage` garde lui-même le corps vide).
-            EtatStock stock = EtatStock.NonLus;
-            yield return new BuildingCardClient { BaseUrl = baseUrl }.GetStorage(FromBuildingId, token,
-                dto => stock = string.IsNullOrEmpty(dto.product_band) ? EtatStock.NonLus
-                             : dto.product_band == "NONE" ? EtatStock.Aucun : EtatStock.Disponibles,
-                (c, m) => { });
+            // Aucun labo possédé : rien à lire, et rien à faire sortir.
+            EtatStock stock = string.IsNullOrEmpty(FromBuildingId) ? EtatStock.Aucun : EtatStock.NonLus;
+            if (!string.IsNullOrEmpty(FromBuildingId))
+                yield return new BuildingCardClient { BaseUrl = baseUrl }.GetStorage(FromBuildingId, token,
+                    dto => stock = string.IsNullOrEmpty(dto.product_band) ? EtatStock.NonLus
+                                 : dto.product_band == "NONE" ? EtatStock.Aucun : EtatStock.Disponibles,
+                    (c, m) => { });
             if (renduExpliciteDemande && !dejaExplicite) yield break;
             EtatDuStock = stock;
 
@@ -351,7 +357,7 @@ namespace MafiaCleanCity.Operational
             AucunRelais = false;
             yield return DecouvrirRoute(() => { }, e => errRoute = e);
             if (renduExpliciteDemande) yield break;   // un test a rendu pendant l'attente : on n'écrase pas
-            if (string.IsNullOrEmpty(FromBuildingId))
+            if (PossedesLus == null)   // « indisponible » = une lecture qui ÉCHOUE, jamais une réponse sans labo
             {
                 DerniereErreur = errRoute;   // null = panne : le sous-titre dit la formule maison
                 RendreEtatIndisponible();
@@ -934,7 +940,7 @@ namespace MafiaCleanCity.Operational
             TrackText(sousBouton.text);
         }
 
-        /// <summary>Le premier `distribution_hub` possédé (le relais d'où partent les coursiers) ; null s'il n'y en a pas. Pure.</summary>
+        /// <summary>Le premier `distribution_hub` possédé (le relais : il relève le plafond d'envois, la source de l'envoi est le labo) ; null s'il n'y en a pas. Pure.</summary>
         public static BatimentPossedeDto PremierRelais(BatimentPossedeDto[] possedes)
         {
             if (possedes == null) return null;

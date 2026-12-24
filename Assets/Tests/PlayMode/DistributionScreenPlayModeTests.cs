@@ -477,6 +477,44 @@ namespace MafiaCleanCity.Operational.Tests
                 "Rien à faire sortir du labo pour l’instant."));
         }
 
+        /// <summary>Un relais, un coin, AUCUN labo (démoli) : `me/buildings` répond 200.</summary>
+        private static Dictionary<string, string> MondeSansLabo(string couriers)
+        {
+            Dictionary<string, string> monde = MondeSansRelais("LOW");
+            monde["GET /v1/me/buildings"] = Data("\"buildings\":[{\"building\":\"b-hub\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"distribution_hub\"},"
+                + "{\"building\":\"coin-1\",\"block_id\":2,\"district_id\":1,\"operational_type\":\"dealer_spot_front\"}]");
+            monde["GET /v1/operational/couriers"] = Data("\"couriers\":[" + couriers + "]");
+            return monde;
+        }
+
+        /// <summary>Sans labo mais un coursier en route : ce n'est pas une panne — le coursier reste visible.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM1b_SansLabo_LeCoursierEnRouteResteVisible_PasDePanne()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansLabo("{\"courier\":\"c1\",\"vehicle_type\":\"FOOT\",\"transit_band\":\"IN_TRANSIT\"}"));
+            yield return Attendre(() => ecran.ProposeAchatTermine);
+            yield return null;
+
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("distribution", "titre", "Ce qui est sur la route"),
+                "l'écran n'est pas « La distribution n'a pas répondu »");
+            Assert.IsTrue(RacineEcran().transform.Find("Corps/Couriers").gameObject.activeSelf, "le coursier en route reste montré");
+            Assert.IsNull(ecran.DerniereErreur, $"une réponse sans labo n'est pas une erreur : {ecran.DerniereErreur}");
+            Assert.AreEqual(DistributionScreenController.EtatStock.Aucun, ecran.EtatDuStock);
+            Assert.IsFalse(Recues().Any(r => r.Contains("/operational/storage/")), "aucun labo : aucun stock à lire");
+        }
+
+        /// <summary>Sans labo, au repos : la ligne « rien à faire sortir » à la place du bouton.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM1c_SansLabo_AuRepos_LaLigneALaPlaceDuBouton()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansLabo(""));
+            yield return Attendre(() => ecran.ProposeAchatTermine);
+            yield return null;
+
+            Assert.IsNull(Pied().Find("BoutonEnvoyer"), "rien à faire sortir ⇒ aucun bouton");
+            Assert.IsNotNull(Pied().Find("NoteSansStock"), "la ligne remplace le bouton");
+        }
+
         /// <summary>PM2 — labo plein et un coin au travail : le bouton est posé, et le corps REÇU par le back n'a PAS de `cargo_grams`.</summary>
         [UnityTest]
         public IEnumerator EcranDistributionPM2_LaboPlein_LEnvoiPartSansQuantite()
