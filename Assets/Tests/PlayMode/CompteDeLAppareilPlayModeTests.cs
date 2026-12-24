@@ -309,13 +309,21 @@ namespace MafiaCleanCity.Shell.Tests
         [TestCase("ACCOUNT_BANNED")]
         public void P2_SecondSignin_Sanction_PhraseServie_RienNEstEcrit(string code)
         {
-            string avant = AvecPaire().Photo();
-            IssueDuCompte i = ApresTaken(() => Serveur.Ko(403, code), out Serveur s, out Stockage a);
-            Assert.AreEqual(IssueDuCompte.Etat.Sanctionne, i.Quoi);
-            Assert.AreEqual(MafiaCleanCity.I18n.RefusServi.Phrase(Serveur.Ko(403, code).Corps), i.PhraseServie, "la phrase servie, comme au premier");
-            Assert.AreEqual(DemoIdentityResolver.Empreinte(Ancien), i.Empreinte);
-            Assert.AreEqual(1, s.Appels.Count(x => x == "signup"));
-            Assert.AreEqual(avant, a.Photo(), "le stockage entier est intact");
+            string cle = "error.auth." + code.ToLowerInvariant();
+            var refus = new ReponseDAuth { Http = 403, Code = code,
+                Corps = "{\"payload\":{\"error\":{\"code\":\"" + code + "\",\"user_facing_i18n_key\":\"" + cle + "\"}}}" };
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { cle, "§sanction" } });
+            try
+            {
+                string avant = AvecPaire().Photo();
+                IssueDuCompte i = ApresTaken(() => refus, out Serveur s, out Stockage a);
+                Assert.AreEqual(IssueDuCompte.Etat.Sanctionne, i.Quoi);
+                Assert.AreEqual("§sanction", i.PhraseServie, "la phrase servie, comme au premier");
+                Assert.AreEqual(DemoIdentityResolver.Empreinte(Ancien), i.Empreinte);
+                Assert.AreEqual(1, s.Appels.Count(x => x == "signup"));
+                Assert.AreEqual(avant, a.Photo(), "le stockage entier est intact");
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
         }
 
         [TestCase(401, "AUTH_INVALID_CREDENTIALS")]
@@ -326,6 +334,8 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual(IssueDuCompte.Etat.Connecte, i.Quoi);
             Assert.AreEqual(2, s.Appels.Count(x => x == "signup"));
             Assert.AreNotEqual(Ancien, a.Lire(CompteDeLAppareil.CleNom));
+            CollectionAssert.AreEqual(new[] { Secours + "1.callsign", Secours + "1.secret", CompteDeLAppareil.CleNom, CompteDeLAppareil.CleSecret },
+                a.Ecritures, "la copie est écrite AVANT le remplacement, sur ce chemin aussi");
         }
 
         [Test]
