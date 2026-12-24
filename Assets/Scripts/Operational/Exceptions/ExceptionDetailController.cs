@@ -342,7 +342,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         private const float CssTalonL      = 34f;    // .talon{width:34px}
         private const float CssTalonH      = 50f;    // .talon{height:50px}
         private const float CssChipCorps   = 6.5f;   // .bulle .qui .chip{font-size:6.5px}
-        private const float CssTamponHaut  = 46f;    // le tampon de ⑨, même châssis
+        private const float CssTamponHaut  = 58f;    // le tampon de ⑨, même châssis : la consigne de réparation prend deux lignes
         private const float CssMargeEcran  = 10f;    // .comptoir{padding-inline:10px} (⑨, même châssis)
 
         private float PxD(float css) => MafiaCleanCity.Shell.EchelleMaquette.Px(
@@ -462,11 +462,18 @@ namespace MafiaCleanCity.Operational.Exceptions
             if (selectionEscalade || selection != null)
             {
                 GameObject cadre = NewUI("Tampon", body);
-                AddLayoutElement(cadre, minHeight: PxD(CssTamponHaut), preferredHeight: PxD(CssTamponHaut), flexibleHeight: 0);
+                // LIS-TAMPON — le tampon se convertit sur la racine PLEIN ÉCRAN, comme ⑨ : `body` est rentré de 10 CSS de chaque
+                // côté, et `PxD` y rendrait la consigne de 9 CSS à 11 dp.
+                var plein = (RectTransform)sheetGo.transform.parent;
+                Func<float, float> pxT = css => MafiaCleanCity.Shell.EchelleMaquette.Px(
+                    css, plein, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar4);
+                Func<float, int> pxTI = css => MafiaCleanCity.Shell.EchelleMaquette.PxTrait(
+                    css, plein, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar4);
+                AddLayoutElement(cadre, minHeight: pxT(CssTamponHaut), preferredHeight: pxT(CssTamponHaut), flexibleHeight: 0);
                 string servi = selectionEscalade ? TexteEscalader() : Texte(selection.label, selection.label_i18n);
                 // S03 — « Réparer {enseigne} » quand le libellé servi dit « le bâtiment » et que la carte vise une enseigne.
                 string libelle = selectionEscalade ? servi : ExceptionBandes.LibelleNomme(CurrentCard, selection, servi);
-                tampon = new TamponAuComptoir(PxD, PxDI, TrackText).Construire(cadre.transform,
+                tampon = new TamponAuComptoir(pxT, pxTI, TrackText).Construire(cadre.transform,
                     (libelle ?? string.Empty).ToUpperInvariant(), SousTitreMain(selectionEscalade ? null : selection),
                     suivreSous: true, surTap: null,
                     surAppuiLong: () => { if (!Destroyed) StartCoroutine(ResoudreLeChoix()); },
