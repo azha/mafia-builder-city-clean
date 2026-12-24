@@ -21,7 +21,7 @@ namespace MafiaCleanCity.Operational.Exceptions
     //   candidate.effect.type non-empty → method = effect.type (raid REPAIR/BRIBE/LAY_LOW)
     //   else addAsRule && add_rule_dsl non-empty → ADD_RULE
     //   else → ONE_TIME
-    // Escalate is its own affordance → ESCALATE with chosen_action_id = suggested_action.id.
+    // Escalate is its own affordance → ESCALATE with chosen_action_id = suggested_action.id, else "escalate".
     public class ExceptionDetailController : MonoBehaviour, MafiaCleanCity.Shell.IShellTenant
     {
         // ---- Public state (PlayMode test hooks) ----
@@ -168,16 +168,26 @@ namespace MafiaCleanCity.Operational.Exceptions
             yield return DoResolve(MethodPour(candidate, AddAsRule), candidate != null ? candidate.id : "", candidate);
         }
 
-        /// <summary>Escalate the card (ESCALATE; chosen_action_id = the suggested action's id).</summary>
+        /// <summary>Escalate the card (ESCALATE; chosen_action_id = the suggested action's id, else <see cref="ActionEscalader"/>).</summary>
         public IEnumerator Escalate()
         {
-            string suggestedId = CurrentCard != null && CurrentCard.suggested_action != null ? CurrentCard.suggested_action.id : "";
-            yield return DoResolve("ESCALATE", suggestedId, CurrentCard != null ? CurrentCard.suggested_action : null);
+            CandidateActionDto suggeree = Suggestion(CurrentCard);
+            yield return DoResolve("ESCALATE", IdDEscalade(CurrentCard), suggeree);
         }
+
+        /// <summary>Le slug d'action canonique du back pour une escalade sans suggestion (la route exige une chaîne non vide).</summary>
+        private const string ActionEscalader = "escalate";
+
+        /// <summary>La suggestion SERVIE, ou null : sur `"suggested_action":{}`, `JsonUtility` rend un objet NON NULL aux champs
+        /// vides (carte « le lieutenant demande votre avis ») — c'est l'`id` qui dit s'il y en a une.</summary>
+        private static CandidateActionDto Suggestion(ExceptionCardDto c) =>
+            c != null && c.suggested_action != null && !string.IsNullOrEmpty(c.suggested_action.id) ? c.suggested_action : null;
+
+        private static string IdDEscalade(ExceptionCardDto c) => Suggestion(c)?.id ?? ActionEscalader;
 
         private IEnumerator DoResolve(string method, string chosenActionId, CandidateActionDto action)
         {
-            if (CurrentCard == null || resolving || ferme) yield break;
+            if (CurrentCard == null || resolving || ferme || string.IsNullOrEmpty(chosenActionId)) yield break;   // jamais "" sur le fil (422)
             resolving = true;
             LastError = null;
             PhraseDuRefus = null;
@@ -344,7 +354,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         {
             cartesTouchables.Clear();
             talonBouton = null; tampon = null;
-            string idSug = c.suggested_action != null ? c.suggested_action.id : "";
+            string idSug = Suggestion(c)?.id;
             CandidateActionDto sug = null, apprendre = null, risquee = null;
             var restantes = new List<CandidateActionDto>();
 
@@ -357,7 +367,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                     if (risquee == null) { risquee = ca; continue; }
                     restantes.Add(ca);
                 }
-            if (sug == null) sug = c.suggested_action;
+            if (sug == null) sug = Suggestion(c);   // suggérée hors des candidates ; aucune servie ⇒ pas de carte « Suggéré »
             if (selection == null && !selectionEscalade) selection = sug;
 
             // ⑩-1b — l'escalade est-elle SERVIE comme issue ? (le `method`, ou le type d'effet pour une pile antérieure à D4)
@@ -370,7 +380,8 @@ namespace MafiaCleanCity.Operational.Exceptions
             h.spacing = PxD(CssMainEcart);
             h.childAlignment = TextAnchor.LowerCenter;
             h.childControlWidth = true; h.childControlHeight = true;
-            h.childForceExpandWidth = true; h.childForceExpandHeight = false;
+            // sans aucune carte, le talon est seul : ForceExpand l'étirerait sur toute la largeur malgré son `flexibleWidth: 0`
+            h.childForceExpandWidth = risquee != null || sug != null || apprendre != null; h.childForceExpandHeight = false;
             h.padding = new RectOffset(0, 0, 0, Mathf.CeilToInt(PxD(CssDebordEventail)));   // ⑩ : le débord de l'éventail reste dans la main
             AddLayoutElement(main, minHeight: PxD(CssCarteLargeur * CssCarteRatio + CssCarteLeve + CssDebordEventail),
                              flexibleHeight: 0);
@@ -433,7 +444,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                     Carte(deplie.transform, string.Empty, r, sombre: true, levee: false);
                 if (!escaladeServie)
                     Carte(deplie.transform, string.Empty,
-                          new CandidateActionDto { id = idSug, label = TexteEscalader(), method = "ESCALATE" },
+                          new CandidateActionDto { id = IdDEscalade(c), label = TexteEscalader(), method = "ESCALATE" },
                           sombre: true, levee: false, escalade: true);
             }
 
