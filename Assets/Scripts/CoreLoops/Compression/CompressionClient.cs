@@ -22,8 +22,14 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
         private string Url(string leaf) => $"{BaseUrl.TrimEnd('/')}/v1/{leaf}";
 
-        private static bool Recu(UnityWebRequest req, Action<long, string> onErr)
+        /// <summary>La phrase SERVIE du DERNIER refus de ce client (patron `LoiClient`), posée après CHAQUE requête : null sur un 2xx, ou
+        /// quand le corps ne porte pas de clé servie. La requête suivante l'écrase : la lire dans `onErr`.</summary>
+        public string DernierePhraseDeRefus { get; private set; }
+
+        private bool Recu(UnityWebRequest req, Action<long, string> onErr)
         {
+            DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null
+                : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
             if (req.result == UnityWebRequest.Result.Success) return true;
             onErr?.Invoke(req.responseCode, req.error ?? "network error");
             return false;
