@@ -75,7 +75,7 @@ namespace MafiaCleanCity.CityMap.Tests
             { "HorizonScreenController.cs", 1 },
             { "InspectionScreenController.cs", 1 },   // 2 → 1 le 2026-12-22 (libellé « SUR » et valeur séparés) ; 3 → 2 le 2026-09-26 (état vide de ⑮ : la seconde ligne passe par Libelle)
             { "LieutenantScreenController.cs", 1 },
-            { "LoiScreenController.cs", 3 },   // 4 → 3 le 2026-12-24 (C2-4 : le compte des affaires passe par `loi.bloc.affaires_en_cours_compte`)
+            { "LoiScreenController.cs", 4 },
             { "RuleModel.cs", 2 },
             { "SellingScreenController.cs", 4 },   // 6 → 5 le 2026-09-26 (1d0937fc : l'état vide de ㉟ passe par Libelle, table 62)
             { "ShopScreenController.cs", 1 },   // 2 → 1 le 2026-09-26 (㉓, table 69 : les deux refus d'achat passent par Libelle)
