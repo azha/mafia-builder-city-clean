@@ -7,8 +7,8 @@ using UnityEngine.Networking;
 namespace MafiaCleanCity.Operational
 {
     // Reads the JWT-gated Phase-2 operational Laundering node projection and drives
-    // the Stage-1 front-shop Inject action (plus the Collect action the screen uses to
-    // stage dirty cash into the safehouse). Mirrors BuildingCardClient: a UnityWebRequest
+    // the AddStage action (a stage hooked at the tail of the chain).
+    // Mirrors BuildingCardClient: a UnityWebRequest
     // coroutine + concrete-envelope JsonUtility parsing. No mock — every call hits the live
     // dockerized stack (Traefik at http://localhost).
     //
@@ -171,23 +171,6 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>
-        /// POST /v1/operational/laundering/inject — inject dirty cash through a front-shop
-        /// into the Stage-1 node. Parses the returned node_id (proves the wiring + identity).
-        /// </summary>
-        public IEnumerator Inject(string frontShopId, string safehouseId,
-            string bearer, Action<ActionOutcome> done)
-        {
-            string body = JsonUtility.ToJson(new InjectRequestDto
-            {
-                front_shop_id = frontShopId,
-                safehouse_id = safehouseId,
-            });
-            return Post(Url("laundering/inject"), body, bearer,
-                json => JsonUtility.FromJson<InjectEnvelope>(json)?.payload?.data?.node_id,
-                done);
-        }
-
-        /// <summary>
         /// POST /v1/operational/laundering/stage — accroche une étape (sur le bâtiment `buildingId`) au bout de la chaîne dont `fromNodeId` est la queue.
         /// Body EXACTEMENT `{from_node_id, building_id}` (le back rejette tout autre champ). Réussi (201) ⇒ `ResultId` = le `node_id` créé. Refus ⇒ `ActionOutcome`
         /// non Ok : l'appelant n'affiche JAMAIS `Message` (prose de développeur), seulement `BuildingCardController.LigneDAction`.
@@ -202,19 +185,6 @@ namespace MafiaCleanCity.Operational
             });
             return Post(Url("laundering/stage"), body, bearer,
                 json => JsonUtility.FromJson<AddStageResultEnvelope>(json)?.payload?.data?.node_id,
-                done);
-        }
-
-        /// <summary>
-        /// POST /v1/operational/dealer/:id/collect — ferry a dealer float into the
-        /// cash-safehouse (stages dirty cash so a subsequent Inject has a balance to launder).
-        /// </summary>
-        public IEnumerator Collect(string dealerId, string safehouseId,
-            string bearer, Action<ActionOutcome> done)
-        {
-            string body = JsonUtility.ToJson(new CollectRequestDto { safehouse_id = safehouseId });
-            return Post(Url($"dealer/{dealerId}/collect"), body, bearer,
-                json => JsonUtility.FromJson<CollectEnvelope>(json)?.payload?.data?.safehouse_id,
                 done);
         }
 
