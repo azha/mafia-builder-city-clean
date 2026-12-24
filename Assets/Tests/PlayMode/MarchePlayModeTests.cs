@@ -444,6 +444,35 @@ namespace MafiaCleanCity.Operational.Tests
 
         private static float Px(float css) => css * 1280f / 300f;
 
+        /// <summary>G15 — la largeur arrive ou change APRÈS le rendu : la réserve du pied suit, et la mise en page l'applique.</summary>
+        [UnityTest]
+        public IEnumerator G15_LaLargeurChangeApresLeRendu_LaReserveDuPiedSuit()
+        {
+            yield return Monter(() => (200, CorpsTroisBandes()), e => ((RectTransform)e.transform).sizeDelta = new Vector2(0f, 2276f));
+            LogAssert.ignoreFailingMessages = false;   // une erreur console au redimensionnement doit rougir
+            var hote = (RectTransform)Courant.transform;
+            Transform pied = Racine().Find("Pied");
+            Assert.IsNull(pied.GetComponent<LayoutElement>(), "anti-vacuité : sans largeur au rendu, rien n'est réservé");
+
+            hote.sizeDelta = new Vector2(1280f, 2276f);
+            Canvas.ForceUpdateCanvases(); yield return null; Canvas.ForceUpdateCanvases();
+            LayoutElement reserve = pied.GetComponent<LayoutElement>();
+            Assert.IsNotNull(reserve, "la largeur arrivée, la place du pied est réservée");
+            float large = reserve.minHeight;
+            Assert.Greater(large, 0f);
+
+            hote.sizeDelta = new Vector2(480f, 2276f);
+            Canvas.ForceUpdateCanvases(); yield return null; Canvas.ForceUpdateCanvases();
+            float etroit = reserve.minHeight;
+            Assert.Greater(etroit, large, "plus étroit, les phrases passent à la ligne : la réserve grandit");
+            var bas = (RectTransform)Racine().Find("PhraseDuBas");
+            Assert.AreEqual(bas.GetComponent<LayoutElement>().preferredHeight, bas.rect.height, 0.5f, "la mise en page a appliqué la réserve recalculée");
+
+            hote.sizeDelta = new Vector2(1280f, 2276f);
+            Canvas.ForceUpdateCanvases(); yield return null; Canvas.ForceUpdateCanvases();
+            Assert.AreEqual(large, reserve.minHeight, 0.5f, "la largeur rendue, la réserve aussi");
+        }
+
         private IEnumerator MonterSousChrome(int largeur, int hauteur, List<DistrictDto> quartiers, string corps)
         {
             LogAssert.ignoreFailingMessages = true;   // le shell signe seul : aucune pile n'est visée
