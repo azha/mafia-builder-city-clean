@@ -1924,7 +1924,7 @@ namespace MafiaCleanCity.Operational.Tests
                 {
                     Assert.AreEqual(2, recues.Count, "deux POST reçus");
                     Assert.IsTrue(System.Guid.TryParse(recues[0], out _), "la clé envoyée est un UUID");
-                    Assert.AreEqual(recues[0], recues[1], "même `Idempotency-Key` sur le fil");
+                    Assert.AreEqual(recues[0], recues[1], "même clé d'idempotence sur le fil");
                 }
             }
         }
