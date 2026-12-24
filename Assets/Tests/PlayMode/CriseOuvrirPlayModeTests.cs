@@ -256,8 +256,8 @@ namespace MafiaCleanCity.CityMap.Tests
         private static (int, string) Code(int code) => (code, "");
 
         /// <summary>Un « back » local : « MÉTHODE chemin » → SUITE de (code, corps), la dernière se répète ; route inconnue ⇒ 503.
-        /// La route `lente` répond après 600 ms. Pose l'adresse : à appeler AVANT `Monter` (le client la fige à la naissance).</summary>
-        private void Servir(Dictionary<string, (int, string)[]> routes, string lente = null)
+        /// Les routes `lentes` répondent après 600 ms. Pose l'adresse : à appeler AVANT `Monter` (le client la fige à la naissance).</summary>
+        private void Servir(Dictionary<string, (int, string)[]> routes, params string[] lentes)
         {
             LogAssert.ignoreFailingMessages = true;
             if (ecouteur != null) ecouteur.Close();
@@ -281,7 +281,7 @@ namespace MafiaCleanCity.CityMap.Tests
                     string cle = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
                     int rang;
                     lock (appels) { appels.TryGetValue(cle, out rang); appels[cle] = rang + 1; }
-                    if (cle == lente) System.Threading.Thread.Sleep(600);   // fil du serveur, déjà réarmé
+                    if (lentes.Contains(cle)) System.Threading.Thread.Sleep(600);   // fil du serveur, déjà réarmé
                     (int code, string corps) = routes.TryGetValue(cle, out (int, string)[] suite) ? suite[System.Math.Min(rang, suite.Length - 1)] : (503, "");
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
                     ctx.Response.StatusCode = code;
@@ -370,7 +370,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Servir(new Dictionary<string, (int, string)[]>
             {
                 [RouteEtat] = new[] { EtatServi("mounting", "warning") }, [RouteTableau] = new[] { Code(404) }, [RouteOuvrir] = new[] { Code(200) },
-            }, lente: RouteOuvrir);
+            }, RouteOuvrir, RouteEtat);
             CompressionScreenController e = Monter();
             yield return Charger(e);
 
@@ -383,9 +383,12 @@ namespace MafiaCleanCity.CityMap.Tests
             LongPressButton bouton = e.BoutonOuvrir;
             bouton.SimulateCompletedLongPress();
             yield return null;
-            bouton.SimulateCompletedLongPress();
+            bouton.SimulateCompletedLongPress();   // pendant le POST
+            yield return Attendre(() => Compte(RouteEtat) == 2, "la relecture a commencé");
+            Assert.AreEqual(avant, e.RendusEffectues, "précondition : la relecture n'est pas finie");
+            bouton.SimulateCompletedLongPress();   // pendant la RELECTURE
             yield return AttendreUnRendu(e, avant);
-            Assert.AreEqual(1, Compte(RouteOuvrir), "deux appuis longs pendant un appel lent : une requête");
+            Assert.AreEqual(1, Compte(RouteOuvrir), "appuis pendant le POST puis pendant la relecture : une requête");
             Assert.AreEqual(2, Compte(RouteEtat), "on relit toujours");
 
             avant = e.RendusEffectues;
@@ -454,6 +457,32 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(e.Tableau);
             Assert.IsEmpty(Noms(e, "Pb_"), "semaine close : l'ancien tableau disparaît");
             Assert.IsFalse(Note(e).gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator HO7_Decision_DoubleToucher_UneSeuleRequete()
+        {
+            const string route = "POST /v1/compression/board/problems/p1/decide";
+            Servir(new Dictionary<string, (int, string)[]>
+            {
+                [RouteEtat] = new[] { EtatServi("compression_active", "active") }, [RouteTableau] = new[] { TableauGarni },
+                [route] = new[] { (200, Corps("\"choice\":\"skip\",\"decisions_used\":1,\"decisions_remaining\":2,\"revealed_secondary\":false,\"finalized\":false")) },
+            }, route);
+            CompressionScreenController e = Monter();
+            yield return Charger(e);
+
+            int avant = e.RendusEffectues;
+            Button passer = e.GetComponentsInChildren<Button>(false).Single(b => b.name == "G_skip");
+            passer.onClick.Invoke();
+            yield return null;
+            passer.onClick.Invoke();
+            yield return AttendreUnRendu(e, avant);
+            Assert.AreEqual(1, Compte(route), "le back consomme la décision avant de refuser : un double toucher n'en envoie qu'une");
+
+            avant = e.RendusEffectues;
+            e.GetComponentsInChildren<Button>(false).Single(b => b.name == "G_skip").onClick.Invoke();
+            yield return AttendreUnRendu(e, avant);
+            Assert.AreEqual(2, Compte(route), "contrôle positif : après la relecture, un toucher compte");
         }
 
         [UnityTest]

@@ -7,7 +7,7 @@ using TMPro;
 
 namespace MafiaCleanCity.CoreLoops.Compression
 {
-    // ⑭ LA SEMAINE DE COMPRESSION — le tableau des problèmes, le budget de décisions, le report.
+    // ⑭ LA SEMAINE DE COMPRESSION — le tableau des problèmes, le budget de décisions, l'ouverture.
     //
     // MATIÈRE — les 5 routes joueur mesurées le 2026-09-02, réparties sur QUATRE contrôleurs et
     // toutes sous `JwtAuthGuard` : `compression/state` · `compression/board` ·
