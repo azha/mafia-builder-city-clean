@@ -37,6 +37,9 @@ namespace MafiaCleanCity.CitySim.Inspection
     // queue state »). 0 file ouverte ⇒ l'état vide (S12-d, la police n'a pas encore ouvert) ;
     // ≥ 1 ⇒ le registre, où une ligne sans file (404 isolé) se montre éteinte plutôt qu'absente.
     //
+    // ★ R4 (user, 24/12 — amende le « registre de 18 lignes » du 11/11, TD-879) : un district à file vide, en régime nominal et sans
+    // origine n'a plus sa ligne ; tous ceux-là tiennent en UNE phrase sous les autres. Détaillés + repliés = 18.
+    //
     // ★ D3 (fermé le 2026-09-22) — le dépôt (#33 « LE COUP FOURRÉ — on leur donne un os à
     // ronger ») : un FAUX signalement (`FALSE_REPORT`) sur un bâtiment POSSÉDÉ (l'uuid que la route
     // accepte, `inspection.controller.ts:154-160`), pris dans `me/buildings`. Le prix n'est pas une
@@ -71,7 +74,8 @@ namespace MafiaCleanCity.CitySim.Inspection
         public string TexteDuVide => videTexte != null && videTexte.gameObject.activeSelf ? videTexte.text : "";
         /// <summary>⛔ Réservé aux tests hors réseau : le client des files, pour lui poser `InspectionClient.ReponsePourTest`.</summary>
         public InspectionClient ClientPourTest { get { Init(); return client; } }
-        public int LignesRendues { get; private set; }             // les lignes du registre effectivement dessinées
+        public int LignesRendues { get; private set; }             // les lignes DÉTAILLÉES du registre effectivement dessinées
+        public int DistrictsReplies { get; private set; }          // les districts dits par la seule ligne repliée (R4)
         public BatimentPossedeDto Cible { get; private set; }      // le bâtiment que le dépôt vise (#33 « SUR »)
         public RapportData DernierRapport { get; private set; }
         public bool EtatVide { get; private set; }
@@ -137,6 +141,7 @@ namespace MafiaCleanCity.CitySim.Inspection
         private RectTransform fenetre, contenu;
         private TextMeshProUGUI jourDuRegistre;
         private GameObject enteteOrigines;   // la seconde ligne de l'en-tête, montrée seulement quand un rang a des origines
+        private GameObject enteteColonnes, filetDesColonnes;   // éteints quand les 18 districts sont repliés : aucune colonne à nommer
         /// <summary>Le jour de jeu, PRÊTÉ par le shell (seul lecteur de l'horloge, garde H4) comme à ㉒ ; null ⇒ pas de date (jamais un jour inventé).
         /// L'heure « 12H » de la maquette n'est servie nulle part : elle n'est pas posée.</summary>
         public System.Func<int?> JourServi;
@@ -206,7 +211,7 @@ namespace MafiaCleanCity.CitySim.Inspection
             Rendre();
         }
 
-        /// <summary>Les 18 files, dans l'ordre des districts. Un 200 `EMPTY` est une file VIDE et se rend en ligne « VIDE » (TD-879). Un 404
+        /// <summary>Les 18 files, dans l'ordre des districts. Un 200 `EMPTY` est une file VIDE, dite « vide » et jamais tue (TD-879, ligne ou repli : `Repliable`). Un 404
         /// reste « pas de file » (un ÉTAT, S12-d) et n'est JAMAIS traduit en file vide : il peut aussi vouloir dire « pas de profil », par un
         /// corps indiscernable (TD-1010, ruling f2 11/11). Tout autre code = une panne, et l'écran le dira.</summary>
         private IEnumerator LireLesFiles(string bearer)
@@ -285,10 +290,18 @@ namespace MafiaCleanCity.CitySim.Inspection
             for (int i = corps.childCount - 1; i >= 0; i--)
                 UnityEngine.Object.Destroy(corps.GetChild(i).gameObject);
             LignesRendues = 0;
+            DistrictsReplies = 0;
             EtatVide = FilesOuvertes == 0;
+            // la partition AVANT le support : sa hauteur dépend de ce qu'il reste de lignes détaillées
+            if (!EtatVide)
+                for (int i = 0; i < NombreDeDistricts; i++)
+                    if (Repliable(Files[i])) DistrictsReplies++;
+            bool toutReplie = DistrictsReplies == NombreDeDistricts;
+            enteteColonnes.SetActive(!toutReplie);
+            filetDesColonnes.SetActive(!toutReplie);
             enteteOrigines.SetActive(false);   // éteinte avant tout retour : jamais « ORIGINES » au-dessus d'un registre qui n'en a plus
             // F1 (juge d'ensemble r2) : l'état vide est une fiche sous un registre court (cadres 33-35) — le liège y est borné en px CSS, la scène reste au-dessus ;
-            // le registre de 18 lignes (cadre 32) commence à une hauteur fixe en px CSS (`PoserLeSupport`).
+            // le registre à lignes détaillées (cadre 32) commence à une hauteur fixe en px CSS (`PoserLeSupport`).
             PoserLeSupport();
             foreach (System.Action poser in motsPoses) poser();
             DaterLeRegistre(true);
@@ -305,7 +318,7 @@ namespace MafiaCleanCity.CitySim.Inspection
                 // qu'aucune file n'est ouverte » était FAUX au-dessus d'un DÉPOSER actif (D3) — REMPLACÉE par une phrase vraie avec le
                 // dépôt offert. (Le dépôt reste tel que D3 le prévoit — décision de registre du 22/09, rappelée par f2 le 26/09.)
                 // TD-879, énoncé daté LEVÉ le 12/11 (créneau, pile de dev 8d0184a4) : un compte frais reçoit désormais 18 × 200 EMPTY (mesuré : `FilesVides == 18`), la
-                // ville vide est le registre de 18 lignes « VIDE ». La phrase « La police n'a pas encore ouvert ses files… » est RETIRÉE (ruling f2 11/11) : cette branche
+                // ville vide est le registre, ses 18 districts repliés en une phrase (R4). La phrase « La police n'a pas encore ouvert ses files… » est RETIRÉE (ruling f2 11/11) : cette branche
                 // n'est plus atteinte que par des 404 dont la cause n'est pas dite (TD-1010), et l'écran n'en affirme plus rien.
                 videTexte.text = DerniereErreur == null
                     ? Libelle.Gabarit("inspection.vide.aucune_inspection_en_cours", "Aucune inspection en cours.")
@@ -317,9 +330,11 @@ namespace MafiaCleanCity.CitySim.Inspection
             bool desOrigines = false;
             for (int id = 1; id <= NombreDeDistricts; id++)
             {
-                desOrigines |= Ligne(corps, id, NomDuDistrict(id), Files[id - 1]);
+                if (Repliable(Files[id - 1])) continue;
                 LignesRendues++;
+                desOrigines |= Ligne(corps, id, LignesRendues, NomDuDistrict(id), Files[id - 1]);
             }
+            if (DistrictsReplies > 0) LigneRepliee(corps, DistrictsReplies);
             enteteOrigines.SetActive(desOrigines);
             piedTexte.text = pied;
             RendreDepot();
@@ -372,7 +387,7 @@ namespace MafiaCleanCity.CitySim.Inspection
 
         private void EnTete(Transform parent)
         {
-            GameObject l = RangDEnTete("EnTete", parent, 2f);
+            GameObject l = enteteColonnes = RangDEnTete("EnTete", parent, 2f);
             TextMeshProUGUI Titre(Transform rang, string nom, string mot, float flexible, float fixe)
             {
                 TextMeshProUGUI col = Colonne(rang, nom, "", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, flexible, fixe);
@@ -405,10 +420,35 @@ namespace MafiaCleanCity.CitySim.Inspection
             col.characterSpacing = 10f;
         }
 
+        /// <summary>R4 : le district qui n'a rien à montrer — une file SERVIE, vide, nominale, sans origine (la règle de `Ligne` : `Origines`).
+        /// Sans file (404, panne) ce n'est pas « vide » (TD-1010) : la ligne reste.</summary>
+        private static bool Repliable(FileData f) =>
+            f != null && f.queue_load == "EMPTY" && f.dispatcher_regime == "NOMINAL" && Origines(f.type_distribution).Length == 0;
+
+        /// <summary>La phrase des districts repliés, après les lignes détaillées. Non touchable : un district absent est vide, rien à déplier.</summary>
+        private static void LigneRepliee(Transform parent, int n)
+        {
+            string phrase = n == NombreDeDistricts
+                ? Libelle.Gabarit("inspection.bloc.n_districts_file_vide",
+                    "{n, plural, one {# district\u00a0: file vide, régime nominal} other {# districts\u00a0: file vide, régime nominal}}", Params("n", n))
+                : Libelle.Gabarit("inspection.bloc.n_autres_districts_file_vide",
+                    "{n, plural, one {# autre district\u00a0: file vide, régime nominal} other {# autres districts\u00a0: file vide, régime nominal}}", Params("n", n));
+            GameObject r = Bloc("Repli", parent, true, 0f);
+            var g = r.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            g.childForceExpandWidth = false;
+            g.padding = new RectOffset((int)Px(3f), (int)Px(3f), (int)Px(RetraitHautDuRangCss), (int)Px(1f));
+            TextMeshProUGUI t = Colonne(r.transform, "Phrase", phrase, Px(CorpsDuRegistreCss), EncreDuRegistre, 1f, 0f);
+            t.font = PapiersDePolice.Mono(false);
+            t.fontStyle = FontStyles.UpperCase;
+            t.alignment = TextAlignmentOptions.TopLeft;
+            t.enableWordWrapping = true;
+            t.raycastTarget = false;
+        }
+
         /// <summary>Une ligne du registre : le nom, la charge, le régime ; ses origines, s'il y en a, dans un rang FRÈRE `O_{id}` juste après (`L_{id}` garde ses
-        /// colonnes en enfants directs). Une ligne SANS file (404 isolé) reste à sa place, éteinte : le registre a 18 lignes ou il n'existe pas.
-        /// Rend vrai si le rang a des origines.</summary>
-        private bool Ligne(Transform parent, int id, string nom, FileData f)
+        /// colonnes en enfants directs). Une ligne SANS file (404 isolé) reste à sa place, éteinte, dans l'ordre des districts.
+        /// `rang` : la position RENDUE (à partir de 1), qui seule porte le zébrage. Rend vrai si le rang a des origines.</summary>
+        private bool Ligne(Transform parent, int id, int rang, string nom, FileData f)
         {
             GameObject l = Bloc($"L_{id}", parent, true, Px(4f));
             var g = l.GetComponent<HorizontalOrVerticalLayoutGroup>();
@@ -417,7 +457,7 @@ namespace MafiaCleanCity.CitySim.Inspection
             g.padding = new RectOffset((int)Px(3f), (int)Px(3f), (int)Px(RetraitHautDuRangCss), (int)Px(1f));
             l.AddComponent<LayoutElement>().minHeight = Px(RangCibleCss);
             bool tendu = f != null && (f.dispatcher_regime == "SURGE" || f.dispatcher_regime == "BACKLOGGED");
-            Zebrer(l, id);
+            Zebrer(l, rang);
 
             TMP_FontAsset mono = PapiersDePolice.Mono(false);
             Color encre = f == null ? EncreFaibleDuRegistre : EncreDuRegistre;
@@ -444,18 +484,18 @@ namespace MafiaCleanCity.CitySim.Inspection
 
             string origines = f == null ? "" : Origines(f.type_distribution);
             if (origines.Length == 0) return false;
-            LigneDesOrigines(parent, id, origines);
+            LigneDesOrigines(parent, id, rang, origines);
             return true;
         }
 
         /// <summary>La seconde ligne d'un rang : les origines sur toute la largeur, même zébrage que leur `L_{id}`, sans retrait vertical.</summary>
-        private static void LigneDesOrigines(Transform parent, int id, string origines)
+        private static void LigneDesOrigines(Transform parent, int id, int rang, string origines)
         {
             GameObject o = Bloc($"O_{id}", parent, true, 0f);
             var g = o.GetComponent<HorizontalOrVerticalLayoutGroup>();
             g.childForceExpandWidth = false;
             g.padding = new RectOffset((int)Px(3f), (int)Px(3f), 0, 0);
-            Zebrer(o, id);
+            Zebrer(o, rang);
             TextMeshProUGUI t = Colonne(o.transform, "Origines", origines, Px(CorpsDuRegistreCss), EncreDesOrigines, 1f, 0f);
             t.font = PapiersDePolice.Mono(false);
             t.fontStyle = FontStyles.UpperCase;
@@ -463,12 +503,13 @@ namespace MafiaCleanCity.CitySim.Inspection
             t.enableWordWrapping = true;
         }
 
-        /// <summary>Le zébrage : les bandes du papier listing, un DISTRICT sur deux (`.lg:nth-child(odd)`), quel que soit son contenu — le rang du district, pas l'index de fratrie.</summary>
-        private static void Zebrer(GameObject rang, int id)
+        /// <summary>Le zébrage : les bandes du papier listing, une ligne détaillée sur deux (`.lg:nth-child(odd)`) — la position RENDUE, pas l'identifiant du
+        /// district (R4 en replie) ni l'index de fratrie (les `O_*` s'intercalent).</summary>
+        private static void Zebrer(GameObject bande, int rang)
         {
-            if (id % 2 == 0) return;
-            rang.AddComponent<CanvasRenderer>();
-            Image zebre = rang.AddComponent<Image>(); zebre.color = ZebrageDuRegistre; zebre.raycastTarget = false;
+            if (rang % 2 == 0) return;
+            bande.AddComponent<CanvasRenderer>();
+            Image zebre = bande.AddComponent<Image>(); zebre.color = ZebrageDuRegistre; zebre.raycastTarget = false;
         }
 
         /// <summary>Les six origines qui remplissent la file, celles qui sont PRÉSENTES seulement,
@@ -566,7 +607,7 @@ namespace MafiaCleanCity.CitySim.Inspection
             jourDuRegistre.margin = new Vector4(0f, 0f, Px(2f), Px(5f));
             Regle(papier.transform, Px(2f), EncreDuRegistre);
             EnTete(papier.transform);
-            Regle(papier.transform, Px(1f), Color.Lerp(Papier, EncreDuRegistre, 0.2f));   // `.cols` : filet fin #1f2a2433
+            filetDesColonnes = Regle(papier.transform, Px(1f), Color.Lerp(Papier, EncreDuRegistre, 0.2f));   // `.cols` : filet fin #1f2a2433
             GameObject c = Bloc("Corps", papier.transform, false, 0f);
             corps = (RectTransform)c.transform;
             Regle(papier.transform, Px(2f), EncreDuRegistre);
@@ -677,11 +718,11 @@ namespace MafiaCleanCity.CitySim.Inspection
             return valeur;
         }
 
-        /// <summary>Le liège suit l'état : borné à 400 px CSS à l'état vide ; sinon il commence avec le papier du registre, à `HautDuRegistreCss` du haut.
+        /// <summary>Le liège suit l'état : borné à 400 px CSS quand aucune ligne détaillée n'est rendue (état vide, ou 18 districts repliés) ; sinon il commence avec le papier du registre, à `HautDuRegistreCss` du haut.
         /// La pile suit (`ReserveDeBande`).</summary>
         private void PoserLeSupport()
         {
-            if (EtatVide) { decorPose.FixerLaHauteurDuSupport(DecorsDeScene.HauteurSupportInspectionVideCss); return; }
+            if (EtatVide || DistrictsReplies == NombreDeDistricts) { decorPose.FixerLaHauteurDuSupport(DecorsDeScene.HauteurSupportInspectionVideCss); return; }
             float h = ((RectTransform)decorPose.transform).rect.height, e = decorPose.Echelle;
             if (h < 1f || e <= 1e-4f) return;
             decorPose.FixerLaHauteurDuSupport(h / e - DecorsDeScene.HautDuRegistreCss);
@@ -707,13 +748,14 @@ namespace MafiaCleanCity.CitySim.Inspection
         }
 
         /// <summary>Un filet du registre : une barre d'encre pleine largeur de la colonne.</summary>
-        private static void Regle(Transform parent, float epaisseur, Color encre)
+        private static GameObject Regle(Transform parent, float epaisseur, Color encre)
         {
             GameObject go = new GameObject("Regle", typeof(RectTransform));
             go.transform.SetParent(parent, false);
             Image im = go.AddComponent<Image>(); im.color = encre; im.raycastTarget = false;
             LayoutElement le = go.AddComponent<LayoutElement>();
             le.minHeight = le.preferredHeight = epaisseur; le.flexibleHeight = 0f;
+            return go;
         }
 
         private static Sprite spritePerforation;

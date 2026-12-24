@@ -14,7 +14,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
     // ⑮ — D2 (le registre des 18) et D3 (le dépôt), fermés le 2026-09-22.
     //
     // ⛔ CE QUE CES TESTS PROUVENT, ET CE QU'ILS NE PROUVENT PAS. Ils lisent l'ÉTAT du contrôleur après
-    // son rendu (18 lignes, 18 files ouvertes, un prix lu dans la réponse) — jamais un pixel. La
+    // son rendu (lignes détaillées + districts repliés = 18, 18 files ouvertes, un prix lu dans la réponse) — jamais un pixel. La
     // planche, elle, reste prise par `PlancheEcransCapturePlayModeTests` (catégorie PhotoPlanche),
     // sur le compte de capture, dans le créneau du juge.
     //
@@ -110,22 +110,22 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                 "dispatch de 12 h ? S12-d — au 2026-11-11, sur le back servi, une pile neuve rend 18 × 404 ; le back TD-879 de BACK-2 y rend " +
                 "18 × 200 EMPTY — ni l'un ni l'autre n'est un défaut du client)");
             Assert.IsFalse(ecran.EtatVide, "18 files ouvertes et l'écran se dit vide");
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues,
-                "le registre n'a pas 18 lignes — avant D2, il en avait UNE, toujours le district 1");
+            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues + ecran.DistrictsReplies,
+                "le registre ne dit pas ses 18 districts (détaillés + repliés) — avant D2, il n'en disait qu'UN, toujours le district 1");
             for (int k = 0; k < ecran.Files.Length; k++)
                 Assert.IsNotNull(ecran.Files[k], $"district {k + 1} : file absente alors que le registre est ouvert");
         }
 
         // ═══ TD-879 (design `Tools/td-879-inspection-vide/DESIGN.md` v3.1, ruling f2 11/11) ═════════════════════════════════════
         // `Registre_CompteFrais_RienNullePart_18Fois404` est REMPLACÉ par deux propriétés disjointes : (i) le 200 EMPTY (back TD-879 de
-        // BACK-2) rend 18 lignes « VIDE » ; (ii) le 404 (back servi) garde l'état vide d'aujourd'hui, avec le DÉTECTEUR de l'énoncé daté.
+        // BACK-2) rend 18 districts vides (depuis R4 : une phrase, plus 18 lignes) ; (ii) le 404 (back servi) garde l'état vide d'aujourd'hui, avec le DÉTECTEUR de l'énoncé daté.
         // Un 404 n'est JAMAIS traduit en file vide : « pas de file » et « pas de profil » sont indiscernables par ce qui est servi (TD-1010).
 
         private GameObject canevasGo;
 
         private void NettoyerLeCanevas() { if (canevasGo != null) Object.Destroy(canevasGo); canevasGo = null; }
 
-        /// <summary>L'écran sous un Canvas propre (sa mise en page vit sous `host`, ses lignes `L_1..L_18` y sont cherchables), les 18 files
+        /// <summary>L'écran sous un Canvas propre (sa mise en page vit sous `host`, ses lignes `L_{id}` y sont cherchables), les 18 files
         /// servies par le seam (statut, corps) — les noms des districts et les bâtiments restent ceux de la pile (route publique / dépôt).</summary>
         private IEnumerator MonterAvecDesFiles(System.Func<int, (long, string)> files)
         {
@@ -156,8 +156,8 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
 
         /// <summary>Le corps 200 d'une file — la forme RECOPIÉE du back (`inspection.projection.service.ts:97-155` @3bb33665 ; clés racine épinglées par
         /// `15_17_police.parcours.spec.ts:198-200`) : une file vide est `EMPTY` / `NOMINAL` / toutes bandes `NONE`.</summary>
-        private static string CorpsFile(int id, string charge, string programmee = "NONE") =>
-            "{\"payload\":{\"data\":{\"district\":\"district-" + id + "\",\"queue_load\":\"" + charge + "\",\"dispatcher_regime\":\"NOMINAL\","
+        private static string CorpsFile(int id, string charge, string programmee = "NONE", string regime = "NOMINAL") =>
+            "{\"payload\":{\"data\":{\"district\":\"district-" + id + "\",\"queue_load\":\"" + charge + "\",\"dispatcher_regime\":\"" + regime + "\","
             + "\"severity_distribution\":{\"LOW\":\"NONE\",\"MEDIUM\":\"NONE\",\"HIGH\":\"NONE\",\"CRITICAL\":\"NONE\"},"
             + "\"type_distribution\":{\"SCHEDULED\":\"" + programmee + "\",\"INFORMANT\":\"NONE\",\"FALSE_REPORT\":\"NONE\",\"GENUINE_REPORT\":\"NONE\",\"CASCADE\":\"NONE\",\"FORENSIC\":\"NONE\"}}}}";
 
@@ -167,9 +167,42 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
         private const string Corps404SansProfil = "{\"payload\":{\"error\":{\"code\":\"RESOURCE_NOT_FOUND\",\"message\":\"No player profile for this account.\",\"user_facing_i18n_key\":\"error.resource.not_found\"}}}";
         private const string Corps500 = "{\"payload\":{\"error\":{\"code\":\"INTERNAL_ERROR\",\"message\":\"boom\"}}}";
 
-        /// <summary>(i) — le 200 EMPTY (back TD-879) ⇒ 18 lignes « VIDE » au format du cadre 32 (VIDE / NOMINAL / —), pas de fiche d'état vide.</summary>
+        // ═══ R4 — les districts à file vide, régime nominal et sans origine tiennent en une phrase ═══════════════════════════════
+
+        private static string PhraseAttendue(int n)
+        {
+            var p = new System.Collections.Generic.Dictionary<string, string> { { "n", n.ToString() } };
+            return n == InspectionScreenController.NombreDeDistricts
+                ? MafiaCleanCity.Tests.ValeurAttendue.Cle("inspection.bloc.n_districts_file_vide",
+                    "{n, plural, one {# district\u00a0: file vide, régime nominal} other {# districts\u00a0: file vide, régime nominal}}", p)
+                : MafiaCleanCity.Tests.ValeurAttendue.Cle("inspection.bloc.n_autres_districts_file_vide",
+                    "{n, plural, one {# autre district\u00a0: file vide, régime nominal} other {# autres districts\u00a0: file vide, régime nominal}}", p);
+        }
+
+        /// <summary>Le registre replié : `attendus` districts dans la phrase (la DERNIÈRE de `Corps`, non touchable, ≥ 9 CSS), les autres en lignes ;
+        /// l'en-tête de colonnes montré si et seulement s'il reste une ligne. `attendus` = 0 ⇒ aucune phrase.</summary>
+        private void VerifierLeRepli(InspectionScreenController ecran, int attendus)
+        {
+            int lignes = InspectionScreenController.NombreDeDistricts - attendus;
+            Assert.AreEqual(attendus, ecran.DistrictsReplies, "districts repliés");
+            Assert.AreEqual(lignes, ecran.LignesRendues, "lignes détaillées");
+            Assert.AreEqual(lignes, Rangs("L_").Length, "rangs `L_*` sous `Corps`");
+            Assert.AreEqual(lignes > 0, Papier().Find("EnTete").gameObject.activeSelf, "en-tête de colonnes");
+            Transform[] replis = Rangs("Repli");
+            Assert.AreEqual(attendus > 0 ? 1 : 0, replis.Length, "une seule phrase repliée, ou aucune");
+            if (attendus == 0) return;
+            Transform corps = Papier().Find("Corps");
+            Assert.AreEqual(corps.childCount - 1, replis[0].GetSiblingIndex(), "la phrase vient après les lignes détaillées");
+            var t = replis[0].Find("Phrase").GetComponent<TMPro.TextMeshProUGUI>();
+            Assert.AreEqual(PhraseAttendue(attendus), t.text);
+            Assert.GreaterOrEqual(t.fontSize, 9f * UnitesParCss - 0.01f, "≥ 9 CSS");
+            Assert.IsFalse(t.raycastTarget, "non touchable : un district absent est vide, rien à déplier");
+            Assert.IsNull(replis[0].GetComponentInChildren<UnityEngine.UI.Selectable>(true), "aucun geste");
+        }
+
+        /// <summary>R4-1 (i) — le 200 EMPTY (back TD-879) sur les 18 ⇒ aucune ligne détaillée, une phrase, pas de fiche d'état vide.</summary>
         [UnityTest]
-        public IEnumerator Registre_DixHuitLignesVides_SurLe200Vide()
+        public IEnumerator Registre_DixHuitDistrictsReplies_SurLe200Vide()
         {
             yield return MonterAvecDesFiles(id => (200, CorpsFile(id, "EMPTY")));
             var ecran = ecranCourant;
@@ -178,15 +211,69 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual(0, ecran.Files404);
             Assert.IsNull(ecran.DerniereErreur, $"aucune panne : {ecran.DerniereErreur}");
             Assert.IsFalse(ecran.EtatVide, "une ville vide servie en 200 n'est pas « rien nulle part »");
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues, "le registre a ses 18 lignes");
+            VerifierLeRepli(ecran, InspectionScreenController.NombreDeDistricts);
             Assert.AreEqual("", ecran.TexteDuVide, "aucune fiche d'état vide au-dessus du registre");
-            string vide = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.ChargeDeLaFile, "EMPTY");
-            string[] charges = ChargesRendues();
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, charges.Length, "anti-vacuité : 18 colonnes « Charge » lues");
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, charges.Count(c => c == vide), $"18 lignes disent « {vide} » (le cadre 32 : VIDE)");
         }
 
-        /// <summary>(ii) — le back SERVI, compte frais réel : depuis le 12/11 (pile de dev 8d0184a4) il sert 18 × 200 EMPTY ⇒ le registre de 18 lignes « VIDE », aucune fiche
+        /// <summary>R4-2 — 3 files chargées, 1 vide en SURGE, 1 en 404, 13 vides ⇒ 5 lignes dans l'ordre des districts et « 13 autres districts ».
+        /// Les identifiants sont choisis pour que le zébrage par POSITION diffère du zébrage par identifiant.</summary>
+        [UnityTest]
+        public IEnumerator R4_2_CinqLignesEtTreizeAutres_ZebrageParPositionRendue()
+        {
+            yield return MonterAvecDesFiles(id =>
+                id == 2 || id == 4 || id == 7 ? (200, CorpsFile(id, "LIGHT"))
+                : id == 9 ? (200, CorpsFile(id, "EMPTY", "NONE", "SURGE"))
+                : id == 12 ? (404, Corps404FilePasSemee)
+                : (200, CorpsFile(id, "EMPTY")));
+            VerifierLeRepli(ecranCourant, 13);
+            Transform[] lignes = Rangs("L_");
+            CollectionAssert.AreEqual(new[] { "L_2", "L_4", "L_7", "L_9", "L_12" }, lignes.Select(l => l.name).ToArray());
+            for (int i = 0; i < lignes.Length; i++)
+                Assert.AreEqual(i % 2 == 0, lignes[i].GetComponent<UnityEngine.UI.Image>() != null, lignes[i].name + " : zébrage par position rendue");
+        }
+
+        /// <summary>R4, n = 1 — 17 chargées et 1 vide ⇒ le singulier.</summary>
+        [UnityTest]
+        public IEnumerator R4_UnSeulDistrictReplie_LeSingulier()
+        {
+            yield return MonterAvecDesFiles(id => (200, CorpsFile(id, id == 5 ? "EMPTY" : "LIGHT")));
+            VerifierLeRepli(ecranCourant, 1);
+        }
+
+        /// <summary>18 repliés → 3 chargées → 18 repliés : en-tête, compteurs et liège reviennent à chaque fois. Banc de 1200 : le liège normal (≈ 555 CSS)
+        /// s'y distingue du court (400), ce qu'il ne fait pas à 960 (≈ 422).</summary>
+        [UnityTest]
+        public IEnumerator R4_Transition_ToutReplie_TroisChargees_ToutReplie()
+        {
+            float hautAvant = ShellChrome.TopInsetPx, basAvant = ShellChrome.BottomInsetPx;
+            var banc = new BancVide(1200);
+            try
+            {
+                var ecran = MonterSurBanc(banc);
+                float courtPx = DecorsDeScene.HauteurSupportInspectionVideCss * BancVide.W / 300f;
+                foreach (int chargees in new[] { 0, 3, 0 })
+                {
+                    yield return Repeindre(ecran, banc, DixHuitFiles(id => FileDe(id <= chargees ? "LIGHT" : "EMPTY", "NOMINAL", "NONE")));
+                    yield return null;   // `LateUpdate` repose le support
+                    Reconstruire(banc);
+                    VerifierLeRepli(ecran, InspectionScreenController.NombreDeDistricts - chargees);
+                    var filet = Papier().GetChild(Papier().Find("EnTeteOrigines").GetSiblingIndex() + 1);
+                    Assert.AreEqual(chargees > 0, filet.gameObject.activeSelf, "le filet des colonnes suit l'en-tête");
+                    var c = new Vector3[4]; ((RectTransform)host.transform.Find("Decor/Support")).GetWorldCorners(c);
+                    float liege = banc.YDepuisLeBas(c[1]) - banc.YDepuisLeBas(c[0]);
+                    if (chargees == 0) Assert.AreEqual(courtPx, liege, 3f, "aucune ligne détaillée : la hauteur courte");
+                    else Assert.Greater(liege, courtPx + 100f, "des lignes détaillées : la hauteur du registre");
+                }
+            }
+            finally
+            {
+                ShellChrome.PublierInsets(hautAvant, basAvant);
+                if (host != null) Object.DestroyImmediate(host);
+                banc.Dispose();
+            }
+        }
+
+        /// <summary>(ii) — le back SERVI, compte frais réel : depuis le 12/11 (pile de dev 8d0184a4) il sert 18 × 200 EMPTY ⇒ le registre, ses 18 districts repliés (R4), aucune fiche
         /// d'état vide. (Jusqu'au 11/11 il servait 18 × 404 et ce test était le DÉTECTEUR de l'énoncé daté TD-879 : il a rougi au créneau du 12/11, la phrase de la
         /// police est retirée.) Si la pile resservait des 404 ici, `Files404 == 0` le dirait.</summary>
         [UnityTest]
@@ -201,7 +288,8 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual(0, ecran.Files404, "un compte frais ne reçoit plus de 404 sur le back servi (TD-879)");
             Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.FilesVides, "un compte frais : 18 × 200 EMPTY sur le back servi");
             Assert.IsFalse(ecran.EtatVide, "une ville vide servie en 200 n'est pas « rien nulle part »");
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.LignesRendues, "le registre a ses 18 lignes");
+            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecran.DistrictsReplies, "18 districts repliés");
+            Assert.AreEqual(0, ecran.LignesRendues, "aucune ligne détaillée");
             Assert.AreEqual("", ecran.TexteDuVide, "aucune fiche d'état vide au-dessus du registre");
         }
 
@@ -212,6 +300,9 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
         {
             yield return MonterAvecDesFiles(_ => (404, Corps404FilePasSemee));
             Assert.IsTrue(ecranCourant.EtatVide);
+            Assert.AreEqual(0, ecranCourant.DistrictsReplies, "R4-4 : 18 × 404 ⇒ zéro replié");
+            Assert.AreEqual(0, ecranCourant.LignesRendues);
+            Assert.AreEqual(0, Rangs("Repli").Length, "R4-4 : aucune phrase repliée");
             Assert.AreEqual(MafiaCleanCity.Tests.ValeurAttendue.Cle("inspection.vide.aucune_inspection_en_cours", "Aucune inspection en cours."), ecranCourant.TexteDuVide);
             StringAssert.DoesNotContain("police", ecranCourant.TexteDuVide);
             Nettoyer();
@@ -232,6 +323,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                 Assert.AreEqual(0, e.FilesVides, "un 404 n'est JAMAIS une file vide (réintroduire « 404 ⇒ FileVide » ferait mentir l'écran à un compte sans profil)");
                 Assert.IsTrue(e.EtatVide);
                 Assert.AreEqual(0, e.LignesRendues);
+                Assert.AreEqual(0, e.DistrictsReplies, "un 404 n'est jamais replié");
                 Nettoyer();
             }
             yield return MonterAvecDesFiles(_ => (500, Corps500));
@@ -243,13 +335,15 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecranCourant.FilesVides, "CONTRÔLE POSITIF : le 200 EMPTY ⇒ 18 files vides");
             Assert.AreEqual(0, ecranCourant.Files404, "CONTRÔLE POSITIF : aucun 404");
             Assert.IsFalse(ecranCourant.EtatVide, "CONTRÔLE POSITIF : le registre s'ouvre");
+            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecranCourant.DistrictsReplies, "CONTRÔLE POSITIF : et les 18 sont repliés");
         }
 
-        /// <summary>G2 — anti-vacuité de (i) : un registre MIXTE (la distribution du cadre 32 : 10 vides, 8 pleines) rend 10 « VIDE », pas 18.</summary>
+        /// <summary>G2 — un registre MIXTE (la distribution du cadre 32 : 10 vides, 8 pleines) rend 10 « VIDE », pas 18. Les vides portent une origine :
+        /// une file vide qui a quelque chose à montrer garde sa ligne (R4).</summary>
         [UnityTest]
         public IEnumerator G2_RegistreMixte_DixLignesVides_PasDixHuit()
         {
-            yield return MonterAvecDesFiles(id => id <= 10 ? (200, CorpsFile(id, "EMPTY")) : (200, CorpsFile(id, "LIGHT", "SOME")));
+            yield return MonterAvecDesFiles(id => (200, CorpsFile(id, id <= 10 ? "EMPTY" : "LIGHT", "SOME")));
             string vide = MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.ChargeDeLaFile, "EMPTY");
             string[] charges = ChargesRendues();
             Assert.AreEqual(InspectionScreenController.NombreDeDistricts, charges.Length, "18 lignes");
@@ -257,7 +351,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual(10, ecranCourant.FilesVides);
         }
 
-        /// <summary>G3 — ERREUR ≠ VIDE : 18 × 500 ⇒ la fiche dit la panne, jamais une ville vide. CONTRÔLE : 17 EMPTY + 1 × 500 ⇒ le registre de 18 lignes
+        /// <summary>G3 — ERREUR ≠ VIDE : 18 × 500 ⇒ la fiche dit la panne, jamais une ville vide. CONTRÔLE : 17 EMPTY + 1 × 500 ⇒ le registre (la défaillante en ligne, 17 repliés)
         /// ET l'erreur enregistrée (la panne partielle ne bascule pas en fiche).</summary>
         [UnityTest]
         public IEnumerator G3_PanneTotale_DitLaPanne_PannePartielle_GardeLeRegistre()
@@ -273,7 +367,9 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Nettoyer();
 
             yield return MonterAvecDesFiles(id => id == 7 ? (500, Corps500) : (200, CorpsFile(id, "EMPTY")));
-            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecranCourant.LignesRendues, "CONTRÔLE : panne partielle ⇒ les 18 lignes (la défaillante éteinte)");
+            Assert.AreEqual(InspectionScreenController.NombreDeDistricts, ecranCourant.LignesRendues + ecranCourant.DistrictsReplies, "CONTRÔLE : panne partielle ⇒ les 18 districts sont dits");
+            Assert.AreEqual(1, ecranCourant.LignesRendues, "la défaillante garde sa ligne, éteinte");
+            Assert.AreEqual(17, ecranCourant.DistrictsReplies);
             Assert.IsNotNull(ecranCourant.DerniereErreur, "CONTRÔLE : …et la panne est enregistrée");
             Assert.AreEqual(17, ecranCourant.FilesVides);
         }
@@ -458,7 +554,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                 var rt = (RectTransform)host.transform;
                 rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
                 var ecran = host.AddComponent<InspectionScreenController>();
-                ecran.ClientPourTest.ReponsePourTest = id => (200, CorpsFile(id, "EMPTY"));
+                ecran.ClientPourTest.ReponsePourTest = id => (200, CorpsFile(id, "LIGHT"));   // non repliable : 18 rangs sans origines
                 ecran.SetToken("jeton-de-test");
                 yield return AttendreLeRendu(ecran);
                 yield return null; yield return null;
@@ -607,7 +703,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             try
             {
                 var ecran = MonterSurBanc(banc);
-                yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "NOMINAL", "NONE")));
+                yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "BUDGET_CUT", "NONE")));   // non repliable, « 0 » au Compte
                 var longs = new[] { ("Nom", "PLACE DES COMPTES"), ("Charge", "SATURATED"), ("Regime", "BUDGET COUPÉ") };
                 foreach (string rang in new[] { "Corps/L_1", "Corps/L_2" })
                 {
@@ -664,7 +760,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                 int n = InspectionScreenController.NombreDeDistricts;
                 foreach (string bande in new[] { "PREDOMINANT", "NONE", "PREDOMINANT" })
                 {
-                    yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "NOMINAL", bande)));
+                    yield return Repeindre(ecran, banc, DixHuitFiles(_ => FileDe("EMPTY", "BUDGET_CUT", bande)));   // non repliable même sans origine
                     int attendus = bande == "NONE" ? 0 : n;
                     Assert.AreEqual(n, Rangs("L_").Length, bande + " : 18 rangs");
                     Assert.AreEqual(attendus, Rangs("O_").Length, bande + " : rangs d'origines");
