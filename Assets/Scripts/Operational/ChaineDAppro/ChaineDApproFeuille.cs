@@ -16,7 +16,7 @@ namespace MafiaCleanCity.Operational
     /// ⛔ OÙ ELLE VIT : DIRECTEMENT sous la racine d'écran, HORS de la fenêtre `RectMask2D` de la chaîne, et EN DERNIERS enfants (voile puis panneau) — sinon la feuille est
     /// rognée par la fenêtre, ou recouverte par le pied. Hors mise en page (`ignoreLayout`) : la racine est une pile, la feuille la survole.
     /// ⛔ TOUT `Graphic` naît avec son `CanvasRenderer` (`AjouterImage` / `Texte`) : `AddComponent` à l'exécution n'honore pas `[RequireComponent]`.
-    /// Les textes passent TOUS par `Libelle` (clés `appro.titre|etiquette|consequence|sous_titre.*` et `accueil.jeton.*` servies par BACK-1 — `lot/couts-30` @87820327, pas encore sur la pile : TD-1048 ; REUSE de `appro.bouton.*`, `game.ui_common.cancel_button`).</summary>
+    /// Les textes passent TOUS par `Libelle` (clés `appro.titre|etiquette|consequence|sous_titre.*` et `accueil.jeton.*` servies par BACK-1 — `lot/couts-30` @87820327 ; REUSE de `appro.bouton.*`, `game.ui_common.cancel_button`).</summary>
     public sealed class ChaineDApproFeuille
     {
         public const string NomVoile = "FeuilleVoile";
@@ -219,7 +219,7 @@ namespace MafiaCleanCity.Operational
             st.enableWordWrapping = true;
             if (mode.Structurel && ChaineDApproGestes.MarqueDuJeton)
             {
-                // `.gr30-fmarque` : le mot du jeton de ④ (`accueil.jeton.votre_grande_decision_du_jour`, servi par BACK-1 au lot ㉚, pas encore sur la pile) — le même mot partout
+                // `.gr30-fmarque` : le mot du jeton de ④ (`accueil.jeton.votre_grande_decision_du_jour`, servi par BACK-1 au lot ㉚) — le même mot partout
                 GameObject marque = Nouveau("Marque", n.transform);
                 HorizontalLayoutGroup vm = marque.AddComponent<HorizontalLayoutGroup>();   // `display:inline-block;margin-top:4px` : la boîte prend la largeur de son mot
                 vm.padding = new RectOffset(0, 0, pxTrait(4f), 0);

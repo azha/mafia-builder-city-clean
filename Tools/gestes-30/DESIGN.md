@@ -30,10 +30,9 @@ Base : `lot/client1-gestes-30-2026-11-11` @d886738a. **Aucun lancement d'Unity c
   l'absent du défaut, donc **la présence se lit dans le CORPS BRUT, par le nom de la clé**, et se pose dans un champ non sérialisé `…Servi`.
 - Même forme ici : `ChaineDApproClient.LireGraphe(string corps)` **static**, qui pose `SupplyChainLegDto.MaintainingServi` et, quand BACK-1 servira les coûts,
   `CoutServi` par mode. Static ⇒ un test PlayMode lui donne un corps brut sans réseau.
-- `rebuild` est le SEUL geste mesuré (`mesures/08-rebuild-MINIMAL_REROUTE.json`) : réponse **camelCase** `{routeId, mode, version, rebuildCompletesAtTick}`.
-  `rebuildCompletesAtTick` est un **tick brut : jamais affiché** (R2.2), gardé par G-D3. `maintain` n'a **jamais** été exercé (le juge n'appelle que
-  `…/maintain` sur un legId inexistant, `mesures/00-commandes.sh:49-50`) ⇒ son DTO de réponse reste VIDE et déclaré tel : l'après-geste vient de la
-  **relecture du graphe**, jamais du corps de réponse (vrai aussi pour `rebuild` — E2 : les deux bandes sont re-dérivées à chaque lecture).
+- Les deux réponses servent le solde, `cash_cents_after` (lot montants-restants, back 02964179). `rebuild` est par ailleurs en **camelCase** (`mesures/08-rebuild-MINIMAL_REROUTE.json`) :
+  `{routeId, mode, version, rebuildCompletesAtTick}`, où `rebuildCompletesAtTick` est un **tick brut : jamais affiché** (R2.2), gardé par G-D3.
+  **L'état d'après-geste se relit sur le graphe (les deux bandes sont re-dérivées à chaque lecture), le solde se lit dans la réponse.**
 - POST par le client existant + `ClientHttp.Idempotent` (patron `:69` et `:131`). Refus = `RefusServi.Phrase` via `DernierePhraseDeRefus` (`:22`) et **rien d'autre** ;
   `onErr` avec `responseCode == 0` (réseau) n'est PAS un refus : la feuille reste ouverte, sans phrase (G-D5).
 

@@ -20,7 +20,7 @@ namespace MafiaCleanCity.Operational.Tests
     /// contrat BACK-1 `lot/couts-30` @87820327). ÉCRITES SANS ÊTRE JOUÉES (aucun Unity) : seule la COMPILATION est prouvée (`Tools/couts-30-v15/preuves.txt`) ; elles se jouent au prochain créneau, catégorie
     /// `EcranAppro` (déjà au filtre de MafiaCI : aucun changement).
     ///
-    /// ⚠️ CE QUE LE LOT LIVRE : « coût absent ⇒ mode éteint » (règle (3) de f2). Les coûts viennent de `GET /v1/supply-chain/upkeep-costs` (BACK-1, PAS ENCORE SERVI sur la pile : 404 ⇒ `CoutsNonServis` ⇒ les cinq modes
+    /// ⚠️ CE QUE LE LOT LIVRE : « coût absent ⇒ mode éteint » (règle (3) de f2). Les coûts viennent de `GET /v1/supply-chain/upkeep-costs` (BACK-1 ; sur une pile ancienne, 404 ⇒ `CoutsNonServis` ⇒ les cinq modes
     /// (3 + 2) restent éteints). Le chemin ACTIF est prouvé par un point d'injection (`ChaineDApproScreenController.Couts`) qui PORTE des coûts de test, et par `LireCouts` sur des corps fabriqués — jamais par l'écran monté sur la pile.
     ///
     /// Ordre : les gardes STRUCTURELLES d'abord (S1, S2), puis les gardes de valeur (D1-D6), puis les routes (R), puis le fil (W), les coûts par mode (V1-V6), et deux parcours contre le vrai back (E).
@@ -398,11 +398,11 @@ namespace MafiaCleanCity.Operational.Tests
                     Assert.IsTrue(ChaineDApproGestes.Actionnable(m, "12300", true), "CONTRÔLE POSITIF : " + m.Id + " avec son coût servi ⇒ actionnable");
                 }
 
-            // l'écran, tel qu'il tourne AUJOURD'HUI (CoutsNonServis : la route des coûts n'est pas servie) : cinq modes éteints, le mot « On ne sait pas encore combien. », aucun montant
+            // l'écran sur une pile SANS la route des coûts (CoutsNonServis) : cinq modes éteints, le mot « On ne sait pas encore combien. », aucun montant
             Servir();
             var ecran = Monte();
             yield return null;
-            Assert.IsInstanceOf<CoutsNonServis>(ecran.Couts, "le régime d'aujourd'hui : aucun coût lu du fil (la route n'est pas servie)");
+            Assert.IsInstanceOf<CoutsNonServis>(ecran.Couts, "sans la route des coûts : aucun coût lu du fil");
             string absent = ValeurAttendue.Cle("appro.cout.on_ne_sait_pas_encore_combien", "On ne sait pas encore combien.");
             foreach (SpecDeGeste spec in new[] { ChaineDApproGestes.Entretien, ChaineDApproGestes.Reconstruction })
             {
@@ -539,7 +539,7 @@ namespace MafiaCleanCity.Operational.Tests
         };
 
         /// <summary>Les REUSE : servis (hors DetteDatee). Un repli y est compté mais jamais une dette de ce lot ; `appro.sinuosite.*` / `appro.effondrement.*` sont servis au cumul `74c5a0b0`, pas sur la pile.
-        /// ⚠️ `accueil.jeton.votre_grande_decision_du_jour` n'en est PLUS un : elle n'est pas servie (0 à back main 51cece7d et au cumul 74c5a0b0 ; le lot BACK-1 l'ajoute) — elle est en DetteDatee.</summary>
+        /// ⚠️ `accueil.jeton.votre_grande_decision_du_jour` n'en est PLUS un : elle est tenue en DetteDatee (le back 02964179 la sert).</summary>
         /// 12/11 (créneau, run 2) : les 11 bandes `appro.pression.*` / `appro.dette.*` / `appro.fournisseur.*` SONT servies par la pile de dev 8d0184a4 (règle (2) de ZeroRepli :
         /// sorties de la DetteDatee) — hors réseau ce catalogue de test ne les connaît pas, elles sont donc des REUSE ici. `internal` : la garde G6 de l'écran lit la même liste.
         internal static bool EstUnReuse(string cle) =>
@@ -1218,7 +1218,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(PhraseFonds, TexteDe(ecran.Feuille.Panneau, "Phrase"));
             Assert.IsTrue(Trouver(ecran.Feuille.Panneau, "Refus").gameObject.activeSelf, "la zone du refus est visible");
 
-            // CONTRÔLE POSITIF : la clé n'est pas servie (la pile d'aujourd'hui) ⇒ AUCUNE phrase — jamais une phrase du client à la place
+            // CONTRÔLE POSITIF : une pile ancienne, sans la clé ⇒ AUCUNE phrase — jamais une phrase du client à la place
             Servir();
             ecran.OuvrirLaFeuillePourTest(ChaineDApproGestes.Entretien, CibleLiaison());
             yield return null;
@@ -1274,7 +1274,7 @@ namespace MafiaCleanCity.Operational.Tests
         [UnityTest]
         public IEnumerator GestesV5c_SurLaPile_LaLectureDesCouts_EstSilencieuse_NonServis_OuServiComplet()
         {
-            // ⚠️ Écrite pour le jour où BACK-1 est sur la pile : aujourd'hui la route répond 404 (`CoutsNonServis`) ; servie, elle doit rendre 3 + 3 lignes complètes (contrat §1.1)
+            // ⚠️ Sur une pile ancienne la route répond 404 (`CoutsNonServis`) ; servie, elle doit rendre 3 + 3 lignes complètes (contrat §1.1)
             yield return OuvrirJoueurFrais();
             Servir();
             var ecran = MonterEcran();

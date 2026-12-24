@@ -139,13 +139,12 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class GetSupplyChainGraphPayload { public GetSupplyChainGraphResponseDto data; }
     [Serializable] public class GetSupplyChainGraphEnvelope { public GetSupplyChainGraphPayload payload; }
 
-    /// <summary>`POST /v1/supply-chain/legs/:id/maintain` — réponse JAMAIS MESURÉE (TD-1049) : le juge ne l'a appelée que sur un `legId` inexistant
-    /// (`mesures/00-commandes.sh:49-50`). Elle reste donc VIDE et déclarée telle : l'après-geste vient de la RELECTURE du graphe, jamais de ce corps
-    /// (juge ㉚ E2). Un 2xx est un succès, quel que soit son corps.</summary>
+    /// <summary>`POST /v1/supply-chain/legs/:id/maintain` — seul le solde est lu (`supply-chain.controller.ts:55,196`). L'état d'après-geste se RELIT sur le graphe,
+    /// le solde se LIT ici. `cost_cents` (nombre) est servie et n'est pas lue : la feuille a montré le devis. Un 2xx est un succès, quel que soit son corps.</summary>
     [Serializable]
     public class PostSupplyChainLegsMaintainResponseDto
     {
-        // VIDE, déclaré tel — voir ci-dessus.
+        public string cash_cents_after;    // solde après le débit (chaîne BigInt)
     }
 
     [Serializable] public class PostSupplyChainLegsMaintainPayload { public PostSupplyChainLegsMaintainResponseDto data; }
@@ -165,9 +164,9 @@ namespace MafiaCleanCity.Operational
         public string mode;
     }
 
-    /// <summary>Réponse MESURÉE de `rebuild` (`mesures/08-rebuild-MINIMAL_REROUTE.json`, back 8d0184a4) : **camelCase**, quatre clés.
+    /// <summary>Réponse de `rebuild` (`mesures/08-rebuild-MINIMAL_REROUTE.json`, back 8d0184a4, puis `route.controller.ts:204` @02964179) : clés **camelCase**, sauf le solde, `cash_cents_after`.
     /// ⛔ `rebuildCompletesAtTick` est un TICK BRUT : lu pour que JsonUtility ne le jette pas, JAMAIS affiché (R2.2, garde G-D3). L'état d'après-geste
-    /// se RELIT sur le graphe (E2) — ce corps ne dit rien que l'écran montre.</summary>
+    /// se RELIT sur le graphe, le solde se LIT ici ; `cost_cents` est servie et n'est pas lue.</summary>
     [Serializable]
     public class PostOperationalRoutesRebuildResponseDto
     {
@@ -175,6 +174,7 @@ namespace MafiaCleanCity.Operational
         public string mode;
         public int version;
         public int rebuildCompletesAtTick;
+        public string cash_cents_after;    // solde après le débit (chaîne BigInt)
     }
 
     [Serializable] public class PostOperationalRoutesRebuildPayload { public PostOperationalRoutesRebuildResponseDto data; }

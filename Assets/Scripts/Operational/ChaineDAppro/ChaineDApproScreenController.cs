@@ -110,8 +110,7 @@ namespace MafiaCleanCity.Operational
         public IReadOnlyList<string> RenderedTexts => renderedTexts;
         private readonly List<string> renderedTexts = new List<string>();
 
-        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327, pas encore
-        /// servi sur la pile) : `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
+        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327) : `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
         /// injectent des coûts pour prouver le chemin actif (garde G-D1).</summary>
         public ICoutsParMode Couts = CoutsNonServis.Instance;
         private ChaineDApproFeuille feuille;
@@ -441,7 +440,7 @@ namespace MafiaCleanCity.Operational
             RendreSolde();
         }
 
-        /// <summary>`cash_cents_after` de la dernière commande passée sur cet écran, ou `null`.</summary>
+        /// <summary>`cash_cents_after` du dernier débit de cet écran (commande, entretien ou reconstruction), ou `null`.</summary>
         public string SoldeApresCommande { get; private set; }
 
         private void OublierLeSolde()
@@ -454,10 +453,10 @@ namespace MafiaCleanCity.Operational
             Destroy(ligne.gameObject);
         }
 
-        /// <summary>« Il vous reste {montant}. », sous le pied, après une commande.</summary>
+        /// <summary>« Il vous reste {montant}. », sous le pied, après un débit ; sans solde lisible, rien.</summary>
         private void RendreSolde()
         {
-            if (string.IsNullOrEmpty(SoldeApresCommande)) return;
+            if (Argent.Servi(SoldeApresCommande) == null) return;
             TextMeshProUGUI reste = NouveauTexteFiche(piedRoot, "Solde",
                 Libelle.GabaritExigeant("appro.bloc.il_vous_reste", "Il vous reste {montant}.", Montant(SoldeApresCommande), "montant"), 8.6f,
                 DesignTokens.Current.onSurfaceSecondary, false);
@@ -1193,7 +1192,7 @@ namespace MafiaCleanCity.Operational
             string solde = null;
             yield return client.PostOperationalPrecursorsOrder(token, body,
                 dto => { solde = dto?.cash_cents_after; DernierDebitCommande = dto?.order_cost_cents; },
-                (code, msg) => erreur = $"{code}: {msg}");
+                (code, msg) => { erreur = $"{code}: {msg}"; OublierLeSoldeSiLeDebitEstDouteux(code); });
             if (erreur != null)
             {
                 DerniereErreur = erreur;
@@ -1210,7 +1209,7 @@ namespace MafiaCleanCity.Operational
 
         // ═══ ㉚ « Les deux gestes » — entretenir une liaison, reconstruire une route ═══════════════════
         //
-        // Ouvrir (un `Button` sur la ligne) → choisir un mode (la feuille) → POST → 2xx : fermer + RELIRE le graphe (jamais le corps de réponse : E2) · refus : la phrase SERVIE dans la
+        // Ouvrir (un `Button` sur la ligne) → choisir un mode (la feuille) → POST → 2xx : fermer, dire le solde LU de la réponse, RELIRE l'état sur le graphe · refus : la phrase SERVIE dans la
         // feuille, qui reste ouverte · échec réseau (`responseCode == 0`) : AUCUNE phrase (G-D5). Design `Tools/gestes-30/DESIGN.md`.
 
         private void OuvrirLaFeuille(SpecDeGeste spec, CibleDeGeste cible)
@@ -1243,37 +1242,46 @@ namespace MafiaCleanCity.Operational
             gesteEnCours = true;
             try   // revue ⊥ m5 : le drapeau retombe même si l'écran meurt pendant la relecture
             {
-                bool ok = false; long code = 0; string erreur = null;
+                bool ok = false; long code = 0; string erreur = null, solde = null;
                 if (spec == ChaineDApproGestes.Reconstruction)
                     yield return client.PostOperationalRoutesRebuild(token, cible.Id, new PostOperationalRoutesRebuildBody { mode = mode.Id },
-                        _ => ok = true, (c, m) => { code = c; erreur = m; });
+                        dto => { ok = true; solde = dto.cash_cents_after; }, (c, m) => { code = c; erreur = m; });
                 else
                     yield return client.PostSupplyChainLegsMaintain(token, cible.Id, new PostSupplyChainLegsMaintainBody { mode = mode.Id },
-                        _ => ok = true, (c, m) => { code = c; erreur = m; });
+                        dto => { ok = true; solde = dto.cash_cents_after; }, (c, m) => { code = c; erreur = m; });
                 if (!ok)
                 {
                     TraiterLEchecDuGeste(code, erreur, client.DernierePhraseDeRefus);
                     yield break;
                 }
-                AppliquerLeSucces(mode);
-                // l'après-geste se RELIT (E2 : les deux bandes sont re-dérivées à chaque lecture) — « en entretien » (quand servi) ou « contournée », jamais les deux ; la route « Ouverte » ET « En reconstruction »
+                AppliquerLeSucces(mode, solde);
+                // l'état d'après-geste se RELIT (les deux bandes sont re-dérivées à chaque lecture) — « en entretien » (quand servi) ou « contournée », jamais les deux ; la route « Ouverte » ET « En reconstruction »
                 yield return RechargerChaine();
             }
             finally { gesteEnCours = false; }
         }
 
-        /// <summary>Un 2xx : la feuille se ferme ; une décision STRUCTURELLE est dépensée localement (`JetonDeStructure.DepenseLocalement` : `Utilises` seul, jamais un cap fabriqué — TD-1080).</summary>
-        private void AppliquerLeSucces(ModeDeGeste mode)
+        /// <summary>Un 2xx : la feuille se ferme ; une décision STRUCTURELLE est dépensée localement (`JetonDeStructure.DepenseLocalement` : `Utilises` seul, jamais un cap fabriqué — TD-1080).
+        /// L'argent est parti : le solde SERVI se dit tout de suite, sans attendre la relecture du graphe.</summary>
+        private void AppliquerLeSucces(ModeDeGeste mode, string solde)
         {
             FermerLaFeuille();
             if (mode != null && mode.Structurel) JetonDeStructure.DepenseLocalement();
-            OublierLeSolde();                    // ce geste a payé aussi : « Il vous reste … » serait faux
+            OublierLeSolde();                    // l'ancienne ligne date d'avant ce débit
+            SoldeApresCommande = solde;
+            RendreSolde();
             RelectureDuPortefeuille.Demander();
         }
 
+        /// <summary>Seul un refus (4xx) assure que rien n'a été débité. Tout autre échec (réponse perdue ou coupée, 5xx) laisse le doute : l'ancien solde est oublié.</summary>
+        private void OublierLeSoldeSiLeDebitEstDouteux(long code)
+        {
+            if (code < 400 || code >= 500) OublierLeSolde();
+        }
+
         /// <summary>Un refus n'est QUE la phrase servie (`RefusServi.Phrase`, lue par le client) : `responseCode == 0` (réseau, corps vide) n'est PAS un refus — la feuille reste ouverte, sans phrase (G-D5).
-        /// Aucune phrase du client à la place : le manque d'argent est un 409 `INSUFFICIENT_FUNDS` dont la clé `error.funds.insufficient` est servie par BACK-1 (`lot/couts-30` @87820327, pas encore sur la pile) — sa phrase
-        /// vient du corps (`RefusServi.Phrase`), comme toute autre ; tant que la clé n'est pas servie, la feuille se tait.</summary>
+        /// Aucune phrase du client à la place : le manque d'argent est un 409 `INSUFFICIENT_FUNDS` dont la clé `error.funds.insufficient` est servie par BACK-1 (`lot/couts-30` @87820327) — sa phrase
+        /// vient du corps (`RefusServi.Phrase`), comme toute autre ; sur une pile ancienne qui ne sert pas la clé, la feuille se tait.</summary>
         public static string PhraseDeRefusAMontrer(long code, string phraseServie)
         {
             if (code == 0) return null;
@@ -1284,6 +1292,7 @@ namespace MafiaCleanCity.Operational
         {
             DernierCodeErreur = code;
             DerniereErreur = $"{code}: {message}";   // TECHNIQUE : jamais affichée
+            OublierLeSoldeSiLeDebitEstDouteux(code);
             if (feuille != null) feuille.MontrerRefus(PhraseDeRefusAMontrer(code, phraseServie));
         }
 
@@ -1312,7 +1321,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>Un geste (de mode `mode`) a RÉUSSI et le graphe relu est `relu` : la feuille se ferme, une décision structurelle est dépensée localement, la chaîne est rendue sur ce corps.</summary>
         public void ReussirPourTest(GetSupplyChainGraphResponseDto relu, ModeDeGeste mode = null)
         {
-            AppliquerLeSucces(mode);
+            AppliquerLeSucces(mode, null);
             RendrePourTestChaine(relu, BatimentsServis);
         }
 
@@ -2050,7 +2059,7 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>Le mot d'un état de route : clé = la VALEUR servie `routes[].state` (`appro.etat_route.active|saturated|severed`, noms recopiés du CODE de BACK-1 `lot/td-1038-etat-route` @3d627b2b, V15 — pas encore sur la pile, TD-1048 ; jamais `appro.sinuosite.severed`, pas de `draft`) ; hors domaine ⇒ le mot générique.</summary>
+        /// <summary>Le mot d'un état de route : clé = la VALEUR servie `routes[].state` (`appro.etat_route.active|saturated|severed`, noms recopiés du CODE de BACK-1 `lot/td-1038-etat-route` @3d627b2b, V15 ; jamais `appro.sinuosite.severed`, pas de `draft`) ; hors domaine ⇒ le mot générique.</summary>
         public static string MotEtatDeRoute(string state)
         {
             switch (state)
