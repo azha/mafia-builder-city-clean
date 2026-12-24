@@ -5,6 +5,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using TMPro;
 using MafiaCleanCity.Tests;   // ProductionClickSupport — le GESTE, jamais la propriété
 using Object = UnityEngine.Object;
 
@@ -368,5 +369,148 @@ namespace MafiaCleanCity.Shell.Tests
                 "+ `ContentSizeFitter`, la pile sort par le bas SOUS le dock opaque et ses dernières " +
                 "destinations sont visibles à moitié, ou pas du tout — et injoignables dans les deux cas.");
         }
+
+        // ── RÉP-P : la géométrie des marques (design 2026-12-23 §5, P-4, P-5, P-8) ─────────────────────────────────────────────
+        // Shell monté hors réseau, source posée (`BancDuMenuPlus`).
+
+        private BancDuMenuPlus banc;
+
+        [TearDown] public void RendreLeBanc() { banc?.Rendre(); banc = null; }
+
+        private const string Plaque = "MenuPlus_Contenu/MenuPlusBureau/MenuPlusPlaque";
+
+        private static float Pm(float css) => css * (1280f / 300f);   // largeur de référence du shell / largeur de la maquette ⑱
+
+        private IEnumerator Poser(int frames = 3)
+        {
+            for (int i = 0; i < frames; i++) yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private List<Vector3> CoinsDesRangees()
+        {
+            var coins = new List<Vector3>();
+            foreach (Button b in banc.Entrees())
+            {
+                var c = new Vector3[4];
+                ((RectTransform)b.transform).GetWorldCorners(c);
+                coins.AddRange(c);
+            }
+            return coins;
+        }
+
+        [UnityTest]
+        public IEnumerator P4_LesRangeesNeBougentPas_QuandLesDonneesArrivent()
+        {
+            banc = new BancDuMenuPlus();
+            yield return banc.Lancement();
+            var lectures = LecturesDuMenuPosees.De(12, 17, "pending", 11, "active", decisions: 10);
+            lectures.Retenir = true;
+            banc.Ouvrir(lectures);
+            yield return Poser();
+            List<Vector3> avant = CoinsDesRangees();
+            Assert.AreEqual(21 * 4, avant.Count);
+            foreach (Button b in banc.Entrees())
+            {
+                string id = b.name.Substring("MenuPlus_".Length);
+                Assert.AreEqual(Pm(MenuPlusAttentes.EstMarquable(id) ? 42.5f : 36f), ((RectTransform)b.transform).rect.height, 1f, id);
+            }
+            Assert.AreEqual(3, banc.Entrees().Count(b => MenuPlusAttentes.EstMarquable(b.name.Substring("MenuPlus_".Length))));
+
+            lectures.Retenir = false;
+            yield return Poser();
+            Assert.AreEqual(3, banc.Entrees().Count(b => b.transform.Find("SousLigne") != null), "contrôle : les marques sont arrivées");
+            List<Vector3> apres = CoinsDesRangees();
+            for (int i = 0; i < avant.Count; i++)
+                Assert.Less((avant[i] - apres[i]).magnitude, 0.01f, $"la rangée {i / 4} a bougé à l'arrivée des données");
+        }
+
+        [UnityTest]
+        public IEnumerator P5_A1080x1920_LesQuatreRangeesDeVosJournees_EntieresSansDefiler()
+        {
+            banc = new BancDuMenuPlus();
+            yield return banc.Lancement();
+            banc.En1080x1920();
+            var cv = (RectTransform)banc.Shell.ShellCanvas.transform;
+            Transform menu = banc.Ouvrir(LecturesDuMenuPosees.De(3, 17, "pending", 5, "warning", report: true));
+            yield return Poser();
+            Assert.AreEqual(1280f * 1920f / 1080f, cv.rect.height, 1f, "contrôle : le canvas a la forme demandée");
+            Assert.IsTrue(menu.Find(Plaque).gameObject.activeInHierarchy, "contrôle : la tête est montrée");
+
+            Bounds fenetre = BornesPropres(cv, (RectTransform)menu);
+            foreach (string id in new[] { "la_revue_du_jour", "les_ordres_du_soir", "ce_que_vous_avez_confie", "la_semaine" })
+            {
+                Bounds r = BornesPropres(cv, (RectTransform)banc.Entree(id));
+                Assert.IsTrue(r.min.y >= fenetre.min.y - 0.5f && r.max.y <= fenetre.max.y + 0.5f,
+                    $"{id} [{r.min.y:F1};{r.max.y:F1}] sort de la fenêtre [{fenetre.min.y:F1};{fenetre.max.y:F1}]");
+            }
+        }
+
+        private static void TientSurUneLigne(TextMeshProUGUI t, string quoi)
+        {
+            t.ForceMeshUpdate();
+            Assert.AreEqual(1, t.textInfo.lineCount, quoi + " : une seule ligne");
+            string sansBalises = System.Text.RegularExpressions.Regex.Replace(t.text, "<[^>]*>", "");
+            Assert.AreEqual(sansBalises.Length, t.textInfo.characterCount, quoi + " : rien d'élidé");
+            Assert.LessOrEqual(t.textBounds.size.x, t.rectTransform.rect.width + 0.5f, $"{quoi} : « {t.text} » déborde de sa boîte");
+        }
+
+        [UnityTest]
+        public IEnumerator P8_LaPlaqueEtLesSousLignes_TiennentDansLesDeuxLangues([Values("fr", "en")] string langue)
+        {
+            banc = new BancDuMenuPlus();
+            yield return banc.Lancement();
+            if (langue == "en") MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", MotsAnglais);
+            banc.En1080x1920();   // fenêtre basse : la tête se replie, et la plaque ne se mesurerait plus
+            foreach (string semaine in new[] { "warning", "active" })
+            {
+                Transform menu = banc.Ouvrir(LecturesDuMenuPosees.De(99, 99, "pending", 99, semaine, report: true, decisions: 99));
+                yield return Poser();
+
+                var plaque = (RectTransform)menu.Find(Plaque);
+                Assert.IsTrue(plaque.gameObject.activeInHierarchy, "contrôle : la tête est montrée");
+                var titre = plaque.Find("Texte").GetComponent<TextMeshProUGUI>();
+                string attendu = langue == "en" ? MotsAnglais[CleDuTitre(semaine)] : MenuPlusAttentes.TitreDeLaPlaque(semaine);
+                Assert.AreEqual(attendu, titre.text);
+                TientSurUneLigne(titre, "plaque " + langue);
+                Assert.GreaterOrEqual(plaque.rect.width, Pm(247f) - 0.5f);
+                var sousMain = (RectTransform)menu.Find("MenuPlus_Contenu/MenuPlusBureau/MenuPlusSousMain");
+                Assert.LessOrEqual(plaque.rect.width, sousMain.rect.width + 0.5f);
+
+                foreach (string id in new[] { "la_revue_du_jour", "les_ordres_du_soir", "la_semaine" })
+                {
+                    var entree = (RectTransform)banc.Entree(id);
+                    foreach (string nom in new[] { "Libelle", "SousLigne" })
+                    {
+                        var t = entree.Find(nom).GetComponent<TextMeshProUGUI>();
+                        TientSurUneLigne(t, $"{id}/{nom} {langue} {semaine}");
+                        Bounds b = BornesPropres(entree, t.rectTransform);
+                        Assert.GreaterOrEqual(b.min.x, entree.rect.xMin - 0.5f, id);
+                        Assert.LessOrEqual(b.max.x, entree.rect.xMax + 0.5f, id);
+                        Transform compteur = entree.Find("Compteur");
+                        if (compteur != null)
+                            Assert.LessOrEqual(b.max.x, BornesPropres(entree, (RectTransform)compteur).min.x + 0.5f, $"{id}/{nom} sous le compteur");
+                    }
+                }
+                Assert.IsNotNull(banc.Entree("les_ordres_du_soir").Find("Compteur"), "contrôle : un compteur à deux chiffres est posé");
+            }
+        }
+
+        private static string CleDuTitre(string semaine) =>
+            semaine == "active" ? "plus.plaque.le_bureau_semaine_en_cours" : "plus.plaque.le_bureau";
+
+        private static readonly Dictionary<string, string> MotsAnglais = new Dictionary<string, string>
+        {
+            { "plus.entree.la_revue_du_jour", "Today’s review" },
+            { "plus.entree.les_ordres_du_soir", "Orders to launch" },
+            { "plus.entree.la_semaine", "The week" },
+            { "plus.plaque.le_bureau", "The office — everything else" },
+            { "plus.plaque.le_bureau_semaine_en_cours", "The office — week under way" },
+            { "plus.attend.n_signalements", "{n, plural, one {# report} other {# reports}}" },
+            { "plus.attend.n_routines_a_confirmer", "{n, plural, one {# routine to confirm} other {# routines to confirm}}" },
+            { "plus.attend.n_ordres_a_lancer", "{n, plural, one {# order to launch} other {# orders to launch}}" },
+            { "plus.attend.semaine_reporter_ou_ouvrir", "the week is coming: put it off, or open it" },
+            { "plus.attend.semaine_n_decisions", "{n, plural, one {week under way: # decision left} other {week under way: # decisions left}}" },
+        };
     }
 }

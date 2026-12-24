@@ -163,6 +163,10 @@ namespace MafiaCleanCity.Shell
         public ITransportDeSession TransportDeSessionPourTest;
         /// <summary>« La suite » (cadre 4) : sa source d'état. Null ⇒ la source réseau ; un test pose la sienne (hors réseau).</summary>
         public ISourceDeLaSuite SourceDeLaSuitePourTest;
+        /// <summary>Ce qui attend un geste au menu « Plus » : sa source. Null ⇒ la source réseau ; un test pose la sienne.</summary>
+        public ILecturesDuMenuPlus LecturesDuMenuPlusPourTest;
+        // Change à chaque démontage : une réponse partie pour un menu démonté se jette, avant même que `Destroy` soit passé.
+        private int generationDuMenuPlus;
         /// <summary>B5 — le compte par appareil : son transport et son stockage (null ⇒ HTTP et PlayerPrefs), et le régime forcé en test
         /// (en éditeur, le régime est l'existant ; un test pose ceci pour exercer le chemin d'un build joueur, hors réseau).</summary>
         public IAuthDuCompte AuthDuComptePourTest;
@@ -1857,7 +1861,7 @@ namespace MafiaCleanCity.Shell
 
             // LA MISE EN PAGE « LE BUREAU DU PATRON » (maquette `ecrans-brennar-6.html`, cadres 20-21 ; juge visuel ⑱ r2, 22/12) : plaque de
             // laiton et lampe, sous-main bordé, objets de papier crème sur UNE colonne (`.objet`). Les cinq groupes titrés de G5 et les 21
-            // entrées restent (tranché) ; ce qui n'a pas de clé servie (titre de la plaque, sous-titres) n'est pas écrit.
+            // entrées restent (tranché). La plaque porte son titre ; trois rangées disent ce qui les attend (`MenuPlusAttentes`).
             pile.padding = new RectOffset(Mathf.RoundToInt(Pm(19f)), Mathf.RoundToInt(Pm(19f)), 0, Mathf.RoundToInt(Pm(16f)));
             pile.spacing = Pm(5f);
             // §5.6 du design : la pile sous la bande de scène de ⑱ (12 % de CE rect, déjà sous la barre : pas de plancher). La marge
@@ -1867,12 +1871,16 @@ namespace MafiaCleanCity.Shell
             // se calcule (il est enfant de la tête, hors layout : les titres et les rangées restent enfants directs de la pile).
             float hauteurSousLaTete = 0f;
             foreach ((string _, string _, string[] ids) in GroupesPlus())
-                hauteurSousLaTete += pile.spacing + Pm(HauteurTitrePlusCss) + ids.Length * (pile.spacing + Pm(HauteurEntreePlusCss));
-            ConstruireTeteDuBureau(contenu.transform, hauteurSousLaTete + Pm(10f),
+            {
+                hauteurSousLaTete += pile.spacing + Pm(HauteurTitrePlusCss);
+                foreach (string id in ids) hauteurSousLaTete += pile.spacing + Pm(HauteurEntreeCss(id));
+            }
+            PlaqueDuBureau plaque = ConstruireTeteDuBureau(contenu.transform, hauteurSousLaTete + Pm(10f),
                 DecorsDeScene.Filets.MenuPlus.PlaqueBureau, DecorsDeScene.Filets.MenuPlus.SousMain);
             var parId = new Dictionary<string, (string libelle, System.Action monter)>();
             foreach ((string idStable, string libelle, System.Action monter) in DestinationsPlus()) parId[idStable] = (libelle, monter);
             int enfantDuSousMain = 0;   // `.objet:nth-child(even)` : les titres et les papiers se comptent ensemble
+            var marquables = new Dictionary<string, Transform>();
             foreach ((string idGroupe, string titre, string[] ids) in GroupesPlus())
             {
                 enfantDuSousMain++;
@@ -1899,14 +1907,22 @@ namespace MafiaCleanCity.Shell
                     HorizontalLayoutGroup h = rang.AddComponent<HorizontalLayoutGroup>();
                     h.childControlWidth = true; h.childControlHeight = true;
                     h.childForceExpandWidth = true; h.childForceExpandHeight = true;
-                    AddLayoutElementLocal(rang, Pm(HauteurEntreePlusCss));
+                    AddLayoutElementLocal(rang, Pm(HauteurEntreeCss(id)));
                     (string libelle, System.Action monter) = parId[id];
                     // `rotate(∓.3deg)` : le CSS tourne en sens horaire, uGUI en sens inverse.
                     float inclinaison = ++enfantDuSousMain % 2 == 0 ? -0.3f : 0.3f;
-                    ConstruireEntreeDuMenu(rang.transform, id, libelle, monter, DecorsDeScene.Filets.MenuPlus.Picto, inclinaison);
+                    Transform entree = ConstruireEntreeDuMenu(rang.transform, id, libelle, monter, DecorsDeScene.Filets.MenuPlus.Picto, inclinaison);
+                    if (MenuPlusAttentes.EstMarquable(id)) marquables[id] = entree;
                 }
             }
             AnimerEntreeDeLOnglet();   // L1 : shell.entree
+
+            // En dernier : une source qui répond tout de suite pose ses marques dans cet appel.
+            if (string.IsNullOrEmpty(Token)) return;
+            int generation = generationDuMenuPlus, epoque = sessionRenouvelable.Epoque;
+            bool Perime() => this == null || menu == null || generation != generationDuMenuPlus || sessionRenouvelable.Epoque != epoque;
+            StartCoroutine(MenuPlusAttentes.Lire(LecturesDuMenuPlusPourTest ?? new LecturesDuMenuPlusReseau { BaseUrl = baseUrl },
+                Token, Perime, (id, marque) => PoserLaMarque(marquables[id], marque), plaque.Dire));
         }
 
         // ---- L1 (design Tools/anim-l1/design-l1.md, ratifié f2 11/11) : `shell.entree`, le fondu d'entrée d'un écran d'ONGLET.
@@ -1967,7 +1983,16 @@ namespace MafiaCleanCity.Shell
         private const float HauteurEntreePlusCss = 36f;     // `.objet` : picto 26 + 2 × 5
         private const float HauteurTitrePlusCss = 15.2f;    // `.section-b` : marge 4 + ligne ; air mesuré sur la référence (C6)
         private const float HauteurPlaqueCss = 23.6f;
-        private const float LargeurPlaqueCss = 247f;
+        private const float LargeurPlaqueCss = 247f;       // la largeur MINIMALE : la plaque suit son texte
+        private const float MargeTexteDeLaPlaqueCss = 14f;  // `.plaque-bureau{padding:4px 14px}`
+        private const float HauteurEntreeMarquableCss = 42.5f;   // nom et sous-ligne : 153 px dans la référence
+        // Corps des textes, et la borne sous laquelle un texte trop long ne rétrécit plus (il ne passe jamais à la ligne).
+        private const float CorpsNomCss = 11f, CorpsSousLigneCss = 7.6f, CorpsPlaqueCss = 9f;
+        private const float CorpsMiniNomCss = 8f, CorpsMiniSousLigneCss = 5f, CorpsMiniPlaqueCss = 6f;
+        private const float BordGaucheDuTexteCss = 8f + 26f + 8f, BordDroitDuTexteCss = 8f + 6f + 8f;   // picto ; chevron
+
+        private static float HauteurEntreeCss(string idStable) =>
+            MenuPlusAttentes.EstMarquable(idStable) ? HauteurEntreeMarquableCss : HauteurEntreePlusCss;
 
         /// <summary>Px CSS de `ecrans-brennar-6.html` → unités de canvas (constante : le menu se monte avant tout layout).</summary>
         private static float Pm(float css) => css * (ReferenceResolutionWidth / EchelleMaquette.LargeurEcransBrennar6);
@@ -2048,9 +2073,9 @@ namespace MafiaCleanCity.Shell
             return plateau;
         }
 
-        /// <summary>La tête du bureau : le sous-main (sous les rangées), la plaque de laiton (SANS texte : « Le Bureau — tout le reste »
-        /// n'a pas de clé servie) et la lampe de banquier, par-dessus.</summary>
-        private void ConstruireTeteDuBureau(Transform contenu, float hauteurSousLaTete, SpecFilet[] bordPlaque, SpecFilet[] bordSousMain)
+        /// <summary>La tête du bureau : le sous-main (sous les rangées), la plaque de laiton et son titre, la lampe de banquier,
+        /// par-dessus. Rend la plaque : son titre change avec la semaine.</summary>
+        private PlaqueDuBureau ConstruireTeteDuBureau(Transform contenu, float hauteurSousLaTete, SpecFilet[] bordPlaque, SpecFilet[] bordSousMain)
         {
             const float ecartCss = 8f, retraitCss = 5.4f;   // `.plaque-bureau{margin:0 0 8px}`, puis le haut du sous-main avant son 1er titre (60 px mesurés)
             const float margeCss = 18f;                     // `.bureau{border-top:6px;padding:12px}` au-dessus de la plaque
@@ -2059,7 +2084,7 @@ namespace MafiaCleanCity.Shell
             AddLayoutElementLocal(tete.gameObject, hauteur);
             // Fenêtre trop basse (paysage, 4:3) : la tête se replie, sinon le premier papier n'est pas entier à l'ouverture.
             contenu.parent.gameObject.AddComponent<RepliDeLaTete>().Lier(tete.gameObject, (1f - DecorsDeScene.MenuPlus.Bande),
-                hauteur + Pm(HauteurTitrePlusCss + 2f * 5f + HauteurEntreePlusCss + 11f));
+                hauteur + Pm(HauteurTitrePlusCss + 2f * 5f + HauteurEntreeCss(GroupesPlus()[0].ids[0]) + 11f));
 
             // `.sous-main` : bords à 9 px CSS de l'écran (la pile est rentrée de 19).
             RectTransform sm = NouveauBloc("MenuPlusSousMain", tete);
@@ -2089,6 +2114,13 @@ namespace MafiaCleanCity.Shell
                 new[] { (0f, CouleurCss("#e8c87a")), (0.6f, DesignTokens.Current.hudHairlineGold), (1f, CouleurCss("#8a6a22")) },
                 taillePlaque.x, taillePlaque.y), Color.white);
             Filets.Poser(Etire("Cadre", plaque), bordPlaque);
+            TextMeshProUGUI titre = NouveauTexte("Texte", plaque, DesignTokens.Current.hudSerifFont,
+                CorpsPlaqueCss, CorpsMiniPlaqueCss, CouleurCss("#3a2a0a"), TextAlignmentOptions.Midline);
+            titre.fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            titre.characterSpacing = 26f;   // `.26em`
+            PlaqueDuBureau laPlaque = tete.gameObject.AddComponent<PlaqueDuBureau>();
+            laPlaque.Lier(plaque, titre, taillePlaque.x, Pm(MargeTexteDeLaPlaqueCss), Pm(10f));
+            laPlaque.Dire(MenuPlusAttentes.TitreDeLaPlaque(null));
 
             // `.lampe-banquier{right:22px;top:-46px;width:86px;height:60px}` : 58 px CSS au-dessus de la plaque, dans la bande de scène.
             RectTransform lampe = BlocFixe("MenuPlusLampe", tete, Vector2.one, Vector2.one, new Vector2(-Pm(3f), Pm(58f - margeCss)),
@@ -2107,6 +2139,57 @@ namespace MafiaCleanCity.Shell
             vert.offsetMin = new Vector2(0f, Pm(3f));
             vert.gameObject.AddComponent<VerticalGradientImage>().SetColors(CouleurCss("#2f7a4a"), CouleurCss("#14472a"));
             vert.GetComponent<VerticalGradientImage>().raycastTarget = false;
+            return laPlaque;
+        }
+
+        /// <summary>La plaque prend la largeur de son titre et ses marges : jamais sous <see cref="LargeurPlaqueCss"/>, jamais au-delà
+        /// du sous-main (là, le titre rétrécit). La largeur du sous-main n'est connue qu'après la mise en page : d'où le rappel.</summary>
+        private sealed class PlaqueDuBureau : MonoBehaviour
+        {
+            private RectTransform plaque;
+            private TextMeshProUGUI titre;
+            private float minimum, marge, debordDuSousMain;
+
+            public void Lier(RectTransform p, TextMeshProUGUI t, float largeurMinimale, float margeDuTitre, float debord)
+            { plaque = p; titre = t; minimum = largeurMinimale; marge = margeDuTitre; debordDuSousMain = debord; }
+
+            public void Dire(string texte) { titre.text = texte; Ajuster(); }
+
+            private void OnRectTransformDimensionsChange() => Ajuster();
+
+            private void Ajuster()
+            {
+                if (titre == null) return;
+                float voulue = Mathf.Max(minimum, Mathf.Ceil(titre.GetPreferredValues(titre.text).x) + 2f * marge);
+                float tete = ((RectTransform)transform).rect.width;
+                if (tete > 0f) voulue = Mathf.Min(voulue, tete + 2f * debordDuSousMain);
+                plaque.sizeDelta = new Vector2(voulue, plaque.sizeDelta.y);
+                titre.rectTransform.offsetMin = new Vector2(marge, 0f);
+                titre.rectTransform.offsetMax = new Vector2(-marge, 0f);
+            }
+        }
+
+        /// <summary>Un texte d'une seule ligne, qui rétrécit jusqu'à sa borne basse et ne capte aucun appui.</summary>
+        private static TextMeshProUGUI NouveauTexte(string nom, Transform parent, TMP_FontAsset police, float corpsCss, float miniCss,
+            Color couleur, TextAlignmentOptions alignement)
+        {
+            RectTransform rt = Etire(nom, parent);
+            TextMeshProUGUI t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            t.font = police;
+            t.color = couleur;
+            t.alignment = alignement;
+            t.raycastTarget = false;
+            UneLigne(t, corpsCss, miniCss);
+            return t;
+        }
+
+        private static void UneLigne(TextMeshProUGUI t, float corpsCss, float miniCss)
+        {
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.overflowMode = TextOverflowModes.Overflow;
+            t.fontSizeMax = Pm(corpsCss);
+            t.fontSizeMin = Pm(miniCss);
+            t.enableAutoSizing = true;
         }
 
         private sealed class RepliDeLaTete : MonoBehaviour
@@ -2185,7 +2268,7 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>Un objet de papier (`.objet`) : ombre, papier crème (la surface du bouton), picto rond, nom en serif, chevron.</summary>
-        private void ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter, SpecFilet[] bordPicto, float inclinaison)
+        private Transform ConstruireEntreeDuMenu(Transform rang, string idStable, string libelle, System.Action monter, SpecFilet[] bordPicto, float inclinaison)
         {
             GameObject entree = new GameObject($"MenuPlus_{idStable}", typeof(RectTransform));
             entree.transform.SetParent(rang, false);
@@ -2202,7 +2285,7 @@ namespace MafiaCleanCity.Shell
             // la découpe arrondie et le receveur du geste.
             Image grain = Peindre(Etire("Degrade", papier), ProceduralUI.DegradeLineaire(170f,
                 new[] { (0f, CouleurCss("#efe4c6")), (1f, CouleurCss("#dccfa9")) },   // `linear-gradient(170deg,#efe4c6,#dccfa9)`
-                Pm(262f), Pm(HauteurEntreePlusCss)), Color.white);
+                Pm(262f), Pm(HauteurEntreeCss(idStable))), Color.white);
 
             Button b = Retour.NouveauBouton(entree, grain);
             b.targetGraphic = grain;
@@ -2224,11 +2307,11 @@ namespace MafiaCleanCity.Shell
             }
 
             RectTransform trt = Etire("Libelle", entree.transform);
-            trt.offsetMin = new Vector2(Pm(8f + 26f + 8f), 0f); trt.offsetMax = new Vector2(-Pm(8f + 6f + 8f), 0f);
+            trt.offsetMin = new Vector2(Pm(BordGaucheDuTexteCss), 0f); trt.offsetMax = new Vector2(-Pm(BordDroitDuTexteCss), 0f);
             TextMeshProUGUI txt = trt.gameObject.AddComponent<TextMeshProUGUI>();
             txt.font = DesignTokens.Current.hudSerifFont;
             txt.text = libelle;
-            txt.fontSize = Pm(11f);
+            txt.fontSize = Pm(CorpsNomCss);
             txt.fontStyle = FontStyles.Bold;
             txt.alignment = TextAlignmentOptions.MidlineLeft;
             txt.color = CouleurCss("#2b1d0e");
@@ -2238,6 +2321,84 @@ namespace MafiaCleanCity.Shell
             RectTransform chevron = BlocFixe("Chevron", entree.transform, droite, droite, new Vector2(-Pm(7.4f), -Pm(1.3f)), new Vector2(Pm(6f), Pm(10f)));
             Tracer(chevron, 24, 40, 1.9f, CouleurCss("#93402c"), Traits(2.95f, 4.1f, 6.05f, 7.5f, 2.95f, 10.9f));   // encre 12 × 21 px de la référence
             MenuPlusEntrees++;
+            return entree.transform;
+        }
+
+        /// <summary>Une rangée marquée (cadres 20-21) : nom et sous-ligne centrés ensemble, compteur de laiton à gauche du chevron,
+        /// liseré autour du papier. Rien de tout cela ne capte un appui : la rangée entière reste le bouton.</summary>
+        private void PoserLaMarque(Transform entree, MarqueDuMenuPlus marque)
+        {
+            if (entree == null || marque == null) return;
+            float droite = Pm(BordDroitDuTexteCss);
+            if (marque.Compteur > 0) droite += PoserLeCompteur(entree, marque.Compteur, marque.Lisere == LisereDuMenu.Rouge) + Pm(8f);
+
+            // `.nom` (11 × 1,15) puis `small` (1 + 7,6 × 1,25), centrés ensemble ; les boîtes sont plus hautes que leurs lignes, sinon
+            // c'est la hauteur qui ferait rétrécir le texte.
+            TextMeshProUGUI nom = entree.Find("Libelle").GetComponent<TextMeshProUGUI>();
+            UneLigne(nom, CorpsNomCss, CorpsMiniNomCss);
+            PoserSurSaLigne(nom.rectTransform, 5.25f, 15f, droite);
+            TextMeshProUGUI sous = NouveauTexte("SousLigne", entree, DesignTokens.Current.primaryFont, CorpsSousLigneCss,
+                CorpsMiniSousLigneCss, CouleurCss("#5a4629"), TextAlignmentOptions.MidlineLeft);
+            sous.text = marque.Decisions ? AvecLesDecisionsEnGras(marque.SousLigne) : marque.SousLigne;
+            PoserSurSaLigne(sous.rectTransform, -6.8f, 12f, droite);
+
+            if (marque.Lisere == LisereDuMenu.Aucun) return;
+            // `box-shadow:0 0 0 2px` : sous le papier opaque, qui n'en laisse voir que l'anneau ; devant l'ombre.
+            RectTransform lisere = Etire("Lisere", entree, Pm(2f));
+            Color teinte = CouleurCss("#e8c87a");
+            if (marque.Lisere == LisereDuMenu.Rouge) teinte = CouleurCss("#e0402a");
+            Peindre(lisere, ProceduralUI.RoundedRectMask(Pmi(4f + 2f)), teinte, Image.Type.Sliced);
+            lisere.SetSiblingIndex(entree.Find("Papier").GetSiblingIndex());
+        }
+
+        private static void PoserSurSaLigne(RectTransform rt, float centreCss, float hauteurCss, float droite)
+        {
+            rt.anchorMin = new Vector2(0f, 0.5f); rt.anchorMax = new Vector2(1f, 0.5f);
+            rt.offsetMin = new Vector2(Pm(BordGaucheDuTexteCss), Pm(centreCss - hauteurCss / 2f));
+            rt.offsetMax = new Vector2(-droite, Pm(centreCss + hauteurCss / 2f));
+        }
+
+        /// <summary>`.objet small b` : ce qui suit le premier « : » est en gras, à l'encre rouge.</summary>
+        private static string AvecLesDecisionsEnGras(string sousLigne)
+        {
+            int i = sousLigne.IndexOf(':');
+            if (i < 0) return sousLigne;
+            i++;
+            while (i < sousLigne.Length && char.IsWhiteSpace(sousLigne[i])) i++;
+            return sousLigne.Substring(0, i) + "<b><color=#93402c>" + sousLigne.Substring(i) + "</color></b>";
+        }
+
+        /// <summary>`.tag-laiton` (et `.objet.alerte .tag-laiton`), à gauche du chevron. Rend sa largeur, celle de son chiffre.</summary>
+        private float PoserLeCompteur(Transform entree, int n, bool alerte)
+        {
+            Vector2 aDroite = new Vector2(1f, 0.5f);
+            RectTransform tag = BlocFixe("Compteur", entree, aDroite, aDroite, new Vector2(-Pm(BordDroitDuTexteCss), 0f), Vector2.zero);
+            Color haut = CouleurCss("#e8c87a"), bas = DesignTokens.Current.hudHairlineGold, encre = CouleurCss("#2b1d0e");
+            SpecFilet[] bord = DecorsDeScene.Filets.MenuPlus.TagLaiton;
+            if (alerte)
+            {
+                haut = CouleurCss("#e0402a"); bas = CouleurCss("#8a2a18"); encre = CouleurCss("#ffe9e2");
+                bord = DecorsDeScene.Filets.MenuPlus.TagLaiton_2;
+            }
+            Ombrer(tag, 3f, 1f, 0x88 / 255f, CouleurCss("#e6d8b6"));   // `0 1px 3px #0008`, sur le papier
+            RectTransform laiton = Etire("Laiton", tag);
+            Peindre(laiton, ProceduralUI.RoundedRectMask(Pmi(3f)), Color.white, Image.Type.Sliced);
+            laiton.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            RectTransform degrade = Etire("Degrade", laiton);
+            RectTransform reflet = Etire("Reflet", laiton);   // `inset 0 1px 0 #fff6`, sous la bordure d'un px
+            reflet.anchorMin = new Vector2(0f, 1f);
+            reflet.offsetMin = new Vector2(0f, -Pm(2f)); reflet.offsetMax = new Vector2(0f, -Pm(1f));
+            Peindre(reflet, null, ProceduralUI.CouleurPourMelangeLineaire(Color.white, haut, 0x66 / 255f, out _));
+            Filets.Poser(Etire("Cadre", tag), bord);
+            TextMeshProUGUI chiffre = NouveauTexte("Chiffre", tag, DesignTokens.Current.hudSerifFont, CorpsNomCss, CorpsMiniNomCss,
+                encre, TextAlignmentOptions.Midline);
+            chiffre.fontStyle = FontStyles.Bold;
+            chiffre.text = n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // `padding:2px 7px` et 1 px de bordure.
+            tag.sizeDelta = new Vector2(Mathf.Ceil(chiffre.GetPreferredValues(chiffre.text).x) + Pm(2f * (7f + 1f)), Pm(18.8f));
+            Peindre(degrade, ProceduralUI.DegradeLineaire(180f, new[] { (0f, haut), (1f, bas) }, tag.sizeDelta.x, tag.sizeDelta.y),
+                Color.white);
+            return tag.sizeDelta.x;
         }
 
         /// <summary>G5 — les cinq groupes du menu Plus (maquette atelier 7380e10, table 60), par `idStable` de `DestinationsPlus`.
@@ -2816,6 +2977,7 @@ namespace MafiaCleanCity.Shell
 
         private void UnmountCurrentTenant()
         {
+            generationDuMenuPlus++;
             // Two DISTINCT things to tear down: (a) the host GameObject carrying the tenant's
             // MonoBehaviour (its coroutines/state — e.g. DashboardController.Boot()), and (b)
             // whatever UI that tenant's BuildLayout() actually parented INTO ContentSlot (a
