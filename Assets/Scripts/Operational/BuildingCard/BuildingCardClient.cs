@@ -266,6 +266,16 @@ namespace MafiaCleanCity.Operational
                 done);
         }
 
+        /// <summary>POST /v1/operational/building/:id/upgrade-equipment-tier (corps vide) — monte l'équipement d'un labo, qui s'arrête.
+        /// 200 { upgrading: true, upgrade_cost_cents, cash_cents_after } — `upgrading`, PAS `upgraded` ; 409 mauvais type / maximum /
+        /// déjà en cours / fonds, 404 bâtiment d'un autre.</summary>
+        public IEnumerator UpgradeEquipmentTier(string buildingId, string bearer, Action<ActionOutcome> done)
+        {
+            return Post(Url($"building/{buildingId}/upgrade-equipment-tier"), "{}", bearer,
+                json => JsonUtility.FromJson<UpgradeEquipmentTierEnvelope>(json)?.payload?.data?.upgrading == true ? "upgrading" : null,
+                done);
+        }
+
         // ----------------------------------------------------------- distribution_hub logistics (Phase-4 vector #4)
 
         /// <summary>

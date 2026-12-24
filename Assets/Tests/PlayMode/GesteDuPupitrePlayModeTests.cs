@@ -408,6 +408,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotNull(fiche.CardError, "contrôle : la relecture a échoué");
             Assert.IsEmpty(Boutons(r));
             Assert.AreEqual("Impossible de commander.", r.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "ActionStatus").text);
+            yield return new WaitForSecondsRealtime(BuildingCardController.DelaiAvantDePayerLEntretien + 0.1f);   // garde des débits
             IEnumerator apres = fiche.OrderPrecursor("PYRALIN", 10);
             Assert.IsTrue(apres.MoveNext(), "le verrou est retombé");
             (apres as System.IDisposable)?.Dispose();
