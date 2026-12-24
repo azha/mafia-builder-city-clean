@@ -521,8 +521,8 @@ namespace MafiaCleanCity.Shell.Tests
             // branche succès (garde locale `pasEncoreActive`)
             // et le `SetLeadingAction` de LA BRANCHE SUCCÈS (cette branche-ci) ne serait couvert par
             // RIEN. `Token` est
-            // `public string Token { get; private set; }` (`AppShell.cs:110`), écrivain UNIQUE —
-            // l'unique affectation `Token = t;` dans `AcquireSessionThenActivateHome()`
+            // `public string Token { get; private set; }` : au lancement, sa première valeur vient de
+            // `Token = t;` dans `AcquireSessionThenActivateHome()` (le renouvellement ne fait que la remplacer)
             // — APRÈS le signin, AVANT ce montage — donc c'est la grandeur qui
             // DISCRIMINE les deux chemins, exactement symétrique à la garde `IsNullOrEmpty` que
             // round 8 a posée sur la branche repli-échec.

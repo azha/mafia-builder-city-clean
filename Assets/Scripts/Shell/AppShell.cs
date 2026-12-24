@@ -176,6 +176,22 @@ namespace MafiaCleanCity.Shell
         public int SessionsRouvertesAuRetour { get; private set; }
         private bool retourEnCours;
 
+        // C3-1 — la session renouvelable, en mémoire seulement ; le vol vit dans `VolDeRenouvellement`.
+        /// <summary>Le transport du refresh (null ⇒ HTTP).</summary>
+        public ITransportDeRenouvellement TransportDeRenouvellementPourTest;
+        public const float SondageDuRenouvellementS = 20f;
+        /// <summary>Cadence de la minuterie de renouvellement, en secondes RÉELLES.</summary>
+        public float CadenceDuRenouvellementS = SondageDuRenouvellementS;
+        private readonly SessionRenouvelable sessionRenouvelable = new SessionRenouvelable();
+        private VolDeRenouvellement volDeRenouvellement;
+        private System.Func<string, string> substitutionDeLaSession;
+        private Coroutine coroutineRenouvellement;
+        public SessionRenouvelable SessionRenouvelablePourTest => sessionRenouvelable;
+        /// <summary>Ce que le dernier renouvellement a tranché ; null si la session n'en a pas connu.</summary>
+        public IssueDeReprise.Etat? DerniereIssueDuRenouvellement => volDeRenouvellement?.DerniereIssue;
+        /// <summary>La phrase servie d'un renouvellement sanctionné, sinon null.</summary>
+        public string PhraseServieDuRenouvellement => volDeRenouvellement?.PhraseServie;
+
         /// <summary>F14 — la phase affichée HORS district : celle que `session/open` projette (`day_phase`, figée à
         /// l'ouverture), jamais dérivée côté client (§6.3), jamais celle d'un district quitté. `null` (pas de session, ou
         /// back qui ne la sert pas encore) ⇒ `DayPhaseResolver` rend l'état nommé « — ».</summary>
@@ -243,6 +259,8 @@ namespace MafiaCleanCity.Shell
         {
             UnmountCurrentTenant();
             MafiaCleanCity.I18n.I18nCatalog.ApresChargement -= ReappliquerLesMotsDuChrome;
+            // Seulement la nôtre : un autre shell a pu poser la sienne depuis.
+            if (ReferenceEquals(MafiaCleanCity.ClientHttp.Substitution, substitutionDeLaSession)) MafiaCleanCity.ClientHttp.Substitution = null;
             // La régie vit avec le shell : elle est sur ce GameObject (détruite avec lui, `Regie.OnDestroy` se retire du registre) ;
             // on retire ici la publication explicitement, sans toucher à celle d'un autre (une régie de test).
             if (RegieDeMouvement != null && ReferenceEquals(RegieMouvement.Courante, RegieDeMouvement)) RegieMouvement.Publier(null);
@@ -266,6 +284,8 @@ namespace MafiaCleanCity.Shell
             BuildLayout();
             EnsureEventSystem();
             MafiaCleanCity.I18n.I18nCatalog.ApresChargement += ReappliquerLesMotsDuChrome;   // rendu dans `OnDestroy`
+            substitutionDeLaSession = sessionRenouvelable.Substituer;   // les copies du jeton partent avec le courant ; rendu dans `OnDestroy`
+            MafiaCleanCity.ClientHttp.Substitution = substitutionDeLaSession;
         }
 
         /// <summary>Repose les mots du chrome persistant (barre haute et dock) dans la langue du catalogue chargé. Abonnée à
@@ -908,6 +928,42 @@ namespace MafiaCleanCity.Shell
             coroutineHorloge = StartCoroutine(BoucleDeLHorloge().Executer());
         }
 
+        // ── C3-1 — la minuterie de renouvellement : au premier plan seulement ; en batchmode, elle ne part qu'avec un transport de test ───
+
+        private IAuthDuCompte AuthDeLAppareil() => AuthDuComptePourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl };
+        private IStockageDeCompte StockageDeLAppareil() => StockageDuComptePourTest ?? new StockagePlayerPrefs();
+
+        private VolDeRenouvellement Vol() =>
+            volDeRenouvellement ?? (volDeRenouvellement = new VolDeRenouvellement(sessionRenouvelable,
+                () => TransportDeRenouvellementPourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
+                AuthDeLAppareil, StockageDeLAppareil, () => Horloge(), () => this != null, jeton => Token = jeton));
+
+        /// <summary>C3-1 — UN contrôle : seuil atteint ⇒ le vol ; sinon rien. Public : les tests le jouent sans attendre la cadence.</summary>
+        public IEnumerator UnControleDeRenouvellement()
+        {
+            System.DateTime? seuil = sessionRenouvelable.Seuil;
+            if (enArrierePlan || string.IsNullOrEmpty(Token) || !seuil.HasValue || Horloge() < seuil.Value) yield break;
+            // Signin de repli sans issue, sans écran jusqu'à C3-1c : `Ambigu` se réessaie au sondage suivant ; le reste attend une nouvelle session.
+            if (volDeRenouvellement != null && volDeRenouvellement.EssaiAutomatiqueArrete) yield break;
+            yield return Vol().Voler();
+        }
+
+        private void DemarrerLaBoucleDeRenouvellement()
+        {
+            if (coroutineRenouvellement != null) return;
+            if (Application.isBatchMode && TransportDeRenouvellementPourTest == null) return;
+            coroutineRenouvellement = StartCoroutine(BoucleDeRenouvellement());
+        }
+
+        private IEnumerator BoucleDeRenouvellement()
+        {
+            while (true)
+            {
+                yield return new WaitForSecondsRealtime(CadenceDuRenouvellementS);
+                yield return UnControleDeRenouvellement();
+            }
+        }
+
         // ── B4 — arrière-plan et retour ───────────────────────────────────────────────────────────────────────────────
         // En arrière-plan on NE FERME PAS (un close pose `ended_at`, et `open` ne réutilise jamais une session fermée) : on note
         // l'heure, persistée. Au retour : `CycleDeSession`. Android signale aussi la perte de FOCUS (et les deux arrivent au
@@ -1006,12 +1062,13 @@ namespace MafiaCleanCity.Shell
             // B5 — dans un BUILD JOUEUR (et sans identité posée), le compte de l'APPAREIL ; jamais le compte de démo. Un échec monte
             // « La partie n'a pas pu commencer » À LA PLACE de l'Accueil — jamais un Accueil vide, jamais un repli sur la démo.
             bool regimeAppareil = RegimeDIdentite.Choisir(Application.isEditor && !RegimeAppareilPourTest, identityExplicitlySet) == RegimeDIdentite.Regime.Appareil;
+            IssueDuCompte issue = null;
+            System.DateTime envoiDuCompte = default;
             if (regimeAppareil)
             {
-                IssueDuCompte issue = null;
-                yield return CompteDeLAppareil.Acquerir(AuthDuComptePourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
-                    StockageDuComptePourTest ?? new StockagePlayerPrefs(), CompteDeLAppareil.GraineNeuve, CompteDeLAppareil.SecretNeuf,
-                    () => System.Guid.NewGuid().ToString(), x => issue = x);
+                envoiDuCompte = Horloge();   // AVANT l'envoi : l'échéance tombe un peu tôt, jamais trop tard
+                yield return CompteDeLAppareil.Acquerir(AuthDeLAppareil(), StockageDeLAppareil(),
+                    CompteDeLAppareil.GraineNeuve, CompteDeLAppareil.SecretNeuf, () => System.Guid.NewGuid().ToString(), x => issue = x);
                 if (this == null) yield break;
                 DerniereIssueDuCompte = issue;
                 if (issue == null || issue.Quoi != IssueDuCompte.Etat.Connecte)
@@ -1141,6 +1198,12 @@ namespace MafiaCleanCity.Shell
             }
 
             Token = t;
+            if (issue != null)
+            {
+                sessionRenouvelable.Poser(t, issue.Refresh, issue.SessionId, issue.ExpiresInS, envoiDuCompte);
+                issue.Refresh = null;   // l'issue survit dans `DerniereIssueDuCompte` : le refresh_token n'y reste pas
+                volDeRenouvellement?.Oublier();
+            }
             SessionOpenDto dto = null;
             string sessionErr = null;
             // B4 — au démarrage à froid : l'ouverture habituelle, puis, si le jour de la famille a changé (ou, en repli, si l'absence
@@ -1187,6 +1250,7 @@ namespace MafiaCleanCity.Shell
                 Debug.LogError($"[AppShell] session/open failed: {sessionErr}");
             }
             DemarrerLaBoucleDeLHorloge();   // C4 — l'horloge légère, au premier plan
+            DemarrerLaBoucleDeRenouvellement();
 
             // ActivateTab(Empire) juste APRÈS TopBar.Load — mesuré (pas supposé) : un appelant qui
             // attend `TopBar.Loaded` (poll par frame) doit trouver `MountedTenantGameObject` déjà
@@ -2117,6 +2181,8 @@ namespace MafiaCleanCity.Shell
             EnsureInitialized();
             JetonAvantFermeture = Token;
             Token = null;
+            sessionRenouvelable.JeterTout();              // ni refresh_token ni échéance ; une réponse en vol sera jetée
+            volDeRenouvellement?.Oublier();
             UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
             CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
             if (TopBar != null) TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);

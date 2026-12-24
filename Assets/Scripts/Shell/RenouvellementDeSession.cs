@@ -6,7 +6,7 @@ using UnityEngine;
 namespace MafiaCleanCity.Shell
 {
     // LA SESSION DE 15 MINUTES (C3-1, design 2026-12-24 §3.1, §3.3, §3.5) — socle : le refresh et l'état de la session renouvelable.
-    // Tout est en mémoire : jamais `PlayerPrefs`, jamais un journal. Rien ici n'est encore branché par le shell.
+    // Tout est en mémoire : jamais `PlayerPrefs`, jamais un journal.
 
     /// <summary>`POST /v1/auth/refresh`. Interface SÉPARÉE d'`IAuthDuCompte` : ses doubles n'ont pas à la porter.</summary>
     public interface ITransportDeRenouvellement
@@ -82,5 +82,111 @@ namespace MafiaCleanCity.Shell
 
         /// <summary>Un ancien jeton de l'époque ⇒ le courant ; tout autre ⇒ à l'identique.</summary>
         public string Substituer(string jeton) => jeton != null && anciens.Contains(jeton) ? courant : jeton;
+    }
+
+    /// <summary>LE VOL : un refresh, et sur tout échec un signin de repli ; un seul à la fois. Les dépendances sont lues à chaque usage
+    /// (le shell et les tests les posent après la construction).</summary>
+    public sealed class VolDeRenouvellement
+    {
+        private readonly SessionRenouvelable session;
+        private readonly Func<ITransportDeRenouvellement> transport;
+        private readonly Func<IAuthDuCompte> auth;
+        private readonly Func<IStockageDeCompte> stockage;
+        private readonly Func<DateTime> horloge;
+        private readonly Func<bool> vivant;
+        private readonly Action<string> poserLeJeton;
+        private bool enVol;
+
+        /// <summary>Ce que le dernier vol a tranché (`Connecte` = jeton neuf posé) ; null tant qu'aucun vol de la session n'a abouti.
+        /// La réponse elle-même n'est pas gardée : son corps porte le refresh_token.</summary>
+        public IssueDeReprise.Etat? DerniereIssue { get; private set; }
+        /// <summary>La phrase servie d'une sanction, sinon null.</summary>
+        public string PhraseServie { get; private set; }
+        /// <summary>Refus, sanction, paire absente : répéter l'essai ne changerait rien — plus d'essai automatique.</summary>
+        public bool EssaiAutomatiqueArrete => DerniereIssue == IssueDeReprise.Etat.Refuse
+            || DerniereIssue == IssueDeReprise.Etat.Sanctionne || DerniereIssue == IssueDeReprise.Etat.SansPaire;
+
+        public VolDeRenouvellement(SessionRenouvelable session, Func<ITransportDeRenouvellement> transport, Func<IAuthDuCompte> auth,
+                                   Func<IStockageDeCompte> stockage, Func<DateTime> horloge, Func<bool> vivant, Action<string> poserLeJeton)
+        {
+            this.session = session;
+            this.transport = transport;
+            this.auth = auth;
+            this.stockage = stockage;
+            this.horloge = horloge;
+            this.vivant = vivant;
+            this.poserLeJeton = poserLeJeton;
+        }
+
+        /// <summary>Une nouvelle session (ou le coffre fermé) : les verdicts de la précédente ne valent plus.</summary>
+        public void Oublier()
+        {
+            DerniereIssue = null;
+            PhraseServie = null;
+        }
+
+        /// <summary>Renouvelle. Un appel pendant un vol attend sa fin et rend la main sans rien envoyer.</summary>
+        public IEnumerator Voler()
+        {
+            if (enVol)
+            {
+                while (enVol) yield return null;
+                yield break;
+            }
+            enVol = true;
+            try
+            {
+                int epoque = session.Epoque;
+                Func<bool> perime = () => !vivant() || session.Epoque != epoque;   // coffre fermé ou shell détruit : rien ne se pose
+                string sessionId = session.SessionId;
+                string refresh = session.PrendreLeRefresh();
+                if (refresh != null)
+                {
+                    ReponseDAuth r = null;
+                    DateTime envoi = horloge();
+                    yield return Derouler(() => transport().Renouveler(refresh, sessionId, x => r = x));
+                    if (perime()) yield break;
+                    if (r != null && r.Ok) { Aboutir(r, envoi); yield break; }
+                }
+                IssueDeReprise reprise = null;
+                DateTime envoiDuSignin = horloge();
+                yield return Derouler(() => CompteDeLAppareil.SeReconnecter(auth(), stockage(), x => reprise = x));
+                if (perime()) yield break;
+                if (reprise != null && reprise.Quoi == IssueDeReprise.Etat.Connecte) { Aboutir(reprise.Reponse, envoiDuSignin); yield break; }
+                DerniereIssue = reprise?.Quoi ?? IssueDeReprise.Etat.Ambigu;
+                PhraseServie = reprise?.PhraseServie;
+            }
+            finally { enVol = false; }
+        }
+
+        private void Aboutir(ReponseDAuth r, DateTime envoi)
+        {
+            session.Poser(r.Jeton, r.Refresh, r.SessionId, r.ExpiresInS, envoi);
+            DerniereIssue = IssueDeReprise.Etat.Connecte;
+            PhraseServie = null;
+            poserLeJeton(r.Jeton);
+        }
+
+        /// <summary>Déroule à plat une coroutine reçue : imbriquée par Unity, elle lèverait sans jamais rendre la main à qui l'attend (le vol
+        /// resterait en cours à vie). Une exception la termine, et ce qu'elle n'a pas rendu reste absent.</summary>
+        private static IEnumerator Derouler(Func<IEnumerator> appel)
+        {
+            var pile = new Stack<IEnumerator>();
+            try { pile.Push(appel()); }
+            catch (Exception) { }
+            while (pile.Count > 0)
+            {
+                object attendu;
+                try
+                {
+                    if (!pile.Peek().MoveNext()) { pile.Pop(); continue; }
+                    attendu = pile.Peek().Current;
+                }
+                catch (Exception) { break; }
+                if (attendu is IEnumerator imbriquee) pile.Push(imbriquee);
+                else yield return attendu;
+            }
+            foreach (IEnumerator reste in pile) (reste as IDisposable)?.Dispose();
+        }
     }
 }

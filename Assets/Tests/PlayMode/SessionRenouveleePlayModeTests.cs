@@ -2,20 +2,27 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.TestTools;
 using MafiaCleanCity;
+using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Shell.Tests
 {
-    // LA SESSION DE 15 MINUTES, socle C3-1a (design 2026-12-24 §6) — HORS RÉSEAU : transport, stockage et heure injectés.
+    // LA SESSION DE 15 MINUTES, C3-1a puis C3-1b (design 2026-12-24 §6) — HORS RÉSEAU : transport, stockage et heure injectés (I-2 : un écouteur 127.0.0.1).
     //   F1   une copie périmée du jeton part avec le courant ; un inconnu part à l'identique ; vide ⇒ aucun en-tête
     //   F2   les DEUX dates, à 900 et à 300 ; à 0, rien de planifié
     //   F5   la reprise est un signin SEUL : 0 inscription, 0 écriture de la paire ; les cinq issues se distinguent
     //   F10  MafiaCI rend le statique à la sortie de chaque classe, hors des deux `if` conditionnés
     //   et : la prise unique du refresh_token, « jeter tout », la transmission des champs par `Acquerir`
+    // Par le VRAI shell (C3-1b) : F2 (seuil, minuterie), F3 (un seul vol), F4 (repli), F6 (coffre), F10, F11, F15 (invisible) ; I-2 (le fil).
     [Category("SessionRenouvelee")]
     public class SessionRenouveleePlayModeTests
     {
@@ -82,11 +89,30 @@ namespace MafiaCleanCity.Shell.Tests
             }
         }
 
+        private string localeAvant;
+
+        [SetUp]
+        public void SetUp() => localeAvant = MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue;
+
         [TearDown]
         public void TearDown()
         {
+            if (shell != null && shell.ShellCanvas != null) Object.DestroyImmediate(shell.ShellCanvas.gameObject);
+            if (shellGo != null) Object.DestroyImmediate(shellGo);
+            shell = null; shellGo = null;
+            if (racinesAvant != null)
+                foreach (GameObject g in MafiaCleanCity.Operational.Tests.AdresseDuBackPlayModeTests.Racines()
+                             .Where(g => g != null && !racinesAvant.Contains(g)).ToList())
+                    Object.DestroyImmediate(g);
+            racinesAvant = null;
+            ecouteur?.Close();
+            ecouteur = null;
             ClientHttp.Substitution = null;
+            AdresseDuBack.Oublier();
+            EtatPublieParLeShell.RendrePourTest();
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = localeAvant;   // « Fermer le coffre » la repose
+            LogAssert.ignoreFailingMessages = false;
         }
 
         // ── F1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -253,6 +279,439 @@ namespace MafiaCleanCity.Shell.Tests
 
             session.Poser("jeton-3", "r3", "s3", 900, Envoi);
             Assert.AreEqual("jeton-2", session.Substituer("jeton-2"), "un jeton d'avant le coffre ne mène pas à la session neuve");
+        }
+
+        // ═══ C3-1b — le VRAI shell ═══════════════════════════════════════════════════════════════════════════════════════════════
+        private sealed class AuthRetenue : IAuthDuCompte
+        {
+            public Func<ReponseDAuth> Signin;
+            public bool Retenir, Leve;
+            public int Signins, Signups;
+            public IEnumerator SeConnecter(string id, string secret, Action<ReponseDAuth> fin)
+            {
+                Signins++;
+                while (Retenir) yield return null;
+                if (Leve) throw new InvalidOperationException("transport de test");
+                fin(Signin());
+            }
+            public IEnumerator SInscrire(string nom, string secret, string cle, Action<ReponseDAuth> fin) { Signups++; fin(Ko(0)); yield break; }
+        }
+
+        private sealed class Renouvellement : ITransportDeRenouvellement
+        {
+            public Func<ReponseDAuth> Reponse;
+            public bool Retenir, Leve;
+            public readonly List<string> Envois = new List<string>();   // les refresh_token envoyés
+            public IEnumerator Renouveler(string refreshToken, string sessionId, Action<ReponseDAuth> fin)
+            {
+                Envois.Add(refreshToken);
+                while (Retenir) yield return null;
+                if (Leve) throw new InvalidOperationException("transport de test");
+                fin(Reponse());
+            }
+        }
+
+        /// <summary>La session de jeu : compte les `open` / `close` ; jour de la famille SERVI et égal à celui de l'ouverture.</summary>
+        private sealed class Jeu : ITransportDeSession
+        {
+            public int Ouvertures, Fermetures;
+            public IEnumerator Fermer(string jeton, Action<long, string> echec) { Fermetures++; yield break; }
+            public IEnumerator Ouvrir(string jeton, Action<SessionOpenDto> ok, Action<long, string> echec)
+            {
+                Ouvertures++;
+                ok(new SessionOpenDto { session_id = "jeu", JourDeFamille = 7, JourDeFamilleALOuverture = 7, queue = new MafiaCleanCity.Operational.Exceptions.ExceptionCardDto[0] });
+                yield break;
+            }
+        }
+
+        private sealed class Sortie : IHorodatageDeSortie
+        {
+            private DateTime? v;
+            public DateTime? Lire() => v;
+            public void Ecrire(DateTime utc) => v = utc;
+            public void Effacer() => v = null;
+        }
+
+        private GameObject shellGo;
+        private AppShell shell;
+        private HashSet<GameObject> racinesAvant;
+        private DateTime maintenant;
+        private AuthRetenue auth;
+        private Renouvellement renouvellement;
+        private Jeu jeu;
+
+        /// <summary>Monte un shell en régime appareil ; `Start()` signe à la frame suivante, avec « jeton-1 ».</summary>
+        private void Monter(int expiresInS = 900, float cadenceS = 3600f)
+        {
+            LogAssert.ignoreFailingMessages = true;   // port fermé : le réseau du reste du shell est un bruit attendu
+            racinesAvant = new HashSet<GameObject>(MafiaCleanCity.Operational.Tests.AdresseDuBackPlayModeTests.Racines());
+            AdresseDuBack.PoserPourTest("http://127.0.0.1:9");
+            maintenant = Envoi;
+            auth = new AuthRetenue
+            {
+                // L'aller-retour du lancement dure 30 s : l'échéance doit partir de l'ENVOI, pas de la réponse.
+                Signin = () => { maintenant = maintenant.AddSeconds(30); var r = Servie("jeton-1"); r.ExpiresInS = expiresInS; return r; }
+            };
+            renouvellement = new Renouvellement { Reponse = () => Servie("jeton-2") };
+            jeu = new Jeu();
+            shellGo = new GameObject("AppShell_Session");
+            shell = shellGo.AddComponent<AppShell>();
+            shell.RegimeAppareilPourTest = true;
+            shell.AuthDuComptePourTest = auth;
+            shell.StockageDuComptePourTest = AvecPaire();
+            shell.HorodatageDeSortie = new Sortie();
+            shell.TransportDeSessionPourTest = jeu;
+            shell.TransportDeRenouvellementPourTest = renouvellement;
+            shell.CadenceDuRenouvellementS = cadenceS;   // très haute par défaut : seuls les contrôles du test jouent
+            shell.Horloge = () => maintenant;
+        }
+
+        private static IEnumerator Attendre(Func<bool> condition, float secondes = 20f)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!condition() && Time.realtimeSinceStartup - t0 < secondes) yield return null;
+            Assert.IsTrue(condition(), "attente non satisfaite");
+        }
+
+        private static IEnumerator Laisser(float secondes)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < secondes) yield return null;
+        }
+
+        /// <summary>Le lancement est fini quand un locataire vit et que plus rien ne se monte.</summary>
+        private IEnumerator Lancement()
+        {
+            yield return Attendre(() => shell.Token != null && shell.MountedTenantGameObject != null);
+            int vus = -1;
+            while (vus != shell.MontagesEffectues) { vus = shell.MontagesEffectues; yield return Laisser(1f); }
+        }
+
+        private IEnumerator Suivre(Action fin)
+        {
+            yield return shell.UnControleDeRenouvellement();
+            fin();
+        }
+
+        private IEnumerator Controle()
+        {
+            bool fini = false;
+            shell.StartCoroutine(Suivre(() => fini = true));
+            yield return Attendre(() => fini);
+        }
+
+        // ── F2, par le shell ─────────────────────────────────────────────────────────────────────────────────────────────────────
+        [UnityTest]
+        public IEnumerator F2_Shell_UnEnvoiAuSeuil_RienAvant_NiEnArrierePlan([Values(900, 300)] int duree)
+        {
+            int seuilS = duree == 900 ? 780 : 225;
+            Monter(duree);
+            yield return Lancement();
+            Assert.IsNull(shell.DerniereIssueDuCompte.Refresh, "I-1 : l'issue gardée ne porte plus le refresh_token");
+
+            maintenant = Envoi.AddSeconds(seuilS - 1);
+            yield return Controle();
+            Assert.AreEqual(0, renouvellement.Envois.Count, "juste avant le seuil : rien");
+
+            maintenant = Envoi.AddSeconds(seuilS);
+            shellGo.SendMessage("OnApplicationPause", true);
+            yield return Controle();
+            Assert.AreEqual(0, renouvellement.Envois.Count, "en arrière-plan : rien");
+
+            shellGo.SendMessage("OnApplicationPause", false);
+            yield return Controle();
+            CollectionAssert.AreEqual(new[] { "r-jeton-1" }, renouvellement.Envois, "au seuil : un envoi, avec le refresh du lancement");
+            Assert.AreEqual("jeton-2", shell.Token);
+        }
+
+        [UnityTest]
+        public IEnumerator F2_Shell_DureeNulle_AucunEnvoi_Jamais()
+        {
+            Monter(0);
+            yield return Lancement();
+            int signins = auth.Signins;
+            maintenant = Envoi.AddDays(1);
+            yield return Controle();
+            Assert.AreEqual(0, renouvellement.Envois.Count);
+            Assert.AreEqual(signins, auth.Signins);
+        }
+
+        [UnityTest]
+        public IEnumerator F2_Shell_LaMinuterie_PartDElleMeme_AuSeuil()
+        {
+            Monter(900, 0.1f);
+            yield return Lancement();
+            Assert.AreEqual(0, renouvellement.Envois.Count, "avant le seuil, la boucle sonde sans rien envoyer");
+            maintenant = Envoi.AddSeconds(780);
+            yield return Attendre(() => shell.Token == "jeton-2", 5f);
+            yield return Laisser(0.5f);
+            Assert.AreEqual(1, renouvellement.Envois.Count, "un seul envoi : la session neuve a son propre seuil");
+        }
+
+        // ── F3 : un seul vol ─────────────────────────────────────────────────────────────────────────────────────────────────────
+        [UnityTest]
+        public IEnumerator F3_DeuxControles_UnSeulEnvoi_LeSecondAttendLeJetonNeuf()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(780);
+            renouvellement.Retenir = true;
+            string luParLePremier = null, luParLeSecond = null;
+            shell.StartCoroutine(Suivre(() => luParLePremier = shell.Token));
+            shell.StartCoroutine(Suivre(() => luParLeSecond = shell.Token));
+            yield return Laisser(0.2f);
+            Assert.AreEqual(1, renouvellement.Envois.Count);
+            Assert.IsNull(luParLeSecond, "le second ATTEND la fin du vol");
+            Assert.AreEqual("jeton-1", shell.Token, "le jeton n'est jamais vidé pendant la reprise");
+
+            renouvellement.Retenir = false;
+            yield return Attendre(() => luParLePremier != null && luParLeSecond != null, 5f);
+            Assert.AreEqual("jeton-2", luParLeSecond);
+            Assert.AreEqual(1, renouvellement.Envois.Count);
+        }
+
+        // ── F4 : la réponse perdue ou refusée ────────────────────────────────────────────────────────────────────────────────────
+        [UnityTest]
+        public IEnumerator F4_RefreshSansReponseUtile_UnSigninDeRepli_JamaisUnSecondEnvoi([Values(0L, 503L, 200L, 401L)] long http)
+        {
+            Monter();
+            yield return Lancement();
+            int signins = auth.Signins;
+            renouvellement.Reponse = () => Ko(http);
+            auth.Signin = () => Servie("jeton-3");
+            maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            CollectionAssert.AreEqual(new[] { "r-jeton-1" }, renouvellement.Envois);
+            Assert.AreEqual(signins + 1, auth.Signins);
+            Assert.AreEqual(0, auth.Signups);
+            Assert.AreEqual("jeton-3", shell.Token);
+            Assert.AreEqual(IssueDeReprise.Etat.Connecte, shell.DerniereIssueDuRenouvellement);
+
+            renouvellement.Reponse = () => Servie("jeton-4");
+            maintenant = maintenant.AddSeconds(780);
+            yield return Controle();
+            CollectionAssert.AreEqual(new[] { "r-jeton-1", "r-jeton-3" }, renouvellement.Envois, "le premier n'est pas renvoyé");
+            Assert.AreEqual("jeton-4", shell.Token);
+        }
+
+        [UnityTest]
+        public IEnumerator F4_RepliSansJeton_AmbiguSeReessaie_RefusEtSanctionArretent([Values(503L, 401L, 403L)] long http)
+        {
+            string code = http == 401 ? "AUTH_INVALID_CREDENTIALS" : http == 403 ? "ACCOUNT_BANNED" : null;
+            var attendu = http == 401 ? IssueDeReprise.Etat.Refuse : http == 403 ? IssueDeReprise.Etat.Sanctionne : IssueDeReprise.Etat.Ambigu;
+            Monter();
+            yield return Lancement();
+            int signins = auth.Signins;
+            renouvellement.Reponse = () => Ko(0);
+            auth.Signin = () => Ko(http, code);
+            maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            yield return Controle();
+            Assert.AreEqual(attendu, shell.DerniereIssueDuRenouvellement);
+            Assert.AreEqual(signins + (attendu == IssueDeReprise.Etat.Ambigu ? 2 : 1), auth.Signins);
+            Assert.AreEqual(1, renouvellement.Envois.Count);
+            Assert.AreEqual("jeton-1", shell.Token, "le jeton n'est jamais vidé");
+        }
+
+        [UnityTest]
+        public IEnumerator UnTransportQuiLeve_RelacheLeVol()
+        {
+            Monter();
+            yield return Lancement();
+            int signins = auth.Signins;
+            renouvellement.Leve = true;
+            auth.Leve = true;
+            maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            Assert.AreEqual(signins + 1, auth.Signins, "un refresh qui lève est un échec : signin de repli");
+            Assert.AreEqual(IssueDeReprise.Etat.Ambigu, shell.DerniereIssueDuRenouvellement);
+
+            auth.Leve = false;
+            auth.Signin = () => Servie("jeton-3");
+            yield return Controle();
+            Assert.AreEqual("jeton-3", shell.Token, "le vol a été relâché : le contrôle suivant agit");
+        }
+
+        // ── F6 : le coffre pendant le vol ────────────────────────────────────────────────────────────────────────────────────────
+        [UnityTest]
+        public IEnumerator F6_CoffreFermePendantLeVol_LaReponseEstJetee([Values(false, true)] bool pendantLeSignin)
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(780);
+            if (pendantLeSignin) { renouvellement.Reponse = () => Ko(0); auth.Retenir = true; auth.Signin = () => Servie("jeton-3"); }
+            else renouvellement.Retenir = true;
+            int avant = auth.Signins;
+            bool fini = false;
+            shell.StartCoroutine(Suivre(() => fini = true));
+            yield return Laisser(0.2f);
+            Assert.AreEqual(1, renouvellement.Envois.Count);
+            Assert.AreEqual(avant + (pendantLeSignin ? 1 : 0), auth.Signins, "POSITIF : la requête retenue est bien partie");
+            Assert.IsFalse(fini);
+            int signins = auth.Signins;
+
+            shell.CoffreFerme();
+            renouvellement.Retenir = false;
+            auth.Retenir = false;
+            yield return Attendre(() => fini, 5f);
+            Assert.IsNull(shell.Token);
+            Assert.IsTrue(shell.CoffreFermeAffiche);
+            Assert.AreEqual(1, renouvellement.Envois.Count);
+            Assert.AreEqual(signins, auth.Signins, "aucun envoi de plus");
+            Assert.IsNull(shell.SessionRenouvelablePourTest.PrendreLeRefresh());
+            Assert.IsNull(shell.DerniereIssueDuCompte.Refresh);
+            Assert.IsNull(shell.DerniereIssueDuRenouvellement, "une réponse jetée ne tranche rien");
+
+            auth.Signin = () => Servie("jeton-5");
+            renouvellement.Reponse = () => Servie("jeton-6");
+            shell.RouvrirLeCoffre();
+            yield return Lancement();
+            Assert.AreEqual("jeton-5", shell.Token);
+            maintenant = maintenant.AddSeconds(780);
+            yield return Controle();
+            Assert.AreEqual("r-jeton-5", renouvellement.Envois.Last());
+            Assert.AreEqual("jeton-6", shell.Token, "après « Rouvrir le coffre », le renouvellement remarche");
+        }
+
+        // ── F10 et F11 : le délégué ──────────────────────────────────────────────────────────────────────────────────────────────
+        [Test]
+        public void F10_LeShellDetruit_RendSonDelegue_PasCeluiDUnAutre()
+        {
+            racinesAvant = new HashSet<GameObject>(MafiaCleanCity.Operational.Tests.AdresseDuBackPlayModeTests.Racines());
+            foreach (bool unAutre in new[] { false, true })
+            {
+                shellGo = new GameObject("AppShell_Session");
+                shell = shellGo.AddComponent<AppShell>();
+                shell.CoffreFerme();   // initialise sans réseau (`Start()` ne tourne pas : détruit dans la même frame)
+                Assert.IsNotNull(ClientHttp.Substitution, "POSITIF : le shell a branché le sien");
+                Func<string, string> autre = j => j;
+                if (unAutre) ClientHttp.Substitution = autre;
+
+                if (shell.ShellCanvas != null) Object.DestroyImmediate(shell.ShellCanvas.gameObject);
+                Object.DestroyImmediate(shellGo);
+                if (unAutre) Assert.AreSame(autre, ClientHttp.Substitution);
+                else Assert.IsNull(ClientHttp.Substitution);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F11_ApresRotation_UneCopieDuJetonPartAvecLeNeuf()
+        {
+            Monter();
+            yield return Lancement();
+            string copie = shell.Token;
+            StringAssert.EndsWith(" jeton-1", EnTetePose(copie), "POSITIF : avant rotation, l'en-tête d'origine");
+            maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            StringAssert.EndsWith(" jeton-2", EnTetePose(copie));
+        }
+
+        // ── F15 : un renouvellement proactif est invisible ───────────────────────────────────────────────────────────────────────
+        [UnityTest]
+        public IEnumerator F15_RenouvellementProactif_Invisible([Values(false, true)] bool parLeRepli)
+        {
+            Monter();
+            yield return Lancement();
+            if (parLeRepli) { renouvellement.Reponse = () => Ko(0); auth.Signin = () => Servie("jeton-2"); }
+            GameObject locataire = shell.MountedTenantGameObject;
+            int montages = shell.MontagesEffectues, rouvertes = shell.SessionsRouvertesAuRetour;
+            int ouvertures = jeu.Ouvertures, fermetures = jeu.Fermetures;
+
+            maintenant = Envoi.AddSeconds(780);   // avant l'échéance (900) : l'accès vit
+            yield return Controle();
+            yield return Laisser(0.5f);
+            Assert.AreEqual("jeton-2", shell.Token, "anti-vacuité : la session a bien été renouvelée");
+            Assert.AreSame(locataire, shell.MountedTenantGameObject);
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+            Assert.AreEqual(rouvertes, shell.SessionsRouvertesAuRetour);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures, "aucun session/open");
+            Assert.AreEqual(fermetures, jeu.Fermetures, "aucun session/close");
+
+            yield return shell.AuRetourAuPremierPlan();
+            Assert.Greater(jeu.Ouvertures, ouvertures, "POSITIF : sur le même double, un vrai retour ouvre");
+        }
+
+        // ── I-2 : le fil ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+        private HttpListener ecouteur;
+
+        private sealed class Recue { public string Corps, Autorisation, Idempotence, Type; }
+
+        private static int PortLibre()
+        {
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            int p = ((IPEndPoint)l.LocalEndpoint).Port;
+            l.Stop();
+            return p;
+        }
+
+        /// <summary>Les enveloppes du back (`auth.service.ts` : `establishSession`, `rotateRefresh`), champs compris qu'on ne lit pas.</summary>
+        private static void Servir(HttpListener l, Dictionary<string, Recue> recues)
+        {
+            l.BeginGetContext(ar =>
+            {
+                try
+                {
+                    HttpListenerContext ctx = l.EndGetContext(ar);
+                    string route = ctx.Request.Url.AbsolutePath;
+                    var recue = new Recue
+                    {
+                        Corps = new StreamReader(ctx.Request.InputStream, Encoding.UTF8).ReadToEnd(),
+                        Autorisation = ctx.Request.Headers["Authorization"],
+                        Idempotence = ctx.Request.Headers["Idempotency-Key"],
+                        Type = ctx.Request.Headers["Content-Type"],
+                    };
+                    lock (recues) recues[route] = recue;
+                    bool refresh = route == "/v1/auth/refresh";
+                    string n = refresh ? "2" : "1";
+                    string data = "{\"access_token\":\"acces-" + n + "\",\"token_type\":\"Bearer\",\"session_id\":\"session-" + n + "\",\"expires_in_s\":" +
+                                  (refresh ? "300" : "900") + ",\"refresh_token\":\"refresh-" + n + "\",\"refresh_expires_in_s\":2592000" +
+                                  (refresh ? "}" : ",\"account_kind\":\"PLAYER\",\"game_back_access_token\":null,\"game_back_session_id\":null}");
+                    byte[] corps = Encoding.UTF8.GetBytes("{\"payload\":{\"data\":" + data + "}}");
+                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.OutputStream.Write(corps, 0, corps.Length);
+                    ctx.Response.Close();
+                    Servir(l, recues);
+                }
+                catch (Exception) { }   // écouteur fermé au TearDown
+            }, null);
+        }
+
+        [UnityTest]
+        public IEnumerator I2_LeCorpsServiEstLu_EtLeCorpsDuRefreshEstExact()
+        {
+            var recues = new Dictionary<string, Recue>();
+            string adresse = "http://127.0.0.1:" + PortLibre();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add(adresse + "/");
+            ecouteur.Start();
+            Servir(ecouteur, recues);
+            var http = new AuthDuCompteHttp { BaseUrl = adresse };
+
+            void Lue(ReponseDAuth r, string n, int duree)
+            {
+                Assert.AreEqual("acces-" + n, r.Jeton);
+                Assert.AreEqual("refresh-" + n, r.Refresh);
+                Assert.AreEqual("session-" + n, r.SessionId);
+                Assert.AreEqual(duree, r.ExpiresInS);
+            }
+
+            ReponseDAuth signin = null, inscription = null, refresh = null;
+            yield return http.SeConnecter("nom", "secret", r => signin = r);
+            Lue(signin, "1", 900);
+            yield return http.SInscrire("nom", "secret", "cle-temoin", r => inscription = r);
+            yield return http.Renouveler("ancien-refresh", "ancienne-session", r => refresh = r);
+            Lue(refresh, "2", 300);
+
+            Assert.AreEqual("cle-temoin", recues["/v1/auth/signup"].Idempotence, "POSITIF : l'écouteur voit un en-tête quand il part");
+            Recue envoi = recues["/v1/auth/refresh"];
+            CollectionAssert.AreEquivalent(new[] { "refresh_token", "session_id" },
+                Regex.Matches(envoi.Corps, "\"(\\w+)\"\\s*:").Cast<Match>().Select(m => m.Groups[1].Value).ToArray(), envoi.Corps);
+            StringAssert.Contains("\"ancien-refresh\"", envoi.Corps);
+            StringAssert.Contains("\"ancienne-session\"", envoi.Corps);
+            StringAssert.Contains("application/json", envoi.Type);
+            Assert.IsNull(envoi.Autorisation, "route publique : aucun jeton d'accès");
+            Assert.IsNull(envoi.Idempotence, "aucune clé : elle rejouerait un 200 périmé");
         }
 
         // ── F10 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
