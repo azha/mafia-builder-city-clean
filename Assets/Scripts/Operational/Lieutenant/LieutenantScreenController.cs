@@ -554,7 +554,16 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             string demande = LastRecruitedId;
             yield return client.GetBands(demande, Token,
-                bands => { if (demande != LastRecruitedId) return; CurrentBands = bands; bandesDe = demande; },
+                bands =>
+                {
+                    if (demande != LastRecruitedId) return;
+                    string avant = CurrentArchetype;
+                    CurrentBands = bands; bandesDe = demande;
+                    // Une autre fiche d'un autre métier : les règles en cours suivent SA palette. Même métier : rien n'est reconstruit.
+                    if (Destroyed || CurrentArchetype == avant) return;
+                    RealignRulesToArchetype(CurrentArchetype);
+                    RenderRuleRows();
+                },
                 (code, msg) =>
                 {
                     if (demande != LastRecruitedId) return;   // une autre fiche est ouverte : ni ses bandes ni son échec

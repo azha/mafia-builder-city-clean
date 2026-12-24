@@ -26,6 +26,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M8  « L'inverse », dans la règle et dans la condition : la phrase du champ et l'aperçu changent, pas le comparateur
     //   M9  catalogue à sentinelles : aucun mot de l'éditeur ni de « Ce qu'il fera » ne s'écrit hors du catalogue (contrôle : « Cook idle »)
     //   M10 1080 de large : aucun libellé de l'éditeur tronqué, ligne de palier comprise
+    //   M11 la fiche d'un autre métier réaligne les règles en cours ; le même métier relu ne reconstruit rien
     [Category("EcranRegleLieutenant")]
     public class EditeurDeReglesMotsPlayModeTests
     {
@@ -446,6 +447,35 @@ namespace MafiaCleanCity.CityMap.Tests
                 if (ctl.VocabularyTier < 2)
                     Assert.IsTrue(ctl.GetComponentsInChildren<TextMeshProUGUI>().Any(t => t.name == "TierBadge"), "la ligne de palier est rendue");
             });
+        }
+
+        [UnityTest]
+        public IEnumerator M11_LaFicheDUnAutreMetier_RealigneLesRegles()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            ctl.SetRules(new List<RuleRow> { new RuleRow("STATE", "cook_idle", "==", "true", "PAUSE_OPS", 20) });
+            yield return null;
+
+            archetype = "SECURITY";
+            ctl.OpenLieutenant("lt-1");
+            float limite = Time.realtimeSinceStartup + 15f;
+            while (ctl.CurrentArchetype != "SECURITY" && Time.realtimeSinceStartup < limite) yield return null;
+            Assert.AreEqual("SECURITY", ctl.CurrentArchetype);
+            yield return null;
+            Dans(ctl, 0, "Controls", "Cycle_Val").onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual("building_damaged", ctl.Rules[0].field);
+            Assert.AreEqual("le bâtiment n’est pas endommagé", Legende(Dans(ctl, 0, "Controls", "Cycle_Field")));
+            Assert.IsFalse(Editeur(ctl).GetComponentsInChildren<TextMeshProUGUI>()
+                .Any(t => t.text.Contains("type inconnu") || t.text.Contains("true") || t.text.Contains("false")));
+
+            Button avant = Dans(ctl, 0, "Controls", "Cycle_Field");
+            yield return ctl.RefreshBands();
+            yield return null;
+            Assert.IsTrue(avant != null, "le même métier relu ne reconstruit pas la rangée");
+            Assert.AreEqual("false", ctl.Rules[0].value);
         }
 
         /// <summary>6 métiers × paliers 1 et 2, les règles de <see cref="Regles"/> : `voir` à chaque état rendu.</summary>
