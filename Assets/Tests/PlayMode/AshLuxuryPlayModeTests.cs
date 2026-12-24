@@ -40,6 +40,7 @@ namespace MafiaCleanCity.Operational.Tests
 
         // Discovered from the seeder's stdout (see OneTimeSeed).
         private static string specializedLabId; // the Ash luxury lab (Tier-2 REFINED, 200 g Ash → CRYSTALLINE)
+        private static string labId;            // le `lab` Brindle semé : « un autre bâtiment »
         private static string ashAppointmentId; // the SCHEDULED appointment booked at the lab's (Glass) venue
 
         [TearDown]
@@ -60,6 +61,8 @@ namespace MafiaCleanCity.Operational.Tests
             string json = SeederSupport.RunSeeder(SeederSupport.OperationalSeeder, SeederSupport.OperationalMarker);
             specializedLabId = SeederSupport.ExtractString(json, "specialized_lab");
             ashAppointmentId = SeederSupport.ExtractString(json, "ash_appointment_id");
+            labId = SeederSupport.ExtractString(json, "lab");
+            Assert.IsTrue(SeederSupport.IsUuid(labId), $"discovered lab uuid (got '{labId}')");
             Assert.IsTrue(SeederSupport.IsUuid(specializedLabId), $"discovered specialized_lab uuid (got '{specializedLabId}')");
             Assert.IsTrue(SeederSupport.IsUuid(ashAppointmentId), $"discovered ash_appointment_id uuid (got '{ashAppointmentId}')");
             Debug.Log($"[AshLuxuryE2E] seeded — specialized_lab(REFINED/CRYSTALLINE)={specializedLabId} appointment(SCHEDULED)={ashAppointmentId}");
@@ -150,6 +153,12 @@ namespace MafiaCleanCity.Operational.Tests
             // The Ash surface rows are shown and reflect the bands.
             Assert.IsTrue(controller.LabTierShown, "the lab-tier row is shown on a specialized_lab");
             Assert.IsTrue(controller.PurityBandShown, "the purity-band row is shown for a cooked Ash batch");
+
+            // Ash §4.1 : `LoadBuilding` retrouve seul le rendez-vous semé, et l'écrin prend la place du pupitre. La suite porte sur la
+            // fiche ordinaire : les MÊMES données lues, rendues sans rendez-vous.
+            controller.RendrePourTest(card, storage, controller.CurrentLab, controller.CurrentPrecursors, controller.CurrentGrow,
+                controller.CurrentTaskCategories, rendezVous: null, lieutenant: controller.CurrentLieutenant,
+                solde: controller.SoldeCents, ventes: controller.CurrentVentesAsh);
             var texts = controller.RenderedTexts;
             // ② lot 5 : « L’atelier » (D14, clé `building.row.taille_du_labo` inchangée) et les mots servis des paliers (« amélioré »).
             Assert.IsTrue(texts.Any(t => t == "L’atelier"), "lab-tier row label rendered");
@@ -197,8 +206,10 @@ namespace MafiaCleanCity.Operational.Tests
             yield return controller.LoadBuilding(specializedLabId);
             Assert.IsTrue(controller.CardLoaded, $"specialized_lab card loaded (err={controller.CardError})");
 
-            // Track + refresh the SEEDED appointment → it is SCHEDULED (PENDING payout).
-            controller.AppointmentId = ashAppointmentId;
+            // Ash §4.1 : sans rien injecter, le chargement retrouve le rendez-vous semé.
+            Assert.AreEqual(ashAppointmentId, controller.AppointmentId, "LoadBuilding retrouve le rendez-vous semé par la liste");
+            Assert.AreEqual("SCHEDULED", controller.CurrentAppointment?.status, "… et lit son état");
+
             yield return controller.RefreshAppointment();
             Assert.IsNotNull(controller.CurrentAppointment, "appointment projection parsed");
             Assert.AreEqual("SCHEDULED", controller.CurrentAppointment.status, "the seeded appointment is SCHEDULED");
@@ -238,6 +249,27 @@ namespace MafiaCleanCity.Operational.Tests
             AssertNoRawScalar(controller.RenderedTexts, controller);
 
             Debug.Log($"[AshLuxuryE2E] appointment lifecycle — honored={honor.Ok} status={controller.CurrentAppointment.status} payout={controller.CurrentAppointment.payout_band}");
+        }
+
+        // Ash §4.1 : le rendez-vous suivi ne suit pas la fiche sur un autre bâtiment. Id injecté : indépendant de l'ordre des tests
+        // (le semé est SCHEDULED, ou HONORED si le cycle de vie est déjà passé).
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator Appointment_AutreBatiment_NeGardePasLAncienRendezVous()
+        {
+            var controller = NewLocalController();
+            yield return SignInController(controller);
+
+            controller.AppointmentId = ashAppointmentId;
+            yield return controller.LoadBuilding(specializedLabId);
+            Assert.IsNotNull(controller.CurrentAppointment, $"rendez-vous suivi sur le labo d'Ash (err={controller.CardError})");
+
+            yield return controller.LoadBuilding(labId);
+            Assert.IsTrue(controller.CardLoaded, $"lab card loaded (err={controller.CardError})");
+            Assert.IsNull(controller.AppointmentId, "l'id de l'ancien bâtiment est oublié");
+            Assert.IsNull(controller.CurrentAppointment, "sa projection aussi");
+            Assert.IsFalse(controller.RenderedTexts.Any(t => t == "Rendez-vous" || t == "Réservé" || t == "Honoré"),
+                "aucun texte de rendez-vous sur l'autre fiche");
         }
 
         // A focused guard: the appointment endpoint is JWT-gated (unauth → not OK).

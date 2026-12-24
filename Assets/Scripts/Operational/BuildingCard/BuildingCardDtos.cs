@@ -334,22 +334,37 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/appointment/:id/honor  {} → { honored: true } (200). Honor a SCHEDULED appointment (sells the
     // Ash present at the venue at the luxury margin × purity multiplier → HONORED). 409 if EXPIRED / HONORED / no Ash.
-    [Serializable] public class HonorAppointmentResultDto { public bool honored; }
+    /// <summary>`payout_cents` : ce que la vente a crédité, en centimes (nombre JSON). 0 = absent.</summary>
+    [Serializable] public class HonorAppointmentResultDto { public bool honored; public long payout_cents; }
     [Serializable] public class HonorAppointmentEnvelope { public HonorAppointmentResultPayload payload; }
     [Serializable] public class HonorAppointmentResultPayload { public HonorAppointmentResultDto data; }
 
     // GET /v1/operational/appointment/:id → the qualitative appointment projection (R2.2 — never the raw booked/expires
-    // ticks or grams/cents). status: SCHEDULED | HONORED | EXPIRED ; payout_band: PENDING (scheduled) | NONE (expired) |
+    // ticks or grams). status: SCHEDULED | HONORED | EXPIRED ; payout_band: PENDING (scheduled) | NONE (expired) |
     // MODEST | FAIR | STRONG | PREMIUM (an honored sale's realized purity-premium tier). Captured verbatim (§16).
     [Serializable]
     public class AppointmentDto
     {
         public string appointment_id;  // uuid identity
         public string status;          // SCHEDULED | HONORED | EXPIRED
-        public string payout_band;     // PENDING | NONE | MODEST | FAIR | STRONG | PREMIUM (never raw cents)
+        public string payout_band;     // PENDING | NONE | MODEST | FAIR | STRONG | PREMIUM
+        public long payout_cents;      // servi une fois HONORED, en centimes ; 0 = absent
     }
     [Serializable] public class AppointmentEnvelope { public AppointmentPayload payload; }
     [Serializable] public class AppointmentPayload { public AppointmentDto data; }
+
+    // GET /v1/operational/appointments → les lieux de vente du joueur (bâtiments Glass possédés), chacun avec son rendez-vous
+    // en cours et le montant que `honor` paierait maintenant, plus les noms des quartiers Glass. Chaîne vide = rien.
+    [Serializable]
+    public class AshVenueOfferDto
+    {
+        public string glass_venue_building_id;
+        public string appointment_id;    // le `scheduled` du lieu, "" sinon
+        public string sale_quote_cents;  // centimes, "" sans stock
+    }
+    [Serializable] public class AshAppointmentsDto { public string[] glass_district_names; public AshVenueOfferDto[] venues; }
+    [Serializable] public class AshAppointmentsEnvelope { public AshAppointmentsPayload payload; }
+    [Serializable] public class AshAppointmentsPayload { public AshAppointmentsDto data; }
 
     // =========================================================================
     // Phase-3 vector #3 (grow_house cultivation) — captured verbatim via curl against the live stack
@@ -469,6 +484,8 @@ namespace MafiaCleanCity.Operational
         public string SoldeApresCents;
         /// <summary>Blanchir : ce qui est parti de la planque (centimes). Ni un débit ni un solde du compte.</summary>
         public string InjecteCents;
+        /// <summary>Vente d'Ash : ce que `honor` a crédité (centimes). Null quand le back ne le sert pas.</summary>
+        public string RecuCents;
 
         public override string ToString() =>
             $"ActionOutcome(ok={Ok}, http={HttpStatus}, endpoint={Endpoint}, id={ResultId}, msg={Message})";

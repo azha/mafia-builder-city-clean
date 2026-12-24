@@ -366,13 +366,56 @@ namespace MafiaCleanCity.Operational
         /// <summary>
         /// POST /v1/operational/appointment/:id/honor (empty body) — honor a SCHEDULED appointment: sell the Ash present at
         /// its venue at the luxury margin × purity multiplier → HONORED. 200 { honored: true }. EXPIRED / already HONORED /
-        /// no Ash at the venue → 409 (well-formed errors mapped to a readable msg). The raw cents NEVER cross the wire (R2.2).
+        /// no Ash at the venue → 409 (well-formed errors mapped to a readable msg). Le montant crédité → `ActionOutcome.RecuCents`.
         /// </summary>
         public IEnumerator HonorAppointment(string appointmentId, string bearer, Action<ActionOutcome> done)
         {
+            long recu = 0;
             return Post(Url($"appointment/{appointmentId}/honor"), "{}", bearer,
-                json => JsonUtility.FromJson<HonorAppointmentEnvelope>(json)?.payload?.data?.honored == true ? "honored" : null,
-                done);
+                json =>
+                {
+                    HonorAppointmentResultDto d = JsonUtility.FromJson<HonorAppointmentEnvelope>(json)?.payload?.data;
+                    recu = d?.payout_cents ?? 0;
+                    return d?.honored == true ? "honored" : null;
+                },
+                issue =>
+                {
+                    issue.RecuCents = recu > 0 ? recu.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+                    done?.Invoke(issue);
+                });
+        }
+
+        /// <summary>GET /v1/operational/appointments — les lieux de vente, leur rendez-vous en cours et le prix. onErr sur tout le
+        /// reste, corps incomplet compris : une liste non lue n'est pas une liste vide.</summary>
+        public IEnumerator GetAppointments(string bearer, Action<AshAppointmentsDto> onOk, Action<long, string> onErr)
+        {
+            using (UnityWebRequest req = UnityWebRequest.Get(Url("appointments")))
+            {
+                MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
+                MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
+                yield return req.SendWebRequest();
+
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    AshAppointmentsDto dto = null;
+                    try { dto = LireVentesAsh(req.downloadHandler.text); }
+                    catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
+
+                    if (dto == null) { onErr?.Invoke(req.responseCode, "empty appointments payload"); yield break; }
+                    onOk?.Invoke(dto);
+                }
+                else
+                {
+                    onErr?.Invoke(req.responseCode, ReadableError(req));
+                }
+            }
+        }
+
+        /// <summary>Le corps brut de la liste → le DTO ; null si une des deux clés manque (« labo hors glass » s'en déduirait). Pur.</summary>
+        public static AshAppointmentsDto LireVentesAsh(string corps)
+        {
+            if (corps == null || !corps.Contains("\"venues\"") || !corps.Contains("\"glass_district_names\"")) return null;
+            return JsonUtility.FromJson<AshAppointmentsEnvelope>(corps)?.payload?.data;
         }
 
         /// <summary>

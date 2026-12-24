@@ -105,8 +105,9 @@ namespace MafiaCleanCity.CityMap.Tests
             BatimentPossedeDto[] possedes = null; string errMes = null;
             yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(jeton, b => possedes = b, (c, m) => errMes = $"{c}: {m}");
             Assert.IsNull(errMes, $"GET /v1/me/buildings : {errMes}");
-            BatimentPossedeDto labo = possedes.FirstOrDefault(b => b != null && BuildingCardController.APupitre(b.operational_type));
-            Assert.IsNotNull(labo, "PRÉCONDITION DU MONDE : operational_demo ne tient aucun lab ni specialized_lab — ce test ne sème rien, "
+            // `lab` seul : un `specialized_lab` retrouve son rendez-vous au chargement, et l'écrin remplace alors le pupitre.
+            BatimentPossedeDto labo = possedes.FirstOrDefault(b => b != null && b.operational_type == "lab");
+            Assert.IsNotNull(labo, "PRÉCONDITION DU MONDE : operational_demo ne tient aucun lab — ce test ne sème rien, "
                 + "types tenus : " + string.Join(", ", possedes.Select(b => b?.operational_type)));
 
             var carte = new BuildingCardClient { BaseUrl = BaseUrl };

@@ -111,10 +111,13 @@ namespace MafiaCleanCity.Operational
         /// <summary>True when the shown Upgrade-tier button is INTERACTABLE (wallet band can afford the upgrade cost band).</summary>
         public bool UpgradeTierButtonAffordable { get; private set; }
         /// <summary>The qualitative appointment projection currently loaded for this building's Glass venue (GET
-        /// /v1/operational/appointment/:id). Null until an appointment is booked + refreshed. status + payout_band only.</summary>
+        /// /v1/operational/appointment/:id). Null tant qu'aucun n'est suivi. status + payout_band (+ payout_cents une fois honoré).</summary>
         public AppointmentDto CurrentAppointment { get; private set; }
         /// <summary>The appointment id the appointment panel tracks (set on a successful Book, or by a test before Refresh).</summary>
         public string AppointmentId { get; set; }
+        /// <summary>Les lieux de vente servis (GET /v1/operational/appointments), lus sur un specialized_lab. Null : non lus.</summary>
+        public AshAppointmentsDto CurrentVentesAsh { get; private set; }
+        private string batimentDuRendezVous;   // à qui est le rendez-vous suivi : `BuildingId` est écrasé avant la relecture
         /// <summary>The refining-passes value the cook-start selector currently holds (0..max — the time↔purity lever).</summary>
         public int RefiningPasses { get; private set; }
 
@@ -309,6 +312,9 @@ namespace MafiaCleanCity.Operational
             CardLoaded = false;
             CardError = null;
             CurrentCard = null;
+            // Ash §4.1 : le rendez-vous suivi appartient à SON bâtiment. Ici pour tous les types : la fiche générique le rendrait.
+            if (batimentDuRendezVous != null && batimentDuRendezVous != id) OublierLeRendezVous();
+            batimentDuRendezVous = id;
 
             yield return client.GetBuildingCard(id, Token,
                 dto => CurrentCard = dto,
@@ -362,6 +368,9 @@ namespace MafiaCleanCity.Operational
             // The grow projection is grow_session-scoped; the building's raid-risk band is read off THIS card (raid_risk).
             yield return RefreshGrow();
 
+            // Ash §4.1 : le labo d'Ash retrouve seul son rendez-vous, après fermeture ou relance.
+            if (!Destroyed && CurrentCard != null) yield return RefreshRendezVousAsh(id, CurrentCard.operational_type);
+
             // RefreshWalletBand + RefreshStorage + RefreshGrow are further network round-trips; re-check the guard
             // before rendering so a teardown that landed mid-load no-ops instead of hitting dead UI.
             if (Destroyed || CurrentCard == null) yield break;   // nul : la relecture partie entre-temps rendra la sienne
@@ -385,7 +394,7 @@ namespace MafiaCleanCity.Operational
                                    GetOperationalPrecursorsResponseDto precursors = null, GrowSessionDto grow = null,
                                    GetMetaTaskCategoriesResponseDto charges = null, AppointmentDto rendezVous = null,
                                    LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null,
-                                   string solde = null)
+                                   string solde = null, AshAppointmentsDto ventes = null)
         {
             EnsureInitialized();
             SoldeCents = solde;
@@ -393,6 +402,7 @@ namespace MafiaCleanCity.Operational
             CurrentLieutenant = lieutenant;
             CurrentTaskCategories = charges;
             CurrentAppointment = rendezVous;
+            CurrentVentesAsh = ventes;
             CurrentCard = card;
             CurrentStorage = storage;
             CurrentLab = lab;
@@ -670,13 +680,15 @@ namespace MafiaCleanCity.Operational
         /// appointment id is tracked + its projection refreshed → the appointment panel appears (SCHEDULED).</summary>
         public IEnumerator BookAppointment(string glassVenueBuildingId)
         {
+            string fiche = buildingId;
             yield return RunAction(c => client.BookAppointment(glassVenueBuildingId, Token, c),
                 "Rendez-vous réservé", "Impossible de réserver");
+            if (Destroyed || buildingId != fiche) yield break;   // une autre fiche : ce rendez-vous n'est pas le sien
             if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
             {
                 AppointmentId = LastActionOutcome.ResultId;
                 yield return RefreshAppointment();
-                if (Destroyed) yield break; // torn down during the refresh round-trip → don't render dead UI.
+                if (Destroyed || buildingId != fiche) yield break; // torn down, or another card → don't render.
                 if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show the new panel.
             }
         }
@@ -686,21 +698,59 @@ namespace MafiaCleanCity.Operational
         public IEnumerator HonorAppointment()
         {
             if (string.IsNullOrEmpty(AppointmentId)) yield break;
+            string fiche = buildingId;
             yield return RunAction(c => client.HonorAppointment(AppointmentId, Token, c),
                 "Rendez-vous honoré", "Impossible d'honorer le rendez-vous");
+            if (Destroyed || buildingId != fiche) yield break;
             yield return RefreshAppointment();
-            if (Destroyed) yield break; // torn down during the refresh round-trip → don't render dead UI.
+            if (Destroyed || buildingId != fiche) yield break; // torn down, or another card → don't render.
             if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show HONORED + the payout band.
         }
 
-        /// <summary>Fetch the tracked appointment's qualitative projection (status + payout band). Leaves CurrentAppointment
-        /// null on failure (a read error keeps the panel honest — no stale band shown).</summary>
+        /// <summary>Fetch the tracked appointment's qualitative projection (status + payout band). 404 : l'id est oublié. Autre
+        /// échec : l'id reste, sans projection (donc sans geste de vente) — sauf un état terminé déjà lu, qui ne change plus.
+        /// Une réponse arrivée après un changement de fiche ou d'id est jetée.</summary>
         public IEnumerator RefreshAppointment()
         {
-            if (string.IsNullOrEmpty(AppointmentId)) { CurrentAppointment = null; yield break; }
+            string suivi = AppointmentId, fiche = buildingId;
+            if (string.IsNullOrEmpty(suivi)) { CurrentAppointment = null; yield break; }
             AppointmentDto appt = null;
-            yield return client.GetAppointment(AppointmentId, Token, a => appt = a, (code, msg) => appt = null);
+            long refus = 0;
+            yield return client.GetAppointment(suivi, Token, a => appt = a, (code, msg) => refus = code);
+            if (Destroyed || buildingId != fiche || AppointmentId != suivi) yield break;
+            if (refus == 404) AppointmentId = null;
+            else if (appt == null && CurrentAppointment != null && CurrentAppointment.appointment_id == suivi
+                     && CurrentAppointment.status != "SCHEDULED") yield break;
             CurrentAppointment = appt;
+        }
+
+        private void OublierLeRendezVous()
+        {
+            AppointmentId = null;
+            CurrentAppointment = null;
+            CurrentVentesAsh = null;
+        }
+
+        /// <summary>Ash §4.1 — la liste des lieux, puis le rendez-vous suivi : celui qu'on suivait déjà, sinon (aucun, ou 404) celui
+        /// que la liste donne à ce bâtiment. Un autre type de bâtiment n'en suit aucun.</summary>
+        private IEnumerator RefreshRendezVousAsh(string id, string operationalType)
+        {
+            if (buildingId != id) yield break;   // une autre fiche est partie
+            if (operationalType != "specialized_lab") { OublierLeRendezVous(); yield break; }
+            AshAppointmentsDto ventes = null;
+            yield return client.GetAppointments(Token, v => ventes = v, (code, msg) => ventes = null);
+            if (Destroyed || buildingId != id) yield break;
+            CurrentVentesAsh = ventes;
+            if (!string.IsNullOrEmpty(AppointmentId))
+            {
+                yield return RefreshAppointment();
+                if (Destroyed || buildingId != id || !string.IsNullOrEmpty(AppointmentId)) yield break;
+            }
+            if (ventes?.venues == null) yield break;
+            string servi = System.Array.Find(ventes.venues, v => v != null && v.glass_venue_building_id == id)?.appointment_id;
+            if (string.IsNullOrEmpty(servi)) yield break;
+            AppointmentId = servi;
+            yield return RefreshAppointment();
         }
 
         // --------------------------------------------- grow_house cultivation actions (Phase-3 vector #3)
