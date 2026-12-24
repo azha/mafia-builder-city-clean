@@ -51,6 +51,7 @@ namespace MafiaCleanCity.Operational.Tests
         [SetUp]
         public void Seed()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // capture déclarée `RepliLitteral` : aucun bundle d'une classe précédente
             string json = SeederSupport.RunSeeder(SeederSupport.OperationalSeeder, SeederSupport.OperationalMarker);
             growHouseId = SeederSupport.ExtractString(json, "grow_house");
             growSessionId = SeederSupport.ExtractString(json, "grow_session_id");
@@ -238,6 +239,7 @@ namespace MafiaCleanCity.Operational.Tests
             string path = Path.Combine(dir, fileName);
             if (File.Exists(path)) File.Delete(path);
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, path);
             ScreenCapture.CaptureScreenshot(path);
             float waited = 0f;
             while (!File.Exists(path) && waited < 10f) { waited += Time.deltaTime; yield return null; }

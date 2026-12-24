@@ -1308,6 +1308,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, chemin);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
@@ -1655,6 +1656,7 @@ namespace MafiaCleanCity.Operational.Tests
                         texP.ReadPixels(new Rect(0, 0, 1080, 2400), 0, 0); texP.Apply();
                         RenderTexture.active = null;
                         string chemin = $"{dossier}/halo-douceur-{v:F2}.png".Replace(",", ".");
+                        MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, chemin);
                         System.IO.File.WriteAllBytes(chemin, texP.EncodeToPNG());
                         Debug.Log($"[HALO-PLANCHE] douceur {v:F2} écrite → {chemin}");
                     }

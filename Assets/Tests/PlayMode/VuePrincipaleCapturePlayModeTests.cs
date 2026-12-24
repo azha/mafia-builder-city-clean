@@ -179,6 +179,7 @@ namespace MafiaCleanCity.Capture.Tests
             Assert.IsNotNull(shell.TopBar, "le chrome haut doit exister sur la capture");
             Assert.AreEqual(16, shell.CityTabDistrictId, "on doit être DANS le district au moment de la capture");
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/vue_principale_batiments_hud.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/vue_principale_batiments_hud.png");
             for (int i = 0; i < 12; i++) yield return null;
 
@@ -325,6 +326,7 @@ namespace MafiaCleanCity.Capture.Tests
                 $"la carte doit avoir construit son contenu (mesuré {noeuds} noeuds) — une carte vide " +
                 "produirait une image qui ment sur l'état de l'écran");
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/carte_de_ville_hud.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/carte_de_ville_hud.png");
             for (int i = 0; i < 12; i++) yield return null;
             Debug.Log($"[CAPTURE] carte de ville — noeuds={noeuds} ecran={Screen.width}x{Screen.height}");
@@ -2268,6 +2270,7 @@ namespace MafiaCleanCity.Capture.Tests
                     "défilement vertical est désactivé : le bas de l'écran est inatteignable.");
             }
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, "Assets/Screenshots/ecran_lieutenants.png", shell);
             ScreenCapture.CaptureScreenshot("Assets/Screenshots/ecran_lieutenants.png");
             for (int i = 0; i < 12; i++) yield return null;
             Debug.Log($"[CAPTURE] lieutenants — noeuds={noeuds} ecran={Screen.width}x{Screen.height}");

@@ -35,6 +35,9 @@ namespace MafiaCleanCity.Operational.Tests
         // Discovered from the seeder's stdout (see OneTimeSeed).
         private static string refineryId; // the Crick cold-chain refinery (200 g Crick → OPTIMAL_COLD)
 
+        // Capture déclarée `RepliLitteral` : aucun bundle ne doit traîner d'une classe précédente.
+        [SetUp] public void SansCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -183,6 +186,7 @@ namespace MafiaCleanCity.Operational.Tests
             string path = Path.Combine(dir, fileName);
             if (File.Exists(path)) File.Delete(path);
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, path);
             ScreenCapture.CaptureScreenshot(path);
             float waited = 0f;
             while (!File.Exists(path) && waited < 10f) { waited += Time.deltaTime; yield return null; }

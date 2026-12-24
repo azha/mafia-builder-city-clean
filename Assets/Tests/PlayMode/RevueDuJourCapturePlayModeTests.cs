@@ -31,7 +31,10 @@ namespace MafiaCleanCity.Shell.Tests
         // écran / le shell / la scène du build qui l'amorce) et ne le rendait JAMAIS : global statique, il passait à la classe
         // suivante. Mesuré : le 1er cas d'`ArchetypeServi_…` a hérité d'un bundle réel laissé en amont. Rendu à chaque test ;
         // la garde de sortie de MafiaCI nomme toute classe qui le laisserait encore chargé.
-        [TearDown] public void OublierLeCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        [TearDown] public void OublierLeCatalogue() { MafiaCleanCity.I18n.I18nCatalog.Oublier(); MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle(); MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en"; }
+
+        // Captures sur le vrai bundle, déclarées `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
         /// <summary>Lève le MODE CAPTURE du résolveur en fin de test (posé par `IdentiteDeCaptureOuEchoue`).</summary>
         [TearDown]
@@ -235,6 +238,7 @@ namespace MafiaCleanCity.Shell.Tests
             canvas.worldCamera = cameraPrecedente;
             canvas.planeDistance = planPrecedent;
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, chemin, shell);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);

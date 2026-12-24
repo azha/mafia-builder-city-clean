@@ -204,6 +204,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.ReadPixels(new Rect(0, 0, 1080, 2400), 0, 0);
             tex.Apply();
             RenderTexture.active = precedent;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.Fr, chemin);
             File.WriteAllBytes(chemin, tex.EncodeToPNG());
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
             mesurer?.Invoke(tex, cam);

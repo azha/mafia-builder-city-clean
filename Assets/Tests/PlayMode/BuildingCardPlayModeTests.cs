@@ -39,6 +39,9 @@ namespace MafiaCleanCity.Operational.Tests
         private static string safehouseId;
         private static bool seeded;
 
+        // Capture déclarée `RepliLitteral` : aucun bundle ne doit traîner d'une classe précédente.
+        [SetUp] public void SansCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
+
         [TearDown]
         public void TearDown()
         {
@@ -353,6 +356,7 @@ namespace MafiaCleanCity.Operational.Tests
             string path = Path.Combine(dir, "building_card.png");
             if (File.Exists(path)) File.Delete(path);
 
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, path);
             ScreenCapture.CaptureScreenshot(path);
 
             // CaptureScreenshot writes on a later frame; wait for the file to materialise.

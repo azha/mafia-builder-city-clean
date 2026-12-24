@@ -140,6 +140,7 @@ namespace MafiaCleanCity.Operational.Tests
         [UnityTest, Category("ClicheDelegation")]
         public IEnumerator EcranDelegationC1_CapturerPourLeJugeVisuel_DeuxResolutions()
         {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();   // déclarée `RepliLitteral` : aucun bundle ne doit traîner
             var auth = new MafiaCleanCity.CityMap.AuthClient { BaseUrl = BaseUrl };
             string erreurConnexion = null;
             token = null;
@@ -209,6 +210,7 @@ namespace MafiaCleanCity.Operational.Tests
             tex.ReadPixels(new Rect(0, 0, largeur, hauteur), 0, 0);
             tex.Apply();
             RenderTexture.active = prev;
+            MafiaCleanCity.Tests.LangueDeCapture.VerifierLaLangue(MafiaCleanCity.Tests.Langue.RepliLitteral, chemin);
             System.IO.File.WriteAllBytes(chemin, tex.EncodeToPNG());
             // Le plancher d'encre — 4 planches du dépôt étaient vides avec des tests verts.
             MafiaCleanCity.Shell.Tests.CaptureSousShell.PlancherDEncre(tex, chemin);
