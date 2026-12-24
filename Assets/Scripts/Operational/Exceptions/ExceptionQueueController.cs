@@ -42,9 +42,6 @@ namespace MafiaCleanCity.Operational.Exceptions
         public ExceptionDetailController LastDetail { get; private set; }
 
         private readonly List<string> renderedTexts = new List<string>();
-        private TMP_FontAsset font;
-        private TextMeshProUGUI headerText;
-        private RectTransform rowsArea;
         private AuthClient auth;
         private ExceptionsClient client;
         private bool initialized;
@@ -104,7 +101,6 @@ namespace MafiaCleanCity.Operational.Exceptions
         {
             if (initialized) return;
             initialized = true;
-            font = DesignTokens.Current.primaryFont;
             auth = new AuthClient { BaseUrl = baseUrl };
             client = new ExceptionsClient { BaseUrl = baseUrl };
             BuildLayout();
@@ -186,12 +182,13 @@ namespace MafiaCleanCity.Operational.Exceptions
             if (cards == null)
             {
                 Debug.LogError($"[ExceptionQueue] load failed: {QueueError}");
+                isLoading = false;   // rendu AVANT : un rendu qui lève ne doit pas bloquer les rechargements suivants (TD-1958)
                 RenderError();
-                isLoading = false;
                 yield break;
             }
             Cards = cards;
             QueueLoaded = true;
+            lectureEnEchec = false;
             Render();
             // ⑨-6 — le compte du pied, à chaque rechargement (une escalade le change). ⛔ AVANT de rendre le verrou : attendu
             // APRÈS `isLoading = false`, il ouvrait une fenêtre où le `Boot()` concurrent démarrait SA charge (QueueLoaded = false,
@@ -262,7 +259,13 @@ namespace MafiaCleanCity.Operational.Exceptions
         // ne se contredisent que si on confond « affiché » et « suivi ».
         private void Render()
         {
+            // TD-1958 — tant qu'aucune file n'a été relue, le roster qui revient ne repeint pas `Cards` (vide ou périmées) :
+            // « Personne ne fait la queue » par-dessus un échec de lecture serait un mensonge.
+            if (lectureEnEchec) { RenderError(); return; }
             ClearRows();
+            // ce que l'état d'erreur masque et que `vide` ne rebascule pas
+            lienRoot.gameObject.SetActive(true);
+            plaqueSurtitre.gameObject.SetActive(true);
 
             int n = Cards.Length;
             // ⑨-6 — le serveur fait foi : une carte tranchée qu'il sert encore n'est pas « partie ».
@@ -367,6 +370,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             if (coroutineBoot != null) { StopCoroutine(coroutineBoot); coroutineBoot = null; }
 
             Cards = cartes ?? System.Array.Empty<ExceptionCardDto>();
+            lectureEnEchec = false;
             Render();
         }
 
@@ -449,6 +453,7 @@ namespace MafiaCleanCity.Operational.Exceptions
             EnsureInitialized();
             trancheeCarte = tranchee; trancheeIssue = outcome;
             Cards = fileRechargee ?? System.Array.Empty<ExceptionCardDto>();
+            lectureEnEchec = false;
             Render();
         }
 
@@ -1034,15 +1039,32 @@ namespace MafiaCleanCity.Operational.Exceptions
         private static Color Blanc(int alphaCss, Color fond) =>
             new Color(1f, 1f, 1f, ProceduralUI.AlphaSrgbVersLineaire(Color.white, fond, alphaCss / 255f));
 
+        /// <summary>Vrai de l'échec d'une lecture de la file jusqu'à la prochaine file posée (jamais remis à faux au DÉPART d'un
+        /// rechargement : `QueueError`, lui, l'est).</summary>
+        private bool lectureEnEchec;
+
+        /// <summary>La lecture de la file a échoué : la plaque du comptoir le dit, à la place de tout ce qui décrirait une file.
+        /// Sans les tabourets vides (ils diraient « personne n'attend »). Le bloc de l'après reste : la décision est passée.
+        /// Le pied des escalades est masqué : son compte daterait de la lecture précédente, et sans compte sa légende affirme
+        /// encore « à relire ». Idempotent.</summary>
         private void RenderError()
         {
+            lectureEnEchec = true;
             ClearRows();
-            headerText.text = Lib("L'ARDOISE");
-            TextMeshProUGUI err = NewText("Error", rowsArea, Lib("Le comptoir n'a pas répondu."), 14, TextAlignmentOptions.Left);
-            err.color = AccentSevere;
-            AddLayoutElement(err.gameObject, minHeight: 24, flexibleHeight: 0);
-            TrackText(headerText, headerText.text);
-            TrackText(err, err.text);
+            if (decor != null) decor.AppliquerZinc(ZincVide, DosFile);
+            partZincPosee = -1f;
+            ligneAmbiance.gameObject.SetActive(false);
+            fileRoot.gameObject.SetActive(false);
+            parleRoot.gameObject.SetActive(false);
+            zincPlace.gameObject.SetActive(false);
+            tamponRoot.gameObject.SetActive(false);
+            tabouretsVides.SetActive(false);
+            lienRoot.gameObject.SetActive(false);
+            plaqueSurtitre.gameObject.SetActive(false);
+            plaqueDuSoir.SetActive(true);
+            plaqueTitre.text = Lib("Le comptoir n'a pas répondu.");
+            TrackText(plaqueTitre, plaqueTitre.text);
+            RendreApres();
         }
         // ⛔ `AddCardRow` RETIRÉE le 2026-09-03 — code mort depuis la refonte en « comptoir ».
         // Elle bâtissait des lignes `Card_<exception_id>` que plus AUCUN appelant ne demandait
@@ -1372,9 +1394,6 @@ namespace MafiaCleanCity.Operational.Exceptions
         private void ClearRows()
         {
             renderedTexts.Clear();
-            if (rowsArea != null)
-                for (int i = rowsArea.childCount - 1; i >= 0; i--)
-                    UnityEngine.Object.Destroy(rowsArea.GetChild(i).gameObject);
         }
 
         // --------------------------------------------------------------- helpers (verbatim DashboardController)
@@ -1398,21 +1417,6 @@ namespace MafiaCleanCity.Operational.Exceptions
             GameObject go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             return go;
-        }
-
-        private TextMeshProUGUI NewText(string name, Transform parent, string value, int size, TextAlignmentOptions anchor)
-        {
-            GameObject go = NewUI(name, parent);
-            TextMeshProUGUI t = go.AddComponent<TextMeshProUGUI>();
-            t.font = font;
-            t.text = value;
-            t.fontSize = size;
-            t.alignment = anchor;
-            t.color = TextPrimary;
-            t.textWrappingMode = TextWrappingModes.NoWrap;
-            t.overflowMode = TextOverflowModes.Truncate;
-            t.raycastTarget = false;
-            return t;
         }
 
         private static void Stretch(RectTransform rt, Vector2 offMin, Vector2 offMax)

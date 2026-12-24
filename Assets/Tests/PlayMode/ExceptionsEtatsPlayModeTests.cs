@@ -1,6 +1,9 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational.Exceptions;
@@ -14,6 +17,10 @@ namespace MafiaCleanCity.Operational.Tests
     //           tabourets vides REMPLACENT la ligne, la file, la bulle et le tampon ; des cartes ⇒ l'inverse
     //   R15bis  la phrase servie (`exceptions.file.ambiance`, branche `=0` du pluriel ICU) l'emporte sur le repli
     //   R15ter  UN seul code pour la plaque : ⑨ et ⑯ portent le même arbre (Verre, Bord, FiletInterieur), masqué, en pile
+    //   R15quater  TD-1958, lecture ratée après une file (port local mort) : la plaque dit « Le comptoir n'a pas répondu. », plus rien
+    //           de la file n'est actif ; un 2e chargement finit ; la file revenue retire l'erreur
+    //   R15quinquies  premier chargement raté, puis le roster revient : l'erreur reste, jamais « Personne ne fait la queue »
+    //   R15sexies  rechargement raté après une résolution : le bloc de l'après reste
     // Rangée sous EcranFile : les comptes d'EcranExceptions et d'EcranRevue ne bougent pas.
     [Category("EcranFile")]
     public class ExceptionsEtatsPlayModeTests
@@ -116,6 +123,112 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.IsNotNull(p.GetComponent<VerticalLayoutGroup>(), $"{p.name} : surtitre puis titre, en pile");
                 Assert.IsTrue(p.Find("Verre").GetComponent<LayoutElement>().ignoreLayout);
             }
+        }
+
+        private const string PortMort = "http://127.0.0.1:9";
+        private const string MotDErreur = "Le comptoir n'a pas répondu.";
+
+        private static void AttendreLEchecDeLecture() =>
+            LogAssert.Expect(LogType.Error, new Regex(@"^\[ExceptionQueue\] load failed:"));
+
+        /// <summary>Mène un geste de l'écran jusqu'au bout, en temps borné : un verrou jamais rendu échoue ici au lieu de pendre.</summary>
+        private IEnumerator EnTempsBorne(IEnumerator geste)
+        {
+            bool fini = false;
+            ecran.StartCoroutine(Suivre(geste, () => fini = true));
+            float echeance = Time.realtimeSinceStartup + 20f;
+            while (!fini && Time.realtimeSinceStartup < echeance) yield return null;
+            Assert.IsTrue(fini, "le geste n'a pas fini : un chargement attend un verrou jamais rendu");
+        }
+
+        private static IEnumerator Suivre(IEnumerator geste, System.Action fin)
+        {
+            yield return geste;
+            fin();
+        }
+
+        private void LErreurEstAffichee()
+        {
+            Canvas.ForceUpdateCanvases();
+            Transform titre = ecran.PlaqueDuSoir.transform.Find("Titre");
+            Assert.AreEqual(MotDErreur, ecran.PlaqueDuSoirTitre);
+            Assert.IsTrue(titre.gameObject.activeInHierarchy, "le texte d'erreur est actif");
+            Assert.IsTrue(titre.IsChildOf(ecran.Decor.transform.parent), "sous la racine de l'écran");
+            Rect r = ((RectTransform)titre).rect;
+            Assert.Greater(r.width, 0f);
+            Assert.Greater(r.height, 0f);
+            CollectionAssert.Contains(ecran.RenderedTexts, MotDErreur);
+
+            Assert.IsFalse(ecran.PlaqueDuSoir.transform.Find("Surtitre").gameObject.activeSelf);
+            Assert.IsFalse(ecran.TabouretsVides.activeInHierarchy, "les tabourets diraient « personne n'attend »");
+            Assert.IsFalse(ecran.LigneSoir.activeInHierarchy);
+            Assert.IsFalse(ecran.FilePourTest.activeInHierarchy);
+            Assert.IsFalse(ecran.ParlePourTest.activeInHierarchy);
+            Assert.IsFalse(ecran.TamponPourTest.activeInHierarchy);
+            Assert.IsFalse(ecran.PlaqueDuSoir.transform.parent.Find("LienEscalades").gameObject.activeInHierarchy);
+            foreach (Button b in ecran.AttendantsPourTest())
+                Assert.IsFalse(b.gameObject.activeInHierarchy, "aucun attendant pressable");
+        }
+
+        [UnityTest]
+        public IEnumerator R15quater_LectureRatee_LaPlaqueLeDit_EtLaFileRevientEnsuite()
+        {
+            NouvelEcran(Carte("a"), Carte("b"));
+            ecran.ClientPourTest.BaseUrl = PortMort;
+
+            AttendreLEchecDeLecture();
+            yield return EnTempsBorne(ecran.LoadQueue());
+            yield return null;
+            LErreurEstAffichee();
+
+            AttendreLEchecDeLecture();
+            yield return EnTempsBorne(ecran.LoadQueue());
+            LErreurEstAffichee();
+
+            ecran.RendrePourTest(new[] { Carte("c") });
+            Assert.IsFalse(ecran.PlaqueDuSoir.activeSelf, "l'erreur est retirée");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, MotDErreur);
+            Assert.IsTrue(ecran.LigneSoir.activeSelf);
+            Assert.IsTrue(ecran.FilePourTest.activeSelf);
+            Assert.IsTrue(ecran.ParlePourTest.activeSelf);
+            Assert.IsTrue(ecran.TamponPourTest.activeSelf);
+            Assert.IsTrue(ecran.PlaqueDuSoir.transform.parent.Find("LienEscalades").gameObject.activeSelf);
+            Assert.IsTrue(ecran.PlaqueDuSoir.transform.Find("Surtitre").gameObject.activeSelf, "le surtitre est rendu à la plaque");
+        }
+
+        [UnityTest]
+        public IEnumerator R15quinquies_PremierChargementRate_LeRosterNePeintPasLEtatVide()
+        {
+            hostGo = new GameObject("ExceptionQueue", typeof(RectTransform));
+            ecran = hostGo.AddComponent<ExceptionQueueController>();
+            ecran.enabled = false;   // ni `Start` ni `Boot` : rien n'a été rendu avant l'échec
+            ecran.ClientPourTest.BaseUrl = PortMort;
+
+            AttendreLEchecDeLecture();
+            yield return EnTempsBorne(ecran.LoadQueue());
+            yield return null;
+            LErreurEstAffichee();
+
+            ecran.PoserRosterPourTest(new[] { new MafiaCleanCity.Operational.Lieutenant.RosterRow { lieutenant_id = "lt-kane", name = "Lt. Kane", archetype = "COOK" } });
+            LErreurEstAffichee();
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, ExceptionQueueController.AmbianceVide());
+        }
+
+        [UnityTest]
+        public IEnumerator R15sexies_RechargementRateApresUneResolution_LeBlocDeLApresReste()
+        {
+            ExceptionCardDto carte = Carte("a");
+            carte.suggested_action = new CandidateActionDto { id = "repair", label = "Repair", method = "REPAIR" };
+            NouvelEcran(carte);
+            ecran.ClientPourTest.BaseUrl = PortMort;
+            ecran.ClientPourTest.SubstitutResolvePourTest = _ => new ResolveResponse { resolved = true, outcome = "REPAIRING" };
+
+            AttendreLEchecDeLecture();
+            yield return EnTempsBorne(ecran.ResoudreLaSuggestion());
+            yield return null;
+            LErreurEstAffichee();
+            Assert.IsTrue(ecran.ApresBloc.activeInHierarchy, "la décision du joueur est passée");
+            Assert.AreEqual("EN RÉPARATION", ecran.ApresCachet);
         }
     }
 }
