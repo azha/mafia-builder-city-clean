@@ -169,6 +169,15 @@ namespace MafiaCleanCity.Account.Profile
             Rendre();
         }
 
+        /// <summary>Couture de test : rend un profil fabriqué, sans réseau.</summary>
+        public void RendrePourTest(ProfilData profil)
+        {
+            Init();
+            Profil = profil;
+            DerniereErreur = null;
+            Rendre();
+        }
+
         private const string Inconnu = "—";
 
         private void Rendre()
@@ -198,10 +207,13 @@ namespace MafiaCleanCity.Account.Profile
             Transform liste = Tiroirs();
             Section(liste, Lib("Le compte"), 0f);
             bool adresse = !string.IsNullOrEmpty(Profil.email);
+            // Avec ou sans adresse, rien ne rend la partie : aucune récupération de compte n'existe (TD-349).
+            string perte = MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.votre_partie_vit_sur_cet_appareil_desinstaller_l_appli_l_efface",
+                                                              "Votre partie vit sur cet appareil\u00A0: désinstaller l’appli l’efface.");
             if (adresse)
-                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.une_adresse_au_dossier", "Une adresse enregistrée"), Lib("de quoi vous retrouver si vous perdez la clé"), Masquer(Profil.email), TiroirValeur, false);
+                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.une_adresse_au_dossier", "Une adresse enregistrée"), perte, Masquer(Profil.email), TiroirValeur, false);
             else
-                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.aucune_adresse_au_dossier", "Aucune adresse enregistrée"), Lib("personne ne peut vous rendre le coffre si vous perdez la clé"), Inconnu, TiroirSous, true);
+                Tiroir(liste, "Adresse", MafiaCleanCity.I18n.Libelle.Gabarit("profil.bloc.aucune_adresse_au_dossier", "Aucune adresse enregistrée"), perte, Inconnu, TiroirSous, true);
             Espace(liste, Px(5f));
             // La bande servie : seuls les deux états DESSINÉS ont un mot ; tout autre (dont UNLOCKED) reste « — ».
             string bande = Palier == null ? null : Palier.progress_to_next;

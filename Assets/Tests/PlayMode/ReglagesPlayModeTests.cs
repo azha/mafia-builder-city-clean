@@ -18,6 +18,7 @@ namespace MafiaCleanCity.CityMap.Tests
     // série 6, cadres 95-97), branchés :
     //   S1  « On vous explique encore » : la MÊME bascule que ㉕ (`BasculeTutoriels`), test de VALEUR sur les DEUX états
     //   S2  « Dire mes prix au marché » : `meta_market_visibility_enabled`, les DEUX états, et la valeur envoyée au toucher
+    //   D1  le geste du coffre est une plaque OPAQUE (`.lev`), la langue active ne l'est pas ; libellé et sous-ligne tiennent dedans
     //   S3  « Fermer le coffre » est VIVANT (plus « Se déconnecter — pas encore ») ; « Fermer partout » et « Tout effacer » restent
     //       éteints (L11, L10 : le back ne les sert pas) ; « La langue de la maison » (D14)
     //   S4  forme G : `meta_market_visibility_enabled`, `visibilityEnabled` et `signed_out` sont DÉCLARÉS (JsonUtility les lit)
@@ -89,7 +90,12 @@ namespace MafiaCleanCity.CityMap.Tests
             SettingsScreenController e = Ecran(false, true);
             string[] t = Textes(e);
             CollectionAssert.Contains(t, "Fermer le coffre", "le mot RATIFIÉ (cadres 95-96)");
-            CollectionAssert.Contains(t, "cette session seulement");
+            CollectionAssert.Contains(t, "vous déconnecte · la partie reste sur cet appareil", "la sous-ligne dit ce que « fermer » fait");
+            Assert.IsFalse(t.Contains("cette session seulement"));
+            TextMeshProUGUI perte = e.GetComponentsInChildren<TextMeshProUGUI>(true).First(x => x.name == "PartieSurCetAppareil");
+            Assert.AreEqual(8.5f * 1280f / 300f, perte.fontSize, 0.01f, "la perte de la partie se lit");
+            Assert.AreEqual((Color32)Couleur("#d97a6a"), (Color32)perte.color);
+            Assert.IsTrue(perte.enableWordWrapping, "à cette taille, la phrase passe à la ligne au lieu de sortir du cadre");
             Assert.IsFalse(t.Any(x => x.Contains("Se déconnecter") || x.Contains("la session se ferme avec l'appareil")),
                 "« Se déconnecter — pas encore » était FAUX : `POST /v1/auth/signout` existe");
             Assert.IsFalse(t.Any(x => x.Contains("Les autres préférences")), "les deux préférences servies sont branchées");
@@ -101,6 +107,83 @@ namespace MafiaCleanCity.CityMap.Tests
             Ligne(e, "FermerLeCoffre").onClick.Invoke();
             Assert.IsTrue(e.DeconnexionDemandee, "le geste part");
             Assert.IsFalse(e.CoffreFerme, "sans réponse `signed_out: true`, le coffre n'est PAS dit fermé (garde de valeur)");
+        }
+
+        private static Color Couleur(string hex)
+        {
+            Assert.IsTrue(ColorUtility.TryParseHtmlString(hex, out Color c));
+            return c;
+        }
+
+        /// <summary>La couleur RENDUE au centre : le pixel central du sprite, teinté. Un contour a un centre transparent.</summary>
+        private static Color AuCentre(Image i)
+        {
+            Texture2D t = i.sprite.texture;
+            return t.GetPixel(t.width / 2, t.height / 2) * i.color;
+        }
+
+        [Test]
+        public void D1_LeGesteDuCoffre_PlaqueOpaque_DistincteDeLaLangueActive()
+        {
+            SettingsScreenController e = Ecran(false, true);
+            Image fond = Ligne(e, "FermerLeCoffre").GetComponent<Image>();
+            Assert.AreEqual((Color32)Couleur("#241c11"), (Color32)AuCentre(fond), "fond `.lev`, OPAQUE");
+            Image langue = e.GetComponentsInChildren<Transform>(true).First(x => x.name == "L_fr").GetComponent<Image>();
+            Assert.Less(AuCentre(langue).a, 0.01f, "la langue active n'est qu'un contour : les deux ne se confondent plus");
+            Image bord = fond.transform.Find("Bord").GetComponent<Image>();
+            Assert.AreEqual((Color32)Couleur("#5a4a2a"), (Color32)bord.color, "bord `.lev`");
+        }
+
+        // 1280 unités : la largeur de référence d'un téléphone de 1080 px (`CanvasRacine`). 640 : étroit. 2400 : la sous-ligne à droite.
+        [Test]
+        public void D1_LibelleEtSousLigne_TiennentDansLeGeste(
+            [Values(640f, 1280f, 2400f)] float largeur, [Values("fr", "en")] string langue)
+        {
+            if (langue == "en")
+                I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+                {
+                    { "reglages.bloc.fermer_le_coffre", "Close the vault" },
+                    { "reglages.bloc.vous_deconnecte_la_partie_reste", "signs you out · your game stays on this device" },
+                });
+            var cadre = new GameObject("Cadre", typeof(RectTransform), typeof(Canvas));
+            montes.Add(cadre);
+            cadre.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            ((RectTransform)cadre.transform).sizeDelta = new Vector2(largeur, 2276f);
+            var go = new GameObject("Reglages", typeof(RectTransform));
+            go.transform.SetParent(cadre.transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var e = go.AddComponent<SettingsScreenController>();
+            e.RendrePourTest(new ProfilData { locale = langue, meta_market_visibility_enabled = true }, new TutorielData());
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
+
+            var geste = (RectTransform)Ligne(e, "FermerLeCoffre").transform;
+            var l = geste.Find("L").GetComponent<TextMeshProUGUI>();
+            var r = geste.Find("R").GetComponent<TextMeshProUGUI>();
+            Assert.AreEqual(langue == "en" ? "Close the vault" : "Fermer le coffre", l.text, "le libellé garde sa casse");
+            Rect cadreDuGeste = geste.rect, rl = DansLeGeste(geste, l), rr = DansLeGeste(geste, r);
+            foreach ((TextMeshProUGUI t, Rect boite) in new[] { (l, rl), (r, rr) })
+            {
+                Assert.IsTrue(boite.xMin >= cadreDuGeste.xMin - 0.5f && boite.xMax <= cadreDuGeste.xMax + 0.5f
+                              && boite.yMin >= cadreDuGeste.yMin - 0.5f && boite.yMax <= cadreDuGeste.yMax + 0.5f,
+                    $"« {t.text} » sort du geste : {boite} hors de {cadreDuGeste}");
+                Assert.Greater(boite.width, 0f);
+                Assert.LessOrEqual(t.preferredHeight, boite.height + 0.5f, $"« {t.text} » est coupé");
+            }
+            Assert.IsFalse(rl.Overlaps(rr), "libellé et sous-ligne ne se chevauchent pas");
+            if (largeur < 1000f) Assert.LessOrEqual(rr.yMax, rl.yMin + 0.5f, "étroit : la sous-ligne passe DESSOUS");
+            if (largeur > 2000f) Assert.GreaterOrEqual(rr.xMin, rl.xMax, "large : la sous-ligne est à DROITE");
+            Assert.GreaterOrEqual(cadreDuGeste.height, 2 * (int)(6f * 1280f / 300f) + l.fontSize + r.fontSize,
+                "la cible tactile garde la hauteur de deux lignes empilées");
+        }
+
+        private static Rect DansLeGeste(RectTransform geste, TextMeshProUGUI t)
+        {
+            var coins = new Vector3[4];
+            t.rectTransform.GetWorldCorners(coins);
+            Vector2 bas = geste.InverseTransformPoint(coins[0]), haut = geste.InverseTransformPoint(coins[2]);
+            return Rect.MinMaxRect(bas.x, bas.y, haut.x, haut.y);
         }
 
         [Test]
