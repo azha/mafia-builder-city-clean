@@ -2018,7 +2018,7 @@ namespace MafiaCleanCity.CityMap
         // COLLECTER sur « Rien » : il reste à sa place du canon, estompé et sans effet.
         //   · COLLECTER : un point de vente (`dealer_spot_front`) qui a de quoi ramasser ;
         //   · BLANCHIR  : un commerce de façade (`front_shop`) — la planque vide est dite au geste (table 63) ;
-        //   · « Cuire »   : sur un labo, la PREMIÈRE case change de rôle et mène au pupitre de ② (décision f2 du 23/12, AR-4). Elle ne
+        //   · « Cuire »   : sur un bâtiment qui cuisine, la PREMIÈRE case change de rôle et mène au pupitre de ② (décision f2 du 23/12, AR-4). Elle ne
         //                  dépend que du type : l'état de la cuisson n'est pas connu de ① (seul `harvest_band` l'est).
         private GameObject ficheBoutonCollecter, ficheBoutonBlanchir;
         public const float CollecterEstompe = 0.35f;
@@ -2027,9 +2027,10 @@ namespace MafiaCleanCity.CityMap
         public bool FicheCollecterActif => Actif(ficheBoutonCollecter) && !CuirePossible(ficheOperationalType);
         /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE « Cuire » sur la fiche ouverte.</summary>
         public bool FicheCuireActif => Actif(ficheBoutonCollecter) && CuirePossible(ficheOperationalType);
-        /// <summary>Les types qui ont un pupitre. Copie de `BuildingCardController.APupitre` (assembly `Operational`, qui référence `CityMap` :
+        /// <summary>Les types qui cuisent. Copie de `BuildingCardController.Cuisine` (assembly `Operational`, qui référence `CityMap` :
         /// le cycle interdit l'appel) ; la parité est gardée par un test.</summary>
-        public static bool CuirePossible(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
+        public static bool CuirePossible(string operationalType) =>
+            operationalType == "lab" || operationalType == "specialized_lab" || operationalType == "refinery" || operationalType == "press_house";
         /// <summary>Vrai si BLANCHIR est actif sur la fiche ouverte.</summary>
         public bool FicheBlanchirActif => Actif(ficheBoutonBlanchir);
         private static bool Actif(GameObject go) => go != null && go.GetComponent<Button>() != null && go.GetComponent<Button>().interactable;

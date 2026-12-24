@@ -186,7 +186,7 @@ namespace MafiaCleanCity.Operational
     public class LabCookDto
     {
         public string building;            // uuid identity
-        public string substance_type;      // BRINDLE (lab) | CRICK (refinery) | ASH (specialized_lab) — résolu au registre
+        public string substance_type;      // BRINDLE (lab) | CRICK (refinery) | HUSH (press_house) | ASH (specialized_lab) — résolu au registre
         public string cook_stage_band;     // IDLE | EARLY | MID | LATE | DONE (production.projection.service.ts:53) — jamais l'horloge brute
         /// <summary>TD-1615 — les passes de la dernière cuisson, en CHAÎNE : "" ou absent = aucune cuisson connue, "0" = zéro passe. Un `int`
         /// confondrait les deux (JsonUtility rend 0 pour une clé absente).</summary>
@@ -281,7 +281,9 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/lab/:id/cook  { substance: "ash", refining_passes: <int 0..max> } → { cook_session_id } (201).
     // The Ash cook-start body: the substance + the time↔purity refining-passes lever (more passes = longer cook = higher
-    // purity). The legacy Brindle cook (empty body) keeps using the existing CookRequest path; this is the Ash overload.
+    // purity). The other cooks send `CookRequestDto` (substance only); this is the Ash overload.
+    [Serializable] public class CookRequestDto { public string substance; }   // la valeur SERVIE par `lab/:id`
+
     [Serializable]
     public class AshCookRequestDto
     {

@@ -206,10 +206,12 @@ namespace MafiaCleanCity.Operational
                 done);
         }
 
-        /// <summary>POST /v1/operational/lab/:id/cook — start a Brindle cook (empty body; lab id is the path param).</summary>
-        public IEnumerator StartCook(string labBuildingId, string bearer, Action<ActionOutcome> done)
+        /// <summary>POST /v1/operational/lab/:id/cook { substance } — start a cook; `substance` is the value served by `lab/:id`
+        /// (the back lowercases it; lab id is the path param).</summary>
+        public IEnumerator StartCook(string labBuildingId, string substance, string bearer, Action<ActionOutcome> done)
         {
-            return Post(Url($"lab/{labBuildingId}/cook"), "{}", bearer,
+            string body = JsonUtility.ToJson(new CookRequestDto { substance = substance });
+            return Post(Url($"lab/{labBuildingId}/cook"), body, bearer,
                 json => JsonUtility.FromJson<CookEnvelope>(json)?.payload?.data?.cook_session_id,
                 done);
         }

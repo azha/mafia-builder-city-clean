@@ -343,7 +343,7 @@ namespace MafiaCleanCity.Operational
             // refinery, temperature_status != null) renders the cold-chain status row. Never blocks the card load.
             yield return RefreshStorage(id);
 
-            // ② lot 1 : le pupitre du labo lit deux routes de plus — la cuisson et l'étagère. Seulement pour un type à pupitre
+            // ② lot 1 : un bâtiment qui cuit lit deux routes de plus — la cuisson et l'étagère. Seulement pour un type qui cuisine
             // (tranché (a) du 23/09) : pour les autres, les deux routes répondraient 404 et on ne les appelle pas.
             yield return RefreshPupitre(id, CurrentCard.operational_type);
 
@@ -351,7 +351,7 @@ namespace MafiaCleanCity.Operational
             // tient de quoi blanchir. Pour les autres types, rien n'est lu.
             if (CurrentCard != null && CurrentCard.operational_type == "front_shop") yield return RefreshPlanqueDuQuartier(id);
             // « Faire sortir » : la destination. Le laboratoire d'Ash n'en a pas (son produit ne se vend pas dans la rue).
-            if (CurrentCard != null && CurrentCard.operational_type == "lab") yield return RefreshCoinDeVente();
+            if (CurrentCard != null && ExpedieVersUnCoin(CurrentCard.operational_type)) yield return RefreshCoinDeVente();
             if (Destroyed) yield break;
 
             // Phase-3 vector #3 (grow_house): also fetch the active grow's qualitative projection (grow_stage_band +
@@ -398,7 +398,7 @@ namespace MafiaCleanCity.Operational
             Render(card);
         }
 
-        /// <summary>② lot 1 — la cuisson (`lab/:id`) et l'étagère (`precursors?building_id`) d'un bâtiment à pupitre. Une erreur laisse
+        /// <summary>② lot 1 — la cuisson (`lab/:id`) et l'étagère (`precursors?building_id`) d'un bâtiment qui cuisine. Une erreur laisse
         /// la donnée à null : la ligne correspondante n'est pas dessinée, plutôt que d'afficher un cran qu'on n'a pas reçu.</summary>
         public IEnumerator RefreshPupitre(string id, string operationalType)
         {
@@ -406,7 +406,7 @@ namespace MafiaCleanCity.Operational
             CurrentPrecursors = null;
             CurrentTaskCategories = null;
             CurrentLieutenant = null;
-            if (!APupitre(operationalType)) yield break;
+            if (!Cuisine(operationalType)) yield break;
             LabCookDto lab = null;
             yield return client.GetLab(id, Token, l => lab = l, (code, msg) => lab = null);
             CurrentLab = lab;
@@ -464,9 +464,9 @@ namespace MafiaCleanCity.Operational
                     new System.Collections.Generic.Dictionary<string, string> { { "montant", reste } }, "montant");
         }
 
-        /// <summary>Lab action: start a Brindle cook.</summary>
+        /// <summary>Allumer : la substance SERVIE par `lab/:id` repart telle quelle (le back la minusculise), jamais une table type → substance.</summary>
         public IEnumerator StartCook() =>
-            GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, Token, c),
+            GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, CurrentLab?.substance_type, Token, c),
                 "Cuisson lancée", "Impossible de lancer la cuisson");
 
         /// <summary>Front-shop action: inject dirty cash to launder (front-shop = this building).</summary>
@@ -933,15 +933,18 @@ namespace MafiaCleanCity.Operational
 
             // ----- ② lot 1 (2026-09-23) : LE PUPITRE — trois échelles de crans, « le feu » sur 5, « l'étagère » sur 4, « les caisses »
             // sur 4 ; le premier cran est TOUJOURS allumé (écart ② `c4520078`, cadres 39-44, bloc B2). Le pupitre suit le TYPE (tranché (a)
-            // du 23/09) : `lab` et `specialized_lab`. Chaque échelle porte son MOT à côté des crans (la couleur n'est jamais seule). Une
+            // du 23/09) : `lab` et `specialized_lab` ; la raffinerie et la presse ont les mêmes échelles dans les lignes d'état. Chaque échelle porte son MOT à côté des crans (la couleur n'est jamais seule). Une
             // échelle dont la donnée n'est pas arrivée n'est pas dessinée : un cran allumé affirmerait un état qu'on n'a pas reçu.
-            if (!ecrinAshActif && APupitre(card.operational_type))
+            if (!ecrinAshActif && Cuisine(card.operational_type))
             {
                 Transform parentPupitre = pupitreActif ? AddPupitreLaboratoire() : statusRows;
                 if (CurrentLab != null)
                 {
                     string feu = FeuAffiche(CurrentLab.cook_stage_band, CurrentStorage?.product_band);
-                    AddEchelle("le_feu", "le feu", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
+                    if (card.operational_type == "press_house")
+                        AddEchelle("le_feu", "la presse", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
+                    else
+                        AddEchelle("le_feu", "le feu", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
                 }
                 if (CurrentPrecursors != null)
                     AddEchelle("l_etagere", "l’étagère", CransDuStock(CurrentPrecursors.stock_band), CransStock,
@@ -1196,7 +1199,7 @@ namespace MafiaCleanCity.Operational
             repairButton = null;
             RepairButtonShown = false;
             RepairButtonAffordable = false;
-            GesteDuPupitreAffiche = GesteDuPupitre.Aucun;   // ② lot 2 : posé seulement par le pupitre (lab, specialized_lab)
+            GesteDuPupitreAffiche = GesteDuPupitre.Aucun;   // ② lot 2 : posé seulement pour un bâtiment qui cuisine
             SecondGesteAffiche = GesteDuPupitre.Aucun;
             // Phase-3 vector #3: reset the grow_house affordance flags (set only in the grow_house case below).
             PlantSelectorShown = false;
@@ -1320,6 +1323,8 @@ namespace MafiaCleanCity.Operational
             switch (card.operational_type)
             {
                 case "lab":
+                case "refinery":
+                case "press_house":
                     AddGesteDuPupitre(card);
                     break;
                 case "specialized_lab":
@@ -1703,9 +1708,16 @@ namespace MafiaCleanCity.Operational
             b == "DONE" ? AccentPremium : b == "LATE" ? AccentMild : AccentModerate;
 
         // ----- ② lot 1 (2026-09-23) : le pupitre du labo — les mots de ses trois échelles (atelier 37, `6c5de8d5`, servis) -----
-        /// <summary>Les types qui ont un pupitre (tranché (a) du 23/09) : le `lab` (Brindle) et le `specialized_lab` (Ash). ⚠️ La
-        /// raffinerie a aussi une cuisson servie par `lab/:id`, mais aucune maquette ne lui dessine de pupitre.</summary>
+        /// <summary>Les types qui ont un pupitre DESSINÉ (tranché (a) du 23/09) : le `lab` (Brindle) et le `specialized_lab` (Ash). ⚠️ La
+        /// raffinerie et la presse cuisent aussi (`Cuisine`), mais aucune maquette ne leur dessine de pupitre.</summary>
         public static bool APupitre(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
+        /// <summary>Les types qui cuisent : cuisson et étagère lues, trois échelles, gestes. `DistrictInteriorScreenController.CuirePossible`
+        /// en est la copie.</summary>
+        public static bool Cuisine(string operationalType) =>
+            operationalType == "lab" || operationalType == "specialized_lab" || operationalType == "refinery" || operationalType == "press_house";
+        /// <summary>Les types dont le produit part au coin de vente — jamais l'Ash (`specialized_lab`).</summary>
+        public static bool ExpedieVersUnCoin(string operationalType) =>
+            operationalType == "lab" || operationalType == "refinery" || operationalType == "press_house";
 
         public const int CransFeu = 5;     // le domaine de `cook_stage_band` : IDLE, EARLY, MID, LATE, DONE (production.projection.service.ts:53)
         public const int CransStock = 4;   // le domaine de `stock_band` et de `product_band` : NONE, LOW, MEDIUM, HIGH (:56 ; precursors :36)
@@ -2707,12 +2719,15 @@ namespace MafiaCleanCity.Operational
         ///   FaireSortir « Faire sortir la marchandise » + « vers le coin de vente » + la réplique « C'est tiré… » (cadre 43) ; sans coin de
         ///              vente, ou pour l'Ash, une ligne qui le dit à la place du bouton ; puis le SECOND geste (`SecondGeste`) : rallumer ou commander, sans réplique.
         ///   IngredientManquant  AUCUN bouton : la ligne « il manque un ingrédient » (L2-b, `cook_blocker` secondaire, étagère non vide).
+        ///   D1 — substance non servie (`lab/:id` sans `substance_type`, ou non lu) : AUCUN bouton d'allumage, une ligne le dit.
+        /// La presse (`press_house`) a ses mots à elle pour l'allumage et la seconde tournée.
         /// Les répliques passent par la BULLE du lieutenant (B1, `AddReplique`) : l'archétype servi en tête, SANS article (D13) et sans
         /// nom (les noms attendent la décision de l'user) ; sans lieutenant, aucune réplique. La réplique du cadre 39 (« Nestor : … »,
         /// appro.bloc.nestor_…) attend la décision de l'user sur Nestor.</summary>
         private void AddGesteDuPupitre(BuildingCardDto card)
         {
             bool ash = card.operational_type == "specialized_lab";
+            bool presse = card.operational_type == "press_house";
             locuteurPose = false;
             bulleLieutenant = null;
             string feu = CurrentLab?.cook_stage_band, etagere = CurrentPrecursors?.stock_band, produit = CurrentStorage?.product_band;
@@ -2720,11 +2735,18 @@ namespace MafiaCleanCity.Operational
             string cause = CurrentPrecursors?.cook_blocker;
             GesteDuPupitreAffiche = GesteSelonLEtat(feu, etagere, produit, delegue, cause);
             SecondGesteAffiche = SecondGeste(feu, etagere, produit, delegue, cause);
-            PoserLeGeste(GesteDuPupitreAffiche, ash, avecReplique: true);
-            PoserLeGeste(SecondGesteAffiche, ash, avecReplique: false);   // une seule voix par état : celle du premier geste
+            PoserLeGeste(GesteDuPupitreAffiche, ash, presse, avecReplique: true);
+            PoserLeGeste(SecondGesteAffiche, ash, presse, avecReplique: false);   // une seule voix par état : celle du premier geste
+            // D1 — cuisson non lue : l'état n'appelle aucun geste, la ligne dit pourquoi (sinon `case Allumer` la pose).
+            if (GesteDuPupitreAffiche == GesteDuPupitre.Aucun && string.IsNullOrEmpty(CurrentLab?.substance_type))
+                AddLigneSubstanceIndisponible();
         }
 
-        private void PoserLeGeste(GesteDuPupitre geste, bool ash, bool avecReplique)
+        private void AddLigneSubstanceIndisponible() =>
+            AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.substance_indisponible",
+                "La substance n’est pas arrivée. On ne cuit pas à l’aveugle.", null));
+
+        private void PoserLeGeste(GesteDuPupitre geste, bool ash, bool presse, bool avecReplique)
         {
             switch (geste)
             {
@@ -2754,12 +2776,18 @@ namespace MafiaCleanCity.Operational
                     AddLigneDuGeste("Bloc", Cle("bloc", "Reprendre la main se fait depuis la Famille, pas depuis le labo."));
                     break;
                 case GesteDuPupitre.Allumer:
+                    if (string.IsNullOrEmpty(CurrentLab?.substance_type))
+                    {
+                        AddLigneSubstanceIndisponible();
+                        break;
+                    }
                     if (ash)
                     {
                         if (avecReplique) AddReplique(Cle("replique", "«\u00A0L’étagère est refaite. Dites-moi combien de passes, et j’allume.\u00A0»"));
                         AddRefiningPassesSelector(actionBar);
                     }
-                    HabillerLeGeste(AddActionButton(actionBar, "allumer_le_feu", Cle("action", "Allumer le feu"),
+                    HabillerLeGeste(AddActionButton(actionBar, "allumer_le_feu",
+                        presse ? Cle("action", "Lancer la presse") : Cle("action", "Allumer le feu"),
                         () => StartCoroutine(ash ? StartCookAsh() : StartCook())));
                     if (ash) AddLigneDuGeste("Bloc", Cle("bloc", "ça consomme un lot de lys de verre"));
                     break;
@@ -2769,7 +2797,8 @@ namespace MafiaCleanCity.Operational
                     break;
                 case GesteDuPupitre.EnCuisson:
                     AddReplique(Cle("replique", "«\u00A0Ça monte comme il faut. Si j’ouvre maintenant, je perds tout.\u00A0»"));
-                    AddReplique(Cle("replique", "— et ne me lancez pas une deuxième cuve tant que celle-là tourne."));
+                    AddReplique(presse ? Cle("replique", "— et ne me lancez pas une deuxième presse tant que celle-là tourne.")
+                        : Cle("replique", "— et ne me lancez pas une deuxième cuve tant que celle-là tourne."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Rien à faire ici."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Repassez quand ce sera tiré"));
                     break;
