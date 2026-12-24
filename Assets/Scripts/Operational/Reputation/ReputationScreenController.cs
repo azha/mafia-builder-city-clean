@@ -976,7 +976,7 @@ namespace MafiaCleanCity.Operational
             // sous-titre. Sans ça, le VerticalLayoutGroup de l'enseigne lui réserve une ligne.
             filet.AddComponent<LayoutElement>().ignoreLayout = true;
 
-            TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", Lib("Le miroir"),
+            TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", MafiaCleanCity.I18n.Libelle.Gabarit("plus.entree.la_reputation", "La réputation"),
                 CssTitreCorps, ReputationResolvers.OrVif, DesignTokens.Current.hudSerifFont,
                 1f);  // interligne maquette — .enseigne b{font:700 17px/1}
             titre.fontStyle = TMPro.FontStyles.Bold;   // maquette : .enseigne b, 700 17px

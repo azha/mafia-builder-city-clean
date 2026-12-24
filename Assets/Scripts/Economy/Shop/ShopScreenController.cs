@@ -255,8 +255,8 @@ namespace MafiaCleanCity.Economy.Shop
             if (EtatVide)
             {
                 videTexte.text = DerniereErreur == null
-                    ? "La vitrine est vide."
-                    : "La vitrine n'a pas répondu.";
+                    ? Lib("La vitrine est vide.")
+                    : Lib("La vitrine n'a pas répondu.");
                 RendusEffectues++;
                 return;
             }
@@ -385,7 +385,7 @@ namespace MafiaCleanCity.Economy.Shop
             }
             else if (argentReel)
             {
-                Etiquette(art.transform, "DERRIÈRE LA VITRE", EtatDEtiquette.Magasin);
+                Etiquette(art.transform, Lib("DERRIÈRE LA VITRE"), EtatDEtiquette.Magasin);
                 Colonne(art.transform, "Note", Bientot(), 6.5f, GrisDEtagere, Sans);
             }
             else if (s.price_marks > 0)
@@ -601,7 +601,7 @@ namespace MafiaCleanCity.Economy.Shop
             ContentSizeFitter fitter = a.AddComponent<ContentSizeFitter>();
             fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            Ligne(a.transform, "Texte", "ACQUIS", 6.5f, VertAcquis, Sans, true).characterSpacing = 12f;
+            Ligne(a.transform, "Texte", Lib("ACQUIS"), 6.5f, VertAcquis, Sans, true).characterSpacing = 12f;
         }
 
         private IEnumerator Acheter(string skuId)
@@ -651,7 +651,7 @@ namespace MafiaCleanCity.Economy.Shop
             h.childForceExpandWidth = false; h.childForceExpandHeight = false;
             comptoir.AddComponent<LayoutElement>().flexibleHeight = 0f;
 
-            TextMeshProUGUI enseigne = Ligne(comptoir.transform, "Titre", "LA VITRINE", 11f, Or, Serif, true);
+            TextMeshProUGUI enseigne = Ligne(comptoir.transform, "Titre", MafiaCleanCity.I18n.Libelle.Gabarit("plus.entree.la_vitrine", "La vitrine").ToUpperInvariant(), 11f, Or, Serif, true);
             enseigne.characterSpacing = 22f;   // 2,4 px sur 11 px ≈ .22em
             enseigne.GetComponent<LayoutElement>().flexibleWidth = 1f;   // pousse la pastille à droite
 
@@ -765,7 +765,7 @@ namespace MafiaCleanCity.Economy.Shop
             fr.sizeDelta = new Vector2(Px(2f), 0f); fr.anchoredPosition = Vector2.zero;
             Image fi = filet.AddComponent<Image>();
             fi.color = RougeDuManque; fi.raycastTarget = false;
-            Colonne(terminalBloc.transform, "Note", "le don de bienvenue ne se reçoit qu'une fois — rien ne recrédite en jouant",
+            Colonne(terminalBloc.transform, "Note", Lib("le don de bienvenue ne se reçoit qu'une fois — rien ne recrédite en jouant"),
                     7f, EncreMorte, Sans, false, TextAlignmentOptions.Left);
             terminalBloc.SetActive(false);
         }

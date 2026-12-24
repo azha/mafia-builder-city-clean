@@ -1037,7 +1037,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         private void RenderError()
         {
             ClearRows();
-            headerText.text = "L'ARDOISE";
+            headerText.text = Lib("L'ARDOISE");
             TextMeshProUGUI err = NewText("Error", rowsArea, Lib("Le comptoir n'a pas répondu."), 14, TextAlignmentOptions.Left);
             err.color = AccentSevere;
             AddLayoutElement(err.gameObject, minHeight: 24, flexibleHeight: 0);
