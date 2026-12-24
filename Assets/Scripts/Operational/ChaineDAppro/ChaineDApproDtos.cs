@@ -37,10 +37,38 @@ namespace MafiaCleanCity.Operational
         public int units_per_batch;                     // ce qu'UNE cuisson consomme
         public string order_cost_cents_for_batch;       // devis de `units_per_batch`, jamais recalculé ici
         public string order_cost_cents_for_ten_units;   // ② : devis des 10 unités que commande le pupitre (`UnitesDuPupitre`) ; la quantité est dans le nom
+        // Servie (`precursors.projection.service.ts` @a8711a2c) : THALMITE puis GARNET_SALT sur un `lab` de tout palier, `[]` sur tout autre type.
+        public SecondaryPrecursorDto[] secondary_precursors;
+        // D'après le design, NON SERVIE à ce jour (`2026-12-24-appro-delegue.md` @85c6f2a2) — voir `DelegatedSupplyDto` avant de la lire.
+        public DelegatedSupplyDto delegated_supply;
     }
 
     [Serializable] public class GetOperationalPrecursorsPayload { public GetOperationalPrecursorsResponseDto data; }
     [Serializable] public class GetOperationalPrecursorsEnvelope { public GetOperationalPrecursorsPayload payload; }
+
+    /// <summary>Un précurseur secondaire (Brindle) tel que le labo le commande : devis exact et deux booléens, aucun chiffre de stock (R2.2).</summary>
+    [Serializable]
+    public class SecondaryPrecursorDto
+    {
+        public string precursor_type;                    // THALMITE | GARNET_SALT
+        public string order_cost_cents_for_ten_units;    // devis de 10 unités, en centimes (chaîne BigInt)
+        public bool has_pending_order;
+        public bool enough_for_batch;                    // le stock couvre une cuisson
+    }
+
+    /// <summary>L'approvisionnement délégué à un lieutenant — clé `delegated_supply`, d'après le design, NON SERVIE à ce jour
+    /// (`2026-12-24-appro-delegue.md` @85c6f2a2, §5). Servie `null` si la charge n'est pas déléguée ou si le bâtiment ne cuit rien.
+    /// ⚠️ JsonUtility rend un objet VIDE pour `null` : « délégué » se lit à `hold` non vide, JAMAIS à `delegated_supply != null`.
+    /// De même, un montant `null` au serveur se lit avec `string.IsNullOrEmpty`.</summary>
+    [Serializable]
+    public class DelegatedSupplyDto
+    {
+        public string hold;                  // NONE | LOW_CASH (un labo `damaged` ou en montée rend NONE)
+        public string needed_cents;          // coût d'une cuisson des matières manquantes ; `null` hors LOW_CASH
+        public string reserve_cents;         // ce qui reste toujours en caisse ; jamais `null` quand la charge est déléguée
+        public string last_order_cents;      // dernière commande déléguée de ce bâtiment ; `null` avant la première
+        public bool last_order_arrived;      // toutes ses lignes livrées ; sans objet tant que `last_order_cents` est vide
+    }
 
     /// <summary>`POST /v1/operational/precursors/order` — `order_id`, plus le débit et le solde (prix-exacts P3).
     /// Pas la fiche rafraîchie ni l'état du bon de commande : pour les connaître, il faut re-lire
