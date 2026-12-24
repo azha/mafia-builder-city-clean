@@ -200,6 +200,7 @@ namespace MafiaCleanCity.Operational
         {
             PlanqueTrouvee = false; EnseigneDeLaPlanque = null;
             ChargeDeLaPlanque = null; SafehouseIdDeLaPlanque = null; FacadeId = null;
+            devisDeBlanchiment = default;
             MafiaCleanCity.Shell.BatimentPossedeDto[] possedes = null;
             PossedesLus = null;
             yield return new MafiaCleanCity.Shell.MesBatimentsClient { BaseUrl = baseUrl }.Lire(token, b => possedes = b, (c, m) => { });
@@ -221,6 +222,15 @@ namespace MafiaCleanCity.Operational
             EnseigneDeLaPlanque = EnseigneDe(possedes, planque.building_id);
             ChargeDeLaPlanque = planque.load_bucket;
             SafehouseIdDeLaPlanque = planque.safehouse_id;
+            if (GesteBlanchirOffert(ChargeDeLaPlanque, FacadeId, SafehouseIdDeLaPlanque)) yield return LireLeDevisDeBlanchiment();
+        }
+
+        /// <summary>Le devis du couple courant, pour le libellé de BLANCHIR.</summary>
+        private IEnumerator LireLeDevisDeBlanchiment()
+        {
+            string facade = FacadeId, planque = SafehouseIdDeLaPlanque;
+            yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.DevisBlanchiment(facade, planque, token,
+                cents => devisDeBlanchiment = (facade, planque, cents));
         }
 
         /// <summary>L'enseigne SERVIE du bâtiment (`name_i18n.params.enseigne`) ; null si le bâtiment ou l'enseigne manquent. Pure.</summary>
@@ -751,6 +761,12 @@ namespace MafiaCleanCity.Operational
         public MafiaCleanCity.CityMap.DistrictLaunderOutcome DernierBlanchiment { get; private set; }
         private TextMeshProUGUI resultatBlanchir;
         private string ligneBlanchir;   // « où est l'argent », posée après la relecture : le pied reconstruit (ou sans bouton) ne la perd pas
+        // Le devis est gardé avec SON couple : il ne s'affiche que si ce couple est celui que le POST enverra.
+        private (string facade, string planque, string cents) devisDeBlanchiment;
+        private TextMeshProUGUI libelleDuGesteBlanchir;   // null tant que le bouton n'est pas rendu (`ViderListe`)
+
+        private string TexteDuGesteBlanchir() => MafiaCleanCity.CityMap.CityProjectionsClient.LibelleBlanchir(Lib("Blanchir").ToUpperInvariant(),
+            devisDeBlanchiment.facade == FacadeId && devisDeBlanchiment.planque == SafehouseIdDeLaPlanque ? devisDeBlanchiment.cents : null);
 
         /// <summary>La phrase d'après un BLANCHIR réussi (lot « geste visible », §2 B2), dans l'ordre du tableau : relecture ratée (`rendu` est le même objet qu'`avant`),
         /// nœud reçu absent de `rendu.stages` (le joueur a plusieurs filières) ou pas de queue ⇒ l'argent est dans la filière ; la queue libère ⇒ il arrivera au bout ;
@@ -782,8 +798,9 @@ namespace MafiaCleanCity.Operational
             h.childControlWidth = true; h.childControlHeight = true;
             var le = bouton.AddComponent<LayoutElement>();
             le.minHeight = Px(26.5f); le.flexibleHeight = 0f;   // `.cta6` : 1 + 8 + 8,5 + 8 + 1
-            var libelleBlanchir = NouveauTexte(bouton.transform, "Libelle", Lib("Blanchir").ToUpperInvariant(), Px(8.5f),
+            var libelleBlanchir = NouveauTexte(bouton.transform, "Libelle", TexteDuGesteBlanchir(), Px(8.5f),
                 DesignTokens.Current.onSurfacePrimary, DesignTokens.Current.primaryFont);
+            libelleDuGesteBlanchir = libelleBlanchir;
             // cause 3 (CLIENT-3 ㊵ F3, 07/10) : le geste du pied est la forme `.cta6` de la maquette — fond sombre, cerne de laiton, libellé or vif, capitales grasses interlettrées
             // (la maquette l'appelle INJECTER ; les mots ratifiés de la table 77 disent BLANCHIR : on garde le mot ratifié). Sa PLACE : le pied, sous le panneau (A3 du juge groupé du 07/10).
             libelleBlanchir.fontStyle = FontStyles.Bold;
@@ -835,6 +852,8 @@ namespace MafiaCleanCity.Operational
             try
             {
                 BlanchimentsTentes++;
+                devisDeBlanchiment = default;   // le montant tombe au départ du geste
+                if (libelleDuGesteBlanchir != null) libelleDuGesteBlanchir.text = TexteDuGesteBlanchir();
                 MafiaCleanCity.CityMap.DistrictLaunderOutcome o = null;
                 yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = baseUrl }.InjectLaundering(FacadeId, SafehouseIdDeLaPlanque,
                     token, x => o = x);
@@ -845,12 +864,19 @@ namespace MafiaCleanCity.Operational
                     LaunderingPipelineDto avant = rendu;
                     yield return Charger();
                     if (this == null) yield break;
-                    ligneBlanchir = PhraseApresBlanchir(avant, rendu, o.NodeId);
+                    ligneBlanchir = MafiaCleanCity.CityMap.CityProjectionsClient.PhraseApresLeMontantParti(o.InjectedCents, PhraseApresBlanchir(avant, rendu, o.NodeId));
                     PoserLeResultatBlanchir();
                     yield break;
                 }
                 if (resultatBlanchir != null) resultatBlanchir.text = o?.Message ?? "";
                 if (resultatBlanchir != null) resultatBlanchir.gameObject.SetActive(resultatBlanchir.text.Length > 0);
+                // Refus : le seul devis se relit, encore sous `envoiEnCours` (aucun second geste ne croise la réponse), sans `Charger()`.
+                TextMeshProUGUI retenu = libelleDuGesteBlanchir;
+                string facade = FacadeId, planque = SafehouseIdDeLaPlanque;
+                yield return LireLeDevisDeBlanchiment();
+                if (this == null) yield break;
+                if (retenu != null && retenu == libelleDuGesteBlanchir && facade == FacadeId && planque == SafehouseIdDeLaPlanque)
+                    retenu.text = TexteDuGesteBlanchir();
             }
             finally { envoiEnCours = false; }
         }
@@ -1314,6 +1340,7 @@ namespace MafiaCleanCity.Operational
                 UnityEngine.Object.Destroy(pied.GetChild(i).gameObject);
             pied.gameObject.SetActive(false);
             resultatBlanchir = null;
+            libelleDuGesteBlanchir = null;
             resultatAccrocher = null;
         }
 

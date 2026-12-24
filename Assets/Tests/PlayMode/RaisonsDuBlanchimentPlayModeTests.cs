@@ -15,7 +15,7 @@ namespace MafiaCleanCity.Tests
     //   B1  par code HTTP, sans clé servie : le repli EXACT de la table 84, et une phrase
     //   B2  une clé SPÉCIFIQUE servie passe devant ; une clé générique non ; le message de développeur jamais
     //   B3  ㊵ : `resultatBlanchir` ne reçoit que `o.Message` (la phrase de CityProjectionsClient) ou `ligneBlanchir` (elle-même null ou
-    //       `PhraseApresBlanchir`) — garde de source, contrôles positifs
+    //       `PhraseApresBlanchir` précédée du montant parti) — garde de source, contrôles positifs
     [Category("PlanqueVide")]
     public class RaisonsDuBlanchimentPlayModeTests
     {
@@ -64,7 +64,7 @@ namespace MafiaCleanCity.Tests
         // Lot « geste visible » : le succès pose `ligneBlanchir` dans le même nœud — ses affectations sont épinglées (instruction entière, `+=` et `??=` compris).
         private static readonly Regex AffectationDeLaLigne = new Regex(@"\bligneBlanchir\s*(?:\+|\?\?)?=(?!=)[^;]*;");
         private static readonly string[] LignesAdmises =
-            { "ligneBlanchir = null;", "ligneBlanchir = PhraseApresBlanchir(avant, rendu, o.NodeId);" };
+            { "ligneBlanchir = null;", "ligneBlanchir = MafiaCleanCity.CityMap.CityProjectionsClient.PhraseApresLeMontantParti(o.InjectedCents, PhraseApresBlanchir(avant, rendu, o.NodeId));" };
 
         [Test]
         public void B3_Filiere_NAfficheQueLaPhraseDuClient()
@@ -86,7 +86,7 @@ namespace MafiaCleanCity.Tests
             var lignes = AffectationDeLaLigne.Matches(source).Cast<Match>().Select(m => m.Value).ToList();
             CollectionAssert.Contains(lignes, LignesAdmises[1], "le succès ne passe plus par PhraseApresBlanchir : l'épingle ne voit rien");
             foreach (string l in lignes)
-                CollectionAssert.Contains(LignesAdmises, l, $"㊵ « {l} » : la ligne ne reçoit que null ou PhraseApresBlanchir");
+                CollectionAssert.Contains(LignesAdmises, l, $"㊵ « {l} » : la ligne ne reçoit que null ou le montant parti suivi de PhraseApresBlanchir");
         }
 
         private static readonly Regex AffectationDuResultatAccrocher = new Regex(@"resultatAccrocher\.text\s*=\s*([^;]+);");

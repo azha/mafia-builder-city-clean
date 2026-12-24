@@ -217,7 +217,8 @@ namespace MafiaCleanCity.CityMap
             sessionBearer = bearer;
             // Une même instance peut être réutilisée après changement de joueur : une poignée de
             // planque appartient à la session qui l'a servie et ne doit jamais survivre au seam.
-            FicheSafehouseId = null;
+            ficheNumero++;
+            RetenirLaPlanque(null, false);
             FicheDealerId = null;
             DerniereCollecte = null;
             DernierBlanchiment = null;
@@ -380,7 +381,7 @@ namespace MafiaCleanCity.CityMap
             // périmètre JUGE-D1 : ce repli ne couvre plus DAWN/DAY/DUSK (tous rendent un fond héros
             // désormais), seulement un `day_phase` inconnu.
             TextMeshProUGUI label = NewText("FallbackLabel", panel.transform,
-                "La ville ne se laisse pas voir à cette heure — revenez dans un moment.",
+                MafiaCleanCity.I18n.Libelle.De("district", "bloc", "La ville ne se laisse pas voir à cette heure — revenez dans un moment."),
                 16, TextAlignmentOptions.Center);
             Stretch((RectTransform)label.transform, new Vector2(24, 24), new Vector2(-24, -24));
             label.color = DesignTokens.Current.onSurfaceSecondary;
@@ -2018,18 +2019,19 @@ namespace MafiaCleanCity.CityMap
         // COLLECTER sur « Rien » : il reste à sa place du canon, estompé et sans effet.
         //   · COLLECTER : un point de vente (`dealer_spot_front`) qui a de quoi ramasser ;
         //   · BLANCHIR  : un commerce de façade (`front_shop`) — la planque vide est dite au geste (table 63) ;
-        //   · « Cuire »   : sur un labo, la PREMIÈRE case change de rôle et mène au pupitre de ② (décision f2 du 23/12, AR-4). Elle ne
+        //   · « Cuire »   : sur un bâtiment qui cuisine, la PREMIÈRE case change de rôle et mène au pupitre de ② (décision f2 du 23/12, AR-4). Elle ne
         //                  dépend que du type : l'état de la cuisson n'est pas connu de ① (seul `harvest_band` l'est).
         private GameObject ficheBoutonCollecter, ficheBoutonBlanchir;
         public const float CollecterEstompe = 0.35f;
-        private TextMeshProUGUI ficheCollecterLibelle;
+        private TextMeshProUGUI ficheCollecterLibelle, ficheAmeliorerLibelle;
         /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE COLLECTER sur la fiche ouverte.</summary>
         public bool FicheCollecterActif => Actif(ficheBoutonCollecter) && !CuirePossible(ficheOperationalType);
         /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE « Cuire » sur la fiche ouverte.</summary>
         public bool FicheCuireActif => Actif(ficheBoutonCollecter) && CuirePossible(ficheOperationalType);
-        /// <summary>Les types qui ont un pupitre. Copie de `BuildingCardController.APupitre` (assembly `Operational`, qui référence `CityMap` :
+        /// <summary>Les types qui cuisent. Copie de `BuildingCardController.Cuisine` (assembly `Operational`, qui référence `CityMap` :
         /// le cycle interdit l'appel) ; la parité est gardée par un test.</summary>
-        public static bool CuirePossible(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
+        public static bool CuirePossible(string operationalType) =>
+            operationalType == "lab" || operationalType == "specialized_lab" || operationalType == "refinery" || operationalType == "press_house";
         /// <summary>Vrai si BLANCHIR est actif sur la fiche ouverte.</summary>
         public bool FicheBlanchirActif => Actif(ficheBoutonBlanchir);
         private static bool Actif(GameObject go) => go != null && go.GetComponent<Button>() != null && go.GetComponent<Button>().interactable;
@@ -2287,19 +2289,22 @@ namespace MafiaCleanCity.CityMap
             // ── les trois actions ─────────────────────────────────────────────────────────────
             // `.actions{gap:9px}` · `.btn{flex:1}` ⇒ (332 − 2×9) / 3 = 104,667 chacun.
             float largeurBouton = (largeurContenu - 2f * 9f) / 3f;
-            BuildFicheBouton(corps.transform, "COLLECTER", "COLLECTER", or: true, action: () => ActionFiche("COLLECTER"),
+            BuildFicheBouton(corps.transform, "COLLECTER", string.Empty, or: true, action: () => ActionFiche("COLLECTER"),
                              x: 0f, largeur: largeurBouton);
-            BuildFicheBouton(corps.transform, "BLANCHIR", "BLANCHIR", or: false, action: () => ActionFiche("BLANCHIR"),
+            BuildFicheBouton(corps.transform, "BLANCHIR", string.Empty, or: false, action: () => ActionFiche("BLANCHIR"),
                              x: largeurBouton + 9f, largeur: largeurBouton);
-            BuildFicheBouton(corps.transform, "AMÉLIORER", "AMÉLIORER", or: false, action: () => ActionFiche("AMÉLIORER"),
+            BuildFicheBouton(corps.transform, "AMÉLIORER", string.Empty, or: false, action: () => ActionFiche("AMÉLIORER"),
                              x: 2f * (largeurBouton + 9f), largeur: largeurBouton);
             Transform btnAmeliorer = corps.transform.Find("Btn_AMÉLIORER");
             ficheBoutonAmeliorer = btnAmeliorer != null ? btnAmeliorer.gameObject : null;
+            ficheAmeliorerLibelle = btnAmeliorer != null ? btnAmeliorer.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
             Transform btnCollecter = corps.transform.Find("Btn_COLLECTER");
             ficheBoutonCollecter = btnCollecter != null ? btnCollecter.gameObject : null;
             ficheCollecterLibelle = btnCollecter != null ? btnCollecter.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
             Transform btnBlanchir = corps.transform.Find("Btn_BLANCHIR");
             ficheBoutonBlanchir = btnBlanchir != null ? btnBlanchir.gameObject : null;
+            ficheBlanchirLibelle = btnBlanchir != null ? btnBlanchir.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
+            RetenirLaPlanque(FicheSafehouseId, FichePlanqueVide);   // le mot du bouton s'écrit là, et là seulement
 
             // Le retour d'une action. Posé EN SURIMPRESSION de la rangée d'actions plutôt qu'à sa
             // suite : dans le flux, il consommait de la hauteur en permanence pour un texte vide
@@ -2307,6 +2312,10 @@ namespace MafiaCleanCity.CityMap
             ficheSortie = NewText("Sortie", corps.transform, "", FDi(9f), TextAlignmentOptions.Center);
             ficheSortie.color = DesignTokens.Current.hudCremeSecondary;
             PoserDansFiche((RectTransform)ficheSortie.transform, 155.0f, 14.0f);
+            // La phrase d'après BLANCHIR (montant parti + filière) est longue : le corps se réduit, le cadre ne bouge pas.
+            ficheSortie.enableAutoSizing = true;
+            ficheSortie.fontSizeMax = FDi(9f);
+            ficheSortie.fontSizeMin = FD(7.5f);
 
             go.SetActive(false);
         }
@@ -2592,6 +2601,8 @@ namespace MafiaCleanCity.CityMap
             ficheOperationalType = b.operational_type;
             FicheDealerId = null;
             DerniereCollecte = null;
+            ficheNumero++;
+            EffacerLeMontant();
 
             ficheTitre.text = TitreDeFiche(b);
             ficheType.text = SousTitreDeFiche(b);
@@ -2612,7 +2623,8 @@ namespace MafiaCleanCity.CityMap
             ficheStatValeurs[0].color = TeinteACollecter(b.harvest_band);
             bool cuire = CuirePossible(b.operational_type);
             // Le mot se repose à CHAQUE ouverture ; celui de « Cuire » est la clé de l'Accueil (`LaSuite`).
-            if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : "COLLECTER";
+            if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : MafiaCleanCity.I18n.Libelle.De("district", "bloc", "COLLECTER");
+            if (ficheAmeliorerLibelle != null) ficheAmeliorerLibelle.text = MafiaCleanCity.I18n.Libelle.De("district", "bloc", "AMÉLIORER");
             PoserAction(ficheBoutonCollecter, cuire || CollecterPossible(b.operational_type, b.harvest_band));   // §G P4 : ni sur « Rien », ni hors d'un point de vente
             PoserAction(ficheBoutonBlanchir, BlanchirPossible(b.operational_type));                     // §G P4 : le geste suit le type
             ficheStatValeurs[1].text = ValeurRevenus(b.revenue_band);
@@ -2627,6 +2639,7 @@ namespace MafiaCleanCity.CityMap
 
             ficheSortie.text = "";
             ficheRoot.gameObject.SetActive(true);
+            LancerLaLectureDuDevis(chercher: true);
         }
 
         /// <summary>Refait TOUTE la mise en page pour la résolution courante, et rouvre la fiche
@@ -2673,6 +2686,8 @@ namespace MafiaCleanCity.CityMap
             FicheBuildingId = null;
             ficheOperationalType = null;
             FicheDealerId = null;
+            ficheNumero++;
+            EffacerLeMontant();
             if (ficheRoot != null) ficheRoot.gameObject.SetActive(false);
         }
 
@@ -2738,7 +2753,7 @@ namespace MafiaCleanCity.CityMap
             switch (laquelle)
             {
                 case "COLLECTER":
-                    // La même case, sur un labo : « Cuire ». L'écouteur posé à la construction n'est PAS re-posé à chaque ouverture : il relit le
+                    // La même case, sur un bâtiment qui cuisine : « Cuire ». L'écouteur posé à la construction n'est PAS re-posé à chaque ouverture : il relit le
                     // type de la fiche au toucher, donc rien ne peut se cumuler (la fiche survit à `ClearContent`, construite une seule fois).
                     if (CuirePossible(ficheOperationalType))
                     {
@@ -2774,7 +2789,7 @@ namespace MafiaCleanCity.CityMap
                     break;
                 case "AMÉLIORER":
                     if (!AmeliorableDepuisLaFiche(ficheOperationalType)) break;
-                    DemanderFicheOperationnelle("Amélioration indisponible : la fiche du bâtiment ne s'ouvre pas ici.");
+                    DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.De("district", "bloc", "Amélioration indisponible : la fiche du bâtiment ne s'ouvre pas ici."));
                     break;
             }
         }
@@ -2784,7 +2799,7 @@ namespace MafiaCleanCity.CityMap
         public void OuvrirFicheOperationnelle()
         {
             if (!FicheOuverte) return;
-            DemanderFicheOperationnelle("La fiche du bâtiment ne s'ouvre pas ici.");
+            DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.De("district", "bloc", "La fiche du bâtiment ne s'ouvre pas ici."));
         }
 
         /// <summary>Le geste commun à la tête et à AMÉLIORER : l'ouvreur de test d'abord, sinon celui du shell ; le bâtiment
@@ -3124,6 +3139,16 @@ namespace MafiaCleanCity.CityMap
                         new Vector2(FD(AchatPuceEncocheCss), 0f), new Vector2(-FD(AchatPuceEncocheCss), 0f));
             }
 
+            // ── l'AVERTISSEMENT (rendez-vous Ash §4.5) : un labo spécialisé hors du Verre ne vendra jamais son Ash. Hors de la liste défilante, dit avant l'appui ;
+            // l'achat reste permis. `profile` non servi ⇒ rien n'est affirmé.
+            if (achatType == "specialized_lab" && !string.IsNullOrEmpty(dernierRendu.profile) && dernierRendu.profile != "glass")
+            {
+                TextMeshProUGUI horsVerre = NouveauTexteDAchat("LaboAshHorsVerre", go.transform,
+                    MafiaCleanCity.I18n.Libelle.Gabarit("immobilier.phrase.labo_ash_hors_verre", "L\u2019Ash cuit ici ne se vend pas ici\u00a0: le client ne vient que dans les quartiers du Verre."),
+                    AchatTaillePetiteCss, TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCreme);
+                horsVerre.textWrappingMode = TextWrappingModes.Normal;
+            }
+
             // ── le COÛT, dit AVANT l'appui (argent propre + la décision de structure du jour ; aucun montant) ──
             TextMeshProUGUI cout = NouveauTexteDAchat("Cout", go.transform, AchatDuLocal.MotCout, AchatTaillePetiteCss,
                                                       TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCremeSecondary);
@@ -3223,67 +3248,85 @@ namespace MafiaCleanCity.CityMap
             FicheDealerId = null;
             ficheDealerPrenom = null;
             DerniereCollecte = null;
-            string dealerSpotId = FicheBuildingId;
-            if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.recherche_du_dealer_et_de_la_planque", "On cherche le dealer et la planque\u2026");
-
-            if (string.IsNullOrEmpty(FicheSafehouseId))
-                yield return TrouverPlanquePourFiche();
-
-            if (string.IsNullOrEmpty(FicheSafehouseId))
+            string dealerSpotId = FicheBuildingId, jeton = sessionBearer;   // retenus à l'entrée : la fiche peut changer pendant le geste
+            DebutDuGeste();
+            string planque = FicheSafehouseId;
+            bool posteParti = false;
+            try
             {
-                if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("vente.refus.collecte_impossible_aucune_planque", "Collecte impossible\u00a0: vous n\u2019avez aucune planque.");
-                collecteEnCours = false;
-                yield break;
-            }
+                Dire(dealerSpotId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.recherche_du_dealer_et_de_la_planque", "On cherche le dealer et la planque\u2026"));
 
-            DistrictDealerDto[] dealers = null;
-            long dealersStatus = 0;
-            yield return projections.Dealers(sessionBearer, d => dealers = d, code => dealersStatus = code);
-            if (dealers != null)
-            {
-                foreach (DistrictDealerDto dealer in dealers)
+                if (string.IsNullOrEmpty(planque))
                 {
-                    if (dealer == null || dealer.dealer_spot_id != dealerSpotId) continue;
-                    FicheDealerId = dealer.dealer;
-                    ficheDealerPrenom = dealer.Prenom;
-                    break;
+                    int numero = ficheNumero;
+                    bool vide = false;
+                    yield return ChercherUnePlanque(jeton, () => jeton != sessionBearer, (id, v) => { planque = id; vide = v; });
+                    if (jeton != sessionBearer) yield break;
+                    if (planque != null) RetenirLaPlanque(planque, vide && numero == ficheNumero);
+                }
+
+                if (string.IsNullOrEmpty(planque))
+                {
+                    Dire(dealerSpotId, MafiaCleanCity.I18n.Libelle.Gabarit("vente.refus.collecte_impossible_aucune_planque", "Collecte impossible\u00a0: vous n\u2019avez aucune planque."));
+                    yield break;
+                }
+
+                DistrictDealerDto[] dealers = null;
+                long dealersStatus = 0;
+                bool listeIllisible = false;   // un 2xx au corps illisible rend `ok(null)` : ce n'est pas une liste vide
+                yield return projections.Dealers(jeton, d => { dealers = d; listeIllisible = d == null; }, code => dealersStatus = code);
+                if (dealers != null)
+                {
+                    foreach (DistrictDealerDto dealer in dealers)
+                    {
+                        if (dealer == null || dealer.dealer_spot_id != dealerSpotId) continue;
+                        FicheDealerId = dealer.dealer;
+                        ficheDealerPrenom = dealer.Prenom;
+                        break;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(FicheDealerId))
+                {
+                    string refus = null;
+                    if (dealersStatus == 401) refus = MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.connexion_expiree", "La connexion a expir\u00e9.");
+                    else if (listeIllisible) refus = MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.reponse_illisible", "La r\u00e9ponse est illisible.");
+                    if (refus != null)
+                        Dire(dealerSpotId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.collecte_indisponible_raison", "Collecte refus\u00e9e. {raison}",
+                            new Dictionary<string, string> { { "raison", refus } }));
+                    else
+                        Dire(dealerSpotId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.rien_a_ramasser_personne_ne_tient_ce_point_de_vente", "Rien \u00e0 ramasser\u00a0: personne ne tient ce point de vente."));
+                    yield break;
+                }
+
+                DistrictCollectOutcome outcome = null;
+                posteParti = true;
+                yield return projections.CollectDealer(FicheDealerId, planque, jeton,
+                    r => outcome = r, ficheDealerPrenom);
+                DerniereCollecte = outcome;
+                if (outcome != null && outcome.Ok)
+                {
+                    FicheCollecteReussites++;
+                    // table 75 n° 1-2 : « Ramassé : … Encore chez … : … » ; un back antérieur au lot ne sert pas les bandes ⇒ la phrase d'avant
+                    Dire(dealerSpotId, MafiaCleanCity.I18n.CollecteMots.PhraseDeSucces(outcome.CollectedBand, outcome.RemainingBand, outcome.Prenom ?? ficheDealerPrenom,
+                                               MafiaCleanCity.Shell.Argent.Servi(outcome.CollectedCents), MafiaCleanCity.Shell.Argent.Servi(outcome.RemainingCents))
+                                           ?? MafiaCleanCity.I18n.CollecteMots.PhraseDeSuccesSansBandes());
+                }
+                else
+                {
+                    // table 85 n° 1 : « Collecte refusée. {raison} » — la raison est une PHRASE (servie, ou `vente.raison.*`, ou la 75), jamais un
+                    // fragment ; sans réponse du tout, la phrase de la table 84 n° 6 (même sens, même écran)
+                    string raison = outcome != null && !string.IsNullOrEmpty(outcome.Message)
+                        ? outcome.Message : MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.reponse_absente", "Aucune r\u00e9ponse n\u2019est arriv\u00e9e.");
+                    Dire(dealerSpotId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.collecte_indisponible_raison", "Collecte refus\u00e9e. {raison}",
+                        new Dictionary<string, string> { { "raison", raison } }));
                 }
             }
-
-            if (string.IsNullOrEmpty(FicheDealerId))
+            finally
             {
-                if (ficheSortie != null)
-                    ficheSortie.text = dealersStatus == 401
-                        ? MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.collecte_indisponible_raison", "Collecte refus\u00e9e. {raison}",
-                            new Dictionary<string, string> { { "raison", MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.connexion_expiree", "La connexion a expir\u00e9.") } })
-                        : MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.rien_a_ramasser_personne_ne_tient_ce_point_de_vente", "Rien \u00e0 ramasser\u00a0: personne ne tient ce point de vente.");
                 collecteEnCours = false;
-                yield break;
+                FinDuGeste(posteParti ? planque : null, relire: true);
             }
-
-            DistrictCollectOutcome outcome = null;
-            yield return projections.CollectDealer(FicheDealerId, FicheSafehouseId, sessionBearer,
-                r => outcome = r, ficheDealerPrenom);
-            DerniereCollecte = outcome;
-            if (outcome != null && outcome.Ok)
-            {
-                FicheCollecteReussites++;
-                // table 75 n° 1-2 : « Ramassé : … Encore chez … : … » ; un back antérieur au lot ne sert pas les bandes ⇒ la phrase d'avant
-                if (ficheSortie != null)
-                    ficheSortie.text = MafiaCleanCity.I18n.CollecteMots.PhraseDeSucces(outcome.CollectedBand, outcome.RemainingBand, outcome.Prenom ?? ficheDealerPrenom,
-                                           MafiaCleanCity.Shell.Argent.Servi(outcome.CollectedCents), MafiaCleanCity.Shell.Argent.Servi(outcome.RemainingCents))
-                                       ?? MafiaCleanCity.I18n.CollecteMots.PhraseDeSuccesSansBandes();
-            }
-            else if (ficheSortie != null)
-            {
-                // table 85 n° 1 : « Collecte refusée. {raison} » — la raison est une PHRASE (servie, ou `vente.raison.*`, ou la 75), jamais un
-                // fragment ; sans réponse du tout, la phrase de la table 84 n° 6 (même sens, même écran)
-                string raison = outcome != null && !string.IsNullOrEmpty(outcome.Message)
-                    ? outcome.Message : MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.reponse_absente", "Aucune r\u00e9ponse n\u2019est arriv\u00e9e.");
-                ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.collecte_indisponible_raison", "Collecte refus\u00e9e. {raison}",
-                    new Dictionary<string, string> { { "raison", raison } });
-            }
-            collecteEnCours = false;
         }
 
         /// <summary>Action réelle du bouton canonique « BLANCHIR ». La fiche garde exactement sa
@@ -3298,76 +3341,173 @@ namespace MafiaCleanCity.CityMap
             blanchimentEnCours = true;
             FicheBlanchimentTentatives++;
             DernierBlanchiment = null;
-            if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.recherche_de_la_planque", "On cherche la planque\u2026");
-
-            if (string.IsNullOrEmpty(FicheSafehouseId))
-                yield return TrouverPlanquePourFiche();
-
-            if (string.IsNullOrEmpty(FicheSafehouseId))
+            string frontShopId = FicheBuildingId, jeton = sessionBearer;   // retenus à l'entrée : la fiche peut changer pendant le geste
+            DebutDuGeste();
+            string planque = FicheSafehouseId;
+            bool vide = FichePlanqueVide, posteParti = false, arreteSurVide = false;
+            try
             {
-                if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.blanchiment_indisponible_aucune_planque", "Blanchiment impossible\u00a0: vous n\u2019avez aucune planque.");
+                Dire(frontShopId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.recherche_de_la_planque", "On cherche la planque\u2026"));
+
+                if (string.IsNullOrEmpty(planque))
+                {
+                    int numero = ficheNumero;
+                    yield return ChercherUnePlanque(jeton, () => jeton != sessionBearer, (id, v) => { planque = id; vide = v; });
+                    if (jeton != sessionBearer) yield break;
+                    vide &= numero == ficheNumero;   // un autre geste ou une autre fiche entre-temps : « vide » ne vaut plus, le back tranche
+                    if (planque != null) RetenirLaPlanque(planque, vide);
+                }
+
+                if (string.IsNullOrEmpty(planque))
+                {
+                    Dire(frontShopId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.blanchiment_indisponible_aucune_planque", "Blanchiment impossible\u00a0: vous n\u2019avez aucune planque."));
+                    yield break;
+                }
+                if (vide)
+                {
+                    arreteSurVide = true;
+                    Dire(frontShopId, MessagePlanqueVide());
+                    yield break;
+                }
+
+                DistrictLaunderOutcome outcome = null;
+                posteParti = true;
+                yield return projections.InjectLaundering(frontShopId, planque, jeton, r => outcome = r);
+                DernierBlanchiment = outcome;
+                if (outcome != null && outcome.Ok)
+                {
+                    FicheBlanchimentReussites++;
+                    Dire(frontShopId, CityProjectionsClient.PhraseApresLeMontantParti(outcome.InjectedCents,
+                        MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere", "L\u2019argent est dans la fili\u00e8re, pas sur votre compte.")));
+                }
+                else
+                {
+                    // f2 (26/09) : la phrase par GABARIT (l'ordre des mots vient de la valeur, jamais d'une concaténation) ; la raison est déjà
+                    // une phrase servie (RefusServi) ou du client — jamais le texte brut du back.
+                    string raison = outcome != null && !string.IsNullOrEmpty(outcome.Message)
+                        ? outcome.Message : MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.reponse_absente", "Aucune r\u00e9ponse n\u2019est arriv\u00e9e.");
+                    // table 84 : « Blanchiment refusé. {raison} » — la raison est une PHRASE (servie, ou blanchiment.raison.*), jamais un fragment
+                    Dire(frontShopId, MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.blanchiment_indisponible_raison",
+                        "Blanchiment refus\u00e9. {raison}", new System.Collections.Generic.Dictionary<string, string> { { "raison", raison } }));
+                }
+            }
+            finally
+            {
                 blanchimentEnCours = false;
-                yield break;
+                // Arrêté sur « planque vide » sans POST : rien n'a changé, aucun devis à relire, « vide » reste vrai.
+                FinDuGeste(posteParti ? planque : null, relire: !arreteSurVide);
             }
-            if (FichePlanqueVide)
-            {
-                if (ficheSortie != null) ficheSortie.text = MessagePlanqueVide();
-                blanchimentEnCours = false;
-                yield break;
-            }
-
-            string frontShopId = FicheBuildingId;
-            DistrictLaunderOutcome outcome = null;
-            yield return projections.InjectLaundering(frontShopId, FicheSafehouseId,
-                sessionBearer, r => outcome = r);
-            DernierBlanchiment = outcome;
-            if (outcome != null && outcome.Ok)
-            {
-                FicheBlanchimentReussites++;
-                if (ficheSortie != null) ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere", "L\u2019argent est dans la fili\u00e8re, pas sur votre compte.");
-            }
-            else if (ficheSortie != null)
-            {
-                // f2 (26/09) : la phrase par GABARIT (l'ordre des mots vient de la valeur, jamais d'une concaténation) ; la raison est déjà
-                // une phrase servie (RefusServi) ou du client — jamais le texte brut du back.
-                string raison = outcome != null && !string.IsNullOrEmpty(outcome.Message)
-                    ? outcome.Message : MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.reponse_absente", "Aucune r\u00e9ponse n\u2019est arriv\u00e9e.");
-                // table 84 : « Blanchiment refusé. {raison} » — la raison est une PHRASE (servie, ou blanchiment.raison.*), jamais un fragment
-                ficheSortie.text = MafiaCleanCity.I18n.Libelle.Gabarit("district.fiche.blanchiment_indisponible_raison",
-                    "Blanchiment refus\u00e9. {raison}", new System.Collections.Generic.Dictionary<string, string> { { "raison", raison } });
-            }
-            blanchimentEnCours = false;
         }
 
-        /// <summary>Privilégie le district déjà affiché, puis parcourt le monde servi si la planque
-        /// du joueur vit ailleurs. Le premier résultat stable suffit à l'endpoint d'injection.</summary>
-        private IEnumerator TrouverPlanquePourFiche()
+        // ── ① BLANCHIR : la planque retenue, « vide », le montant du devis et le mot du bouton changent ENSEMBLE, dans ce seul point ──
+
+        private TextMeshProUGUI ficheBlanchirLibelle;
+        private string ficheDevisCents;
+        /// <summary>Augmente à chaque ouverture, fermeture, session et à chaque bord d'un geste : une lecture partie avant ne publie plus rien.</summary>
+        private int ficheNumero;
+
+        /// <summary>Sans `devisCents`, le bouton porte le mot seul. Un montant dit que la planque n'est pas vide.</summary>
+        private void RetenirLaPlanque(string planque, bool vide, string devisCents = null)
         {
-            FicheSafehouseId = null;
-            FichePlanqueVide = false;
-            planqueVideVue = null;
+            FicheSafehouseId = planque;
+            FichePlanqueVide = vide && devisCents == null;
+            ficheDevisCents = devisCents;
+            if (ficheBlanchirLibelle == null) return;
+            string mot = MafiaCleanCity.I18n.Libelle.Gabarit("building.action.blanchir", "Blanchir").ToUpperInvariant();
+            // Deux lignes : le bouton de ① est trop étroit pour « mot · montant ».
+            ficheBlanchirLibelle.text = CityProjectionsClient.LibelleBlanchir(mot, ficheDevisCents).Replace(" \u00B7 ", "\n");
+        }
+
+        private void EffacerLeMontant() => RetenirLaPlanque(FicheSafehouseId, FichePlanqueVide);
+
+        /// <summary>La phrase d'un geste ne s'écrit que si le bâtiment du geste est encore celui de la fiche.</summary>
+        private void Dire(string batiment, string phrase)
+        {
+            if (ficheSortie != null && FicheBuildingId == batiment) ficheSortie.text = phrase;
+        }
+
+        private void DebutDuGeste()
+        {
+            ficheNumero++;
+            EffacerLeMontant();
+        }
+
+        /// <summary>`planquePostee` : la planque d'un POST parti (son contenu a pu changer), null sinon.</summary>
+        private void FinDuGeste(string planquePostee, bool relire)
+        {
+            ficheNumero++;
+            if (planquePostee != null && planquePostee == FicheSafehouseId) RetenirLaPlanque(planquePostee, false);
+            if (relire) LancerLaLectureDuDevis(chercher: false);
+        }
+
+        /// <summary>Lit le devis de la façade ouverte, sauf pendant un geste (sa fin le relira).</summary>
+        private void LancerLaLectureDuDevis(bool chercher)
+        {
+            if (this == null || !isActiveAndEnabled || collecteEnCours || blanchimentEnCours) return;
+            if (!FicheOuverte || !BlanchirPossible(ficheOperationalType) || string.IsNullOrEmpty(sessionBearer)) return;
+            StartCoroutine(LireLeDevisDeLaFiche(chercher));
+        }
+
+        /// <summary>Devis sur la planque connue ; à l'ouverture (`chercher`), sans planque ou sans montant : recherche, puis devis.</summary>
+        private IEnumerator LireLeDevisDeLaFiche(bool chercher)
+        {
+            int numero = ficheNumero;
+            string facade = FicheBuildingId, jeton = sessionBearer, planque = FicheSafehouseId;
+            string cents = null;
+            if (!string.IsNullOrEmpty(planque))
+            {
+                yield return projections.DevisBlanchiment(facade, planque, jeton, c => cents = c);
+                if (numero != ficheNumero) yield break;
+                if (cents != null) { RetenirLaPlanque(planque, false, cents); yield break; }
+            }
+            if (!chercher) yield break;
+
+            string trouvee = null;
+            bool vide = false;
+            yield return ChercherUnePlanque(jeton, () => numero != ficheNumero, (id, v) => { trouvee = id; vide = v; });
+            if (trouvee == null || numero != ficheNumero) yield break;
+            RetenirLaPlanque(trouvee, vide);
+            if (vide) yield break;
+            yield return projections.DevisBlanchiment(facade, trouvee, jeton, c => cents = c);
+            if (numero == ficheNumero) RetenirLaPlanque(trouvee, false, cents);
+        }
+
+        /// <summary>Privilégie le district déjà affiché, puis parcourt le monde servi si la planque du joueur vit ailleurs. REND son
+        /// résultat à `rendre` (rien s'il n'y en a pas) et n'écrit rien. `abandonner` est relu après chaque lecture.</summary>
+        private IEnumerator ChercherUnePlanque(string jeton, System.Func<bool> abandonner, System.Action<string, bool> rendre)
+        {
+            string trouvee = null, videVue = null;
+            void Noter(string id, bool vide)
+            {
+                if (!vide) trouvee = id;
+                else if (videVue == null) videVue = id;
+            }
             int districtAffiche = LastFetch != null ? LastFetch.district_id : 0;
             if (districtAffiche > 0)
-                yield return LirePlanqueDuDistrict(districtAffiche);
-            if (!string.IsNullOrEmpty(FicheSafehouseId)) yield break;
+                yield return LirePlanqueDuDistrict(districtAffiche, jeton, Noter);
+            if (abandonner()) yield break;
 
-            List<DistrictDto> districts = null;
-            yield return world.GetDistricts(d => districts = d, _ => { });
-            if (districts == null) yield break;
-            foreach (DistrictDto district in districts)
+            if (trouvee == null)
             {
-                if (district == null || district.id == districtAffiche) continue;
-                yield return LirePlanqueDuDistrict(district.id);
-                if (!string.IsNullOrEmpty(FicheSafehouseId)) yield break;
+                List<DistrictDto> districts = null;
+                yield return world.GetDistricts(d => districts = d, _ => { });
+                if (abandonner() || districts == null) yield break;
+                foreach (DistrictDto district in districts)
+                {
+                    if (district == null || district.id == districtAffiche) continue;
+                    yield return LirePlanqueDuDistrict(district.id, jeton, Noter);
+                    if (abandonner()) yield break;
+                    if (trouvee != null) break;
+                }
             }
             // Aucune planque qui tienne de l'argent : la première VIDE vue, déclarée comme telle (table 63, ①).
-            if (!string.IsNullOrEmpty(planqueVideVue)) { FicheSafehouseId = planqueVideVue; FichePlanqueVide = true; }
+            if (trouvee != null) rendre(trouvee, false);
+            else if (videVue != null) rendre(videVue, true);
         }
 
         // Table 63 (atelier, 2026-09-26), ① « BLANCHIR alors que la planque est vide » — la planque se lit dans `load_bucket` servi
         // (`StashLoadBucket` : EMPTY | LOW | NOMINAL | HIGH | FULL). Une planque NON vide passe avant une vide ; si toutes sont vides,
         // la fiche le DIT sans envoyer l'injection (qui rendrait un 409 dont la cause, fonds ou capacité, ne se lit pas).
-        private string planqueVideVue;
         /// <summary>Vrai si la seule planque trouvée est VIDE (`load_bucket` EMPTY).</summary>
         public bool FichePlanqueVide { get; private set; }
 
@@ -3389,15 +3529,13 @@ namespace MafiaCleanCity.CityMap
         public static string MessagePlanqueVide() =>
             MafiaCleanCity.I18n.Libelle.De("building", "vide", "Rien à blanchir : la planque est vide.");
 
-        private IEnumerator LirePlanqueDuDistrict(int districtId)
+        private IEnumerator LirePlanqueDuDistrict(int districtId, string jeton, System.Action<string, bool> noter)
         {
             StashDto stash = null;
-            yield return projections.Stash(districtId, sessionBearer, s => stash = s, _ => { });
+            yield return projections.Stash(districtId, jeton, s => stash = s, _ => { });
             if (stash?.safehouses == null) yield break;
             (string id, bool vide) = ChoisirPlanque(stash.safehouses);
-            if (id == null) yield break;
-            if (!vide) { FicheSafehouseId = id; yield break; }
-            if (planqueVideVue == null) planqueVideVue = id;
+            if (id != null) noter(id, vide);
         }
 
         private static GameObject NewUI(string name, Transform parent)

@@ -89,6 +89,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>The player's qualitative wallet band (GET /v1/economy/wallet) used ONLY to gate Repair
         /// affordability (repair_cost band vs this band — never raw cents; R2.2). Null until first loaded.</summary>
         public string WalletBand { get; private set; }
+        /// <summary>Le solde EXACT (`cash_cents` servi, chaîne de centimes), de la même lecture que la bande. Null : non lu. Se compare
+        /// à un prix servi par `SoldeInsuffisant`, jamais à la bande.</summary>
+        public string SoldeCents { get; private set; }
         /// <summary>True when the Repair button is currently shown (structural_state==DAMAGED).</summary>
         public bool RepairButtonShown { get; private set; }
         /// <summary>True when the shown Repair button is INTERACTABLE (DAMAGED + wallet can afford the cost band).</summary>
@@ -108,10 +111,13 @@ namespace MafiaCleanCity.Operational
         /// <summary>True when the shown Upgrade-tier button is INTERACTABLE (wallet band can afford the upgrade cost band).</summary>
         public bool UpgradeTierButtonAffordable { get; private set; }
         /// <summary>The qualitative appointment projection currently loaded for this building's Glass venue (GET
-        /// /v1/operational/appointment/:id). Null until an appointment is booked + refreshed. status + payout_band only.</summary>
+        /// /v1/operational/appointment/:id). Null tant qu'aucun n'est suivi. status + payout_band (+ payout_cents une fois honoré).</summary>
         public AppointmentDto CurrentAppointment { get; private set; }
         /// <summary>The appointment id the appointment panel tracks (set on a successful Book, or by a test before Refresh).</summary>
         public string AppointmentId { get; set; }
+        /// <summary>Les lieux de vente servis (GET /v1/operational/appointments), lus sur un specialized_lab. Null : non lus.</summary>
+        public AshAppointmentsDto CurrentVentesAsh { get; private set; }
+        private string batimentDuRendezVous;   // à qui est le rendez-vous suivi : `BuildingId` est écrasé avant la relecture
         /// <summary>The refining-passes value the cook-start selector currently holds (0..max — the time↔purity lever).</summary>
         public int RefiningPasses { get; private set; }
 
@@ -147,16 +153,6 @@ namespace MafiaCleanCity.Operational
         public bool UpgradeHubTierButtonShown { get; private set; }
         /// <summary>True when the shown Upgrade-hub-tier button is INTERACTABLE (wallet band can afford the upgrade band).</summary>
         public bool UpgradeHubTierButtonAffordable { get; private set; }
-        /// <summary>True when the dispatch vehicle selector is shown (a distribution_hub card — the foot/bike/car picker).</summary>
-        public bool VehicleSelectorShown { get; private set; }
-        /// <summary>The vehicle the dispatch selector currently holds (FOOT | BIKE | CAR — the chosen vehicle_type, uppercase).
-        /// SERVER-AUTHORITATIVE: only a vehicle present in the card's available_vehicles is selectable; the cycle skips a
-        /// locked one. A dispatch with a non-unlocked vehicle is rejected 422 even if the client bypassed the gate.</summary>
-        public string SelectedVehicle { get; private set; } = "FOOT";
-        /// <summary>The dispatch source + destination building ids a test wires before calling Dispatch() (the card's own
-        /// building is the natural source on a hub demo; the test sets them explicitly so the dispatch is deterministic).</summary>
-        public string DispatchFromBuildingId { get; set; }
-        public string DispatchToBuildingId { get; set; }
 
         // ---- Phase-5 vector #5a (money_holding clean-cash vault) test hooks --------------
         /// <summary>True when the money_holding-tier band row is shown (a money_holding — money_holding_tier_band != NONE).</summary>
@@ -245,6 +241,7 @@ namespace MafiaCleanCity.Operational
         // guard, NOT a render skip in the live app: it only triggers on a genuinely destroyed object.
         private bool destroyed;
         private bool Destroyed => destroyed || this == null;
+        private string batimentRendu;   // le bâtiment dont le nom est au titre (posé par `Render`)
 
         private void OnDestroy()
         {
@@ -311,10 +308,17 @@ namespace MafiaCleanCity.Operational
         public IEnumerator LoadBuilding(string id)
         {
             EnsureInitialized();
+            // Le titre d'attente est posé à la construction, peut-être avant le catalogue : reposé tant que la fiche de CE bâtiment n'est pas
+            // rendue (après, c'est son nom qui est à l'écran). Pas `CurrentCard` : chaque relecture le remet à null.
+            if (!Destroyed && batimentRendu != id) titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
             buildingId = id;
+            annonceDEntretienOuverte = false;   // l'annonce de l'entretien tombe à toute relecture (pas à un simple redessin des boutons)
             CardLoaded = false;
             CardError = null;
             CurrentCard = null;
+            // Ash §4.1 : le rendez-vous suivi appartient à SON bâtiment. Ici pour tous les types : la fiche générique le rendrait.
+            if (batimentDuRendezVous != null && batimentDuRendezVous != id) OublierLeRendezVous();
+            batimentDuRendezVous = id;
 
             yield return client.GetBuildingCard(id, Token,
                 dto => CurrentCard = dto,
@@ -331,9 +335,11 @@ namespace MafiaCleanCity.Operational
                 yield break;
             }
 
-            // Phase-2b: read the wallet band (affordability gate for the Repair button). A read failure
-            // leaves WalletBand null → the gate is CONSERVATIVE (Repair disabled). Only needed when DAMAGED,
-            // but we always refresh it so the card is consistent. Never compares raw cents (R2.2).
+            // RÉCOLTE-FICHE : la pousse suivie vient de la fiche — « Soigner » survit à la fermeture.
+            AccorderLaPousse(id, CurrentCard);
+
+            // Le portefeuille, à chaque lecture de la fiche : la bande (Repair / montées) et le solde exact (entretien). A read failure
+            // leaves both null → the band gates are CONSERVATIVE (disabled), the exact-balance one stays open (the server decides).
             yield return RefreshWalletBand();
 
             // Phase-2b vector #2 (Crick): also fetch the cook-building storage + cold-chain projection. The storage
@@ -343,26 +349,35 @@ namespace MafiaCleanCity.Operational
             // refinery, temperature_status != null) renders the cold-chain status row. Never blocks the card load.
             yield return RefreshStorage(id);
 
-            // ② lot 1 : le pupitre du labo lit deux routes de plus — la cuisson et l'étagère. Seulement pour un type à pupitre
+            // ② lot 1 : un bâtiment qui cuit lit deux routes de plus — la cuisson et l'étagère. Seulement pour un type qui cuisine
             // (tranché (a) du 23/09) : pour les autres, les deux routes répondraient 404 et on ne les appelle pas.
-            yield return RefreshPupitre(id, CurrentCard.operational_type);
+            yield return RefreshPupitre(id, CurrentCard?.operational_type);   // nul : une autre relecture est partie
 
             // ② (f2 26/09) : une façade lit la planque la plus chargée de SON quartier — le geste « Blanchir » n'existe que si elle
             // tient de quoi blanchir. Pour les autres types, rien n'est lu.
-            if (CurrentCard != null && CurrentCard.operational_type == "front_shop") yield return RefreshPlanqueDuQuartier(id);
+            devisDeBlanchiment = default;
+            if (CurrentCard != null && CurrentCard.operational_type == "front_shop")
+            {
+                yield return RefreshPlanqueDuQuartier(id);
+                yield return RefreshDevisDeBlanchiment(id);
+            }
             // « Faire sortir » : la destination. Le laboratoire d'Ash n'en a pas (son produit ne se vend pas dans la rue).
-            if (CurrentCard != null && CurrentCard.operational_type == "lab") yield return RefreshCoinDeVente();
+            if (CurrentCard != null && ExpedieVersUnCoin(CurrentCard.operational_type)) yield return RefreshCoinDeVente();
             if (Destroyed) yield break;
 
             // Phase-3 vector #3 (grow_house): also fetch the active grow's qualitative projection (grow_stage_band +
-            // husbandry_band + tend_due) when a grow_session is tracked for this grow_house (set on Plant or by a test).
+            // husbandry_band + tend_due) when a grow_session is tracked for this grow_house (celui que la fiche sert —
+            // `AccorderLaPousse` ; à défaut, celui posé par Plant).
             // A non-grow_house card, or a grow_house with no tracked grow, leaves CurrentGrow null → no grow rows render.
             // The grow projection is grow_session-scoped; the building's raid-risk band is read off THIS card (raid_risk).
             yield return RefreshGrow();
 
+            // Ash §4.1 : le labo d'Ash retrouve seul son rendez-vous, après fermeture ou relance.
+            if (!Destroyed && CurrentCard != null) yield return RefreshRendezVousAsh(id, CurrentCard.operational_type);
+
             // RefreshWalletBand + RefreshStorage + RefreshGrow are further network round-trips; re-check the guard
             // before rendering so a teardown that landed mid-load no-ops instead of hitting dead UI.
-            if (Destroyed) yield break;
+            if (Destroyed || CurrentCard == null) yield break;   // nul : la relecture partie entre-temps rendra la sienne
 
             CardLoaded = true;
             Render(CurrentCard);
@@ -382,13 +397,16 @@ namespace MafiaCleanCity.Operational
         public void RendrePourTest(BuildingCardDto card, StorageDto storage = null, LabCookDto lab = null,
                                    GetOperationalPrecursorsResponseDto precursors = null, GrowSessionDto grow = null,
                                    GetMetaTaskCategoriesResponseDto charges = null, AppointmentDto rendezVous = null,
-                                   LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null)
+                                   LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null,
+                                   string solde = null, AshAppointmentsDto ventes = null)
         {
             EnsureInitialized();
+            SoldeCents = solde;
             PoserLesCoins(coins);
             CurrentLieutenant = lieutenant;
             CurrentTaskCategories = charges;
             CurrentAppointment = rendezVous;
+            CurrentVentesAsh = ventes;
             CurrentCard = card;
             CurrentStorage = storage;
             CurrentLab = lab;
@@ -398,7 +416,7 @@ namespace MafiaCleanCity.Operational
             Render(card);
         }
 
-        /// <summary>② lot 1 — la cuisson (`lab/:id`) et l'étagère (`precursors?building_id`) d'un bâtiment à pupitre. Une erreur laisse
+        /// <summary>② lot 1 — la cuisson (`lab/:id`) et l'étagère (`precursors?building_id`) d'un bâtiment qui cuisine. Une erreur laisse
         /// la donnée à null : la ligne correspondante n'est pas dessinée, plutôt que d'afficher un cran qu'on n'a pas reçu.</summary>
         public IEnumerator RefreshPupitre(string id, string operationalType)
         {
@@ -406,7 +424,7 @@ namespace MafiaCleanCity.Operational
             CurrentPrecursors = null;
             CurrentTaskCategories = null;
             CurrentLieutenant = null;
-            if (!APupitre(operationalType)) yield break;
+            if (!Cuisine(operationalType)) yield break;
             LabCookDto lab = null;
             yield return client.GetLab(id, Token, l => lab = l, (code, msg) => lab = null);
             CurrentLab = lab;
@@ -425,13 +443,21 @@ namespace MafiaCleanCity.Operational
             CurrentLieutenant = LieutenantDuBatiment(mes, id, roster?.lieutenants);
         }
 
-        /// <summary>Fetch the qualitative wallet band (REUSE the economy projection). Conservative on failure.</summary>
+        /// <summary>Fetch the wallet (REUSE the economy projection) : la bande (conservative on failure) et le solde exact.</summary>
         public IEnumerator RefreshWalletBand()
         {
-            string band = null;
-            yield return client.GetWalletBand(Token, b => band = b, (code, msg) => band = null);
-            WalletBand = band;
+            WalletDto lu = null;
+            yield return client.GetWallet(Token, w => lu = w, (code, msg) => lu = null);
+            WalletBand = string.IsNullOrEmpty(lu?.wallet_band) ? null : lu.wallet_band;
+            SoldeCents = lu?.cash_cents;
         }
+
+        /// <summary>Le solde servi ne couvre pas le prix servi : centimes entiers. Faux dès que l'un des deux n'est pas lu ou pas
+        /// lisible — le geste reste ouvert et le serveur tranche.</summary>
+        public static bool SoldeInsuffisant(string soldeCents, string prixCents) =>
+            long.TryParse(soldeCents, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long solde)
+            && long.TryParse(prixCents, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long prix)
+            && solde < prix;
 
         // ----------------------------------------------------------- actions API
 
@@ -458,22 +484,50 @@ namespace MafiaCleanCity.Operational
         public static string LigneDeCommande(ActionOutcome outcome)
         {
             string reste = outcome != null && outcome.Ok ? MafiaCleanCity.Shell.Argent.Servi(outcome.SoldeApresCents) : null;
-            return reste == null ? LigneDAction(outcome, "Précurseur commandé", "Impossible de commander")
+            return reste == null ? LigneDAction(outcome, "Précurseur commandé", Cle("bloc", "Impossible de commander"))
                 : MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.statut.commande_passee",
                     "Précurseur commandé. Il vous reste {montant}.",
                     new System.Collections.Generic.Dictionary<string, string> { { "montant", reste } }, "montant");
         }
 
-        /// <summary>Lab action: start a Brindle cook.</summary>
+        /// <summary>Allumer : la substance SERVIE par `lab/:id` repart telle quelle (le back la minusculise), jamais une table type → substance.</summary>
         public IEnumerator StartCook() =>
-            GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, Token, c),
-                "Cuisson lancée", "Impossible de lancer la cuisson");
+            GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, CurrentLab?.substance_type, Token, c),
+                "Cuisson lancée", Cle("bloc", "Impossible de lancer la cuisson"));
 
         /// <summary>Front-shop action: inject dirty cash to launder (front-shop = this building).</summary>
-        public IEnumerator Inject(string safehouseId)
+        public IEnumerator Inject(string safehouseId) =>
+            GesteDuPupitrePuisRelecture(c =>
+            {
+                EffacerLeMontantDeBlanchir();   // le verrou est pris, le POST pas encore parti
+                return client.Inject(buildingId, safehouseId, Token, c);
+            }, LigneDeBlanchiment);
+
+        /// <summary>APRÈS Blanchir : « {montant} partent de la planque. » seul (la ligne d'action est sur une ligne) ; sans montant servi,
+        /// ou sur un refus, la ligne ordinaire.</summary>
+        public static string LigneDeBlanchiment(ActionOutcome outcome) =>
+            MafiaCleanCity.CityMap.CityProjectionsClient.PhraseApresLeMontantParti(outcome != null && outcome.Ok ? outcome.InjecteCents : null, null)
+            ?? LigneDAction(outcome, "Argent injecté", Cle("bloc", "Impossible d'injecter"));
+
+        // Le devis est gardé avec SON couple : il ne s'affiche que si ce couple est celui que le POST enverra.
+        private (string facade, string planque, string cents) devisDeBlanchiment;
+        private TextMeshProUGUI libelleDeBlanchir;
+
+        private IEnumerator RefreshDevisDeBlanchiment(string id)
         {
-            yield return RunAction(c => client.Inject(buildingId, safehouseId, Token, c),
-                "Argent injecté", "Impossible d'injecter");
+            if (!BlanchirOffertSurLaFiche(id, PlanqueDuQuartier)) yield break;
+            string planque = PlanqueDuQuartier.safehouse_id;
+            yield return new MafiaCleanCity.CityMap.CityProjectionsClient { BaseUrl = client.BaseUrl }.DevisBlanchiment(id, planque, Token,
+                cents => { if (buildingId == id) devisDeBlanchiment = (id, planque, cents); });   // une autre fiche est partie : réponse jetée
+        }
+
+        private string LibelleDuBoutonBlanchir(string planque) => MafiaCleanCity.CityMap.CityProjectionsClient.LibelleBlanchir(Cle("action", "Blanchir"),
+            devisDeBlanchiment.facade == buildingId && devisDeBlanchiment.planque == planque ? devisDeBlanchiment.cents : null);
+
+        private void EffacerLeMontantDeBlanchir()
+        {
+            devisDeBlanchiment = default;
+            if (libelleDeBlanchir != null) libelleDeBlanchir.text = Cle("action", "Blanchir");
         }
 
         /// <summary>Ce qu'on sait des coins de vente du joueur. `NonLus` (jamais lus, ou lecture ratée) n'est PAS `Aucun` : le bouton reste
@@ -588,7 +642,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator Convert(string operationalType, string coverQuality = "weak")
         {
             yield return RunAction(c => client.Convert(buildingId, operationalType, coverQuality, Token, c),
-                "Ouverture demandée", "Impossible d'ouvrir");
+                "Ouverture demandée", Cle("bloc", "Impossible d'ouvrir"));
         }
 
         /// <summary>Phase-2b recovery action: repair a DAMAGED building (empty body; id is the path param).
@@ -598,7 +652,7 @@ namespace MafiaCleanCity.Operational
             // Refresh the card so it reflects REPAIRING (+ the wallet band debited). The reload re-renders → the Repair button drops
             // away (now REPAIRING) ; la phrase de l'action (avec le solde après) est reposée sur la fiche relue.
             yield return GesteDuPupitrePuisRelecture(c => client.Repair(buildingId, Token, c),
-                "Réparation lancée", "Impossible de réparer");
+                "Réparation lancée", Cle("bloc", "Impossible de réparer"));
         }
 
         // --------------------------------------------- Ash luxury channel actions (Phase-2c vector #2c)
@@ -624,43 +678,165 @@ namespace MafiaCleanCity.Operational
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
         public IEnumerator StartCookAsh() =>
             GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
-                "Cuisson d'ash lancée", "Impossible de lancer la cuisson");
+                "Cuisson d'ash lancée", Cle("bloc", "Impossible de lancer la cuisson"));
 
-        /// <summary>Appointment action: book an Ash appointment at a Glass venue (the ONLY Ash sale path). On success the
-        /// appointment id is tracked + its projection refreshed → the appointment panel appears (SCHEDULED).</summary>
+        /// <summary>Réserver (le seul chemin de vente de l'Ash), par le verrou du pupitre : la fiche est relue et la phrase reposée. L'id
+        /// rendu est suivi avant la relecture, qui lit sa projection et ouvre l'écrin — sauf si la fiche a changé entre-temps.</summary>
         public IEnumerator BookAppointment(string glassVenueBuildingId)
         {
-            yield return RunAction(c => client.BookAppointment(glassVenueBuildingId, Token, c),
-                "Rendez-vous réservé", "Impossible de réserver");
-            if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
-            {
-                AppointmentId = LastActionOutcome.ResultId;
-                yield return RefreshAppointment();
-                if (Destroyed) yield break; // torn down during the refresh round-trip → don't render dead UI.
-                if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show the new panel.
-            }
+            string fiche = buildingId;
+            return GesteDuPupitrePuisRelecture(c => client.BookAppointment(glassVenueBuildingId, Token, o =>
+                {
+                    if (buildingId == fiche && o.Ok && !string.IsNullOrEmpty(o.ResultId)) AppointmentId = o.ResultId;
+                    c(o);
+                }),
+                o => LigneDAction(o, Cle("bloc", "Un rendez-vous est pris"), Cle("bloc", "Impossible de réserver")));
         }
 
-        /// <summary>Appointment action: honor the tracked SCHEDULED appointment (sells the Ash at the venue → HONORED). On
-        /// success the appointment projection is refreshed → the panel reflects HONORED + the realized payout band.</summary>
+        /// <summary>Honorer le rendez-vous suivi. Chaque geste part avec sa clé d'idempotence (un 409 est mémorisé par le back). L'offre
+        /// affichée AVANT le geste sert seulement à dire que le prix a changé ; le montant dit est celui de la réponse.</summary>
         public IEnumerator HonorAppointment()
         {
-            if (string.IsNullOrEmpty(AppointmentId)) yield break;
-            yield return RunAction(c => client.HonorAppointment(AppointmentId, Token, c),
-                "Rendez-vous honoré", "Impossible d'honorer le rendez-vous");
-            yield return RefreshAppointment();
-            if (Destroyed) yield break; // torn down during the refresh round-trip → don't render dead UI.
-            if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show HONORED + the payout band.
+            string suivi = AppointmentId;
+            if (string.IsNullOrEmpty(suivi)) yield break;
+            string offre = LieuDAsh(CurrentCard?.building)?.sale_quote_cents;
+            yield return GesteDuPupitrePuisRelecture(c => client.HonorAppointment(suivi, Token, c), o => LigneDeVente(o, offre));
         }
 
-        /// <summary>Fetch the tracked appointment's qualitative projection (status + payout band). Leaves CurrentAppointment
-        /// null on failure (a read error keeps the panel honest — no stale band shown).</summary>
+        /// <summary>La ligne de statut d'une vente : le `payout_cents` RENDU, « le prix a changé » s'il diffère de l'offre lue, puis le
+        /// solde. Sans montant rendu : le titre seul. Refus : l'échec (puis la fiche relue montre la cause).</summary>
+        public static string LigneDeVente(ActionOutcome outcome, string offreAvantCents)
+        {
+            if (outcome == null || !outcome.Ok) return LigneDAction(outcome, null, Cle("bloc", "Impossible d’honorer le rendez-vous"));
+            string recu = MafiaCleanCity.Shell.Argent.Servi(outcome.RecuCents);
+            if (recu == null) return LigneDAction(outcome, Cle("bloc", "Le rendez-vous est honoré"), null);
+            string phrase = PhraseVenteEncaissee(recu);
+            if (!string.IsNullOrEmpty(offreAvantCents) && offreAvantCents != outcome.RecuCents)
+                phrase += " " + MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_prix_change",
+                    "Le stock ou sa pureté a changé après l’offre, et le prix avec.");
+            return MafiaCleanCity.Shell.Argent.AvecLeReste(phrase, outcome.SoldeApresCents);
+        }
+
+        /// <summary>Fetch the tracked appointment's qualitative projection (status + payout band). 404 : l'id est oublié. Autre
+        /// échec : l'id reste, sans projection (donc sans geste de vente) — sauf un état terminé déjà lu, qui ne change plus.
+        /// Une réponse arrivée après un changement de fiche ou d'id est jetée.</summary>
         public IEnumerator RefreshAppointment()
         {
-            if (string.IsNullOrEmpty(AppointmentId)) { CurrentAppointment = null; yield break; }
+            string suivi = AppointmentId, fiche = buildingId;
+            if (string.IsNullOrEmpty(suivi)) { CurrentAppointment = null; yield break; }
             AppointmentDto appt = null;
-            yield return client.GetAppointment(AppointmentId, Token, a => appt = a, (code, msg) => appt = null);
+            long refus = 0;
+            yield return client.GetAppointment(suivi, Token, a => appt = a, (code, msg) => refus = code);
+            if (Destroyed || buildingId != fiche || AppointmentId != suivi) yield break;
+            if (refus == 404) AppointmentId = null;
+            else if (appt == null && CurrentAppointment != null && CurrentAppointment.appointment_id == suivi
+                     && CurrentAppointment.status != "SCHEDULED") yield break;
             CurrentAppointment = appt;
+        }
+
+        private void OublierLeRendezVous()
+        {
+            AppointmentId = null;
+            CurrentAppointment = null;
+            CurrentVentesAsh = null;
+        }
+
+        /// <summary>Ash §4.1 — la liste des lieux, puis le rendez-vous suivi : celui qu'on suivait déjà, sinon (aucun, ou 404) celui
+        /// que la liste donne à ce bâtiment. Un autre type de bâtiment n'en suit aucun.</summary>
+        private IEnumerator RefreshRendezVousAsh(string id, string operationalType)
+        {
+            if (buildingId != id) yield break;   // une autre fiche est partie
+            if (operationalType != "specialized_lab") { OublierLeRendezVous(); yield break; }
+            AshAppointmentsDto ventes = null;
+            yield return client.GetAppointments(Token, v => ventes = v, (code, msg) => ventes = null);
+            if (Destroyed || buildingId != id) yield break;
+            CurrentVentesAsh = ventes;
+            if (!string.IsNullOrEmpty(AppointmentId))
+            {
+                yield return RefreshAppointment();
+                if (Destroyed || buildingId != id || !string.IsNullOrEmpty(AppointmentId)) yield break;
+            }
+            if (ventes?.venues == null) yield break;
+            string servi = System.Array.Find(ventes.venues, v => v != null && v.glass_venue_building_id == id)?.appointment_id;
+            if (string.IsNullOrEmpty(servi)) yield break;
+            AppointmentId = servi;
+            yield return RefreshAppointment();
+        }
+
+        // --------------------------------------------- Ash : montrer la vente (design Ash §4.2)
+
+        private string rendezVousReplie;   // l'id du rendez-vous ENCORE PRIS que « Revenir au labo » a replié
+
+        /// <summary>Le rendez-vous suivi ouvre l'écrin : tous, sauf un rendez-vous encore pris qui a été replié. L'état replié tient à
+        /// son id : expiré, ou remplacé par un autre, l'écrin se rouvre.</summary>
+        private bool EcrinOuvert() => CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status)
+            && !(CurrentAppointment.status == "SCHEDULED" && rendezVousReplie != null && CurrentAppointment.appointment_id == rendezVousReplie);
+
+        private AshVenueOfferDto LieuDAsh(string batiment) => CurrentVentesAsh?.venues == null ? null
+            : System.Array.Find(CurrentVentesAsh.venues, v => v != null && v.glass_venue_building_id == batiment);
+
+        /// <summary>La liste est lue et ce labo n'y est pas : le client de l'Ash n'y vient pas. Liste non lue : on n'en sait rien.</summary>
+        private bool LaboHorsDuVerre(string batiment) => CurrentVentesAsh?.venues != null && LieuDAsh(batiment) == null;
+
+        public static string PhraseDOffre(string montant) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_offre", "Le client du Verre offre {montant} pour tout l’Ash d’ici.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+
+        public static string PhraseVenteEncaissee(string montant) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_encaissee", "Le client a payé {montant}.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+
+        public static string PhraseHorsDuVerre(string[] quartiers) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_ailleurs",
+                "Le client de l’Ash ne vient pas dans ce quartier. Seulement ici\u00A0: {quartiers}.",
+                new System.Collections.Generic.Dictionary<string, string> { { "quartiers", string.Join(", ", quartiers ?? new string[0]) } }, "quartiers");
+
+        /// <summary>Le bloc de vente du labo d'Ash. Un geste n'existe qu'avec son montant servi, et dans un lieu que la liste nomme.</summary>
+        private void AddBlocDeVente(BuildingCardDto card)
+        {
+            string statut = CurrentAppointment?.status;
+            if (statut == "HONORED" && CurrentAppointment.payout_cents > 0)   // 0 = absent : aucune ligne
+            {
+                string recu = MafiaCleanCity.Shell.Argent.Servi(CurrentAppointment.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (recu != null) AddLigneDuGeste("Bloc", PhraseVenteEncaissee(recu));
+            }
+            if (CurrentVentesAsh?.venues == null)
+            {
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_prix_indisponible",
+                    "Le prix du client n’est pas arrivé. Pas de rendez-vous sans prix."));
+                return;
+            }
+            AshVenueOfferDto lieu = LieuDAsh(card.building);
+            if (lieu == null)
+            {
+                AddLigneDuGeste("Bloc", PhraseHorsDuVerre(CurrentVentesAsh.glass_district_names));
+                return;
+            }
+            bool pris = statut == "SCHEDULED";
+            // terminé, ou suivi mais non lu : aucun geste
+            if (!pris && (CurrentAppointment != null || !string.IsNullOrEmpty(AppointmentId))) return;
+            string offre = MafiaCleanCity.Shell.Argent.Servi(lieu.sale_quote_cents);
+            if (offre == null)
+            {
+                if (pris && string.IsNullOrEmpty(lieu.sale_quote_cents))
+                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_plus_de_stock", "Il n’y a plus d’Ash à vendre ici."));
+                return;
+            }
+            AddLigneDuGeste("Bloc", PhraseDOffre(offre));
+            string lieuDuRendezVous = card.building;
+            HabillerLeGeste(pris
+                ? AddActionButton(actionBar, "honorer_le_rendez_vous", Cle("bloc", "Honorer le rendez-vous"), () => StartCoroutine(HonorAppointment()))
+                : AddActionButton(actionBar, "prendre_rendez_vous", Cle("action", "Prendre rendez-vous"), () => StartCoroutine(BookAppointment(lieuDuRendezVous))));
+        }
+
+        /// <summary>« Revenir au labo » : un rendez-vous encore pris est replié (la fiche ordinaire garde son montant et « Honorer ») ;
+        /// un rendez-vous terminé est oublié.</summary>
+        public void RevenirAuLabo()
+        {
+            if (gesteDuPupitreEnVol) return;
+            if (CurrentAppointment?.status == "SCHEDULED") rendezVousReplie = CurrentAppointment.appointment_id;
+            else { AppointmentId = null; CurrentAppointment = null; }
+            if (CurrentCard != null) Render(CurrentCard);
         }
 
         // --------------------------------------------- grow_house cultivation actions (Phase-3 vector #3)
@@ -676,17 +852,24 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>grow_house action: plant the selected growable precursor (the cultivation PLANT action — debits a
         /// cheap seed cost server-side). On success the new grow_session id is tracked + its projection refreshed → the
-        /// grow surface appears (EARLY, WITHERED, tend_due) and the card re-renders.</summary>
+        /// grow surface appears (EARLY, WITHERED, tend_due) and the card re-renders.
+        /// Même verrou que « Envoyer » : un geste touché pendant qu'un autre se relit est ignoré.</summary>
         public IEnumerator Plant()
         {
-            yield return RunAction(c => client.Plant(buildingId, SelectedPrecursor, Token, c),
-                "Planté", "Impossible de planter");
-            // The Post parser returns the new grow_session_id (the uuid) as ResultId on success → track it so the
-            // grow surface (the grow_session-scoped projection) loads on the re-render below.
-            if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
-                GrowSessionId = LastActionOutcome.ResultId;
-            // Re-load the card so the grow surface (the projection-derived bands) is fetched + rendered.
-            yield return LoadBuilding(buildingId);
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return RunAction(c => client.Plant(buildingId, SelectedPrecursor, Token, c),
+                    "Planté", Cle("bloc", "Impossible de planter"));
+                // The Post parser returns the new grow_session_id (the uuid) as ResultId on success → track it so the
+                // grow surface (the grow_session-scoped projection) loads on the re-render below.
+                if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
+                    GrowSessionId = LastActionOutcome.ResultId;
+                // Re-load the card so the grow surface (the projection-derived bands) is fetched + rendered.
+                yield return LoadBuilding(buildingId);
+            }
+            finally { gesteDuPupitreEnVol = false; }
         }
 
         /// <summary>grow_house action: tend the tracked in-progress grow_session (husbandry lever B — one tend per stage,
@@ -694,11 +877,16 @@ namespace MafiaCleanCity.Operational
         /// re-loaded so the projection-derived bands reflect it.</summary>
         public IEnumerator Tend()
         {
-            if (string.IsNullOrEmpty(GrowSessionId)) yield break;
-            yield return RunAction(c => client.Tend(GrowSessionId, Token, c),
-                "Culture soignée", "Impossible de soigner la culture");
-            // Re-load the card so the grow surface reflects the new husbandry_band + tend_due (server-authoritative).
-            yield return LoadBuilding(buildingId);
+            if (string.IsNullOrEmpty(GrowSessionId) || gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return RunAction(c => client.Tend(GrowSessionId, Token, c),
+                    "Culture soignée", Cle("bloc", "Impossible de soigner la culture"));
+                // Re-load the card so the grow surface reflects the new husbandry_band + tend_due (server-authoritative).
+                yield return LoadBuilding(buildingId);
+            }
+            finally { gesteDuPupitreEnVol = false; }
         }
 
         /// <summary>Fetch the tracked grow_session's qualitative projection (grow_stage_band + husbandry_band + tend_due).
@@ -711,22 +899,113 @@ namespace MafiaCleanCity.Operational
             CurrentGrow = grow;
         }
 
-        // --------------------------------------------- distribution_hub logistics actions (Phase-4 vector #4)
+        // --------------------------------------------- la récolte d'une serre (RÉCOLTE-FICHE)
 
-        /// <summary>Set the vehicle the next Dispatch will use (FOOT | BIKE | CAR — uppercase). SERVER-AUTHORITATIVE: only a
-        /// vehicle present in the loaded card's available_vehicles is accepted; a locked vehicle is ignored (the gate is
-        /// mirrored client-side, but the definitive verdict is the server's 422). Re-renders the actions so the selector
-        /// reflects the choice (only if the card is loaded). UI/test convenience.</summary>
-        public void SetSelectedVehicle(string vehicle)
+        private string batimentDeLaFiche;   // la dernière fiche LUE : `BuildingId` peut avoir changé avant la relecture
+        private readonly Dictionary<string, string> destinationChoisie = new Dictionary<string, string>();   // culture → bâtiment
+
+        /// <summary>La pousse suivie, après la lecture d'une fiche. `grow_session` servi ⇒ la fiche fait foi, nul compris ; absent
+        /// (back antérieur, ou pas une serre) ⇒ l'identifiant en mémoire reste si le bâtiment n'a pas changé, sinon il s'efface.</summary>
+        public void AccorderLaPousse(string id, BuildingCardDto card)
         {
-            if (string.IsNullOrEmpty(vehicle)) return;
-            string v = vehicle.ToUpperInvariant();
-            // Only accept an UNLOCKED vehicle (server-authoritative mirror — the card's available_vehicles set).
-            if (CurrentCard != null && CurrentCard.available_vehicles != null
-                && System.Array.IndexOf(CurrentCard.available_vehicles, v) < 0) return;
-            SelectedVehicle = v;
+            if (card.PousseServie) GrowSessionId = string.IsNullOrEmpty(card.grow_session) ? null : card.grow_session;
+            else if (batimentDeLaFiche != null && batimentDeLaFiche != id) GrowSessionId = null;
+            batimentDeLaFiche = id;
+        }
+
+        /// <summary>« Envoyer la récolte », puis la fiche relue : la ligne disparaît. Même verrou et même relecture que le pupitre.</summary>
+        public IEnumerator SendHarvest(string toBuildingId) =>
+            GesteDuPupitrePuisRelecture(c => client.SendHarvest(buildingId, toBuildingId, Token, c),
+                Cle("bloc", "Récolte livrée."), Cle("bloc", "Impossible d’envoyer la récolte"));
+
+        /// <summary>Une ligne « Récolte » par précurseur tenu, que la serre pousse ou soit vide, et son geste SOUS elle. En service :
+        /// une destination ⇒ son nom à côté du bouton ; plusieurs ⇒ ‹ nom › ; aucune ⇒ la phrase, sans bouton. Hors service :
+        /// la ligne seule (le back sert alors `destinations: []`, qui ne veut pas dire « il vous faut un bâtiment »).</summary>
+        private void AddRecolte(BuildingCardDto card)
+        {
+            if (card.harvest_stock == null) return;
+            foreach (HarvestStockEntryDto recolte in card.harvest_stock)
+            {
+                if (recolte == null || string.IsNullOrEmpty(recolte.precursor_type)) continue;
+                string culture = recolte.precursor_type.ToLowerInvariant();   // le serveur sert en MAJUSCULES
+                AddStatusRow("recolte_" + culture, "Récolte",
+                    $"{GrowablePrecursorLabel(culture)} · {StockLabel(recolte.stock_band)}", AccentMild, parent: actionBar);
+                if (!card.operational) continue;
+
+                HarvestDestinationDto[] vers = recolte.destinations;
+                if (vers == null || vers.Length == 0)
+                {
+                    string phrase = PhraseSansPreneur(culture);
+                    if (phrase != null)
+                        AddLigneDEtat("SansPreneur_" + culture, phrase, 13, DesignTokens.Current.onSurfaceSecondaryAlt,
+                            FontStyles.Normal, actionBar);
+                    continue;
+                }
+
+                destinationChoisie.TryGetValue(culture, out string choix);
+                int rang = System.Math.Max(0, System.Array.FindIndex(vers, d => d.building == choix));
+                string destination = vers[rang].building;
+                string envoyer = Cle("bloc", "Envoyer la récolte");
+                Transform rangee = NouvelleRangee("RecolteRow_" + culture);
+                if (vers.Length == 1)
+                {
+                    AddActionButton(rangee, "envoyer_la_recolte_" + culture, envoyer, () => StartCoroutine(SendHarvest(destination)));
+                    AddNomDeDestination(rangee, culture, vers[rang]);
+                }
+                else
+                {
+                    AddActionButton(rangee, "destination_precedente_" + culture, "‹", () => ChoisirLaDestination(culture, vers, rang - 1));
+                    AddNomDeDestination(rangee, culture, vers[rang]);
+                    AddActionButton(rangee, "destination_suivante_" + culture, "›", () => ChoisirLaDestination(culture, vers, rang + 1));
+                    AddActionButton(actionBar, "envoyer_la_recolte_" + culture, envoyer, () => StartCoroutine(SendHarvest(destination)));
+                }
+            }
+        }
+
+        private void ChoisirLaDestination(string culture, HarvestDestinationDto[] vers, int rang)
+        {
+            destinationChoisie[culture] = vers[(rang + vers.Length) % vers.Length].building;
             if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
         }
+
+        private Transform NouvelleRangee(string nom)
+        {
+            GameObject row = NewUI(nom, actionBar);
+            HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 8;
+            hlg.childAlignment = TextAnchor.MiddleCenter;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandHeight = true;
+            AddLayoutElement(row, minHeight: 34, flexibleHeight: 0);
+            return row.transform;
+        }
+
+        private void AddNomDeDestination(Transform rangee, string culture, HarvestDestinationDto destination)
+        {
+            string nom = NomDuBatiment(destination.name_i18n);
+            TextMeshProUGUI t = NewText("Destination_" + culture, rangee, nom, 15, TextAlignmentOptions.Center);
+            t.color = TextPrimary;
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.overflowMode = TextOverflowModes.Overflow;
+            AddLayoutElement(t.gameObject, minWidth: 130, flexibleWidth: 1);
+            TrackText(t, nom);
+        }
+
+        /// <summary>Trois phrases entières, jamais un nom inséré. Clé écrite en clair (`Gabarit`) : `garde-population-cles` la voit.</summary>
+        private static string PhraseSansPreneur(string culture)
+        {
+            switch (culture)
+            {
+                case "verdant_root_extract": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.verdant_root_extract", "Il vous faut une raffinerie en service pour vous en servir.");
+                case "lull_resin": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.lull_resin", "Il vous faut une imprimerie en service pour vous en servir.");
+                case "glass_lily": return MafiaCleanCity.I18n.Libelle.Gabarit("building.recolte_sans_preneur.glass_lily", "Il vous faut un labo spécialisé en service pour vous en servir.");
+                default: return null;
+            }
+        }
+
+        // --------------------------------------------- distribution_hub logistics actions (Phase-4 vector #4)
 
         /// <summary>distribution_hub action: upgrade the hub tier by one (cash-gated server-side). The byte-mirror of the
         /// specialized_lab UpgradeTier. On success the card is reloaded so the hub_tier_band reflects the new tier
@@ -736,20 +1015,6 @@ namespace MafiaCleanCity.Operational
             // Reload so the card reflects the new hub_tier_band (+ the wallet band debited).
             yield return GesteDuPupitrePuisRelecture(c => client.UpgradeHubTier(buildingId, Token, c),
                 "Relais agrandi", "Impossible d'agrandir");
-        }
-
-        /// <summary>distribution_hub action: dispatch a courier with the chosen vehicle (the SelectedVehicle — foot/bike/car).
-        /// The vehicle is SERVER-AUTHORITATIVELY gated (bike/car need an operational hub → 422 if not unlocked); a roster at
-        /// the cap → 409 OVER_CAPACITY. The source/destination are the wired DispatchFrom/ToBuildingId. On success the card
-        /// is reloaded so the roster_band reflects the new in-transit shipment.</summary>
-        public IEnumerator Dispatch(int cargoGrams = 10)
-        {
-            string vehicle = (SelectedVehicle ?? "FOOT").ToLowerInvariant(); // the wire wants lowercase foot/bike/car.
-            yield return RunAction(
-                c => client.Dispatch(DispatchFromBuildingId, DispatchToBuildingId, cargoGrams, vehicle, Token, c),
-                "Coursier parti", "Impossible d'envoyer le coursier");
-            // Reload so the roster_band reflects the new in-transit shipment (OPEN → BUSY → FULL).
-            yield return LoadBuilding(buildingId);
         }
 
         // --------------------------------------------- money_holding clean-cash vault actions (Phase-5 vector #5a)
@@ -780,7 +1045,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator DepositCash()
         {
             yield return RunAction(c => client.DepositCash(buildingId, TransferAmountCents, Token, c),
-                "Argent déposé", "Impossible de déposer");
+                "Argent déposé", Cle("bloc", "Impossible de déposer"));
             // Reload so the held / capacity / yield bands reflect the new hold (NONE → LOW/MODERATE…; OPEN → BUSY → FULL).
             yield return LoadBuilding(buildingId);
         }
@@ -792,7 +1057,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator WithdrawCash()
         {
             yield return RunAction(c => client.WithdrawCash(buildingId, TransferAmountCents, Token, c),
-                "Argent retiré", "Impossible de retirer");
+                "Argent retiré", Cle("bloc", "Impossible de retirer"));
             // Reload so the held / capacity / yield / forfeiture bands reflect the drained hold.
             yield return LoadBuilding(buildingId);
         }
@@ -822,6 +1087,7 @@ namespace MafiaCleanCity.Operational
             System.Func<ActionOutcome, string> ligne)
         {
             ActionOutcome outcome = null;
+            string fiche = buildingId;
             yield return call(o => outcome = o);
             LastActionOutcome = outcome;
             // de l'argent est parti, et le back le dit : la barre du haut relit, sinon elle contredirait le solde écrit ici
@@ -829,7 +1095,7 @@ namespace MafiaCleanCity.Operational
 
             // The action POST is a network round-trip; bail if the controller was torn down meanwhile,
             // before touching actionStatusText (a destroyed serialized TextMeshProUGUI → NullReferenceException).
-            if (Destroyed) yield break;
+            if (Destroyed || buildingId != fiche) yield break;   // réponse tardive : sa phrase n'est pas celle de cette fiche
 
             PoserLaPhraseDAction(ligne(outcome));
         }
@@ -866,12 +1132,112 @@ namespace MafiaCleanCity.Operational
 
         private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, System.Func<ActionOutcome, string> ligne)
         {
+            string fiche = buildingId;
             yield return RunAction(call, ligne);
-            if (Destroyed) yield break;
+            if (Destroyed || buildingId != fiche) yield break;
             string phrase = dernierePhraseDAction;
-            yield return LoadBuilding(buildingId);
-            if (Destroyed || actionStatusText == null) yield break;
+            yield return LoadBuilding(fiche);
+            if (Destroyed || buildingId != fiche || actionStatusText == null) yield break;
             PoserLaPhraseDAction(phrase);
+        }
+
+        // --------------------------------------------- entretien (design 24/12, lot C1b)
+
+        /// <summary>Le bouton qui paie refuse tout toucher pendant ce délai après l'ouverture de l'annonce (double toucher).</summary>
+        public const float DelaiAvantDePayerLEntretien = 0.6f;
+        private bool annonceDEntretienOuverte;
+        private float annonceDEntretienOuverteA;
+        /// <summary>Un geste qui agit est en cours (verrou commun aux gestes qui débitent).</summary>
+        public bool GesteEnVol => gesteDuPupitreEnVol;
+
+        public static string LibelleEntretien => MafiaCleanCity.I18n.Libelle.Gabarit("carnet.ordre.maintenance_batch", "Faire l’entretien");
+        public static string LibelleEntretienMaintenant => MafiaCleanCity.I18n.Libelle.Gabarit("autonomy.facility.schedule_now", "Faire l’entretien maintenant");
+        public static string PhraseEntretienProgramme => MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.resultat.entretien_programme", "Entretien programmé.");
+
+        public static string LibelleEntretienSansArgent => Cle("bloc", "Faire l’entretien — pas assez d’argent");
+
+        private bool EntretienTropCher(BuildingCardDto card) => SoldeInsuffisant(SoldeCents, PrixEntretien(card));
+
+        public static string PhraseEntretienPasEncoreDu(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.entretien_pas_encore_du",
+            "{jours, plural, =0 {L’échéance est aujourd’hui.} one {Il reste # jour avant l’échéance.} other {Il reste # jours avant l’échéance.}} Payer maintenant relance une échéance complète\u00A0: les jours restants ne s’ajoutent pas.",
+            new Dictionary<string, string> { { "jours", jours.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
+
+        /// <summary>La fiche `relue` offre-t-elle toujours l'entretien que `affichee` montrait : en service, aucun travail armé, même prix,
+        /// même échéance. Appliquée à une fiche contre elle-même, elle dit si le bouton existe.</summary>
+        private static bool MemeOffreDEntretien(BuildingCardDto affichee, BuildingCardDto relue) =>
+            relue.operational && !relue.maintenance_in_progress && PrixEntretien(relue) != null
+            && PrixEntretien(relue) == PrixEntretien(affichee) && relue.days_until_maintenance_due == affichee.days_until_maintenance_due;
+
+        /// <summary>« Faire l'entretien » (`maintenant` faux) et « Faire l'entretien maintenant » (vrai). Le bouton retient l'identifiant et la
+        /// fiche AFFICHÉS ; la fiche est relue avant d'agir, sans toucher à l'écran. En retard : ce toucher paie ; sinon il ouvre l'annonce.
+        /// Même verrou que les autres gestes qui débitent : il couvre la relecture, le POST et le rechargement.</summary>
+        public IEnumerator FaireLEntretien(string id, BuildingCardDto affichee, bool maintenant)
+        {
+            if (maintenant && (!annonceDEntretienOuverte || Time.unscaledTime - annonceDEntretienOuverteA < DelaiAvantDePayerLEntretien)) yield break;
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                BuildingCardDto relue = null;
+                yield return client.GetBuildingCard(id, Token, c => relue = c, (code, msg) => relue = null);
+                if (Destroyed || buildingId != id) yield break;   // un autre bâtiment a été ouvert : rien, pas même une phrase
+                if (maintenant && !annonceDEntretienOuverte) yield break;   // « Pas maintenant » touché pendant la relecture
+                string echec = Cle("bloc", "Impossible de faire l’entretien");
+                if (relue == null || !MemeOffreDEntretien(affichee, relue))
+                {
+                    string phrase = relue == null ? LigneDAction(null, null, echec) : Cle("bloc", "La situation a changé. Ce geste n’a rien coûté.");
+                    yield return LoadBuilding(id);
+                    if (Destroyed || buildingId != id || actionStatusText == null) yield break;
+                    PoserLaPhraseDAction(phrase);
+                }
+                else if (EntretienTropCher(relue))   // ni annonce ni paiement : le bouton redessiné dit pourquoi
+                {
+                    if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+                }
+                else if (!maintenant && affichee.days_until_maintenance_due >= 0)
+                {
+                    annonceDEntretienOuverte = true;
+                    annonceDEntretienOuverteA = Time.unscaledTime;
+                    if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+                }
+                else
+                    yield return AgirPuisRelire(c => client.ScheduleMaintenance(id, Token, c),
+                        o => LigneDAction(o, PhraseEntretienProgramme, echec));
+            }
+            finally { gesteDuPupitreEnVol = false; }
+        }
+
+        private void FermerLAnnonceDEntretien()
+        {
+            annonceDEntretienOuverte = false;
+            if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+        }
+
+        /// <summary>Le bouton, ou l'annonce qui le remplace. Second rang : sans l'habillage de `HabillerLeGeste`. Solde lu et inférieur
+        /// au prix : le bouton simple, inactif, avec sa raison — l'annonce ne propose pas de payer ce qu'on n'a pas.</summary>
+        private void AddEntretien(BuildingCardDto card)
+        {
+            string id = buildingId;
+            bool tropCher = EntretienTropCher(card);
+            if (!annonceDEntretienOuverte || tropCher)
+            {
+                string libelle = tropCher ? LibelleEntretienSansArgent : MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretien, PrixEntretien(card));
+                Button bouton = AddActionButton(actionBar, "faire_l_entretien", libelle, () => StartCoroutine(FaireLEntretien(id, card, false)));
+                if (tropCher) SetButtonInteractable(bouton, false);
+                return;
+            }
+            AddAnnonce(PhraseEntretienPasEncoreDu(card.days_until_maintenance_due), "faire_l_entretien_maintenant",
+                MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretienMaintenant, PrixEntretien(card)),
+                () => StartCoroutine(FaireLEntretien(id, card, true)), FermerLAnnonceDEntretien);
+        }
+
+        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, puis le oui.</summary>
+        private void AddAnnonce(string phrase, string idDuOui, string libelleDuOui, UnityEngine.Events.UnityAction oui,
+                                UnityEngine.Events.UnityAction non)
+        {
+            AddActionButton(actionBar, "pas_maintenant", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.pas_maintenant", "Pas maintenant"), non);
+            AddLigneDEtat("Annonce", phrase, 14, DesignTokens.Current.onSurfaceSecondaryAlt, FontStyles.Normal, actionBar);
+            AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
         }
 
         // --------------------------------------------------------------- render
@@ -887,14 +1253,14 @@ namespace MafiaCleanCity.Operational
             ClearRows();
 
             titleText.text = NomDuBatiment(card);
+            batimentRendu = buildingId;
             // ② (relevé f1 P5, atelier 26/09) : le type SEUL, par valeur (building.type.<operational_type>) — le préfixe « Type: » en dur
             // (hors i18n, typographie anglaise) n'apprenait rien au joueur ; comme sur ①, le type suit le nom.
             typeText.text = TypeLabel(card.operational_type);
             TrackText(titleText, titleText.text);
             TrackText(typeText, typeText.text);
 
-            bool ecrinAshActif = card.operational_type == "specialized_lab"
-                && CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status);
+            bool ecrinAshActif = card.operational_type == "specialized_lab" && EcrinOuvert();
             bool pupitreActif = !ecrinAshActif && APupitre(card.operational_type) && CurrentLab != null;
 
             // Status rows — each line: glyph (shape) + label + qualitative band value.
@@ -902,7 +1268,7 @@ namespace MafiaCleanCity.Operational
             if (!ecrinAshActif && !pupitreActif)
             {
                 AddStatusRow("mise_en_place", "Mise en place", SetupLabel(card.setup_state), SetupAccent(card.setup_state));
-                AddStatusRow("en_service", "En service", card.operational ? "oui" : "non", card.operational ? AccentMild : AccentSevere);
+                AddStatusRow("en_service", "En service", card.operational ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.oui", "oui") : MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.non", "non"), card.operational ? AccentMild : AccentSevere);
                 AddStatusRow("couverture", "Couverture", CoverLabel(card.cover_band), CoverAccent(card.cover_band));
 
             // ⛔ L'ENTRETIEN — donnée REÇUE et JETÉE jusqu'ici. `lapse_phase_bucket` et
@@ -913,8 +1279,8 @@ namespace MafiaCleanCity.Operational
             //
             // ⚠️ Les jours et le DEVIS servi (prix exacts, `maintenance_cost_cents`) : les deux seuls nombres de cette ligne.
             // La heat reste une jauge (R2.2).
-            // ⚠️ TD-1747 : ligne non rendue sous pupitre (lab) ou écrin — le devis servi n’a alors aucun hôte.
-                AddStatusRow("entretien", "Entretien", LigneEntretien(card), LapseAccent(card.lapse_phase_bucket));
+            // ⚠️ Sous pupitre, la même ligne est posée APRÈS le bloc du pupitre (TD-1747) ; l'écrin Ash n'en a aucune.
+                AddLigneEntretien(card);
 
             // ----- Phase-2b raid / repair / risk surface (a11y F2: glyph + text, never colour-only; R2.2: bands only) -----
                 AddStatusRow("structure", "Structure", StructuralLabel(card.structural_state), StructuralAccent(card.structural_state));
@@ -933,15 +1299,18 @@ namespace MafiaCleanCity.Operational
 
             // ----- ② lot 1 (2026-09-23) : LE PUPITRE — trois échelles de crans, « le feu » sur 5, « l'étagère » sur 4, « les caisses »
             // sur 4 ; le premier cran est TOUJOURS allumé (écart ② `c4520078`, cadres 39-44, bloc B2). Le pupitre suit le TYPE (tranché (a)
-            // du 23/09) : `lab` et `specialized_lab`. Chaque échelle porte son MOT à côté des crans (la couleur n'est jamais seule). Une
+            // du 23/09) : `lab` et `specialized_lab` ; la raffinerie et la presse ont les mêmes échelles dans les lignes d'état. Chaque échelle porte son MOT à côté des crans (la couleur n'est jamais seule). Une
             // échelle dont la donnée n'est pas arrivée n'est pas dessinée : un cran allumé affirmerait un état qu'on n'a pas reçu.
-            if (!ecrinAshActif && APupitre(card.operational_type))
+            if (!ecrinAshActif && Cuisine(card.operational_type))
             {
                 Transform parentPupitre = pupitreActif ? AddPupitreLaboratoire() : statusRows;
                 if (CurrentLab != null)
                 {
                     string feu = FeuAffiche(CurrentLab.cook_stage_band, CurrentStorage?.product_band);
-                    AddEchelle("le_feu", "le feu", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
+                    if (card.operational_type == "press_house")
+                        AddEchelle("le_feu", "la presse", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
+                    else
+                        AddEchelle("le_feu", "le feu", CransDuFeu(feu), CransFeu, CookStageLabel(feu), CookStageAccent(feu), parentPupitre);
                 }
                 if (CurrentPrecursors != null)
                     AddEchelle("l_etagere", "l’étagère", CransDuStock(CurrentPrecursors.stock_band), CransStock,
@@ -951,6 +1320,7 @@ namespace MafiaCleanCity.Operational
                     AddEchelle("les_caisses", "les caisses", CransDuStock(CurrentStorage.product_band), CransStock,
                         StockLabel(CurrentStorage.product_band), CaissesAccent(CurrentStorage.product_band), parentPupitre);
             }
+            if (pupitreActif) AddLigneEntretien(card);   // dans la zone d'état, sous le pupitre, pas dedans
 
             // ----- Phase-2b vector #2 (Crick) cold-chain surface — ONLY when the storage projection carries a
             // cold-chain temperature_status (a refinery holding Crick). A non-cook building (no storage / 404) or a
@@ -966,7 +1336,7 @@ namespace MafiaCleanCity.Operational
                 // Temperature band row — the qualitative cold-chain status (OPTIMAL_COLD / MODERATE / HOT).
                 AddStatusRow("temperature", "Température", TemperatureLabel(storage.temperature_status), TemperatureAccent(storage.temperature_status));
                 // Degrading indicator row — Stable vs Degrading (a boolean, never a raw rate).
-                AddStatusRow("chaine_du_froid", "Chaîne du froid", storage.degrading ? "se dégrade" : "stable", storage.degrading ? AccentSevere : AccentMild);
+                AddStatusRow("chaine_du_froid", "Chaîne du froid", storage.degrading ? Cle("bloc", "se dégrade") : Cle("bloc", "stable"), storage.degrading ? AccentSevere : AccentMild);
             }
 
             // ----- Phase-2c vector #2c (Ash luxury channel) surface — ONLY for a specialized_lab (substance=ASH). The
@@ -977,7 +1347,7 @@ namespace MafiaCleanCity.Operational
             PurityBandShown = false;
             if (card.operational_type == "specialized_lab")
             {
-                bool rendezVousAsh = CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status);
+                bool rendezVousAsh = ecrinAshActif;
                 Transform parentAsh = statusRows;
                 if (rendezVousAsh)
                 {
@@ -1148,8 +1518,8 @@ namespace MafiaCleanCity.Operational
                     ForfeitureWarningShown = true;
                     bool imminent = card.forfeiture_band == "IMMINENT";
                     string warn = imminent
-                        ? "Audit imminent — retirez ou répartissez maintenant"
-                        : "Audit en vue — retirez ou répartissez pour réagir";
+                        ? Cle("bloc", "Audit imminent — retirez ou répartissez maintenant")
+                        : Cle("bloc", "Audit en vue — retirez ou répartissez pour réagir");
                     AddStatusRow("saisie", "Saisie", warn,
                         imminent ? AccentSevere : AccentModerate);
                 }
@@ -1161,8 +1531,8 @@ namespace MafiaCleanCity.Operational
         private void RenderError()
         {
             ClearRows();
-            titleText.text = "BÂTIMENT OPÉRATIONNEL";
-            typeText.text = "La fiche du bâtiment n'a pas répondu.";
+            titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
+            typeText.text = Cle("bloc", "La fiche du bâtiment n'a pas répondu.");
             TrackText(titleText, titleText.text);
             TrackText(typeText, typeText.text);
             // Une relecture en échec APRÈS un geste : les boutons du rendu précédent agiraient sur un état qu'on ne connaît plus.
@@ -1185,8 +1555,7 @@ namespace MafiaCleanCity.Operational
             for (int i = actionBar.childCount - 1; i >= 0; i--)
                 Object.Destroy(actionBar.GetChild(i).gameObject);
 
-            bool pupitreFocal = APupitre(card.operational_type) && CurrentLab != null
-                && (CurrentAppointment == null || string.IsNullOrEmpty(CurrentAppointment.status));
+            bool pupitreFocal = APupitre(card.operational_type) && CurrentLab != null && !EcrinOuvert();
             // Correctifs du 24/09 : AUCUN en-tête au-dessus des gestes. « LE PUPITRE » n'avait aucune source ; « ACTIONS » non plus :
             // l'atelier a vérifié les 146 cadres de la série 6, aucun ne porte ce mot (ordre de l'orchestrateur : retiré).
 
@@ -1196,7 +1565,7 @@ namespace MafiaCleanCity.Operational
             repairButton = null;
             RepairButtonShown = false;
             RepairButtonAffordable = false;
-            GesteDuPupitreAffiche = GesteDuPupitre.Aucun;   // ② lot 2 : posé seulement par le pupitre (lab, specialized_lab)
+            GesteDuPupitreAffiche = GesteDuPupitre.Aucun;   // ② lot 2 : posé seulement pour un bâtiment qui cuisine
             SecondGesteAffiche = GesteDuPupitre.Aucun;
             // Phase-3 vector #3: reset the grow_house affordance flags (set only in the grow_house case below).
             PlantSelectorShown = false;
@@ -1207,13 +1576,12 @@ namespace MafiaCleanCity.Operational
             WithdrawActionShown = false;
 
             // L'écrin est un moment de vente, pas le pupitre du labo : on ne mélange pas agrandissement, cuisson et
-            // conversion avec le geste du rendez-vous. La fiche technique ordinaire revient dès qu'aucun rendez-vous
-            // n'est suivi. SCHEDULED porte son unique geste vivant ; HONORED / EXPIRED sont des états de lecture.
-            if (card.operational_type == "specialized_lab"
-                && CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status))
+            // conversion avec le geste du rendez-vous. La fiche technique ordinaire revient par « Revenir au labo » ; l'écrin porte le
+            // bloc de vente et ce retour.
+            if (card.operational_type == "specialized_lab" && EcrinOuvert())
             {
-                if (CurrentAppointment.status == "SCHEDULED")
-                    AddActionButton(actionBar, "honorer_le_rendez_vous", "Honorer le rendez-vous", () => StartCoroutine(HonorAppointment()));
+                AddBlocDeVente(card);
+                AddActionButton(actionBar, "revenir_au_labo", Cle("action", "Revenir au labo"), RevenirAuLabo);
                 AddActionStatus(10);
                 return;
             }
@@ -1320,13 +1688,13 @@ namespace MafiaCleanCity.Operational
             switch (card.operational_type)
             {
                 case "lab":
+                case "refinery":
+                case "press_house":
                     AddGesteDuPupitre(card);
                     break;
                 case "specialized_lab":
+                    AddBlocDeVente(card);   // la vente d'abord (offre, ou rendez-vous replié), puis le pupitre — même pendant une cuisson
                     AddGesteDuPupitre(card);
-                    // Honor affordance — only when a SCHEDULED appointment is tracked for this lab (the Ash sale path).
-                    if (CurrentAppointment != null && CurrentAppointment.status == "SCHEDULED")
-                        AddActionButton(actionBar, "honorer_le_rendez_vous", "Honorer le rendez-vous", () => StartCoroutine(HonorAppointment()));
                     break;
                 case "front_shop":
                     // ⛔ ② (f2 26/09) : « Injecter » avait un geste VIDE — un bouton qui ne faisait rien. « Blanchir » vise la planque la plus
@@ -1334,8 +1702,8 @@ namespace MafiaCleanCity.Operational
                     if (BlanchirOffertSurLaFiche(buildingId, PlanqueDuQuartier))
                     {
                         string planqueVisee = PlanqueDuQuartier.safehouse_id;
-                        AddActionButton(actionBar, "blanchir", Cle("action", "Blanchir"),
-                            () => StartCoroutine(Inject(planqueVisee)));
+                        libelleDeBlanchir = AddActionButton(actionBar, "blanchir", LibelleDuBoutonBlanchir(planqueVisee),
+                            () => StartCoroutine(Inject(planqueVisee))).GetComponentInChildren<TextMeshProUGUI>(true);
                     }
                     break;
                 case "grow_house":
@@ -1344,6 +1712,8 @@ namespace MafiaCleanCity.Operational
                     //   - An active grow that is NOT DONE → the Tend button, INTERACTABLE only when tend_due (the current
                     //     stage is still un-tended). The gate is SERVER-AUTHORITATIVE: tend_due comes from the projection;
                     //     a tend on an already-tended stage is rejected 409 even if the client allowed it.
+                    //   - Hors service (chantier, réouverture) : ni sélecteur ni « Planter » (part visible de TD-1831).
+                    AddRecolte(card);
                     PlantSelectorShown = false;
                     TendButtonShown = false;
                     TendButtonEnabled = false;
@@ -1366,32 +1736,18 @@ namespace MafiaCleanCity.Operational
                             TrackText(hint, reason);
                         }
                     }
-                    else
+                    else if (card.operational && string.IsNullOrEmpty(card.grow_session))   // occupée selon la fiche : pas de « Planter »
                     {
                         // Idle grow_house (no active grow) → the plant selector + Plant button.
                         PlantSelectorShown = true;
                         AddPlantSelector(actionBar);
-                        AddActionButton(actionBar, "planter", "Planter", () => StartCoroutine(Plant()));
+                        AddActionButton(actionBar, "planter", Cle("bloc", "Planter"), () => StartCoroutine(Plant()));
                     }
                     break;
                 case "distribution_hub":
-                    // Phase-4 vector #4: the courier-dispatch affordances — the vehicle selector (foot/bike/car, gated by
-                    // the SERVER's available_vehicles set — a locked vehicle is non-selectable) + the Dispatch button. The
-                    // Dispatch button is DISABLED when the source/destination aren't wired yet (a test/UI sets them); the
-                    // server is the final authority (a not-unlocked vehicle → 422, a full roster → 409 OVER_CAPACITY).
-                    AddVehicleSelector(actionBar, card);
-                    bool dispatchReady = !string.IsNullOrEmpty(DispatchFromBuildingId)
-                        && !string.IsNullOrEmpty(DispatchToBuildingId);
-                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", () => StartCoroutine(Dispatch()));
-                    SetButtonInteractable(dispatchBtn, dispatchReady);
-                    if (!dispatchReady)
-                    {
-                        string reason = "Envoyer un coursier — choisissez d'où ça part et où ça va";
-                        TextMeshProUGUI hint = NewText("DispatchHint", actionBar, reason, 13, TextAlignmentOptions.Left);
-                        hint.color = DesignTokens.Current.onSurfaceSecondaryAlt;
-                        AddLayoutElement(hint.gameObject, minHeight: 18, flexibleHeight: 0);
-                        TrackText(hint, reason);
-                    }
+                    // Le bouton ouvre ㉘ Distribution : ㉘ trouve la source et la destination, et porte l'envoi.
+                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", MafiaCleanCity.I18n.Libelle.Gabarit("carnet.ordre.distribution_run", "Envoyer un coursier"), OuvrirLaDistribution);
+                    SetButtonInteractable(dispatchBtn, true);
                     break;
                 case "money_holding":
                     // Phase-5 vector #5a: the clean-cash vault affordances — a player-entered transfer-amount selector (worded
@@ -1402,8 +1758,8 @@ namespace MafiaCleanCity.Operational
                     DepositActionShown = true;
                     WithdrawActionShown = true;
                     AddTransferAmountSelector(actionBar);
-                    AddActionButton(actionBar, "deposer", "Déposer", () => StartCoroutine(DepositCash()));
-                    AddActionButton(actionBar, "retirer", "Retirer", () => StartCoroutine(WithdrawCash()));
+                    AddActionButton(actionBar, "deposer", Cle("bloc", "Déposer"), () => StartCoroutine(DepositCash()));
+                    AddActionButton(actionBar, "retirer", MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.retirer", "Retirer"), () => StartCoroutine(WithdrawCash()));
                     break;
                 case "stash":
                 case "cash_safehouse":
@@ -1412,13 +1768,17 @@ namespace MafiaCleanCity.Operational
                     break;
             }
 
+            // L'entretien, sous les gestes du type. Il reste sous le pupitre, qui retire « Ouvrir » : en retard, le labo tire moins de
+            // marchandise et aucun autre écran n'offre ce geste direct (écart à la maquette, déclaré).
+            if (MemeOffreDEntretien(card, card)) AddEntretien(card);
+
             // Hors des compositions focales, une ouverture/conversion reste disponible. Dans le pupitre actif, ce bouton
             // sans rapport avec l'état de cuisson brouillait le seul geste appelé par les bandes servies.
             // « Ouvrir » ne part JAMAIS avec "" (f2 26/09 ; B3-d du suivi ⊥ UX : 422 sur un bâtiment acheté) : `TypeAOuvrir`, sinon
             // le geste est retiré, sans phrase neuve.
             string typeAOuvrir = TypeAOuvrir(card);
             if (!pupitreFocal && typeAOuvrir != null)
-                AddActionButton(actionBar, "ouvrir", MafiaCleanCity.Shell.Argent.Suivi("Ouvrir", card.CoutDOuverture(typeAOuvrir)), () => StartCoroutine(Convert(typeAOuvrir)));
+                AddActionButton(actionBar, "ouvrir", MafiaCleanCity.Shell.Argent.Suivi(MafiaCleanCity.I18n.Libelle.Gabarit("exceptions.bloc.ouvrir", "Ouvrir"), card.CoutDOuverture(typeAOuvrir)), () => StartCoroutine(Convert(typeAOuvrir)));
 
             AddActionStatus(22);
         }
@@ -1443,7 +1803,7 @@ namespace MafiaCleanCity.Operational
                 // mots de l'atelier 22 (§7.1 B), clés `building.type.press_house` / `.office` SERVIES.
                 case "press_house": return Bande("type", "press_house", "Imprimerie");
                 case "office": return Bande("type", "office", "Agence");
-                case "": case null: return "Pas encore ouvert";   // aucune valeur servie ⇒ aucune clé ; famille « Ouvrir » (orchestration 22/09)
+                case "": case null: return Cle("bloc", "Pas encore ouvert");   // aucune valeur servie ⇒ pas de clé par valeur ; famille « Ouvrir » (orchestration 22/09)
                 default: return MafiaCleanCity.I18n.Repli.Type(t);   // hors domaine : le mot de la famille, jamais la valeur brute (atelier 28)
             }
         }
@@ -1703,9 +2063,16 @@ namespace MafiaCleanCity.Operational
             b == "DONE" ? AccentPremium : b == "LATE" ? AccentMild : AccentModerate;
 
         // ----- ② lot 1 (2026-09-23) : le pupitre du labo — les mots de ses trois échelles (atelier 37, `6c5de8d5`, servis) -----
-        /// <summary>Les types qui ont un pupitre (tranché (a) du 23/09) : le `lab` (Brindle) et le `specialized_lab` (Ash). ⚠️ La
-        /// raffinerie a aussi une cuisson servie par `lab/:id`, mais aucune maquette ne lui dessine de pupitre.</summary>
+        /// <summary>Les types qui ont un pupitre DESSINÉ (tranché (a) du 23/09) : le `lab` (Brindle) et le `specialized_lab` (Ash). ⚠️ La
+        /// raffinerie et la presse cuisent aussi (`Cuisine`), mais aucune maquette ne leur dessine de pupitre.</summary>
         public static bool APupitre(string operationalType) => operationalType == "lab" || operationalType == "specialized_lab";
+        /// <summary>Les types qui cuisent : cuisson et étagère lues, trois échelles, gestes. `DistrictInteriorScreenController.CuirePossible`
+        /// en est la copie.</summary>
+        public static bool Cuisine(string operationalType) =>
+            operationalType == "lab" || operationalType == "specialized_lab" || operationalType == "refinery" || operationalType == "press_house";
+        /// <summary>Les types dont le produit part au coin de vente — jamais l'Ash (`specialized_lab`).</summary>
+        public static bool ExpedieVersUnCoin(string operationalType) =>
+            operationalType == "lab" || operationalType == "refinery" || operationalType == "press_house";
 
         public const int CransFeu = 5;     // le domaine de `cook_stage_band` : IDLE, EARLY, MID, LATE, DONE (production.projection.service.ts:53)
         public const int CransStock = 4;   // le domaine de `stock_band` et de `product_band` : NONE, LOW, MEDIUM, HIGH (:56 ; precursors :36)
@@ -1782,10 +2149,11 @@ namespace MafiaCleanCity.Operational
         private const string BandeFeuEteint = "IDLE";
 
         // ----- ② lot 2 (2026-09-23) : UN geste selon l'état du pupitre (écart ② `c4520078`, cadres 39, 40, 41, 43) -----
-        public enum GesteDuPupitre { Aucun, Commander, Allumer, EnCuisson, FaireSortir, ApprovisionnementDelegue, IngredientManquant }
+        public enum GesteDuPupitre { Aucun, Commander, Allumer, EnCuisson, FaireSortir, ApprovisionnementDelegue, IngredientManquant, ALArret }
 
         /// <summary>Le geste que l'état appelle — le premier ; `SecondGeste` dit s'il en porte un autre. La cuisson prime : une cuve qui tourne n'appelle ni commande ni
-        /// allumage (le 409 « une cuve à la fois » est DIT avant, pas codé). À IDLE, l'étagère décide : vide ⇒ commander, sinon allumer.
+        /// allumage (le 409 « une cuve à la fois » est DIT avant, pas codé). `montee` (palier C1) est `equipment_upgrade_state`, d'un
+        /// `lab` seulement : pendant `IN_PROGRESS`, « Allumer » devient « à l'arrêt ». À IDLE, l'étagère décide : vide ⇒ commander, sinon allumer.
         /// ⚠️ Étagère non lue (route en erreur) à IDLE ⇒ « Allumer » : le serveur tranche (422 sans précurseur), le client ne devine pas
         /// un vide. Cuisson non lue ou hors domaine ⇒ AUCUN geste : on ne propose pas d'agir sur un état qu'on ne connaît pas.
         /// ② lot 3 : `approvisionnementDelegue` — la charge SUPPLY_SOURCING n'est plus tenue par le joueur ; la commande lui est alors
@@ -1794,37 +2162,46 @@ namespace MafiaCleanCity.Operational
         /// ⚠️ DONE ne cesse que par une NOUVELLE cuisson : caisses vides, le labo est au repos et l'étagère décide, comme à IDLE.
         /// L2-b : au repos, `cookBlocker` (servi par `precursors`) remplace l'axe étagère — voir `GesteAuRepos`.</summary>
         public static GesteDuPupitre GesteSelonLEtat(string cookStageBand, string stockBand, string productBand, bool approvisionnementDelegue,
-                                                     string cookBlocker)
+                                                     string cookBlocker, string montee)
         {
+            if (CaissesASortir(cookStageBand, productBand)) return GesteDuPupitre.FaireSortir;
             switch (cookStageBand)
             {
                 case "EARLY": case "MID": case "LATE": return GesteDuPupitre.EnCuisson;
-                case "DONE" when productBand != "NONE": return GesteDuPupitre.FaireSortir;
-                case "DONE": case "IDLE": return GesteAuRepos(stockBand, approvisionnementDelegue, cookBlocker);
+                case "DONE": case "IDLE": return GesteAuRepos(stockBand, approvisionnementDelegue, cookBlocker, montee);
                 default: return GesteDuPupitre.Aucun;
             }
         }
+
+        /// <summary>DONE : tout sauf des caisses lues vides. IDLE : des caisses LUES non vides seulement (une montée fait passer une cuisson
+        /// `aborted`, lue IDLE, et le produit déjà tiré reste).</summary>
+        private static bool CaissesASortir(string cookStageBand, string productBand) =>
+            cookStageBand == "DONE" ? productBand != "NONE"
+                : cookStageBand == "IDLE" && (productBand == "LOW" || productBand == "MEDIUM" || productBand == "HIGH");
 
         /// <summary>Le second geste : une cuisson prête dont les caisses ne sont pas vides laisse aussi relancer la suivante. Attendre
         /// des caisses vides ne suffit pas — un envoi n'emporte qu'une charge, et le coin peut être plein. Écart déclaré au
         /// cadre 43 (un seul geste), accepté par f2 le 22/12.</summary>
         public static GesteDuPupitre SecondGeste(string cookStageBand, string stockBand, string productBand, bool approvisionnementDelegue,
-                                                 string cookBlocker) =>
-            cookStageBand == "DONE" && productBand != "NONE" ? GesteAuRepos(stockBand, approvisionnementDelegue, cookBlocker) : GesteDuPupitre.Aucun;
+                                                 string cookBlocker, string montee) =>
+            CaissesASortir(cookStageBand, productBand) ? GesteAuRepos(stockBand, approvisionnementDelegue, cookBlocker, montee) : GesteDuPupitre.Aucun;
 
-        /// <summary>L2-b : NONE ⇒ allumer ; PRIMARY ⇒ commander (ou l'état délégué) ; THALMITE / GARNET_SALT ⇒ aucun bouton, ㉚ ne
-        /// commande que le primaire ; cause non lue ou inconnue ⇒ l'étagère décide.</summary>
-        private static GesteDuPupitre GesteAuRepos(string stockBand, bool approvisionnementDelegue, string cookBlocker)
+        /// <summary>L2-b : NONE ⇒ allumer ; PRIMARY ⇒ commander (ou l'état délégué) ; THALMITE / GARNET_SALT ⇒ délégué, ou le primaire
+        /// s'il manque aussi, ou les seules lignes de secondaires (`AddSecondaires`) ; cause non lue ou inconnue ⇒ l'étagère décide.
+        /// Montée en cours : « Allumer » devient « à l'arrêt », les commandes restent.</summary>
+        private static GesteDuPupitre GesteAuRepos(string stockBand, bool approvisionnementDelegue, string cookBlocker, string montee)
         {
+            GesteDuPupitre allumage = GesteDuPupitre.Allumer;
+            if (montee == "IN_PROGRESS") allumage = GesteDuPupitre.ALArret;
             GesteDuPupitre commande = approvisionnementDelegue ? GesteDuPupitre.ApprovisionnementDelegue : GesteDuPupitre.Commander;
             switch (cookBlocker)
             {
-                case "NONE": return GesteDuPupitre.Allumer;
+                case "NONE": return allumage;
                 case "PRIMARY": return commande;
-                // Écart au design : étagère NONE avec un secondaire ⇒ « Commander » reste (le primaire manque aussi).
+                // Étagère NONE avec un secondaire ⇒ « Commander » reste (le primaire manque aussi).
                 case "THALMITE":
-                case "GARNET_SALT": return stockBand != "NONE" ? GesteDuPupitre.IngredientManquant : commande;
-                default: return stockBand != "NONE" ? GesteDuPupitre.Allumer : commande;
+                case "GARNET_SALT": return approvisionnementDelegue || stockBand == "NONE" ? commande : GesteDuPupitre.IngredientManquant;
+                default: return stockBand != "NONE" ? allumage : commande;
             }
         }
 
@@ -1964,10 +2341,9 @@ namespace MafiaCleanCity.Operational
         private static Color RosterAccent(string b) =>
             b == "OPEN" ? AccentMild : b == "BUSY" ? AccentModerate : AccentSevere;
 
-        // ----- Phase-4 vector #4 (distribution_hub): the vehicle modes (FOOT | BIKE | CAR) the player can dispatch with -----
+        // ----- Phase-4 vector #4 (distribution_hub): the vehicle modes (FOOT | BIKE | CAR) the player's hub unlocks -----
         // The unlocked vehicle SET (available_vehicles) worded as a comma list — categorical labels, NEVER speeds (R2.2).
         // A hub unlocks bike/car; a no-operational-hub set is foot-only.
-        private static readonly string[] AllVehicles = { "FOOT", "BIKE", "CAR" };
         public static string VehicleLabel(string v)
         {
             switch (v)
@@ -1980,7 +2356,7 @@ namespace MafiaCleanCity.Operational
         }
         private static string AvailableVehiclesLabel(string[] vehicles)
         {
-            if (vehicles == null || vehicles.Length == 0) return "Foot";
+            if (vehicles == null || vehicles.Length == 0) return VehicleLabel("FOOT");
             var parts = new List<string>(vehicles.Length);
             foreach (string v in vehicles) parts.Add(VehicleLabel(v));
             return string.Join(", ", parts);
@@ -2208,7 +2584,7 @@ namespace MafiaCleanCity.Operational
             //    un nom long ne se retrouve pas décalé à gauche de son propre bloc.
             //    ⚠️ Le sous-titre suit : il est la seconde ligne de la même plaque, et les laisser
             //      désalignés produirait un bloc en escalier que ni la référence ni le jeu n'ont.
-            titleText = NewText("Title", card.transform, "BÂTIMENT OPÉRATIONNEL", 22, TextAlignmentOptions.Center);
+            titleText = NewText("Title", card.transform, Cle("bloc", "BÂTIMENT OPÉRATIONNEL"), 22, TextAlignmentOptions.Center);
             titleText.fontStyle = FontStyles.Bold;
             AddLayoutElement(titleText.gameObject, minHeight: 30, flexibleHeight: 0);
 
@@ -2245,14 +2621,29 @@ namespace MafiaCleanCity.Operational
         private static string EcheanceLabel(string bucket, int jours)
         {
             if (string.IsNullOrEmpty(bucket) || bucket == "WITHIN_WINDOW")
-                return jours > 0 ? $"Dans {jours} j" : "À jour";
-            if (jours < 0) return $"En retard de {-jours} j";
-            return jours == 0 ? "Dû aujourd'hui" : $"Dans {jours} j";
+                return jours > 0 ? DansJours(jours) : Cle("bloc", "À jour");
+            if (jours < 0)
+                return MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.en_retard_de_jours_j", "En retard de {jours_retard} j",
+                    new Dictionary<string, string> { { "jours_retard", (-jours).ToString() } });
+            return jours == 0 ? Cle("bloc", "Dû aujourd'hui") : DansJours(jours);
         }
 
-        /// <summary>② L'entretien : l'échéance, puis le devis servi COLLÉ à elle (il est périssable) ; sans devis, l'échéance seule.</summary>
-        public static string LigneEntretien(BuildingCardDto card) => MafiaCleanCity.Shell.Argent.Suivi(
-            EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), card.maintenance_cost_cents);
+        private static string DansJours(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.dans_jours_j", "Dans {jours} j",
+            new Dictionary<string, string> { { "jours", jours.ToString() } });
+
+        /// <summary>La SEULE lecture de `maintenance_cost_cents` : le prix servi, ou null s'il est absent, vide, illisible, ou si le
+        /// bâtiment n'est pas en service (pendant l'ouverture le back sert un prix, et payer n'achète rien).</summary>
+        public static string PrixEntretien(BuildingCardDto card) =>
+            card.operational && MafiaCleanCity.Shell.Argent.Servi(card.maintenance_cost_cents) != null ? card.maintenance_cost_cents : null;
+
+        /// <summary>② L'entretien. Un travail en cours passe AVANT l'échéance, qui ne bouge qu'à la fin du travail. Sinon l'échéance, puis
+        /// le prix servi COLLÉ à elle (il est périssable) ; sans prix, l'échéance seule.</summary>
+        public static string LigneEntretien(BuildingCardDto card) => card.maintenance_in_progress
+            ? Cle("bloc", "En cours, fini à la prochaine aube")
+            : MafiaCleanCity.Shell.Argent.Suivi(EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), PrixEntretien(card));
+
+        private void AddLigneEntretien(BuildingCardDto card) => AddStatusRow("entretien", "Entretien", LigneEntretien(card),
+            card.maintenance_in_progress ? AccentModerate : LapseAccent(card.lapse_phase_bucket));
 
         private static Color LapseAccent(string bucket)
         {
@@ -2280,13 +2671,15 @@ namespace MafiaCleanCity.Operational
         ///   s'accordaient pas sur les noms des paramètres. Un maquillage aurait caché les deux.
         /// Le repli sur le libellé de catégorie ne subsiste que si le serveur n'envoie AUCUNE
         /// clé — là, il n'y a rien à montrer, pas même un trou.</summary>
-        private static string NomDuBatiment(BuildingCardDto card)
+        private static string NomDuBatiment(BuildingCardDto card) => NomDuBatiment(card?.name_i18n);
+
+        private static string NomDuBatiment(BuildingNameI18nDto servi)
         {
-            if (card == null || card.name_i18n == null || string.IsNullOrEmpty(card.name_i18n.key))
-                return "BÂTIMENT OPÉRATIONNEL";
+            if (servi == null || string.IsNullOrEmpty(servi.key))
+                return Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
 
             var p = new Dictionary<string, string>();
-            BuildingNameParamsDto pr = card.name_i18n.@params;
+            BuildingNameParamsDto pr = servi.@params;
             if (pr != null)
             {
                 // ⛔ Les noms sont ceux du BUNDLE, pas ceux d'une charge utile d'hier — voir
@@ -2299,7 +2692,7 @@ namespace MafiaCleanCity.Operational
                 if (!string.IsNullOrEmpty(pr.block))    p["block"] = pr.block;
                 if (!string.IsNullOrEmpty(pr.rang))     p["rang"] = pr.rang;
             }
-            return MafiaCleanCity.I18n.I18nCatalog.Traduire(card.name_i18n.key, p);
+            return MafiaCleanCity.I18n.I18nCatalog.Traduire(servi.key, p);
         }
 
         /// <summary>Le passage par clé vit dans `MafiaCleanCity.I18n.Libelle` — partagé par
@@ -2706,70 +3099,150 @@ namespace MafiaCleanCity.Operational
         ///              pas une deuxième cuve… » : le refus 409 DIT avant, pas un bouton qui échoue (cadre 41) ;
         ///   FaireSortir « Faire sortir la marchandise » + « vers le coin de vente » + la réplique « C'est tiré… » (cadre 43) ; sans coin de
         ///              vente, ou pour l'Ash, une ligne qui le dit à la place du bouton ; puis le SECOND geste (`SecondGeste`) : rallumer ou commander, sans réplique.
-        ///   IngredientManquant  AUCUN bouton : la ligne « il manque un ingrédient » (L2-b, `cook_blocker` secondaire, étagère non vide).
+        ///   IngredientManquant, ALArret  rien ici : `AddAuRepos` dit ce qui manque et la montée en cours (palier C1).
+        ///   D1 — substance non servie (`lab/:id` sans `substance_type`, ou non lu) : AUCUN bouton d'allumage, une ligne le dit.
+        /// La presse (`press_house`) a ses mots à elle pour l'allumage et la seconde tournée.
         /// Les répliques passent par la BULLE du lieutenant (B1, `AddReplique`) : l'archétype servi en tête, SANS article (D13) et sans
         /// nom (les noms attendent la décision de l'user) ; sans lieutenant, aucune réplique. La réplique du cadre 39 (« Nestor : … »,
         /// appro.bloc.nestor_…) attend la décision de l'user sur Nestor.</summary>
         private void AddGesteDuPupitre(BuildingCardDto card)
         {
             bool ash = card.operational_type == "specialized_lab";
+            bool presse = card.operational_type == "press_house";
             locuteurPose = false;
             bulleLieutenant = null;
             string feu = CurrentLab?.cook_stage_band, etagere = CurrentPrecursors?.stock_band, produit = CurrentStorage?.product_band;
             bool delegue = ApprovisionnementDelegue(CurrentTaskCategories);
             string cause = CurrentPrecursors?.cook_blocker;
-            GesteDuPupitreAffiche = GesteSelonLEtat(feu, etagere, produit, delegue, cause);
-            SecondGesteAffiche = SecondGeste(feu, etagere, produit, delegue, cause);
-            PoserLeGeste(GesteDuPupitreAffiche, ash, avecReplique: true);
-            PoserLeGeste(SecondGesteAffiche, ash, avecReplique: false);   // une seule voix par état : celle du premier geste
+            // La montée ne se lit que sur un `lab` : raffinerie et presse gardent leur fiche.
+            string montee = null;
+            if (card.operational_type == "lab") montee = card.equipment_upgrade_state;
+            GesteDuPupitreAffiche = GesteSelonLEtat(feu, etagere, produit, delegue, cause, montee);
+            SecondGesteAffiche = SecondGeste(feu, etagere, produit, delegue, cause, montee);
+            PoserLeGeste(GesteDuPupitreAffiche, ash, presse, avecReplique: true);
+            PoserLeGeste(SecondGesteAffiche, ash, presse, avecReplique: false);   // une seule voix par état : celle du premier geste
+            if (feu == "IDLE" || feu == "DONE") AddAuRepos(card, etagere, delegue, cause, montee);
+            // D1 — cuisson non lue : l'état n'appelle aucun geste, la ligne dit pourquoi (sinon `case Allumer` la pose). En travaux, `lab/:id`
+            // répond 404 : ce n'est pas une substance attendue, et « Mise en place » dit déjà l'état.
+            if (card.operational && GesteDuPupitreAffiche == GesteDuPupitre.Aucun && string.IsNullOrEmpty(CurrentLab?.substance_type))
+                AddLigneSubstanceIndisponible();
         }
 
-        private void PoserLeGeste(GesteDuPupitre geste, bool ash, bool avecReplique)
+        private static bool SecondaireManque(string cause) => cause == "THALMITE" || cause == "GARNET_SALT";
+
+        /// <summary>Palier C1 — au repos, après les gestes : les lignes de secondaires (quelle que soit `cook_blocker`), la phrase
+        /// d'ingrédient manquant si aucune ne parle à sa place, puis la ligne d'arrêt.</summary>
+        private void AddAuRepos(BuildingCardDto card, string etagere, bool delegue, string cause, string montee)
+        {
+            int lignes = 0;
+            string besoin = card.secondary_precursors_need;
+            if (!delegue && (besoin == "NOW" || besoin == "AFTER_UPGRADE" && montee == "IN_PROGRESS"))
+                lignes = AddSecondaires(CurrentPrecursors?.secondary_precursors);
+            if (SecondaireManque(cause) && lignes == 0)
+            {
+                // « pas de la matière première » n'est vrai que sans geste sur le primaire à côté.
+                if (GesteDuPupitreAffiche == GesteDuPupitre.IngredientManquant || SecondGesteAffiche == GesteDuPupitre.IngredientManquant)
+                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.manque_un_ingredient",
+                        "Au repos\u00A0: il manque un ingrédient, pas de la matière première."));
+                else
+                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.manque_un_ingredient",
+                        "Il manque un ingrédient avant de rallumer."), aLaLigne: true);
+            }
+            if (montee == "IN_PROGRESS")
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.labo_a_l_arret",
+                    "Le labo est à l’arrêt\u00A0: on améliore l’équipement."), aLaLigne: true);
+        }
+
+        /// <summary>Une ligne par secondaire qui ne suffit pas : « en route », sinon son bouton et son prix servi. Rend le nombre posé.
+        /// `null` (pile antérieure) se lit comme une liste vide.</summary>
+        private int AddSecondaires(SecondaryPrecursorDto[] secondaires)
+        {
+            if (secondaires == null) return 0;
+            int lignes = 0;
+            foreach (SecondaryPrecursorDto s in secondaires)
+            {
+                if (s == null || s.enough_for_batch) continue;
+                lignes++;
+                if (s.has_pending_order)
+                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.ingredient_en_route",
+                        "{ingredient}\u00A0: en route", new System.Collections.Generic.Dictionary<string, string>
+                            { { "ingredient", NomDuSecondaire(s.precursor_type) } },
+                        "ingredient"));
+                else
+                    AddCommande("commander_" + s.precursor_type?.ToLowerInvariant(), s.precursor_type, s.order_cost_cents_for_ten_units);
+            }
+            return lignes;
+        }
+
+        private static string NomDuSecondaire(string precursorType)
+        {
+            switch (precursorType)
+            {
+                case "THALMITE": return Bande("precursor", "THALMITE", "Thalmite");
+                case "GARNET_SALT": return Bande("precursor", "GARNET_SALT", "Sel de grenat");
+                default: return MafiaCleanCity.I18n.Repli.Type(precursorType);
+            }
+        }
+
+        /// <summary>Le bouton d'une commande de `UnitesDuPupitre` et son prix. Prix exacts (ruling 22/12) : le montant SERVI avant le
+        /// geste ; sans lui, pas de bouton — jamais un débit non annoncé. Rend vrai quand le bouton est posé.</summary>
+        private bool AddCommande(string idStable, string precurseur, string prixCents)
+        {
+            string montant = MafiaCleanCity.Shell.Argent.Servi(prixCents);
+            if (montant == null)
+            {
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.prix_indisponible",
+                    "Le prix n’est pas arrivé. Pas de commande sans prix.", null));
+                return false;
+            }
+            HabillerLeGeste(AddActionButton(actionBar, idStable, CommanderLabel(precurseur),
+                () => StartCoroutine(OrderPrecursor(precurseur, UnitesDuPupitre))));
+            AddLigneDuGeste("Bloc", PhraseDuPrix(montant));
+            return true;
+        }
+
+        private void AddLigneSubstanceIndisponible() =>
+            AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.substance_indisponible",
+                "La substance n’est pas arrivée. On ne cuit pas à l’aveugle.", null));
+
+        private void PoserLeGeste(GesteDuPupitre geste, bool ash, bool presse, bool avecReplique)
         {
             switch (geste)
             {
                 case GesteDuPupitre.Commander:
-                {
-                    string precurseur = CurrentPrecursors.precursor_type;
-                    // prix exacts (ruling 22/12) : le montant SERVI avant le geste ; sans lui, pas de bouton — jamais un débit non annoncé
-                    string montant = MafiaCleanCity.Shell.Argent.Servi(CurrentPrecursors.order_cost_cents_for_ten_units);
-                    if (montant == null)
-                    {
-                        AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.prix_indisponible",
-                            "Le prix n’est pas arrivé. Pas de commande sans prix.", null));
-                        break;
-                    }
-                    HabillerLeGeste(AddActionButton(actionBar, "commander", CommanderLabel(precurseur),
-                        () => StartCoroutine(OrderPrecursor(precurseur, UnitesDuPupitre))));
-                    AddLigneDuGeste("Bloc", PhraseDuPrix(montant));
-                    AddLigneDuGeste("Bloc", Cle("bloc", "il en faut avant de rallumer"));
+                    if (AddCommande("commander", CurrentPrecursors.precursor_type, CurrentPrecursors.order_cost_cents_for_ten_units))
+                        AddLigneDuGeste("Bloc", Cle("bloc", "il en faut avant de rallumer"));
                     break;
-                }
                 case GesteDuPupitre.ApprovisionnementDelegue:
                     // ② lot 3 (cadre 44) : AUCUN bouton — la commande est au lieutenant ; le joueur sait où reprendre la main. La ligne
                     // « l'approvisionnement · J11 » de la maquette attend la bulle du lieutenant (et « J11 » n'est porté par aucun champ).
-                    if (avecReplique) AddReplique(Cle("replique",
+                    // Secondaire manquant : « je commande quand il faut » n'est vrai que si un acheteur est servi (`hold` non vide).
+                    if (avecReplique && (!SecondaireManque(CurrentPrecursors?.cook_blocker)
+                                         || !string.IsNullOrEmpty(CurrentPrecursors?.delegated_supply?.hold))) AddReplique(Cle("replique",
                         "«\u00A0L’approvisionnement, c’est moi maintenant — vous me l’avez confié. Je commande quand il faut.\u00A0»"));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Vous ne passez plus les commandes vous-même."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Reprendre la main se fait depuis la Famille, pas depuis le labo."));
                     break;
                 case GesteDuPupitre.Allumer:
+                    if (string.IsNullOrEmpty(CurrentLab?.substance_type))
+                    {
+                        AddLigneSubstanceIndisponible();
+                        break;
+                    }
                     if (ash)
                     {
                         if (avecReplique) AddReplique(Cle("replique", "«\u00A0L’étagère est refaite. Dites-moi combien de passes, et j’allume.\u00A0»"));
                         AddRefiningPassesSelector(actionBar);
                     }
-                    HabillerLeGeste(AddActionButton(actionBar, "allumer_le_feu", Cle("action", "Allumer le feu"),
+                    HabillerLeGeste(AddActionButton(actionBar, "allumer_le_feu",
+                        presse ? Cle("action", "Lancer la presse") : Cle("action", "Allumer le feu"),
                         () => StartCoroutine(ash ? StartCookAsh() : StartCook())));
                     if (ash) AddLigneDuGeste("Bloc", Cle("bloc", "ça consomme un lot de lys de verre"));
                     break;
-                case GesteDuPupitre.IngredientManquant:
-                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.manque_un_ingredient",
-                        "Au repos\u00A0: il manque un ingrédient, pas de la matière première."));
-                    break;
                 case GesteDuPupitre.EnCuisson:
                     AddReplique(Cle("replique", "«\u00A0Ça monte comme il faut. Si j’ouvre maintenant, je perds tout.\u00A0»"));
-                    AddReplique(Cle("replique", "— et ne me lancez pas une deuxième cuve tant que celle-là tourne."));
+                    AddReplique(presse ? Cle("replique", "— et ne me lancez pas une deuxième presse tant que celle-là tourne.")
+                        : Cle("replique", "— et ne me lancez pas une deuxième cuve tant que celle-là tourne."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Rien à faire ici."));
                     AddLigneDuGeste("Bloc", Cle("bloc", "Repassez quand ce sera tiré"));
                     break;
@@ -2779,7 +3252,11 @@ namespace MafiaCleanCity.Operational
                         "«\u00A0C’est tiré. Ça ne peut pas dormir ici — chaque nuit que ça reste, c’est une nuit de trop.\u00A0»"));
                     // L'Ash s'arrête ICI : le back l'enverrait au coin, où il ne se vend jamais.
                     if (ash)
-                        AddLigneDuGeste("Bloc", Cle("bloc", "Ça ne se vend pas dans la rue. On prend rendez-vous."));
+                    {
+                        // Hors du Verre, on ne prend pas rendez-vous : le bloc de vente dit où (Ash §4.2). Liste non lue : la ligne reste.
+                        if (!LaboHorsDuVerre(CurrentCard?.building))
+                            AddLigneDuGeste("Bloc", Cle("bloc", "Ça ne se vend pas dans la rue. On prend rendez-vous."));
+                    }
                     else if (EtatDesCoins == EtatCoins.Aucun)
                         AddLigneDuGeste("Bloc", Cle("bloc", "Vous n’avez pas de coin de vente où l’envoyer."));
                     else
@@ -2853,7 +3330,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Une ligne de texte du geste (bloc ou réplique) sous la barre d'actions.</summary>
-        private void AddLigneDuGeste(string nom, string texte, Transform parent = null)
+        private void AddLigneDuGeste(string nom, string texte, Transform parent = null, bool aLaLigne = false)
         {
             if (parent == null) parent = actionBar;
             TextMeshProUGUI t = NewText(nom, parent, texte, 13, TextAlignmentOptions.Left);
@@ -2861,6 +3338,10 @@ namespace MafiaCleanCity.Operational
             if (nom == "Replique")
             {
                 t.fontStyle = FontStyles.Italic;
+                aLaLigne = true;
+            }
+            if (aLaLigne)
+            {
                 t.textWrappingMode = TextWrappingModes.Normal;
                 t.overflowMode = TextOverflowModes.Overflow;
             }
@@ -2876,7 +3357,7 @@ namespace MafiaCleanCity.Operational
         // on an idle grow_house (no active grow). More-vs-buy: planting is cheap-but-slow-and-hot vs ordering precursors.
         private void AddPlantSelector(Transform parent)
         {
-            string label = NewSectionLabel(parent, "PLANTER — choisir une culture");
+            string label = NewSectionLabel(parent, Cle("bloc", "PLANTER — choisir une culture"));
             TrackText(null, label);
 
             GameObject row = NewUI("PlantSelectorRow", parent);
@@ -2912,63 +3393,6 @@ namespace MafiaCleanCity.Operational
             SetSelectedPrecursor(GrowablePrecursors[next]);
         }
 
-        // Phase-4 vector #4: the dispatch vehicle selector (choose foot/bike/car). Three controls on one row:
-        //   [< Vehicle] [<worded vehicle>] [Vehicle >]
-        // SERVER-AUTHORITATIVE: the selector cycles ONLY through the card's available_vehicles set — a LOCKED vehicle
-        // (bike/car without an operational hub) is never reachable; the worded value never shows a locked mode. The
-        // server is the final authority (a not-unlocked vehicle → 422). The vehicle is WORDED (Foot / Bike / Car) — no
-        // raw speed leaks (R2.2). If only FOOT is unlocked, the cycle is a no-op (a single-member set).
-        private void AddVehicleSelector(Transform parent, BuildingCardDto card)
-        {
-            VehicleSelectorShown = true;
-            // Pin the selection to an unlocked vehicle (defensive — if the previously-selected vehicle is no longer
-            // unlocked, e.g. the hub went non-operational, snap back to FOOT which is always available).
-            string[] unlocked = (card.available_vehicles != null && card.available_vehicles.Length > 0)
-                ? card.available_vehicles
-                : new[] { "FOOT" };
-            if (System.Array.IndexOf(unlocked, SelectedVehicle) < 0) SelectedVehicle = unlocked[0];
-
-            string label = NewSectionLabel(parent, "ENVOYER UN VÉHICULE (soumis au relais)");
-            TrackText(null, label);
-
-            GameObject row = NewUI("VehicleSelectorRow", parent);
-            HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 8;
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
-            AddLayoutElement(row, minHeight: 32, flexibleHeight: 0);
-
-            // The cycle is enabled only when more than one vehicle is unlocked (a single-member foot-only set is fixed).
-            bool multi = unlocked.Length > 1;
-            Button prev = AddActionButton(row.transform, "vehicule_precedent", "< Vehicle", () => CycleVehicle(-1, unlocked));
-            SetButtonInteractable(prev, multi);
-
-            string vehicleWord = VehicleLabel(SelectedVehicle);
-            TextMeshProUGUI vehText = NewText("VehicleSelectorValue", row.transform, vehicleWord, 15, TextAlignmentOptions.Center);
-            vehText.color = AccentMild;
-            vehText.fontStyle = FontStyles.Bold;
-            AddLayoutElement(vehText.gameObject, minWidth: 110, flexibleWidth: 0);
-            TrackText(vehText, vehicleWord);
-
-            Button next = AddActionButton(row.transform, "vehicule_suivant", "Vehicle >", () => CycleVehicle(1, unlocked));
-            SetButtonInteractable(next, multi);
-        }
-
-        // Cycle the selected vehicle within the UNLOCKED set (server-authoritative — a locked vehicle is never reachable).
-        // Re-renders the actions via SetSelectedVehicle so the worded vehicle value updates.
-        private void CycleVehicle(int delta, string[] unlocked)
-        {
-            if (unlocked == null || unlocked.Length == 0) return;
-            int idx = System.Array.IndexOf(unlocked, SelectedVehicle);
-            if (idx < 0) idx = 0;
-            int n = unlocked.Length;
-            int nextIdx = ((idx + delta) % n + n) % n;
-            SetSelectedVehicle(unlocked[nextIdx]);
-        }
-
         // Phase-5 vector #5a: the deposit/withdraw amount selector (choose how much clean cash to move). Three controls on
         // one row:  [- Amount] [<worded size band>] [+ Amount]
         // The amount shows its step word (Pocket / Small / Medium / Large) and the exact amount that will be sent
@@ -2976,7 +3400,7 @@ namespace MafiaCleanCity.Operational
         // — the UI does NOT pre-decide; it surfaces the server verdict on the action.
         private void AddTransferAmountSelector(Transform parent)
         {
-            string label = NewSectionLabel(parent, "MONTANT DU TRANSFERT — la banque a le dernier mot");
+            string label = NewSectionLabel(parent, Cle("bloc", "MONTANT DU TRANSFERT — la banque a le dernier mot"));
             TrackText(null, label);
 
             GameObject row = NewUI("TransferAmountRow", parent);
@@ -2992,7 +3416,7 @@ namespace MafiaCleanCity.Operational
             int idx = System.Array.IndexOf(TransferAmountStepsCents, TransferAmountCents);
             if (idx < 0) idx = 1; // default → "Small" ($10k) if the current value is off-grid (defensive).
 
-            Button minus = AddActionButton(row.transform, "montant_moins", "- Amount", () => CycleTransferAmount(-1));
+            Button minus = AddActionButton(row.transform, "montant_moins", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.montant_moins", "- Montant"), () => CycleTransferAmount(-1));
             SetButtonInteractable(minus, idx > 0);
 
             string amountWord = LigneMontantDuTransfert(TransferAmountCents);
@@ -3002,7 +3426,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(amountText.gameObject, minWidth: 110, flexibleWidth: 0);
             TrackText(amountText, amountWord);
 
-            Button plus = AddActionButton(row.transform, "montant_plus", "+ Amount", () => CycleTransferAmount(1));
+            Button plus = AddActionButton(row.transform, "montant_plus", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.montant_plus", "+ Montant"), () => CycleTransferAmount(1));
             SetButtonInteractable(plus, idx < TransferAmountStepsCents.Length - 1);
         }
 

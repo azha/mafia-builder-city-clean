@@ -27,6 +27,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   S6  relecture ratée ⇒ rien ne part, la phrase le dit, le bouton reste et le verrou retombe
     //   S7  refus ⇒ la raison servie suit la phrase, et la fiche est relue quand même
     //   S8  toucher en état « aucun coin » (relecture concurrente) ⇒ relus, jamais de plantage
+    //   S9  raffinerie CHARGÉE : cuisson et coins lus, et « Allumer le feu » envoie la substance SERVIE
     [Category("FicheBatiment")]
     public class FaireSortirPlayModeTests
     {
@@ -44,12 +45,14 @@ namespace MafiaCleanCity.CityMap.Tests
         private string corpsDeLaFiche;     // écrit avant l'écoute : `Recu` tourne hors du fil principal
         private string corpsDesCoins;      // null ⇒ 503
         private string refusDeLEnvoi;      // null ⇒ 201
+        private string corpsDuLab;
 
         [SetUp]
         public void SetUp()
         {
             I18nCatalog.Oublier(); Libelle.RemettreLesCompteurs();
             corpsDesCoins = null; refusDeLEnvoi = null;
+            corpsDuLab = Data("{\"building\":\"b-lab\",\"substance_type\":\"BRINDLE\",\"cook_stage_band\":\"DONE\"}");
             lock (recues) recues.Clear();
         }
 
@@ -65,10 +68,10 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ----- l'écouteur local
 
-        private string DemarrerLeBack()
+        private string DemarrerLeBack(string type = "lab")
         {
             LogAssert.ignoreFailingMessages = true;   // des 503 sont servis exprès
-            corpsDeLaFiche = Data(JsonUtility.ToJson(Carte("lab")));
+            corpsDeLaFiche = Data(JsonUtility.ToJson(Carte(type)));
             var l = new TcpListener(IPAddress.Loopback, 0);
             l.Start();
             int port = ((IPEndPoint)l.LocalEndpoint).Port;
@@ -99,7 +102,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 switch (route)
                 {
                     case "GET /v1/operational/building/b-lab": reponse = corpsDeLaFiche; break;
-                    case "GET /v1/operational/lab/b-lab": reponse = Data("{\"building\":\"b-lab\",\"cook_stage_band\":\"DONE\"}"); break;
+                    case "GET /v1/operational/lab/b-lab": reponse = corpsDuLab; break;
+                    case "POST /v1/operational/lab/b-lab/cook": statut = 201; reponse = Data("{\"cook_session_id\":\"k\"}"); break;
                     case "GET /v1/operational/storage/b-lab": reponse = Data("{\"building\":\"b-lab\",\"product_band\":\"MEDIUM\"}"); break;
                     case "GET /v1/operational/dealers": statut = corpsDesCoins == null ? 503 : 200; reponse = corpsDesCoins ?? ""; break;
                     case "POST /v1/operational/distribution/dispatch":
@@ -145,7 +149,7 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetToken("jeton-de-test");
             fiche.BuildingId = "b-lab";
             fiche.RendrePourTest(Carte(type), new StorageDto { building = "b-lab", product_band = "MEDIUM" },
-                new LabCookDto { building = "b-lab", cook_stage_band = "DONE" },
+                new LabCookDto { building = "b-lab", substance_type = type == "specialized_lab" ? "ASH" : "BRINDLE", cook_stage_band = "DONE" },
                 new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "LOW", precursor_type = "PYRALIN" }, coins: coins);
             return (fiche, host.transform);
         }
@@ -277,6 +281,22 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return Attendre(() => Relectures() > 0 && fiche.CardLoaded, "la relecture");
             CollectionAssert.AreEqual(new[] { "GET /v1/operational/dealers", EnvoiAttendu }, Recues().Take(2).ToArray());
             Assert.IsNotNull(Bouton(r));
+        }
+
+        [UnityTest]
+        public IEnumerator S9_Raffinerie_CuissonEtCoinsLus_LAllumageEnvoieLaSubstanceServie()
+        {
+            corpsDuLab = Data("{\"building\":\"b-lab\",\"substance_type\":\"CRICK\",\"cook_stage_band\":\"IDLE\"}");
+            corpsDesCoins = DeuxCoins;
+            var (fiche, r) = Rendre(null, "refinery", DemarrerLeBack("refinery"));
+            yield return fiche.LoadBuilding("b-lab");
+            yield return null;   // la barre d'actions du rendu d'avant est détruite en fin de trame
+            CollectionAssert.Contains(Recues(), "GET /v1/operational/lab/b-lab", "une raffinerie lit sa cuisson");
+            CollectionAssert.Contains(Recues(), "GET /v1/operational/dealers", "une raffinerie lit les coins de vente");
+
+            r.GetComponentsInChildren<Button>(true).Single(b => b.name == "Action_allumer_le_feu").onClick.Invoke();
+            yield return Attendre(() => Relectures() > 1 && fiche.CardLoaded, "la relecture après l'allumage");
+            CollectionAssert.AreEqual(new[] { "POST /v1/operational/lab/b-lab/cook {\"substance\":\"CRICK\"}" }, Envois());
         }
 
         [UnityTest]

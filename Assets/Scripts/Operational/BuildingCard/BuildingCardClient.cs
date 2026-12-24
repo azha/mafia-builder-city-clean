@@ -206,10 +206,12 @@ namespace MafiaCleanCity.Operational
                 done);
         }
 
-        /// <summary>POST /v1/operational/lab/:id/cook — start a Brindle cook (empty body; lab id is the path param).</summary>
-        public IEnumerator StartCook(string labBuildingId, string bearer, Action<ActionOutcome> done)
+        /// <summary>POST /v1/operational/lab/:id/cook { substance } — start a cook; `substance` is the value served by `lab/:id`
+        /// (the back lowercases it; lab id is the path param).</summary>
+        public IEnumerator StartCook(string labBuildingId, string substance, string bearer, Action<ActionOutcome> done)
         {
-            return Post(Url($"lab/{labBuildingId}/cook"), "{}", bearer,
+            string body = JsonUtility.ToJson(new CookRequestDto { substance = substance });
+            return Post(Url($"lab/{labBuildingId}/cook"), body, bearer,
                 json => JsonUtility.FromJson<CookEnvelope>(json)?.payload?.data?.cook_session_id,
                 done);
         }
@@ -237,6 +239,15 @@ namespace MafiaCleanCity.Operational
         {
             return Post(Url($"building/{buildingId}/repair"), "{}", bearer,
                 json => JsonUtility.FromJson<RepairEnvelope>(json)?.payload?.data?.repairing == true ? "repairing" : null,
+                done);
+        }
+
+        /// <summary>POST /v1/operational/building/:id/schedule-maintenance — corps vide, sans `emergency` ; le back débite et arme le travail.
+        /// 200 { scheduled: true, cash_cents_after } ; 409 fonds ou état, 404 bâtiment d'un autre.</summary>
+        public IEnumerator ScheduleMaintenance(string buildingId, string bearer, Action<ActionOutcome> done)
+        {
+            return Post(Url($"building/{buildingId}/schedule-maintenance"), "{}", bearer,
+                json => JsonUtility.FromJson<MaintenanceEnvelope>(json)?.payload?.data?.scheduled == true ? "scheduled" : null,
                 done);
         }
 
@@ -268,28 +279,6 @@ namespace MafiaCleanCity.Operational
         {
             return Post(Url($"building/{buildingId}/upgrade-hub-tier"), "{}", bearer,
                 json => JsonUtility.FromJson<UpgradeHubTierEnvelope>(json)?.payload?.data?.upgraded == true ? "upgraded" : null,
-                done);
-        }
-
-        /// <summary>
-        /// POST /v1/operational/distribution/dispatch { from_building_id, to_building_id, cargo_grams, vehicle_type } —
-        /// dispatch a courier with the CHOSEN vehicle (foot/bike/car). 201 { courier_id, route_id, shift_id }. The vehicle
-        /// is server-authoritatively gated: bike/car require an OPERATIONAL distribution_hub (else 422 — "vehicle not
-        /// unlocked"); a roster at the cap → 409 OVER_CAPACITY; insufficient source product / same building → 409; a bad
-        /// building → 404 (well-formed errors mapped to a readable msg). The cargo grams / raw cap NEVER surface (R2.2).
-        /// </summary>
-        public IEnumerator Dispatch(string fromBuildingId, string toBuildingId, int cargoGrams, string vehicleType,
-            string bearer, Action<ActionOutcome> done)
-        {
-            string body = JsonUtility.ToJson(new DispatchRequestDto
-            {
-                from_building_id = fromBuildingId,
-                to_building_id = toBuildingId,
-                cargo_grams = cargoGrams,
-                vehicle_type = vehicleType,
-            });
-            return Post(Url("distribution/dispatch"), body, bearer,
-                json => JsonUtility.FromJson<DispatchEnvelope>(json)?.payload?.data?.courier_id,
                 done);
         }
 
@@ -377,13 +366,56 @@ namespace MafiaCleanCity.Operational
         /// <summary>
         /// POST /v1/operational/appointment/:id/honor (empty body) — honor a SCHEDULED appointment: sell the Ash present at
         /// its venue at the luxury margin × purity multiplier → HONORED. 200 { honored: true }. EXPIRED / already HONORED /
-        /// no Ash at the venue → 409 (well-formed errors mapped to a readable msg). The raw cents NEVER cross the wire (R2.2).
+        /// no Ash at the venue → 409 (well-formed errors mapped to a readable msg). Le montant crédité → `ActionOutcome.RecuCents`.
         /// </summary>
         public IEnumerator HonorAppointment(string appointmentId, string bearer, Action<ActionOutcome> done)
         {
+            long recu = 0;
             return Post(Url($"appointment/{appointmentId}/honor"), "{}", bearer,
-                json => JsonUtility.FromJson<HonorAppointmentEnvelope>(json)?.payload?.data?.honored == true ? "honored" : null,
-                done);
+                json =>
+                {
+                    HonorAppointmentResultDto d = JsonUtility.FromJson<HonorAppointmentEnvelope>(json)?.payload?.data;
+                    recu = d?.payout_cents ?? 0;
+                    return d?.honored == true ? "honored" : null;
+                },
+                issue =>
+                {
+                    issue.RecuCents = recu > 0 ? recu.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+                    done?.Invoke(issue);
+                });
+        }
+
+        /// <summary>GET /v1/operational/appointments — les lieux de vente, leur rendez-vous en cours et le prix. onErr sur tout le
+        /// reste, corps incomplet compris : une liste non lue n'est pas une liste vide.</summary>
+        public IEnumerator GetAppointments(string bearer, Action<AshAppointmentsDto> onOk, Action<long, string> onErr)
+        {
+            using (UnityWebRequest req = UnityWebRequest.Get(Url("appointments")))
+            {
+                MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
+                MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
+                yield return req.SendWebRequest();
+
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    AshAppointmentsDto dto = null;
+                    try { dto = LireVentesAsh(req.downloadHandler.text); }
+                    catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
+
+                    if (dto == null) { onErr?.Invoke(req.responseCode, "empty appointments payload"); yield break; }
+                    onOk?.Invoke(dto);
+                }
+                else
+                {
+                    onErr?.Invoke(req.responseCode, ReadableError(req));
+                }
+            }
+        }
+
+        /// <summary>Le corps brut de la liste → le DTO ; null si une des deux clés manque (« labo hors glass » s'en déduirait). Pur.</summary>
+        public static AshAppointmentsDto LireVentesAsh(string corps)
+        {
+            if (corps == null || !corps.Contains("\"venues\"") || !corps.Contains("\"glass_district_names\"")) return null;
+            return JsonUtility.FromJson<AshAppointmentsEnvelope>(corps)?.payload?.data;
         }
 
         /// <summary>
@@ -476,14 +508,24 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>POST /v1/operational/grow-house/:id/send-harvest { to_building_id } — toute la récolte du type que consomme la
+        /// destination part, sur-le-champ et sans frais.</summary>
+        public IEnumerator SendHarvest(string growHouseId, string toBuildingId, string bearer, Action<ActionOutcome> done)
+        {
+            string body = JsonUtility.ToJson(new SendHarvestRequestDto { to_building_id = toBuildingId });
+            return Post(Url($"grow-house/{growHouseId}/send-harvest"), body, bearer,
+                json => JsonUtility.FromJson<SendHarvestEnvelope>(json)?.payload?.data?.to_building_id,
+                done);
+        }
+
         // ----------------------------------------------------------- wallet (affordability gate)
 
         /// <summary>
-        /// GET /v1/economy/wallet — the player's qualitative wallet band (REUSE the economy projection; §11). Read only
-        /// to gate the Repair button's affordability (repair_cost band vs wallet band — never raw cents; R2.2). onOk
-        /// with the band string on 2xx; onErr otherwise (a wallet read failure leaves the gate conservative).
+        /// GET /v1/economy/wallet — the player's wallet (REUSE the economy projection; §11): `wallet_band` gates the Repair /
+        /// upgrade buttons (band vs band), `cash_cents` (exact) is compared to a served price. onOk with the DTO on 2xx; onErr
+        /// otherwise.
         /// </summary>
-        public IEnumerator GetWalletBand(string bearer, Action<string> onOk, Action<long, string> onErr)
+        public IEnumerator GetWallet(string bearer, Action<WalletDto> onOk, Action<long, string> onErr)
         {
             string url = $"{BaseUrl.TrimEnd('/')}/v1/economy/wallet";
             using (UnityWebRequest req = UnityWebRequest.Get(url))
@@ -494,11 +536,11 @@ namespace MafiaCleanCity.Operational
 
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    string band = null;
-                    try { band = JsonUtility.FromJson<WalletEnvelope>(req.downloadHandler.text)?.payload?.data?.wallet_band; }
+                    WalletDto wallet = null;
+                    try { wallet = JsonUtility.FromJson<WalletEnvelope>(req.downloadHandler.text)?.payload?.data; }
                     catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                    if (string.IsNullOrEmpty(band)) { onErr?.Invoke(req.responseCode, "empty wallet payload"); yield break; }
-                    onOk?.Invoke(band);
+                    if (wallet == null) { onErr?.Invoke(req.responseCode, "empty wallet payload"); yield break; }
+                    onOk?.Invoke(wallet);
                 }
                 else
                 {
@@ -526,6 +568,7 @@ namespace MafiaCleanCity.Operational
                 : !string.IsNullOrEmpty(m.upgrade_cost_cents) ? m.upgrade_cost_cents : m.order_cost_cents;
             issue.DebitCents = string.IsNullOrEmpty(debit) ? null : debit;
             issue.SoldeApresCents = string.IsNullOrEmpty(m.cash_cents_after) ? null : m.cash_cents_after;
+            issue.InjecteCents = string.IsNullOrEmpty(m.injected_cents) ? null : m.injected_cents;
         }
 
         /// <summary>Le corps brut de la fiche → le DTO ; `TypesOuvrablesServis` = `convertible_types` est dans le corps (forme G). Pur.</summary>
@@ -535,6 +578,7 @@ namespace MafiaCleanCity.Operational
             if (dto != null)
             {
                 dto.TypesOuvrablesServis = corps != null && corps.Contains("\"convertible_types\"");
+                dto.PousseServie = corps != null && corps.Contains("\"grow_session\"");
                 dto.CoutsDOuverture = MafiaCleanCity.I18n.VariablesDeRefus.LireObjetPlat(corps, "conversion_cost_cents_by_type");
             }
             return dto;

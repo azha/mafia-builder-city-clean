@@ -150,7 +150,41 @@ namespace MafiaCleanCity.Operational
         /// <summary>Devis d'entretien en centimes (chaîne), vrai au jour de jeu de la lecture : se montre COLLÉ à l'échéance
         /// (`days_until_maintenance_due`). Absent quand le geste serait refusé ⇒ aucun montant.</summary>
         public string maintenance_cost_cents;
+
+        // ----- montée d'équipement (palier-equipement C1, back @a8711a2c) — absentes d'une pile antérieure
+        public string equipment_upgrade_state;          // AVAILABLE | IN_PROGRESS | AT_MAX | NOT_APPLICABLE
+        public string equipment_upgrade_offline_days;   // jours d'arrêt, en chiffres ; "" hors AVAILABLE
+        public string secondary_precursors_need;        // NOW | AFTER_UPGRADE | NONE
+
+        // ----- RÉCOLTE-FICHE — serre seulement (les deux clés, toujours ensemble) -----
+        public string grow_session;                    // la pousse non terminée, ou null
+        public HarvestStockEntryDto[] harvest_stock;   // les précurseurs cultivables tenus ici, `[]` si aucun
+        /// <summary>Forme G : `grow_session` est-il dans le corps SERVI ? JsonUtility confond absent et nul (`BuildingCardClient.LireFiche`).</summary>
+        public bool PousseServie { get; set; }
     }
+
+    [Serializable]
+    public class HarvestStockEntryDto
+    {
+        public string precursor_type;   // en MAJUSCULES (`LULL_RESIN`)
+        public string stock_band;       // bande de la somme, jamais la quantité
+        /// <summary>`[]` tant que la serre n'est pas en service, ou si aucun bâtiment en service ne s'en sert.</summary>
+        public HarvestDestinationDto[] destinations;
+    }
+
+    [Serializable]
+    public class HarvestDestinationDto
+    {
+        public string building;              // uuid — le `to_building_id` de l'envoi
+        public BuildingNameI18nDto name_i18n;
+    }
+
+    // POST /v1/operational/grow-house/:id/send-harvest { to_building_id } → { precursor_type, to_building_id, stock_band } (200).
+    // `stock_band` est la bande de la DESTINATION après l'envoi.
+    [Serializable] public class SendHarvestRequestDto { public string to_building_id; }
+    [Serializable] public class SendHarvestResultDto { public string precursor_type; public string to_building_id; public string stock_band; }
+    [Serializable] public class SendHarvestEnvelope { public SendHarvestResultPayload payload; }
+    [Serializable] public class SendHarvestResultPayload { public SendHarvestResultDto data; }
 
     // GET /v1/operational/storage/:id  (COOK buildings only — a lab → BRINDLE, a refinery → CRICK; a non-cook
     //   building → 404). Phase-2b vector #2 (Crick) cold-chain surface:
@@ -186,7 +220,7 @@ namespace MafiaCleanCity.Operational
     public class LabCookDto
     {
         public string building;            // uuid identity
-        public string substance_type;      // BRINDLE (lab) | CRICK (refinery) | ASH (specialized_lab) — résolu au registre
+        public string substance_type;      // BRINDLE (lab) | CRICK (refinery) | HUSH (press_house) | ASH (specialized_lab) — résolu au registre
         public string cook_stage_band;     // IDLE | EARLY | MID | LATE | DONE (production.projection.service.ts:53) — jamais l'horloge brute
         /// <summary>TD-1615 — les passes de la dernière cuisson, en CHAÎNE : "" ou absent = aucune cuisson connue, "0" = zéro passe. Un `int`
         /// confondrait les deux (JsonUtility rend 0 pour une clé absente).</summary>
@@ -196,11 +230,11 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class LabCookEnvelope { public LabCookPayload payload; }
     [Serializable] public class LabCookPayload { public LabCookDto data; }
 
-    // Wallet affordability for the Repair button reuses the EXISTING wallet DTOs from
-    // Dashboard/DashboardDtos.cs (WalletDto/WalletEnvelope/WalletPayload, same namespace
-    // MafiaCleanCity.Operational) — GET /v1/economy/wallet → { wallet_band }. Do NOT re-declare them
-    // here (CS0101 duplicate). Read ONLY to gate Repair affordability qualitatively (repair_cost band
-    // vs wallet band — never raw cents; R2.2).
+    // The wallet read REUSES the EXISTING wallet DTOs from Dashboard/DashboardDtos.cs
+    // (WalletDto/WalletEnvelope/WalletPayload, same namespace MafiaCleanCity.Operational) —
+    // GET /v1/economy/wallet → { cash_cents, wallet_band }. Do NOT re-declare them here (CS0101
+    // duplicate). `wallet_band` gates Repair / upgrades (band vs band); `cash_cents` is compared to
+    // a served price in integer cents (`SoldeInsuffisant`).
 
     [Serializable] public class BuildingCardEnvelope { public BuildingCardPayload payload; }
     [Serializable] public class BuildingCardPayload { public BuildingCardDto data; }
@@ -266,6 +300,11 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class RepairEnvelope { public RepairResultPayload payload; }
     [Serializable] public class RepairResultPayload { public RepairResultDto data; }
 
+    // POST /v1/operational/building/:id/schedule-maintenance → { scheduled: bool } ; `cash_cents_after` se lit par `MontantsServisDto`.
+    [Serializable] public class MaintenanceResultDto { public bool scheduled; }
+    [Serializable] public class MaintenanceEnvelope { public MaintenanceResultPayload payload; }
+    [Serializable] public class MaintenanceResultPayload { public MaintenanceResultDto data; }
+
     // =========================================================================
     // Phase-2c vector #2c (Ash luxury channel) — captured verbatim via curl against the live stack
     // (Tools/OPERATIONAL_CONTRACTS.md §16). Every leaf is a band STRING / a BOOLEAN / a uuid — NEVER a raw scalar
@@ -281,7 +320,9 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/lab/:id/cook  { substance: "ash", refining_passes: <int 0..max> } → { cook_session_id } (201).
     // The Ash cook-start body: the substance + the time↔purity refining-passes lever (more passes = longer cook = higher
-    // purity). The legacy Brindle cook (empty body) keeps using the existing CookRequest path; this is the Ash overload.
+    // purity). The other cooks send `CookRequestDto` (substance only); this is the Ash overload.
+    [Serializable] public class CookRequestDto { public string substance; }   // la valeur SERVIE par `lab/:id`
+
     [Serializable]
     public class AshCookRequestDto
     {
@@ -298,22 +339,37 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/appointment/:id/honor  {} → { honored: true } (200). Honor a SCHEDULED appointment (sells the
     // Ash present at the venue at the luxury margin × purity multiplier → HONORED). 409 if EXPIRED / HONORED / no Ash.
-    [Serializable] public class HonorAppointmentResultDto { public bool honored; }
+    /// <summary>`payout_cents` : ce que la vente a crédité, en centimes (nombre JSON). 0 = absent.</summary>
+    [Serializable] public class HonorAppointmentResultDto { public bool honored; public long payout_cents; }
     [Serializable] public class HonorAppointmentEnvelope { public HonorAppointmentResultPayload payload; }
     [Serializable] public class HonorAppointmentResultPayload { public HonorAppointmentResultDto data; }
 
     // GET /v1/operational/appointment/:id → the qualitative appointment projection (R2.2 — never the raw booked/expires
-    // ticks or grams/cents). status: SCHEDULED | HONORED | EXPIRED ; payout_band: PENDING (scheduled) | NONE (expired) |
+    // ticks or grams). status: SCHEDULED | HONORED | EXPIRED ; payout_band: PENDING (scheduled) | NONE (expired) |
     // MODEST | FAIR | STRONG | PREMIUM (an honored sale's realized purity-premium tier). Captured verbatim (§16).
     [Serializable]
     public class AppointmentDto
     {
         public string appointment_id;  // uuid identity
         public string status;          // SCHEDULED | HONORED | EXPIRED
-        public string payout_band;     // PENDING | NONE | MODEST | FAIR | STRONG | PREMIUM (never raw cents)
+        public string payout_band;     // PENDING | NONE | MODEST | FAIR | STRONG | PREMIUM
+        public long payout_cents;      // servi une fois HONORED, en centimes ; 0 = absent
     }
     [Serializable] public class AppointmentEnvelope { public AppointmentPayload payload; }
     [Serializable] public class AppointmentPayload { public AppointmentDto data; }
+
+    // GET /v1/operational/appointments → les lieux de vente du joueur (bâtiments Glass possédés), chacun avec son rendez-vous
+    // en cours et le montant que `honor` paierait maintenant, plus les noms des quartiers Glass. Chaîne vide = rien.
+    [Serializable]
+    public class AshVenueOfferDto
+    {
+        public string glass_venue_building_id;
+        public string appointment_id;    // le `scheduled` du lieu, "" sinon
+        public string sale_quote_cents;  // centimes, "" sans stock
+    }
+    [Serializable] public class AshAppointmentsDto { public string[] glass_district_names; public AshVenueOfferDto[] venues; }
+    [Serializable] public class AshAppointmentsEnvelope { public AshAppointmentsPayload payload; }
+    [Serializable] public class AshAppointmentsPayload { public AshAppointmentsDto data; }
 
     // =========================================================================
     // Phase-3 vector #3 (grow_house cultivation) — captured verbatim via curl against the live stack
@@ -368,20 +424,8 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class UpgradeHubTierEnvelope { public UpgradeHubTierResultPayload payload; }
     [Serializable] public class UpgradeHubTierResultPayload { public UpgradeHubTierResultDto data; }
 
-    // POST /v1/operational/distribution/dispatch  { from_building_id, to_building_id, cargo_grams, vehicle_type? } →
-    //   201 { courier_id, route_id, shift_id }. Dispatch a courier carrying the source building's product to a destination.
-    // The vehicle_type (foot/bike/car) is SERVER-AUTHORITATIVELY gated: foot is always allowed; bike/car require an
-    // OPERATIONAL distribution_hub (else 422 VALIDATION_FAILED — "vehicle not unlocked"). A roster at the concurrency cap →
-    // 409 RESOURCE_STATE_CONFLICT (OVER_CAPACITY). Insufficient source product / same building → 409; bad building → 404.
-    [Serializable]
-    public class DispatchRequestDto
-    {
-        public string from_building_id;
-        public string to_building_id;
-        public int cargo_grams;
-        public string vehicle_type;   // foot | bike | car (bike/car require an operational hub; the server validates → 422)
-    }
-    // La même route, SANS quantité (« faire sortir », 23/12) : le back choisit ce qui part. Le champ doit être ABSENT du DTO —
+    // POST /v1/operational/distribution/dispatch SANS quantité (« faire sortir », 23/12) : le back choisit ce qui
+    // part. Le champ doit être ABSENT du DTO —
     // `JsonUtility.ToJson` écrirait `cargo_grams: 0`, refusé en 422. Sans `vehicle_type` : à pied.
     [Serializable]
     public class FaireSortirRequestDto
@@ -443,6 +487,10 @@ namespace MafiaCleanCity.Operational
         /// Null quand le back ne les sert pas : l'écran ne montre alors aucun montant.</summary>
         public string DebitCents;
         public string SoldeApresCents;
+        /// <summary>Blanchir : ce qui est parti de la planque (centimes). Ni un débit ni un solde du compte.</summary>
+        public string InjecteCents;
+        /// <summary>Vente d'Ash : ce que `honor` a crédité (centimes). Null quand le back ne le sert pas.</summary>
+        public string RecuCents;
 
         public override string ToString() =>
             $"ActionOutcome(ok={Ok}, http={HttpStatus}, endpoint={Endpoint}, id={ResultId}, msg={Message})";
@@ -456,8 +504,8 @@ namespace MafiaCleanCity.Operational
     /// `acquisition_price_cents`, ouverture = `conversion_cost_cents`, commande de précurseur (② pupitre) =
     /// `order_cost_cents`, réparation = `repair_cost_cents`, montées de palier = `upgrade_cost_cents` (back p4) ; `cash_cents_after` sur toutes.
     /// Dépôt et retrait : `cash_cents_after` et `held_cents_after` (le pot de la banque — ce n'est pas `stash_held_cents`, la planque de ①) ;
-    /// `held_cents_after` est déclaré, la fiche relue dit le pot.</summary>
-    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string repair_cost_cents; public string upgrade_cost_cents; public string cash_cents_after; public string held_cents_after; }
+    /// `held_cents_after` est déclaré, la fiche relue dit le pot. Blanchir : `injected_cents`, parti de la PLANQUE (aucun solde du compte).</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string repair_cost_cents; public string upgrade_cost_cents; public string cash_cents_after; public string held_cents_after; public string injected_cents; }
     [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
     [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }

@@ -222,11 +222,22 @@ namespace MafiaCleanCity.Operational.Tests
             if (carte != null && (EstLeDevis(t, "Réparer", carte.repair_cost_cents)
                 || EstLeDevis(t, "Agrandir le labo", carte.next_tier_upgrade_cost_cents)
                 || EstLeDevis(t, "Agrandir le relais", carte.next_tier_upgrade_cost_cents)
-                || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents))) return true;
+                || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents)
+                || EstLeDevis(t, BuildingCardController.LibelleEntretien, carte.maintenance_cost_cents)
+                || EstLeDevis(t, BuildingCardController.LibelleEntretienMaintenant, carte.maintenance_cost_cents))) return true;
+            // Ash : l'offre de la liste et le montant reçu, par égalité avec la phrase composée
+            if (fiche.CurrentVentesAsh?.venues != null && fiche.CurrentVentesAsh.venues.Any(v =>
+                    MafiaCleanCity.Shell.Argent.Servi(v.sale_quote_cents) is string offre && t == BuildingCardController.PhraseDOffre(offre))) return true;
+            if (fiche.CurrentAppointment?.payout_cents > 0   // 0 = absent : « payé 0 € » n'est pas un montant attendu
+                && MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentAppointment.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture)) is string paye
+                && t == BuildingCardController.PhraseVenteEncaissee(paye)) return true;
             ActionOutcome o = fiche.LastActionOutcome;
+            // la ligne de statut d'une vente d'Ash : sans, puis avec « le prix a changé » (l'offre d'avant n'est plus lisible ici)
+            if (o != null && o.Ok && o.RecuCents != null
+                && (t == BuildingCardController.LigneDeVente(o, o.RecuCents) || t == BuildingCardController.LigneDeVente(o, "0"))) return true;
             return o != null && o.Ok && o.SoldeApresCents != null
                 && (t == BuildingCardController.LigneDeCommande(o)
-                    || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie" }
+                    || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie", BuildingCardController.PhraseEntretienProgramme }
                         .Any(succes => t == BuildingCardController.LigneDAction(o, succes, "")));
         }
 
