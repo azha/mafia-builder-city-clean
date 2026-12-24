@@ -1761,21 +1761,23 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>Formatage GÉNÉRIQUE d'un littéral de domaine back (ex. "PYRALIN",
-        /// "VERDANT_ROOT_EXTRACT") en titre lisible — PAS une table de noms par précurseur
-        /// (aucune mesurée au-delà de "PYRALIN"→"Pyralin"). Transforme les soulignés en espaces et
-        /// met chaque mot en casse Titre. NON confirmé sur un nom à plusieurs mots — seule la
-        /// forme à un mot (Pyralin) est réellement mesurée.</summary>
+        /// <summary>Le nom du précurseur : la clé servie `building.precursor.&lt;type&gt;`, repli au FR servi (atelier 39). Même règle que
+        /// `LaSuite.NomDuPrecurseur` (Shell, que cette assembly ne référence pas). Absent : « ? » ; hors domaine : « — », jamais la valeur brute.</summary>
         public static string TitreLisible(string type)
         {
-            if (string.IsNullOrEmpty(type)) return "?";
-            string[] mots = type.Split('_');
-            for (int i = 0; i < mots.Length; i++)
+            if (string.IsNullOrWhiteSpace(type)) return "?";
+            string repli;
+            switch (type.Trim().ToLowerInvariant())
             {
-                if (mots[i].Length == 0) continue;
-                mots[i] = char.ToUpperInvariant(mots[i][0]) + mots[i].Substring(1).ToLowerInvariant();
+                case "pyralin": repli = "Pyralin"; break;
+                case "thalmite": repli = "Thalmite"; break;
+                case "garnet_salt": repli = "Sel de grenat"; break;
+                case "verdant_root_extract": repli = "Racine verdoyante"; break;
+                case "lull_resin": repli = "Résine de lull"; break;
+                case "glass_lily": repli = "Lys de verre"; break;
+                default: return "—";
             }
-            return string.Join(" ", mots);
+            return Libelle.ParValeur("building", "precursor", type, repli);
         }
     }
 

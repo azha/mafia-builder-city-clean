@@ -559,6 +559,8 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.AreEqual("l", choisi?.building, "raffinerie listée AVANT : " + labo + " l'emporte");
                 CollectionAssert.AreEqual(new[] { "lt-l" }, choisi.lieutenant_ids, "les lieutenants sont ceux du bâtiment choisi");
             }
+            Assert.AreEqual("l", ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("p", "press_house"), Site("l", "lab") })?.building,
+                "presse listée AVANT : le labo l'emporte");
             Assert.IsNull(ChaineDApproScreenController.BatimentQuiCuisine(new[] { Site("g", "grow_house") }), "grow_house seul : rien ne cuisine");
         }
 
