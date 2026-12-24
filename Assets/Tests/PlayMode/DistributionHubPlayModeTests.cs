@@ -237,12 +237,28 @@ namespace MafiaCleanCity.Operational.Tests
             Debug.Log($"[DistributionHubE2E] non-hub control — type={card.operational_type} hub_tier={card.hub_tier_band} roster={card.roster_band}");
         }
 
+        // Navigateur de shell FACTICE (patron de ConflitScreenPlayModeTests) : il monte le locataire demandé et le garde.
+        private class FauxNavigateur : MonoBehaviour, MafiaCleanCity.Shell.IShellNavigator
+        {
+            public MonoBehaviour Monte;
+            public T MonterLocataireEnSurimpression<T>() where T : MonoBehaviour, MafiaCleanCity.Shell.IShellTenant
+            {
+                var hote = new GameObject("Hote_" + typeof(T).Name, typeof(RectTransform));
+                hote.transform.SetParent(transform, false);
+                T t = hote.AddComponent<T>();
+                t.SetMountParent(transform);
+                Monte = t;
+                return t;
+            }
+        }
+
         // PM10 — le bouton « Envoyer un coursier » ouvre ㉘ au lieu de dispatcher : interactif sans source ni destination,
         // et aucun indice `DispatchHint`.
         [UnityTest]
         public IEnumerator PM10_BoutonEnvoyerUnCoursier_OuvreLaDistribution()
         {
             var controller = NewLocalController();
+            controller.enabled = false; // pas de Start : son Boot rechargerait la fiche en parallèle (double bouton).
             yield return SignInController(controller);
 
             yield return controller.LoadBuilding(distributionHubId);
@@ -257,12 +273,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(objets.Any(x => x.name == "DispatchHint"), "aucun indice DispatchHint");
             Assert.AreEqual(0, controller.OuverturesDeLaDistribution);
 
+            FauxNavigateur navigateur = controllerGo.AddComponent<FauxNavigateur>(); // meurt avec controllerGo.
             var avant = Object.FindObjectsByType<DistributionScreenController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             bouton.onClick.Invoke();
             distributionsOuvertes = Object.FindObjectsByType<DistributionScreenController>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Except(avant).ToArray();
 
             Assert.AreEqual(1, controller.OuverturesDeLaDistribution, "le toucher ouvre ㉘ une fois");
+            Assert.IsInstanceOf<DistributionScreenController>(navigateur.Monte, "le navigateur a reçu la demande de ㉘");
         }
 
         // Screenshot of the distribution_hub card showing the logistics surface. Categorised so it only runs on demand.

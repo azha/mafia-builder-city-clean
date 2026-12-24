@@ -1381,7 +1381,7 @@ namespace MafiaCleanCity.Operational
                     break;
                 case "distribution_hub":
                     // Sélecteur de véhicule (foot/bike/car, borné par available_vehicles du SERVEUR) + le bouton qui ouvre ㉘
-                    // Distribution : la source, la destination et l'envoi se choisissent là-bas.
+                    // Distribution : ㉘ trouve la source et la destination, et porte l'envoi.
                     AddVehicleSelector(actionBar, card);
                     Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", OuvrirLaDistribution);
                     SetButtonInteractable(dispatchBtn, true);
