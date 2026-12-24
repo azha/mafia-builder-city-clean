@@ -119,6 +119,35 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [Test]
+        public void K2b_BandesDuCandidat_LesValeursTellesQueServies_EnMajuscules()
+        {
+            CandidatDto Candidat(string experience, string terrain, string demande) => new CandidatDto
+            { profile = new ProfilDeCandidatDto { experience = experience, district_familiarity = terrain, ask_band = demande } };
+            var trois = new[] { Candidat("NONE", "LOW", "LOW"), Candidat("SOME", "MEDIUM", "FAIR"), Candidat("VETERAN", "HIGH", "HIGH") };
+
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>());
+            CollectionAssert.AreEqual(new[] { "N’a jamais travaillé pour une famille", "Connaît mal le terrain", "Demande peu" },
+                ComposeurDuCarnet.BandesDuCandidat(trois[0]));
+            CollectionAssert.AreEqual(new[] { "A déjà rendu quelques services", "Connaît un peu le terrain", "Demande le prix courant" },
+                ComposeurDuCarnet.BandesDuCandidat(trois[1]));
+            CollectionAssert.AreEqual(new[] { "A des années de métier", "Connaît le terrain par cœur", "Demande cher" },
+                ComposeurDuCarnet.BandesDuCandidat(trois[2]));
+
+            // Les 9 clés SERVIES, avec un texte distinct du repli : une clé mal construite retomberait sur le repli.
+            string[] cles =
+            {
+                "experience.none", "experience.some", "experience.veteran",
+                "district_familiarity.low", "district_familiarity.medium", "district_familiarity.high",
+                "ask_band.low", "ask_band.fair", "ask_band.high",
+            };
+            I18nCatalog.ChargerPourTest("fr", cles.ToDictionary(c => "recrutement.candidat." + c, c => "servi " + c));
+            CollectionAssert.AreEquivalent(cles.Select(c => "servi " + c), trois.SelectMany(k => ComposeurDuCarnet.BandesDuCandidat(k)));
+
+            CollectionAssert.IsEmpty(ComposeurDuCarnet.BandesDuCandidat(Candidat("LEGEND", "NOWHERE", "GENEROUS")), "valeur inconnue : aucune ligne");
+            CollectionAssert.IsEmpty(ComposeurDuCarnet.BandesDuCandidat(new CandidatDto()), "sans profil : aucune ligne");
+        }
+
+        [Test]
         public void K3_LeBrouillon_EtLeCorpsDeCompose()
         {
             var cibles = CinqCibles();
