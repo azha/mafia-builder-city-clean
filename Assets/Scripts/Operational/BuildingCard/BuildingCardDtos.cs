@@ -318,6 +318,11 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class UpgradeTierEnvelope { public UpgradeTierResultPayload payload; }
     [Serializable] public class UpgradeTierResultPayload { public UpgradeTierResultDto data; }
 
+    // POST /v1/operational/building/:id/upgrade-equipment-tier → { upgrading, upgrade_cost_cents, cash_cents_after } (montants : `MontantsServisDto`)
+    [Serializable] public class UpgradeEquipmentTierResultDto { public bool upgrading; }
+    [Serializable] public class UpgradeEquipmentTierEnvelope { public UpgradeEquipmentTierResultPayload payload; }
+    [Serializable] public class UpgradeEquipmentTierResultPayload { public UpgradeEquipmentTierResultDto data; }
+
     // POST /v1/operational/lab/:id/cook  { substance: "ash", refining_passes: <int 0..max> } → { cook_session_id } (201).
     // The Ash cook-start body: the substance + the time↔purity refining-passes lever (more passes = longer cook = higher
     // purity). The other cooks send `CookRequestDto` (substance only); this is the Ash overload.

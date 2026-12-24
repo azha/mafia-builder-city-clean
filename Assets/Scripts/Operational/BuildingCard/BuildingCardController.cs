@@ -313,6 +313,7 @@ namespace MafiaCleanCity.Operational
             if (!Destroyed && batimentRendu != id) titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
             buildingId = id;
             annonceDEntretienOuverte = false;   // l'annonce de l'entretien tombe à toute relecture (pas à un simple redessin des boutons)
+            if (annonceDEquipement != id) annonceDEquipement = null;   // celle-ci survit aux relectures de SON bâtiment (§4.4)
             CardLoaded = false;
             CardError = null;
             CurrentCard = null;
@@ -1075,9 +1076,15 @@ namespace MafiaCleanCity.Operational
             // lot des refus (26/09) : les trous de la phrase servie viennent de `payload_vars`, déjà RÉSOLUS en mots (`*_key` → `<racine>`)
             // clé GÉNÉRIQUE (couche protocole, `RefusServi.EstGenerique`) ⇒ l'échec seul (f2 26/09, suivi ⊥ UX §I) : T3 disait
             // « Impossible de lancer la cuisson — Une partie de ce que vous avez saisi… », une phrase qui n'en dit pas plus que l'échec
-            string cle = MafiaCleanCity.I18n.RefusServi.EstGenerique(outcome?.CleI18n) ? null : outcome?.CleI18n;
-            string raison = MafiaCleanCity.I18n.Libelle.Gabarit(cle, null, outcome?.Variables);
+            string raison = RaisonDuRefus(outcome);
             return raison != null ? $"{echec} — {raison}" : $"{echec}.";
+        }
+
+        /// <summary>La raison servie d'un refus, en mots ; null : non servie ou générique.</summary>
+        private static string RaisonDuRefus(ActionOutcome outcome)
+        {
+            string cle = MafiaCleanCity.I18n.RefusServi.EstGenerique(outcome?.CleI18n) ? null : outcome?.CleI18n;
+            return MafiaCleanCity.I18n.Libelle.Gabarit(cle, null, outcome?.Variables);
         }
 
         private IEnumerator RunAction(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
@@ -1196,6 +1203,7 @@ namespace MafiaCleanCity.Operational
                 }
                 else if (!maintenant && affichee.days_until_maintenance_due >= 0)
                 {
+                    annonceDEquipement = null;   // une seule dépense à confirmer à la fois
                     annonceDEntretienOuverte = true;
                     annonceDEntretienOuverteA = Time.unscaledTime;
                     if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
@@ -1231,13 +1239,169 @@ namespace MafiaCleanCity.Operational
                 () => StartCoroutine(FaireLEntretien(id, card, true)), FermerLAnnonceDEntretien);
         }
 
-        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, puis le oui.</summary>
-        private void AddAnnonce(string phrase, string idDuOui, string libelleDuOui, UnityEngine.Events.UnityAction oui,
-                                UnityEngine.Events.UnityAction non)
+        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, ce que pose `suite`, puis le oui.</summary>
+        private Button AddAnnonce(string phrase, string idDuOui, string libelleDuOui, UnityEngine.Events.UnityAction oui,
+                                  UnityEngine.Events.UnityAction non, System.Action suite = null)
         {
             AddActionButton(actionBar, "pas_maintenant", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.pas_maintenant", "Pas maintenant"), non);
             AddLigneDEtat("Annonce", phrase, 14, DesignTokens.Current.onSurfaceSecondaryAlt, FontStyles.Normal, actionBar);
-            AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
+            suite?.Invoke();
+            return AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
+        }
+
+        // ------------------------------------ montée d'équipement (palier-equipement C2, design §4.3 et §4.4)
+
+        public enum OffreDeMontee { Aucune, Bouton, CommandesConfiees }
+
+        /// <summary>Le bâtiment dont l'annonce de montée est ouverte ; null : fermée.</summary>
+        private string annonceDEquipement;
+        private float annonceDEquipementOuverteA;
+
+        /// <summary>§4.3 — TOUTES les conditions, et elles seules (l'argent se juge à part : bouton inactif). `CommandesConfiees` : tout est
+        /// réuni sauf que la montée 1→2 ajoute deux matières qu'aucun acheteur servi (`delegated_supply.hold`) ne commandera.</summary>
+        public static OffreDeMontee MonteeProposee(BuildingCardDto card, string feu, SecondaryPrecursorDto[] secondaires,
+                                                   GetMetaTaskCategoriesResponseDto charges, string hold)
+        {
+            if (card == null || card.operational_type != "lab" || !card.operational || card.equipment_upgrade_state != "AVAILABLE"
+                || MafiaCleanCity.Shell.Argent.Servi(card.next_tier_upgrade_cost_cents) == null
+                || !JoursDArretServis(card.equipment_upgrade_offline_days)
+                || !(feu == "IDLE" || feu == "DONE" || FeuAllume(feu))) return OffreDeMontee.Aucune;
+            if (card.secondary_precursors_need == "NOW") return OffreDeMontee.Bouton;
+            if (card.secondary_precursors_need != "AFTER_UPGRADE" || secondaires == null || secondaires.Length != 2
+                || secondaires[0] == null || secondaires[1] == null || charges?.task_categories == null) return OffreDeMontee.Aucune;
+            return !ApprovisionnementDelegue(charges) || !string.IsNullOrEmpty(hold) ? OffreDeMontee.Bouton : OffreDeMontee.CommandesConfiees;
+        }
+
+        private static bool FeuAllume(string feu) => feu == "EARLY" || feu == "MID" || feu == "LATE";
+
+        /// <summary>Des chiffres, et pas que des zéros — jugé sur les caractères : la durée ne sert qu'à être dite.</summary>
+        private static bool JoursDArretServis(string jours)
+        {
+            bool nonNul = false;
+            foreach (char c in jours ?? "")
+            {
+                if (!char.IsDigit(c)) return false;
+                nonNul |= c != '0';
+            }
+            return nonNul;
+        }
+
+        private OffreDeMontee OffreLue(BuildingCardDto card) => MonteeProposee(card, CurrentLab?.cook_stage_band,
+            CurrentPrecursors?.secondary_precursors, CurrentTaskCategories, CurrentPrecursors?.delegated_supply?.hold);
+
+        public static string LibelleMontee => MafiaCleanCity.I18n.Libelle.Gabarit("building.action.ameliorer_l_equipement", "Améliorer l’équipement");
+
+        private void AddMonteeDEquipement(BuildingCardDto card)
+        {
+            if (card.operational_type == "lab" && card.equipment_upgrade_state == "AT_MAX")
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_au_maximum",
+                    "L’équipement est au maximum."), aLaLigne: true);
+            OffreDeMontee offre = OffreLue(card);
+            if (offre != OffreDeMontee.Bouton) annonceDEquipement = null;
+            if (offre == OffreDeMontee.CommandesConfiees)
+            {
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_commandes_confiees",
+                    "Cette amélioration demande deux ingrédients de plus. Reprenez d’abord les commandes."), aLaLigne: true);
+                // le renvoi vers la Famille, sauf s'il est déjà écrit par le geste « approvisionnement délégué »
+                if (GesteDuPupitreAffiche != GesteDuPupitre.ApprovisionnementDelegue && SecondGesteAffiche != GesteDuPupitre.ApprovisionnementDelegue)
+                    AddLigneDuGeste("Bloc", Cle("bloc", "Reprendre la main se fait depuis la Famille, pas depuis le labo."), aLaLigne: true);
+            }
+            if (offre != OffreDeMontee.Bouton) return;
+
+            string id = buildingId;
+            bool tropCher = SoldeInsuffisant(SoldeCents, card.next_tier_upgrade_cost_cents);
+            string sansArgent = MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.ameliorer_l_equipement_pas_assez_d_argent",
+                "Améliorer l’équipement — pas assez d’argent");
+            if (annonceDEquipement != id)
+            {
+                Button ouvrir = AddActionButton(actionBar, "ameliorer_l_equipement", tropCher ? sansArgent : LibelleMontee,
+                    () => StartCoroutine(AnnoncerLaMontee(id)));
+                if (tropCher) SetButtonInteractable(ouvrir, false);
+                return;
+            }
+
+            string phrase = MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.equipement_prix_et_arret",
+                "{montant} partent du compte, et le labo s’arrête {jours} jours.",
+                new Dictionary<string, string>
+                {
+                    { "montant", MafiaCleanCity.Shell.Argent.Servi(card.next_tier_upgrade_cost_cents) },
+                    { "jours", card.equipment_upgrade_offline_days },
+                }, "montant", "jours");
+            if (FeuAllume(CurrentLab?.cook_stage_band))
+                phrase += " " + MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_cuisson_perdue", "La cuisson en cours sera perdue.");
+            bool deuxDePlus = card.secondary_precursors_need == "AFTER_UPGRADE";
+            if (deuxDePlus)
+                phrase += " " + MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_deux_ingredients",
+                    "Ensuite, chaque cuisson demandera aussi de la Thalmite et du sel de grenat.");
+            Button payer = AddAnnonce(phrase, "arreter_le_labo_et_ameliorer",
+                tropCher ? sansArgent : MafiaCleanCity.I18n.Libelle.Gabarit("building.action.arreter_le_labo_et_ameliorer", "Arrêter le labo et améliorer"),
+                () => StartCoroutine(ArreterLeLaboEtAmeliorer(id)), FermerLAnnonceDEquipement, () =>
+                {
+                    if (!deuxDePlus) return;
+                    if (ApprovisionnementDelegue(CurrentTaskCategories))
+                        AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_lieutenant_commandera",
+                            "Votre lieutenant les commandera après les travaux, si la caisse suit. Le labo attendra la livraison."), aLaLigne: true);
+                    else AddSecondaires(CurrentPrecursors.secondary_precursors);
+                });
+            if (tropCher) SetButtonInteractable(payer, false);
+        }
+
+        private void FermerLAnnonceDEquipement()
+        {
+            annonceDEquipement = null;
+            if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+        }
+
+        /// <summary>Premier toucher : relire, puis ouvrir l'annonce. AUCUN POST. La fiche est d'abord relue sans toucher à l'écran : un
+        /// autre bâtiment ouvert entre-temps ⇒ rien. Puis tout est relu (feu, secondaires, charges, solde) et §4.3 rejugé.</summary>
+        public IEnumerator AnnoncerLaMontee(string id)
+        {
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return client.GetBuildingCard(id, Token, c => { }, (code, msg) => { });
+                if (Destroyed || buildingId != id) yield break;
+                yield return LoadBuilding(id);
+                if (Destroyed || buildingId != id || !CardLoaded || CurrentCard == null) yield break;
+                if (OffreLue(CurrentCard) != OffreDeMontee.Bouton
+                    || SoldeInsuffisant(SoldeCents, CurrentCard.next_tier_upgrade_cost_cents)) yield break;   // la fiche redessinée le dit
+                annonceDEquipement = id;
+                annonceDEquipementOuverteA = Time.unscaledTime;
+                BuildActions(CurrentCard);
+            }
+            finally { gesteDuPupitreEnVol = false; }
+        }
+
+        /// <summary>Le bouton qui paie : annonce ouverte depuis le délai anti double toucher, offre et solde toujours bons, UN POST.</summary>
+        public IEnumerator ArreterLeLaboEtAmeliorer(string id)
+        {
+            if (annonceDEquipement != id || buildingId != id
+                || Time.unscaledTime - annonceDEquipementOuverteA < DelaiAvantDePayerLEntretien) yield break;
+            if (gesteDuPupitreEnVol || !CardLoaded || OffreLue(CurrentCard) != OffreDeMontee.Bouton
+                || SoldeInsuffisant(SoldeCents, CurrentCard.next_tier_upgrade_cost_cents)) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                annonceDEquipement = null;
+                yield return AgirPuisRelire(c => client.UpgradeEquipmentTier(id, Token, c), LigneDeMontee);
+            }
+            finally { gesteDuPupitreEnVol = false; }
+        }
+
+        /// <summary>Lancée : « Amélioration lancée. Il vous reste {montant}. » (sans solde servi, rien : la fiche relue dit l'arrêt).
+        /// Sinon « L’amélioration n’est pas partie. », suivie de la raison quand le refus en porte une.</summary>
+        public static string LigneDeMontee(ActionOutcome outcome)
+        {
+            if (outcome != null && outcome.Ok && outcome.ResultId != null)
+            {
+                string reste = MafiaCleanCity.Shell.Argent.Servi(outcome.SoldeApresCents);
+                return reste == null ? "" : MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.statut.equipement_en_cours",
+                    "Amélioration lancée. Il vous reste {montant}.", new Dictionary<string, string> { { "montant", reste } }, "montant");
+            }
+            string refus = MafiaCleanCity.I18n.Libelle.Gabarit("building.statut.equipement_refuse", "L’amélioration n’est pas partie.");
+            string raison = RaisonDuRefus(outcome);
+            return raison == null ? refus : refus + " " + raison;
         }
 
         // --------------------------------------------------------------- render
@@ -1530,6 +1694,7 @@ namespace MafiaCleanCity.Operational
 
         private void RenderError()
         {
+            annonceDEquipement = null;
             ClearRows();
             titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
             typeText.text = Cle("bloc", "La fiche du bâtiment n'a pas répondu.");
@@ -1767,6 +1932,8 @@ namespace MafiaCleanCity.Operational
                     // No M1 player-triggered action on these surfaces beyond convert; keep the affordance honest.
                     break;
             }
+
+            AddMonteeDEquipement(card);   // palier C2 : `lab` seulement, sous le pupitre
 
             // L'entretien, sous les gestes du type. Il reste sous le pupitre, qui retire « Ouvrir » : en retard, le labo tire moins de
             // marchandise et aucun autre écran n'offre ce geste direct (écart à la maquette, déclaré).
