@@ -22,6 +22,7 @@ namespace MafiaCleanCity.CityMap.Tests
     // Lot C1b — LE GESTE, contre un « back » local qui note chaque requête (méthode et chemin) :
     //   F4  le bouton : un par hôte, sous le geste du feu ; aucun en écrin, en cours, hors service ou sans prix
     //   F14 l'échéance et l'échec d'un geste lisent le catalogue ; F15 deux relectures chevauchées gardent le nom
+    //   F16 les gestes de la banque, le titre du sélecteur, oui/non et le type non servi lisent le catalogue
     //   F5  pas en retard : un toucher ouvre l'annonce, le bouton qui paie refuse 0,6 s ; puis un seul POST, et la fiche relue
     //   F6  en retard : deux touchers pendant une relecture lente ⇒ un seul POST
     //   F7  fiche changée ou illisible ⇒ aucun POST, au premier comme au second toucher ; F8 autre bâtiment ; F9 refus du serveur
@@ -178,6 +179,31 @@ namespace MafiaCleanCity.CityMap.Tests
 
             fiche.LoadBuilding("c").MoveNext();
             Assert.AreEqual("OPERATIONAL BUILDING", titre.text);
+        }
+
+        /// <summary>Lot C1-8b2 — les gestes, le titre du sélecteur et oui/non de la fiche lisent le catalogue. Le dépôt à la banque n'est
+        /// PAS `inspection.bloc.deposer` (« File » : déposer un dossier).</summary>
+        [Test]
+        public void F16_GestesSelecteurEtOuiNon_LisentLeCatalogue()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "building.bloc.deposer", "Deposit" }, { "inspection.bloc.deposer", "File" }, { "famille.ecran.retirer", "Withdraw" },
+                { "building.bloc.montant_moins", "- Amount" }, { "building.bloc.montant_plus", "+ Amount" },
+                { "building.bloc.montant_du_transfert_la_banque_a_le_dernier_mot", "TRANSFER AMOUNT" },
+                { "carte.panneau.oui", "yes" }, { "carte.panneau.non", "no" }, { "building.bloc.pas_encore_ouvert", "Not open yet" },
+            });
+            Transform hote = Rendre(Carte("money_holding", ""));
+            string Mot(string geste) => Tous(hote, "Action_" + geste).Single().GetComponentInChildren<TextMeshProUGUI>().text;
+            Assert.AreEqual("Deposit", Mot("deposer"));
+            Assert.AreEqual("Withdraw", Mot("retirer"));
+            Assert.AreEqual("- Amount", Mot("montant_moins"));
+            Assert.AreEqual("+ Amount", Mot("montant_plus"));
+            Assert.AreEqual("TRANSFER AMOUNT", Tous(hote, "Section").Single().GetComponent<TextMeshProUGUI>().text);
+            string EnService(Transform t) => Tous(t, "Row_en_service").Single().Find("Value").GetComponent<TextMeshProUGUI>().text;
+            Assert.AreEqual("yes", EnService(hote));
+            Assert.AreEqual("no", EnService(Rendre(Carte("money_holding", "", enService: false))));
+            Assert.AreEqual("Not open yet", BuildingCardController.TypeLabel(null));
         }
 
         // ───────────────────────────── lot C1b : le geste ─────────────────────────────

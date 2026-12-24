@@ -1268,7 +1268,7 @@ namespace MafiaCleanCity.Operational
             if (!ecrinAshActif && !pupitreActif)
             {
                 AddStatusRow("mise_en_place", "Mise en place", SetupLabel(card.setup_state), SetupAccent(card.setup_state));
-                AddStatusRow("en_service", "En service", card.operational ? "oui" : "non", card.operational ? AccentMild : AccentSevere);
+                AddStatusRow("en_service", "En service", card.operational ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.oui", "oui") : MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.non", "non"), card.operational ? AccentMild : AccentSevere);
                 AddStatusRow("couverture", "Couverture", CoverLabel(card.cover_band), CoverAccent(card.cover_band));
 
             // ⛔ L'ENTRETIEN — donnée REÇUE et JETÉE jusqu'ici. `lapse_phase_bucket` et
@@ -1336,7 +1336,7 @@ namespace MafiaCleanCity.Operational
                 // Temperature band row — the qualitative cold-chain status (OPTIMAL_COLD / MODERATE / HOT).
                 AddStatusRow("temperature", "Température", TemperatureLabel(storage.temperature_status), TemperatureAccent(storage.temperature_status));
                 // Degrading indicator row — Stable vs Degrading (a boolean, never a raw rate).
-                AddStatusRow("chaine_du_froid", "Chaîne du froid", storage.degrading ? "se dégrade" : "stable", storage.degrading ? AccentSevere : AccentMild);
+                AddStatusRow("chaine_du_froid", "Chaîne du froid", storage.degrading ? Cle("bloc", "se dégrade") : Cle("bloc", "stable"), storage.degrading ? AccentSevere : AccentMild);
             }
 
             // ----- Phase-2c vector #2c (Ash luxury channel) surface — ONLY for a specialized_lab (substance=ASH). The
@@ -1741,12 +1741,12 @@ namespace MafiaCleanCity.Operational
                         // Idle grow_house (no active grow) → the plant selector + Plant button.
                         PlantSelectorShown = true;
                         AddPlantSelector(actionBar);
-                        AddActionButton(actionBar, "planter", "Planter", () => StartCoroutine(Plant()));
+                        AddActionButton(actionBar, "planter", Cle("bloc", "Planter"), () => StartCoroutine(Plant()));
                     }
                     break;
                 case "distribution_hub":
                     // Le bouton ouvre ㉘ Distribution : ㉘ trouve la source et la destination, et porte l'envoi.
-                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", OuvrirLaDistribution);
+                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", MafiaCleanCity.I18n.Libelle.Gabarit("carnet.ordre.distribution_run", "Envoyer un coursier"), OuvrirLaDistribution);
                     SetButtonInteractable(dispatchBtn, true);
                     break;
                 case "money_holding":
@@ -1758,8 +1758,8 @@ namespace MafiaCleanCity.Operational
                     DepositActionShown = true;
                     WithdrawActionShown = true;
                     AddTransferAmountSelector(actionBar);
-                    AddActionButton(actionBar, "deposer", "Déposer", () => StartCoroutine(DepositCash()));
-                    AddActionButton(actionBar, "retirer", "Retirer", () => StartCoroutine(WithdrawCash()));
+                    AddActionButton(actionBar, "deposer", Cle("bloc", "Déposer"), () => StartCoroutine(DepositCash()));
+                    AddActionButton(actionBar, "retirer", MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.retirer", "Retirer"), () => StartCoroutine(WithdrawCash()));
                     break;
                 case "stash":
                 case "cash_safehouse":
@@ -1778,7 +1778,7 @@ namespace MafiaCleanCity.Operational
             // le geste est retiré, sans phrase neuve.
             string typeAOuvrir = TypeAOuvrir(card);
             if (!pupitreFocal && typeAOuvrir != null)
-                AddActionButton(actionBar, "ouvrir", MafiaCleanCity.Shell.Argent.Suivi("Ouvrir", card.CoutDOuverture(typeAOuvrir)), () => StartCoroutine(Convert(typeAOuvrir)));
+                AddActionButton(actionBar, "ouvrir", MafiaCleanCity.Shell.Argent.Suivi(MafiaCleanCity.I18n.Libelle.Gabarit("exceptions.bloc.ouvrir", "Ouvrir"), card.CoutDOuverture(typeAOuvrir)), () => StartCoroutine(Convert(typeAOuvrir)));
 
             AddActionStatus(22);
         }
@@ -1803,7 +1803,7 @@ namespace MafiaCleanCity.Operational
                 // mots de l'atelier 22 (§7.1 B), clés `building.type.press_house` / `.office` SERVIES.
                 case "press_house": return Bande("type", "press_house", "Imprimerie");
                 case "office": return Bande("type", "office", "Agence");
-                case "": case null: return "Pas encore ouvert";   // aucune valeur servie ⇒ aucune clé ; famille « Ouvrir » (orchestration 22/09)
+                case "": case null: return Cle("bloc", "Pas encore ouvert");   // aucune valeur servie ⇒ pas de clé par valeur ; famille « Ouvrir » (orchestration 22/09)
                 default: return MafiaCleanCity.I18n.Repli.Type(t);   // hors domaine : le mot de la famille, jamais la valeur brute (atelier 28)
             }
         }
@@ -3281,7 +3281,7 @@ namespace MafiaCleanCity.Operational
         // on an idle grow_house (no active grow). More-vs-buy: planting is cheap-but-slow-and-hot vs ordering precursors.
         private void AddPlantSelector(Transform parent)
         {
-            string label = NewSectionLabel(parent, "PLANTER — choisir une culture");
+            string label = NewSectionLabel(parent, Cle("bloc", "PLANTER — choisir une culture"));
             TrackText(null, label);
 
             GameObject row = NewUI("PlantSelectorRow", parent);
@@ -3324,7 +3324,7 @@ namespace MafiaCleanCity.Operational
         // — the UI does NOT pre-decide; it surfaces the server verdict on the action.
         private void AddTransferAmountSelector(Transform parent)
         {
-            string label = NewSectionLabel(parent, "MONTANT DU TRANSFERT — la banque a le dernier mot");
+            string label = NewSectionLabel(parent, Cle("bloc", "MONTANT DU TRANSFERT — la banque a le dernier mot"));
             TrackText(null, label);
 
             GameObject row = NewUI("TransferAmountRow", parent);
@@ -3340,7 +3340,7 @@ namespace MafiaCleanCity.Operational
             int idx = System.Array.IndexOf(TransferAmountStepsCents, TransferAmountCents);
             if (idx < 0) idx = 1; // default → "Small" ($10k) if the current value is off-grid (defensive).
 
-            Button minus = AddActionButton(row.transform, "montant_moins", "- Amount", () => CycleTransferAmount(-1));
+            Button minus = AddActionButton(row.transform, "montant_moins", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.montant_moins", "- Montant"), () => CycleTransferAmount(-1));
             SetButtonInteractable(minus, idx > 0);
 
             string amountWord = LigneMontantDuTransfert(TransferAmountCents);
@@ -3350,7 +3350,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(amountText.gameObject, minWidth: 110, flexibleWidth: 0);
             TrackText(amountText, amountWord);
 
-            Button plus = AddActionButton(row.transform, "montant_plus", "+ Amount", () => CycleTransferAmount(1));
+            Button plus = AddActionButton(row.transform, "montant_plus", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.montant_plus", "+ Montant"), () => CycleTransferAmount(1));
             SetButtonInteractable(plus, idx < TransferAmountStepsCents.Length - 1);
         }
 
