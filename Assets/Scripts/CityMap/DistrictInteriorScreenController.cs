@@ -339,6 +339,23 @@ namespace MafiaCleanCity.CityMap
             // fiche serait ouverte, présente dans l'arbre, et invisible — la pire des trois
             // (une garde d'existence resterait verte).
             if (ficheRoot != null) ficheRoot.SetAsLastSibling();
+            RelireLaFacadeOuverte(dto);
+        }
+
+        /// <summary>La fiche restée ouverte suit la bande RELUE de son bâtiment : le geste, et le montant retenu avec lui.</summary>
+        private void RelireLaFacadeOuverte(DistrictInteriorDto dto)
+        {
+            if (!FicheOuverte || dto.buildings == null) return;
+            foreach (DistrictInteriorBuildingDto b in dto.buildings)
+            {
+                if (b == null || b.building != FicheBuildingId || b.condition_band == ficheConditionBand) continue;
+                ficheConditionBand = b.condition_band;
+                PoserAction(ficheBoutonBlanchir, BlanchirPossible(ficheOperationalType, ficheConditionBand));
+                ficheNumero++;           // un devis parti avant ne publie plus rien
+                EffacerLeMontant();
+                LancerLaLectureDuDevis(chercher: true);
+                return;
+            }
         }
 
         /// <summary>D8/C8-F5, AMENDÉ (P4 puis JUGE-D1, périmètre écrit par le ⊥/le juge visuel) —
@@ -1984,6 +2001,7 @@ namespace MafiaCleanCity.CityMap
         private TextMeshProUGUI[] ficheStatValeurs = new TextMeshProUGUI[3];
         private TextMeshProUGUI[] ficheStatLibelles = new TextMeshProUGUI[3];
         private string ficheOperationalType;
+        private string ficheConditionBand;
         private bool collecteEnCours;
         private bool blanchimentEnCours;
 
@@ -2040,8 +2058,11 @@ namespace MafiaCleanCity.CityMap
         /// <summary>COLLECTER a un sens : un point de vente, avec de quoi ramasser.</summary>
         public static bool CollecterPossible(string operationalType, string harvestBand) =>
             operationalType == "dealer_spot_front" && ACollecter(harvestBand);
-        /// <summary>BLANCHIR a un sens : un commerce de façade (le seul qui porte un nœud de blanchiment de tête).</summary>
-        public static bool BlanchirPossible(string operationalType) => operationalType == "front_shop";
+        /// <summary>BLANCHIR a un sens : un commerce de façade (le seul qui porte un nœud de blanchiment de tête) EN SERVICE.
+        /// Hors service (`condition_band` servi et différent de SOUND) : le back refuse le dépôt ET le devis
+        /// (409 LAUNDERING_FRONT_DOWN). Bande nulle ou vide : le type seul décide.</summary>
+        public static bool BlanchirPossible(string operationalType, string conditionBand) =>
+            operationalType == "front_shop" && (string.IsNullOrEmpty(conditionBand) || conditionBand == "SOUND");
 
         private static void PoserAction(GameObject bouton, bool actif)
         {
@@ -2599,6 +2620,7 @@ namespace MafiaCleanCity.CityMap
             FicheBuildingId = b.building;
             Selectionner(b.building);   // ①-5 — M6
             ficheOperationalType = b.operational_type;
+            ficheConditionBand = b.condition_band;
             FicheDealerId = null;
             DerniereCollecte = null;
             ficheNumero++;
@@ -2626,7 +2648,7 @@ namespace MafiaCleanCity.CityMap
             if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : MafiaCleanCity.I18n.Libelle.De("district", "bloc", "COLLECTER");
             if (ficheAmeliorerLibelle != null) ficheAmeliorerLibelle.text = MafiaCleanCity.I18n.Libelle.De("district", "bloc", "AMÉLIORER");
             PoserAction(ficheBoutonCollecter, cuire || CollecterPossible(b.operational_type, b.harvest_band));   // §G P4 : ni sur « Rien », ni hors d'un point de vente
-            PoserAction(ficheBoutonBlanchir, BlanchirPossible(b.operational_type));                     // §G P4 : le geste suit le type
+            PoserAction(ficheBoutonBlanchir, BlanchirPossible(b.operational_type, b.condition_band));   // §G P4 : le geste suit le type, et la façade en service
             ficheStatValeurs[1].text = ValeurRevenus(b.revenue_band);
             ficheStatValeurs[1].color = DesignTokens.Current.hudCreme;
             string chaleur = LastHeat != null ? LastHeat.district_bucket : null;
@@ -2685,6 +2707,7 @@ namespace MafiaCleanCity.CityMap
             Deselectionner();   // ①-5 — M6
             FicheBuildingId = null;
             ficheOperationalType = null;
+            ficheConditionBand = null;
             FicheDealerId = null;
             ficheNumero++;
             EffacerLeMontant();
@@ -3335,7 +3358,7 @@ namespace MafiaCleanCity.CityMap
         public IEnumerator BlanchirDepuisFiche()
         {
             if (blanchimentEnCours) yield break;
-            if (ficheOperationalType != "front_shop" || string.IsNullOrEmpty(FicheBuildingId) ||
+            if (!BlanchirPossible(ficheOperationalType, ficheConditionBand) || string.IsNullOrEmpty(FicheBuildingId) ||
                 string.IsNullOrEmpty(sessionBearer)) yield break;
 
             blanchimentEnCours = true;
@@ -3444,7 +3467,7 @@ namespace MafiaCleanCity.CityMap
         private void LancerLaLectureDuDevis(bool chercher)
         {
             if (this == null || !isActiveAndEnabled || collecteEnCours || blanchimentEnCours) return;
-            if (!FicheOuverte || !BlanchirPossible(ficheOperationalType) || string.IsNullOrEmpty(sessionBearer)) return;
+            if (!FicheOuverte || !BlanchirPossible(ficheOperationalType, ficheConditionBand) || string.IsNullOrEmpty(sessionBearer)) return;
             StartCoroutine(LireLeDevisDeLaFiche(chercher));
         }
 

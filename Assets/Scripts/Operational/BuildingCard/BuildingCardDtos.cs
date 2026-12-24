@@ -96,7 +96,7 @@ namespace MafiaCleanCity.Operational
         }
 
         // ----- Phase-2b raid / repair / risk surface (present on EVERY building-card response) -----
-        public string structural_state;  // OPERATIONAL | DAMAGED | REPAIRING — the raid/repair band (DAMAGED gates Repair)
+        public string structural_state;  // OPERATIONAL | DAMAGED | REPAIRING | FAILED — the raid/repair band (DAMAGED gates Repair)
         public bool recently_raided;     // a building_raid row exists (raided ≥ once) — a flag, never a count
         public string seized_amount;     // NONE | LOW | MODERATE | HIGH — the latest raid's seizure band (never raw grams)
         public string repair_cost;       // NONE | MINOR | MODERATE | MAJOR — the repair cash cost band (NONE unless DAMAGED)

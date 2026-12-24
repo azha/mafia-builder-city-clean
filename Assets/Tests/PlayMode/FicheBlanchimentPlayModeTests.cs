@@ -1,5 +1,8 @@
 using System.Collections;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
 using MafiaCleanCity.CityMap;
 using MafiaCleanCity.Operational.Selling;
 using MafiaCleanCity.Tests;
@@ -45,6 +48,129 @@ namespace MafiaCleanCity.CityMap.Tests
         public void Nettoyer()
         {
             if (host != null) Object.Destroy(host);
+        }
+
+        /// <summary>Façade SOUND : le geste est offert et le devis part. Hors service : bouton inactif (estompé, à sa place du canon),
+        /// aucune requête, aucun POST. Le « back » est un port local (neuf à chaque bande) qui lit la ligne de requête et ne répond rien.</summary>
+        [UnityTest]
+        public IEnumerator Blanchir_FacadeHorsService_NiGesteNiDevis()
+        {
+            foreach (string bande in new[] { "SOUND", null, "", "DAMAGED", "REPAIRING", "FAILED" })
+            {
+                bool enService = string.IsNullOrEmpty(bande) || bande == "SOUND";
+                var port = new TcpListener(IPAddress.Loopback, 0);
+                port.Start();
+                try
+                {
+                    DistrictInteriorScreenController screen = MonterHorsReseau(port);
+                    DistrictInteriorDto dto = Facade(bande);
+                    screen.Render(dto);
+                    screen.OuvrirFiche(dto.buildings[0]);
+                    Assert.AreEqual(enService, screen.FicheBlanchirActif, "geste offert, façade " + bande);
+                    var requetes = new System.Text.StringBuilder();
+                    yield return Ecouter(port, requetes);
+                    if (enService) StringAssert.Contains(Devis, requetes.ToString(), "devis demandé, façade " + bande);
+                    else
+                    {
+                        Assert.AreEqual("", requetes.ToString(), "aucune requête, façade " + bande);
+                        Assert.IsFalse(screen.BlanchirDepuisFiche().MoveNext(), "le geste ne part pas, façade " + bande);
+                        Assert.AreEqual(0, screen.FicheBlanchimentTentatives);
+                    }
+                    Object.DestroyImmediate(screen.ScreenRoot.gameObject);
+                    Object.DestroyImmediate(host);
+                }
+                finally { port.Stop(); }
+            }
+        }
+
+        /// <summary>La fiche déjà ouverte suit la façade RELUE : hors service, le geste et le montant retenu tombent ; revenue, ils reprennent.</summary>
+        [UnityTest]
+        public IEnumerator Blanchir_FicheOuverte_FacadeRelueHorsService_NeGardeRienDePerime()
+        {
+            var port = new TcpListener(IPAddress.Loopback, 0);
+            port.Start();
+            try
+            {
+                DistrictInteriorScreenController screen = MonterHorsReseau(port);
+                DistrictInteriorDto sain = Facade("SOUND");
+                screen.Render(sain);
+                screen.OuvrirFiche(sain.buildings[0]);
+                var requetes = new System.Text.StringBuilder();
+                yield return Ecouter(port, requetes);
+                StringAssert.Contains(Devis, requetes.ToString(), "le témoin : un devis part en service");
+
+                TMPro.TextMeshProUGUI mot = screen.ScreenRoot.GetComponentsInChildren<Button>(true)
+                    .First(b => b.gameObject.name == "Btn_BLANCHIR").GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                string motSeul = mot.text;
+                Poser(screen, "RetenirLaPlanque", safehouseDeBanc, false, "10000");
+                Assert.AreNotEqual(motSeul, mot.text, "le témoin : le bouton porte un montant retenu");
+
+                screen.Render(Facade("DAMAGED"));
+                Assert.IsTrue(screen.FicheOuverte, "la fiche reste ouverte");
+                Assert.IsFalse(screen.FicheBlanchirActif, "relue hors service : geste retiré");
+                Assert.AreEqual(motSeul, mot.text, "et plus de montant");
+                requetes.Clear();
+                yield return Ecouter(port, requetes);
+                StringAssert.DoesNotContain(Devis, requetes.ToString(), "ni devis");
+
+                screen.Render(Facade("SOUND"));
+                Assert.IsTrue(screen.FicheBlanchirActif, "relue en service : geste rendu");
+                requetes.Clear();
+                yield return Ecouter(port, requetes);
+                StringAssert.Contains(Devis, requetes.ToString(), "et le devis relu");
+                Object.DestroyImmediate(screen.ScreenRoot.gameObject);
+            }
+            finally { port.Stop(); }
+        }
+
+        private const string safehouseDeBanc = "planque";
+        private const string Devis = "/laundering/inject/quote";
+
+        /// <summary>Un écran dont le back est `port`, session posée et planque déjà connue : la première requête est le devis.</summary>
+        private DistrictInteriorScreenController MonterHorsReseau(TcpListener port)
+        {
+            host = new GameObject("FicheBlanchimentHost", typeof(RectTransform));
+            var screen = host.AddComponent<DistrictInteriorScreenController>();
+            Champ("baseUrlPose").SetValue(screen, "http://127.0.0.1:" + ((IPEndPoint)port.LocalEndpoint).Port);
+            Champ("sessionBearer").SetValue(screen, "jeton-de-banc");
+            Poser(screen, "RetenirLaPlanque", safehouseDeBanc, false, null);
+            return screen;
+        }
+
+        private static FieldInfo Champ(string nom) =>
+            typeof(DistrictInteriorScreenController).GetField(nom, BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private static void Poser(DistrictInteriorScreenController screen, string methode, params object[] args) =>
+            typeof(DistrictInteriorScreenController).GetMethod(methode, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(screen, args);
+
+        private static DistrictInteriorDto Facade(string bande) => new DistrictInteriorDto
+        {
+            district = "district-1", district_id = 1, profile = "lattice", name_canonical = "Test", bank_side = "north",
+            grid = new DistrictInteriorGridDto { width = 1, height = 1 }, day_phase = "NIGHT",
+            blocks = new[] { new DistrictInteriorBlockDto { block_id = 0, x = 0, y = 0 } },
+            buildings = new[] { new DistrictInteriorBuildingDto
+            {
+                building = "facade", block_id = 0, operational_type = "front_shop", conversion_band = "OPERATIONAL",
+                shell_state = "STANDING", condition_band = bande, revenue_band = "IDLE", revenue_chain = "UNWIRED",
+                activity_band = "IDLE", harvest_band = "NOTHING", lapse_phase_bucket = "WITHIN_WINDOW",
+                maintenance_in_progress = false, lieutenant_ids = new string[0],
+            } },
+        };
+
+        /// <summary>Écoute une seconde : note la ligne de chaque requête reçue, puis coupe la connexion.</summary>
+        private static IEnumerator Ecouter(TcpListener port, System.Text.StringBuilder notees)
+        {
+            float fin = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < fin)
+            {
+                while (port.Pending())
+                    using (TcpClient client = port.AcceptTcpClient())
+                    {
+                        client.ReceiveTimeout = 5000;
+                        using (var lecteur = new System.IO.StreamReader(client.GetStream())) notees.AppendLine(lecteur.ReadLine());
+                    }
+                yield return null;
+            }
         }
 
         [UnityTest]
