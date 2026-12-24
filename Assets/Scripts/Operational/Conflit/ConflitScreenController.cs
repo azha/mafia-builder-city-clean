@@ -405,17 +405,11 @@ namespace MafiaCleanCity.Operational
             RendreMessageErreur();
         }
 
-        /// <summary>Titre/sous-titre — AUCUN cadre de m-65/m-66 ne montre cet écran comme une
-        /// page indépendante (ils montrent la CARTE posée sur la table, pas un bandeau d'écran) :
-        /// « Le conflit » est le nom que le chantier donne à cet écran (`AppShell.DestinationsPlus`,
-        /// brief), le sous-titre est une synthèse d'interface, même geste que « le parloir »/« La
-        /// distribution » (㉛/㉘).</summary>
+        /// <summary>Titre : le mot du menu (nommer-pareil §3 et §5, ligne ㉙). Sous-titre : une synthèse d'interface.</summary>
         private void RendreTitre()
         {
-            // Le titre est le geste de l'écran, comme dans les six cadres `.cfl6` de la maquette.
-            // « Le conflit » reste le nom de destination dans le menu Plus ; le répéter ici
-            // transformait une table où l'on décide en page documentaire (juge visuel r1 M10).
-            titreTexte.text = Libelle.Gabarit("conflit.bloc.le_coup_de_ce_soir", "Le prochain coup");
+            // Le design l'emporte sur le juge visuel r1 M10 (titre = geste) : écart aux cadres, déclaré en §3.
+            titreTexte.text = Libelle.Gabarit("plus.entree.le_conflit", "Le conflit");
             // Restauration (24/09) : l'en-tête montre le chapeau du panneau d'envoi (cadre 59, mise en scène gardée) — avec SA clé
             // (`conflit.bloc.on_choisit_…`) et le mot de la table 40 v3 (df041316). La mise en scène l'avait posé sous la clé du
             // sous-titre (`conflit.sous_titre.ce_que_vos_hommes_…`) : clé et texte ne se répondaient plus.
