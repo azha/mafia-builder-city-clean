@@ -844,6 +844,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (string.IsNullOrEmpty(LastRecruitedId)) { SetOutcome(Lib("Recrutez d'abord un lieutenant."), AccentModerate); yield break; }
 
             string source = RuleModel.SerializeRules(rules);
+            var envoyees = ReglesEnvoyees();
             yield return client.ValidateScript(LastRecruitedId, source, Token,
                 onValid: () =>
                 {
@@ -855,7 +856,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 {
                     if (Destroyed) return;
                     Debug.LogError($"[Lieutenant] validate rejected ({code}): {msg}");
-                    RenderDiagnostics(details, client.DernierePhraseDeRefus, parRegle: true);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
+                    RenderDiagnostics(details, client.DernierePhraseDeRefus, envoyees);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
                 });
         }
 
@@ -890,10 +891,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         }
 
         // Rend les diagnostics DSL (les `details` du 422) : par ligne, le seul mot du `kind` — ni ligne, ni colonne, ni code, ni message du
-        // compilateur. `parRegle` (« Valider », « Signer » : le source posté est celui de l'éditeur, la ligne N est la règle N) écrit la phrase
-        // dans le bloc de SA règle ; sinon (« Attacher » : le script servi décale les lignes) dans la zone de diagnostics. `message` est la
+        // compilateur. `envoyees` (« Valider », « Signer » : le source posté est celui de l'éditeur, la ligne N est la Ne règle ENVOYÉE) rattache
+        // la phrase à SA règle ; sans lui (« Attacher » : le script servi décale les lignes) elle va dans la zone de diagnostics. `message` est la
         // phrase SERVIE du refus (ou null), jamais le message d'onErr. `LastDiagnostics` garde la donnée entière (crochet de test).
-        private void RenderDiagnostics(DslDiagnostic[] details, string message, bool parRegle = false)
+        private void RenderDiagnostics(DslDiagnostic[] details, string message, (RuleRow regle, string texte)[] envoyees = null)
         {
             LastDiagnostics = details ?? System.Array.Empty<DslDiagnostic>();
             if (Destroyed) return;
@@ -909,9 +910,39 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (LastDiagnostics.Length == 0) AddDiagnosticLine(diagnosticsArea, header, AccentSevere);
             foreach (DslDiagnostic d in LastDiagnostics)
             {
-                Transform bloc = parRegle ? BlocDeRegle(d.line - 1) : null;
-                AddDiagnosticLine(bloc != null ? bloc : diagnosticsArea, MotDeDiagnostic(d), AccentSevere);
+                if (envoyees == null || d.line < 1 || d.line > envoyees.Length)
+                {
+                    AddDiagnosticLine(diagnosticsArea, MotDeDiagnostic(d), AccentSevere);
+                    continue;
+                }
+                (RuleRow regle, string texte) = envoyees[d.line - 1];
+                if (!erreursDeRegle.TryGetValue(regle, out var erreur))
+                    erreursDeRegle[regle] = erreur = (texte, new System.Collections.Generic.List<string>());
+                erreur.mots.Add(MotDeDiagnostic(d));
             }
+            for (int i = 0; i < rules.Count; i++)
+            {
+                Transform bloc = BlocDeRegle(i);
+                if (bloc != null) EcrireLesErreurs(bloc, rules[i]);
+            }
+        }
+
+        // Les phrases tiennent à leur règle (l'objet, pas sa place) : un re-rendu les réécrit, sauf sur la règle qui a changé depuis l'envoi.
+        private readonly System.Collections.Generic.Dictionary<RuleRow, (string texte, System.Collections.Generic.List<string> mots)> erreursDeRegle =
+            new System.Collections.Generic.Dictionary<RuleRow, (string texte, System.Collections.Generic.List<string> mots)>();
+
+        private void EcrireLesErreurs(Transform bloc, RuleRow regle)
+        {
+            if (!erreursDeRegle.TryGetValue(regle, out var erreur) || erreur.texte != RuleModel.SerializeRule(regle)) return;
+            foreach (string mot in erreur.mots) AddDiagnosticLine(bloc, mot, AccentSevere);
+        }
+
+        /// <summary>Les règles telles qu'elles partent : l'objet et son texte, la ligne N du source étant la Ne.</summary>
+        private (RuleRow regle, string texte)[] ReglesEnvoyees()
+        {
+            var res = new (RuleRow regle, string texte)[rules.Count];
+            for (int i = 0; i < res.Length; i++) res[i] = (rules[i], RuleModel.SerializeRule(rules[i]));
+            return res;
         }
 
         // Le DERNIER du nom : un re-rendu détruit les anciens blocs en fin d'image seulement.
@@ -941,6 +972,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // Détruit les phrases de diagnostic : celles de la zone ET celles écrites dans les blocs de règle.
         private void ClearDiagnosticsRows()
         {
+            erreursDeRegle.Clear();
             if (diagnosticsArea != null)
                 for (int i = diagnosticsArea.childCount - 1; i >= 0; i--)
                     Object.Destroy(diagnosticsArea.GetChild(i).gameObject);
@@ -3483,6 +3515,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (!IsAuthenticated || string.IsNullOrEmpty(LastRecruitedId) || !ModeOrdre) yield break;
             string source = RuleModel.SerializeRules(rules);
             DerniereRegleSignee = source;
+            var envoyees = ReglesEnvoyees();
             DerniereDecisionTouchee = "ordre:signer:" + LapseChoisi;
             bool ok = false; long code = 0; string msg = null; DslDiagnostic[] diags = null; string ordreId = null;
             yield return client.IssueStandingOrder(LastRecruitedId, source, LapseChoisi, Token,
@@ -3492,7 +3525,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             {
                 DerniereClasseDeRefus = ClasserRefus(code, msg);
                 // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
-                if (code == 422) RenderDiagnostics(diags, client.DernierePhraseDeRefus, parRegle: true);   // la règle ne compile pas : la phrase dans son bloc
+                if (code == 422) RenderDiagnostics(diags, client.DernierePhraseDeRefus, envoyees);   // la règle ne compile pas : la phrase dans son bloc
                 else SetOutcome(MotDuRefus(DerniereClasseDeRefus), AccentSevere);
                 if (decisionsRefusText != null) decisionsRefusText.text = client.DernierePhraseDeRefus ?? "";
                 yield break;
@@ -3843,6 +3876,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // Phase-20 (tier ≥ 2): the optional AND_IF condition — ONE slot per rule (the grammar allows at most one).
             if (ConditionEditorVisible)
                 BuildConditionEditor(block.transform, rule, () => { if (preview != null) preview.text = RuleModel.PreviewRule(rule); });
+
+            EcrireLesErreurs(block.transform, rule);
         }
 
         // --- rule-model mutation helpers (cycle within the CURRENT archetype's palette) ----------

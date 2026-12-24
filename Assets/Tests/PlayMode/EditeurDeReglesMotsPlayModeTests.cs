@@ -20,6 +20,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M2  contrôle : un « COOK » injecté sur un bouton est vu par le même balayage
     //   M3  hors palette / hors liste d'actions : « type inconnu », jamais la clé brute
     //   M4  « Valider » : une phrase par règle fautive, dans son bloc, jamais empilée, effacée au succès ; « Attacher » : dans la zone
+    //   M5  un re-rendu (ajout, retrait, changement de champ) garde la phrase sur SA règle, et l'oublie sur la seule règle changée
+    //   M6  « Signer » refusé : la phrase est dans le bloc de la règle
     [Category("EcranRegleLieutenant")]
     public class EditeurDeReglesMotsPlayModeTests
     {
@@ -76,7 +78,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 switch (ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath)
                 {
                     case "GET /v1/lieutenants/lt-1":
-                        reponse = Data("{\"name\":\"Lt. Voss\",\"archetype\":\"" + archetype + "\",\"rule_count_band\":\"NONE\",\"script_source\":\"\","
+                        reponse = Data("{\"name\":\"Lt. Voss\",\"archetype\":\"" + archetype + "\",\"rule_count_band\":\"NONE\",\"script_source\":\"§script-brut\","
                             + "\"rule_vocabulary\":{\"phrase_key\":\"\",\"situations\":[],\"gestes\":[],\"rules\":[]}}");
                         break;
                     case "GET /v1/progression":
@@ -84,6 +86,7 @@ namespace MafiaCleanCity.CityMap.Tests
                         break;
                     case "POST /v1/lieutenants/lt-1/behavior-script/validate":
                     case "POST /v1/lieutenants/lt-1/behavior-script":
+                    case "POST /v1/lieutenants/lt-1/standing-order":
                         statut = refuser ? 422 : 200;
                         reponse = refuser ? Refus : Data("{\"valid\":true}");
                         break;
@@ -145,8 +148,8 @@ namespace MafiaCleanCity.CityMap.Tests
                     foreach (string jeton in surBouton)
                         if (Legende(b).Contains(jeton)) vus.Add("Cycle_" + tag + " porte « " + jeton + " »");
             foreach (TextMeshProUGUI t in ctl.GetComponentsInChildren<TextMeshProUGUI>())
-                foreach (string jeton in new[] { "REROUTE_TO", "SEQ", "Script de conduite" })
-                    if (t.text.Contains(jeton)) vus.Add(t.name + " porte « " + jeton + " »");
+                foreach (string jeton in new[] { "REROUTE_TO", "SEQ", "script de conduite", "§script-brut" })
+                    if (t.text.IndexOf(jeton, StringComparison.OrdinalIgnoreCase) >= 0) vus.Add(t.name + " porte « " + jeton + " »");
             // `AND_IF` borné à l'éditeur : « Ce qu'il fera » montre encore le script brut d'une règle avancée (lot C4-3b).
             foreach (TextMeshProUGUI t in Editeur(ctl).GetComponentsInChildren<TextMeshProUGUI>())
             {
@@ -274,6 +277,54 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.AreEqual(new[] { "§mot-syntaxe", "§mot-palier" }, Phrases(ctl, "DiagnosticsArea"));
             CollectionAssert.IsEmpty(Phrases(ctl, "RuleEditor_0"));
         }
+
+        [UnityTest]
+        public IEnumerator M5_LaPhraseSuitSaRegle_PasSaPlace()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            ctl.SetRules(new List<RuleRow>
+            {
+                new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 50),
+                new RuleRow("STATE", "cook_idle", "==", "false", "PAUSE_OPS", 10),
+                new RuleRow("STATE", "cook_idle", "!=", "true", "PAUSE_OPS", 20),
+            });
+            yield return ctl.ValidateRules();
+            yield return null;
+
+            Bouton(ctl, "RuleEditor_0", "Compact_supprimer_la_regle").onClick.Invoke();
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "§mot-palier" }, Phrases(ctl, "RuleEditor_0"), "l'ancienne 2e règle garde SA phrase");
+            CollectionAssert.IsEmpty(Phrases(ctl, "RuleEditor_1"), "la règle saine n'hérite d'aucune phrase");
+
+            yield return ctl.ValidateRules();   // le faux serveur refuse de nouveau les lignes 1 et 2
+            yield return null;
+            ctl.AddRule(new RuleRow("STATE", "cook_idle", "==", "true", "EXECUTE_DEFAULT", 5));
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "§mot-syntaxe" }, Phrases(ctl, "RuleEditor_0"));
+            CollectionAssert.AreEqual(new[] { "§mot-palier" }, Phrases(ctl, "RuleEditor_1"));
+
+            Bouton(ctl, "RuleEditor_0", "Cycle_Field").onClick.Invoke();
+            yield return null;
+            CollectionAssert.IsEmpty(Phrases(ctl, "RuleEditor_0"), "la règle changée oublie sa phrase");
+            CollectionAssert.AreEqual(new[] { "§mot-palier" }, Phrases(ctl, "RuleEditor_1"), "l'autre la garde");
+        }
+
+        [UnityTest]
+        public IEnumerator M6_SignerRefuse_LaPhraseEstDansLeBloc()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            ctl.OuvrirModeOrdre();
+            yield return ctl.SignerOrdre();
+            yield return null;
+
+            CollectionAssert.AreEqual(new[] { "§mot-syntaxe" }, Phrases(ctl, "RuleEditor_0"));
+            CollectionAssert.AreEqual(new[] { "§mot-palier" }, Phrases(ctl, "DiagnosticsArea"), "une ligne sans règle va dans la zone");
+        }
+
+        private static Button Bouton(LieutenantScreenController ctl, string bloc, string nom) =>
+            ctl.GetComponentsInChildren<Button>().Single(b => b.name == nom && b.transform.parent.parent.name == bloc);
 
         private static string[] Phrases(LieutenantScreenController ctl, string parent) =>
             ctl.GetComponentsInChildren<TextMeshProUGUI>().Where(t => t.name == "Diagnostic" && t.transform.parent.name == parent)
