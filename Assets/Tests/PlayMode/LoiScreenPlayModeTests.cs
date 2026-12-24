@@ -1202,7 +1202,7 @@ namespace MafiaCleanCity.Operational.Tests
                 int avant = relectures;
                 yield return Appui("c2");
                 Assert.AreEqual(autre, ecran.DerniereCleDIdempotence);
-                Assert.AreEqual(avant, relectures, "refus définitif : aucun débit possible");
+                Assert.AreEqual(avant + 1, relectures, "409 après une issue inconnue : le débit a pu avoir lieu, le portefeuille est relu");
                 yield return Appui("c2");
                 Assert.AreNotEqual(autre, ecran.DerniereCleDIdempotence, "après un refus définitif : clé neuve (le back rejouerait le refus)");
 
@@ -1220,7 +1220,8 @@ namespace MafiaCleanCity.Operational.Tests
 
         private const string InconnuServi = "On ne sait pas (servi).";
         private const string RepriseServie = "On ne sait pas, réessayez (servi).";
-        private const string RefusServi = "Refus servi.";
+        private const string MaintenanceServie = "Maintenance (servie).";
+        private const string FondsServis = "Fonds insuffisants (servi).";
         private const string CleInconnue = "loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee";
 
         private static void ServirLesMotsDeLIssue() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
@@ -1228,7 +1229,8 @@ namespace MafiaCleanCity.Operational.Tests
             { "loi.prevenu.courier", "Un coursier" },
             { CleInconnue, InconnuServi },
             { CleInconnue + "_reessayez_vous_ne_paierez_pas_deux_fois", RepriseServie },
-            { "error.resource.state_conflict", RefusServi },
+            { "error.service.maintenance", MaintenanceServie },   // clés NON génériques : `RefusServi` les rend
+            { "error.funds.insufficient", FondsServis },
         });
 
         /// <summary>TD-1915 : issue inconnue ⇒ la phrase propre, affichée, jamais la phrase servie du refus ; « Réessayez » seulement si le
@@ -1243,7 +1245,7 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (var (envoi, relu, attendu) in new (string, string, string)[]
             {
                 (null, deux, RepriseServie),
-                (Refus("INTERNAL_ERROR", "error.resource.state_conflict"), deux, RepriseServie),
+                (Refus("SERVICE_MAINTENANCE", "error.service.maintenance"), deux, RepriseServie),
                 (null, null, RepriseServie),
                 (null, Panneau(AClasser("c2", "2500000"), UnCommis), InconnuServi),
                 (null, Panneau(AClasser("c1", "2000000", ",\"payoffOffer\":\"unavailable\""), UnCommis), InconnuServi),
@@ -1253,7 +1255,7 @@ namespace MafiaCleanCity.Operational.Tests
                 yield return null;
                 routes.Remove(Classement("c1"));
                 routes.Remove(Relecture);
-                if (envoi != null) routes[Classement("c1")] = (500, envoi);
+                if (envoi != null) routes[Classement("c1")] = (503, envoi);
                 if (relu != null) routes[Relecture] = (200, relu);
                 Classer("c1").SimulateCompletedLongPress();
                 yield return new WaitForSecondsRealtime(1f);
@@ -1265,7 +1267,7 @@ namespace MafiaCleanCity.Operational.Tests
             }
         }
 
-        /// <summary>CONTRÔLE de TD-1915 : un refus définitif (4xx) garde la phrase servie, sinon « n'a pas abouti ».</summary>
+        /// <summary>CONTRÔLE de TD-1915 : un refus définitif (4xx) sans issue inconnue avant lui garde la phrase servie, sinon « n'a pas abouti ».</summary>
         [UnityTest]
         public IEnumerator PC10_RefusDefinitifDuClassement_PhraseInchangee()
         {
@@ -1273,17 +1275,73 @@ namespace MafiaCleanCity.Operational.Tests
             ServirLesMotsDeLIssue();
             string un = Panneau(AClasser("c1", "2000000"), UnCommis);
             routes[Relecture] = (200, un);
-            foreach (var (cle, attendu) in new[] { ("error.resource.state_conflict", RefusServi), ((string)null, "L\u2019action n\u2019a pas abouti.") })
+            foreach (var (statut, corps, attendu) in new (int, string, string)[]
+            {
+                (402, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), FondsServis),
+                (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"), "L\u2019action n\u2019a pas abouti."),
+            })
             {
                 ecran.RendrePourTest(LoiClient.LirePanneau(un));
                 yield return null;
-                routes[Classement("c1")] = (409, Refus("RESOURCE_STATE_CONFLICT", cle));
+                routes[Classement("c1")] = (statut, corps);
                 Classer("c1").SimulateCompletedLongPress();
                 yield return new WaitForSecondsRealtime(1f);
                 yield return null;
                 Assert.AreEqual(1, Textes("Erreur").Length);
                 Assert.AreEqual(attendu, Textes("Erreur")[0].text);
             }
+        }
+
+        /// <summary>TD-1915 (revue B1) : après une issue inconnue, un 409 d'état ne dit jamais « n'a pas abouti », au 2e envoi (clé réémise)
+        /// comme au 3e (clé neuve) ; un 402 lève le doute.</summary>
+        [UnityTest]
+        public IEnumerator PC11_ApresIssueInconnue_Le409DitQuOnNeSaitPas_JusquAu3eEnvoi()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLIssue();
+            int relectures = 0;
+            System.Action abonne = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;
+            MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                string un = Panneau(AClasser("c1", "2000000"), UnCommis);
+                string conflit = Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict");
+                IEnumerator Appui(int statut, string corps, string relu)
+                {
+                    routes[Classement("c1")] = (statut, corps);
+                    if (relu == null) routes.Remove(Relecture); else routes[Relecture] = (200, relu);
+                    Classer("c1").SimulateCompletedLongPress();
+                    yield return new WaitForSecondsRealtime(1f);
+                    yield return null;
+                }
+
+                ecran.RendrePourTest(LoiClient.LirePanneau(un));
+                yield return null;
+                yield return Appui(500, Refus("INTERNAL_ERROR"), null);
+                Assert.AreEqual(RepriseServie, Textes("Erreur")[0].text);
+                string premiere = ecran.DerniereCleDIdempotence;
+
+                yield return Appui(409, conflit, null);
+                Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence);
+                Assert.AreEqual(RepriseServie, Textes("Erreur")[0].text, "2e envoi : on ne sait pas");
+                Assert.AreEqual(2, relectures);
+
+                yield return Appui(409, conflit, null);
+                Assert.AreNotEqual(premiere, ecran.DerniereCleDIdempotence, "le 409 a fait oublier la clé");
+                Assert.AreEqual(RepriseServie, Textes("Erreur")[0].text, "3e envoi : on ne sait toujours pas");
+                Assert.AreEqual(3, relectures);
+
+                yield return Appui(409, conflit, Panneau("", UnCommis));
+                Assert.AreEqual(InconnuServi, Textes("Erreur")[0].text, "l'affaire a disparu : plus de « Réessayez »");
+
+                ecran.RendrePourTest(LoiClient.LirePanneau(un));
+                yield return null;
+                yield return Appui(402, Refus("INSUFFICIENT_FUNDS", "error.funds.insufficient"), un);
+                Assert.AreEqual(FondsServis, Textes("Erreur")[0].text);
+                yield return Appui(409, conflit, un);
+                Assert.AreEqual("L\u2019action n\u2019a pas abouti.", Textes("Erreur")[0].text, "CONTRÔLE : le 402 a levé le doute");
+            }
+            finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
         }
 
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════

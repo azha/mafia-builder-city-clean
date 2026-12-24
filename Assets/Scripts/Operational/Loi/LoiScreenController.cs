@@ -822,6 +822,9 @@ namespace MafiaCleanCity.Operational
         // La clé d'un envoi dont on ne sait pas s'il est parti, PAR AFFAIRE (jamais celle d'une autre), réémise au prochain essai.
         private readonly Dictionary<string, string> clesDeClassement = new Dictionary<string, string>();
         public bool DernierClassementOk { get; private set; }
+        // Les affaires dont un classement est resté à issue INCONNUE. Distincte de la clé (oubliée sur un 409) : tant qu'une affaire y est,
+        // un 409 d'état peut être la trace du débit du premier envoi. Levée sur un 200 ou un 402 (l'affaire était encore active : rien débité).
+        private readonly HashSet<string> classementsEnDoute = new HashSet<string>();
 
         public void FaireClasser(string caseId) => StartCoroutine(ClasserEtRecharger(caseId));
 
@@ -844,10 +847,12 @@ namespace MafiaCleanCity.Operational
                     (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
                 bool inconnue = erreur != null && IssueInconnue(code);
                 if (!inconnue) clesDeClassement.Remove(caseId);
+                if (inconnue) classementsEnDoute.Add(caseId);
+                else if (erreur == null || code == 402) classementsEnDoute.Remove(caseId);
                 if (erreur != null)
                 {
                     DerniereErreur = erreur;
-                    if (inconnue)
+                    if (inconnue || (classementsEnDoute.Contains(caseId) && client.DernierCodeApi == "RESOURCE_STATE_CONFLICT"))
                     {
                         RelectureDuPortefeuille.Demander();   // le débit a pu avoir lieu
                         yield return DireQuOnNeSaitPasPuisRelire(caseId);
@@ -871,7 +876,7 @@ namespace MafiaCleanCity.Operational
             finally { RendreLeVerrou(); }
         }
 
-        /// <summary>Issue INCONNUE d'un classement (TD-1915) : ni « n'a pas abouti » ni la phrase servie, l'argent a pu partir. « Réessayez »
+        /// <summary>Issue INCONNUE d'un classement (TD-1915), ou 409 d'état après une issue inconnue sur la même affaire : ni « n'a pas abouti » ni la phrase servie, l'argent a pu partir. « Réessayez »
         /// ne s'ajoute que si le panneau offre ENCORE le geste sur cette affaire (relu, ou resté tel quel si la relecture échoue). Affaire
         /// close : le back refuse sans débiter (`closeActiveCase`, une transaction), même à clé neuve après avoir quitté l'écran.</summary>
         private IEnumerator DireQuOnNeSaitPasPuisRelire(string caseId)
@@ -886,6 +891,7 @@ namespace MafiaCleanCity.Operational
                 PhraseDuRefus = Libelle.Gabarit(
                     "loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee_reessayez_vous_ne_paierez_pas_deux_fois",
                     "La ligne a coupé\u00A0: on ne sait pas si l\u2019affaire est classée. Réessayez, vous ne paierez pas deux fois.");
+            else RelectureDuPortefeuille.Demander();   // le débit a pu tomber entre la première demande et la relecture
             if (relu != null) Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
             else RendreMessageErreur();
             yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
