@@ -302,11 +302,13 @@ namespace MafiaCleanCity.Shell.Tests
             public Func<ReponseDAuth> Reponse;
             public bool Retenir, Leve;
             public readonly List<string> Envois = new List<string>();   // les refresh_token envoyés
+            public readonly List<string> Sessions = new List<string>();  // le session_id de chacun
             public IEnumerator Renouveler(string refreshToken, string sessionId, Action<ReponseDAuth> fin)
             {
                 Envois.Add(refreshToken);
+                Sessions.Add(sessionId);
                 while (Retenir) yield return null;
-                if (Leve) throw new InvalidOperationException("transport de test");
+                if (Leve) throw new InvalidOperationException("transport de test " + refreshToken);
                 fin(Reponse());
             }
         }
@@ -421,6 +423,7 @@ namespace MafiaCleanCity.Shell.Tests
             shellGo.SendMessage("OnApplicationPause", false);
             yield return Controle();
             CollectionAssert.AreEqual(new[] { "r-jeton-1" }, renouvellement.Envois, "au seuil : un envoi, avec le refresh du lancement");
+            CollectionAssert.AreEqual(new[] { "s-jeton-1" }, renouvellement.Sessions, "et le session_id de l'authentification");
             Assert.AreEqual("jeton-2", shell.Token);
         }
 
@@ -491,6 +494,7 @@ namespace MafiaCleanCity.Shell.Tests
             maintenant = maintenant.AddSeconds(780);
             yield return Controle();
             CollectionAssert.AreEqual(new[] { "r-jeton-1", "r-jeton-3" }, renouvellement.Envois, "le premier n'est pas renvoyé");
+            CollectionAssert.AreEqual(new[] { "s-jeton-1", "s-jeton-3" }, renouvellement.Sessions, "chacun avec la session de SON authentification");
             Assert.AreEqual("jeton-4", shell.Token);
         }
 
@@ -522,7 +526,17 @@ namespace MafiaCleanCity.Shell.Tests
             renouvellement.Leve = true;
             auth.Leve = true;
             maintenant = Envoi.AddSeconds(780);
-            yield return Controle();
+            var avertissements = new List<string>();
+            Application.LogCallback ecoute = (message, pile, type) =>
+            {
+                if (type == LogType.Warning && message.StartsWith("[Renouvellement]")) avertissements.Add(message);
+            };
+            Application.logMessageReceived += ecoute;
+            try { yield return Controle(); }
+            finally { Application.logMessageReceived -= ecoute; }
+            // Les messages des exceptions portent le refresh_token : l'égalité exacte dit que seul le TYPE sort.
+            CollectionAssert.AreEqual(new[] { "[Renouvellement] InvalidOperationException", "[Renouvellement] InvalidOperationException" },
+                avertissements, "un avertissement par exception (refresh, signin), sans jeton");
             Assert.AreEqual(signins + 1, auth.Signins, "un refresh qui lève est un échec : signin de repli");
             Assert.AreEqual(IssueDeReprise.Etat.Ambigu, shell.DerniereIssueDuRenouvellement);
 
@@ -534,13 +548,15 @@ namespace MafiaCleanCity.Shell.Tests
 
         // ── F6 : le coffre pendant le vol ────────────────────────────────────────────────────────────────────────────────────────
         [UnityTest]
-        public IEnumerator F6_CoffreFermePendantLeVol_LaReponseEstJetee([Values(false, true)] bool pendantLeSignin)
+        public IEnumerator F6_CoffreFermePendantLeVol_LaReponseEstJetee([Values("refresh", "signin", "refreshEnEchec")] string cas)
         {
+            bool pendantLeSignin = cas == "signin";
             Monter();
             yield return Lancement();
             maintenant = Envoi.AddSeconds(780);
             if (pendantLeSignin) { renouvellement.Reponse = () => Ko(0); auth.Retenir = true; auth.Signin = () => Servie("jeton-3"); }
             else renouvellement.Retenir = true;
+            if (cas == "refreshEnEchec") renouvellement.Reponse = () => Ko(0);   // l'échec appellerait le repli : sous le coffre, rien ne part
             int avant = auth.Signins;
             bool fini = false;
             shell.StartCoroutine(Suivre(() => fini = true));
@@ -571,6 +587,47 @@ namespace MafiaCleanCity.Shell.Tests
             yield return Controle();
             Assert.AreEqual("r-jeton-5", renouvellement.Envois.Last());
             Assert.AreEqual("jeton-6", shell.Token, "après « Rouvrir le coffre », le renouvellement remarche");
+        }
+
+        [UnityTest]
+        public IEnumerator F6_ApresUnRefus_LeCoffreRouvert_RenouvelleANouveau()
+        {
+            Monter();
+            yield return Lancement();
+            renouvellement.Reponse = () => Ko(401, "AUTH_INVALID_CREDENTIALS");
+            auth.Signin = () => Ko(401, "AUTH_INVALID_CREDENTIALS");
+            maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            Assert.AreEqual(IssueDeReprise.Etat.Refuse, shell.DerniereIssueDuRenouvellement, "POSITIF : l'essai automatique est arrêté");
+
+            shell.CoffreFerme();
+            auth.Signin = () => Servie("jeton-5");
+            renouvellement.Reponse = () => Servie("jeton-6");
+            shell.RouvrirLeCoffre();
+            yield return Lancement();
+            maintenant = maintenant.AddSeconds(780);
+            yield return Controle();
+            CollectionAssert.AreEqual(new[] { "r-jeton-1", "r-jeton-5" }, renouvellement.Envois, "le refus de la session précédente ne vaut plus");
+            Assert.AreEqual("jeton-6", shell.Token);
+        }
+
+        [UnityTest]
+        public IEnumerator F2_Shell_LEcheancePartDeLHeureDEnvoi_DuRefreshEtDuRepli()
+        {
+            Monter();
+            yield return Lancement();
+            // Chaque réponse met 30 s à venir.
+            renouvellement.Reponse = () => { maintenant = maintenant.AddSeconds(30); return Servie("jeton-2"); };
+            DateTime envoiDuRefresh = maintenant = Envoi.AddSeconds(780);
+            yield return Controle();
+            Assert.AreEqual(envoiDuRefresh.AddSeconds(900), shell.SessionRenouvelablePourTest.Echeance, "refresh : heure d'envoi");
+
+            renouvellement.Reponse = () => { maintenant = maintenant.AddSeconds(30); return Ko(0); };
+            auth.Signin = () => { maintenant = maintenant.AddSeconds(30); return Servie("jeton-3"); };
+            DateTime depart = maintenant = envoiDuRefresh.AddSeconds(780);
+            yield return Controle();
+            Assert.AreEqual("jeton-3", shell.Token);
+            Assert.AreEqual(depart.AddSeconds(30 + 900), shell.SessionRenouvelablePourTest.Echeance, "repli : l'envoi du signin, après le refresh raté");
         }
 
         // ── F10 et F11 : le délégué ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -657,9 +714,9 @@ namespace MafiaCleanCity.Shell.Tests
                     var recue = new Recue
                     {
                         Corps = new StreamReader(ctx.Request.InputStream, Encoding.UTF8).ReadToEnd(),
-                        Autorisation = ctx.Request.Headers["Authorization"],
-                        Idempotence = ctx.Request.Headers["Idempotency-Key"],
-                        Type = ctx.Request.Headers["Content-Type"],
+                        Autorisation = ctx.Request.Headers[ClientHttp.EnTeteAutorisation],
+                        Idempotence = ctx.Request.Headers[ClientHttp.EnTeteIdempotence],
+                        Type = ctx.Request.Headers[ClientHttp.EnTeteTypeDeContenu],
                     };
                     lock (recues) recues[route] = recue;
                     bool refresh = route == "/v1/auth/refresh";
@@ -668,7 +725,7 @@ namespace MafiaCleanCity.Shell.Tests
                                   (refresh ? "300" : "900") + ",\"refresh_token\":\"refresh-" + n + "\",\"refresh_expires_in_s\":2592000" +
                                   (refresh ? "}" : ",\"account_kind\":\"PLAYER\",\"game_back_access_token\":null,\"game_back_session_id\":null}");
                     byte[] corps = Encoding.UTF8.GetBytes("{\"payload\":{\"data\":" + data + "}}");
-                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.ContentType = ClientHttp.TypeJson;
                     ctx.Response.OutputStream.Write(corps, 0, corps.Length);
                     ctx.Response.Close();
                     Servir(l, recues);
@@ -709,7 +766,7 @@ namespace MafiaCleanCity.Shell.Tests
                 Regex.Matches(envoi.Corps, "\"(\\w+)\"\\s*:").Cast<Match>().Select(m => m.Groups[1].Value).ToArray(), envoi.Corps);
             StringAssert.Contains("\"ancien-refresh\"", envoi.Corps);
             StringAssert.Contains("\"ancienne-session\"", envoi.Corps);
-            StringAssert.Contains("application/json", envoi.Type);
+            StringAssert.Contains(ClientHttp.TypeJson, envoi.Type);
             Assert.IsNull(envoi.Autorisation, "route publique : aucun jeton d'accès");
             Assert.IsNull(envoi.Idempotence, "aucune clé : elle rejouerait un 200 périmé");
         }

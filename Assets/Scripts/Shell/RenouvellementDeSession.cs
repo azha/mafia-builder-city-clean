@@ -167,13 +167,16 @@ namespace MafiaCleanCity.Shell
             poserLeJeton(r.Jeton);
         }
 
+        private static void Signaler(Exception e) => Debug.LogWarning("[Renouvellement] " + e.GetType().Name);
+
         /// <summary>Déroule à plat une coroutine reçue : imbriquée par Unity, elle lèverait sans jamais rendre la main à qui l'attend (le vol
-        /// resterait en cours à vie). Une exception la termine, et ce qu'elle n'a pas rendu reste absent.</summary>
+        /// resterait en cours à vie). Une exception la termine, et ce qu'elle n'a pas rendu reste absent ; le journal n'en dit que le TYPE
+        /// (un message peut porter un corps).</summary>
         private static IEnumerator Derouler(Func<IEnumerator> appel)
         {
             var pile = new Stack<IEnumerator>();
             try { pile.Push(appel()); }
-            catch (Exception) { }
+            catch (Exception e) { Signaler(e); }
             while (pile.Count > 0)
             {
                 object attendu;
@@ -182,7 +185,7 @@ namespace MafiaCleanCity.Shell
                     if (!pile.Peek().MoveNext()) { pile.Pop(); continue; }
                     attendu = pile.Peek().Current;
                 }
-                catch (Exception) { break; }
+                catch (Exception e) { Signaler(e); break; }
                 if (attendu is IEnumerator imbriquee) pile.Push(imbriquee);
                 else yield return attendu;
             }
