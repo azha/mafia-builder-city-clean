@@ -594,14 +594,21 @@ namespace MafiaCleanCity.CitySim.Inspection
             Regle(fiche.transform, Px(1f), Color.Lerp(PapierDeLaFiche, EncreDeLaFiche, 0.2f));
             cibleTexte = LigneDeLaFiche(fiche.transform, "Cible", "");
             Dire(cibleTexte.transform.parent.Find("Libelle").GetComponent<TextMeshProUGUI>(), () => Libelle.De("inspection", "bloc", "SUR"));
-            prixTexte = LigneDeLaFiche(fiche.transform, "Prix", "PRIX");
+            prixTexte = LigneDeLaFiche(fiche.transform, "Prix", "");
+            TextMeshProUGUI libPrix = prixTexte.transform.parent.Find("Libelle").GetComponent<TextMeshProUGUI>();
+            Dire(libPrix, () => Libelle.De("inspection", "bloc", "PRIX"));
+            libPrix.fontStyle |= FontStyles.UpperCase;
             prixRangee = prixTexte.transform.parent.gameObject;
             prixTexte.GetComponent<LayoutElement>().flexibleWidth = 0f;
             prixTexte.GetComponent<LayoutElement>().preferredWidth = -1f;
             prixNote = Texte(prixRangee.transform, "Note", "", Px(7.5f), RougeDuTampon, PapiersDePolice.Italique(), TextAlignmentOptions.Right);
             prixNote.enableWordWrapping = true;
             prixRangee.SetActive(false);
-            LigneDeLaFiche(fiche.transform, "Effet", "EFFET").text = "une entrée de plus dans leur file";
+            TextMeshProUGUI effet = LigneDeLaFiche(fiche.transform, "Effet", "");
+            Dire(effet, () => Libelle.De("inspection", "bloc", "une entrée de plus dans leur file"));
+            TextMeshProUGUI libEffet = effet.transform.parent.Find("Libelle").GetComponent<TextMeshProUGUI>();
+            Dire(libEffet, () => Libelle.De("inspection", "bloc", "EFFET"));
+            libEffet.fontStyle |= FontStyles.UpperCase;
 
             var bGo = new GameObject("Deposer", typeof(RectTransform));
             bGo.transform.SetParent(fiche.transform, false);
