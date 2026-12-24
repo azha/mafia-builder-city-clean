@@ -106,6 +106,10 @@ namespace MafiaCleanCity.Operational
         // La clé d'un envoi dont on ne sait pas s'il est parti (réseau, ou encore en vol côté back), et le corps qu'elle couvre :
         // l'essai suivant du MÊME envoi la RÉÉMET (le back rejoue, il ne réexécute pas). Tout autre issue l'oublie.
         private string cleEnSuspens, envoiEnSuspens;
+        /// <summary>Un envoi est en vol : un autre appui est ignoré (TD-2600 — le back ne dédoublonne pas deux clés).</summary>
+        private bool envoiEnCours;
+        // Unity n'exécute pas le `finally` d'une coroutine arrêtée : un écran désactivé ne garde pas son verrou.
+        private void OnDisable() => envoiEnCours = false;
 
         /// <summary>L'adresse du back — réglable par les tests AVANT le premier chargement (patron `RendrePourTest`).</summary>
         public string BaseUrl
@@ -351,6 +355,7 @@ namespace MafiaCleanCity.Operational
         /// mots du refus sont commandés à l'atelier (addendum à la table 40), branchés à leur arrivée.</summary>
         public IEnumerator EnvoyerCeSoirEtRecharger(string lieutenantId, string targetRivalKey, string targetHoldingId)
         {
+            if (envoiEnCours) yield break;   // AVANT toute écriture d'état : un appui ignoré n'efface rien
             EnsureInitialized();
             DernierEnvoiOk = false;
             var body = new PostEngagementsBody
@@ -366,8 +371,16 @@ namespace MafiaCleanCity.Operational
             long code = 0;
             bool refuse = false;
             PostEngagementsResponseDto rep = null;
-            yield return client.PostEngagements(token, body, dto => rep = dto,
-                (c, api, m) => { refuse = true; code = c; codeApi = api; erreur = m; }, cle);
+            envoiEnCours = true;
+            try
+            {
+                // Avancé à la main, pas `yield return client.PostEngagements(…)` : une exception dans une coroutine imbriquée
+                // ne reprend jamais la parente, et son `finally` ne courrait pas. Relâché AVANT la relecture.
+                IEnumerator post = client.PostEngagements(token, body, dto => rep = dto,
+                    (c, api, m) => { refuse = true; code = c; codeApi = api; erreur = m; }, cle);
+                while (post.MoveNext()) yield return post.Current;
+            }
+            finally { envoiEnCours = false; }
             if (refuse)
             {
                 DernierCodeErreur = code;

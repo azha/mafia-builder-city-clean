@@ -429,6 +429,45 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("finance", ecran.ChoixAxe, "un axe hors des 5 est ignoré");
         }
 
+        /// <summary>TD-2600 — un double appui sur « L’envoyer » ne part qu'une fois, et le verrou se relâche sur la panne. L'envoi
+        /// vise un port local fermé : un vrai échec réseau, aucune écriture au back.</summary>
+        [UnityTest]
+        public IEnumerator EcranConflitE13_DoubleAppuiSurLEnvoyer_UnSeulEnvoi_EtLeVerrouSeRelache()
+        {
+            var ecran = MonterEcran();
+            ecran.BaseUrl = "http://127.0.0.1:1";
+            ecran.RendrePourTest(
+                new GetLieutenantsResponseDto { lieutenants = new[] { Lieutenant("MUSCLE", "FRESH", "Lt. Kest") } },
+                new GetEngagementsResponseDto { engagements = new EngagementDto[0] });
+            yield return null;
+            ecran.ChoisirFamille("tarcum"); ecran.ChoisirAxe("finance");
+            ecran.ChoisirLieutenant("00000000-0000-4000-8000-000000000000");
+            yield return null;
+
+            Button envoyer = GameObject.Find("LEnvoyerCeSoir").GetComponent<Button>();
+            envoyer.onClick.Invoke();
+            string premiere = ecran.DerniereCleDIdempotence;
+            Assert.IsNotNull(premiere, "le premier appui part");
+            envoyer.onClick.Invoke();
+            Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, "le second appui, envoi en vol, n'émet rien (sinon : une clé neuve)");
+
+            yield return AttendreLeRefusReseau(ecran);
+
+            // Un AUTRE corps : la clé en suspens n'est pas réémise, une clé neuve prouve que l'appui est repris.
+            ecran.ChoisirAxe("intel");
+            yield return null;
+            GameObject.Find("LEnvoyerCeSoir").GetComponent<Button>().onClick.Invoke();
+            Assert.AreNotEqual(premiere, ecran.DerniereCleDIdempotence, "après la panne, le verrou est relâché");
+            yield return AttendreLeRefusReseau(ecran);
+        }
+
+        private static IEnumerator AttendreLeRefusReseau(ConflitScreenController ecran)
+        {
+            float limite = Time.realtimeSinceStartup + 20f;
+            while (ecran.DerniereClasseDeRefus == null && Time.realtimeSinceStartup < limite) yield return null;
+            Assert.AreEqual("reseau", ecran.DerniereClasseDeRefus);
+        }
+
         [UnityTest]
         public IEnumerator EcranConflitE10_EnEnvoyerUnAutre_EtYRetourner_RemettentLesChoixAZero()
         {
