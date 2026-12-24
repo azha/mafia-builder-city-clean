@@ -333,7 +333,7 @@ namespace MafiaCleanCity.Operational.Marche
             float largeur = racine.rect.width - v.padding.horizontal;
             largeurDeReserve = racine.rect.width;
             float dansLePied = largeur - vp.padding.horizontal;
-            if (dansLePied <= 0f) return;   // pas encore mis en page : `LateUpdate` reprend dès que la largeur arrive
+            if (dansLePied <= 0f) return;   // pas encore mis en page : `SuivreLaLargeur` reprend dès que la largeur arrive
 
             using System.IDisposable mesure = MafiaCleanCity.I18n.Libelle.SansCompter();   // textes mesurés, pas affichés
             string[] phrases = { PhraseDeBande("LOW"), PhraseDeBande("MODERATE"), PhraseDeBande("HIGH"), PhraseSansLigne(), PhraseAsh() };
@@ -365,9 +365,11 @@ namespace MafiaCleanCity.Operational.Marche
             le.minHeight = hauteur; le.preferredHeight = hauteur;
         }
 
-        private void LateUpdate()
+        /// <summary>Rappelé par la racine quand son rect change ; la réserve ne dépend que de la largeur. La racine est étirée par ancres, sans
+        /// groupe de mise en page au-dessus : sa taille ne change pas pendant une reconstruction, où les `LayoutElement` écrits ici pourraient être perdus.</summary>
+        private void SuivreLaLargeur()
         {
-            if (!initialise || racine == null || racine.rect.width == largeurDeReserve) return;
+            if (this == null || !initialise || racine == null || racine.rect.width == largeurDeReserve) return;
             if (EtatRendu == Etat.Nue || EtatRendu == Etat.Partielle || EtatRendu == Etat.Pleine) ReserverLePied();
         }
 
@@ -527,6 +529,7 @@ namespace MafiaCleanCity.Operational.Marche
             piedLegende = Texte(pied, "Legende", "", Px(9f), EncreFaible, TextAlignmentOptions.Left);
             piedLegende.textWrappingMode = TextWrappingModes.Normal;
             p.SetActive(false);
+            r.AddComponent<RappelAuRedimensionnement>().Quand = SuivreLaLargeur;
         }
 
         private TextMeshProUGUI Legende(string nom, string texte)
