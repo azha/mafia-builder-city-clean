@@ -1218,6 +1218,74 @@ namespace MafiaCleanCity.Operational.Tests
             finally { MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne = abonne; }
         }
 
+        private const string InconnuServi = "On ne sait pas (servi).";
+        private const string RepriseServie = "On ne sait pas, réessayez (servi).";
+        private const string RefusServi = "Refus servi.";
+        private const string CleInconnue = "loi.refus.la_ligne_a_coupe_on_ne_sait_pas_si_l_affaire_est_classee";
+
+        private static void ServirLesMotsDeLIssue() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+        {
+            { "loi.prevenu.courier", "Un coursier" },
+            { CleInconnue, InconnuServi },
+            { CleInconnue + "_reessayez_vous_ne_paierez_pas_deux_fois", RepriseServie },
+            { "error.resource.state_conflict", RefusServi },
+        });
+
+        /// <summary>TD-1915 : issue inconnue ⇒ la phrase propre, affichée, jamais la phrase servie du refus ; « Réessayez » seulement si le
+        /// geste est encore offert sur l'affaire.</summary>
+        [UnityTest]
+        public IEnumerator PC9_IssueInconnue_DitQuOnNeSaitPas_EtReessayerSeulementSiLeGesteReste()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLIssue();
+            string deux = Panneau(AClasser("c1", "2000000") + "," + AClasser("c2", "2500000"), UnCommis);
+            // (réponse au POST ; panneau relu, null = relecture en échec ; affaire encore à classer après)
+            foreach (var (envoi, relu, attendu) in new (string, string, string)[]
+            {
+                (null, deux, RepriseServie),
+                (Refus("INTERNAL_ERROR", "error.resource.state_conflict"), deux, RepriseServie),
+                (null, null, RepriseServie),
+                (null, Panneau(AClasser("c2", "2500000"), UnCommis), InconnuServi),
+                (null, Panneau(AClasser("c1", "2000000", ",\"payoffOffer\":\"unavailable\""), UnCommis), InconnuServi),
+            })
+            {
+                ecran.RendrePourTest(LoiClient.LirePanneau(deux));
+                yield return null;
+                routes.Remove(Classement("c1"));
+                routes.Remove(Relecture);
+                if (envoi != null) routes[Classement("c1")] = (500, envoi);
+                if (relu != null) routes[Relecture] = (200, relu);
+                Classer("c1").SimulateCompletedLongPress();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return null;
+                Assert.IsFalse(ecran.DernierClassementOk);
+                Assert.AreEqual(attendu, ecran.PhraseDuRefus);
+                Assert.AreEqual(1, Textes("Erreur").Length, "la phrase survit à la relecture");
+                Assert.AreEqual(attendu, Textes("Erreur")[0].text);
+            }
+        }
+
+        /// <summary>CONTRÔLE de TD-1915 : un refus définitif (4xx) garde la phrase servie, sinon « n'a pas abouti ».</summary>
+        [UnityTest]
+        public IEnumerator PC10_RefusDefinitifDuClassement_PhraseInchangee()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLIssue();
+            string un = Panneau(AClasser("c1", "2000000"), UnCommis);
+            routes[Relecture] = (200, un);
+            foreach (var (cle, attendu) in new[] { ("error.resource.state_conflict", RefusServi), ((string)null, "L\u2019action n\u2019a pas abouti.") })
+            {
+                ecran.RendrePourTest(LoiClient.LirePanneau(un));
+                yield return null;
+                routes[Classement("c1")] = (409, Refus("RESOURCE_STATE_CONFLICT", cle));
+                Classer("c1").SimulateCompletedLongPress();
+                yield return new WaitForSecondsRealtime(1f);
+                yield return null;
+                Assert.AreEqual(1, Textes("Erreur").Length);
+                Assert.AreEqual(attendu, Textes("Erreur")[0].text);
+            }
+        }
+
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════
 
         [Test]
