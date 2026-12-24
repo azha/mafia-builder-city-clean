@@ -190,8 +190,8 @@ namespace MafiaCleanCity.Operational.Tests
             string feu = controller.CurrentLab?.cook_stage_band, etagere = controller.CurrentPrecursors?.stock_band, produit = storage.product_band;
             bool delegue = BuildingCardController.ApprovisionnementDelegue(controller.CurrentTaskCategories);
             string cause = controller.CurrentPrecursors?.cook_blocker;
-            var geste = BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue, cause);
-            var second = BuildingCardController.SecondGeste(feu, etagere, produit, delegue, cause);
+            var geste = BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue, cause, null);
+            var second = BuildingCardController.SecondGeste(feu, etagere, produit, delegue, cause, null);
             Assert.AreEqual(geste, controller.GesteDuPupitreAffiche, "le geste posé est celui que l'état servi appelle");
             Assert.AreEqual(geste == BuildingCardController.GesteDuPupitre.Allumer || second == BuildingCardController.GesteDuPupitre.Allumer, texts.Any(t => t == "Passes"),
                 "« Passes » exactement quand un des deux gestes est « Allumer »");

@@ -147,7 +147,7 @@ namespace MafiaCleanCity.CityMap.Tests
             // ② lots 2-3 : la fiche a lu les MÊMES charges, et pose le geste que l'état servi appelle.
             bool delegue = BuildingCardController.ApprovisionnementDelegue(charges);
             Assert.AreEqual(delegue, BuildingCardController.ApprovisionnementDelegue(fiche.CurrentTaskCategories), "l'écran a lu task-categories");
-            Assert.AreEqual(BuildingCardController.GesteSelonLEtat(feu.cook_stage_band, etagere.stock_band, caisses.product_band, delegue, etagere.cook_blocker), fiche.GesteDuPupitreAffiche,
+            Assert.AreEqual(BuildingCardController.GesteSelonLEtat(feu.cook_stage_band, etagere.stock_band, caisses.product_band, delegue, etagere.cook_blocker, fiche.CurrentCard?.equipment_upgrade_state), fiche.GesteDuPupitreAffiche,
                 $"le geste de l'état servi (feu {feu.cook_stage_band}, étagère {etagere.stock_band}, appro délégué : {delegue})");
 
             // ② bulle : la jointure lieutenant → bâtiment, faite À PART (me/buildings déjà lu ci-dessus + le roster), égale à celle de l'écran.

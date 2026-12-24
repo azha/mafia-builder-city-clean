@@ -151,6 +151,11 @@ namespace MafiaCleanCity.Operational
         /// (`days_until_maintenance_due`). Absent quand le geste serait refusé ⇒ aucun montant.</summary>
         public string maintenance_cost_cents;
 
+        // ----- montée d'équipement (palier-equipement C1, back @a8711a2c) — absentes d'une pile antérieure
+        public string equipment_upgrade_state;          // AVAILABLE | IN_PROGRESS | AT_MAX | NOT_APPLICABLE
+        public string equipment_upgrade_offline_days;   // jours d'arrêt, en chiffres ; "" hors AVAILABLE
+        public string secondary_precursors_need;        // NOW | AFTER_UPGRADE | NONE
+
         // ----- RÉCOLTE-FICHE — serre seulement (les deux clés, toujours ensemble) -----
         public string grow_session;                    // la pousse non terminée, ou null
         public HarvestStockEntryDto[] harvest_stock;   // les précurseurs cultivables tenus ici, `[]` si aucun
