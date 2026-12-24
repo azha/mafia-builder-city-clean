@@ -2369,11 +2369,11 @@ namespace MafiaCleanCity.Operational
         {
             switch (b)
             {
-                case "SMALL": return Bande("money_holding_tier", "SMALL", "Petit");
-                case "MEDIUM": return Bande("money_holding_tier", "MEDIUM", "Moyen");
-                case "LARGE": return Bande("money_holding_tier", "LARGE", "Grand");
-                case "MAJOR": return Bande("money_holding_tier", "MAJOR", "Majeur");
-                case "MAX": return Bande("money_holding_tier", "MAX", "Maximal");
+                case "SMALL": return Bande("money_holding_tier", "SMALL", "Petite");
+                case "MEDIUM": return Bande("money_holding_tier", "MEDIUM", "Moyenne");
+                case "LARGE": return Bande("money_holding_tier", "LARGE", "Grande");
+                case "MAJOR": return Bande("money_holding_tier", "MAJOR", "Majeure");
+                case "MAX": return Bande("money_holding_tier", "MAX", "Maximale");
                 case "NONE": return Bande("money_holding_tier", "NONE", "Pas de banque");   // atelier 29 (7746e0bb), servi
                 default: return MafiaCleanCity.I18n.Repli.Etat(b);   // hors domaine : le mot de la famille, jamais la valeur brute (atelier 28)
             }
