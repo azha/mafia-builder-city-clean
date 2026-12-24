@@ -12,9 +12,10 @@ namespace MafiaCleanCity.Shell
     /// sien. Ici, dans `ShellContracts`, tout écran y a accès ; la garde `ArgentPlayModeTests.A3` rougit sur tout autre formateur.
     /// ⛔ LES OCTETS, PAS « un espace » : U+202F (espace fine insécable) entre les milliers ET avant le symbole. On ne demande PAS le
     /// séparateur à `fr-FR` : selon le runtime il rend U+00A0 (Mono) ou U+202F (ICU), et le rendu changerait d'une machine à l'autre.
-    /// ⚠️ SANS CENTIMES = TRONQUÉ, jamais arrondi : un portefeuille à 24 850,75 affiche 24 850 — l'écran ne montre jamais de l'argent
-    /// que le joueur n'a pas. (Déclaré : le point 10 dit « sans centimes », pas comment les retirer.)
-    /// ⚠️ L'anglais n'est pas tranché par le point 10 : `en-US`, sans centimes (`C0`), tronqué de la même façon.</summary>
+    /// ⚠️ PRIX EXACTS (ruling 22/12, plus récent) : prix, soldes dits en phrase et montants détenus montrent leurs centimes non nuls
+    /// (`Servi`, `AuCentime`). « Sans centimes » ne vaut plus que pour les COMPTEURS de solde (barre du haut, tuile du Profil :
+    /// `DepuisCentimes`), TRONQUÉS, jamais arrondis : un portefeuille à 24 850,75 y affiche 24 850.
+    /// ⚠️ L'anglais n'est pas tranché par le point 10 : `en-US`, même règle (`C0` pour un montant rond ou un compteur, `C2` sinon).</summary>
     public static class Argent
     {
         public const string EspaceFine = " ";
@@ -36,15 +37,11 @@ namespace MafiaCleanCity.Shell
         /// <summary>La langue du montant : celle du catalogue ; vide ⇒ le français de la maquette.</summary>
         public static string LocaleCourante => I18nCatalog.Locale == Anglais ? Anglais : Francais;
 
-        /// <summary>PRIX EXACTS (ruling 22/12) — le montant SERVI, ou null quand la clé est absente ou illisible. ⛔ null ⇒ l'écran n'affiche
-        /// AUCUN montant : ni « — », ni 0, ni un prix deviné. Un « 0 » servi est un montant.</summary>
-        public static string Servi(string centimesServis)
-        {
-            string montant = DepuisCentimes(centimesServis, LocaleCourante);
-            return montant == Absent ? null : montant;
-        }
+        /// <summary>PRIX EXACTS (ruling 22/12) — le montant SERVI, centimes non nuls compris, ou null quand la clé est absente ou illisible.
+        /// ⛔ null ⇒ l'écran n'affiche AUCUN montant : ni « — », ni 0, ni un prix deviné. Un « 0 » servi est un montant.</summary>
+        public static string Servi(string centimesServis) => AuCentime(centimesServis, LocaleCourante);
 
-        /// <summary>Un prix AU GRAMME : comme `Servi`, mais les centimes non nuls s'affichent (« 37,50 € », « $37.50 » ; « 25 € »), car un montant
+        /// <summary>Le même montant que `Servi` : les centimes non nuls s'affichent (« 37,50 € », « $37.50 » ; « 25 € »), car un montant
         /// tronqué n'est pas un prix exact (ruling 22/12). null quand la clé est absente ou illisible.</summary>
         public static string AuCentime(string centimesServis) => AuCentime(centimesServis, LocaleCourante);
 

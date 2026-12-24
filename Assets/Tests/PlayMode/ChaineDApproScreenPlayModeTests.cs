@@ -289,7 +289,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         private static string Montant(string centimes) =>
-            MafiaCleanCity.Shell.Argent.DepuisCentimes(centimes, MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr");
+            MafiaCleanCity.Shell.Argent.AuCentime(centimes, MafiaCleanCity.I18n.I18nCatalog.Locale == "en" ? "en" : "fr");
 
         // ═══ L2-a — commander de quoi faire UNE cuisson, dire le prix, montrer le solde ═══════
 
@@ -346,6 +346,20 @@ namespace MafiaCleanCity.Operational.Tests
             Transform geste = Trouver(RacineEcran().transform, "Geste");
             Assert.IsFalse(geste.GetComponent<Button>().interactable, "sans devis : bouton inactif");
             Assert.IsNull(Trouver(geste, "Legende"), "sans devis : aucun montant");
+
+            // PRIX EXACTS : devis et prix d'une unité non ronds, au centime ; unité illisible, la tendance seule
+            dto.order_cost_cents_for_batch = "12050";
+            dto.unit_price_cents = "6025";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, "120,50" + MafiaCleanCity.Shell.Argent.EspaceFine + "€ partent du compte.");
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte · 60,25" + MafiaCleanCity.Shell.Argent.EspaceFine + "€");
+
+            dto.unit_price_cents = "douze";
+            ecran.RendrePourTest(dto);
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, "le prix monte", "unité illisible : la tendance seule");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, "le prix monte · " + MafiaCleanCity.Shell.Argent.Absent);
         }
 
         [UnityTest]

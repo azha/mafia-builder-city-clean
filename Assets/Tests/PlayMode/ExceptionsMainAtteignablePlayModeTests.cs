@@ -126,6 +126,7 @@ namespace MafiaCleanCity.Operational.Tests
             };
             string attendu = ExceptionDetailController.PhraseDuCout(30000);
             Assert.AreEqual("Coût : 300" + MafiaCleanCity.Shell.Argent.EspaceFine + "€", attendu);
+            Assert.AreEqual("Coût : 300,50" + MafiaCleanCity.Shell.Argent.EspaceFine + "€", ExceptionDetailController.PhraseDuCout(30050), "un coût non rond, au centime");
 
             int relectures = 0;
             System.Action avant = MafiaCleanCity.Shell.RelectureDuPortefeuille.Abonne;

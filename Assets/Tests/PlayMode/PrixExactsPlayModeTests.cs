@@ -354,7 +354,8 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotEmpty(nue);
             Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D("")), "clé absente : la note d'avant");
             Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"0\"")), "rien versé : rien à dire");
-            Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"40\"")), "quelques centimes : jamais « 0 € »");
+            StringAssert.EndsWith("\nVos comptables ont touché 0,40" + Fine + "€ depuis le début.",
+                ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"40\"")), "quelques centimes : dits au centime");
         }
 
         [Test]
@@ -601,9 +602,9 @@ namespace MafiaCleanCity.CityMap.Tests
             finally { RelectureDuPortefeuille.Abonne = avant; }
         }
 
-        // ㊵ le montant de l'étape, à côté de l'argent qui attend, jamais « 0 € ».
+        // ㊵ le montant de l'étape, à côté de l'argent qui attend, au centime ; absent, la phrase seule.
         [UnityTest]
-        public IEnumerator P23_Filiere_LeMontantDeLEtape_AbsentOuSousLEuro_Rien()
+        public IEnumerator P23_Filiere_LeMontantDeLEtape_AbsentRien_SousLEuroAuCentime()
         {
             string Etape(string n, string occupation) => "{\"node\":\"" + n + "\",\"cleanliness_band\":\"PARTIAL\",\"has_cash\":true" + occupation + "}";
             LaunderingPipelineDto dto = JsonUtility.FromJson<LaunderingPipelineEnvelope>(Corps("\"stages\":["
@@ -614,7 +615,8 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return null;
             string[] textes = Textes(hote.transform);
             Assert.AreEqual(1, textes.Count(t => t == "de l'argent attend à cette étape · " + DixMille));
-            Assert.AreEqual(2, textes.Count(t => t.EndsWith("attend à cette étape")), "absent ou quelques centimes : la phrase seule");
+            Assert.AreEqual(1, textes.Count(t => t == "de l'argent attend à cette étape · 0,40" + Fine + "€"), "quelques centimes : dits au centime");
+            Assert.AreEqual(1, textes.Count(t => t.EndsWith("attend à cette étape")), "absent : la phrase seule");
         }
 
         /// <summary>Un montant dans une fonte sans ses glyphes serait un carré : les deux fontes qui l'écrivent le savent dessiner.</summary>

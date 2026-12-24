@@ -1152,6 +1152,12 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
             CollectionAssert.Contains(ecran.Feuille.Textes, Argent.DepuisCentimes("5000", "fr"), "CONTRÔLE : le corps du contrat montre « 50 € » — le test de 'aucun montant du contrat' pouvait donc rougir");
             CollectionAssert.DoesNotContain(ecran.Feuille.Textes, Argent.DepuisCentimes("35000", "fr"), "…et les montants du corps de test s'en vont");
+
+            // PRIX EXACTS : un coût non rond s'écrit au centime
+            ecran.Couts = ChaineDApproClient.LireCouts(CorpsDeCouts(new[] { LigneDeCout("quick_patch", "35050", "brief") }, new string[0]));
+            ecran.OuvrirLaFeuillePourTest(ChaineDApproGestes.Entretien, CibleLiaison());
+            yield return null;
+            Assert.AreEqual("350,50" + Argent.EspaceFine + "€", TexteDe(LigneDuMode(ecran.Feuille, "quick_patch"), "Cout"));
         }
 
         // ── G-V3 — le sous-titre d'un mode d'entretien dit la bande SERVIE ───────────────────────────

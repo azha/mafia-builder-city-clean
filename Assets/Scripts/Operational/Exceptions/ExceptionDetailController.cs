@@ -640,7 +640,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         public static string PhraseDuCout(int centimes) =>
             MafiaCleanCity.I18n.Libelle.GabaritExigeant("exception_detail.cost.montant", "Coût : {montant}",
                 new Dictionary<string, string>
-                { { "montant", Argent.DepuisCentimes(centimes.ToString(System.Globalization.CultureInfo.InvariantCulture), Argent.LocaleCourante) } }, "montant");
+                { { "montant", Argent.Servi(centimes.ToString(System.Globalization.CultureInfo.InvariantCulture)) } }, "montant");
 
         /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du tampon de ⑨.</summary>
         private static Color Bordeaux => Hex("#93402c");

@@ -450,7 +450,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le paramètre `{montant}` : des centimes SERVIS, formatés.</summary>
         private static System.Collections.Generic.Dictionary<string, string> Montant(string centimes) =>
             new System.Collections.Generic.Dictionary<string, string>
-                { { "montant", Argent.DepuisCentimes(centimes, MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent()) } };
+                { { "montant", Argent.Servi(centimes) ?? Argent.Absent } };
 
         private void RendreTitre(GetOperationalPrecursorsResponseDto dto, bool enCours, bool arrivee)
         {
@@ -522,8 +522,7 @@ namespace MafiaCleanCity.Operational
 
             // le prix d'une unité à côté de la tendance (L2-a ; placement provisoire, TD-1565)
             string valeurPrix = ChaineDApproResolvers.TextePrix(dto.price_trend_bucket);
-            if (!string.IsNullOrEmpty(dto.unit_price_cents))
-                valeurPrix += " · " + Argent.DepuisCentimes(dto.unit_price_cents, MafiaCleanCity.I18n.I18nCatalog.LocaleDArgent());
+            valeurPrix = Argent.Suivi(valeurPrix, dto.unit_price_cents);
             ConstruireLigne(ficheRoot, "le_prix", "LE PRIX", valeurPrix,
                 ChaineDApproResolvers.CouleurPrix(dto.price_trend_bucket, RougeDuBon, VertBon, EncreSombre));
 
