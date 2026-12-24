@@ -26,6 +26,9 @@ namespace MafiaCleanCity.Operational.Tests
 
         private GameObject go;
 
+        // Mots comparés à du français : la classe épingle `fr`.
+        [SetUp] public void EpinglerLeFrancais() => I18nCatalog.EpinglerLaLangue("fr");
+
         [TearDown]
         public void TearDown()
         {
@@ -34,6 +37,8 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (Canvas c in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (c != null && c.name.StartsWith("AutonomyInbox")) Object.DestroyImmediate(c.gameObject);
             I18nCatalog.Oublier();
+            I18nCatalog.LeverLEpingle();
+            I18nCatalog.LocaleVoulue = "en";
             Libelle.RemettreLesCompteurs();
         }
 
@@ -166,6 +171,116 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("votre lieutenant", TexteDe("De"));
             Assert.AreEqual("Ce cycle", TexteDe("Age"));
             Assert.IsNull(TexteDe("Outcome"), "pas de résultat tant qu'aucun choix n'a été fait");
+        }
+
+        // ---- RD-T4 : l'option appliquée sans réponse, lue depuis un CORPS JSON (c'est le DTO qui est éprouvé avec l'écran)
+        // Les mots passent par le LCD (`Lcd` : sans accents, apostrophe en espace).
+        private const string Annonce1 = "Sans reponse, 1 s appliquera seule";
+        private const string Annonce2 = "Sans reponse, 2 s appliquera seule";
+        private const string Expire = "! Sans reponse, ce message expire";
+
+        // `valeur` est du JSON brut : "\"A\"", "null" ; null en C# ⇒ la clé est ABSENTE du corps.
+        private static string Point(string id, string valeur, string decide = null) =>
+            "{\"issue_id\":\"" + id + "\",\"category\":\"PRODUCTION_OPS\",\"refused_action\":\"COOK\",\"decided\":" + (decide == null ? "null" : "\"" + decide + "\"")
+            + ",\"option_a\":{\"label_key\":\"autonomy.cook.now\",\"effect_kind\":\"a\",\"projected_outcome\":\"TRADEOFF\"}"
+            + ",\"option_b\":{\"label_key\":\"autonomy.cook.refine\",\"effect_kind\":\"b\",\"projected_outcome\":\"MINIMAL\"}"
+            + (valeur == null ? "" : ",\"applied_if_unanswered\":" + valeur) + "}";
+
+        private static AutonomyReportDto[] Lus(string bande, params string[] points) =>
+            JsonUtility.FromJson<AutonomyReportsEnvelope>(
+                "{\"payload\":{\"data\":{\"reports\":[{\"report_id\":\"r-1\",\"lieutenant_id\":\"" + Uuid + "\",\"backlog_age_cycles\":2,\"backlog_band\":\"" + bande
+                + "\",\"issues\":[" + string.Join(",", points) + "]}]}}}").payload.data.reports;
+
+        private AutonomyInboxController Boite(AutonomyReportDto[] rapports)
+        {
+            go = new GameObject("AutonomyInbox_SansReponse");
+            var ecran = go.AddComponent<AutonomyInboxController>();
+            ecran.RendrePourTest(rapports);
+            return ecran;
+        }
+
+        private static List<string> Alertes() =>
+            Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Where(t => t.gameObject.name == "AlerteMot").Select(t => t.text).ToList();
+
+        [UnityTest]
+        public IEnumerator S1_MessageOuvert_A_EnBandeNormale_DitLeChiffre1_SousLesDeuxChoix()
+        {
+            AutonomyReportDto[] r = Lus("NORMAL", Point("i-1", "\"A\""));
+            AutonomyInboxController ecran = Boite(r);
+            ecran.OuvrirLeMessage(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.AreEqual(Annonce1, TexteDe("SansReponse"));
+            Transform phrase = Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .First(t => t.gameObject.name == "SansReponse").transform;
+            Transform choixB = phrase.parent.Find("Btn_B");
+            Assert.IsNotNull(choixB, "la phrase et les choix partagent la même colonne");
+            Assert.Greater(phrase.GetSiblingIndex(), choixB.GetSiblingIndex(), "la phrase est SOUS les deux choix");
+        }
+
+        [UnityTest]
+        public IEnumerator S2_MessageOuvert_B_DitLeChiffre2()
+        {
+            AutonomyReportDto[] r = Lus("OVERDUE", Point("i-1", "\"B\""));
+            AutonomyInboxController ecran = Boite(r);
+            ecran.OuvrirLeMessage(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.AreEqual(Annonce2, TexteDe("SansReponse"));
+        }
+
+        [UnityTest]
+        public IEnumerator S3_MessageOuvert_Null_OuCleAbsente_NePrometRien([Values("null", null)] string valeur)
+        {
+            AutonomyReportDto[] r = Lus("WARNING", Point("i-1", valeur));
+            AutonomyInboxController ecran = Boite(r);
+            ecran.OuvrirLeMessage(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.AreEqual("1", TexteDe("Chiffre_A"), "ancrage : le message est bien ouvert");
+            Assert.IsNull(TexteDe("SansReponse"));
+        }
+
+        [UnityTest]
+        public IEnumerator S4_ListeEnAlerte_AvecOption_DitLaPhrase()
+        {
+            Boite(Lus("WARNING", Point("i-1", "\"A\"")));
+            yield return null;
+            CollectionAssert.AreEqual(new[] { "! " + Annonce1 }, Alertes());
+        }
+
+        [UnityTest]
+        public IEnumerator S5_ListeEnAlerte_SansOption_DitQueLeMessageExpire([Values("null", null)] string valeur)
+        {
+            Boite(Lus("WARNING", Point("i-1", valeur)));
+            yield return null;
+            CollectionAssert.AreEqual(new[] { Expire }, Alertes());
+        }
+
+        [UnityTest]
+        public IEnumerator S6_Liste_ChaqueCarteDitSonPoint_LeDecideNAlertePas()
+        {
+            Boite(Lus("WARNING", Point("i-1", "\"A\"", "A"), Point("i-2", "\"B\""), Point("i-3", "null")));
+            yield return null;
+            CollectionAssert.AreEquivalent(new[] { "! " + Annonce2, Expire }, Alertes());
+        }
+
+        [UnityTest]
+        public IEnumerator S7_ListeHorsAlerte_NeDitRien_MemeAvecUneOption()
+        {
+            Boite(Lus("NORMAL", Point("i-1", "\"A\"")));
+            yield return null;
+            Assert.AreEqual("2 cycles", TexteDe("Age"), "ancrage : la carte est bien rendue");
+            CollectionAssert.IsEmpty(Alertes());
+        }
+
+        [UnityTest]
+        public IEnumerator S8_LaValeurServie_SousLaCleExacte_L_Emporte()
+        {
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "autonomie.bipeur.sans_reponse_n_s_appliquera", "SERVI {n}" } });
+            AutonomyReportDto[] r = Lus("NORMAL", Point("i-1", "\"A\""));
+            AutonomyInboxController ecran = Boite(r);
+            ecran.OuvrirLeMessage(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.AreEqual("SERVI 1", TexteDe("SansReponse"));
         }
     }
 }

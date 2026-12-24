@@ -387,6 +387,15 @@ namespace MafiaCleanCity.Operational.Autonomy
             MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.age.cycles", "{n, plural, =0 {Ce cycle} one {# cycle} other {# cycles}}",
                 new Dictionary<string, string> { { "n", cycles.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
 
+        /// <summary>RD-T4 : ce que le serveur appliquera sans réponse (`applied_if_unanswered`), dit avec le CHIFFRE de l'option ; toute autre
+        /// valeur ("" : null servi ou clé absente) ⇒ null, l'écran ne promet rien. Clé EXPLICITE : dérivée du texte, elle ne serait pas celle du back.</summary>
+        private static string PhraseSansReponse(AutonomyIssueDto point)
+        {
+            string n = point.applied_if_unanswered == "A" ? "1" : point.applied_if_unanswered == "B" ? "2" : null;
+            return n == null ? null : MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.bipeur.sans_reponse_n_s_appliquera", "Sans réponse, {n} s’appliquera seule",
+                new Dictionary<string, string> { { "n", n } });
+        }
+
         /// <summary>`refused_action` est l'ARCHÉTYPE du lieutenant (producteur du back) : la phrase dit ce qu'il n'a pas fait, jamais le jeton.</summary>
         public static string PhraseDuRefusDAgir(string archetype)
         {
@@ -827,8 +836,10 @@ namespace MafiaCleanCity.Operational.Autonomy
             {
                 Image alerte = NewImage("Alerte", rowsArea, LcdVif);
                 Colonne(alerte.gameObject, 0f, 6f, 6f, 3f, 3f);
-                TextMeshProUGUI a = Texte("AlerteMot", alerte.transform,
-                    Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "! Sans réponse, ce message expire")), 7.5f, LcdCase, TextAlignmentOptions.Center, true, true);
+                // Une carte = UN point : elle dit ce qui arrivera à CE point (RD-T4), jamais à ses voisins du même rapport.
+                string sort = PhraseSansReponse(m.Point);
+                string mot = sort != null ? "! " + sort : MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "! Sans réponse, ce message expire");
+                TextMeshProUGUI a = Texte("AlerteMot", alerte.transform, Lcd(mot), 7.5f, LcdCase, TextAlignmentOptions.Center, true, true);
                 a.characterSpacing = 8f;
                 Envelopper(a);
             }
@@ -862,6 +873,11 @@ namespace MafiaCleanCity.Operational.Autonomy
 
             if (i.option_a != null) Choix(i.option_a, "A", "1");
             if (i.option_b != null) Choix(i.option_b, "B", "2");
+
+            // RD-T4 : sous les deux choix, quelle que soit la bande d'alerte. Pas de `TrackText` : la phrase porte un chiffre.
+            string sansReponse = PhraseSansReponse(i);
+            if (sansReponse != null)
+                Envelopper(Texte("SansReponse", rowsArea, Lcd(sansReponse), 7.5f, LcdVif, TextAlignmentOptions.Center, false, true));
 
             // La ligne de saisie et son curseur.
             string tape = saisie == "A" ? "1" : saisie == "B" ? "2" : string.Empty;

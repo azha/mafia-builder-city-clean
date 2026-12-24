@@ -16,6 +16,7 @@ namespace MafiaCleanCity.Operational.Autonomy
         public string issue_id; public string category; public string refused_action;
         public string decided;                 // "A" | "B" | "" (JsonUtility: null → "")
         public AutonomyOptionDto option_a; public AutonomyOptionDto option_b;
+        public string applied_if_unanswered;   // "A" | "B" | "" (null servi, ou clé absente d'un back d'avant)
     }
     /// <summary>Lot F du back (`69b34a78`, 23/09) — `lieutenant: { id, name }` sur chaque rapport OUVERT, la forme des cartes
     /// d'exception ; `lieutenant_id` reste (additif). ⚠️ Forme G : sans cette déclaration, JsonUtility JETTE le champ en silence.</summary>
