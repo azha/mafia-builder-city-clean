@@ -40,6 +40,8 @@ namespace MafiaCleanCity.CityMap.Tests
             vannes.Clear();
             lock (demandes) demandes.Clear();
             corpsRecu = null;   // le montage suivant ne lit pas le corps de celui-ci
+            if (quartier != null && quartier.ScreenRoot != null) Object.DestroyImmediate(quartier.ScreenRoot.gameObject);
+            quartier = null;
             GameObject filiere = GameObject.Find("FiliereRoot");
             while (filiere != null) { Object.DestroyImmediate(filiere); filiere = GameObject.Find("FiliereRoot"); }
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
@@ -1109,6 +1111,341 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return Jusqua(() => f.Bouton != avant);   // le chargement de « b » reprend et redessine la fiche courante
             yield return null;
             Assert.AreEqual(deB2, f.Libelle);
+        }
+
+        // ───────────────────────────── BLANCHIR, lot B : la fiche de district ① ─────────────────────────────
+        // Contrôles positifs à jouer quand Unity sera ouvert (NON joués) : retirer la ligne, voir rougir, remettre.
+        //   F6 `LancerLaLectureDuDevis(chercher: true)` dans `OuvrirFiche` · F7 les `numero != ficheNumero` et le test des drapeaux de
+        //   `LancerLaLectureDuDevis` · F8 la recherche de `LireLeDevisDeLaFiche` sans montant · F9 le prédicat d'arrêt de la recherche
+        //   · F10 `DebutDuGeste`/`FinDuGeste` dans `CollecterDepuisFiche` · F12 `PhraseApresLeMontantParti` · M3 `listeIllisible`.
+
+        private DistrictInteriorScreenController quartier;
+
+        private const string PosteDeCollecte = "POST /v1/operational/dealer/v/collect";
+        private const string StashDuQuartier = "GET /v1/city/district/1/stash";
+
+        private static string Planques(string id, string charge) =>
+            Corps("\"safehouses\":[{\"safehouse_id\":\"" + id + "\",\"load_bucket\":\"" + charge + "\"}]");
+
+        private static string Batiment(string id, string type) =>
+            "{\"building\":\"" + id + "\",\"block_id\":0,\"operational_type\":\"" + type + "\",\"conversion_band\":\"OPERATIONAL\",\"shell_state\":\"STANDING\","
+            + "\"condition_band\":\"SOUND\",\"revenue_band\":\"IDLE\",\"revenue_chain\":\"UNWIRED\",\"activity_band\":\"IDLE\",\"harvest_band\":\"AVAILABLE\","
+            + "\"lapse_phase_bucket\":\"WITHIN_WINDOW\",\"maintenance_in_progress\":false,\"lieutenant_ids\":[]}";
+
+        /// <summary>Deux façades (« a », « g »), un labo (« l »), un point de vente (« d ») ; la planque « x » au quartier affiché, trois quartiers.
+        /// Le devis (100 €) diffère du montant du POST (250 €).</summary>
+        private static Dictionary<string, string> RoutesDuQuartier() => new Dictionary<string, string>
+        {
+            ["/v1/city/district/1/interior"] = Corps("\"district\":\"district-1\",\"district_id\":1,\"profile\":\"lattice\",\"name_canonical\":\"Test\","
+                + "\"bank_side\":\"north\",\"grid\":{\"width\":1,\"height\":1},\"day_phase\":\"NIGHT\",\"blocks\":[{\"block_id\":0,\"x\":0,\"y\":0}],"
+                + "\"buildings\":[" + Batiment("a", "front_shop") + "," + Batiment("g", "front_shop") + "," + Batiment("l", "lab") + ","
+                + Batiment("d", "dealer_spot_front") + "]"),
+            ["/v1/world/districts"] = Corps("\"districts\":[{\"id\":1},{\"id\":2},{\"id\":3}]"),
+            ["/v1/city/district/1/stash"] = Planques("x", "HIGH"),
+            ["/v1/operational/dealers"] = Corps("\"dealers\":[{\"dealer\":\"v\",\"dealer_spot_id\":\"d\"}]"),
+            ["/v1/operational/dealer/v/collect"] = Corps("\"safehouse_id\":\"x\""),
+            ["/v1/operational/laundering/inject/quote"] = DevisDe("10000"),
+            ["/v1/operational/laundering/inject"] = Corps("\"node_id\":\"n\",\"injected_cents\":\"25000\""),
+        };
+
+        private IEnumerator OuvrirLeQuartier(string url)
+        {
+            LogAssert.ignoreFailingMessages = true;   // chaleur, mots et quartiers voisins répondent 503
+            AdresseDuBack.PoserPourTest(url);
+            var hote = new GameObject("Quartier", typeof(RectTransform)); montes.Add(hote);
+            quartier = hote.AddComponent<DistrictInteriorScreenController>();
+            yield return quartier.SetSession("jeton", 1);
+            Assert.IsTrue(quartier.LastFetchSucceeded, "précondition : l'intérieur est lu");
+            quartier.Render(quartier.LastFetch);
+        }
+
+        private void Ouvrir(string batiment) => quartier.OuvrirFiche(quartier.LastFetch.buildings.Single(b => b.building == batiment));
+
+        private Button BoutonDeFiche(string nom) => quartier.ScreenRoot.GetComponentsInChildren<Button>(true).Last(b => b.name == nom);
+        private TextMeshProUGUI MotDeBlanchir => BoutonDeFiche("Btn_BLANCHIR").GetComponentInChildren<TextMeshProUGUI>(true);
+        private TextMeshProUGUI Sortie => quartier.ScreenRoot.GetComponentsInChildren<TextMeshProUGUI>(true).Last(t => t.name == "Sortie");
+        private void Blanchir() => BoutonDeFiche("Btn_BLANCHIR").onClick.Invoke();
+        private void Collecter() => BoutonDeFiche("Btn_COLLECTER").onClick.Invoke();
+        private int DevisDemandes(string facade) => Demandes(DemandeDeDevis + "front_shop_id=" + facade + "&").Length;
+        private static string Chiffre(long euros) => "BLANCHIR\n" + Montant(euros);
+
+        /// <summary>Le temps qu'une réponse libérée arrive et soit traitée, ou qu'une demande en trop parte.</summary>
+        private static IEnumerator Laisser()
+        {
+            float fin = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < fin) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator F6_LeMontantArriveALOuverture_SansToucher()
+        {
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier()));
+            Ouvrir("l");
+            yield return Laisser();
+            Assert.AreEqual(0, Demandes(DemandeDeDevis).Length, "un labo ne demande aucun devis");
+            Assert.AreEqual("BLANCHIR", MotDeBlanchir.text);
+            Ouvrir("a");
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+            Assert.AreEqual(1, DevisDemandes("a"), "témoin : la façade, elle, en demande un");
+            Assert.AreEqual(0, Demandes(DemandeDInject).Length, "aucun toucher");
+        }
+
+        [UnityTest]
+        public IEnumerator F7_UnDevisEnRetard_NeChangeRien()
+        {
+            foreach (bool rouverte in new[] { false, true })
+            {
+                System.Threading.ManualResetEventSlim retenu = Vanne();
+                yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+                {
+                    bool deA = d.StartsWith(DemandeDeDevis + "front_shop_id=a&");
+                    if (deA && rang == 1) { retenu.Wait(8000); return null; }
+                    return d.StartsWith(DemandeDeDevis) ? (200, DevisDe("70000")) : ((int, string)?)null;
+                }));
+                Ouvrir("a");
+                yield return Jusqua(() => DevisDemandes("a") == 1);
+                if (rouverte) { quartier.FermerFiche(); Ouvrir("a"); }
+                else Ouvrir("g");
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(700));
+                retenu.Set();
+                yield return Laisser();
+                Assert.AreEqual(Chiffre(700), MotDeBlanchir.text, rouverte ? "fermée puis rouverte" : "B garde son montant");
+                Demonter();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F7b_UnBlanchimentEnVol_NEcritNiNeLitSurUnAutreBatiment()
+        {
+            foreach (string autre in new[] { "l", "g" })
+            {
+                System.Threading.ManualResetEventSlim duPost = Vanne();
+                yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+                {
+                    if (d == DemandeDInject) duPost.Wait(8000);
+                    return d.StartsWith(DemandeDeDevis + "front_shop_id=g&") ? (200, DevisDe("70000")) : ((int, string)?)null;
+                }));
+                Ouvrir("a");
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+                Blanchir();
+                Assert.AreEqual("BLANCHIR", MotDeBlanchir.text, "le montant tombe au départ du geste");
+                yield return Jusqua(() => Demandes(DemandeDInject).Length == 1);
+                Ouvrir(autre);
+                yield return Laisser();
+                Assert.AreEqual("BLANCHIR", MotDeBlanchir.text);
+                Assert.AreEqual(0, DevisDemandes("g"), "aucune lecture pendant qu'un geste vole");
+                duPost.Set();
+                yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+                yield return Laisser();
+                Assert.IsEmpty(Sortie.text, "la phrase de « a » ne s'écrit pas sur « " + autre + " »");
+                if (autre == "g")
+                {
+                    yield return Jusqua(() => MotDeBlanchir.text == Chiffre(700));
+                    Assert.AreEqual(1, DevisDemandes("g"));
+                }
+                Demonter();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F8_PlanqueVidePuisRemplie_LeMontantEtLePost()
+        {
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+            {
+                if (d == StashDuQuartier && rang == 1) return (200, Planques("x", "EMPTY"));
+                return d.StartsWith(DemandeDeDevis) && rang == 1 ? (409, Conflit) : ((int, string)?)null;
+            }));
+            Ouvrir("a");
+            yield return Jusqua(() => quartier.FichePlanqueVide);
+            Assert.AreEqual("BLANCHIR", MotDeBlanchir.text);
+            Assert.AreEqual(0, Demandes(DemandeDeDevis).Length, "planque vide : aucun devis");
+            Assert.AreEqual(1, Demandes("GET /v1/city/district/3/stash").Length, "témoin : tout vide, les trois quartiers sont lus");
+            Ouvrir("a");
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+            Assert.AreEqual(2, Demandes(DemandeDeDevis).Length, "sans montant sur la planque connue, puis après la recherche");
+            Assert.IsFalse(quartier.FichePlanqueVide, "un montant ne côtoie jamais « vide »");
+            Blanchir();
+            yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+            Assert.AreEqual(1, Demandes(DemandeDInject).Length, "le toucher envoie le POST");
+        }
+
+        [UnityTest]
+        public IEnumerator F8b_LeMontantEtLaPhrase_TiennentDansLeursCadres()
+        {
+            foreach (bool anglais in new[] { false, true })
+            {
+                // les valeurs SERVIES au cumul back b5811246 (`string_table.ts`)
+                if (anglais) I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+                {
+                    { "building.action.blanchir", "Launder" },
+                    { "blanchiment.etat.dans_la_filiere", "The money is in the pipeline, not in your account." },
+                    { "filiere.geste.montant_part_de_la_planque", "{montant} leaves the safehouse." },
+                });
+                Dictionary<string, string> routes = RoutesDuQuartier();
+                routes["/v1/operational/laundering/inject/quote"] = DevisDe("1000000");
+                routes["/v1/operational/laundering/inject"] = Corps("\"node_id\":\"n\",\"injected_cents\":\"999900\"");
+                yield return OuvrirLeQuartier(Servir(routes));
+                Ouvrir("l");
+                var bouton = (RectTransform)BoutonDeFiche("Btn_BLANCHIR").transform;
+                var ligne = Sortie.rectTransform;
+                (Vector2, Vector2, Vector2, Vector2) Cadres() => (bouton.anchoredPosition, bouton.sizeDelta, ligne.anchoredPosition, ligne.sizeDelta);
+                var avant = Cadres();
+                string attendu = (anglais ? "LAUNDER" : "BLANCHIR") + "\n" + Argent.AuCentime("1000000");
+                Ouvrir("a");
+                yield return Jusqua(() => MotDeBlanchir.text == attendu);
+                void Tient(TextMeshProUGUI t, int lignes)
+                {
+                    Canvas.ForceUpdateCanvases(); t.ForceMeshUpdate();
+                    Assert.AreEqual(lignes, t.textInfo.lineCount, "lignes de « " + t.text + " »");
+                    Assert.IsFalse(t.isTextTruncated, t.text);
+                    Assert.LessOrEqual(t.textBounds.size.x, t.rectTransform.rect.width + 0.5f, "largeur de « " + t.text + " »");
+                    Assert.LessOrEqual(t.textBounds.size.y, t.rectTransform.rect.height + 0.5f, "hauteur de « " + t.text + " »");
+                }
+                Tient(MotDeBlanchir, 2);
+                Blanchir();
+                yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+                StringAssert.Contains(Argent.AuCentime("999900"), Sortie.text);
+                Tient(Sortie, 1);
+                Assert.AreEqual(avant, Cadres(), "les deux cadres ne bougent pas");
+                Demonter();
+            }
+        }
+
+        /// <summary>La recherche d'ouverture, retenue au 2ᵉ quartier, répond après un COLLECTER et un devis neuf : elle est jetée.</summary>
+        [UnityTest]
+        public IEnumerator F9_UneRechercheEnRetard_NeRemplaceNiLaPlanqueNiLeMontant()
+        {
+            foreach (string charge in new[] { "HIGH", "EMPTY" })
+            {
+                System.Threading.ManualResetEventSlim duQuartier2 = Vanne();
+                yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+                {
+                    if (d == StashDuQuartier && rang > 1) return (200, Planques("x", "EMPTY"));
+                    if (d == "GET /v1/city/district/2/stash") { duQuartier2.Wait(8000); return (200, Planques("y", charge)); }
+                    return d.StartsWith(DemandeDeDevis) && rang == 1 ? (409, Conflit) : ((int, string)?)null;
+                }));
+                Ouvrir("d");
+                Collecter();   // « x » connue
+                yield return Jusqua(() => quartier.FicheCollecteReussites == 1);
+                Ouvrir("a");   // devis 409, « x » vide, recherche retenue
+                yield return Jusqua(() => Demandes("GET /v1/city/district/2/stash").Length == 1);
+                Ouvrir("d");
+                Collecter();   // remplit « x »
+                yield return Jusqua(() => quartier.FicheCollecteReussites == 2);
+                Ouvrir("a");
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+                duQuartier2.Set();
+                yield return Laisser();
+                Assert.AreEqual(Chiffre(100), MotDeBlanchir.text, charge);
+                Assert.IsFalse(quartier.FichePlanqueVide, charge);
+                Assert.AreEqual(0, Demandes("GET /v1/city/district/3/stash").Length, "le 3ᵉ quartier n'est jamais demandé");
+                Blanchir();
+                yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+                StringAssert.Contains("\"safehouse_id\":\"x\"", corpsRecu);
+                Demonter();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator F10_CollecterPendantQuUneFacadeEstOuverte()
+        {
+            foreach (string charge in new[] { "HIGH", "EMPTY" })
+            {
+                System.Threading.ManualResetEventSlim duDepot = Vanne();
+                yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+                {
+                    if (d == PosteDeCollecte) duDepot.Wait(8000);
+                    return d == StashDuQuartier ? (200, Planques("x", charge)) : ((int, string)?)null;
+                }));
+                Ouvrir("d");
+                Collecter();
+                yield return Jusqua(() => Demandes(PosteDeCollecte).Length == 1);
+                Ouvrir("a");
+                yield return Laisser();
+                Assert.AreEqual("BLANCHIR", MotDeBlanchir.text, charge);
+                Assert.AreEqual(0, Demandes(DemandeDeDevis).Length, "aucun devis pendant le dépôt");
+                duDepot.Set();
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+                Assert.AreEqual(1, DevisDemandes("a"), "le devis est lu après le dépôt");
+                Assert.IsEmpty(Sortie.text, "la phrase de la collecte ne s'écrit pas sur la façade");
+                Blanchir();
+                yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+                Assert.AreEqual(1, Demandes(DemandeDInject).Length, "le toucher envoie le POST");
+                Demonter();
+            }
+        }
+
+        [Test]
+        public void F11_UnSeulEcrivain_DeLaPlanque_DuVide_DuMontant_DuMot()
+        {
+            string source = LitterauxNommesPlayModeTests.SansCommentaires(System.IO.File.ReadAllText(System.IO.Path.Combine(
+                Application.dataPath, "Scripts", "CityMap", "DistrictInteriorScreenController.cs")));
+            int debut = source.IndexOf("void RetenirLaPlanque(", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(debut, 0, "le point unique existe");
+            int fin = source.IndexOf('{', debut), ouvertes = 0;
+            do { if (source[fin] == '{') ouvertes++; else if (source[fin] == '}') ouvertes--; fin++; } while (ouvertes > 0);
+            string point = source.Substring(debut, fin - debut), ailleurs = source.Remove(debut, fin - debut);
+
+            const string affecte = @"\s*(\?\?|\+)?=(?![=>])";
+            var motifs = new (string motif, string fautive)[]
+            {
+                (@"\bFicheSafehouseId" + affecte, "FicheSafehouseId = null;"),
+                (@"\bFichePlanqueVide" + affecte, "FichePlanqueVide = true;"),
+                (@"\bficheDevisCents" + affecte, "ficheDevisCents = \"1\";"),
+                (@"\b(ficheBlanchirLibelle|ficheBoutonBlanchir\b[^;\n]*)\.text" + affecte, "ficheBlanchirLibelle.text = \"BLANCHIR\";"),
+            };
+            foreach (var m in motifs)
+            {
+                var regle = new System.Text.RegularExpressions.Regex(m.motif);
+                Assert.IsTrue(regle.IsMatch(point), "anti-vacuité, dans le point unique : " + m.motif);
+                Assert.IsFalse(regle.IsMatch(ailleurs), "un second écrivain : " + m.motif);
+                Assert.IsTrue(regle.IsMatch(ailleurs + "\n" + m.fautive), "contrôle positif : " + m.fautive);
+            }
+            StringAssert.DoesNotContain("planqueVideVue", source);
+        }
+
+        [UnityTest]
+        public IEnumerator F12_ApresLeGeste_LeMontantDuPost_PuisLaFiliere()
+        {
+            foreach (bool servi in new[] { true, false })
+            {
+                Dictionary<string, string> routes = RoutesDuQuartier();
+                if (!servi) routes["/v1/operational/laundering/inject"] = Corps("\"node_id\":\"n\"");
+                yield return OuvrirLeQuartier(Servir(routes));
+                Ouvrir("a");
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+                Blanchir();
+                yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+                Assert.AreEqual(servi ? Montant(250) + " partent de la planque. " + DansLaFiliere : DansLaFiliere, Sortie.text);
+                yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));   // le devis est relu
+                Assert.AreEqual(2, DevisDemandes("a"));
+                Demonter();
+            }
+        }
+
+        /// <summary>Un 2xx illisible sur la liste des dealers n'est pas « personne ne tient ce point de vente ».</summary>
+        [UnityTest]
+        public IEnumerator M3_UneListeIllisible_NEstPasUneListeSansDealer()
+        {
+            const string rien = "Rien à ramasser\u00A0: personne ne tient ce point de vente.";
+            var cas = new[]
+            {
+                ("pas du json", "Collecte refusée. La réponse est illisible."),
+                (Corps("\"dealers\":[]"), rien),
+                (Corps("\"dealers\":[{\"dealer\":\"w\",\"dealer_spot_id\":\"ailleurs\"}]"), rien),
+            };
+            foreach (var c in cas)
+            {
+                Dictionary<string, string> routes = RoutesDuQuartier();
+                routes["/v1/operational/dealers"] = c.Item1;
+                yield return OuvrirLeQuartier(Servir(routes));
+                Ouvrir("d");
+                Collecter();
+                yield return Jusqua(() => Demandes("GET /v1/operational/dealers").Length == 1 && Sortie.text.EndsWith("."));
+                Assert.AreEqual(c.Item2, Sortie.text, c.Item1);
+                Assert.AreEqual(0, Demandes(PosteDeCollecte).Length);
+                Demonter();
+            }
         }
     }
 }
