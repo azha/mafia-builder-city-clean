@@ -138,7 +138,7 @@ namespace MafiaCleanCity.Shell
                             {
                                 Id = "A4",
                                 Titre = Libelle.Gabarit("accueil.suite.il_manque_un_ingredient_au_labo", "Il manque un ingrédient au labo"),
-                                Phrase = Libelle.Gabarit("accueil.suite.sans_lui_rien_ne_cuit", "Sans lui, rien ne cuit."),
+                                Phrase = Libelle.Gabarit("accueil.suite.sans_lui_rien_ne_cuit", "Sans ça, rien ne cuit."),
                                 Geste = GesteDeLaSuite.CommanderSurLaFiche,
                                 MotDuGeste = Libelle.Gabarit("accueil.suite.commander", "Commander"),
                             };
@@ -150,7 +150,7 @@ namespace MafiaCleanCity.Shell
                 return new LigneDeLaSuite
                 {
                     Id = "A3",
-                    Titre = Libelle.Gabarit("accueil.suite.le_precurseur_est_la", "Le {precurseur} est là", p),
+                    Titre = Libelle.Gabarit("accueil.suite.le_precurseur_est_la", "{precurseur}\u00a0: c’est arrivé", p),
                     Phrase = Libelle.Gabarit("accueil.suite.lancez_la_cuisson", "Lancez la cuisson."),
                     Geste = GesteDeLaSuite.Cuire,
                     MotDuGeste = Libelle.Gabarit("accueil.suite.cuire", "Cuire"),
@@ -159,7 +159,7 @@ namespace MafiaCleanCity.Shell
                 return new LigneDeLaSuite
                 {
                     Id = "A2",
-                    Titre = Libelle.Gabarit("accueil.suite.le_precurseur_est_en_route", "Le {precurseur} est en route", p),
+                    Titre = Libelle.Gabarit("accueil.suite.le_precurseur_est_en_route", "{precurseur}\u00a0: en route", p),
                     Phrase = Libelle.Gabarit("accueil.suite.a_son_arrivee_lancez_la_cuisson", "À son arrivée, lancez la cuisson."),
                     Geste = GesteDeLaSuite.Aucun,
                 };
@@ -167,8 +167,8 @@ namespace MafiaCleanCity.Shell
                 return new LigneDeLaSuite
                 {
                     Id = "A1",
-                    Titre = Libelle.Gabarit("accueil.suite.le_labo_attend_du_precurseur", "Le labo attend du {precurseur}", p),
-                    Phrase = Libelle.Gabarit("accueil.suite.sans_lui_rien_ne_cuit", "Sans lui, rien ne cuit."),
+                    Titre = Libelle.Gabarit("accueil.suite.le_labo_attend_du_precurseur", "{precurseur}\u00a0: le labo en attend", p),
+                    Phrase = Libelle.Gabarit("accueil.suite.sans_lui_rien_ne_cuit", "Sans ça, rien ne cuit."),
                     Geste = GesteDeLaSuite.Commander,
                     MotDuGeste = Libelle.Gabarit("accueil.suite.commander", "Commander"),
                 };
@@ -217,7 +217,7 @@ namespace MafiaCleanCity.Shell
                 return new LigneDeLaSuite
                 {
                     Id = "C",
-                    Titre = Libelle.Gabarit("accueil.suite.la_caisse_de_prenom_se_remplit", "La caisse de {prenom} se remplit",
+                    Titre = Libelle.Gabarit("accueil.suite.la_caisse_de_prenom_se_remplit", "La caisse se remplit chez {prenom}",
                         new Dictionary<string, string> { { "prenom", plein.Prenom } }),
                     Phrase = Libelle.Gabarit("accueil.suite.ramassez_la_elle_rejoint_la_planque", "Ramassez-la : elle rejoint la planque."),
                     Geste = GesteDeLaSuite.Ramasser,

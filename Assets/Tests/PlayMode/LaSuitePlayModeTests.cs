@@ -16,9 +16,10 @@ namespace MafiaCleanCity.Shell.Tests
 {
     // « LA SUITE » (cadre 4 de ④, table 72 de l'atelier, 26/09) — la DÉCISION par état, hors réseau. Les mots attendus sont RECOPIÉS de
     // la table 72 (colonne fr), jamais relus du code (anti-tautologie).
-    //   S1  A1 : labo au repos, sans stock, rien en route ⇒ « Le labo attend du Pyralin » · COMMANDER
-    //   S2  A2 : une commande en route, pas arrivée ⇒ « Le Pyralin est en route », sans geste
-    //   S3  A3 : du stock, labo au repos ⇒ « Le Pyralin est là » · CUIRE ; A3 l'emporte sur A2 (le geste avant l'attente)
+    // C4-9a : les titres du labo et de la caisse, et « Sans ça… », recopiés de la valeur FR SERVIE (string_table.ts, c81ea5bb7).
+    //   S1  A1 : labo au repos, sans stock, rien en route ⇒ « Pyralin : le labo en attend » · COMMANDER
+    //   S2  A2 : une commande en route, pas arrivée ⇒ « Pyralin : en route », sans geste
+    //   S3  A3 : du stock, labo au repos ⇒ « Pyralin : c’est arrivé » · CUIRE ; A3 l'emporte sur A2 (le geste avant l'attente)
     //   S4  B : aucun dealer au travail (et aucun dealer) ⇒ « Personne ne vend encore » · VOIR LA VENTE ; un dealer WORKING l'éteint
     //   S5  C : une caisse à ramasser REMPLACE B, la plus pleine d'abord, son prénom servi
     //   S6  D : tous les lieutenants sans règle (et au moins un) ⇒ « Vos lieutenants attendent une consigne » · ÉCRIRE UNE RÈGLE
@@ -65,8 +66,8 @@ namespace MafiaCleanCity.Shell.Tests
         {
             LigneDeLaSuite a = LaSuite.Lignes(Neuf()).First();
             Assert.AreEqual("A1", a.Id);
-            Assert.AreEqual("Le labo attend du Pyralin", a.Titre);
-            Assert.AreEqual("Sans lui, rien ne cuit.", a.Phrase);
+            Assert.AreEqual("Pyralin\u00a0: le labo en attend", a.Titre);
+            Assert.AreEqual("Sans ça, rien ne cuit.", a.Phrase);
             Assert.AreEqual(GesteDeLaSuite.Commander, a.Geste);
             Assert.AreEqual("Commander", a.MotDuGeste);
         }
@@ -77,7 +78,7 @@ namespace MafiaCleanCity.Shell.Tests
             EtatDeLaSuite e = Neuf(); e.CommandeEnRoute = true;
             LigneDeLaSuite a = LaSuite.Lignes(e).First();
             Assert.AreEqual("A2", a.Id);
-            Assert.AreEqual("Le Pyralin est en route", a.Titre);
+            Assert.AreEqual("Pyralin\u00a0: en route", a.Titre);
             Assert.AreEqual("À son arrivée, lancez la cuisson.", a.Phrase);
             Assert.AreEqual(GesteDeLaSuite.Aucun, a.Geste, "rien à faire qu'attendre");
             e.CommandeArrivee = true;
@@ -90,7 +91,7 @@ namespace MafiaCleanCity.Shell.Tests
             EtatDeLaSuite e = Neuf(); e.Stock = "LOW";
             LigneDeLaSuite a = LaSuite.Lignes(e).First();
             Assert.AreEqual("A3", a.Id);
-            Assert.AreEqual("Le Pyralin est là", a.Titre);
+            Assert.AreEqual("Pyralin\u00a0: c’est arrivé", a.Titre);
             Assert.AreEqual("Lancez la cuisson.", a.Phrase);
             Assert.AreEqual(GesteDeLaSuite.Cuire, a.Geste);
             Assert.AreEqual("Cuire", a.MotDuGeste);
@@ -139,12 +140,12 @@ namespace MafiaCleanCity.Shell.Tests
             List<LigneDeLaSuite> l = LaSuite.Lignes(e);
             Assert.IsFalse(l.Any(x => x.Id == "B"), "C remplace B");
             LigneDeLaSuite c = l.Single(x => x.Id == "C");
-            Assert.AreEqual("La caisse de Sacha se remplit", c.Titre, "la plus pleine d'abord");
+            Assert.AreEqual("La caisse se remplit chez Sacha", c.Titre, "la plus pleine d'abord");
             Assert.AreEqual("Ramassez-la : elle rejoint la planque.", c.Phrase, "espace insécable de la table, à l'octet");
             Assert.AreEqual(GesteDeLaSuite.Ramasser, c.Geste);
             Assert.AreEqual("Ramasser", c.MotDuGeste);
             e.Dealers[1].cash_band = "LOW";
-            Assert.AreEqual("La caisse de Mirko se remplit", LaSuite.Lignes(e).Single(x => x.Id == "C").Titre);
+            Assert.AreEqual("La caisse se remplit chez Mirko", LaSuite.Lignes(e).Single(x => x.Id == "C").Titre);
         }
 
         [Test]
@@ -399,7 +400,7 @@ namespace MafiaCleanCity.Shell.Tests
 
             LigneDeLaSuite a = LaSuite.Lignes(AvecListe("THALMITE", "LOW", UnManque())).First();
             Assert.AreEqual("Il manque un ingrédient au labo", a.Titre);
-            Assert.AreEqual("Sans lui, rien ne cuit.", a.Phrase);
+            Assert.AreEqual("Sans ça, rien ne cuit.", a.Phrase);
             Assert.AreEqual("Commander", a.MotDuGeste);
             Assert.AreEqual(GesteDeLaSuite.CommanderSurLaFiche, a.Geste);
 
