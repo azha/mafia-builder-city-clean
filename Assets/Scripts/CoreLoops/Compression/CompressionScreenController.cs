@@ -57,6 +57,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
         public string DerniereErreur => ErreurEtat ?? ErreurTableau;
         /// <summary>Le geste OUVRIR dessiné au dernier rendu, ou null.</summary>
         public LongPressButton BoutonOuvrir { get; private set; }
+        /// <summary>Le geste REPORTER dessiné au dernier rendu, ou null.</summary>
+        public LongPressButton BoutonReporter { get; private set; }
 
         /// <summary>§4.1 — à l'ouverture d'office, `active` est écrit AVANT les entrées : un tableau servi vide est relu une fois.</summary>
         private const float DelaiAvantRelectureDuTableauVideS = 2f;
@@ -244,7 +246,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
         /// <summary>§4.1 — ce que l'écran montre : la PREMIÈRE ligne qui convient l'emporte. « au calme » est un ÉTAT de la semaine, pas
         /// une erreur : une panne ne doit jamais l'annoncer. Un état absent SANS erreur (rendu imposé) se lit « calme, aucune semaine ».
-        /// L'écran ne parle pas de report.</summary>
+        /// Le report ne se dit que sur une semaine ANNONCÉE, bande connue et sans tableau ; `deferral_state` se compare à l'exact : absent
+        /// (back plus ancien), vide ou inconnu ⇒ ni geste ni phrase de report.</summary>
         private void RendreCorps()
         {
             string cran = Etat == null ? "calm" : Etat.stress_bucket;
@@ -252,7 +255,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             // tableau garni, quels que soient `week_state` et `state` (deux lectures : l'ouverture d'office peut passer entre elles)
             bool panne = !TableauGarni && (ErreurEtat != null || (semaine == "active" && Tableau == null));
             string texte = null;
-            bool ouvrir = false;
+            bool ouvrir = false, reporter = false;
             if (!TableauGarni && !panne)
             {
                 bool bandeConnue = cran == "calm" || cran == "mounting" || cran == "crushing" || cran == "compression_active";
@@ -272,17 +275,38 @@ namespace MafiaCleanCity.CoreLoops.Compression
                 else
                 {
                     ouvrir = true;
-                    string attendre = MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.vous_pouvez_attendre",
-                        "Vous pouvez attendre. Mais si la tension devient trop forte, la semaine s’ouvrira toute seule, et vos problèmes pourront être plus graves.");
-                    // au calme, « vos problèmes s'accumulent » serait faux
-                    texte = cran == "calm" ? attendre : TexteDeLaPlaque(cran) + "\n" + attendre;
+                    string report = Etat.deferral_state;
+                    if (report == "running")   // le report a pris : il remplace la plaque ET « vous pouvez attendre »
+                        texte = Accroche(MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.vous_avez_repousse_la_semaine",
+                                    "Vous avez repoussé la semaine."))
+                              + " " + MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.reglez_ce_qui_traine",
+                                    "Pendant quelques jours, elle ne s’ouvrira pas toute seule. Réglez ce que vous pouvez : il y en aura moins sur la table.");
+                    else
+                    {
+                        string suite;
+                        if (report == "over")
+                            suite = MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.vous_l_avez_deja_repoussee",
+                                "Vous l’avez déjà repoussée. Si la tension reste trop forte, elle s’ouvrira toute seule.");
+                        else
+                            suite = MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.vous_pouvez_attendre",
+                                "Vous pouvez attendre. Mais si la tension devient trop forte, la semaine s’ouvrira toute seule, et vos problèmes pourront être plus graves.");
+                        // au calme, « vos problèmes s'accumulent » serait faux
+                        texte = cran == "calm" ? suite : TexteDeLaPlaque(cran) + "\n" + suite;
+                        if (report == "none")
+                        {
+                            reporter = Etat.deferral_available;
+                            if (!reporter)
+                                texte += "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.trop_tard_pour_la_repousser",
+                                    "La tension est trop forte pour la repousser.");
+                        }
+                    }
                 }
             }
             videTexte.gameObject.SetActive(panne);
             if (panne) videTexte.text = Lib("Le tableau n’a pas répondu.");
             plaque.SetActive(texte != null);
             if (texte != null) plaqueTexte.text = texte;
-            RendreOuvrir(ouvrir);
+            RendreGestes(ouvrir, reporter);
         }
 
         private void Jeton(bool libre)
@@ -436,6 +460,26 @@ namespace MafiaCleanCity.CoreLoops.Compression
             gesteEnCours = false;
         }
 
+        /// <summary>REPORTER : la mécanique d'OUVRIR (verrou, une requête, relecture dans tous les cas), mais la semaine reste ANNONCÉE après un
+        /// report abouti : le succès se lit à `deferral_state == "running"`, et « n'a pas abouti » ne se dit jamais au-dessus. Une phrase SERVIE
+        /// (409) se dit toujours : elle est capturée avant la relecture, qui écrase `DernierePhraseDeRefus`.</summary>
+        private IEnumerator Reporter()
+        {
+            MontrerLaNote(refus = null);
+            bool echec = false;
+            long code = 0;
+            string phrase = null;
+            yield return client.Reporter(token, null,
+                                         (c, m) => { echec = true; code = c; phrase = client.DernierePhraseDeRefus; });
+            yield return Charger(token, () =>
+            {
+                bool aDire = echec && ((code != 404 && code != 0) || Etat?.week_state == "warning");
+                if (!aDire) return null;
+                return phrase ?? (Etat?.deferral_state == "running" ? null : PhraseDEchec());
+            });
+            gesteEnCours = false;
+        }
+
         private static string PhraseDEchec() =>
             MafiaCleanCity.I18n.Libelle.De("autonomie", "resultat", "L’action n’a pas abouti.");
 
@@ -455,10 +499,10 @@ namespace MafiaCleanCity.CoreLoops.Compression
             MontrerLaNote(MafiaCleanCity.I18n.Libelle.De("revue", "bloc", "appui long"));
         }
 
-        /// <summary>§4.2 — `.bouton-fer` de la série 6 (`ecrans-brennar-6.html:312-313`) : rouge à dégradé vertical #e0402a → #8a2a18, bord
-        /// 1 px #4a1008 rayon 6, liseré clair en haut, libellé 11 px et légende 7,5 px. Rebâti à chaque rendu : un appui tenu pendant une
-        /// relecture ne survit pas à son bouton.</summary>
-        private void RendreOuvrir(bool visible)
+        /// <summary>§4.2 — `.bouton-fer` de la série 6 (`ecrans-brennar-6.html:312-314`) : OUVRIR rouge à dégradé vertical #e0402a → #8a2a18, bord
+        /// 1 px #4a1008, libellé 11 px ; REPORTER, dessous, en `.secondaire` : #4a5057 → #2b2f35, bord #14171a, libellé 9,5 px. Rayon 6, liseré clair
+        /// en haut, légende 7,5 px. Rebâtis à chaque rendu : un appui tenu pendant une relecture ne survit pas à son bouton.</summary>
+        private void RendreGestes(bool ouvrir, bool reporter)
         {
             for (int i = ouvrirHote.childCount - 1; i >= 0; i--)
             {
@@ -467,11 +511,30 @@ namespace MafiaCleanCity.CoreLoops.Compression
                 UnityEngine.Object.Destroy(vieux);
             }
             BoutonOuvrir = null;
-            ouvrirHote.gameObject.SetActive(visible);
-            if (!visible) return;
+            BoutonReporter = null;
+            ouvrirHote.gameObject.SetActive(ouvrir);
+            if (!ouvrir) return;   // REPORTER ne s'offre jamais sans OUVRIR
 
             Color haut = Hex("#e0402a"), bas = Hex("#8a2a18"), encre = Hex("#ffe9e2");
-            GameObject b = Bloc("BoutonFer", ouvrirHote, false, Px(2f));
+            BoutonOuvrir = BoutonFer("BoutonFer", haut, bas, Hex("#4a1008"), encre, Color.Lerp(Color.Lerp(haut, bas, 0.75f), encre, 0xcc / 255f), 11f,
+                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bouton.ouvrir_la_semaine", "OUVRIR LA SEMAINE"),
+                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.appui_long_on_ne_referme_pas_une_semaine_ouverte",
+                    "appui long — on ne referme pas une semaine ouverte"),
+                Engager);
+            if (!reporter) return;
+            BoutonReporter = BoutonFer("BoutonFerSecondaire", Hex("#4a5057"), Opaque(DesignTokens.Current.surfaceRaised),
+                Opaque(DesignTokens.Current.surfaceCard), Creme, LegendeEteinte, 9.5f,
+                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bouton.reporter", "REPORTER"),
+                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.appui_long_une_seule_fois_et_la_tension_monte",
+                    "appui long — une seule fois, et la tension monte"),
+                Reporter);
+        }
+
+        /// <summary>Un bouton de fer : l'appui long prend le verrou commun des gestes et lance `geste`, qui le relâche après sa relecture.</summary>
+        private LongPressButton BoutonFer(string nom, Color haut, Color bas, Color contour, Color encre, Color encreLegende, float corps,
+                                          string mot, string sousMot, System.Func<IEnumerator> geste)
+        {
+            GameObject b = Bloc(nom, ouvrirHote, false, Px(2f));
             b.GetComponent<VerticalLayoutGroup>().padding =
                 new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(11f), (int)Px(11f));
             b.AddComponent<CanvasRenderer>();
@@ -487,31 +550,28 @@ namespace MafiaCleanCity.CoreLoops.Compression
             lisere.rectTransform.anchorMin = new Vector2(0f, 1f);
             lisere.rectTransform.offsetMin = new Vector2(0f, -Px(2f));
             lisere.rectTransform.offsetMax = new Vector2(0f, -Px(1f));
-            Image bord = Peindre(b.transform, "Bord", ProceduralUI.RoundedRectOutline((int)Px(6f), Px(1f), Hex("#4a1008")), Color.white);
+            Image bord = Peindre(b.transform, "Bord", ProceduralUI.RoundedRectOutline((int)Px(6f), Px(1f), contour), Color.white);
             bord.type = Image.Type.Sliced;
             Couvrir(bord);
 
-            TextMeshProUGUI libelle = Texte(b.transform, "Lib",
-                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bouton.ouvrir_la_semaine", "OUVRIR LA SEMAINE"),
-                Px(11f), encre, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
+            TextMeshProUGUI libelle = Texte(b.transform, "Lib", mot, Px(corps), encre,
+                DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
             libelle.characterSpacing = 20f;   // .2em
             libelle.fontStyle = FontStyles.Bold;
             libelle.raycastTarget = false;
-            TextMeshProUGUI legende = Texte(b.transform, "Legende",
-                MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.appui_long_on_ne_referme_pas_une_semaine_ouverte",
-                    "appui long — on ne referme pas une semaine ouverte"),
-                Px(7.5f), Color.Lerp(Color.Lerp(haut, bas, 0.75f), encre, 0xcc / 255f),
+            TextMeshProUGUI legende = Texte(b.transform, "Legende", sousMot, Px(7.5f), encreLegende,
                 DesignTokens.Current.primaryFont, TextAlignmentOptions.Center, true);
             legende.raycastTarget = false;
 
-            BoutonOuvrir = b.AddComponent<LongPressButton>();
-            BoutonOuvrir.OnShortTap += DireAppuiLong;
-            BoutonOuvrir.OnLongPressCompleted += () =>
+            LongPressButton appui = b.AddComponent<LongPressButton>();
+            appui.OnShortTap += DireAppuiLong;
+            appui.OnLongPressCompleted += () =>
             {
                 if (gesteEnCours || string.IsNullOrEmpty(token)) return;
                 gesteEnCours = true;
-                StartCoroutine(Engager());
+                StartCoroutine(geste());
             };
+            return appui;
         }
 
         /// <summary>Hors mise en page, étiré sur son parent.</summary>
@@ -611,7 +671,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
             ConstruirePlaque(pile);
 
-            GameObject marge = Bloc("Ouvrir", pile, false, 0f);   // `.bouton-fer{margin:10px 6px 0}` (2 + l'espacement de la pile)
+            GameObject marge = Bloc("Ouvrir", pile, false, Px(10f));   // `.bouton-fer{margin:10px 6px 0}` (2 + l'espacement de la pile ; 10 entre les deux)
             marge.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(6f), (int)Px(6f), (int)Px(2f), 0);
             ouvrirHote = (RectTransform)marge.transform;
             marge.SetActive(false);

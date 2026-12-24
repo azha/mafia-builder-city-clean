@@ -30,6 +30,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
         public string stress_bucket;
         public string week_state;
         public bool deferral_available;
+        public string deferral_state;   // 'none' | 'running' | 'over' ; absent d'un back plus ancien
     }
     [Serializable] public class EtatEnvelope { public EtatPayload payload; }
     [Serializable] public class EtatPayload { public EtatData data; }
