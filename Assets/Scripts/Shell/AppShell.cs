@@ -1040,9 +1040,10 @@ namespace MafiaCleanCity.Shell
         }
 
         /// <summary>LE solde d'un retour dû, et le seul : la séquence (le jour servi décide, relu par `open`, sinon le repli
-        /// d'absence), une fois la session reprise. L'heure de sortie n'est consommée qu'ici.</summary>
+        /// d'absence), au premier plan et une fois la session reprise. Hors lancement, l'heure de sortie n'est consommée qu'ici.</summary>
         private IEnumerator SolderLeRetour()
         {
+            if (enArrierePlan) yield break;   // jouée en fond, elle mangerait l'heure d'une absence qui commence : le retour rappellera
             if (!retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
             if (repriseDeSession != null && repriseDeSession.EnCours) yield break;            // son succès rappellera
             if (volDeRenouvellement != null && volDeRenouvellement.EssaiAutomatiqueArrete) yield break;   // la dette reste
@@ -1069,9 +1070,12 @@ namespace MafiaCleanCity.Shell
                 yield break;
             }
             bool aRemonter = remonteeDue;   // lu APRÈS la séquence : une reprise a pu aboutir pendant elle
-            retourDu = remonteeDue = false;   // avant toute remontée : si elle lève, rien ne reste pris
+            // Une heure écrite PENDANT la séquence : le joueur est ressorti, ce retour-là reste dû. Sinon c'était un second signal.
+            bool autre = HorodatageDeSortie.Lire().HasValue;
+            remonteeDue = false; retourDu = autre;   // avant toute remontée : si elle lève, rien ne reste pris
             yield return ApresNouvelleSession(t, neuve, err);
             if (neuve == null && aRemonter) RemonterApresLaReprise();
+            if (autre) yield return SolderLeRetour();
         }
 
         /// <summary>B4 — à chaque lecture de l'horloge légère au premier plan (30 à 60 s) : ses deux jours servis. Différents ⇒ close

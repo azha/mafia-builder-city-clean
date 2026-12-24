@@ -333,10 +333,11 @@ namespace MafiaCleanCity.Shell.Tests
             {
                 Ouvertures++;
                 Journal.Add("open " + jeton);
+                bool enEchec = EnEchec;
                 var dto = new SessionOpenDto { session_id = "jeu", queue = new MafiaCleanCity.Operational.Exceptions.ExceptionCardDto[0] };
                 if (!SansJours) { dto.JourDeFamille = 7; dto.JourDeFamilleALOuverture = Ecart ? 6 : 7; }
                 if (RetenirLaProchaine) { RetenirLaProchaine = false; while (!Relache) yield return null; }
-                if (EnEchec) echec(500, "double");
+                if (enEchec) echec(500, "double");
                 else ok(dto);
             }
         }
@@ -1530,6 +1531,226 @@ namespace MafiaCleanCity.Shell.Tests
                 Assert.IsNull(shell.Token);
                 Assert.IsNull(shell.MountedTenantGameObject);
             }
+        }
+
+        // ── Revue de C3-1c2 — ce qui ne doit pas perdre un retour ────────────────────────────────────────────────────────────────
+        private IEnumerator SuivreLeRetour(Action fin)
+        {
+            yield return shell.AuRetourAuPremierPlan();
+            fin();
+        }
+
+        [UnityTest]
+        public IEnumerator UnSecondRetourPendantLaSequence_ResteDu([Values("repli", "servi")] string regime, [Values(false, true)] bool reponsePerdue)
+        {
+            Monter();
+            jeu.SansJours = regime == "repli";
+            yield return Lancement();
+            if (regime == "repli") sortie.Ecrire(Envoi.AddHours(-2));
+            maintenant = Envoi.AddSeconds(100);
+            jeu.EnEchec = reponsePerdue;
+            jeu.RetenirLaProchaine = true;
+            int ouvertures = jeu.Ouvertures, fermetures = jeu.Fermetures;
+            Revenir();
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 1, 5f);
+            jeu.EnEchec = false;
+            Pause(true);
+            Assert.AreEqual(maintenant, sortie.Lire(), "POSITIF : la seconde absence est notée");
+            maintenant = maintenant.AddHours(5);
+            Pause(false);
+            Assert.AreEqual(ouvertures + 1, jeu.Ouvertures, "le premier retour tient le drapeau");
+
+            jeu.Relache = true;
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 2, 5f);
+            yield return Laisser(0.5f);
+            Assert.AreEqual(ouvertures + 2, jeu.Ouvertures);
+            Assert.AreEqual(fermetures + (regime == "repli" ? 2 : 0), jeu.Fermetures);
+            Assert.IsNull(sortie.Lire());
+        }
+
+        [UnityTest]
+        public IEnumerator SequenceFinieEnFond_LeRetourSuivantEstJoue()
+        {
+            Monter();
+            jeu.SansJours = true;
+            yield return Lancement();
+            sortie.Ecrire(Envoi.AddHours(-2));
+            maintenant = Envoi.AddSeconds(100);
+            jeu.RetenirLaProchaine = true;
+            int fermetures = jeu.Fermetures;
+            Revenir();
+            yield return Attendre(() => jeu.Fermetures == fermetures + 1, 5f);
+            Pause(true);
+            DateTime parti = maintenant;
+            jeu.Relache = true;
+            yield return Laisser(1f);
+            Assert.AreEqual(parti, sortie.Lire(), "rien ne se rejoue en fond");
+            Assert.AreEqual(fermetures + 1, jeu.Fermetures);
+
+            maintenant = maintenant.AddHours(5);
+            Pause(false);
+            yield return Attendre(() => jeu.Fermetures == fermetures + 2, 5f);
+            yield return Laisser(0.5f);
+            Assert.AreEqual(fermetures + 2, jeu.Fermetures);
+            Assert.IsNull(sortie.Lire());
+        }
+
+        [UnityTest]
+        public IEnumerator DeuxSignauxSansPause_UneSeuleSequence()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);
+            jeu.RetenirLaProchaine = true;
+            int ouvertures = jeu.Ouvertures;
+            Revenir();
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 1, 5f);   // POSITIF : la séquence est en vol
+            Revenir();
+            jeu.Relache = true;
+            yield return Laisser(1f);
+            Assert.AreEqual(ouvertures + 1, jeu.Ouvertures);
+
+            renouvellement.Reponse = () => Servie("jeton-3");
+            maintenant = maintenant.AddSeconds(780);
+            yield return Controle();
+            yield return Laisser(0.3f);
+            Assert.AreEqual("jeton-3", shell.Token);
+            Assert.AreEqual(ouvertures + 1, jeu.Ouvertures);
+        }
+
+        [UnityTest]
+        public IEnumerator RepriseAboutieEnArrierePlan_NeConsommeRien()
+        {
+            Monter();
+            jeu.SansJours = true;
+            yield return Lancement();
+            journal.Clear();
+            Pause(true);
+            DateTime parti = maintenant;
+            maintenant = maintenant.AddHours(5);
+            renouvellement.Retenir = true;
+            Pause(false);
+            maintenant = maintenant.AddMinutes(1);
+            Pause(true);
+            renouvellement.Retenir = false;
+            yield return Attendre(() => shell.Token == "jeton-2", 5f);   // POSITIF : la reprise a abouti, en fond
+            yield return Laisser(0.5f);
+            CollectionAssert.AreEqual(new[] { "refresh" }, journal);
+            Assert.AreEqual(parti, sortie.Lire());
+
+            maintenant = maintenant.AddHours(5);
+            Pause(false);
+            yield return Attendre(() => sortie.Lire() == null, 5f);
+            yield return Laisser(0.5f);
+            CollectionAssert.AreEqual(new[] { "refresh", "refresh", "close jeton-2", "open jeton-2" }, journal);
+        }
+
+        [UnityTest]
+        public IEnumerator RetourPendantUnS1DUn401_AttendLeJetonNeuf()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);   // accès vivant : le seuil ne garde rien ici
+            renouvellement.Retenir = true;
+            GameObject locataire = shell.MountedTenantGameObject;
+            int montages = shell.MontagesEffectues, ouvertures = jeu.Ouvertures;
+            journal.Clear();
+            shell.StartCoroutine(SuivreLaLecture(() => { }));
+            yield return Attendre(() => renouvellement.Envois.Count == 1, 5f);
+            Revenir();
+            yield return Laisser(0.2f);
+            Assert.AreEqual(ouvertures, jeu.Ouvertures, "aucun `open` avec le jeton refusé");
+
+            renouvellement.Retenir = false;
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 1, 5f);
+            yield return Laisser(0.5f);
+            CollectionAssert.AreEqual(new[] { "refresh", "open jeton-2" }, journal);
+            AssertUneRemontee(locataire, montages);
+        }
+
+        [UnityTest]
+        public IEnumerator Un401ReprisPendantLaSequence_RemonteApresElle()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);
+            jeu.RetenirLaProchaine = true;
+            GameObject locataire = shell.MountedTenantGameObject;
+            int montages = shell.MontagesEffectues;
+            Revenir();
+            yield return Lecture();
+            yield return Laisser(0.3f);
+            Assert.AreEqual("jeton-2", shell.Token, "POSITIF : la reprise a abouti pendant la séquence");
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+
+            jeu.Relache = true;
+            yield return Attendre(() => shell.MontagesEffectues > montages, 5f);
+            yield return Laisser(0.5f);
+            AssertUneRemontee(locataire, montages);
+        }
+
+        [UnityTest]
+        public IEnumerator UneRemonteeDue_NeTraversePasLeCoffre()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);
+            jeu.RetenirLaProchaine = true;
+            Revenir();
+            yield return Lecture();
+            yield return Laisser(0.3f);
+            Assert.AreEqual("jeton-2", shell.Token, "POSITIF : une remontée est due");
+
+            shell.CoffreFerme();
+            auth.Signin = () => Servie("jeton-5");
+            shell.RouvrirLeCoffre();
+            yield return Lancement();
+            jeu.Relache = true;
+            yield return Laisser(0.5f);
+            int montages = shell.MontagesEffectues, ouvertures = jeu.Ouvertures;
+            yield return shell.AuRetourAuPremierPlan();
+            yield return Laisser(0.5f);
+            Assert.AreEqual(ouvertures + 1, jeu.Ouvertures, "POSITIF : le retour de la session neuve se joue");
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+            Assert.AreEqual(0, shell.RemonteesDeReprise);
+        }
+
+        [UnityTest]
+        public IEnumerator CoffreRouvertPendantLeJourServi_LaReponseEstJetee()
+        {
+            Monter();
+            yield return Lancement();
+            jeu.RetenirLaProchaine = true;
+            int ouvertures = jeu.Ouvertures;
+            shell.StartCoroutine(shell.SurLectureDuJourServi(7, 6));
+            yield return Attendre(() => jeu.Ouvertures == ouvertures + 1, 5f);
+            shell.CoffreFerme();
+            auth.Signin = () => Servie("jeton-5");
+            shell.RouvrirLeCoffre();
+            yield return Lancement();
+            int montages = shell.MontagesEffectues, rouvertes = shell.SessionsRouvertesAuRetour;
+            jeu.Relache = true;
+            yield return Laisser(1f);
+            Assert.AreEqual(rouvertes, shell.SessionsRouvertesAuRetour);
+            Assert.AreEqual(montages, shell.MontagesEffectues);
+
+            yield return shell.SurLectureDuJourServi(7, 6);
+            Assert.AreEqual(rouvertes + 1, shell.SessionsRouvertesAuRetour, "POSITIF : la session neuve reçoit les siennes");
+        }
+
+        [UnityTest]
+        public IEnumerator LeRetour_NeRendLaMainQuUneFoisLaSequenceFinie()
+        {
+            Monter();
+            yield return Lancement();
+            maintenant = Envoi.AddSeconds(100);
+            jeu.RetenirLaProchaine = true;
+            bool fini = false;
+            shell.StartCoroutine(SuivreLeRetour(() => fini = true));
+            yield return Laisser(0.2f);
+            Assert.IsFalse(fini);
+            jeu.Relache = true;
+            yield return Attendre(() => fini, 5f);
         }
 
         // ── I-2 : le fil ─────────────────────────────────────────────────────────────────────────────────────────────────────────
