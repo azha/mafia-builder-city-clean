@@ -217,9 +217,7 @@ namespace MafiaCleanCity.CityMap.Tests
             ecran.RendreBandesPourTest(BandesDeCuisinier());
             OuvrirSansLire(ecran, "lt-b");   // la fiche de B n'est pas lue : l'écran porte encore les bandes de A
 
-            ecran.OpenReassign();
-            yield return null;
-            Assert.IsTrue(ecran.HotesDeReaffectationLus, "précondition : les deux lectures sont revenues");
+            yield return OuvrirEtAttendre(ecran);
             Assert.IsNull(Actif(ecran, "Action_hote_b-lab"), "aucun hôte du métier de A sur la fiche de B");
             Assert.IsFalse(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "« Confirmer » éteint");
             CollectionAssert.AreEqual(new[] { "Le lieutenant arrive… rouvrez « Réaffecter » quand sa fiche est là." }, ecran.LignesDeReaffectationRendues,
@@ -247,8 +245,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
             OuvrirSansLire(ecran, "lt-a");
             ecran.RendreBandesPourTest(BandesDeCuisinier());
-            ecran.OpenReassign();
-            yield return null;
+            yield return OuvrirEtAttendre(ecran);
             Actif(ecran, "Action_hote_b-lab").onClick.Invoke();
             yield return null;
             Actif(ecran, "Action_confirmer_la_reaffectation").onClick.Invoke();
@@ -262,8 +259,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
             OuvrirSansLire(ecran, "lt-b");
             ecran.RendreBandesPourTest(BandesDeCuisinier());
-            ecran.OpenReassign();
-            yield return null;
+            yield return OuvrirEtAttendre(ecran);
             Actif(ecran, "Action_hote_b-lab").onClick.Invoke();
             yield return null;
             string retourAvant = ecran.LastOutcome;
@@ -276,15 +272,20 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "B peut confirmer");
         }
 
-        private static UnityEngine.UI.Button Actif(LieutenantScreenController ecran, string nom) =>
-            Array.Find(ecran.GetComponentsInChildren<UnityEngine.UI.Button>(false), b => b.name == nom);
-
-        private static IEnumerator OuvrirEtExiger(LieutenantScreenController ecran, string phrase)
+        private static IEnumerator OuvrirEtAttendre(LieutenantScreenController ecran)
         {
             ecran.OpenReassign();
             for (int i = 0; i < 60 && !ecran.HotesDeReaffectationLus; i++) yield return null;
             Assert.IsTrue(ecran.HotesDeReaffectationLus, "les deux lectures sont revenues");
             yield return null;   // les blocs détruits (différé) sortent de l'arbre
+        }
+
+        private static UnityEngine.UI.Button Actif(LieutenantScreenController ecran, string nom) =>
+            Array.Find(ecran.GetComponentsInChildren<UnityEngine.UI.Button>(false), b => b.name == nom);
+
+        private static IEnumerator OuvrirEtExiger(LieutenantScreenController ecran, string phrase)
+        {
+            yield return OuvrirEtAttendre(ecran);
             List<string> lignes = ecran.LignesDeReaffectationRendues;
             foreach (string p in new[] { PhraseChoisir, PhraseAucunAutre, PhraseEchec })
                 Assert.AreEqual(p == phrase, lignes.Contains(p), "attendu « " + phrase + " » seule — rendu : [" + string.Join(" | ", lignes) + "]");

@@ -534,12 +534,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 LastRecruitedId = id;
                 OublierLaDestination();   // une autre fiche : rien de choisi
                 StartCoroutine(RafraichirBlocageRecrutement());   // TD-878 : ce recrutement a pu dépenser le budget / remplir l'équipe
-                MafiaCleanCity.Shell.BatimentPossedeDto[] miens = null;
-                yield return LireMesBatiments(l => miens = l, (c, m) => Debug.LogWarning($"[Lieutenant] me/buildings indisponible ({c}) : {m}"));
-                if (Destroyed) yield break;
-                string lieu = NomServi(affecte, MafiaCleanCity.Operational.ChaineDApproGraphe.ParId(miens));
-                // le nom d'un bâtiment porte son îlot et son rang : hors du corpus « aucun scalaire brut » (il vise les bandes)
-                SetOutcome(RetourDeRecrutement(archetype, lieu), AccentMild, horsCorpus: lieu != null);
+                // Le succès se dit TOUT DE SUITE ; le nom du bâtiment le complète quand `me/buildings` répond — les bandes n'attendent pas ce nom.
+                SetOutcome(RetourDeRecrutement(archetype), AccentMild);
+                StartCoroutine(NommerLeBatiment(id, archetype, affecte));
                 // Pull the fresh lieutenant bands so the Status section reflects the just-recruited lieutenant (CurrentBands
                 // .archetype set → the rule-builder palette switches to this archetype's fields).
                 yield return RefreshBands();
@@ -557,6 +554,18 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 Debug.LogError($"[Lieutenant] recruit failed ({errCode}): {errMsg}");
                 SetOutcome(client.DernierePhraseDeRefus ?? Lib("Échec du recrutement."), AccentSevere);
             }
+        }
+
+        private IEnumerator NommerLeBatiment(string recrue, string archetype, string hote)
+        {
+            string sansBatiment = LastOutcome;
+            MafiaCleanCity.Shell.BatimentPossedeDto[] miens = null;
+            yield return LireMesBatiments(l => miens = l, (c, m) => Debug.LogWarning($"[Lieutenant] me/buildings indisponible ({c}) : {m}"));
+            // une autre fiche, ou un message plus récent : le nom arrivé tard n'écrit par-dessus ni l'un ni l'autre
+            if (Destroyed || recrue != LastRecruitedId || LastOutcome != sansBatiment) yield break;
+            string lieu = NomServi(hote, MafiaCleanCity.Operational.ChaineDApproGraphe.ParId(miens));
+            // le nom d'un bâtiment porte son îlot et son rang : hors du corpus « aucun scalaire brut » (il vise les bandes)
+            if (lieu != null) SetOutcome(RetourDeRecrutement(archetype, lieu), AccentMild, horsCorpus: true);
         }
 
         /// <summary>Back-compat shim — Phase-9 callers/tests recruit COOK via this entry point. Picks COOK then recruits.</summary>

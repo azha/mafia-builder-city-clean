@@ -441,6 +441,12 @@ namespace MafiaCleanCity.Operational.Tests
             lus(tout);
         }
 
+        private static IEnumerator LectureRetenue(System.Func<bool> quand, string token, System.Action<BatimentPossedeDto[]> ok, System.Action<long, string> ko)
+        {
+            while (!quand()) yield return null;
+            yield return new MesBatimentsClient { BaseUrl = BaseUrl }.Lire(token, ok, ko);
+        }
+
         private static string HoteDe(BatimentPossedeDto[] tout, string lieutenantId) =>
             tout.FirstOrDefault(b => b.lieutenant_ids != null && b.lieutenant_ids.Contains(lieutenantId))?.building;
 
@@ -468,13 +474,20 @@ namespace MafiaCleanCity.Operational.Tests
             yield return controller.AmorcerLeDictionnaire();
             (string banque, string facade) = BanquePremiereEtDeuxFacades();
 
+            // le nom du bâtiment est RETENU : la fiche de la recrue (attendue par le geste ci-dessous) ne doit pas l'attendre
+            bool lireLeNom = false;
+            controller.LectureMesBatiments = (ok, ko) => LectureRetenue(() => lireLeNom, controller.Token, ok, ko);
             yield return RecruterParLeBouton(controller, "BOOKKEEPER");
+            controller.LectureMesBatiments = null;
             string comptable = controller.LastRecruitedId;
             BatimentPossedeDto[] tout = null;
             yield return MesBatiments(controller, l => tout = l);
             Assert.AreEqual(banque, HoteDe(tout, comptable), "précondition : le comptable est à la banque");
-            StringAssert.Contains(ChaineDApproGraphe.NomDuBatiment(banque, ChaineDApproGraphe.ParId(tout)), controller.LastOutcome,
-                "le retour de recrutement nomme le bâtiment");
+            string nomDeLaBanque = ChaineDApproGraphe.NomDuBatiment(banque, ChaineDApproGraphe.ParId(tout));
+            StringAssert.StartsWith("Nouvelle recrue", controller.LastOutcome, "le succès est dit sans attendre le nom");
+            StringAssert.DoesNotContain(nomDeLaBanque, controller.LastOutcome, "précondition : la lecture du nom est encore retenue");
+            lireLeNom = true;
+            yield return Attendre(() => controller.LastOutcome.Contains(nomDeLaBanque), $"le retour de recrutement nomme le bâtiment (outcome='{controller.LastOutcome}')");
 
             yield return OuvrirLaFiche(controller, comptable);
             yield return OuvrirLaReaffectation(controller);
