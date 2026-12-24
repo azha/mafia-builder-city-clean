@@ -21,6 +21,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M3  un toucher (ou deux) annonce sans payer ; la confirmation paie UNE fois, « upgrading » et le solde exact
     //   M4  refus du serveur ; fiche qui ne remplit plus §4.3 ; autre bâtiment pendant la relecture
     //   M5  commander depuis l'annonce la laisse ouverte, et le solde tombé sous le prix éteint le bouton qui paie
+    //   M6  les places à l'écran : « Pas maintenant » prend celle d'« Améliorer » ; l'entretien payé ferme l'annonce de montée
     // Contrôles positifs (NON joués) : lire `upgraded` ⇒ M3 rougit (« Amélioration lancée ») ; poster depuis le premier bouton ⇒ M3 rougit
     //   (0 POST) ; ignorer `hold` ⇒ M1 et M2 rougissent.
     [Category("FicheBatiment")]
@@ -155,6 +156,8 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.Contains(Lignes(sansAcheteur), Confiees);
             Assert.AreEqual(1, Lignes(sansAcheteur).Count(l => l.StartsWith("Reprendre la main")), "le renvoi vers la Famille");
             Assert.IsNotNull(LeBouton(Rendre(Carte(), appro: "DELEGATED", hold: "NONE"), Ouvrir), "`hold` à NONE est servi");
+            // `delegated_supply` null sur le fil : JsonUtility rend un objet VIDE, pas null.
+            Assert.IsNull(LeBouton(Rendre(Carte(), appro: "DELEGATED", hold: ""), Ouvrir), "objet vide : pas d'acheteur");
 
             BuildingCardDto maximum = Carte();
             maximum.equipment_upgrade_state = "AT_MAX";
@@ -179,13 +182,14 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private const string Route = "/v1/operational/building/b";
         private const string Paiement = "POST " + Route + "/upgrade-equipment-tier";
+        private const string PaiementDEntretien = "POST " + Route + "/schedule-maintenance";
 
         private static string Data(string json) => "{\"payload\":{\"data\":" + json + "}}";
 
-        private static string Corps(string besoin = "AFTER_UPGRADE", string jours = "7", string etat = "AVAILABLE") =>
+        private static string Corps(string besoin = "AFTER_UPGRADE", string jours = "7", string etat = "AVAILABLE", string champs = "") =>
             Data("{\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"operational\":true,\"operational_type\":\"lab\","
                 + "\"structural_state\":\"OPERATIONAL\",\"equipment_upgrade_state\":\"" + etat + "\",\"equipment_upgrade_offline_days\":\""
-                + jours + "\",\"next_tier_upgrade_cost_cents\":\"" + Prix + "\",\"secondary_precursors_need\":\"" + besoin + "\"}");
+                + jours + "\",\"next_tier_upgrade_cost_cents\":\"" + Prix + "\",\"secondary_precursors_need\":\"" + besoin + "\"" + champs + "}");
 
         private string Servir()
         {
@@ -242,6 +246,10 @@ namespace MafiaCleanCity.CityMap.Tests
                             code = codeDuPaiement; corps = corpsDuPaiement;
                             if (code == 200) servie = Corps(etat: "IN_PROGRESS", jours: "");
                             break;
+                        case PaiementDEntretien:
+                            corps = Data("{\"scheduled\":true,\"cash_cents_after\":\"59880000\"}");
+                            servie = Corps(champs: ",\"maintenance_in_progress\":true");
+                            break;
                         default: code = 503; break;
                     }
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
@@ -283,6 +291,23 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return null;
         }
 
+        /// <summary>La place à l'écran, mise en page refaite (la feuille est ancrée en bas).</summary>
+        private static Rect Place(Component c)
+        {
+            Canvas.ForceUpdateCanvases();
+            var coins = new Vector3[4];
+            ((RectTransform)c.transform).GetWorldCorners(coins);
+            var place = Rect.MinMaxRect(coins[0].x, coins[0].y, coins[2].x, coins[2].y);
+            Assert.Greater(place.height, 0f, "anti-vacuité : " + c.name + " n'est pas mis en page");
+            return place;
+        }
+
+        private static void AssertMemePlace(Rect attendue, Component c)
+        {
+            Assert.AreEqual(attendue.center.y, Place(c).center.y, 1f, c.name);
+            Assert.AreEqual(attendue.height, Place(c).height, 1f, c.name);
+        }
+
         // ----- M3
 
         [UnityTest]
@@ -293,6 +318,7 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return Charger(f);
 
             Button ouvrir = LeBouton(f, Ouvrir);
+            Rect placeDOuvrir = Place(ouvrir);
             ouvrir.onClick.Invoke();
             ouvrir.onClick.Invoke();
             yield return Attendre(f);
@@ -304,11 +330,12 @@ namespace MafiaCleanCity.CityMap.Tests
             StringAssert.Contains(Perdue, phrase);
             StringAssert.EndsWith(Deux, phrase);
             Button payer = LeBouton(f, Payer), non = LeBouton(f, "pas_maintenant");
-            Transform annonce = payer.transform.parent.Find("Annonce");
-            Assert.Less(non.transform.GetSiblingIndex(), annonce.GetSiblingIndex());
-            Assert.Less(annonce.GetSiblingIndex(), LeBouton(f, "commander_thalmite").transform.GetSiblingIndex());
-            Assert.Less(LeBouton(f, "commander_garnet_salt").transform.GetSiblingIndex(), payer.transform.GetSiblingIndex(),
-                "la perte et les deux matières sont dites avant le bouton qui paie");
+            var annonce = (RectTransform)payer.transform.parent.Find("Annonce");
+            Assert.Greater(Place(annonce).yMin, Place(LeBouton(f, "commander_thalmite")).yMax - 1f);
+            Assert.Greater(Place(LeBouton(f, "commander_garnet_salt")).yMin, Place(payer).yMax - 1f,
+                "la perte et les deux matières sont dites au-dessus du bouton qui paie");
+            AssertMemePlace(placeDOuvrir, non);
+            Assert.IsFalse(Place(payer).Overlaps(placeDOuvrir), "le bouton qui paie ne prend pas la place d'« Améliorer »");
 
             yield return Toucher(f, Payer);
             Assert.AreEqual(0, Recues(Paiement), "avant le délai");
@@ -341,6 +368,29 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(LeBouton(f, Payer));
             Assert.IsNotNull(LeBouton(f, Ouvrir));
             Assert.AreEqual(0, Recues(Paiement));
+        }
+
+        [UnityTest]
+        public IEnumerator M3_BesoinNow_AnnonceSansLesDeuxMatieres()
+        {
+            BuildingCardController f = Fiche(Servir());
+            servie = Corps(besoin: "NOW");
+            yield return Charger(f);
+            yield return Toucher(f, Ouvrir);
+            Assert.IsNotNull(LeBouton(f, Payer));
+            StringAssert.DoesNotContain(Deux, Texte(f, "Annonce"));
+            CollectionAssert.DoesNotContain(Lignes(f), Lieutenant);
+        }
+
+        [UnityTest]
+        public IEnumerator M4_SoldeDevenuCourtALOuverture_RienNeSOuvre()
+        {
+            BuildingCardController f = Fiche(Servir());
+            yield return Charger(f);
+            soldeServi = "49999999";
+            yield return Toucher(f, Ouvrir);
+            Assert.IsNull(LeBouton(f, Payer));
+            Assert.IsFalse(LeBouton(f, Ouvrir).interactable);
         }
 
         // ----- M4
@@ -384,6 +434,34 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return Attendre(f);
             Assert.IsNull(LeBouton(f, Payer));
             Assert.AreEqual(2, Recues("GET " + Route), "précondition : le toucher a relu, et rien de plus");
+            Assert.AreEqual(0, Recues(Paiement));
+        }
+
+        // ----- M6
+
+        [UnityTest]
+        public IEnumerator M6_EntretienEnRetardPaye_AnnonceOuverte_LeSecondAppuiNeLancePasLaMontee()
+        {
+            BuildingCardController f = Fiche(Servir());
+            servie = Corps(champs: ",\"maintenance_cost_cents\":\"120000\",\"days_until_maintenance_due\":-3,\"lapse_phase_bucket\":\"HARD\"");
+            yield return Charger(f);
+            Rect placeDOuvrir = Place(LeBouton(f, Ouvrir));
+            yield return Toucher(f, Ouvrir);
+            AssertMemePlace(placeDOuvrir, LeBouton(f, "pas_maintenant"));
+            yield return Delai();
+
+            Rect placeDeLEntretien = Place(LeBouton(f, "faire_l_entretien"));
+            yield return Toucher(f, "faire_l_entretien");
+            Assert.AreEqual(1, Recues(PaiementDEntretien), "précondition : en retard, ce toucher paie");
+            Assert.IsNull(LeBouton(f, Payer), "l'annonce de montée est fermée");
+
+            Button dessous = f.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Action_"))
+                .SingleOrDefault(b => Place(b).Contains(placeDeLEntretien.center));
+            if (dessous != null)
+            {
+                dessous.onClick.Invoke();
+                yield return Attendre(f);
+            }
             Assert.AreEqual(0, Recues(Paiement));
         }
 

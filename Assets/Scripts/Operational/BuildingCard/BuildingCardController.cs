@@ -1189,6 +1189,8 @@ namespace MafiaCleanCity.Operational
                 yield return client.GetBuildingCard(id, Token, c => relue = c, (code, msg) => relue = null);
                 if (Destroyed || buildingId != id) yield break;   // un autre bâtiment a été ouvert : rien, pas même une phrase
                 if (maintenant && !annonceDEntretienOuverte) yield break;   // « Pas maintenant » touché pendant la relecture
+                // L'entretien touché ferme l'annonce de montée : son bouton qui paie viendrait sinon à la place de celui-ci.
+                annonceDEquipement = null;
                 string echec = Cle("bloc", "Impossible de faire l’entretien");
                 if (relue == null || !MemeOffreDEntretien(affichee, relue))
                 {
@@ -1203,7 +1205,6 @@ namespace MafiaCleanCity.Operational
                 }
                 else if (!maintenant && affichee.days_until_maintenance_due >= 0)
                 {
-                    annonceDEquipement = null;   // une seule dépense à confirmer à la fois
                     annonceDEntretienOuverte = true;
                     annonceDEntretienOuverteA = Time.unscaledTime;
                     if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
@@ -1239,14 +1240,20 @@ namespace MafiaCleanCity.Operational
                 () => StartCoroutine(FaireLEntretien(id, card, true)), FermerLAnnonceDEntretien);
         }
 
-        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, ce que pose `suite`, puis le oui.</summary>
+        /// <summary>Le bloc d'annonce d'une dépense à confirmer : « Pas maintenant », la phrase, ce que pose `suite`, puis le oui.
+        /// `nonEnDernier` : « Pas maintenant » passe SOUS le oui. La feuille est ancrée en bas : c'est alors lui qui prend la place du
+        /// bouton d'ouverture, et le oui reste au-dessus (§4.4-3 de la montée).</summary>
         private Button AddAnnonce(string phrase, string idDuOui, string libelleDuOui, UnityEngine.Events.UnityAction oui,
-                                  UnityEngine.Events.UnityAction non, System.Action suite = null)
+                                  UnityEngine.Events.UnityAction non, System.Action suite = null, bool nonEnDernier = false)
         {
-            AddActionButton(actionBar, "pas_maintenant", MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.pas_maintenant", "Pas maintenant"), non);
+            void PasMaintenant() => AddActionButton(actionBar, "pas_maintenant",
+                MafiaCleanCity.I18n.Libelle.Gabarit("accueil.carte.pas_maintenant", "Pas maintenant"), non);
+            if (!nonEnDernier) PasMaintenant();
             AddLigneDEtat("Annonce", phrase, 14, DesignTokens.Current.onSurfaceSecondaryAlt, FontStyles.Normal, actionBar);
             suite?.Invoke();
-            return AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
+            Button payer = AddActionButton(actionBar, idDuOui, libelleDuOui, oui);
+            if (nonEnDernier) PasMaintenant();
+            return payer;
         }
 
         // ------------------------------------ montée d'équipement (palier-equipement C2, design §4.3 et §4.4)
@@ -1342,7 +1349,7 @@ namespace MafiaCleanCity.Operational
                         AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.equipement_lieutenant_commandera",
                             "Votre lieutenant les commandera après les travaux, si la caisse suit. Le labo attendra la livraison."), aLaLigne: true);
                     else AddSecondaires(CurrentPrecursors.secondary_precursors);
-                });
+                }, nonEnDernier: true);
             if (tropCher) SetButtonInteractable(payer, false);
         }
 
@@ -1352,16 +1359,14 @@ namespace MafiaCleanCity.Operational
             if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
         }
 
-        /// <summary>Premier toucher : relire, puis ouvrir l'annonce. AUCUN POST. La fiche est d'abord relue sans toucher à l'écran : un
-        /// autre bâtiment ouvert entre-temps ⇒ rien. Puis tout est relu (feu, secondaires, charges, solde) et §4.3 rejugé.</summary>
+        /// <summary>Premier toucher : tout relire (fiche, feu, secondaires, charges, solde), rejuger §4.3, puis ouvrir l'annonce. AUCUN
+        /// POST. Un autre bâtiment ouvert entre-temps ⇒ rien ne s'ouvre.</summary>
         public IEnumerator AnnoncerLaMontee(string id)
         {
             if (gesteDuPupitreEnVol) yield break;
             gesteDuPupitreEnVol = true;
             try
             {
-                yield return client.GetBuildingCard(id, Token, c => { }, (code, msg) => { });
-                if (Destroyed || buildingId != id) yield break;
                 yield return LoadBuilding(id);
                 if (Destroyed || buildingId != id || !CardLoaded || CurrentCard == null) yield break;
                 if (OffreLue(CurrentCard) != OffreDeMontee.Bouton
