@@ -740,8 +740,8 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>distribution_hub action: dispatch a courier with the chosen vehicle (the SelectedVehicle — foot/bike/car).
         /// The vehicle is SERVER-AUTHORITATIVELY gated (bike/car need an operational hub → 422 if not unlocked); a roster at
-        /// the cap → 409 OVER_CAPACITY. The source/destination are the wired DispatchFrom/ToBuildingId. On success the card
-        /// is reloaded so the roster_band reflects the new in-transit shipment.</summary>
+        /// the cap → 409 OVER_CAPACITY. The source/destination are the wired DispatchFrom/ToBuildingId (no UI caller:
+        /// the card button opens ㉘). On success the card is reloaded so the roster_band reflects the new in-transit shipment.</summary>
         public IEnumerator Dispatch(int cargoGrams = 10)
         {
             string vehicle = (SelectedVehicle ?? "FOOT").ToLowerInvariant(); // the wire wants lowercase foot/bike/car.
@@ -1380,23 +1380,11 @@ namespace MafiaCleanCity.Operational
                     }
                     break;
                 case "distribution_hub":
-                    // Phase-4 vector #4: the courier-dispatch affordances — the vehicle selector (foot/bike/car, gated by
-                    // the SERVER's available_vehicles set — a locked vehicle is non-selectable) + the Dispatch button. The
-                    // Dispatch button is DISABLED when the source/destination aren't wired yet (a test/UI sets them); the
-                    // server is the final authority (a not-unlocked vehicle → 422, a full roster → 409 OVER_CAPACITY).
+                    // Sélecteur de véhicule (foot/bike/car, borné par available_vehicles du SERVEUR) + le bouton qui ouvre ㉘
+                    // Distribution : la source, la destination et l'envoi se choisissent là-bas.
                     AddVehicleSelector(actionBar, card);
-                    bool dispatchReady = !string.IsNullOrEmpty(DispatchFromBuildingId)
-                        && !string.IsNullOrEmpty(DispatchToBuildingId);
-                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", () => StartCoroutine(Dispatch()));
-                    SetButtonInteractable(dispatchBtn, dispatchReady);
-                    if (!dispatchReady)
-                    {
-                        string reason = "Envoyer un coursier — choisissez d'où ça part et où ça va";
-                        TextMeshProUGUI hint = NewText("DispatchHint", actionBar, reason, 13, TextAlignmentOptions.Left);
-                        hint.color = DesignTokens.Current.onSurfaceSecondaryAlt;
-                        AddLayoutElement(hint.gameObject, minHeight: 18, flexibleHeight: 0);
-                        TrackText(hint, reason);
-                    }
+                    Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", OuvrirLaDistribution);
+                    SetButtonInteractable(dispatchBtn, true);
                     break;
                 case "money_holding":
                     // Phase-5 vector #5a: the clean-cash vault affordances — a player-entered transfer-amount selector (worded

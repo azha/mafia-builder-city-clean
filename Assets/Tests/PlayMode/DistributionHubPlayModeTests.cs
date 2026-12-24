@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using MafiaCleanCity.Operational;
 using MafiaCleanCity.Tests; // REUSE SeederSupport (node-resolve + child-Process + stdout-marker parse).
 using Debug = UnityEngine.Debug;
@@ -44,9 +45,15 @@ namespace MafiaCleanCity.Operational.Tests
         // Capture déclarée `RepliLitteral` : aucun bundle ne doit traîner d'une classe précédente.
         [SetUp] public void SansCatalogue() => MafiaCleanCity.I18n.I18nCatalog.Oublier();
 
+        // Les ㉘ apparues pendant PM10 (un shell resté vivant les recevrait, hors de `controllerGo`).
+        private DistributionScreenController[] distributionsOuvertes;
+
         [TearDown]
         public void TearDown()
         {
+            foreach (var d in distributionsOuvertes ?? new DistributionScreenController[0])
+                if (d != null) Object.Destroy(d.gameObject);
+            distributionsOuvertes = null;
             if (controllerGo != null) Object.Destroy(controllerGo);
         }
 
@@ -230,6 +237,34 @@ namespace MafiaCleanCity.Operational.Tests
             Debug.Log($"[DistributionHubE2E] non-hub control — type={card.operational_type} hub_tier={card.hub_tier_band} roster={card.roster_band}");
         }
 
+        // PM10 — le bouton « Envoyer un coursier » ouvre ㉘ au lieu de dispatcher : interactif sans source ni destination,
+        // et aucun indice `DispatchHint`.
+        [UnityTest]
+        public IEnumerator PM10_BoutonEnvoyerUnCoursier_OuvreLaDistribution()
+        {
+            var controller = NewLocalController();
+            yield return SignInController(controller);
+
+            yield return controller.LoadBuilding(distributionHubId);
+            Assert.IsTrue(controller.CardLoaded, $"distribution_hub card loaded (err={controller.CardError})");
+            yield return null; // les Destroy de la reconstruction sont différés.
+
+            Assert.IsTrue(string.IsNullOrEmpty(controller.DispatchFromBuildingId), "aucune source posée");
+            Assert.IsTrue(string.IsNullOrEmpty(controller.DispatchToBuildingId), "aucune destination posée");
+            Transform[] objets = controllerGo.GetComponentsInChildren<Transform>(true);
+            Button bouton = objets.Single(x => x.name == "Action_envoyer_un_coursier").GetComponent<Button>();
+            Assert.IsTrue(bouton.interactable, "le bouton est interactif");
+            Assert.IsFalse(objets.Any(x => x.name == "DispatchHint"), "aucun indice DispatchHint");
+            Assert.AreEqual(0, controller.OuverturesDeLaDistribution);
+
+            var avant = Object.FindObjectsByType<DistributionScreenController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            bouton.onClick.Invoke();
+            distributionsOuvertes = Object.FindObjectsByType<DistributionScreenController>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Except(avant).ToArray();
+
+            Assert.AreEqual(1, controller.OuverturesDeLaDistribution, "le toucher ouvre ㉘ une fois");
+        }
+
         // Screenshot of the distribution_hub card showing the logistics surface. Categorised so it only runs on demand.
         [UnityTest]
         [Category("Screenshot")]
@@ -240,7 +275,7 @@ namespace MafiaCleanCity.Operational.Tests
 
             yield return controller.LoadBuilding(distributionHubId);
             Assert.IsTrue(controller.CardLoaded, $"distribution_hub card loaded (err={controller.CardError})");
-            // Wire dispatch ids so the Dispatch affordance is enabled in the shot (the source/destination are set).
+            // Dispatch ids wired (the card button no longer depends on them: it opens ㉘).
             controller.DispatchFromBuildingId = dispatchFromId;
             controller.DispatchToBuildingId = dispatchToId;
             yield return controller.LoadBuilding(distributionHubId);
