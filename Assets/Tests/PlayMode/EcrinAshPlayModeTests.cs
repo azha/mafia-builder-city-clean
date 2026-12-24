@@ -45,6 +45,7 @@ namespace MafiaCleanCity.CityMap.Tests
             var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));   // un Canvas À NOUS : aucun ne fuit
             montes.Add(host);
             var fiche = host.AddComponent<BuildingCardController>();
+            fiche.enabled = false;   // pas de `Start` : au premier `yield` il se connecterait (E8), et l'échec est un journal d'erreur
             fiche.SetBaseUrl("http://127.0.0.1:9");
             fiche.SetMountParent(host.transform);
             fiche.RendrePourTest(new BuildingCardDto
@@ -53,6 +54,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 structural_state = "OPERATIONAL", seized_amount = "NONE", repair_cost = "NONE", raid_risk = "LOW", lab_tier_band = palier,
             }, storage: purete == null ? null : new StorageDto { substance_type = "ASH", purity_band = purete },
                lab: feu == null ? null : new LabCookDto { building = "b-ash", substance_type = "ASH", cook_stage_band = feu },
+               precursors: feu == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-ash", stock_band = "HIGH", precursor_type = "GLASS_LILY" },
                rendezVous: statut == null ? null : new AppointmentDto { appointment_id = "a-1", status = statut, payout_band = gain },
                ventes: ventes);
             return (fiche, host.transform);
@@ -203,10 +205,12 @@ namespace MafiaCleanCity.CityMap.Tests
             {
                 var (fiche, r) = Monter(statut, ventes: Ventes("12300"), feu: "IDLE");
                 Assert.IsNull(Trouver(r, "Action_agrandir_le_labo"), $"{statut} : précondition, l'écrin");
+                Assert.IsNull(Trouver(r, "Action_allumer_le_feu"), $"{statut} : précondition, pas de pupitre sous l'écrin");
                 Trouver(r, "Action_revenir_au_labo").GetComponent<Button>().onClick.Invoke();
                 yield return null;
                 Assert.IsNull(Trouver(r, "EcrinAsh"), statut);
                 Assert.IsNotNull(Trouver(r, "Action_agrandir_le_labo"), $"{statut} : la fiche ordinaire et ses gestes reviennent");
+                Assert.IsNotNull(Trouver(r, "Action_allumer_le_feu"), $"{statut} : le geste du pupitre revient");
                 Assert.AreEqual(statut == "SCHEDULED", Trouver(r, "Action_honorer_le_rendez_vous") != null, $"{statut} : replié, le geste reste");
                 Assert.AreEqual(statut != "SCHEDULED", fiche.CurrentAppointment == null, $"{statut} : un rendez-vous terminé est oublié");
 

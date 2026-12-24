@@ -420,62 +420,46 @@ namespace MafiaCleanCity.Operational.Tests
         private HttpListener ecouteur;
         private GameObject hote;
 
+        private readonly List<System.Threading.ManualResetEventSlim> vannes = new List<System.Threading.ManualResetEventSlim>();
+        private readonly List<string> demandes = new List<string>();
+
+        [SetUp] public void SansCatalogue() => I18nCatalog.Oublier();
+
         [TearDown]
         public void Fermer()
         {
+            foreach (var v in vannes) v.Set();
+            vannes.Clear();
             ecouteur?.Close();
             ecouteur = null;
             if (hote != null) Object.DestroyImmediate(hote);
+            demandes.Clear();
+            I18nCatalog.Oublier();
         }
 
-        // Serveur local : deux refus 409 puis une vente. Le back mémorise un 409 sous sa clé : la même clé rejouée ne vendrait jamais.
-        [UnityTest]
-        [Category("AshLuxury")]
-        public IEnumerator Honorer_Apres409_AutreCle_PuisLaVenteDitLeMontantRendu_EtLeSoldeEstRelu()
+        /// <summary>Serveur local. `repondre` reçoit « MÉTHODE chemin », le rang de cette demande et la requête ; `demandes` les garde.</summary>
+        private string Servir(System.Func<string, int, HttpListenerRequest, (int statut, string corps)> repondre)
         {
             LogAssert.ignoreFailingMessages = true;   // les routes non servies répondent 503
-            var cles = new List<string>();
             var libre = new TcpListener(IPAddress.Loopback, 0);
             libre.Start();
             string url = "http://127.0.0.1:" + ((IPEndPoint)libre.LocalEndpoint).Port;
             libre.Stop();
-            ecouteur = new HttpListener();
-            ecouteur.Prefixes.Add(url + "/");
-            ecouteur.Start();
-            void Suivante() { try { ecouteur.BeginGetContext(Repondre, null); } catch (System.Exception) { } }   // écouteur fermé : fin du test
-            void Repondre(System.IAsyncResult ar)
+            var l = new HttpListener();
+            l.Prefixes.Add(url + "/");
+            l.Start();
+            ecouteur = l;
+            void Suivante() { try { l.BeginGetContext(Recevoir, null); } catch (System.Exception) { } }   // écouteur fermé : fin du test
+            void Recevoir(System.IAsyncResult ar)
             {
                 try
                 {
-                    HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                    HttpListenerContext ctx = l.EndGetContext(ar);
                     Suivante();
-                    int statut = 200;
-                    string corps = null;
-                    bool vendu;
-                    lock (cles) vendu = cles.Count > 2;
-                    switch (ctx.Request.Url.AbsolutePath)
-                    {
-                        case "/v1/operational/appointment/a-1/honor":
-                            lock (cles) cles.Add(ctx.Request.Headers[MafiaCleanCity.ClientHttp.EnTeteIdempotence]);
-                            lock (cles) if (cles.Count < 3) statut = 409;
-                            corps = statut == 200 ? Corps("\"honored\":true,\"payout_cents\":8000,\"cash_cents_after\":\"88000\"") : "{}";
-                            break;
-                        case "/v1/operational/building/b":
-                            corps = Corps("\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"operational\":true,\"operational_type\":\"specialized_lab\"");
-                            break;
-                        case "/v1/operational/appointments":
-                            corps = Corps(Noms + ",\"venues\":[{\"glass_venue_building_id\":\"b\",\"appointment_id\":\"\",\"sale_quote_cents\":\"" + (vendu ? "" : "10000") + "\"}]");
-                            break;
-                        case "/v1/operational/appointment/a-1":
-                            corps = Corps("\"appointment_id\":\"a-1\",\"status\":\"" + (vendu ? "HONORED\",\"payout_cents\":8000" : "SCHEDULED\""));
-                            break;
-                        case "/v1/economy/wallet":
-                            corps = Corps("\"cash_cents\":\"" + (vendu ? "88000" : "80000") + "\",\"wallet_band\":\"FLUSH\"");
-                            break;
-                        default:
-                            statut = 503;
-                            break;
-                    }
+                    string demande = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
+                    int rang;
+                    lock (demandes) { demandes.Add(demande); rang = demandes.Count(d => d == demande); }
+                    (int statut, string corps) = repondre(demande, rang, ctx.Request);
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps ?? "");
                     ctx.Response.StatusCode = statut;
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
@@ -484,13 +468,67 @@ namespace MafiaCleanCity.Operational.Tests
                 catch (System.Exception) { }   // une réponse perdue se voit au test
             }
             Suivante();
+            return url;
+        }
 
+        private int Recues(string demande) { lock (demandes) return demandes.Count(d => d == demande); }
+
+        private BuildingCardController Monter(string url)
+        {
+            if (hote != null) Object.DestroyImmediate(hote);
             hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));
             var fiche = hote.AddComponent<BuildingCardController>();
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
             fiche.SetBaseUrl(url);
             fiche.SetMountParent(hote.transform);
             fiche.BuildingId = "b";
-            fiche.enabled = false;   // pas de `Start` : il se connecterait
+            return fiche;
+        }
+
+        private static (int, string) Labo(string id) => (200, Corps("\"building\":\"" + id
+            + "\",\"setup_state\":\"OPERATIONAL\",\"operational\":true,\"operational_type\":\"specialized_lab\""));
+        private static (int, string) ListeDesLieux(bool duVerre, string offre) => (200, Corps(Noms + ",\"venues\":[" + (duVerre
+            ? "{\"glass_venue_building_id\":\"b\",\"appointment_id\":\"\",\"sale_quote_cents\":\"" + offre + "\"}" : "") + "]"));
+        private static (int, string) RendezVous(bool honore) => (200, Corps("\"appointment_id\":\"a-1\",\"status\":\""
+            + (honore ? "HONORED\",\"payout_cents\":8000" : "SCHEDULED\"")));
+        private static (int, string) Vente() => (200, Corps("\"honored\":true,\"payout_cents\":8000,\"cash_cents_after\":\"88000\""));
+
+        private static string Statut(BuildingCardController f) =>
+            f.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
+
+        private static IEnumerator Jusqua(System.Func<bool> condition)
+        {
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (!condition() && Time.realtimeSinceStartup < fin) yield return null;
+            Assert.IsTrue(condition(), "délai dépassé");
+        }
+
+        // Serveur local : deux refus 409 puis une vente. Le back mémorise un 409 sous sa clé : la même clé rejouée ne vendrait jamais.
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator Honorer_Apres409_AutreCle_PuisLaVenteDitLeMontantRendu_EtLeSoldeEstRelu()
+        {
+            var cles = new List<string>();
+            var fiche = Monter(Servir((demande, rang, requete) =>
+            {
+                bool vendu;
+                lock (cles) vendu = cles.Count > 2;
+                switch (demande)
+                {
+                    case "POST /v1/operational/appointment/a-1/honor":
+                        lock (cles)
+                        {
+                            cles.Add(requete.Headers[MafiaCleanCity.ClientHttp.EnTeteIdempotence]);
+                            return cles.Count < 3 ? (409, "{}") : Vente();
+                        }
+                    case "GET /v1/operational/building/b": return Labo("b");
+                    case "GET /v1/operational/appointments": return ListeDesLieux(true, vendu ? "" : "10000");
+                    case "GET /v1/operational/appointment/a-1": return RendezVous(vendu);
+                    case "GET /v1/economy/wallet":
+                        return (200, Corps("\"cash_cents\":\"" + (vendu ? "88000" : "80000") + "\",\"wallet_band\":\"FLUSH\""));
+                    default: return (503, null);
+                }
+            }));
 
             yield return fiche.LoadBuilding("b");
             fiche.AppointmentId = "a-1";
@@ -506,8 +544,105 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
             Assert.AreEqual("88000", fiche.SoldeCents, "le solde est relu après la vente");
             Assert.AreEqual("HONORED", fiche.CurrentAppointment?.status);
-            string statutAffiche = fiche.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
-            Assert.AreEqual(BuildingCardController.LigneDeVente(fiche.LastActionOutcome, "10000"), statutAffiche, "la phrase survit à la relecture");
+            Assert.AreEqual(BuildingCardController.LigneDeVente(fiche.LastActionOutcome, "10000"), Statut(fiche), "la phrase survit à la relecture");
+        }
+
+        // « Prendre rendez-vous » par son bouton, catalogue anglais : un seul POST pour deux touchers, l'écrin s'ouvre ; puis le refus.
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator Reserver_DeuxTouchers_UnSeulPost_LEcrinSOuvre_PuisRefus_PhrasesAnglaises()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["building.bloc.un_rendez_vous_est_pris"] = "An appointment is booked",
+                ["building.bloc.impossible_de_reserver"] = "Cannot book",
+            });
+            bool refuser = false;
+            string envoye = null;
+            string url = Servir((demande, rang, requete) =>
+            {
+                bool tente = Recues("POST /v1/operational/appointment") > 0;
+                switch (demande)
+                {
+                    case "POST /v1/operational/appointment":
+                        using (var lecteur = new StreamReader(requete.InputStream)) envoye = lecteur.ReadToEnd();
+                        return refuser ? (422, "{}") : (201, Corps("\"appointment_id\":\"a-1\""));
+                    case "GET /v1/operational/building/b": return Labo("b");
+                    case "GET /v1/operational/appointments": return ListeDesLieux(!(refuser && tente), "10000");
+                    case "GET /v1/operational/appointment/a-1": return RendezVous(false);
+                    default: return (503, null);
+                }
+            });
+
+            var fiche = Monter(url);
+            yield return fiche.LoadBuilding("b");
+            yield return null;
+            Button prendre = fiche.GetComponentsInChildren<Button>(true).Single(b => b.name == "Action_prendre_rendez_vous");
+            prendre.onClick.Invoke();
+            prendre.onClick.Invoke();
+            yield return Jusqua(() => !fiche.GesteEnVol && fiche.CurrentAppointment != null && Statut(fiche) != "");
+            yield return null;
+            Assert.AreEqual(1, Recues("POST /v1/operational/appointment"), "le verrou : un seul envoi");
+            StringAssert.Contains("\"glass_venue_building_id\":\"b\"", envoye);
+            Assert.AreEqual("a-1", fiche.AppointmentId, "l'id rendu est suivi");
+            Assert.IsTrue(fiche.GetComponentsInChildren<Transform>(true).Any(t => t.name == "EcrinAsh"), "l'écrin s'ouvre");
+            Assert.AreEqual("An appointment is booked", Statut(fiche));
+
+            refuser = true;
+            lock (demandes) demandes.Clear();
+            fiche = Monter(url);
+            yield return fiche.LoadBuilding("b");
+            yield return null;
+            fiche.GetComponentsInChildren<Button>(true).Single(b => b.name == "Action_prendre_rendez_vous").onClick.Invoke();
+            yield return Jusqua(() => !fiche.GesteEnVol);
+            yield return null;
+            Assert.AreEqual("Cannot book.", Statut(fiche));
+            Assert.IsNull(fiche.AppointmentId);
+            string ailleurs = BuildingCardController.PhraseHorsDuVerre(new[] { "Verre Un", "Verre Deux" });
+            Assert.IsTrue(fiche.RenderedTexts.Contains(ailleurs), "la fiche relue montre la cause");
+        }
+
+        // La réponse tardive (modèle F5d) : la demande de « b » est retenue, « b2 » s'ouvre, puis la réponse arrive.
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator VenteTardive_RienSurLAutreFiche() => ReponseTardive("POST /v1/operational/appointment/a-1/honor", 1);
+
+        // … et quand c'est la RELECTURE d'après le geste qui traîne (le second portefeuille) : la phrase n'est pas reposée.
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator RelectureTardive_RienSurLAutreFiche() => ReponseTardive("GET /v1/economy/wallet", 2);
+
+        private IEnumerator ReponseTardive(string retenue, int rangRetenu)
+        {
+            var vanne = new System.Threading.ManualResetEventSlim(false);
+            vannes.Add(vanne);
+            var fiche = Monter(Servir((demande, rang, requete) =>
+            {
+                if (demande == retenue && rang == rangRetenu) vanne.Wait(8000);   // sous le délai du client (10 s)
+                switch (demande)
+                {
+                    case "POST /v1/operational/appointment/a-1/honor": return Vente();
+                    case "GET /v1/operational/building/b": return Labo("b");
+                    case "GET /v1/operational/building/b2": return Labo("b2");
+                    case "GET /v1/operational/appointments": return ListeDesLieux(true, "10000");
+                    case "GET /v1/operational/appointment/a-1": return RendezVous(false);
+                    case "GET /v1/economy/wallet": return (200, Corps("\"cash_cents\":\"80000\",\"wallet_band\":\"FLUSH\""));
+                    default: return (503, null);
+                }
+            }));
+            yield return fiche.LoadBuilding("b");
+            fiche.AppointmentId = "a-1";
+            fiche.StartCoroutine(fiche.HonorAppointment());
+            yield return Jusqua(() => Recues(retenue) == rangRetenu);
+            yield return fiche.LoadBuilding("b2");
+            Assert.IsTrue(fiche.GesteEnVol, "témoin : le geste de « b » est encore en vol");
+            vanne.Set();
+            yield return Jusqua(() => !fiche.GesteEnVol);
+            yield return null;
+            Assert.AreEqual("b2", fiche.BuildingId, "la fiche n'est pas ramenée sur « b »");
+            Assert.AreEqual("b2", fiche.CurrentCard?.building);
+            Assert.AreEqual(1, Recues("GET /v1/operational/building/b2"), "aucune relecture de « b2 » pour le geste de « b »");
+            Assert.AreEqual("", Statut(fiche), "aucune phrase de « b » sur « b2 »");
         }
     }
 }
