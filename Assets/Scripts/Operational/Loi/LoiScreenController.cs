@@ -406,6 +406,8 @@ namespace MafiaCleanCity.Operational
                     DesignTokens.Current.onSurfaceMuted, false);
                 TrackText(affaires.text);
 
+                // TD-2601 : le commis d'office n'a pas de rétention, le back refuse toujours (400) — pas de bouton.
+                if (!EstPaye(avocat)) continue;
                 string lawyerId = avocat.lawyerId;
                 bool nouvelEtat = !avocat.retainer;
                 BoutonDeBloc(bloc.transform, "BoutonRetainer",
