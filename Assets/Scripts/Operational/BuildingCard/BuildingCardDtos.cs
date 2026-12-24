@@ -404,20 +404,8 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class UpgradeHubTierEnvelope { public UpgradeHubTierResultPayload payload; }
     [Serializable] public class UpgradeHubTierResultPayload { public UpgradeHubTierResultDto data; }
 
-    // POST /v1/operational/distribution/dispatch  { from_building_id, to_building_id, cargo_grams, vehicle_type? } →
-    //   201 { courier_id, route_id, shift_id }. Dispatch a courier carrying the source building's product to a destination.
-    // The vehicle_type (foot/bike/car) is SERVER-AUTHORITATIVELY gated: foot is always allowed; bike/car require an
-    // OPERATIONAL distribution_hub (else 422 VALIDATION_FAILED — "vehicle not unlocked"). A roster at the concurrency cap →
-    // 409 RESOURCE_STATE_CONFLICT (OVER_CAPACITY). Insufficient source product / same building → 409; bad building → 404.
-    [Serializable]
-    public class DispatchRequestDto
-    {
-        public string from_building_id;
-        public string to_building_id;
-        public int cargo_grams;
-        public string vehicle_type;   // foot | bike | car (bike/car require an operational hub; the server validates → 422)
-    }
-    // La même route, SANS quantité (« faire sortir », 23/12) : le back choisit ce qui part. Le champ doit être ABSENT du DTO —
+    // POST /v1/operational/distribution/dispatch SANS quantité (« faire sortir », 23/12) : le back choisit ce qui
+    // part. Le champ doit être ABSENT du DTO —
     // `JsonUtility.ToJson` écrirait `cargo_grams: 0`, refusé en 422. Sans `vehicle_type` : à pied.
     [Serializable]
     public class FaireSortirRequestDto

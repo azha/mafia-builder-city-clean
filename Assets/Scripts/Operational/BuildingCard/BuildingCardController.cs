@@ -150,16 +150,6 @@ namespace MafiaCleanCity.Operational
         public bool UpgradeHubTierButtonShown { get; private set; }
         /// <summary>True when the shown Upgrade-hub-tier button is INTERACTABLE (wallet band can afford the upgrade band).</summary>
         public bool UpgradeHubTierButtonAffordable { get; private set; }
-        /// <summary>True when the dispatch vehicle selector is shown (a distribution_hub card — the foot/bike/car picker).</summary>
-        public bool VehicleSelectorShown { get; private set; }
-        /// <summary>The vehicle the dispatch selector currently holds (FOOT | BIKE | CAR — the chosen vehicle_type, uppercase).
-        /// SERVER-AUTHORITATIVE: only a vehicle present in the card's available_vehicles is selectable; the cycle skips a
-        /// locked one. A dispatch with a non-unlocked vehicle is rejected 422 even if the client bypassed the gate.</summary>
-        public string SelectedVehicle { get; private set; } = "FOOT";
-        /// <summary>The dispatch source + destination building ids a test wires before calling Dispatch() (the card's own
-        /// building is the natural source on a hub demo; the test sets them explicitly so the dispatch is deterministic).</summary>
-        public string DispatchFromBuildingId { get; set; }
-        public string DispatchToBuildingId { get; set; }
 
         // ---- Phase-5 vector #5a (money_holding clean-cash vault) test hooks --------------
         /// <summary>True when the money_holding-tier band row is shown (a money_holding — money_holding_tier_band != NONE).</summary>
@@ -881,21 +871,6 @@ namespace MafiaCleanCity.Operational
 
         // --------------------------------------------- distribution_hub logistics actions (Phase-4 vector #4)
 
-        /// <summary>Set the vehicle the next Dispatch will use (FOOT | BIKE | CAR — uppercase). SERVER-AUTHORITATIVE: only a
-        /// vehicle present in the loaded card's available_vehicles is accepted; a locked vehicle is ignored (the gate is
-        /// mirrored client-side, but the definitive verdict is the server's 422). Re-renders the actions so the selector
-        /// reflects the choice (only if the card is loaded). UI/test convenience.</summary>
-        public void SetSelectedVehicle(string vehicle)
-        {
-            if (string.IsNullOrEmpty(vehicle)) return;
-            string v = vehicle.ToUpperInvariant();
-            // Only accept an UNLOCKED vehicle (server-authoritative mirror — the card's available_vehicles set).
-            if (CurrentCard != null && CurrentCard.available_vehicles != null
-                && System.Array.IndexOf(CurrentCard.available_vehicles, v) < 0) return;
-            SelectedVehicle = v;
-            if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
-        }
-
         /// <summary>distribution_hub action: upgrade the hub tier by one (cash-gated server-side). The byte-mirror of the
         /// specialized_lab UpgradeTier. On success the card is reloaded so the hub_tier_band reflects the new tier
         /// (SMALL → MEDIUM → … → MAX).</summary>
@@ -904,20 +879,6 @@ namespace MafiaCleanCity.Operational
             // Reload so the card reflects the new hub_tier_band (+ the wallet band debited).
             yield return GesteDuPupitrePuisRelecture(c => client.UpgradeHubTier(buildingId, Token, c),
                 "Relais agrandi", "Impossible d'agrandir");
-        }
-
-        /// <summary>distribution_hub action: dispatch a courier with the chosen vehicle (the SelectedVehicle — foot/bike/car).
-        /// The vehicle is SERVER-AUTHORITATIVELY gated (bike/car need an operational hub → 422 if not unlocked); a roster at
-        /// the cap → 409 OVER_CAPACITY. The source/destination are the wired DispatchFrom/ToBuildingId (no UI caller:
-        /// the card button opens ㉘). On success the card is reloaded so the roster_band reflects the new in-transit shipment.</summary>
-        public IEnumerator Dispatch(int cargoGrams = 10)
-        {
-            string vehicle = (SelectedVehicle ?? "FOOT").ToLowerInvariant(); // the wire wants lowercase foot/bike/car.
-            yield return RunAction(
-                c => client.Dispatch(DispatchFromBuildingId, DispatchToBuildingId, cargoGrams, vehicle, Token, c),
-                "Coursier parti", "Impossible d'envoyer le coursier");
-            // Reload so the roster_band reflects the new in-transit shipment (OPEN → BUSY → FULL).
-            yield return LoadBuilding(buildingId);
         }
 
         // --------------------------------------------- money_holding clean-cash vault actions (Phase-5 vector #5a)
@@ -1650,9 +1611,7 @@ namespace MafiaCleanCity.Operational
                     }
                     break;
                 case "distribution_hub":
-                    // Sélecteur de véhicule (foot/bike/car, borné par available_vehicles du SERVEUR) + le bouton qui ouvre ㉘
-                    // Distribution : ㉘ trouve la source et la destination, et porte l'envoi.
-                    AddVehicleSelector(actionBar, card);
+                    // Le bouton ouvre ㉘ Distribution : ㉘ trouve la source et la destination, et porte l'envoi.
                     Button dispatchBtn = AddActionButton(actionBar, "envoyer_un_coursier", "Envoyer un coursier", OuvrirLaDistribution);
                     SetButtonInteractable(dispatchBtn, true);
                     break;
@@ -2238,10 +2197,9 @@ namespace MafiaCleanCity.Operational
         private static Color RosterAccent(string b) =>
             b == "OPEN" ? AccentMild : b == "BUSY" ? AccentModerate : AccentSevere;
 
-        // ----- Phase-4 vector #4 (distribution_hub): the vehicle modes (FOOT | BIKE | CAR) the player can dispatch with -----
+        // ----- Phase-4 vector #4 (distribution_hub): the vehicle modes (FOOT | BIKE | CAR) the player's hub unlocks -----
         // The unlocked vehicle SET (available_vehicles) worded as a comma list — categorical labels, NEVER speeds (R2.2).
         // A hub unlocks bike/car; a no-operational-hub set is foot-only.
-        private static readonly string[] AllVehicles = { "FOOT", "BIKE", "CAR" };
         public static string VehicleLabel(string v)
         {
             switch (v)
@@ -2254,7 +2212,7 @@ namespace MafiaCleanCity.Operational
         }
         private static string AvailableVehiclesLabel(string[] vehicles)
         {
-            if (vehicles == null || vehicles.Length == 0) return "Foot";
+            if (vehicles == null || vehicles.Length == 0) return VehicleLabel("FOOT");
             var parts = new List<string>(vehicles.Length);
             foreach (string v in vehicles) parts.Add(VehicleLabel(v));
             return string.Join(", ", parts);
@@ -3214,63 +3172,6 @@ namespace MafiaCleanCity.Operational
             int n = GrowablePrecursors.Length;
             int next = ((idx + delta) % n + n) % n;
             SetSelectedPrecursor(GrowablePrecursors[next]);
-        }
-
-        // Phase-4 vector #4: the dispatch vehicle selector (choose foot/bike/car). Three controls on one row:
-        //   [< Vehicle] [<worded vehicle>] [Vehicle >]
-        // SERVER-AUTHORITATIVE: the selector cycles ONLY through the card's available_vehicles set — a LOCKED vehicle
-        // (bike/car without an operational hub) is never reachable; the worded value never shows a locked mode. The
-        // server is the final authority (a not-unlocked vehicle → 422). The vehicle is WORDED (Foot / Bike / Car) — no
-        // raw speed leaks (R2.2). If only FOOT is unlocked, the cycle is a no-op (a single-member set).
-        private void AddVehicleSelector(Transform parent, BuildingCardDto card)
-        {
-            VehicleSelectorShown = true;
-            // Pin the selection to an unlocked vehicle (defensive — if the previously-selected vehicle is no longer
-            // unlocked, e.g. the hub went non-operational, snap back to FOOT which is always available).
-            string[] unlocked = (card.available_vehicles != null && card.available_vehicles.Length > 0)
-                ? card.available_vehicles
-                : new[] { "FOOT" };
-            if (System.Array.IndexOf(unlocked, SelectedVehicle) < 0) SelectedVehicle = unlocked[0];
-
-            string label = NewSectionLabel(parent, "ENVOYER UN VÉHICULE (soumis au relais)");
-            TrackText(null, label);
-
-            GameObject row = NewUI("VehicleSelectorRow", parent);
-            HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 8;
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = true;
-            hlg.childForceExpandHeight = true;
-            AddLayoutElement(row, minHeight: 32, flexibleHeight: 0);
-
-            // The cycle is enabled only when more than one vehicle is unlocked (a single-member foot-only set is fixed).
-            bool multi = unlocked.Length > 1;
-            Button prev = AddActionButton(row.transform, "vehicule_precedent", "< Vehicle", () => CycleVehicle(-1, unlocked));
-            SetButtonInteractable(prev, multi);
-
-            string vehicleWord = VehicleLabel(SelectedVehicle);
-            TextMeshProUGUI vehText = NewText("VehicleSelectorValue", row.transform, vehicleWord, 15, TextAlignmentOptions.Center);
-            vehText.color = AccentMild;
-            vehText.fontStyle = FontStyles.Bold;
-            AddLayoutElement(vehText.gameObject, minWidth: 110, flexibleWidth: 0);
-            TrackText(vehText, vehicleWord);
-
-            Button next = AddActionButton(row.transform, "vehicule_suivant", "Vehicle >", () => CycleVehicle(1, unlocked));
-            SetButtonInteractable(next, multi);
-        }
-
-        // Cycle the selected vehicle within the UNLOCKED set (server-authoritative — a locked vehicle is never reachable).
-        // Re-renders the actions via SetSelectedVehicle so the worded vehicle value updates.
-        private void CycleVehicle(int delta, string[] unlocked)
-        {
-            if (unlocked == null || unlocked.Length == 0) return;
-            int idx = System.Array.IndexOf(unlocked, SelectedVehicle);
-            if (idx < 0) idx = 0;
-            int n = unlocked.Length;
-            int nextIdx = ((idx + delta) % n + n) % n;
-            SetSelectedVehicle(unlocked[nextIdx]);
         }
 
         // Phase-5 vector #5a: the deposit/withdraw amount selector (choose how much clean cash to move). Three controls on

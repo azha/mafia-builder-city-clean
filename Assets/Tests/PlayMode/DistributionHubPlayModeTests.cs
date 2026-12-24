@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Operational.Tests
 {
-    // E2E (charter 27: NO MOCK) for the Phase-4 vector #4 (distribution_hub courier-dispatch logistics) building-card
+    // E2E (charter 27: NO MOCK) for the Phase-4 vector #4 (distribution_hub logistics) building-card
     // surface (T9 Stage B). Drives the real BuildingCardController against the LOCAL dockerized stack (Traefik @
     // http://localhost — the distribution_hub backend lives on the local game-back; the controller's SerializeField
     // defaults to the VPS, so this fixture overrides it with SetBaseUrl(MafiaCleanCity.AdresseDuBack.Url)):
@@ -24,8 +24,7 @@ namespace MafiaCleanCity.Operational.Tests
     //   2. points the controller at http://localhost, then signs in via its AuthClient → Bearer;
     //   3. loads the distribution_hub card and asserts the hub surface renders hub_tier_band=MEDIUM + roster_band=BUSY +
     //      the unlocked-vehicles row (FOOT/BIKE/CAR) + the Upgrade-hub-tier affordance (Tier-2 < MAX → upgradable);
-    //   4. exercises a vehicle dispatch (the SERVER-AUTHORITATIVE vehicle selector cycles only unlocked modes; a bike
-    //      dispatch from the refinery succeeds 201) and asserts the roster band reflects an in-transit shipment;
+    //   4. asserts the card offers no vehicle choice (㉘ carries it) but keeps the button that opens ㉘;
     //   5. asserts NO raw scalar leaks client-side (only qualitative bands / categorical labels / glyphs / booleans — R2.2).
     //
     // ORDER-INDEPENDENT: this fixture self-seeds its precondition in OneTimeSetUp (the operational seeder re-creates the
@@ -152,9 +151,13 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(texts.Any(t => t == MafiaCleanCity.Shell.Argent.Suivi("Agrandir le relais", card.next_tier_upgrade_cost_cents)),
                 "Upgrade-hub-tier button label rendered, devis servi compris");
 
-            // The dispatch vehicle selector is shown (the server-authoritative foot/bike/car picker).
-            Assert.IsTrue(controller.VehicleSelectorShown, "the dispatch vehicle selector is shown on a hub card");
-            Assert.IsTrue(texts.Any(t => t.StartsWith("ENVOYER UN VÉHICULE")), "vehicle selector section rendered");
+            // VF1 : la fiche ne choisit plus le véhicule (㉘ le choisira) ; la ligne « Véhicules » (assertée plus haut) et le
+            // bouton qui ouvre ㉘ restent.
+            yield return null; // les Destroy d'une reconstruction sont différés.
+            Transform[] objets = controllerGo.GetComponentsInChildren<Transform>(true);
+            Assert.IsFalse(objets.Any(x => x.name == "VehicleSelectorRow"), "aucune rangée de choix du véhicule");
+            Assert.IsFalse(controller.RenderedTexts.Any(t => t.StartsWith("ENVOYER UN VÉHICULE")), "aucun titre d'envoi de véhicule");
+            Assert.IsTrue(objets.Any(x => x.name == "Action_envoyer_un_coursier"), "le bouton « Envoyer un coursier » reste");
 
             // R2.2: no raw scalar leaks client-side (no hub_tier int / shift count / cap / vehicle speed).
             AssertNoRawScalar(texts, controller);
@@ -162,50 +165,24 @@ namespace MafiaCleanCity.Operational.Tests
             Debug.Log($"[DistributionHubE2E] hub card — hub_tier={card.hub_tier_band} roster={card.roster_band} vehicles={string.Join(",", card.available_vehicles)}");
         }
 
-        // The dispatch vehicle selector is SERVER-AUTHORITATIVE: it cycles only the unlocked modes (FOOT/BIKE/CAR here),
-        // and a dispatch with a hub-unlocked vehicle (bike) succeeds 201 from a product-holding source. After the dispatch
-        // the roster band stays BUSY (still below cap). This is the lever-B (vehicle) + lever-A (roster) integration.
-        [UnityTest]
-        public IEnumerator Dispatch_WithUnlockedVehicle_Succeeds_AndRosterBandReflectsIt()
+        // VF2 : le choix du véhicule a quitté la fiche, aucun de ses symboles ne reste dans les sources de production.
+        [Test]
+        public void VF2_AucunResteDuChoixDeVehiculeDansLesSources()
         {
-            var controller = NewLocalController();
-            yield return SignInController(controller);
-
-            yield return controller.LoadBuilding(distributionHubId);
-            Assert.IsTrue(controller.CardLoaded, $"distribution_hub card loaded (err={controller.CardError})");
-
-            // The vehicle selector mirrors the server's allowed set. Cycle to BIKE (a hub-unlocked mode) — it is accepted
-            // (present in available_vehicles); a LOCKED mode would be skipped (server-authoritative mirror).
-            controller.SetSelectedVehicle("BIKE");
-            Assert.AreEqual("BIKE", controller.SelectedVehicle, "BIKE is selectable (it is unlocked on this hub)");
-
-            // Wire a valid dispatch source (the refinery — holds Crick) + destination (a distinct operational building).
-            controller.DispatchFromBuildingId = dispatchFromId;
-            controller.DispatchToBuildingId = dispatchToId;
-
-            // Dispatch a small cargo with the chosen (unlocked) vehicle → 201; the card reloads to reflect the new shift.
-            yield return controller.Dispatch(5);
-            ActionOutcome dispatch = controller.LastActionOutcome;
-            Assert.IsNotNull(dispatch, "dispatch produced an outcome");
-            StringAssert.Contains("/v1/operational/distribution/dispatch", dispatch.Endpoint, "dispatch hit the dispatch endpoint");
-            Assert.IsTrue(dispatch.Ok,
-                $"a bike dispatch from a product-holding source on an operational hub should succeed (2xx). Got http={dispatch.HttpStatus} msg={dispatch.Message}");
-            Assert.IsFalse(string.IsNullOrEmpty(dispatch.ResultId), "the dispatch returned a courier id");
-
-            // The reloaded card still reads BUSY (3 in-transit now, still below the Tier-2 cap of 11).
-            Assert.IsTrue(controller.CardLoaded, "card reloaded after the dispatch");
-            Assert.AreEqual("BUSY", controller.CurrentCard.roster_band, "roster band reflects the in-transit shipments (BUSY)");
-            Assert.IsTrue(controller.RosterShown, "the roster row is shown after dispatch");
-
-            // R2.2: no raw scalar leaks client-side.
-            AssertNoRawScalar(controller.RenderedTexts, controller);
-
-            Debug.Log($"[DistributionHubE2E] dispatch — ok={dispatch.Ok} courier={dispatch.ResultId} roster={controller.CurrentCard.roster_band}");
+            string[] motifs = { "VehicleSelector", "SelectedVehicle", "DispatchFromBuildingId", "DispatchToBuildingId",
+                "CycleVehicle", "AllVehicles", "DispatchRequestDto", "IEnumerator Dispatch(" };
+            string[] sources = Directory.GetFiles(Path.Combine(Application.dataPath, "Scripts"), "*.cs", SearchOption.AllDirectories);
+            Assert.IsNotEmpty(sources, "des sources sont lues");
+            foreach (string f in sources)
+            {
+                string texte = File.ReadAllText(f);
+                foreach (string m in motifs) Assert.IsFalse(texte.Contains(m), $"{m} reste dans {f}");
+            }
         }
 
         // A focused guard: the vehicle gate is server-authoritative. A NON-hub card surfaces the neutral hub default
         // (hub_tier_band NONE, roster_band NONE, foot-only) — the hub surface rows do NOT render on it, proving the surface
-        // is hub-scoped (and the no-hub vehicle set is foot-only, the server-authoritative lock the selector mirrors).
+        // is hub-scoped (and the no-hub vehicle set is foot-only, the server-authoritative lock).
         [UnityTest]
         public IEnumerator NonHubCard_HasNeutralHubDefault_NoHubRows()
         {
@@ -229,7 +206,6 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(controller.RosterShown, "no roster row on a non-hub card");
             Assert.IsFalse(controller.VehiclesShown, "no vehicles row on a non-hub card");
             Assert.IsFalse(controller.UpgradeHubTierButtonShown, "no Upgrade-hub-tier button on a non-hub card");
-            Assert.IsFalse(controller.VehicleSelectorShown, "no vehicle selector on a non-hub card");
 
             // R2.2: no raw scalar leaks client-side on the non-hub card either.
             AssertNoRawScalar(controller.RenderedTexts, controller);
@@ -252,8 +228,7 @@ namespace MafiaCleanCity.Operational.Tests
             }
         }
 
-        // PM10 — le bouton « Envoyer un coursier » ouvre ㉘ au lieu de dispatcher : interactif sans source ni destination,
-        // et aucun indice `DispatchHint`.
+        // PM10 — le bouton « Envoyer un coursier » ouvre ㉘ : il est interactif, et aucun indice `DispatchHint`.
         [UnityTest]
         public IEnumerator PM10_BoutonEnvoyerUnCoursier_OuvreLaDistribution()
         {
@@ -265,8 +240,6 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.CardLoaded, $"distribution_hub card loaded (err={controller.CardError})");
             yield return null; // les Destroy de la reconstruction sont différés.
 
-            Assert.IsTrue(string.IsNullOrEmpty(controller.DispatchFromBuildingId), "aucune source posée");
-            Assert.IsTrue(string.IsNullOrEmpty(controller.DispatchToBuildingId), "aucune destination posée");
             Transform[] objets = controllerGo.GetComponentsInChildren<Transform>(true);
             Button bouton = objets.Single(x => x.name == "Action_envoyer_un_coursier").GetComponent<Button>();
             Assert.IsTrue(bouton.interactable, "le bouton est interactif");
@@ -293,10 +266,6 @@ namespace MafiaCleanCity.Operational.Tests
 
             yield return controller.LoadBuilding(distributionHubId);
             Assert.IsTrue(controller.CardLoaded, $"distribution_hub card loaded (err={controller.CardError})");
-            // Dispatch ids wired (the card button no longer depends on them: it opens ㉘).
-            controller.DispatchFromBuildingId = dispatchFromId;
-            controller.DispatchToBuildingId = dispatchToId;
-            yield return controller.LoadBuilding(distributionHubId);
             Assert.IsTrue(controller.HubTierShown, "hub-tier row shown for the screenshot");
             for (int i = 0; i < 3; i++) yield return null;
             yield return CaptureTo("distribution_hub_card.png");
