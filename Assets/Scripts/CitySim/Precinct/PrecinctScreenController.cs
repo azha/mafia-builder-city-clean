@@ -210,7 +210,7 @@ namespace MafiaCleanCity.CitySim.Precinct
             }
 
             List<int> ids = TableauDesCommissariats.Commissariats(districts);
-            titreDuLiege.text = Libelle.Gabarit("police.bloc.ce_qu_ils_savent", "Ce qu’ils savent");
+            titreDuLiege.text = Libelle.Gabarit("plus.entree.le_commissariat", "Le commissariat");   // le mot du menu (NOMMER ⑰)
             sousTitre.text = ids.Count == 0 ? "" : Libelle.Gabarit("police.bloc.combien_commissariats_releve_de_nos_guetteurs",
                 "{combien} commissariats · relevé de nos guetteurs", Params("combien", ids.Count));
 
@@ -438,7 +438,7 @@ namespace MafiaCleanCity.CitySim.Precinct
             // le liseré haut du tableau est posé par `Bords`, au bord du liège
             GameObject tete = Bloc("Tete", transform, false, 0f);
             tete.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(10f), (int)Px(10f), 0, 0);
-            sousTitre = PapiersDePolice.EnTeteDeLiege(tete.transform, "Entete", "", "", 115f, Px);
+            sousTitre = PapiersDePolice.EnTeteDeLiege(tete.transform, "Entete", "", "", 140f, Px);   // « COMMISSARIAT » reste entier (~134 px CSS)
             titreDuLiege = sousTitre.transform.parent.Find("Titre").GetComponent<TextMeshProUGUI>();
             titreDuLiege.fontStyle |= FontStyles.UpperCase;
 
