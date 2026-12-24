@@ -1165,6 +1165,9 @@ namespace MafiaCleanCity.Operational
 
         private bool EntretienTropCher(BuildingCardDto card) => SoldeInsuffisant(SoldeCents, PrixEntretien(card));
 
+        /// <summary>L'annonce est à l'écran — pas le seul drapeau : trop cher, l'entretien redessine le bouton simple, sans « Pas maintenant ».</summary>
+        private bool AnnonceDEntretienAffichee(BuildingCardDto card) => annonceDEntretienOuverte && !EntretienTropCher(card);
+
         public static string PhraseEntretienPasEncoreDu(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.entretien_pas_encore_du",
             "{jours, plural, =0 {L’échéance est aujourd’hui.} one {Il reste # jour avant l’échéance.} other {Il reste # jours avant l’échéance.}} Payer maintenant relance une échéance complète\u00A0: les jours restants ne s’ajoutent pas.",
             new Dictionary<string, string> { { "jours", jours.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
@@ -1228,7 +1231,7 @@ namespace MafiaCleanCity.Operational
         {
             string id = buildingId;
             bool tropCher = EntretienTropCher(card);
-            if (!annonceDEntretienOuverte || tropCher)
+            if (!AnnonceDEntretienAffichee(card))
             {
                 string libelle = tropCher ? LibelleEntretienSansArgent : MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretien, PrixEntretien(card));
                 Button bouton = AddActionButton(actionBar, "faire_l_entretien", libelle, () => StartCoroutine(FaireLEntretien(id, card, false)));
@@ -1321,6 +1324,8 @@ namespace MafiaCleanCity.Operational
                 "Améliorer l’équipement — pas assez d’argent");
             if (annonceDEquipement != id)
             {
+                // Annonce d'entretien à l'écran : le bouton qui paierait la montée tomberait à l'ancienne place d'« Améliorer » (§4.4-3).
+                if (AnnonceDEntretienAffichee(card)) return;
                 Button ouvrir = AddActionButton(actionBar, "ameliorer_l_equipement", tropCher ? sansArgent : LibelleMontee,
                     () => StartCoroutine(AnnoncerLaMontee(id)));
                 if (tropCher) SetButtonInteractable(ouvrir, false);

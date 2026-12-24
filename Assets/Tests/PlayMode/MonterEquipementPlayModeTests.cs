@@ -22,6 +22,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M4  refus du serveur ; fiche qui ne remplit plus §4.3 ; autre bâtiment pendant la relecture
     //   M5  commander depuis l'annonce la laisse ouverte, et le solde tombé sous le prix éteint le bouton qui paie
     //   M6  les places à l'écran : « Pas maintenant » prend celle d'« Améliorer » ; l'entretien payé ferme l'annonce de montée
+    //       ; l'annonce d'entretien affichée retire « Améliorer », « Pas maintenant » le rend
     // Contrôles positifs (NON joués) : lire `upgraded` ⇒ M3 rougit (« Amélioration lancée ») ; poster depuis le premier bouton ⇒ M3 rougit
     //   (0 POST) ; ignorer `hold` ⇒ M1 et M2 rougissent.
     [Category("FicheBatiment")]
@@ -462,6 +463,25 @@ namespace MafiaCleanCity.CityMap.Tests
                 dessous.onClick.Invoke();
                 yield return Attendre(f);
             }
+            Assert.AreEqual(0, Recues(Paiement));
+        }
+
+        [UnityTest]
+        public IEnumerator M6_AnnonceDEntretienAffichee_PasDAmeliorer_PasMaintenantLeRend()
+        {
+            BuildingCardController f = Fiche(Servir());
+            servie = Corps(champs: ",\"maintenance_cost_cents\":\"120000\",\"days_until_maintenance_due\":12");
+            yield return Charger(f);
+            Assert.IsTrue(LeBouton(f, Ouvrir).interactable, "précondition : éligible et payable");
+
+            yield return Toucher(f, "faire_l_entretien");
+            Assert.IsNotNull(LeBouton(f, "faire_l_entretien_maintenant"), "précondition : l'annonce d'entretien est affichée");
+            Assert.IsNull(LeBouton(f, Ouvrir));
+
+            yield return Toucher(f, "pas_maintenant");
+            Assert.IsNull(LeBouton(f, "faire_l_entretien_maintenant"));
+            Assert.IsNotNull(LeBouton(f, Ouvrir));
+            Assert.AreEqual(0, Recues(PaiementDEntretien), "pas en retard : rien n'est payé");
             Assert.AreEqual(0, Recues(Paiement));
         }
 
