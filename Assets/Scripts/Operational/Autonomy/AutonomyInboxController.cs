@@ -1019,6 +1019,11 @@ namespace MafiaCleanCity.Operational.Autonomy
 
             Bulle("Reponse", MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Réponse"), PhraseDuResultat(LastOutcome), "Outcome",
                 LcdHaut, DecorsDeScene.Filets.AutonomyInbox.BulleLcdRep);
+            // Lot LQ-C : une RÈGLE, jamais l'état de la marge (elle a pu revenir entre la question et la réponse), donc sans condition.
+            // Exception connue : le logisticien d'un centre de distribution, dont la marge ne revient pas (TD-2196).
+            Envelopper(Texte("RegleDeLaMarge", rowsArea,
+                Lcd(MafiaCleanCity.I18n.Libelle.De("autonomie", "bipeur", "Quand sa marge est épuisée, il attend qu’elle revienne.")),
+                7.5f, LcdVif, TextAlignmentOptions.Center, false, true));
 
             MessageRecu suivant = default;
             foreach (MessageRecu m in messages)

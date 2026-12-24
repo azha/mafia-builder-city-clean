@@ -282,5 +282,58 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
             Assert.AreEqual("SERVI 1", TexteDe("SansReponse"));
         }
+
+        // ---- LQ-C : en vue Réponse, la RÈGLE de la marge, sous la bulle de réponse, quel que soit l'état de la marge
+        private const string Regle = "Quand sa marge est épuisée, il attend qu’elle revienne.";
+
+        private static List<TextMeshProUGUI> Regles(string attendu) =>
+            Object.FindObjectsByType<TextMeshProUGUI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                .Where(t => t.gameObject.name == "RegleDeLaMarge" || t.text == attendu).ToList();
+
+        [UnityTest]
+        public IEnumerator R1_Reponse_MargePartoutPleine_DitLaRegle_SousLaBulleDeReponse()
+        {
+            AutonomyReportDto[] r = { Rapport("Tony Ferro", 2) };
+            AutonomyInboxController ecran = Boite(r);
+            ecran.RendrePourTest(r, "DEFERRED");
+            ecran.PoserLaMargePourTest(Uuid, new[] { "PRODUCTION_OPS", "LOGISTICS_ROUTING", "DISTRIBUTION_DISPATCH", "LAUNDERING_FLOW", "SECURITY_RESPONSE", "BOOKKEEPING_AUDIT", "INCIDENT_RESPONSE" }
+                .Select(c => new KeyValuePair<string, string>(c, "full")).ToList());
+            yield return null;
+            Assert.AreEqual("Reporte.", TexteDe("Outcome"), "ancrage : la vue Réponse, sa phrase de résultat intacte");
+            Assert.AreEqual(AutonomyInboxController.Lcd(Regle), TexteDe("RegleDeLaMarge"));
+            Transform regle = Regles(AutonomyInboxController.Lcd(Regle)).Single().transform;
+            Transform bulle = regle.parent.Find("Reponse");
+            Assert.IsNotNull(bulle, "la règle et la bulle de réponse partagent la même colonne");
+            Assert.AreEqual(bulle.GetSiblingIndex() + 1, regle.GetSiblingIndex(), "la règle est juste SOUS la bulle de réponse");
+        }
+
+        [UnityTest]
+        public IEnumerator R2_HorsDeLaReponse_ListeMessageOptions_LaRegleNeParaitPas()
+        {
+            AutonomyReportDto[] r = { Rapport("Tony Ferro", 2) };
+            AutonomyInboxController ecran = Boite(r);
+            yield return null;
+            Assert.AreEqual("2 cycles", TexteDe("Age"), "ancrage : la liste est rendue");
+            CollectionAssert.IsEmpty(Regles(AutonomyInboxController.Lcd(Regle)), "liste");
+            ecran.OuvrirLeMessage(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.AreEqual("1", TexteDe("Chiffre_A"), "ancrage : le message est ouvert");
+            CollectionAssert.IsEmpty(Regles(AutonomyInboxController.Lcd(Regle)), "message");
+            ecran.OuvrirLesOptions(r[0], r[0].issues[0]);
+            yield return null;
+            Assert.IsNotNull(GameObject.Find("Option_1"), "ancrage : les options sont rendues");
+            CollectionAssert.IsEmpty(Regles(AutonomyInboxController.Lcd(Regle)), "options");
+        }
+
+        [UnityTest]
+        public IEnumerator R3_LaRegle_LaValeurServie_SousLaCleExacte_L_Emporte()
+        {
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { "autonomie.bipeur.quand_sa_marge_est_epuisee_il_attend_qu_elle_revienne", "REGLE SERVIE" } });
+            AutonomyReportDto[] r = { Rapport("Tony Ferro", 2) };
+            AutonomyInboxController ecran = Boite(r);
+            ecran.RendrePourTest(r, "DEFERRED");
+            yield return null;
+            Assert.AreEqual("REGLE SERVIE", TexteDe("RegleDeLaMarge"));
+        }
     }
 }
