@@ -25,6 +25,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F5  deux attaches de suite ⇒ la règle neuve n'est postée qu'une fois (éditeur vide : rien)
     //   F9  une règle déjà au script n'est jamais jointe, sur les deux chemins ; que des doublons : rien n'est posté
     //   F10 la réponse d'une attache sur A, arrivée fiche B ouverte, n'affirme rien sur B
+    //   F11 la LECTURE de A, arrivée après celle de B, ne remplace pas la fiche de B
+    //   F12 deux jumelles déjà stockées (aucune tranche servie) : « Retirer » en ôte une
     //   F8  un appui court ne retire jamais ; le mot tapé, si
     //   F6  « Retirer » ôte la seule tranche de la rangée
     //   F7  l'Accueil ouvre le premier lieutenant sans règle QUI A des mots
@@ -46,6 +48,8 @@ namespace MafiaCleanCity.CityMap.Tests
         private string roster = "";
         private string motsDuPremier;      // F7 : le vocabulaire du lieutenant « sans-mots »
         private readonly System.Threading.ManualResetEventSlim reponsePermise = new System.Threading.ManualResetEventSlim(true);   // F10
+        private readonly System.Threading.ManualResetEventSlim lecturePermise = new System.Threading.ManualResetEventSlim(true);   // F11
+        private volatile int lecturesDeA;
 
         [SetUp]
         public void SetUp()
@@ -59,7 +63,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 { "x.geste_un", "§geste-un" }, { "x.geste_deux", "§geste-deux" },
             });
             script = ""; rangees = ""; roster = ""; motsDuPremier = null;
-            reponsePermise.Set();
+            reponsePermise.Set(); lecturePermise.Set(); lecturesDeA = 0;
             mots = Vocabulaire();
             lock (postes) postes.Clear();
         }
@@ -69,6 +73,7 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             LogAssert.ignoreFailingMessages = false;
             reponsePermise.Set();
+            lecturePermise.Set();
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
             if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
@@ -133,7 +138,10 @@ namespace MafiaCleanCity.CityMap.Tests
                 switch (route)
                 {
                     case "GET /v1/lieutenants": reponse = Data("{\"lieutenants\":[" + roster + "]}"); break;
-                    case "GET /v1/lieutenants/lt-1": reponse = Data(Fiche(mots)); break;
+                    case "GET /v1/lieutenants/lt-1":
+                        lecturesDeA++;
+                        lecturePermise.Wait(10000);
+                        reponse = Data(Fiche(mots)); break;
                     case "GET /v1/lieutenants/sans-mots":
                         reponse = Data(Fiche(motsDuPremier ?? "\"phrase_key\":\"\",\"situations\":[],\"gestes\":[]")); break;
                     case "POST /v1/lieutenants/lt-1/behavior-script":
@@ -360,6 +368,41 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return Attendre(() => !ctl.GesteDeRegleEnCours && Bouton(ctl, "feuille_attacher") != null, "la réponse de A, la fiche de B lue");
             Assert.IsEmpty(Textes(ctl, "RegleRetour"), "B ne dit pas « C'est pris »");
             Assert.IsNotNull(Bouton(ctl, "feuille_attacher"), "le composeur de B reste");
+        }
+
+        [UnityTest]
+        public IEnumerator F11_LaLectureDeA_ArriveeTard_NeRemplacePasB()
+        {
+            LieutenantScreenController ctl = Monter();
+            lecturePermise.Reset();
+            ctl.OpenLieutenant("lt-1");
+            yield return Attendre(() => lecturesDeA == 1, "la lecture de A partie");
+            ctl.OpenLieutenant("sans-mots");   // B : aucun mot, pas de feuille
+            yield return Attendre(() => ctl.CurrentBands != null, "la fiche de B");
+
+            lecturePermise.Set();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual("", ctl.CurrentBands.rule_vocabulary.phrase_key, "les bandes de B restent");
+            Assert.IsFalse(ctl.FeuilleDeRegleVisible, "pas la feuille de A sur B");
+        }
+
+        [UnityTest]
+        public IEnumerator F12_DeuxJumellesStockees_RetirerEnOteUne()
+        {
+            script = Phrase1 + "\n" + Phrase1;
+            rangees = Rangee(0, "PHRASE", null) + "," + Rangee(1, "PHRASE", null);
+            LieutenantScreenController ctl = Monter();
+            yield return Ouvrir(ctl);
+            Assert.IsTrue(Bouton(ctl, "feuille_retirer_0").interactable);
+            Assert.IsTrue(Bouton(ctl, "feuille_retirer_1").interactable);
+
+            Bouton(ctl, "feuille_retirer_1").GetComponent<MafiaCleanCity.Shell.LongPressButton>().SimulateShortTap();
+            yield return null;
+            TMPro.TMP_InputField champ = SaisieDeRetrait(ctl);
+            Assert.IsNotNull(champ, "une seule saisie, celle de la rangée touchée");
+            champ.onSubmit.Invoke("RETIRER");
+            yield return Attendre(() => Postes().Length == 1 && !ctl.GesteDeRegleEnCours, "le retrait");
+            Assert.AreEqual(Phrase1 + "\n", Postes().Single(), "une des deux reste");
         }
 
         [UnityTest]

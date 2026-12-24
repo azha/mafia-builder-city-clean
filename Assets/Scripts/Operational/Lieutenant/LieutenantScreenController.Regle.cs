@@ -29,20 +29,32 @@ namespace MafiaCleanCity.Operational.Lieutenant
             return string.IsNullOrWhiteSpace(servi) ? ajout : servi + "\n" + ajout;
         }
 
+        /// <summary>Une signature par règle du script, dans l'ordre du script.</summary>
+        public static string[] Signatures(string source) => Regles(source).Select(r => r.Signature).ToArray();
+
+        /// <summary>Le script privé d'UNE des règles jumelles (la dernière) ; null quand il n'y en a pas au moins deux.</summary>
+        public static string RetirerUneJumelle(string servi, string signature)
+        {
+            var jumelles = Regles(servi).Where(r => r.Signature == signature).ToList();
+            if (jumelles.Count < 2) return null;
+            var derniere = jumelles[jumelles.Count - 1];
+            return servi.Remove(derniere.Debut, derniere.Texte.Length);
+        }
+
         // Les jetons du lexeur du back (`dsl/parser.service.ts`), commentaires compris pour être sautés.
         private static readonly Regex Jeton =
             new Regex(@"//[^\n]*|\{\{.*?\}\}|-?[0-9]+(\.[0-9]*)?|[A-Za-z_][A-Za-z0-9_]*|<=|>=|!=|==|\S");
 
         /// <summary>Les règles d'un script, chacune avec ce que le back en retient : sans blancs ni commentaires, `==` lu `=`, les nombres
         /// par leur valeur, la zone de pair par défaut omise.</summary>
-        private static List<(string Signature, string Texte)> Regles(string source)
+        private static List<(string Signature, string Texte, int Debut)> Regles(string source)
         {
-            var res = new List<(string, string)>();
+            var res = new List<(string, string, int)>();
             var jetons = new List<string>();
             int debut = 0, fin = 0;
             void Clore()
             {
-                if (jetons.Count > 0) res.Add((string.Join(" ", jetons).Replace(" @ same_zone", ""), source.Substring(debut, fin - debut)));
+                if (jetons.Count > 0) res.Add((string.Join(" ", jetons).Replace(" @ same_zone", ""), source.Substring(debut, fin - debut), debut));
                 jetons.Clear();
             }
             foreach (Match m in Jeton.Matches(source ?? string.Empty))
@@ -79,8 +91,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         /// <summary>L'UNIQUE site d'attache de l'écran : RELIT le lieutenant (une carte « ajouter la règle » résolue ailleurs serait sinon
         /// écrasée), assemble sur CE corps, poste, relit. Une relecture en échec ne poste RIEN. `assembler` rend null pour renoncer.
-        /// Le joueur peut ouvrir un AUTRE lieutenant pendant l'aller-retour : `onPoste` (l'éditeur) court toujours, `onAttache` et
-        /// `onRefus` (ce que la fiche affirme) seulement si la fiche est encore celle du lieutenant visé.</summary>
+        /// Le joueur peut ouvrir un AUTRE lieutenant pendant l'aller-retour : `onAttache` et `onRefus` (ce que la fiche affirme) ne
+        /// courent que si la fiche est encore celle du lieutenant visé ; `onPoste` (les règles quittent l'éditeur) court au succès, et
+        /// aussi à l'échec quand la fiche a changé, sinon la règle de A partirait sur B.</summary>
         private IEnumerator PosterDepuisLeSourceServi(Func<LieutenantBands, string> assembler, Action onAttache,
             Action<long, DslDiagnostic[]> onRefus, Action onPoste = null, Action onRienDeNeuf = null)
         {
@@ -94,13 +107,19 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 yield return client.GetBands(id, Token, b => servies = b,
                     (code, msg) => Debug.LogError($"[Lieutenant] attach re-read failed ({code}): {msg}"));
                 if (Destroyed) yield break;
-                if (servies == null) { DireLEchec(id, client.DernierePhraseDeRefus); yield break; }
+                if (servies == null)
+                {
+                    if (id != LastRecruitedId) onPoste?.Invoke();
+                    DireLEchec(id, client.DernierePhraseDeRefus);
+                    yield break;
+                }
 
                 string source = assembler(servies);
                 if (source == null)
                 {
                     onRienDeNeuf?.Invoke();
                     if (id == LastRecruitedId) yield return RefreshBands();
+                    if (!Destroyed) yield return RafraichirBlocageRecrutement();   // un POST resté sans réponse a pu prendre la décision
                     yield break;
                 }
 
@@ -119,11 +138,20 @@ namespace MafiaCleanCity.Operational.Lieutenant
                         sansReponse = code == 0;   // le POST a pu aboutir : seule la relecture le sait
                         Debug.LogError($"[Lieutenant] attach rejected ({code}): {msg}");
                         if (id == LastRecruitedId) onRefus?.Invoke(code, details);
+                        else onPoste?.Invoke();
                     });
 
                 // The POST is a network round-trip; bail before any further UI/coroutine if torn down by a teardown.
                 if (Destroyed) yield break;
                 if ((attache || sansReponse) && id == LastRecruitedId) yield return RefreshBands();
+                // Sans réponse, mais la relecture porte le script posté : c'est pris, l'échec annoncé serait faux.
+                if (!Destroyed && sansReponse && id == LastRecruitedId && bandesDe == id && CurrentBands?.script_source == source)
+                {
+                    refusDeLaPhrase = null;
+                    onPoste?.Invoke();
+                    onAttache?.Invoke();
+                    RendreLaFeuille();
+                }
                 if (!Destroyed) yield return RafraichirBlocageRecrutement();   // TD-878 : la décision du jour a pu partir (ou le 409 le dit)
             }
             finally { gesteDeRegleEnCours = false; }
@@ -159,7 +187,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private readonly HashSet<string> optionsCochees = new HashSet<string>();
         private bool composeurOuvert, modeAvance, rosterLu, feuilleDemandee, personne, defilerVersLaFeuille;
         private string refusDeLaPhrase;
-        private string retraitASaisir;    // la tranche dont la saisie de retrait est ouverte (null : aucune)
+        private string retraitASaisir;    // la clé de la rangée dont la saisie de retrait est ouverte (null : aucune)
+        private Func<string, string> oterASaisir;   // ce que cette saisie ôte du script relu
         private bool saisieDeRetraitAActiver;
         private Retour_ retour;           // l'état B : ce qui vient d'être pris
 
@@ -475,6 +504,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             Ecrire(regleSection, "RegleListeTitre", Libelle.Gabarit("regle.liste.ce_qu_il_fera", "Ce qu\u2019il fera"), 15,
                 DesignTokens.Current.onSurfaceSecondaryAlt).fontStyle = FontStyles.Bold | FontStyles.UpperCase;
+            // Les rangées suivent l'ordre du script : rangée i = règle i, tant qu'aucune n'est sans règle prouvée et que le compte y est.
+            // C'est la seule prise sur deux jumelles déjà stockées, à qui le back ne sert aucune tranche.
+            string[] signatures = RegleSource.Signatures(CurrentBands.script_source);
+            bool alignees = signatures.Length == rangees.Length && rangees.All(x => x.kind == "PHRASE" || x.kind == "AVANCEE");
             for (int i = 0; i < rangees.Length; i++)
             {
                 RegleRangeeDto r = rangees[i];
@@ -501,16 +534,24 @@ namespace MafiaCleanCity.Operational.Lieutenant
                         "Consigne n°{n} — texte non lisible ici.", Numero(i)), 15, LockedDim);
 
                 // « Retirer » : appui long, et seulement quand on sait QUELLE ligne ôter.
-                string tranche = r.source_text;
-                bool offert = !BudgetStructurelDepense && RegleSource.Retirer(CurrentBands.script_source, tranche) != null;
+                string cle = r.source_text, signature = alignees ? signatures[i] : null;
+                Func<string, string> oter = servi => RegleSource.Retirer(servi, r.source_text);
+                if (string.IsNullOrEmpty(cle) && signature != null && signatures.Count(x => x == signature) > 1)
+                {
+                    cle = "jumelle " + i;
+                    oter = servi => RegleSource.RetirerUneJumelle(servi, signature);
+                }
+                bool offert = !BudgetStructurelDepense && oter(CurrentBands.script_source) != null;
                 Button b = Geste(rang.transform, "feuille_retirer_" + i, Libelle.Gabarit("regle.action.retirer", "Retirer"), () => { });
                 GriserBouton(b, !offert);
                 if (!offert) continue;
                 LongPressButton appui = b.gameObject.AddComponent<LongPressButton>();
-                appui.OnLongPressCompleted += () => StartCoroutine(RetirerLaRegle(tranche));
+                appui.OnLongPressCompleted += () => StartCoroutine(RetirerDuScript(oter));
                 // Canon (global_conventions_core.md:135-138) : l'alternative par saisie est obligatoire, un appui court ne retire jamais.
-                appui.OnShortTap += () => RevelerLeRetraitParSaisie(tranche);
-                if (retraitASaisir == tranche) RendreLaSaisieDeRetrait(rang.transform, tranche);
+                appui.OnShortTap += () => RevelerLeRetraitParSaisie(cle);
+                if (retraitASaisir != cle) continue;
+                oterASaisir = oter;
+                RendreLaSaisieDeRetrait(rang.transform, cle);
             }
         }
 
@@ -558,18 +599,21 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (retraitASaisir != tranche || BudgetStructurelDepense) return false;
             if (!string.Equals((mot ?? "").Trim(), MotCleDeRetrait, StringComparison.OrdinalIgnoreCase)) return false;
             retraitASaisir = null;
+            Func<string, string> oter = oterASaisir;
             RendreLaFeuille();
-            StartCoroutine(RetirerLaRegle(tranche));
+            StartCoroutine(RetirerDuScript(oter));
             return true;
         }
 
         /// <summary>Retire la règle dont le script porte `tranche` : le script RELU, privé d'elle. PUBLIC : la garde le pilote.</summary>
-        public IEnumerator RetirerLaRegle(string tranche)
+        public IEnumerator RetirerLaRegle(string tranche) => RetirerDuScript(servi => RegleSource.Retirer(servi, tranche));
+
+        private IEnumerator RetirerDuScript(Func<string, string> oter)
         {
             if (BudgetStructurelDepense) yield break;
             string id = LastRecruitedId;
             yield return PosterDepuisLeSourceServi(
-                servies => RegleSource.Retirer(servies.script_source, tranche),
+                servies => oter(servies.script_source),
                 onAttache: () => { retour = new Retour_(); composeurOuvert = false; },
                 onRefus: (code, details) => DireLEchec(id, client.DernierePhraseDeRefus));
         }

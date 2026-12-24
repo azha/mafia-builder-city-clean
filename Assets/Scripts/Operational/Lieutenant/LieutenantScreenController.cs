@@ -559,9 +559,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             string demande = LastRecruitedId;
             yield return client.GetBands(demande, Token,
-                bands => { CurrentBands = bands; bandesDe = demande; },
+                bands => { if (demande != LastRecruitedId) return; CurrentBands = bands; bandesDe = demande; },
                 (code, msg) =>
                 {
+                    if (demande != LastRecruitedId) return;   // une autre fiche est ouverte : ni ses bandes ni son échec
                     // F2: surface the readable error — the raw code is kept on the log line only.
                     Debug.LogError($"[Lieutenant] status failed ({code}): {msg}");
                     // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
@@ -569,7 +570,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 });
 
             // The GET is a network round-trip; bail before touching UI if torn down by an inter-fixture teardown.
-            if (Destroyed) yield break;
+            if (Destroyed || demande != LastRecruitedId) yield break;
 
             if (CurrentBands != null)
             {
