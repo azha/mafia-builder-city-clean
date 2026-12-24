@@ -307,6 +307,9 @@ namespace MafiaCleanCity.Operational
         public IEnumerator LoadBuilding(string id)
         {
             EnsureInitialized();
+            // Le titre d'attente est posé à la construction, peut-être avant le catalogue : reposé tant qu'aucune fiche n'est rendue
+            // (après, c'est le nom du bâtiment qui est à l'écran).
+            if (CurrentCard == null) titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
             buildingId = id;
             annonceDEntretienOuverte = false;   // l'annonce de l'entretien tombe à toute relecture (pas à un simple redessin des boutons)
             CardLoaded = false;
@@ -480,7 +483,7 @@ namespace MafiaCleanCity.Operational
         public static string LigneDeCommande(ActionOutcome outcome)
         {
             string reste = outcome != null && outcome.Ok ? MafiaCleanCity.Shell.Argent.Servi(outcome.SoldeApresCents) : null;
-            return reste == null ? LigneDAction(outcome, "Précurseur commandé", "Impossible de commander")
+            return reste == null ? LigneDAction(outcome, "Précurseur commandé", Cle("bloc", "Impossible de commander"))
                 : MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.statut.commande_passee",
                     "Précurseur commandé. Il vous reste {montant}.",
                     new System.Collections.Generic.Dictionary<string, string> { { "montant", reste } }, "montant");
@@ -489,7 +492,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>Allumer : la substance SERVIE par `lab/:id` repart telle quelle (le back la minusculise), jamais une table type → substance.</summary>
         public IEnumerator StartCook() =>
             GesteDuPupitrePuisRelecture(c => client.StartCook(buildingId, CurrentLab?.substance_type, Token, c),
-                "Cuisson lancée", "Impossible de lancer la cuisson");
+                "Cuisson lancée", Cle("bloc", "Impossible de lancer la cuisson"));
 
         /// <summary>Front-shop action: inject dirty cash to launder (front-shop = this building).</summary>
         public IEnumerator Inject(string safehouseId) =>
@@ -503,7 +506,7 @@ namespace MafiaCleanCity.Operational
         /// ou sur un refus, la ligne ordinaire.</summary>
         public static string LigneDeBlanchiment(ActionOutcome outcome) =>
             MafiaCleanCity.CityMap.CityProjectionsClient.PhraseApresLeMontantParti(outcome != null && outcome.Ok ? outcome.InjecteCents : null, null)
-            ?? LigneDAction(outcome, "Argent injecté", "Impossible d'injecter");
+            ?? LigneDAction(outcome, "Argent injecté", Cle("bloc", "Impossible d'injecter"));
 
         // Le devis est gardé avec SON couple : il ne s'affiche que si ce couple est celui que le POST enverra.
         private (string facade, string planque, string cents) devisDeBlanchiment;
@@ -638,7 +641,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator Convert(string operationalType, string coverQuality = "weak")
         {
             yield return RunAction(c => client.Convert(buildingId, operationalType, coverQuality, Token, c),
-                "Ouverture demandée", "Impossible d'ouvrir");
+                "Ouverture demandée", Cle("bloc", "Impossible d'ouvrir"));
         }
 
         /// <summary>Phase-2b recovery action: repair a DAMAGED building (empty body; id is the path param).
@@ -648,7 +651,7 @@ namespace MafiaCleanCity.Operational
             // Refresh the card so it reflects REPAIRING (+ the wallet band debited). The reload re-renders → the Repair button drops
             // away (now REPAIRING) ; la phrase de l'action (avec le solde après) est reposée sur la fiche relue.
             yield return GesteDuPupitrePuisRelecture(c => client.Repair(buildingId, Token, c),
-                "Réparation lancée", "Impossible de réparer");
+                "Réparation lancée", Cle("bloc", "Impossible de réparer"));
         }
 
         // --------------------------------------------- Ash luxury channel actions (Phase-2c vector #2c)
@@ -674,7 +677,7 @@ namespace MafiaCleanCity.Operational
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
         public IEnumerator StartCookAsh() =>
             GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
-                "Cuisson d'ash lancée", "Impossible de lancer la cuisson");
+                "Cuisson d'ash lancée", Cle("bloc", "Impossible de lancer la cuisson"));
 
         /// <summary>Réserver (le seul chemin de vente de l'Ash), par le verrou du pupitre : la fiche est relue et la phrase reposée. L'id
         /// rendu est suivi avant la relecture, qui lit sa projection et ouvre l'écrin — sauf si la fiche a changé entre-temps.</summary>
@@ -857,7 +860,7 @@ namespace MafiaCleanCity.Operational
             try
             {
                 yield return RunAction(c => client.Plant(buildingId, SelectedPrecursor, Token, c),
-                    "Planté", "Impossible de planter");
+                    "Planté", Cle("bloc", "Impossible de planter"));
                 // The Post parser returns the new grow_session_id (the uuid) as ResultId on success → track it so the
                 // grow surface (the grow_session-scoped projection) loads on the re-render below.
                 if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
@@ -878,7 +881,7 @@ namespace MafiaCleanCity.Operational
             try
             {
                 yield return RunAction(c => client.Tend(GrowSessionId, Token, c),
-                    "Culture soignée", "Impossible de soigner la culture");
+                    "Culture soignée", Cle("bloc", "Impossible de soigner la culture"));
                 // Re-load the card so the grow surface reflects the new husbandry_band + tend_due (server-authoritative).
                 yield return LoadBuilding(buildingId);
             }
@@ -1041,7 +1044,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator DepositCash()
         {
             yield return RunAction(c => client.DepositCash(buildingId, TransferAmountCents, Token, c),
-                "Argent déposé", "Impossible de déposer");
+                "Argent déposé", Cle("bloc", "Impossible de déposer"));
             // Reload so the held / capacity / yield bands reflect the new hold (NONE → LOW/MODERATE…; OPEN → BUSY → FULL).
             yield return LoadBuilding(buildingId);
         }
@@ -1053,7 +1056,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator WithdrawCash()
         {
             yield return RunAction(c => client.WithdrawCash(buildingId, TransferAmountCents, Token, c),
-                "Argent retiré", "Impossible de retirer");
+                "Argent retiré", Cle("bloc", "Impossible de retirer"));
             // Reload so the held / capacity / yield / forfeiture bands reflect the drained hold.
             yield return LoadBuilding(buildingId);
         }
@@ -1513,8 +1516,8 @@ namespace MafiaCleanCity.Operational
                     ForfeitureWarningShown = true;
                     bool imminent = card.forfeiture_band == "IMMINENT";
                     string warn = imminent
-                        ? "Audit imminent — retirez ou répartissez maintenant"
-                        : "Audit en vue — retirez ou répartissez pour réagir";
+                        ? Cle("bloc", "Audit imminent — retirez ou répartissez maintenant")
+                        : Cle("bloc", "Audit en vue — retirez ou répartissez pour réagir");
                     AddStatusRow("saisie", "Saisie", warn,
                         imminent ? AccentSevere : AccentModerate);
                 }
@@ -1526,8 +1529,8 @@ namespace MafiaCleanCity.Operational
         private void RenderError()
         {
             ClearRows();
-            titleText.text = "BÂTIMENT OPÉRATIONNEL";
-            typeText.text = "La fiche du bâtiment n'a pas répondu.";
+            titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
+            typeText.text = Cle("bloc", "La fiche du bâtiment n'a pas répondu.");
             TrackText(titleText, titleText.text);
             TrackText(typeText, typeText.text);
             // Une relecture en échec APRÈS un geste : les boutons du rendu précédent agiraient sur un état qu'on ne connaît plus.
@@ -2569,7 +2572,7 @@ namespace MafiaCleanCity.Operational
             //    un nom long ne se retrouve pas décalé à gauche de son propre bloc.
             //    ⚠️ Le sous-titre suit : il est la seconde ligne de la même plaque, et les laisser
             //      désalignés produirait un bloc en escalier que ni la référence ni le jeu n'ont.
-            titleText = NewText("Title", card.transform, "BÂTIMENT OPÉRATIONNEL", 22, TextAlignmentOptions.Center);
+            titleText = NewText("Title", card.transform, Cle("bloc", "BÂTIMENT OPÉRATIONNEL"), 22, TextAlignmentOptions.Center);
             titleText.fontStyle = FontStyles.Bold;
             AddLayoutElement(titleText.gameObject, minHeight: 30, flexibleHeight: 0);
 
@@ -2606,10 +2609,15 @@ namespace MafiaCleanCity.Operational
         private static string EcheanceLabel(string bucket, int jours)
         {
             if (string.IsNullOrEmpty(bucket) || bucket == "WITHIN_WINDOW")
-                return jours > 0 ? $"Dans {jours} j" : "À jour";
-            if (jours < 0) return $"En retard de {-jours} j";
-            return jours == 0 ? "Dû aujourd'hui" : $"Dans {jours} j";
+                return jours > 0 ? DansJours(jours) : Cle("bloc", "À jour");
+            if (jours < 0)
+                return MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.en_retard_de_jours_j", "En retard de {jours_retard} j",
+                    new Dictionary<string, string> { { "jours_retard", (-jours).ToString() } });
+            return jours == 0 ? Cle("bloc", "Dû aujourd'hui") : DansJours(jours);
         }
+
+        private static string DansJours(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.dans_jours_j", "Dans {jours} j",
+            new Dictionary<string, string> { { "jours", jours.ToString() } });
 
         /// <summary>La SEULE lecture de `maintenance_cost_cents` : le prix servi, ou null s'il est absent, vide, illisible, ou si le
         /// bâtiment n'est pas en service (pendant l'ouverture le back sert un prix, et payer n'achète rien).</summary>
@@ -2656,7 +2664,7 @@ namespace MafiaCleanCity.Operational
         private static string NomDuBatiment(BuildingNameI18nDto servi)
         {
             if (servi == null || string.IsNullOrEmpty(servi.key))
-                return "BÂTIMENT OPÉRATIONNEL";
+                return Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
 
             var p = new Dictionary<string, string>();
             BuildingNameParamsDto pr = servi.@params;

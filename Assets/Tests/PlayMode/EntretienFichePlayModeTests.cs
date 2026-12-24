@@ -137,6 +137,24 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("120000", BuildingCardController.PrixEntretien(Carte("front_shop", Prix)), "en service et prix servi");
         }
 
+        /// <summary>Lot C1-8b1 — l'échéance et l'échec d'un geste passent par `building.bloc.*` : un catalogue chargé est servi, le retard
+        /// remplit `jours_retard` (positif).</summary>
+        [Test]
+        public void F4_EcheanceEtEchec_LisentLeCatalogue()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "building.bloc.dans_jours_j", "In {jours}d" }, { "building.bloc.a_jour", "Up to date" },
+                { "building.bloc.en_retard_de_jours_j", "{jours_retard}d overdue" }, { "building.bloc.du_aujourd_hui", "Due today" },
+                { "building.bloc.impossible_de_commander", "Cannot order" },
+            });
+            Assert.AreEqual("In 5d", Valeur(Rendre(Carte("front_shop", ""))).text);
+            Assert.AreEqual("Up to date", Valeur(Rendre(Carte("front_shop", "", jours: 0))).text);
+            Assert.AreEqual("3d overdue", Valeur(Rendre(Carte("front_shop", "", echeance: "HARD", jours: -3))).text);
+            Assert.AreEqual("Due today", Valeur(Rendre(Carte("front_shop", "", echeance: "SOFT", jours: 0))).text);
+            Assert.AreEqual("Cannot order.", BuildingCardController.LigneDeCommande(null));
+        }
+
         // ───────────────────────────── lot C1b : le geste ─────────────────────────────
 
         private const string Route = "/v1/operational/building/b";
