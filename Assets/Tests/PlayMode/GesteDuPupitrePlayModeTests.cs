@@ -55,7 +55,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private (BuildingCardController fiche, Transform racine) Rendre(string type, string feu, string etagere, string precurseur,
                                                                        int passes = 0, string etatAppro = null, bool avecLieutenant = true, string produit = null,
-                                                                       string devis = "120000")
+                                                                       string devis = "120000", string cause = null)
         {
             var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));   // un Canvas À NOUS : aucun ne fuit
             montes.Add(host);
@@ -66,7 +66,7 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.RendrePourTest(Carte(type), produit == null ? null : new StorageDto { building = "b-lab", product_band = produit },
                 feu == null ? null : new LabCookDto { building = "b-lab", cook_stage_band = feu },
                 etagere == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = etagere, precursor_type = precurseur,
-                    order_cost_cents_for_ten_units = devis },
+                    order_cost_cents_for_ten_units = devis, cook_blocker = cause },
                 charges: etatAppro == null ? null : Charges(("SUPPLY_SOURCING", etatAppro), ("ROUTE_ASSIGNMENT", "SELF")),
                 // ② bulle : un lieutenant au pupitre par défaut — sans lui, aucune réplique n'est posée (BulleDuLieutenantPlayModeTests)
                 lieutenant: avecLieutenant ? new LieutenantRowDto { lieutenant_id = "lt-1", name = "Lt. Vesk", archetype = "COOK" } : null);
@@ -149,11 +149,11 @@ namespace MafiaCleanCity.CityMap.Tests
             {
                 string etagere = etageres[c / 2]; bool delegue = c % 2 == 1;
                 string qui = $"feu {feu ?? "non lu"} · produit {produit ?? "non lu"} · étagère {etagere ?? "non lue"} · délégué {delegue}";
-                Assert.AreEqual(lettre[geste[c]], BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue), qui);
-                Assert.AreEqual(lettre[second[c]], BuildingCardController.SecondGeste(feu, etagere, produit, delegue), "second · " + qui);
+                Assert.AreEqual(lettre[geste[c]], BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue, ""), qui);
+                Assert.AreEqual(lettre[second[c]], BuildingCardController.SecondGeste(feu, etagere, produit, delegue, ""), "second · " + qui);
             }
-            Assert.AreEqual(Geste.Aucun, BuildingCardController.GesteSelonLEtat("", "HIGH", "LOW", false), "feu vide : non lu");
-            Assert.AreEqual(Geste.Aucun, BuildingCardController.SecondGeste("", "HIGH", "LOW", false));
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.GesteSelonLEtat("", "HIGH", "LOW", false, ""), "feu vide : non lu");
+            Assert.AreEqual(Geste.Aucun, BuildingCardController.SecondGeste("", "HIGH", "LOW", false, ""));
             Assert.AreEqual(420, cas, "7 feux × 5 étagères × 6 produits × 2 délégations");
             Assert.AreEqual(42, Table.Select(l => (l.feu, l.produit)).Distinct().Count(), "aucune ligne en double");
         }
@@ -392,6 +392,81 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Noms(r), "l'Ash ne sort pas vers la rue");
             Assert.IsNotNull(r.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Row_passes"), "les passes de la cuisson suivante");
             CollectionAssert.AreEqual(new[] { CestTire }, Lignes(r, "Replique"));
+        }
+
+        // L2-b, ÉCRITE À LA MAIN : au repos, (cause servie) ⇒ le geste. Colonnes : étagère NONE tenue, NONE déléguée, LOW tenue, LOW
+        // déléguée. A Allumer · C Commander · D délégué · I ingrédient manquant.
+        private static readonly (string cause, string repos)[] TableDesCauses =
+        {
+            ("NONE", "AAAA"),
+            ("PRIMARY", "CDCD"),
+            ("THALMITE", "CDII"),
+            ("GARNET_SALT", "CDII"),
+            ("", "CDAA"),
+            (null, "CDAA"),
+            ("__HORS__", "CDAA"),
+        };
+
+        [Test]
+        public void G14_LaCauseRemplaceLAxeEtagere_LAxeDuFeuResteEnTete()
+        {
+            var lettre = new Dictionary<char, Geste> { ['A'] = Geste.Allumer, ['C'] = Geste.Commander,
+                                                       ['D'] = Geste.ApprovisionnementDelegue, ['I'] = Geste.IngredientManquant };
+            foreach (var (cause, repos) in TableDesCauses)
+            for (int c = 0; c < 4; c++)
+            {
+                string etagere = c < 2 ? "NONE" : "LOW"; bool delegue = c % 2 == 1;
+                Geste attendu = lettre[repos[c]];
+                // (feu, produit) ⇒ premier geste, second geste
+                foreach (var (feu, produit, geste, second) in new[]
+                {
+                    ("IDLE", "MEDIUM", attendu, Geste.Aucun),
+                    ("DONE", "NONE", attendu, Geste.Aucun),
+                    ("DONE", "MEDIUM", Geste.FaireSortir, attendu),
+                    ("EARLY", "MEDIUM", Geste.EnCuisson, Geste.Aucun),
+                    ("MID", "NONE", Geste.EnCuisson, Geste.Aucun),
+                    ("LATE", "NONE", Geste.EnCuisson, Geste.Aucun),
+                    ((string)null, "MEDIUM", Geste.Aucun, Geste.Aucun),
+                    ("", "MEDIUM", Geste.Aucun, Geste.Aucun),
+                })
+                {
+                    string qui = $"cause {cause ?? "null"} · feu {feu ?? "non lu"} · produit {produit} · étagère {etagere} · délégué {delegue}";
+                    Assert.AreEqual(geste, BuildingCardController.GesteSelonLEtat(feu, etagere, produit, delegue, cause), qui);
+                    Assert.AreEqual(second, BuildingCardController.SecondGeste(feu, etagere, produit, delegue, cause), "second · " + qui);
+                }
+            }
+        }
+
+        private const string IlManque = "Au repos\u00A0: il manque un ingrédient, pas de la matière première.";
+
+        [Test]
+        public void G15_IngredientSecondaireManquant_LaLigne_AucunBouton()
+        {
+            var (fiche, r) = Rendre("lab", "IDLE", "LOW", "PYRALIN", cause: "THALMITE");
+            Assert.AreEqual(Geste.IngredientManquant, fiche.GesteDuPupitreAffiche);
+            CollectionAssert.AreEqual(new[] { IlManque }, Lignes(r, "Bloc"));
+            Assert.IsEmpty(Boutons(r), "ni « commander » ni « allumer_le_feu »");
+            Assert.IsTrue(Libelle.ClesEnRepli.Contains("famille.vide.manque_un_ingredient"));
+
+            var (pret, rp) = Rendre("lab", "DONE", "LOW", "PYRALIN", produit: "MEDIUM", cause: "GARNET_SALT");
+            Assert.AreEqual(Geste.IngredientManquant, pret.SecondGesteAffiche);
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise" }, Noms(rp));
+            CollectionAssert.AreEqual(new[] { "vers le coin de vente", IlManque }, Lignes(rp, "Bloc"));
+        }
+
+        // Épinglé : étagère NONE et secondaire manquant ⇒ le primaire manque aussi, « Commander » reste et la phrase « pas de la
+        // matière première », qui serait fausse, est absente.
+        [Test]
+        public void G16_EtagereVideEtThalmite_OnCommandeLePrimaire_SansLaLigneDIngredient()
+        {
+            var (fiche, r) = Rendre("lab", "IDLE", "NONE", "PYRALIN", cause: "THALMITE");
+            Assert.AreEqual(Geste.Commander, fiche.GesteDuPupitreAffiche);
+            Assert.AreEqual("Commander du Pyralin", Texte(Boutons(r).Single()));
+            CollectionAssert.DoesNotContain(Lignes(r, "Bloc"), IlManque);
+
+            var (delegue, rd) = Rendre("lab", "IDLE", "NONE", "PYRALIN", etatAppro: "DELEGATED", cause: "THALMITE");
+            Assert.AreEqual(Geste.ApprovisionnementDelegue, delegue.GesteDuPupitreAffiche);
+            CollectionAssert.DoesNotContain(Lignes(rd, "Bloc"), IlManque);
         }
 
         [Test]

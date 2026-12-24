@@ -23,6 +23,7 @@ namespace MafiaCleanCity.Operational
                                                 // LULL_RESIN | GLASS_LILY | THALMITE | GARN… (tronqué à
                                                 // la mesure — le reste du domaine n'est pas connu)
         public string stock_band;              // mesuré "NONE" — domaine NON confirmé au-delà
+        public string cook_blocker;
         public bool has_pending_order;         // mesuré false, puis true après POST .../order
         public bool has_arrived_order;         // mesuré false — jamais observé à true sur ce compte
         public string stock_liters_label;      // ⚠️ LABEL DÉJÀ FORMATÉ par le back (mesuré "0 L") —
