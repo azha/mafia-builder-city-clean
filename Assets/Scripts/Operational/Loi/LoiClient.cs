@@ -14,6 +14,7 @@ namespace MafiaCleanCity.Operational
     // GET /v1/me/legal                                (aucun paramètre)
     // POST /v1/me/legal/lawyers                         {tier: boutique|corruption_pipeline}
     // PUT /v1/me/legal/lawyers/:id/retainer              {active: bool} — MESURÉE PAR CE LOT, absente du brief
+    // POST /v1/me/legal/cases/:id/lawyer                 {lawyer_id}
     // POST /v1/me/legal/cases/:id/plea                   ⛔ jamais mesurée, jamais câblée (0 affaire sur les 2 comptes sondés)
     // POST /v1/me/legal/cases/:id/payoff                 ⛔ jamais mesurée, jamais câblée (idem)
     public class LoiClient
@@ -136,6 +137,39 @@ namespace MafiaCleanCity.Operational
                     string corpsErr = req.downloadHandler != null ? req.downloadHandler.text : null;
                     onErr?.Invoke(req.responseCode,
                                   $"POST /v1/me/legal/lawyers a échoué ({req.responseCode}) {req.error} {corpsErr}");
+                }
+            }
+        }
+
+        /// <summary>`POST /v1/me/legal/cases/:id/lawyer {lawyer_id}` — confier une affaire à un avocat qu'on paie. 200 = le panneau (forme de
+        /// `GetLegal`) ; 409 `LAWYER_UNAVAILABLE` / `RESOURCE_STATE_CONFLICT`. Patron de `PostLegalLawyers`.</summary>
+        public IEnumerator ConfierAffaire(string bearer, string caseId, PostLegalCaseLawyerBody corps,
+                                     Action<GetLegalResponseDto> onOk, Action<long, string> onErr)
+        {
+            string json = corps != null ? JsonUtility.ToJson(corps) : "{}";
+            using (var req = new UnityWebRequest(BaseUrl.TrimEnd('/') + "/v1/me/legal/cases/" + UnityWebRequest.EscapeURL(caseId) + "/lawyer", "POST"))
+            {
+                req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));
+                req.downloadHandler = new DownloadHandlerBuffer();
+                MafiaCleanCity.ClientHttp.Json(req);
+                MafiaCleanCity.ClientHttp.Idempotent(req);
+                MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
+                MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
+                yield return req.SendWebRequest();
+                DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
+                if (req.result == UnityWebRequest.Result.Success)
+                {
+                    GetLegalResponseDto dto = null;
+                    try { dto = LirePanneau(req.downloadHandler.text); }
+                    catch (Exception) { dto = null; }
+                    if (dto == null) { onErr?.Invoke(0, "corps vide (ConfierAffaire)"); yield break; }
+                    onOk?.Invoke(dto);
+                }
+                else
+                {
+                    string corpsErr = req.downloadHandler != null ? req.downloadHandler.text : null;
+                    onErr?.Invoke(req.responseCode,
+                                  $"POST /v1/me/legal/cases/:id/lawyer a échoué ({req.responseCode}) {req.error} {corpsErr}");
                 }
             }
         }

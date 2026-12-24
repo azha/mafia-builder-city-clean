@@ -471,9 +471,7 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, info.text, "le corpus scanné est le texte SERVI, sans balise");
         }
 
-        /// <summary>⛔ JAMAIS EXERCÉ SUR LES DEUX COMPTES SONDÉS — repli DÉFENSIF seulement (voir
-        /// `RendreAffaires`). N'exige RIEN sur le domaine d'un cas, seulement que l'écran ne
-        /// plante pas et rende un compte honnête.</summary>
+        /// <summary>Repli défensif : des affaires sans aucune clé (un corps inconnu) ne font pas planter l'écran, qui rend un compte honnête.</summary>
         [UnityTest]
         public IEnumerator EcranLoiE5_AffairesNonVideRepliDefensif_AfficheLeCompteSansCrash()
         {
@@ -619,6 +617,92 @@ namespace MafiaCleanCity.Operational.Tests
             yield return ecran.BasculerRetainerEtRecharger("cab", true);
             yield return null;
             StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, "rétention : la voix reste");
+        }
+
+        // ═══ C2-4 — confier l'affaire à l'avocat qu'on paie ═══════════════════════════════════════════════════════════════════════════
+
+        /// <summary>Un corps à la forme du back, lu par `LirePanneau` : `defense` porte (ou non) les deux clés neuves.</summary>
+        private static string PanneauDUneAffaire(string defense) => Corps("\"activeCases\":[{\"caseId\":\"aff-1\",\"defendantLabel\":\"Courier 3fa9c1d2\","
+            + "\"daysRemaining\":3,\"leak\":\"low\"" + defense + "}],\"lawyerRoster\":[" + UnCommis + "," + UnCabinet + "]");
+        private const string UnCommis = "{\"lawyerId\":\"pd\",\"lawyerLabel\":\"Public Defender\",\"tier\":\"public_defender\",\"retainer\":false,\"activeCaseCount\":1}";
+        private const string ClesDuCommis = ",\"lawyerId\":null,\"defendantI18n\":{\"key\":\"loi.prevenu.courier\",\"params\":{}}";
+        private const string ClesDuCabinet = ",\"lawyerId\":\"cab\",\"defendantI18n\":{\"key\":\"loi.prevenu.courier\",\"params\":{}}";
+        private const string Confiee = "POST /v1/me/legal/cases/aff-1/lawyer";
+        private const string Defense = "Défense\u00A0: ";
+        private const string ConfierAuCabinet = "CONFIER L\u2019AFFAIRE À cabinet";
+
+        private static void ServirLeCoursier() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr",
+            new System.Collections.Generic.Dictionary<string, string> { { "loi.prevenu.courier", "Un coursier" } });
+
+        private Button[] BoutonsConfier() => System.Array.FindAll(RacineEcran().GetComponentsInChildren<Button>(), b => b.name == "BoutonConfier");
+
+        [UnityTest]
+        public IEnumerator C24_AuCommisDOffice_UnBoutonConfier_EnvoieLeDossierEtLAvocat()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLeCoursier();
+            routes[Confiee] = (200, PanneauDUneAffaire(ClesDuCabinet));
+            ecran.RendrePourTest(LoiClient.LirePanneau(PanneauDUneAffaire(ClesDuCommis)));
+            ecran.DernierChargement.speaker = new LocuteurServiDto { id = "r", name = "Lt. Rin" };
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, "Un coursier");
+            CollectionAssert.Contains(ecran.RenderedTexts, "encore 3 jours");
+            CollectionAssert.Contains(ecran.RenderedTexts, "1 affaire en cours");
+            CollectionAssert.Contains(ecran.RenderedTexts, Defense + "Commis d’office", "`lawyerId` vide avec le prévenu servi : le commis d'office");
+            Assert.IsFalse(System.Linq.Enumerable.Any(ecran.RenderedTexts, t => t.Contains("3fa9c1d2")), "B-7 : jamais `defendantLabel`");
+            Assert.AreEqual(1, BoutonsConfier().Length, "un bouton par avocat PAYÉ (le commis n'en a pas)");
+            CollectionAssert.Contains(ecran.RenderedTexts, ConfierAuCabinet);
+
+            BoutonsConfier()[0].onClick.Invoke();
+            Assert.IsFalse(BoutonsConfier()[0].interactable, "inerte pendant l'appel");
+            ecran.Confier("aff-1", "cab");
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(1, Recus(Confiee).Count, "un double appui n'envoie qu'une fois");
+            StringAssert.Contains("\"lawyer_id\":\"cab\"", Recus(Confiee)[0].corps);
+            Assert.IsTrue(ecran.DerniereConfianceOk);
+            Assert.AreEqual(0, BoutonsConfier().Length, "CONTRÔLE : l'affaire est au cabinet, plus de bouton");
+            CollectionAssert.Contains(ecran.RenderedTexts, Defense + "cabinet");
+            StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, "TD-1890 : la voix reste après « Confier »");
+        }
+
+        [UnityTest]
+        public IEnumerator C24_Refus_LaPhrase_EtLeBoutonRedevientActif()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLeCoursier();
+            routes[Confiee] = (409, Refus("LAWYER_UNAVAILABLE"));
+            ecran.RendrePourTest(LoiClient.LirePanneau(PanneauDUneAffaire(ClesDuCommis)));
+            yield return null;
+            yield return ecran.ConfierEtRecharger("aff-1", "cab");
+            yield return null;
+            Assert.IsFalse(ecran.DerniereConfianceOk);
+            Assert.IsNotEmpty(ecran.PhraseDuRefus);
+            CollectionAssert.Contains(ecran.RenderedTexts, ecran.PhraseDuRefus);
+            Assert.IsTrue(BoutonsConfier()[0].interactable, "le verrou est rendu");
+        }
+
+        /// <summary>Back d'avant le lot : ni `defendantI18n` ni `lawyerId` ⇒ le compte et les jours, ni « Défense » ni bouton. L'autre cas (`lawyerId`
+        /// null AVEC le prévenu = commis d'office, ligne et bouton) est tenu par `C24_AuCommisDOffice_…`.</summary>
+        [UnityTest]
+        public IEnumerator C24_BackDAvant_SansPrevenu_NiDefenseNiBouton()
+        {
+            var ecran = MonterEcran();
+            ServirLeCoursier();
+            ecran.RendrePourTest(LoiClient.LirePanneau(PanneauDUneAffaire("")));
+            yield return null;
+            CollectionAssert.Contains(ecran.RenderedTexts, "encore 3 jours", "CONTRÔLE : l'affaire a bien sa plaque");
+            Assert.IsFalse(System.Linq.Enumerable.Any(ecran.RenderedTexts, t => t.StartsWith("Défense")), "aucune ligne de défense inventée");
+            Assert.AreEqual(0, BoutonsConfier().Length);
+        }
+
+        [Test]
+        public void C24_NomDeLAvocat_LePersonne_SinonSonRang()
+        {
+            var l = new LawyerDto { tier = "boutique", lawyerNameI18n = new LawyerNomI18nDto { key = "k", @params = new LawyerNomParams { nom = "Maître Norwan" } } };
+            Assert.AreEqual("Maître Norwan", LoiResolvers.NomDeLAvocat(l));
+            l.lawyerNameI18n.@params.nom = "unknown_lawyer";
+            Assert.AreEqual("cabinet", LoiResolvers.NomDeLAvocat(l), "la sentinelle n'est pas un nom");
+            Assert.AreEqual("Commis d’office", LoiResolvers.NomDeLAvocat(null));
         }
 
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════

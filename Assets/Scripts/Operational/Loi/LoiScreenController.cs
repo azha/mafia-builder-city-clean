@@ -25,8 +25,8 @@ namespace MafiaCleanCity.Operational
     /// (« lourd »/« mineur »/« un crime »), `daysRemaining` (compte à rebours), `leak` (« SORTI »)
     /// par élément su. AUCUNE de ces clés n'est confirmée par un corps mesuré — `GET /v1/me/legal`
     /// rend `activeCases: []` sur LES DEUX comptes sondés (démo ET un compte fraîchement signé).
-    /// ⇒ Cet écran ne rend AUCUN de ces cadres : `RendreAffaires` déclare le manque (§3) plutôt que
-    /// de le combler. Voir Tools/loi-implementation-notes.md § Deviations pour le détail complet.
+    /// ⇒ Cet écran ne rend AUCUN de ces cadres : `RendreAffaires` rend une plaque par affaire avec les seules clés servies
+    /// (B3, « dire comment agir »). Voir Tools/loi-implementation-notes.md § Deviations pour le détail complet.
     ///
     /// Ce qui EST construit, sur données réelles mesurées (`rtk proxy curl`, 2026-09-03) :
     /// §1 le roster d'avocats déjà engagés (`lawyerRoster[]`, 5 clés) avec le geste de rétention
@@ -205,20 +205,23 @@ namespace MafiaCleanCity.Operational
             RendreTitre();
             RendreRoster(dto.lawyerRoster);
             RendreRecrutement(dto);
-            RendreAffaires(dto.activeCases);
+            RendreAffaires(dto.activeCases, dto.lawyerRoster);
             RendreMessageErreur();
             RendreBande(dto);
         }
 
         // ═══ ㉛ B1 — la bande basse : le geste « LUI TROUVER UN AVOCAT » (cause 3, CLIENT-3 ; décision de f2 07/10) ═══════════════════════════
 
-        /// <summary>Le geste du pied est offert tant qu'AUCUN avocat n'est retenu (aucun `retainer` : roster vide, ou tous libérés). Pure.</summary>
-        public static bool GesteDeBasOffert(LawyerDto[] roster)
+        /// <summary>Le geste du pied (B5) n'est offert que s'il y a AU MOINS UNE affaire (« Lui » a un référent, juste au-dessus) et AUCUN avocat payé.
+        /// Sans affaire, les cartes d'embauche restent ; dès qu'un avocat est payé, le geste utile est « Confier » sur l'affaire. Pure.</summary>
+        public static bool GesteDeBasOffert(LegalCaseDto[] affaires, LawyerDto[] roster)
         {
-            if (roster == null) return true;
-            foreach (LawyerDto a in roster) if (a != null && a.retainer) return false;
+            if (affaires == null || affaires.Length == 0) return false;
+            foreach (LawyerDto a in roster ?? new LawyerDto[0]) if (EstPaye(a)) return false;
             return true;
         }
+
+        private static bool EstPaye(LawyerDto a) => a != null && a.tier != "public_defender";
 
         /// <summary>Le bouton du pied, s'il existe (crochet de test).</summary>
         public Button BoutonDuPied { get; private set; }
@@ -233,7 +236,7 @@ namespace MafiaCleanCity.Operational
             ViderEnfants(basRoot, garder: "Filet");
             BoutonDuPied = null;
             RendreLaVoix(dto);   // `.pl-dit` AVANT `.pl-geste` (cadres #67-#72)
-            if (!GesteDeBasOffert(roster)) return;
+            if (!GesteDeBasOffert(dto?.activeCases, roster)) return;
 
             GameObject bouton = NouveauUI("BoutonDuPied", basRoot);
             AjouterFond(bouton, PiedDEcran.Couleurs(PiedDEcran.Forme.Geste, PiedDEcran.Etat.Allume).fond).raycastTarget = true;
@@ -405,24 +408,31 @@ namespace MafiaCleanCity.Operational
                     DesignTokens.Current.onSurfaceMuted, false);
                 TrackText(affaires.text);
 
-                GameObject bouton = NouveauUI("BoutonRetainer", bloc.transform);
-                AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
                 string lawyerId = avocat.lawyerId;
                 bool nouvelEtat = !avocat.retainer;
-                Button b = Retour.NouveauBouton(bouton);
-                b.targetGraphic = bouton.GetComponent<Image>();
-                b.onClick.AddListener(() => BasculerRetainer(lawyerId, nouvelEtat));
-                HorizontalLayoutGroup hb = bouton.AddComponent<HorizontalLayoutGroup>();
-                hb.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
-                hb.childAlignment = TextAnchor.MiddleCenter;
-                hb.childControlWidth = true; hb.childControlHeight = true;
-                AddLayoutElement(bouton, preferredHeight: Px(22f), flexibleHeight: 0);
-
-                TextMeshProUGUI libBouton = NouveauTexteFiche(bouton.transform, "Libelle",
+                BoutonDeBloc(bloc.transform, "BoutonRetainer",
                     Libelle.De("loi", "bouton", LoiResolvers.TexteBoutonRetainer(avocat.retainer)),
-                    8f, DesignTokens.Current.onSurfacePrimary, true);
-                TrackText(libBouton.text);
+                    () => BasculerRetainer(lawyerId, nouvelEtat));
             }
+        }
+
+        /// <summary>Le bouton d'une plaque (rétention, « Confier ») — un seul site `Retour.NouveauBouton` pour les deux.</summary>
+        private Button BoutonDeBloc(Transform parent, string nom, string texte, UnityEngine.Events.UnityAction geste)
+        {
+            GameObject bouton = NouveauUI(nom, parent);
+            AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
+            Button b = Retour.NouveauBouton(bouton);
+            b.targetGraphic = bouton.GetComponent<Image>();
+            b.onClick.AddListener(geste);
+            HorizontalLayoutGroup hb = bouton.AddComponent<HorizontalLayoutGroup>();
+            hb.padding = new RectOffset(PxTrait(10f), PxTrait(10f), PxTrait(6f), PxTrait(6f));
+            hb.childAlignment = TextAnchor.MiddleCenter;
+            hb.childControlWidth = true; hb.childControlHeight = true;
+            AddLayoutElement(bouton, preferredHeight: Px(22f), flexibleHeight: 0);
+
+            TextMeshProUGUI libBouton = NouveauTexteFiche(bouton.transform, "Libelle", texte, 8f, DesignTokens.Current.onSurfacePrimary, true);
+            TrackText(libBouton.text);
+            return b;
         }
 
         /// <summary>L'état de rétention, suivi du tarif CONTRACTÉ quand il est servi. ⛔ Rien ne le prélève : aucun mot de débit.</summary>
@@ -581,16 +591,13 @@ namespace MafiaCleanCity.Operational
             b.onClick.AddListener(() => RecruterAvocat(tier));
         }
 
-        /// <summary>§3 — Affaires en cours, ÉTAT VIDE HONNÊTE (brief §3). `activeCases` mesuré
-        /// VIDE sur les deux comptes sondés — aucun geste de CET écran n'en crée (une affaire
-        /// naît d'une descente, mécanisme hors des 4 routes données). Repli défensif si un jour
-        /// `activeCases` n'est plus vide (jamais observé, jamais exercé par un test réel) :
-        /// affiche le COMPTE seul — pas une réduction R2.2 d'une projection connue, `LegalCaseDto`
-        /// ne porte AUCUN champ mesuré à afficher (voir `LoiDtos.cs`), le compte est la seule
-        /// information honnête disponible sans inventer de domaine.</summary>
-        private void RendreAffaires(LegalCaseDto[] cases)
+        /// <summary>§3 — Affaires en cours. Vide : deux phrases. Sinon le compte, puis une plaque par affaire (B3, « dire comment agir ») :
+        /// le prévenu et les jours restants, qui la défend, et « Confier à … » pour chaque avocat payé qui ne l'a pas. Jamais `defendantLabel`
+        /// (il porte un identifiant) ni le bouton du plaider (autre lot).</summary>
+        private void RendreAffaires(LegalCaseDto[] cases, LawyerDto[] roster)
         {
             ViderEnfants(affairesRoot);
+            boutonsConfier.Clear();
 
             TrackText(NouveauTitron(affairesRoot, "AffairesLabel", Libelle.De("loi", "bloc", "AFFAIRES EN COURS")).text);
 
@@ -610,11 +617,119 @@ namespace MafiaCleanCity.Operational
                 return;
             }
 
-            // ⛔ JAMAIS EXERCÉ SUR LES COMPTES SONDÉS — voir le commentaire de méthode.
             TextMeshProUGUI compte = NouveauTexteFiche(affairesRoot, "AffairesCompte",
-                n == 1 ? "1 affaire en cours" : $"{n} affaires en cours", 9f,
-                DesignTokens.Current.onSurfacePrimary, true);
+                Libelle.Gabarit("loi.bloc.affaires_en_cours_compte",
+                    "{n, plural, =0 {0 affaire en cours} one {# affaire en cours} other {# affaires en cours}}",
+                    new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } }),
+                9f, DesignTokens.Current.onSurfacePrimary, true);
             TrackText(compte.text);
+
+            foreach (LegalCaseDto affaire in cases)
+                if (affaire != null) RendreUneAffaire(affaire, roster ?? new LawyerDto[0]);
+        }
+
+        private void RendreUneAffaire(LegalCaseDto affaire, LawyerDto[] roster)
+        {
+            GameObject bloc = NouveauUI("Affaire_" + affaire.caseId, affairesRoot);
+            AjouterFond(bloc, DesignTokens.Current.surfaceRow);
+            VerticalLayoutGroup v = bloc.AddComponent<VerticalLayoutGroup>();
+            v.padding = new RectOffset(PxTrait(8f), PxTrait(8f), PxTrait(6f), PxTrait(6f));
+            v.spacing = Px(3f);
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            AddLayoutElement(bloc, flexibleHeight: 0);
+
+            GameObject ligne = NouveauUI("Ligne", bloc.transform);
+            HorizontalLayoutGroup h = ligne.AddComponent<HorizontalLayoutGroup>();
+            h.spacing = Px(6f);
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            AddLayoutElement(ligne, minHeight: Px(16f), flexibleHeight: 0);
+
+            TextMeshProUGUI prevenu = NouveauTexteFiche(ligne.transform, "Prevenu",
+                LoiResolvers.MotDuPrevenu(affaire) ?? "", 9.5f, DesignTokens.Current.onSurfacePrimary, true);
+            AddLayoutElement(prevenu.gameObject, flexibleWidth: 1);
+            TrackText(prevenu.text);
+
+            TextMeshProUGUI jours = NouveauTexteFiche(ligne.transform, "Jours",
+                Libelle.Gabarit("loi.bloc.encore_n_jours", "{n, plural, one {encore # jour} other {encore # jours}}",
+                    new Dictionary<string, string> { { "n", affaire.daysRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture) } }),
+                8f, DesignTokens.Current.onSurfaceMuted, false);
+            jours.alignment = TextAlignmentOptions.Right;
+            TrackText(jours.text);
+
+            // Back d'avant le lot (`defendantI18n.key` vide) : il ne dit ni qui défend ni n'accepte de « Confier » — ni ligne ni bouton.
+            if (string.IsNullOrEmpty(affaire.defendantI18n?.key)) return;
+
+            LawyerDto defenseur = null;
+            foreach (LawyerDto a in roster)
+                if (a != null && !string.IsNullOrEmpty(affaire.lawyerId) && a.lawyerId == affaire.lawyerId) defenseur = a;
+            TextMeshProUGUI defense = NouveauTexteFiche(bloc.transform, "Defense",
+                Libelle.Gabarit("loi.bloc.defendue_par", "Défense\u00A0: {nom}",
+                    new Dictionary<string, string> { { "nom", LoiResolvers.NomDeLAvocat(defenseur) } }),
+                8f, DesignTokens.Current.onSurfaceMuted, false);
+            TrackText(defense.text);
+
+            foreach (LawyerDto a in roster)
+            {
+                // Un avocat brûlé garde son bouton : le client ne connaît pas cet état (TD-1067), le refus le dit.
+                if (!EstPaye(a) || a.lawyerId == affaire.lawyerId) continue;
+                string caseId = affaire.caseId, lawyerId = a.lawyerId;
+                Button b = BoutonDeBloc(bloc.transform, "BoutonConfier",
+                    Libelle.Gabarit("loi.bouton.confier_a", "CONFIER L\u2019AFFAIRE À {nom}",
+                        new Dictionary<string, string> { { "nom", LoiResolvers.NomDeLAvocat(a) } }),
+                    () => Confier(caseId, lawyerId));
+                b.interactable = !confierEnCours;
+                boutonsConfier.Add(b);
+            }
+        }
+
+        // ═══ Le geste « Confier l'affaire » (`POST .../cases/:id/lawyer`) ═══════════════════════════════════════════════════════════
+
+        private bool confierEnCours;
+        private readonly List<Button> boutonsConfier = new List<Button>();
+        public bool DerniereConfianceOk { get; private set; }
+
+        public void Confier(string caseId, string lawyerId) => StartCoroutine(ConfierEtRecharger(caseId, lawyerId));
+
+        /// <summary>Crochet de test : awaitable, contrairement à `Confier()`.</summary>
+        public IEnumerator ConfierEtRecharger(string caseId, string lawyerId)
+        {
+            if (confierEnCours) yield break;
+            confierEnCours = true;
+            try
+            {
+                ActiverLesBoutonsConfier(false);
+                DerniereConfianceOk = false;
+                soldeApresCents = null;
+                string erreur = null;
+                GetLegalResponseDto rep = null;
+                yield return client.ConfierAffaire(token, caseId, new PostLegalCaseLawyerBody { lawyer_id = lawyerId },
+                    dto => rep = dto,
+                    (code, msg) => erreur = $"{code}: {msg}");
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    PhraseDuRefus = client.DernierePhraseDeRefus
+                        ?? Libelle.Gabarit("autonomie.resultat.l_action_n_a_pas_abouti", "L\u2019action n\u2019a pas abouti.");
+                    RendreMessageErreur();
+                    yield break;
+                }
+                DerniereConfianceOk = true;
+                DerniereErreur = null;
+                PhraseDuRefus = null;
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
+            }
+            finally
+            {
+                confierEnCours = false;
+                ActiverLesBoutonsConfier(true);
+            }
+        }
+
+        private void ActiverLesBoutonsConfier(bool actifs)
+        {
+            foreach (Button b in boutonsConfier) if (b != null) b.interactable = actifs;
         }
 
         private void RendreMessageErreur()
@@ -667,7 +782,7 @@ namespace MafiaCleanCity.Operational
         public string DerniereCleDIdempotence { get; private set; }
 
         // Unity n'exécute pas le `finally` d'une coroutine arrêtée : un écran désactivé ne garde pas son verrou.
-        private void OnDisable() => embaucheEnCours = false;
+        private void OnDisable() => embaucheEnCours = confierEnCours = false;
 
         private IEnumerator RecruterAvocatCoroutine(string tier)
         {
@@ -1059,6 +1174,22 @@ namespace MafiaCleanCity.Operational
                 if (!string.IsNullOrWhiteSpace(texte)) return texte;
             }
             return null;
+        }
+
+        /// <summary>B3 — le mot SERVI du type de prévenu (`defendantI18n.key`, référence du back : aucun `switch` client), ou null. Jamais la clé
+        /// affichée, jamais `defendantLabel`.</summary>
+        public static string MotDuPrevenu(LegalCaseDto a)
+        {
+            if (a?.defendantI18n == null || string.IsNullOrEmpty(a.defendantI18n.key) || !I18nCatalog.Connait(a.defendantI18n.key)) return null;
+            return I18nCatalog.Traduire(a.defendantI18n.key);
+        }
+
+        /// <summary>B3 — le nom de la personne ; sans avocat (commis d'office), sans nom ou sentinelle `unknown_lawyer`, le mot de son rang.</summary>
+        public static string NomDeLAvocat(LawyerDto avocat)
+        {
+            string nom = avocat?.lawyerNameI18n?.@params?.nom;
+            if (!string.IsNullOrWhiteSpace(nom) && nom != "unknown_lawyer") return nom;
+            return TierLabelCourt(avocat == null ? "public_defender" : avocat.tier);
         }
 
         /// <summary>TD-823 — le nom SERVI du locuteur (`speaker.name`, « Lt. » compris) ; null si `speaker` est null (JsonUtility : instance vide). Pure.</summary>

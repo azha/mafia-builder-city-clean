@@ -495,7 +495,7 @@ namespace MafiaCleanCity.Tests
         public IEnumerator GP_Loi_RosterVide()
         {
             LoiScreenController ecran = MonterSousCanvas<LoiScreenController>("LoiGp", out Canvas canvas);
-            ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new LawyerDto[0], activeCases = new LegalCaseDto[0] });
+            ecran.RendrePourTest(new GetLegalResponseDto { lawyerRoster = new LawyerDto[0], activeCases = new[] { new LegalCaseDto() } });   // B5 : le geste du pied exige une affaire
             yield return Attendre();
             Monte(canvas, "roster vide", "le geste du pied (:238)", b => b.name == "BoutonDuPied");
             Monte(canvas, "roster vide", "une carte de recrutement (:513)", b => b.name.StartsWith("Carte_"));
