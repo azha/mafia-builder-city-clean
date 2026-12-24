@@ -687,7 +687,7 @@ namespace MafiaCleanCity.Operational.Tests
             Transform pied = Racine().Find("Pied");
             Assert.IsNull(pied.Find("BoutonAccrocher"), "queue propre : pas de geste d'accrochage");
             Assert.IsNull(pied.Find("BoutonBlanchir"), "planque non relue : pas de geste BLANCHIR");
-            Assert.IsTrue(pied.gameObject.activeSelf, "le pied est réveillé par la ligne");
+            Assert.IsTrue(pied.gameObject.activeSelf, "le pied est actif (EtatAccrocher l'a déjà réveillé ; le réveil par la ligne seule se prouve en F4)");
             Assert.AreEqual(K2, Texte(pied.Find("ResultatBlanchir")));
             Assert.IsTrue(pied.Find("ResultatBlanchir").gameObject.activeSelf);
         }

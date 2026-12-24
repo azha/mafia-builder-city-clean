@@ -103,7 +103,10 @@ namespace MafiaCleanCity.CityMap.Tests
             TMPro.TextMeshProUGUI sortie = screen.ScreenRoot.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
                 .FirstOrDefault(t => t.gameObject.name == "Sortie");
             Assert.IsNotNull(sortie, "la fiche porte sa ligne de résultat");
-            Assert.AreEqual("L\u2019argent est dans la fili\u00e8re, pas sur votre compte.", sortie.text,
+            Assert.IsNotEmpty(sortie.text, "la ligne de résultat dit quelque chose");
+            // le bundle est le VRAI : sa langue n'est pas épinglée ici, on compare à ce que la clé rend
+            Assert.AreEqual(MafiaCleanCity.I18n.Libelle.Gabarit("blanchiment.etat.dans_la_filiere",
+                    "L\u2019argent est dans la fili\u00e8re, pas sur votre compte."), sortie.text,
                 "le succès dit que l'argent est dans la filière et que le compte n'a pas bougé");
 
             // Le listener ne doit jamais modifier la maquette : position et taille restent identiques.

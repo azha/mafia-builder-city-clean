@@ -14,7 +14,8 @@ namespace MafiaCleanCity.Tests
     // (« les fonds ou la capacité sont insuffisants »), jamais le `message` de développeur.
     //   B1  par code HTTP, sans clé servie : le repli EXACT de la table 84, et une phrase
     //   B2  une clé SPÉCIFIQUE servie passe devant ; une clé générique non ; le message de développeur jamais
-    //   B3  ㊵ : `resultatBlanchir` ne reçoit que `o.Message` (la phrase de CityProjectionsClient) — garde de source, contrôle positif
+    //   B3  ㊵ : `resultatBlanchir` ne reçoit que `o.Message` (la phrase de CityProjectionsClient) ou `ligneBlanchir` (elle-même null ou
+    //       `PhraseApresBlanchir`) — garde de source, contrôles positifs
     [Category("PlanqueVide")]
     public class RaisonsDuBlanchimentPlayModeTests
     {
@@ -60,17 +61,32 @@ namespace MafiaCleanCity.Tests
 
         private static readonly Regex AffectationDuResultat = new Regex(@"resultatBlanchir\.text\s*=\s*([^;]+);");
 
+        // Lot « geste visible » : le succès pose `ligneBlanchir` dans le même nœud — ses affectations sont épinglées (instruction entière, `+=` et `??=` compris).
+        private static readonly Regex AffectationDeLaLigne = new Regex(@"\bligneBlanchir\s*(?:\+|\?\?)?=(?!=)[^;]*;");
+        private static readonly string[] LignesAdmises =
+            { "ligneBlanchir = null;", "ligneBlanchir = PhraseApresBlanchir(avant, rendu, o.NodeId);" };
+
         [Test]
         public void B3_Filiere_NAfficheQueLaPhraseDuClient()
         {
+            foreach (string fautive in new[] { "ligneBlanchir = o.Message;", "ligneBlanchir = \"les fonds\";", "ligneBlanchir += \".\";" })
+            {
+                Match vue = AffectationDeLaLigne.Match(fautive);
+                Assert.IsTrue(vue.Success, "contrôle positif : l'affectation est VUE — " + fautive);
+                CollectionAssert.DoesNotContain(LignesAdmises, vue.Value, "contrôle positif : et REFUSÉE — " + fautive);
+            }
             Assert.AreEqual(1, AffectationDuResultat.Matches("if (resultatBlanchir != null) resultatBlanchir.text = \"les fonds\";").Count,
                 "contrôle positif : une affectation est VUE");
             string source = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts", "Operational", "Filiere", "FiliereScreenController.cs"));
             var valeurs = AffectationDuResultat.Matches(source).Cast<Match>().Select(m => m.Groups[1].Value.Trim()).ToList();
             Assert.IsNotEmpty(valeurs, "㊵ n'affiche plus le résultat de BLANCHIR ici : la garde ne voit rien");
             foreach (string v in valeurs)
-                Assert.IsTrue(v == "o?.Message ?? \"\"" || v == "\"\"",
-                    $"㊵ affiche « {v} » : seule la phrase de CityProjectionsClient (o.Message) — jamais un littéral ni un fragment");
+                Assert.IsTrue(v == "o?.Message ?? \"\"" || v == "\"\"" || v == "ligneBlanchir",
+                    $"㊵ affiche « {v} » : seule la phrase de CityProjectionsClient (o.Message) ou la ligne d'après BLANCHIR — jamais un littéral ni un fragment");
+            var lignes = AffectationDeLaLigne.Matches(source).Cast<Match>().Select(m => m.Value).ToList();
+            CollectionAssert.Contains(lignes, LignesAdmises[1], "le succès ne passe plus par PhraseApresBlanchir : l'épingle ne voit rien");
+            foreach (string l in lignes)
+                CollectionAssert.Contains(LignesAdmises, l, $"㊵ « {l} » : la ligne ne reçoit que null ou PhraseApresBlanchir");
         }
 
         private static readonly Regex AffectationDuResultatAccrocher = new Regex(@"resultatAccrocher\.text\s*=\s*([^;]+);");
