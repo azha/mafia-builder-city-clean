@@ -295,7 +295,8 @@ namespace MafiaCleanCity.Shell
             stockage.Ecrire(PrefixeSecours + n + ".secret", secret);
         }
 
-        /// <summary>Reprise d'une session perdue : SIGNIN SEUL avec la paire stockée — jamais d'inscription, paire jamais réécrite.</summary>
+        /// <summary>Reprise d'une session perdue : SIGNIN SEUL avec la paire stockée — jamais d'inscription, paire jamais réécrite.
+        /// `Refuse` seulement si le jeu refuse la paire (même règle qu'`Acquerir`, TD-1922) ; sans refus connu ni sanction : `Ambigu`.</summary>
         public static IEnumerator SeReconnecter(IAuthDuCompte auth, IStockageDeCompte stockage, Action<IssueDeReprise> fin)
         {
             var issue = new IssueDeReprise();
@@ -309,12 +310,12 @@ namespace MafiaCleanCity.Shell
             yield return auth.SeConnecter(nom, mdp, r => s = r);
             issue.Reponse = s;
             if (s != null && s.Ok) issue.Quoi = IssueDeReprise.Etat.Connecte;
-            else if (s != null && (s.Code == "ACCOUNT_SUSPENDED" || s.Code == "ACCOUNT_BANNED"))
+            else if (EstSanction(s))
             {
                 issue.Quoi = IssueDeReprise.Etat.Sanctionne;
                 issue.PhraseServie = MafiaCleanCity.I18n.RefusServi.Phrase(s.Corps);
             }
-            else if (s != null && (s.Http == 401 || s.Http == 404)) issue.Quoi = IssueDeReprise.Etat.Refuse;
+            else if (LeJeuRefuseLaPaire(s)) issue.Quoi = IssueDeReprise.Etat.Refuse;
             fin(issue);
         }
 

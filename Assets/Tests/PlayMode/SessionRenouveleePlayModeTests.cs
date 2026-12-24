@@ -174,6 +174,34 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.AreEqual(0, sansPaire.Signins + sansPaire.Signups, "aucune paire : aucun appel");
         }
 
+        // C3-1a après TD-1922 : la reprise suit la règle d'`Acquerir`. « Les deux codes connus ⇒ Refuse » est au premier F5.
+        [TestCase(401L, null, null)]
+        [TestCase(404L, null, "404 page not found")]
+        [TestCase(404L, "RESOURCE_NOT_FOUND", null)]
+        [TestCase(403L, null, null)]
+        [TestCase(401L, "ACCOUNT_NOT_FOUND", null)]
+        [TestCase(404L, "AUTH_INVALID_CREDENTIALS", null)]
+        public void F5_SansRefusDuJeu_LaRepriseResteAmbigue(long http, string code, string corps)
+        {
+            var auth = new Auth { Signin = () => new ReponseDAuth { Http = http, Code = code, Corps = corps } };
+            Stockage appareil = AvecPaire();
+            var avant = new Dictionary<string, string>(appareil.D);
+
+            Assert.AreEqual(IssueDeReprise.Etat.Ambigu, Reprendre(auth, appareil).Quoi);
+            Assert.AreEqual(0, auth.Signups);
+            Assert.AreEqual(0, appareil.Ecritures);
+            CollectionAssert.AreEquivalent(avant, appareil.D);
+        }
+
+        [TestCase("ACCOUNT_SUSPENDED")]
+        [TestCase("ACCOUNT_BANNED")]
+        public void F5_LaSanction_ArreteLaReprise(string code)
+        {
+            var auth = new Auth { Signin = () => Ko(403, code) };
+            Assert.AreEqual(IssueDeReprise.Etat.Sanctionne, Reprendre(auth, AvecPaire()).Quoi);
+            Assert.AreEqual(0, auth.Signups);
+        }
+
         // ── la transmission par `Acquerir` (ses trois sorties « connecté ») ─────────────────────────────────────────────────────
         [Test]
         public void Acquerir_TransmetLaSession_ParSesTroisSorties()
