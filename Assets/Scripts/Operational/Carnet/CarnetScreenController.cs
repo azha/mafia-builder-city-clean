@@ -264,7 +264,7 @@ namespace MafiaCleanCity.Operational
             yield return new MafiaCleanCity.Operational.Exceptions.ExceptionsClient { BaseUrl = baseUrl }.GetQueue(token, q => ardoises = q, (c, m) => { });
             if (ComposeurDuCarnet.RecruterOffert) yield return client.GetCandidats(token, k => candidats = k);
             Cibles = ComposeurDuCarnet.CiblesEligibles(batiments, routes, ardoises, candidats);
-            ciblesLues = batiments != null && routes != null && ardoises != null && (!ComposeurDuCarnet.RecruterOffert || candidats != null);
+            ciblesLues = ComposeurDuCarnet.CiblesLues(batiments, routes, ardoises, candidats);
         }
 
         /// <summary>Rend le composeur sur un carnet vide SERVI et des cibles FABRIQUÉES — réservé aux tests (aucun réseau).</summary>
@@ -274,14 +274,14 @@ namespace MafiaCleanCity.Operational
             RendrePourTest(new CarnetCourantDto { slots = new CueSlotDto[0] });
         }
 
-        /// <summary>La fin de `Charger()` sur un carnet et des cibles FABRIQUÉS (préremplissage compris) ; `cibles` null = non lues.
+        /// <summary>La fin de `Charger()` sur un carnet et des cibles FABRIQUÉS (préremplissage compris) ; `lues` faux = une lecture de cibles a échoué.
         /// Réservé aux tests (aucun réseau).</summary>
-        public void RendreChargementPourTest(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles)
+        public void RendreChargementPourTest(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles, bool lues = true)
         {
             TenirLEcran();
             Cibles = cibles;
             DernierChargement = dto;
-            Installer(cibles != null);
+            Installer(lues);
         }
 
         public void OuvrirLeComposeur() { if (!Brouillon.Plein) { EtapeDuComposeur = ""; DernierRefus = null; RendreDeNouveau(); } }
@@ -435,7 +435,10 @@ namespace MafiaCleanCity.Operational
         {
             DernierChargement = dto;
             CueSlotDto[] servis = dto != null && dto.slots != null ? dto.slots.OrderBy(x => x.drag_order).ToArray() : new CueSlotDto[0];
-            bool composer = SeCompose(dto);
+            // Soirée jamais lancée NON reprise (cibles non lues) : ses ordres servis restent affichés et rien ne la recompose par-dessus ;
+            // un composeur vide ferait passer la panne pour « aucun ordre » et « Lancer » l'écraserait. Rouvrir l'écran relit.
+            bool repriseRatee = !prerempli && dto?.state == "pending" && servis.Length > 0;
+            bool composer = !repriseRatee && SeCompose(dto);
             int n = composer ? Brouillon.Compte : servis.Length;
 
             titreEcran.text = MafiaCleanCity.I18n.Libelle.Gabarit("carnet.bloc.les_ordres_de_ce_soir", "Les ordres à lancer");   // table 80 @20ceeca0 : la valeur servie réécrite (le geste part tout de suite — mesure back), clé gardée
@@ -461,6 +464,7 @@ namespace MafiaCleanCity.Operational
             RendreComposeur(composer);
             RendreLaVoix(composer);
             RendreLaLegende(composer, dto);
+            if (repriseRatee) LegendeDuPied(Lib("Pas de réponse"));
 
             if (CodeSuitesNommees == 403)
             {

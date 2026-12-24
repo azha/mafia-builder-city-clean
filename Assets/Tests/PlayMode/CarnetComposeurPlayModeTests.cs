@@ -334,12 +334,12 @@ namespace MafiaCleanCity.Operational.Tests
 
         private static string[] Cles(CarnetScreenController e) => e.Brouillon.Lignes.Select(c => c.Cle).ToArray();
 
-        private IEnumerator MonterSoiree(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles)
+        private IEnumerator MonterSoiree(CarnetCourantDto dto, Dictionary<string, List<CibleDuCarnet>> cibles, bool lues = true)
         {
             hote = new GameObject("CarnetScreen", typeof(RectTransform));
             ecran = hote.AddComponent<CarnetScreenController>();
             yield return null;
-            ecran.RendreChargementPourTest(dto, cibles);
+            ecran.RendreChargementPourTest(dto, cibles, lues);
             yield return null;
             yield return null;
         }
@@ -368,14 +368,52 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(0, ecran.Brouillon.Compte, "prérempli UNE fois : vidé par le joueur, il le reste");
         }
 
-        [UnityTest]
-        public IEnumerator E6b_CiblesNonLues_PuisLues_PrerempliAuSecondChargement()
+        [Test]
+        public void K5_UneSeuleLectureEnEchec_LesCiblesNeSontPasLues()
         {
-            yield return MonterSoiree(Soiree("pending"), null);
-            Assert.AreEqual(0, ecran.Brouillon.Compte);
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>());   // « Recruter » caché
+            var b = new BatimentPossedeDto[0]; var r = new RouteSauveeDto[0]; var a = new ExceptionCardDto[0];
+            Assert.IsTrue(ComposeurDuCarnet.CiblesLues(b, r, a, null), "Recruter caché : les candidats ne sont pas lus");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(null, r, a, null), "me/buildings");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, null, a, null), "operational/routes");
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, r, null, null), "exceptions/queue");
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { ComposeurDuCarnet.CleQuiRouvreLeRecrutement, "Quelqu’un du quartier" } });
+            Assert.IsFalse(ComposeurDuCarnet.CiblesLues(b, r, a, null), "recruitment/candidates, quand Recruter est offert");
+        }
+
+        [UnityTest]
+        public IEnumerator E6b_LectureDeCiblesEnEchec_LesOrdresServisRestent_SansRecomposer()
+        {
+            // lecture partielle (la file des ardoises seule en échec), puis aucune cible (me/buildings en échec)
+            var partielle = ComposeurDuCarnet.CiblesEligibles(
+                new[] { Bat("b1", "Outillage Halde", "specialized_lab"), Bat("b2", "Transit Marrek", "distribution_hub"),
+                        Bat("b3", "Caves Orme", "stash"), Bat("b4", "Relais Pont", "money_holding") }, null, null, null);
+            foreach (var cibles in new[] { partielle, ComposeurDuCarnet.CiblesEligibles(null, null, null, null) })
+            {
+                yield return MonterSoiree(Soiree("pending"), cibles, false);
+                var textes = GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToList();
+                CollectionAssert.Contains(textes, "4 ORDRES SUR 8");
+                CollectionAssert.DoesNotContain(textes, "0 ORDRES SUR 8", "une panne n'est pas une soirée vide");
+                var titres = GameObject.Find("CarnetRoot").GetComponentsInChildren<TextMeshProUGUI>(true)
+                    .Where(t => t.name == "Titre" && t.transform.parent.name == "Corps").Select(t => t.text).ToList();
+                CollectionAssert.AreEqual(new[] { "Régler l’ardoise", "Faire l’entretien", "Faire l’entretien", "Faire l’entretien" }, titres,
+                    "les ordres SERVIS restent");
+                Assert.AreEqual("Pas de réponse", ecran.GesteDuPied.transform.Find("Legende").GetComponent<TextMeshProUGUI>().text, "la panne est nommée");
+                Assert.IsFalse(Composeur().gameObject.activeSelf, "rien ne recompose par-dessus");
+                Assert.IsNull(Texte("IlFaut"));
+                Assert.IsNull(Bouton("Poser"));
+                Assert.IsNull(Bouton("Lancer"));
+                Assert.AreEqual(0, ecran.Brouillon.Compte);
+                Nettoyer();
+                yield return null;
+            }
+
+            // une lecture ratée ne consomme pas le préremplissage
+            yield return MonterSoiree(Soiree("pending"), partielle, false);
             ecran.RendreChargementPourTest(Soiree("pending"), CinqCibles());
             yield return null;
-            Assert.AreEqual(4, ecran.Brouillon.Compte, "une lecture ratée ne consomme pas le préremplissage");
+            Assert.AreEqual(4, ecran.Brouillon.Compte);
+            Assert.IsTrue(Composeur().gameObject.activeSelf);
         }
 
         [UnityTest]

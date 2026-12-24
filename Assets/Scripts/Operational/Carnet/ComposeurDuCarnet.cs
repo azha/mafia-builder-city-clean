@@ -119,6 +119,10 @@ namespace MafiaCleanCity.Operational
             return res;
         }
 
+        /// <summary>Toutes les lectures de cibles ont répondu (null = échec) ; les candidats ne comptent que si « Recruter » est offert.</summary>
+        public static bool CiblesLues(BatimentPossedeDto[] batiments, RouteSauveeDto[] routes, ExceptionCardDto[] ardoises, CandidatDto[] candidats) =>
+            batiments != null && routes != null && ardoises != null && (!RecruterOffert || candidats != null);
+
         private static void Ajouter(List<CibleDuCarnet> l, CibleDuCarnet c) { if (l.All(x => x.Id != c.Id)) l.Add(c); }
 
         private static string Enseigne(BatimentPossedeDto b)
