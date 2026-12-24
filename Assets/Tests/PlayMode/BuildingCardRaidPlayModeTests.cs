@@ -177,7 +177,10 @@ namespace MafiaCleanCity.Operational.Tests
             // REPAIRING is not DAMAGED → the Repair button drops away.
             Assert.IsFalse(controller.RepairButtonShown, "Repair button is gone once the building is REPAIRING");
             var texts = controller.RenderedTexts;
-            Assert.IsTrue(texts.Any(t => t == "Repairing"), "structural band 'Repairing' rendered after repair");
+            // Le mot est résolu par la clé `building.structural.repairing`, comme la fiche (`Cle`) : servi si un bundle est chargé, repli sinon.
+            // Pas `StructuralLabel` : ce serait comparer l'aiguillage de la fiche à lui-même.
+            string enReparation = MafiaCleanCity.I18n.Libelle.De("building", "structural", "Repairing");
+            Assert.IsTrue(texts.Any(t => t == enReparation), $"structural band '{enReparation}' rendered after repair");
             AssertNoRawScalar(texts, controller);
 
             Debug.Log($"[BuildingCardRaidE2E] repair outcome={repair}; card now {controller.CurrentCard.structural_state}");
