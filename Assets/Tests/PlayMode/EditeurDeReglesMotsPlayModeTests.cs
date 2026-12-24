@@ -573,7 +573,7 @@ namespace MafiaCleanCity.CityMap.Tests
         [TestCase("WHEN STATE(wallet_cents,<,1250) THEN PAUSE_OPS @10;", "Si votre portefeuille < 12,50\u202f€, suspendre les opérations (priorité 10).")]
         [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@same_zone,cook_idle,!=,true) THEN PAUSE_OPS @9;", "(Cuisinier, dans ma zone)")]
         [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(security@same_building,building_damaged,==,true) THEN PAUSE_OPS @9;", "dans mon bâtiment")]
-        // Null : forme, signature, action, champ, déclencheur, comparateur, types, rôle, zone, condition.
+        // Null : forme, action, champ, déclencheur, comparateur, types, rôle, zone, condition.
         [TestCase("WHEN STATE(cook_idle, ==, true) THEN PAUSE_OPS @9;", null)]
         [TestCase("WHEN STATE(cook_idle,==,true) THEN PAUSE_OPS @9; // note", null)]
         [TestCase("WHEN STATE(cook_idle,==,true) THEN REROUTE_TO @9;", null)]
@@ -588,6 +588,11 @@ namespace MafiaCleanCity.CityMap.Tests
         [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(COOK,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
         [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@ailleurs,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
         [TestCase("WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(security,cook_idle,==,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(dealer_float_cents,>=,1250) THEN PAUSE_OPS @9;", "Si la caisse du dealer ≥ 12,50")]
+        [TestCase("WHEN STATE(safehouse_headroom_cents,>=,1250) THEN PAUSE_OPS @9;", "Si la place libre dans la planque ≥ 12,50")]
+        [TestCase("WHEN STATE(cook_idle,==,1) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF MY_STATE(cook_idle,>=,true) THEN PAUSE_OPS @9;", null)]
+        [TestCase("WHEN STATE(cook_idle,==,true) AND_IF MY_STATE(wallet_cents,>=,12.50) THEN PAUSE_OPS @9;", null)]
         public void M14_Relire(string tranche, string phrase)
         {
             string lue = RuleModel.PhraseDe(tranche);
