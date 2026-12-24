@@ -485,6 +485,68 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(AchatDuLocal.JetonDisponible);
         }
 
+        // ───────────────────────────── V : le labo spécialisé hors du Verre (rendez-vous Ash §4.5) ─────────────────────────────
+
+        private const string MotHorsVerre = "L\u2019Ash cuit ici ne se vend pas ici\u00a0: le client ne vient que dans les quartiers du Verre.";
+
+        [TestCase("specialized_lab", "lattice", true)]
+        [TestCase("specialized_lab", "glass", false)]
+        [TestCase("lab", "lattice", false)]
+        [TestCase("specialized_lab", null, false)]
+        [TestCase("specialized_lab", "", false)]
+        public void V1_LaLigneHorsVerre_SelonLeTypeEtLeProfilServi(string type, string profil, bool attendue)
+        {
+            DistrictInteriorDto dto = Interieur(true, new[] { Option(type, "MAJOR") });
+            dto.profile = profil;
+            DistrictInteriorScreenController e = Monter(dto);
+            Ouvrir(e);
+            Assert.AreEqual(AchatDuLocal.Etat.Choix, e.EtatDeLAchat, "précondition : le panneau propose un achat");
+            Assert.AreEqual(type, e.AchatTypeChoisi, "précondition : le type visé est le choisi");
+            Assert.AreEqual(attendue ? 1 : 0, Textes(e).Count(x => x == MotHorsVerre), "la ligne, à l'octet");
+            Assert.IsTrue(e.AchatActionnable, "l'achat reste permis");
+        }
+
+        [Test]
+        public void V2_AucuneParcelleLibre_PasDeLigne()
+        {
+            DistrictInteriorScreenController e = Monter(Interieur(true, new[] { Option("specialized_lab", "MAJOR") }, 10, 11, 12));
+            Ouvrir(e);
+            Assert.AreEqual(AchatDuLocal.Etat.SansParcelle, e.EtatDeLAchat);
+            CollectionAssert.DoesNotContain(Textes(e), MotHorsVerre, "rien à acheter : rien à avertir");
+        }
+
+        /// <summary>Par le vrai geste de sélection : la ligne suit le type choisi, hors de la liste défilante, au-dessus du bouton, sur un téléphone.</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator V3_ChoisirLeLaboSpecialise_AuDoigt_FaitApparaitreLaLigne_AvantLeBouton()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                DistrictInteriorDto dto = Quartier(35, 7);
+                dto.purchase_options = new[] { "lab", "specialized_lab", "stash" }.Select(x => Option(x, "MAJOR")).ToArray();
+                DistrictInteriorScreenController e = MonterSur(tel, dto);
+                yield return null; yield return null;
+                e.OuvrirAchat();
+                yield return null; yield return null;
+                CollectionAssert.DoesNotContain(Textes(e), MotHorsVerre, "précondition : `lab` est préchoisi, aucune ligne");
+
+                ProductionClickSupport.Click(Atteignable(e, "Type_specialized_lab"));
+                yield return null; yield return null;
+                Assert.AreEqual("specialized_lab", e.AchatTypeChoisi);
+                RectTransform feuille = Feuille(e);
+                RectTransform ligne = Noeud(feuille, "LaboAshHorsVerre");
+                Assert.AreSame(feuille, ligne.parent, "hors de la liste défilante");
+                Assert.Greater(Bornes(e, ligne).bas, Bornes(e, Noeud(feuille, "Btn_AcheterLeLocal")).haut - 1f, "au-dessus du bouton d'achat");
+                Assert.Greater(ligne.rect.height, 0f, "la ligne prend sa place");
+                ToutEstDansLEcran(e, "35 × 3, labo spécialisé hors du Verre");
+                Assert.IsTrue(e.AchatActionnable, "l'achat reste permis");
+
+                ProductionClickSupport.Click(Atteignable(e, "Type_lab"));
+                yield return null; yield return null;
+                CollectionAssert.DoesNotContain(Textes(e), MotHorsVerre, "revenir à `lab` retire la ligne");
+            }
+        }
+
         // ───────────────────────────── M : le shell, les mots ─────────────────────────────
 
         [Test]

@@ -3125,6 +3125,16 @@ namespace MafiaCleanCity.CityMap
                         new Vector2(FD(AchatPuceEncocheCss), 0f), new Vector2(-FD(AchatPuceEncocheCss), 0f));
             }
 
+            // ── l'AVERTISSEMENT (rendez-vous Ash §4.5) : un labo spécialisé hors du Verre ne vendra jamais son Ash. Hors de la liste défilante, dit avant l'appui ;
+            // l'achat reste permis. `profile` non servi ⇒ rien n'est affirmé.
+            if (achatType == "specialized_lab" && !string.IsNullOrEmpty(dernierRendu.profile) && dernierRendu.profile != "glass")
+            {
+                TextMeshProUGUI horsVerre = NouveauTexteDAchat("LaboAshHorsVerre", go.transform,
+                    MafiaCleanCity.I18n.Libelle.Gabarit("immobilier.phrase.labo_ash_hors_verre", "L\u2019Ash cuit ici ne se vend pas ici\u00a0: le client ne vient que dans les quartiers du Verre."),
+                    AchatTaillePetiteCss, TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCreme);
+                horsVerre.textWrappingMode = TextWrappingModes.Normal;
+            }
+
             // ── le COÛT, dit AVANT l'appui (argent propre + la décision de structure du jour ; aucun montant) ──
             TextMeshProUGUI cout = NouveauTexteDAchat("Cout", go.transform, AchatDuLocal.MotCout, AchatTaillePetiteCss,
                                                       TextAlignmentOptions.TopLeft, DesignTokens.Current.hudCremeSecondary);
