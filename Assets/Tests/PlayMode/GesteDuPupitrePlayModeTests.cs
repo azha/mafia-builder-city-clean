@@ -64,7 +64,7 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetMountParent(host.transform);
             fiche.SetRefiningPasses(passes);   // avant le rendu : le sélecteur lit ce réglage
             fiche.RendrePourTest(Carte(type), produit == null ? null : new StorageDto { building = "b-lab", product_band = produit },
-                feu == null ? null : new LabCookDto { building = "b-lab", cook_stage_band = feu },
+                feu == null ? null : new LabCookDto { building = "b-lab", substance_type = type == "specialized_lab" ? "ASH" : "BRINDLE", cook_stage_band = feu },
                 etagere == null ? null : new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = etagere, precursor_type = precurseur,
                     order_cost_cents_for_ten_units = devis, cook_blocker = cause },
                 charges: etatAppro == null ? null : Charges(("SUPPLY_SOURCING", etatAppro), ("ROUTE_ASSIGNMENT", "SELF")),

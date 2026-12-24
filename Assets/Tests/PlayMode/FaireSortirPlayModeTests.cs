@@ -99,7 +99,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 switch (route)
                 {
                     case "GET /v1/operational/building/b-lab": reponse = corpsDeLaFiche; break;
-                    case "GET /v1/operational/lab/b-lab": reponse = Data("{\"building\":\"b-lab\",\"cook_stage_band\":\"DONE\"}"); break;
+                    case "GET /v1/operational/lab/b-lab": reponse = Data("{\"building\":\"b-lab\",\"substance_type\":\"BRINDLE\",\"cook_stage_band\":\"DONE\"}"); break;
                     case "GET /v1/operational/storage/b-lab": reponse = Data("{\"building\":\"b-lab\",\"product_band\":\"MEDIUM\"}"); break;
                     case "GET /v1/operational/dealers": statut = corpsDesCoins == null ? 503 : 200; reponse = corpsDesCoins ?? ""; break;
                     case "POST /v1/operational/distribution/dispatch":
@@ -145,7 +145,7 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetToken("jeton-de-test");
             fiche.BuildingId = "b-lab";
             fiche.RendrePourTest(Carte(type), new StorageDto { building = "b-lab", product_band = "MEDIUM" },
-                new LabCookDto { building = "b-lab", cook_stage_band = "DONE" },
+                new LabCookDto { building = "b-lab", substance_type = type == "specialized_lab" ? "ASH" : "BRINDLE", cook_stage_band = "DONE" },
                 new GetOperationalPrecursorsResponseDto { building = "b-lab", stock_band = "LOW", precursor_type = "PYRALIN" }, coins: coins);
             return (fiche, host.transform);
         }
