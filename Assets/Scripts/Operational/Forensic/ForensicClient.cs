@@ -76,14 +76,39 @@ namespace MafiaCleanCity.Operational
         /// <summary>Le substitut posé par la couture ci-dessus : le code de production lit CE champ, jamais la couture nommée `…PourTest` (garde « aucun appel hors tests »).</summary>
         private Func<(long statut, string corps)> substitutDuTransport;
 
+        /// <summary>J-7d — la clé d'idempotence des achats dont l'issue est INCONNUE, une par acteur (`actor_type/actorRef`). Le back n'a aucune garde
+        /// contre un second achat du même acteur : seule la clé RÉÉMISE empêche de payer deux fois après une réponse perdue. STATIQUE : l'écran et son
+        /// client sont détruits à chaque démontage. En mémoire seulement — le redémarrage de l'application l'oublie.</summary>
+        private static readonly Dictionary<string, string> clesEnSuspens = new Dictionary<string, string>();
+        /// <summary>La clé du dernier achat envoyé par ce client (crochet de test : le substitut du transport ne voit pas les en-têtes).</summary>
+        public string DerniereCleDAchat { get; private set; }
+        /// <summary>⛔ RÉSERVÉ AUX TESTS : vide les clés gardées, qui survivent sinon d'un test à l'autre.</summary>
+        public static void OublierLesClesPourTest() => clesEnSuspens.Clear();
+
+        /// <summary>Vrai si ce refus CLÔT le geste : un 4xx que le back a mémorisé sous la clé (la garder le ferait rejouer à chaque essai) ou qui
+        /// la rend inutilisable. Faux ⇒ la clé reste : pas de réponse, 5xx, 2xx illisible, 401/408/429 (le métier n'est pas atteint), et les 409 qui
+        /// ne disent rien de l'achat (requête encore en vol, `RESOURCE_BUSY`, code illisible).</summary>
+        private static bool LeRefusClotLAchat(long statut, string corps)
+        {
+            if (statut < 400 || statut >= 500 || statut == 401 || statut == 408 || statut == 429) return false;
+            if (statut != 409) return true;
+            string code = MafiaCleanCity.I18n.RefusServi.Code(corps);
+            return code != null && code != "IDEMPOTENCY_REQUEST_IN_FLIGHT" && code != "RESOURCE_BUSY";
+        }
+
         /// <summary>㊴ TD-988 — `POST /v1/me/internal-affairs/actors/:ref/intel`, corps `{ actor_type }` (patron `ReputationClient.DeclareHouseRule`,
         /// en-têtes par `ClientHttp` seulement). Succès ⇒ `onOk(dto)` ; échec ⇒ `onErr(statut, corps)` — le CORPS tel quel, que l'appelant lit par
-        /// `RefusServi.Code` / `.Phrase` (le code discrimine, jamais le message de dev).</summary>
+        /// `RefusServi.Code` / `.Phrase` (le code discrimine, jamais le message de dev). La clé d'idempotence est celle de l'ACTEUR, réémise tant que
+        /// l'issue est inconnue (<see cref="clesEnSuspens"/>).</summary>
         public IEnumerator AcheterRenseignement(string bearer, string actorRef, string actorType,
                                                 Action<AchatRenseignementDto> onOk, Action<long, string> onErr)
         {
             long statut; string texte; bool succes;
             RequetesEmises++;   // AVANT l'envoi : une requête partie compte, qu'elle aboutisse ou non
+            // Gardée AVANT le premier `yield` : un écran détruit pendant le vol arrête la coroutine, la clé doit déjà y être.
+            string acteur = actorType + "/" + actorRef;
+            if (!clesEnSuspens.TryGetValue(acteur, out string cle)) clesEnSuspens[acteur] = cle = Guid.NewGuid().ToString();
+            DerniereCleDAchat = cle;
             if (substitutDuTransport != null)
             {
                 (statut, texte) = substitutDuTransport();
@@ -98,7 +123,7 @@ namespace MafiaCleanCity.Operational
                     req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body));
                     req.downloadHandler = new DownloadHandlerBuffer();
                     MafiaCleanCity.ClientHttp.Json(req);
-                    MafiaCleanCity.ClientHttp.Idempotent(req);
+                    MafiaCleanCity.ClientHttp.IdempotentAvec(req, cle);
                     MafiaCleanCity.ClientHttp.Authentifier(req, bearer);
                     MafiaCleanCity.ClientHttp.Delai(req, TimeoutSeconds);
                     yield return req.SendWebRequest();
@@ -107,11 +132,17 @@ namespace MafiaCleanCity.Operational
                     texte = req.downloadHandler != null ? req.downloadHandler.text : null;
                 }
             }
-            if (!succes) { onErr?.Invoke(statut, texte); yield break; }
+            if (!succes)
+            {
+                if (LeRefusClotLAchat(statut, texte)) clesEnSuspens.Remove(acteur);
+                onErr?.Invoke(statut, texte);
+                yield break;
+            }
             AchatRenseignementDto dto = null;
             try { dto = JsonUtility.FromJson<AchatRenseignementEnvelope>(texte)?.payload?.data; }
             catch (Exception) { dto = null; }
             if (dto == null || string.IsNullOrEmpty(dto.band)) { onErr?.Invoke(statut, texte); yield break; }
+            clesEnSuspens.Remove(acteur);
             onOk?.Invoke(dto);
         }
 
