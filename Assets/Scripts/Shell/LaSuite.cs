@@ -96,7 +96,7 @@ namespace MafiaCleanCity.Shell
         // ── A · le labo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
         // S (la place A, avant tout le reste) : cuisson tirée, des caisses au labo et un dealer au travail ⇒ faire sortir.
         // A1 : labo au repos (IDLE ou DONE), stock NONE, aucune commande en route ⇒ commander. A3 : du stock, au repos ⇒ cuire. A2 : une commande
-        // en route, pas encore arrivée ⇒ attendre (aucun geste). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
+        // en route, pas encore arrivée ⇒ attendre (aucun geste) ; au repos, si `CauseDuRefus` lue est PRIMARY, même après une première livraison (TD-1937 : `has_arrived_order` reste vrai à jamais). Décidé (reco, 26/09) : quand A2 et A3 sont vraies ensemble (du stock
         // ET une autre commande en route), A3 l'emporte — le geste possible passe avant l'attente.
         // L2-b : au repos, `CauseDuRefus` lue remplace l'axe STOCK (NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ aucune des trois, on ne
         // peut ni cuire ni le commander). Non lue ⇒ la règle du stock. Hors repos elle ne décide rien, et S passe avant elle.
@@ -135,7 +135,7 @@ namespace MafiaCleanCity.Shell
                     Geste = GesteDeLaSuite.Cuire,
                     MotDuGeste = Libelle.Gabarit("accueil.suite.cuire", "Cuire"),
                 };
-            if (e.CommandeEnRoute && !e.CommandeArrivee)
+            if (e.CommandeEnRoute && (!e.CommandeArrivee || (auRepos && e.CauseDuRefus == "PRIMARY")))
                 return new LigneDeLaSuite
                 {
                     Id = "A2",
@@ -320,7 +320,7 @@ namespace MafiaCleanCity.Shell
                     e.Stock = pr.stock_band;
                     e.CommandeEnRoute = pr.has_pending_order;
                     e.CommandeArrivee = pr.has_arrived_order;
-                    // `CauseDuRefus` reste non lue : ce DTO (Operational/ChaineDAppro) ne porte pas encore `cook_blocker` (champ demandé).
+                    e.CauseDuRefus = pr.cook_blocker;
                 }, Journal("precursors")));
             }
             // E · la planque : `district/:id/stash` sur les quartiers du joueur (le chemin de ㊵), la plus chargée.

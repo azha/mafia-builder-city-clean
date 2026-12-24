@@ -2889,12 +2889,18 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             string bande = row != null ? row.precursor_stock_band : null;
             string ratifiee = PhraseDeLAtelier(bande);
-            if (ratifiee != null && (row.cook_blocker == "THALMITE" || row.cook_blocker == "GARNET_SALT"))
+            if (IlManqueUnIngredient(row))
                 return MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.manque_un_ingredient", "Au repos\u00A0: il manque un ingrédient, pas de la matière première.");
             if (ratifiee != null) return MafiaCleanCity.I18n.Libelle.ParValeur("famille", "vide.au_repos_stock", bande, ratifiee);
             return MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.au_repos_rien_a_cuire_pour_l_instant", "Au repos\u00A0: rien à cuire pour l’instant.")
                    + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("famille.vide.commandez_de_la_matiere_depuis_la_chaine_d_appro", "Commandez de la matière depuis la chaîne d’appro.");
         }
+
+        /// <summary>La case dit « il manque un ingrédient » : bande LOW / MEDIUM / HIGH et `cook_blocker` secondaire. TD-1938 : ㉚ ne commande
+        /// que le précurseur primaire ⇒ cette case n'y renvoie pas (ni ligne, ni contour d'or, ni bouton). Pure.</summary>
+        public static bool IlManqueUnIngredient(RosterRow row) =>
+            row != null && PhraseDeLAtelier(row.precursor_stock_band) != null
+            && (row.cook_blocker == "THALMITE" || row.cook_blocker == "GARNET_SALT");
 
         /// <summary>La phrase RATIFIÉE par l'atelier pour une bande de stock (LOW / MEDIUM / HIGH ; clé `famille.vide.au_repos_stock.<valeur>`), ou null
         /// pour NONE (qui n'en a pas besoin : c'est la phrase d'avant), la bande absente ou inconnue. Posées le 08/10 (TD-759) ; l'écran suit.</summary>
@@ -2955,7 +2961,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
                               filEquipe, degrade: false);
 
             GameObject vide = NewUI("EquipeSlot_" + index, enveloppe.transform);
-            Color bord = DesignTokens.Current.hudMoneyUnderlineGold;   // la case se touche : contour or, pas le blanc d'un `.vide` inerte
+            // la case se touche : contour or ; sans renvoi à ㉚ (TD-1938) elle est un `.vide` inerte, contour neutre `#ffffff22`
+            bool inerte = IlManqueUnIngredient(row);
+            Color bord = inerte ? Css(Color.white, 0.133f, SurfaceBg) : DesignTokens.Current.hudMoneyUnderlineGold;
             Image img = vide.AddComponent<Image>();
             // `.vide{border:1px dashed}` — pointillé, et donc `Tiled` : `Sliced` étirerait le
             // tiret central en une barre continue.
@@ -2977,6 +2985,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
             TrackText(t, texte);
+            img.raycastTarget = !inerte;
+            if (inerte) return;
 
             string versLAppro = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›";
             TextMeshProUGUI v = NewText("VersLAppro", vide.transform, versLAppro, FamilleVideTaille, TextAlignmentOptions.Center);
@@ -2985,7 +2995,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             v.overflowMode = TextOverflowModes.Overflow;
             TrackText(v, versLAppro);
 
-            img.raycastTarget = true;   // toute la case reste le bouton
+            // toute la case reste le bouton
             Button versAppro = Retour.NouveauBouton(vide);
             versAppro.transition = Selectable.Transition.None;
             versAppro.targetGraphic = img;

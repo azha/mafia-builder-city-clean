@@ -2,8 +2,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using MafiaCleanCity.Operational;
 using MafiaCleanCity.Operational.Lieutenant;
 using MafiaCleanCity.Operational.Selling;
 using Object = UnityEngine.Object;
@@ -32,6 +36,8 @@ namespace MafiaCleanCity.Shell.Tests
     //   C-3 le geste FAIRE SORTIR ouvre la fiche de CE labo
     //   K1-K5 L2-b, `CauseDuRefus` (`cook_blocker`), au repos seulement : NONE ⇒ A3 ; PRIMARY ⇒ A1 ou A2 ; secondaire ⇒ ni A1, ni A2,
     //       ni A3 (S reste) ; non lue ⇒ la règle du stock
+    //   K6  TD-1937 : PRIMARY, commande en route ET une livraison passée, au repos ⇒ A2 ; cause non lue ⇒ aucune ligne de labo
+    //   K7-K8 `cook_blocker` se lit sur le DTO precursors, puis par `SourceDeLaSuiteReseau.Lire` (écouteur local)
     [Category("LaSuite")]
     public class LaSuitePlayModeTests
     {
@@ -316,6 +322,85 @@ namespace MafiaCleanCity.Shell.Tests
                 Assert.IsNull(DuLabo(Bloque(cause, "LOW", "MID")), $"{cause} : une cuisson en cours");
                 Assert.AreEqual("A2", DuLabo(Bloque(cause, "NONE", "MID", enRoute: true)), $"{cause} : la ligne d'avant");
             }
+        }
+
+        [Test]
+        public void K6_PrimaireEnRoute_ApresUnePremiereLivraison_A2()
+        {
+            foreach (string cuisson in new[] { "IDLE", "DONE" })
+                foreach (string stock in new[] { "NONE", "LOW" })
+                {
+                    EtatDeLaSuite e = Bloque("PRIMARY", stock, cuisson, enRoute: true); e.CommandeArrivee = true;
+                    Assert.AreEqual("A2", DuLabo(e), $"PRIMARY, {cuisson}, stock {stock}");
+                }
+            foreach (string cause in new[] { null, "", "INCONNUE", "NONE" })
+            {
+                EtatDeLaSuite e = Bloque(cause, "NONE", enRoute: true); e.CommandeArrivee = true;
+                Assert.AreEqual(cause == "NONE" ? "A3" : null, DuLabo(e), $"« {cause} » : inchangé");
+            }
+            EtatDeLaSuite enCours = Bloque("PRIMARY", "NONE", "MID", enRoute: true); enCours.CommandeArrivee = true;
+            Assert.IsNull(DuLabo(enCours), "cuisson en cours : inchangé");
+        }
+
+        private const string CorpsDesPrecurseurs = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"precursor_type\":\"PYRALIN\",\"stock_band\":\"LOW\"," +
+            "\"cook_blocker\":\"PRIMARY\",\"has_pending_order\":true,\"has_arrived_order\":true}}}";
+
+        [Test]
+        public void K7_LeBlocageSeLitSurLeDtoDesPrecurseurs()
+        {
+            Assert.AreEqual("PRIMARY", JsonUtility.FromJson<GetOperationalPrecursorsEnvelope>(CorpsDesPrecurseurs).payload.data.cook_blocker);
+            Assert.IsNull(JsonUtility.FromJson<GetOperationalPrecursorsEnvelope>(CorpsDesPrecurseurs.Replace("\"cook_blocker\":\"PRIMARY\",", ""))
+                .payload.data.cook_blocker, "non servi : non lu");
+        }
+
+        [UnityTest]
+        public IEnumerator K8_LaSourceReseauPorteLeBlocageJusquaLEtat()
+        {
+            var sonde = new TcpListener(IPAddress.Loopback, 0);
+            sonde.Start();
+            int port = ((IPEndPoint)sonde.LocalEndpoint).Port;
+            sonde.Stop();
+            var ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            ecouteur.Start();
+            try
+            {
+                Servir(ecouteur);
+                EtatDeLaSuite e = null;
+                yield return new SourceDeLaSuiteReseau { BaseUrl = "http://127.0.0.1:" + port }.Lire("jeton", false, lu => e = lu);
+                Assert.IsNotNull(e);
+                Assert.AreEqual("b-lab", e.LaboId, "anti-vacuité : le labo est découvert");
+                Assert.AreEqual("PRIMARY", e.CauseDuRefus);
+                Assert.AreEqual("A2", DuLabo(e), "stock LOW, mais le primaire manque et une commande est en route");
+            }
+            finally { ecouteur.Close(); }
+        }
+
+        /// <summary>Les routes que la source lit pour le labo ; toute autre rend 503 (sa donnée reste non lue).</summary>
+        private static void Servir(HttpListener ecouteur)
+        {
+            ecouteur.BeginGetContext(ar =>
+            {
+                try
+                {
+                    HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                    string reponse = null;
+                    switch (ctx.Request.Url.AbsolutePath)
+                    {
+                        case "/v1/progression": reponse = "{\"payload\":{\"data\":{\"vocabulary_tier\":1}}}"; break;
+                        case "/v1/me/buildings": reponse = "{\"payload\":{\"data\":{\"buildings\":[{\"building\":\"b-lab\",\"operational_type\":\"lab\"}]}}}"; break;
+                        case "/v1/operational/lab/b-lab": reponse = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"cook_stage_band\":\"IDLE\"}}}"; break;
+                        case "/v1/operational/precursors": reponse = CorpsDesPrecurseurs; break;
+                    }
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse ?? "");
+                    ctx.Response.StatusCode = reponse == null ? 503 : 200;
+                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                    Servir(ecouteur);
+                }
+                catch (Exception) { }   // écouteur fermé : fin du test
+            }, null);
         }
 
         /// <summary>Monte un composant INERTE (objet désactivé : ni Awake ni Start, aucun réseau) — on lit ce que le geste lui a posé.</summary>

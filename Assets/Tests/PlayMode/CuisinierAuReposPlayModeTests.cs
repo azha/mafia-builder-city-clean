@@ -19,7 +19,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   R1-1 deux cuisiniers au repos à la même phrase ⇒ UNE case ; deux phrases (LOW, HIGH) ⇒ deux cases
     //   R1-2 la case dit « La chaîne d'appro › » (clé servie) et l'appui mène à ㉚
     //   R1-3 un lieutenant qui n'est pas un cuisinier au repos n'a ni case ni rail : « Aucune équipe rattachée » n'est plus rendue
-    //   C-4  la case au repos porte un bouton et la ligne d'or ; aucune case inerte n'est rendue
+    //   C-4  la case au repos porte un bouton et la ligne d'or ; aucune case inerte n'est rendue, SAUF « il manque un ingrédient » (R1-4)
+    //   R1-4 TD-1938 : ingrédient secondaire manquant ⇒ la phrase, sans ligne d'or, contour d'or ni bouton ; la case PRIMARY les garde
     [Category("CuisinierAuRepos")]
     public class CuisinierAuReposPlayModeTests
     {
@@ -91,6 +92,45 @@ namespace MafiaCleanCity.CityMap.Tests
             int avant = ecran.RenvoisALaChaineDAppro;
             bouton.onClick.Invoke();
             Assert.AreEqual(avant + 1, ecran.RenvoisALaChaineDAppro);
+        }
+
+        [UnityTest]
+        public IEnumerator R1_4_IngredientManquant_NiLienNiOrNiBouton_LaCaseSuivanteLesGarde()
+        {
+            foreach (string secondaire in new[] { "THALMITE", "GARNET_SALT" })
+            {
+                LieutenantScreenController ecran = Monter();
+                RosterRow sans = Lieutenant("lt-a", "COOK", "LOW"); sans.cook_blocker = secondaire;
+                RosterRow avec = Lieutenant("lt-b", "COOK", "LOW"); avec.cook_blocker = "PRIMARY";
+                ecran.RendreRosterDepuis(new[] { sans, avec });   // la secondaire EN PREMIER : elle ne prive pas la suivante de l'or
+                yield return null;
+                Assert.AreEqual(2, Cases().Length, secondaire);
+                Transform inerte = Cases().Single(t => t.name == "EquipeSlot_0"), active = Cases().Single(t => t.name == "EquipeSlot_1");
+
+                Assert.AreEqual(LieutenantScreenController.TexteDuCuisinierAuRepos(sans),
+                    inerte.GetComponentsInChildren<TextMeshProUGUI>(true).Single().text, "la phrase reste, seule : aucune ligne d'or");
+                Assert.IsNull(inerte.GetComponent<Button>(), "aucun bouton");
+                Assert.IsFalse(inerte.GetComponent<Image>().raycastTarget, "le doigt n'y accroche rien");
+                Assert.IsFalse(ContourDor(inerte), "aucun contour d'or");
+
+                Assert.IsNotNull(active.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "VersLAppro"));
+                Assert.IsNotNull(active.GetComponent<Button>(), "PRIMARY : la case mène à ㉚");
+                Assert.IsTrue(active.GetComponent<Image>().raycastTarget);
+                Assert.IsTrue(ContourDor(active), "contrôle positif : la lecture du contour voit l'or");
+
+                Object.Destroy(Object.FindFirstObjectByType<Canvas>().gameObject);
+                Object.Destroy(hote);
+                yield return null;
+            }
+        }
+
+        /// <summary>La teinte du contour est CUITE dans le sprite : on lit son texel le plus opaque.</summary>
+        private static bool ContourDor(Transform caseAuRepos)
+        {
+            Color32 encre = default;
+            foreach (Color32 px in caseAuRepos.GetComponent<Image>().sprite.texture.GetPixels32()) if (px.a > encre.a) encre = px;
+            Color32 or = MafiaCleanCity.Theme.DesignTokens.Current.hudMoneyUnderlineGold;
+            return Mathf.Abs(encre.r - or.r) <= 2 && Mathf.Abs(encre.g - or.g) <= 2 && Mathf.Abs(encre.b - or.b) <= 2;
         }
 
         [UnityTest]
