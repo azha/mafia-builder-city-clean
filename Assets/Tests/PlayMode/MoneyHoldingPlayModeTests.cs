@@ -146,7 +146,7 @@ namespace MafiaCleanCity.Operational.Tests
 
             var texts = controller.RenderedTexts;
             Assert.IsTrue(texts.Any(t => t == "Taille de la banque"), "holding-tier row label rendered");
-            Assert.IsTrue(texts.Any(t => t == "Moyen"), "holding-tier band value 'Medium' rendered");
+            Assert.IsTrue(texts.Any(t => t == "Moyenne"), "holding-tier band value 'Medium' rendered");
             Assert.IsTrue(texts.Any(t => t == "En dépôt"), "held row label rendered");
             Assert.IsNotEmpty(card.held_cents, "le back sert le pot exact");
             Assert.IsTrue(texts.Any(t => t == BuildingCardController.HeldLabel(card.held_band) + " · " + MafiaCleanCity.Shell.Argent.Servi(card.held_cents)),

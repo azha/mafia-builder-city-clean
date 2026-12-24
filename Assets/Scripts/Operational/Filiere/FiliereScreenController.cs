@@ -549,7 +549,7 @@ namespace MafiaCleanCity.Operational
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             tete.fontStyle = FontStyles.Bold;
             // PRIX EXACTS : `has_cash` dit la présence, `occupancy_cents` le montant (toujours servi, « 0 » compris : on ne l'écrit qu'à côté
-            // de l'argent qui attend, et jamais « 0 € » pour quelques centimes).
+            // de l'argent qui attend ; un « 0 » servi se tait, des centimes se disent : « 40 » ⇒ « 0,40 € »).
             string tenu = e != null ? MafiaCleanCity.Shell.Argent.Servi(e.occupancy_cents) : null;
             if (tenu == MafiaCleanCity.Shell.Argent.Servi("0")) tenu = null;
             NouveauTexte(corps.transform, "Texte",
