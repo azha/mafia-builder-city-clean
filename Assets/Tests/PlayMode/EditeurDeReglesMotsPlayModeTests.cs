@@ -519,6 +519,12 @@ namespace MafiaCleanCity.CityMap.Tests
                 StringAssert.Contains("STATE(wallet_cents,>=," + centimes + ") AND_IF MY_STATE(wallet_cents,>=," + centimes + ")", corpsPoste, tape);
             }
 
+            // Contrôle : sans `onValidateInput`, le séparateur étranger à l'appareil est jeté (`SetRules`, plus bas, recrée le champ).
+            Champ(ctl, "ValueInput").onValidateInput = null;
+            string etranger = langue == "fr" ? "12,50" : "12.50";
+            Frapper(Champ(ctl, "ValueInput"), etranger);
+            Assert.AreNotEqual(etranger, Champ(ctl, "ValueInput").text, "sans le crochet, la frappe doit être amputée");
+
             // Relu : des unités, au séparateur de la langue du jeu.
             foreach ((string centimes, string relu) in new[] { ("50000", "500"), ("1205", langue == "fr" ? "12,05" : "12.05") })
             {
@@ -613,11 +619,16 @@ namespace MafiaCleanCity.CityMap.Tests
         private static void Taper(LieutenantScreenController ctl, string nom, string frappe)
         {
             TMP_InputField champ = Champ(ctl, nom);
+            Frapper(champ, frappe);
+            Assert.AreEqual(frappe.Replace(" ", ""), champ.text, "seules les espaces tombent à la frappe");
+        }
+
+        private static void Frapper(TMP_InputField champ, string frappe)
+        {
             champ.text = "";
             champ.stringPosition = 0;
             champ.caretPosition = 0;
             foreach (char c in frappe) champ.ProcessEvent(new Event { type = EventType.KeyDown, character = c });
-            Assert.AreEqual(frappe.Replace(" ", ""), champ.text, "seules les espaces tombent à la frappe");
         }
 
         /// <summary>6 métiers × paliers 1 et 2, les règles de <see cref="Regles"/> : `voir` à chaque état rendu.</summary>
