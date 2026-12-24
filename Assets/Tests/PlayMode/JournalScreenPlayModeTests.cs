@@ -246,10 +246,13 @@ namespace MafiaCleanCity.Operational.Tests
             // bâti à la mauvaise échelle, il n'en occupe que la moitié.
             TMPro.TextMeshProUGUI titre = racine.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
                 .Single(t => t.name == "Titre" && t.transform.parent.name == "Enseigne");
+            string titreReel = titre.text;
             titre.text = "Le journal";   // le mot du CADRE : la garde mesure l'échelle, pas le mot (le titre est désormais celui du menu)
             titre.ForceMeshUpdate();
             Assert.That(titre.textBounds.size.x / crt.rect.width, Is.InRange(0.35f, 0.50f),
                 $"{chemin} : largeur rendue du titre rapportée à l'écran");
+            titre.text = titreReel;      // la capture montre le titre que le jeu affiche
+            titre.ForceMeshUpdate();
 
             cam.orthographicSize = crt.rect.height / 2f;
             cam.aspect = crt.rect.width / crt.rect.height;

@@ -972,6 +972,10 @@ namespace MafiaCleanCity.Operational
             titre.fontStyle = FontStyles.Bold;
             titre.characterSpacing = 20f;   // `.enseigne b{font:700 17px/1;letter-spacing:.2em}`
             Ligne1(titre, Px(17f));
+            // UNE ligne : le corps ne se réduit que si le mot servi déborde de la plaque (EN « The paper & the street ») ; plancher 10 px CSS.
+            titre.enableAutoSizing = true;
+            titre.fontSizeMax = Px(17f);
+            titre.fontSizeMin = Px(10f);
 
             sousTitre = NouveauTexte(go.transform, "SousTitre", "", Px(6.4f), TexteFaible,
                 DesignTokens.Current.primaryFont);
