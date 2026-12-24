@@ -400,7 +400,7 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.Contains(ecran.RenderedTexts, "cabinet", "tag de tier absent (boutique)");
             CollectionAssert.Contains(ecran.RenderedTexts, "libre", "état de rétention absent");
             CollectionAssert.Contains(ecran.RenderedTexts, "0 affaire en cours", "compte d'affaires absent");
-            CollectionAssert.Contains(ecran.RenderedTexts, "METTRE SOUS RÉTENTION", "bouton de rétention absent");
+            CollectionAssert.Contains(ecran.RenderedTexts, "METTRE SOUS CONTRAT", "bouton de rétention absent");
         }
 
         [UnityTest]
@@ -410,8 +410,8 @@ namespace MafiaCleanCity.Operational.Tests
             ecran.RendrePourTest(Etat(roster: new[] { Avocat(tier: "corruption_pipeline", retainer: true) }));
             yield return null;
 
-            CollectionAssert.Contains(ecran.RenderedTexts, "filière", "tag de tier absent (corruption_pipeline)");
-            CollectionAssert.Contains(ecran.RenderedTexts, "sous rétention", "état de rétention absent");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("loi", "bloc", "filière"), "tag de tier absent (corruption_pipeline)");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.Cle("loi.bloc.sous_retention", "sous contrat"), "état de rétention absent");
             CollectionAssert.Contains(ecran.RenderedTexts, "LIBÉRER", "bouton de libération absent");
         }
 
@@ -1318,7 +1318,7 @@ namespace MafiaCleanCity.Operational.Tests
         public void EcranLoiR1_TierLabelCourt_CouvreLesDeuxValeursMesurees()
         {
             Assert.AreEqual("cabinet", LoiResolvers.TierLabelCourt("boutique"));
-            Assert.AreEqual("filière", LoiResolvers.TierLabelCourt("corruption_pipeline"));
+            Assert.AreEqual(ValeurAttendue.De("loi", "bloc", "filière"), LoiResolvers.TierLabelCourt("corruption_pipeline"));
         }
 
         [Test]
@@ -1334,15 +1334,15 @@ namespace MafiaCleanCity.Operational.Tests
         [Test]
         public void EcranLoiR3_TexteRetainer_CouvreLesDeuxValeurs()
         {
-            Assert.AreEqual("sous rétention", LoiResolvers.TexteRetainer(true));
+            Assert.AreEqual("sous contrat", LoiResolvers.TexteRetainer(true));
             Assert.AreEqual("libre", LoiResolvers.TexteRetainer(false));
         }
 
         [Test]
         public void EcranLoiR4_TexteBoutonRetainer_CouvreLesDeuxValeurs()
         {
-            Assert.AreEqual("LIBÉRER", LoiResolvers.TexteBoutonRetainer(true));
-            Assert.AreEqual("METTRE SOUS RÉTENTION", LoiResolvers.TexteBoutonRetainer(false));
+            Assert.AreEqual("LIBÉRER", LoiResolvers.MotDuBoutonRetainer(true));
+            Assert.AreEqual("METTRE SOUS CONTRAT", LoiResolvers.MotDuBoutonRetainer(false));
         }
     
         // ═══ TD-823 — la voix du lieutenant (`.pl-dit`), f2 11/11, design BACK-2 dette/b2 @949e5613 §6.2 ═══════════════════════

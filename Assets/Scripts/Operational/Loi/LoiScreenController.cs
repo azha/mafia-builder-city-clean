@@ -409,7 +409,7 @@ namespace MafiaCleanCity.Operational
                 string lawyerId = avocat.lawyerId;
                 bool nouvelEtat = !avocat.retainer;
                 BoutonDeBloc(bloc.transform, "BoutonRetainer",
-                    Libelle.De("loi", "bouton", LoiResolvers.TexteBoutonRetainer(avocat.retainer)),
+                    LoiResolvers.MotDuBoutonRetainer(avocat.retainer),
                     () => BasculerRetainer(lawyerId, nouvelEtat));
             }
         }
@@ -1459,9 +1459,18 @@ namespace MafiaCleanCity.Operational
         }
 
         public static string TexteRetainer(bool retainer) => retainer
-            ? MafiaCleanCity.I18n.Libelle.De("loi", "bloc", "sous rétention")
+            ? MafiaCleanCity.I18n.Libelle.Gabarit("loi.bloc.sous_retention", "sous contrat")   // clé FIXÉE : le mot dit « contrat », la clé garde « rétention »
             : MafiaCleanCity.I18n.Libelle.De("accueil", "jeton", "libre");
 
+        /// <summary>Le littéral dont NAÎT la clé du bouton — pas le mot affiché (`MotDuBoutonRetainer`).</summary>
         public static string TexteBoutonRetainer(bool retainer) => retainer ? "LIBÉRER" : "METTRE SOUS RÉTENTION";
+
+        /// <summary>Le mot AFFICHÉ sur le bouton. La clé reste `loi.bouton.mettre_sous_retention` (mot servi : « METTRE SOUS CONTRAT ») : changer
+        /// le littéral changerait la clé demandée.</summary>
+        public static string MotDuBoutonRetainer(bool retainer)
+        {
+            if (retainer) return MafiaCleanCity.I18n.Libelle.De("loi", "bouton", TexteBoutonRetainer(true));
+            return MafiaCleanCity.I18n.Libelle.Gabarit("loi.bouton.mettre_sous_retention", "METTRE SOUS CONTRAT");
+        }
     }
 }
