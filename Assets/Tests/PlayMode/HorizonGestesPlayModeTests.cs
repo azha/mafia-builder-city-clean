@@ -356,6 +356,35 @@ namespace MafiaCleanCity.Operational.Tests
             finally { if (es != null) Object.DestroyImmediate(es); }
         }
 
+        /// <summary>« Plus tard » avec une carte PRISE à côté : pas de `MessageVide` (la prise reste dessinée), le PANNEAU dit que la carte revient.</summary>
+        [UnityTest, Timeout(60000)]
+        [Category("ScreenC6")]
+        public IEnumerator ScreenC6G11_PlusTard_AvecUnePrise_LePanneauDitQueLaCarteRevient()
+        {
+            DemarrerLeBack();
+            const string prise = "{\"card_id\":\"p-1\",\"view_status\":\"adopted\",\"adoption_cost\":3,\"affordable\":true,\"visible_predicates\":[]}";
+            const string aPrendre = "{\"card_id\":\"c-1\",\"view_status\":\"seen\",\"adoption_cost\":3,\"affordable\":true,\"visible_predicates\":[]}";
+            corpsFlux = "{\"payload\":{\"data\":{\"cards\":[" + prise + "," + aPrendre + "],\"feed_slots\":5}}}";
+            corpsFluxApresDefer = "{\"payload\":{\"data\":{\"cards\":[" + prise + "],\"feed_slots\":5}}}";
+            HorizonScreenController ecran = Monter();
+            ecran.SetToken("jeton-de-test");
+            yield return null;
+            yield return ecran.Charger();
+            yield return null; yield return null;
+            Assert.AreEqual(2, CartesDans(Corps()), "anti-vacuité : la prise et la carte à prendre sont dessinées");
+
+            GameObject es = EventSystem.current == null ? new GameObject("fil_es", typeof(EventSystem), typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule)) : null;
+            try
+            {
+                int avant = ecran.ChargementsLances;
+                Assert.IsTrue(ProductionClickSupport.Click(Bouton(Corps(), "PlusTard")), "le clic atteint un gestionnaire");
+                yield return Jusque(() => ecran.ChargementsLances == avant + 1 && CartesDans(Corps()) == 1);
+                Assert.AreEqual(1, CartesDans(Corps()), "la prise reste, la carte reportée est sortie");
+                Assert.AreEqual("Mise de côté, elle revient demain.", Corps().Find("Panneau/Texte").GetComponent<TextMeshProUGUI>().text);
+            }
+            finally { if (es != null) Object.DestroyImmediate(es); }
+        }
+
         // ═══ 3. LE REFUS : la phrase servie, sinon le repli d'écran — jamais un geste muet ════════════════════════
 
         [UnityTest, Timeout(60000)]

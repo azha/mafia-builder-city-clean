@@ -14,10 +14,12 @@ namespace MafiaCleanCity.Operational
     public class GetMetaHorizonFeedResponseDto
     {
         public HorizonCardDto[] cards;
+        /// <summary>Nombre d'emplacements du flux (plage servie 3..10). Absent ⇒ 0 (`JsonUtility`). Ne sert qu'au texte « N/M », jamais à borner la liste.</summary>
+        public int feed_slots;
     }
 
-    /// <summary>Une carte du flux — les 9 clés, lues à la source (`horizon-feed.service.ts:74-84`)
-    /// et confirmées par le corps mesuré sur le compte de démo.
+    /// <summary>Une carte du flux — 9 des 10 clés servies (`horizon-feed.service.ts`) ;
+    /// `missing_predicates` n'est pas lu (TD-1460 : ses textes affirment la condition tenue).
     ///
     /// ⚠️ `adoption_cost` est un NOMBRE : le back le sanctionne comme l'un des seuls nombres affichables de ce lot
     /// (`horizon-feed.service.ts:12,42`, R2.2), et il est débité des `free_units` du BUDGET DE COMPLEXITÉ du joueur
