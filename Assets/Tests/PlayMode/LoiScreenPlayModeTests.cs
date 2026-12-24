@@ -404,6 +404,18 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         [UnityTest]
+        public IEnumerator EcranLoiE2b_LeCommisDOffice_NaPasDeBoutonDeRetention()
+        {
+            var ecran = MonterEcran();
+            ecran.RendrePourTest(Etat(roster: new[] { Avocat(label: "Public Defender", tier: "public_defender"), Avocat() }));
+            yield return null;
+
+            CollectionAssert.Contains(ecran.RenderedTexts, "Public Defender", "CONTRÔLE : le commis a bien sa plaque");
+            Button[] boutons = System.Array.FindAll(RacineEcran().GetComponentsInChildren<Button>(), b => b.name == "BoutonRetainer");
+            Assert.AreEqual(1, boutons.Length, "TD-2601 : un seul bouton, celui de l'avocat payé (le back refuse le commis en 400)");
+        }
+
+        [UnityTest]
         public IEnumerator EcranLoiE3_UnAvocatSousRetention_AfficheLeBoutonLiberer()
         {
             var ecran = MonterEcran();
