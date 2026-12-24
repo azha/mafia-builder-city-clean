@@ -692,8 +692,8 @@ namespace MafiaCleanCity.Operational
         {
             Vider(zoneCentrale);
             Vider(pied);
-            EcrireTete("Le tableau de service n’a pas répondu",
-                       "On n’a pas pu lire ce que vous tenez. Rien n’a été changé.");
+            EcrireTete(Lib("Le tableau de service n’a pas répondu"),
+                       Lib("On n’a pas pu lire ce que vous tenez. Rien n’a été changé."));
             // ㉜ lot 3 : la phrase servie du refus — `DerniereErreur` (anglais, diagnostic) reste un crochet de test, jamais un texte.
             ConstruireNote(zoneCentrale, phraseIndisponible ?? PhraseDeRefus(default));
         }
@@ -1320,7 +1320,7 @@ namespace MafiaCleanCity.Operational
             tenu.AddComponent<LayoutElement>().flexibleWidth = 0f;
 
             TextMeshProUGUI qui = NouveauTexte(tenu.transform, "Qui",
-                confiee ? NomDuLieutenant(r) : "vous", Px(CssTenuTitre),
+                confiee ? NomDuLieutenant(r) : Lib("vous"), Px(CssTenuTitre),
                 confiee ? DelegationResolvers.OrPale : DelegationResolvers.Cyan,
                 DesignTokens.Current.primaryFont);
             qui.fontStyle = FontStyles.Bold;
@@ -1345,13 +1345,13 @@ namespace MafiaCleanCity.Operational
         {
             if (r.delegation_state != "SELF")
             {
-                if (r.recovery) return "il rattrape encore";
-                if (r.recall_scar) return "repris une fois déjà";
-                return "il la tient";
+                if (r.recovery) return Lib("il rattrape encore");
+                if (r.recall_scar) return MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.repris_une_fois_deja", "reprise une fois déjà");
+                return Lib("il la tient");
             }
             if (r.not_delegable) return Lib("vous la faites");   // ni maîtrise ni cicatrice : rien à annoncer
-            if (r.recall_scar) return "vous l’avez reprise";
-            if (r.recovery) return "vous rattrapez encore";
+            if (r.recall_scar) return Lib("vous l’avez reprise");
+            if (r.recovery) return Lib("vous rattrapez encore");
             return DelegationResolvers.PhraseDeMaitrise(r.mastery_bucket);
         }
 
@@ -1832,8 +1832,8 @@ namespace MafiaCleanCity.Operational
     /// (`meta-progression.projection.service.ts:70`), et c'est lui qui part vers les trois routes d'action. Cette table portait
     /// `CodePour`, qui JETAIT sur une charge inconnue : une cinquième charge LIVE aurait fait tomber l'écran, là où le code servi
     /// la fait simplement fonctionner.
-    /// Les libellés et sous-titres restent ici en attendant le lot 2 (les clés servies `delegation.charge.*` / `delegation.bloc.*`
-    /// de la table 44) ; la réserve (cadre 78) attend son retrait (tranché (a) du 23/09).</summary>
+    /// Les textes des 4 LIVE passent par les clés servies `delegation.charge.*` / `delegation.bloc.*` ; ceux de la réserve (cadre 78)
+    /// restent en dur : elle attend son retrait (tranché (a) du 23/09).</summary>
     public static class DelegationCatalogue
     {
         public struct Charge
@@ -1842,15 +1842,6 @@ namespace MafiaCleanCity.Operational
             public string libelle;
             public string sous;
         }
-
-        /// <summary>Les 4 LIVE — clé et textes de la planche.</summary>
-        public static readonly Charge[] Live =
-        {
-            new Charge { cle = "ROUTE_ASSIGNMENT",  libelle = "Les tournées",          sous = "qui livre quoi, et par où" },
-            new Charge { cle = "LIEUTENANT_HIRING", libelle = "L’embauche",            sous = "qui entre dans la maison" },
-            new Charge { cle = "SUPPLY_SOURCING",   libelle = "L’approvisionnement",   sous = "ce qu’on commande, et à qui" },
-            new Charge { cle = "HEAT_MANAGEMENT",   libelle = "La chaleur",            sous = "ce qu’on fait quand la ville s’échauffe" },
-        };
 
         /// <summary>Les 8 RESERVED. Elles ne sont projetées par AUCUNE route (la projection filtre
         /// sur `live`), donc elles ne peuvent venir que d'ici. La planche n'en dessine que six ;
@@ -1869,16 +1860,33 @@ namespace MafiaCleanCity.Operational
             new Charge { cle = "HEAT_POSTURE_DOCTRINE",   libelle = "La doctrine de chaleur",       sous = "la posture, pas le geste du jour" },
         };
 
+        /// <summary>Les 4 LIVE. Résolus À LA LECTURE : un tableau `static readonly` figerait la langue de l'initialisation.</summary>
+        public static Charge[] Live => System.Array.ConvertAll(
+            new[] { "ROUTE_ASSIGNMENT", "LIEUTENANT_HIRING", "SUPPLY_SOURCING", "HEAT_MANAGEMENT" },
+            cle => new Charge { cle = cle, libelle = LibellePour(cle), sous = SousTitrePour(cle) });
+
         public static string LibellePour(string cle)
         {
-            foreach (Charge c in Live) if (c.cle == cle) return c.libelle;
+            switch (cle)
+            {
+                case "ROUTE_ASSIGNMENT": return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "charge", "ROUTE_ASSIGNMENT", "Les tournées");
+                case "LIEUTENANT_HIRING": return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "charge", "LIEUTENANT_HIRING", "L’embauche");
+                case "SUPPLY_SOURCING": return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "charge", "SUPPLY_SOURCING", "L’approvisionnement");
+                case "HEAT_MANAGEMENT": return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "charge", "HEAT_MANAGEMENT", "La chaleur");
+            }
             foreach (Charge c in Reserve) if (c.cle == cle) return c.libelle;
             return cle;   // un libellé inconnu se montre BRUT plutôt que masqué : on voit le trou.
         }
 
         public static string SousTitrePour(string cle)
         {
-            foreach (Charge c in Live) if (c.cle == cle) return c.sous;
+            switch (cle)
+            {
+                case "ROUTE_ASSIGNMENT": return MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.qui_livre_quoi_et_par_ou", "qui livre quoi, et par où");
+                case "LIEUTENANT_HIRING": return MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.qui_entre_dans_la_maison", "qui entre dans la maison");
+                case "SUPPLY_SOURCING": return MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.ce_qu_on_commande_et_a_qui", "ce qu’on commande, et à qui");
+                case "HEAT_MANAGEMENT": return MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.ce_qu_on_fait_quand_la_ville_s_echauffe", "ce qu’on fait quand la ville s’échauffe");
+            }
             foreach (Charge c in Reserve) if (c.cle == cle) return c.sous;
             return "";
         }
@@ -1977,10 +1985,10 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireMaitrise(bucket))
             {
-                case Maitrise.Nascent:   return "vous apprenez encore";
-                case Maitrise.Learning:  return "pas encore prête";
-                case Maitrise.Practiced: return "presque prête";
-                case Maitrise.Eligible:  return "prête à confier";
+                case Maitrise.Nascent:   return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "maitrise", "NASCENT", "vous apprenez encore");
+                case Maitrise.Learning:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "maitrise", "LEARNING", "pas encore prête");
+                case Maitrise.Practiced: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "maitrise", "PRACTICED", "presque prête");
+                case Maitrise.Eligible:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "maitrise", "ELIGIBLE", "prête à confier");
                 default: throw new System.ArgumentOutOfRangeException(nameof(bucket), bucket,
                     "DelegationResolvers.PhraseDeMaitrise : membre non résolu.");
             }
@@ -2006,9 +2014,9 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireChute(b))
             {
-                case Chute.Faible: return "retombe à peine";
-                case Chute.Moyen:  return "retombe nettement";
-                case Chute.Eleve:  return "retombe brutalement";
+                case Chute.Faible: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "chute", "FAIBLE", "baisse un peu");
+                case Chute.Moyen:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "chute", "MOYEN", "baisse nettement");
+                case Chute.Eleve:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "chute", "ELEVE", "retombe brutalement");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeChute");
             }
         }
@@ -2042,9 +2050,9 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireRecuperation(b))
             {
-                case Recuperation.Court: return "quelques jours";
-                case Recuperation.Moyen: return "quelques semaines";
-                case Recuperation.Long:  return "très longtemps";
+                case Recuperation.Court: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "regain", "COURT", "peu de temps");
+                case Recuperation.Moyen: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "regain", "MOYEN", "un bon moment");
+                case Recuperation.Long:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "regain", "LONG", "très longtemps");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeRecuperation");
             }
         }
@@ -2068,10 +2076,10 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireIndemnite(b))
             {
-                case Indemnite.Low:     return "peu";
-                case Indemnite.Medium:  return "correct";
-                case Indemnite.High:    return "cher";
-                case Indemnite.Ruinous: return "ruineux";
+                case Indemnite.Low:     return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "LOW", "peu");
+                case Indemnite.Medium:  return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "MEDIUM", "une somme");
+                case Indemnite.High:    return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "HIGH", "cher");
+                case Indemnite.Ruinous: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "RUINOUS", "ruineux");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDIndemnite");
             }
         }

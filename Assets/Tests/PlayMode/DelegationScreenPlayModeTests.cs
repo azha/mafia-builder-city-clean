@@ -1324,6 +1324,70 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsFalse(tout.Contains("{") || tout.Contains("}"), "aucune accolade à l'écran");
         }
 
+        /// <summary>Plaques et aperçu : sentinelles sous les clés EXACTES (charges, sous-titres, sous-lignes, bandes servies).</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationMots3_PlaquesEtApercu_SontLusSousLeurCle()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            {
+                ["delegation.charge.supply_sourcing"] = "MOT_CHARGE",
+                ["delegation.bloc.ce_qu_on_commande_et_a_qui"] = "MOT_SOUS",
+                ["delegation.bloc.vous"] = "MOT_VOUS",
+                ["delegation.maitrise.eligible"] = "MOT_MAITRISE",
+                ["delegation.bloc.il_la_tient"] = "MOT_TIENT",
+                ["delegation.chute.faible"] = "MOT_CHUTE",
+                ["delegation.regain.court"] = "MOT_REGAIN",
+                ["delegation.indemnite.low"] = "MOT_INDEMNITE",
+            });
+            var ecran = MonterEcran();
+            yield return null;
+            Tenir(ecran);
+
+            ecran.RendrePourTest(CorpsBrut("SELF", ""), UnLieutenant, jetonDepense: false);
+            yield return null;
+            string tout = TexteDeLEcran();
+            foreach (string mot in new[] { "MOT_CHARGE", "MOT_SOUS", "MOT_VOUS", "MOT_MAITRISE" })
+                StringAssert.Contains(mot, tout);
+
+            ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+            yield return null;
+            StringAssert.Contains("MOT_TIENT", TexteDeLEcran());
+
+            Ouvrir(ecran);
+            apercus.Last().ok(Apercu());
+            regles.Last().ok(Regles());
+            yield return null;
+            tout = TexteDeLEcran();
+            foreach (string mot in new[] { "MOT_CHUTE", "MOT_REGAIN", "MOT_INDEMNITE" })
+                StringAssert.Contains(mot, tout);
+        }
+
+        /// <summary>La langue se lit AU RENDU : un premier rendu sans catalogue ne fige pas les textes des charges.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationMots4_EnAnglais_LesChargesSuiventLaLangue()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            var ecran = MonterEcran();
+            yield return null;
+            ecran.RendrePourTest(CorpsBrut("SELF", ""), UnLieutenant, jetonDepense: false);
+            yield return null;
+            StringAssert.Contains("L’approvisionnement", TexteDeLEcran());
+
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["delegation.charge.supply_sourcing"] = "Supply",
+                ["delegation.bloc.ce_qu_on_commande_et_a_qui"] = "what we order, and from whom",
+                ["delegation.maitrise.eligible"] = "ready to hand over",
+            });
+            ecran.RendrePourTest(CorpsBrut("SELF", ""), UnLieutenant, jetonDepense: false);
+            yield return null;
+            string tout = TexteDeLEcran();
+            StringAssert.Contains("Supply", tout);
+            StringAssert.Contains("what we order, and from whom", tout);
+            StringAssert.Contains("ready to hand over", tout);
+            Assert.IsFalse(tout.Contains("L’approvisionnement"));
+        }
+
         private static string TexteDeLEcran()
         {
             var sb = new System.Text.StringBuilder();
