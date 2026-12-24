@@ -38,7 +38,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // ---- Phase-20 (Tier-2) — the OPTIONAL AND_IF condition slot. The grammar allows AT MOST ONE condition
         // per rule (RuleDecl ::= 'WHEN' TriggerExpr ['AND_IF' ConditionExpr] 'THEN' …) — one slot, no chaining.
         public string condKind = "NONE";      // "NONE" | "MY_STATE" | "PEER_STATE"
-        public string condField = "";          // condition field — MY palette (MY_STATE) or the PEER role's (PEER_STATE)
+        public string condField = "";          // condition field (STATE only) — MY palette (MY_STATE) or the PEER role's (PEER_STATE)
         public string condComparator = "";     // a parser-accepted CompareOp
         public string condValue = "";          // literal ("true"/"false" for a bool field, a number otherwise)
         public string condPeerRole = "";       // PEER_STATE only — an archetype name (serialized lower-case: cook@…)
@@ -169,6 +169,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 return fields;
             return PaletteByArchetype["COOK"];
         }
+
+        /// <summary>Les champs proposables en CONDITION : les STATE seuls. Le back ne lit une condition que dans `state` ; un champ
+        /// EVENT (la chaleur) y donne une règle qui s'attache et ne se déclenche jamais (TD-2324). Chaque palette en a au moins un.</summary>
+        public static FieldSpec[] ConditionFieldsFor(string archetype) =>
+            FieldsFor(archetype).Where(f => f.TriggerKind == "STATE").ToArray();
 
         /// <summary>The action atoms the builder offers (no-arg Tier-1 actions in the executable subset — archetype-agnostic
         /// in the slice; every archetype's EXECUTE_DEFAULT maps to its own real action, PAUSE_OPS halts ops).</summary>
@@ -317,8 +322,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         /// <summary>Serialize a single rule to its DSL line (no trailing newline). Phase-20: when the rule carries a
         /// condition slot, the AND_IF clause serializes between the trigger atom and THEN —
-        ///   "WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@same_building,heat,>=,0.5) THEN PAUSE_OPS @90;"
-        /// same_zone (the grammar default) serializes the BARE role: "AND_IF PEER_STATE(cook,heat,>=,0.5)".
+        ///   "WHEN STATE(cook_idle,==,true) AND_IF PEER_STATE(cook@same_building,cook_idle,==,true) THEN PAUSE_OPS @90;"
+        /// same_zone (the grammar default) serializes the BARE role: "AND_IF PEER_STATE(cook,cook_idle,==,true)".
         /// Without a condition the output is byte-identical to the original form:
         ///   STATE bool   → "WHEN STATE(cook_idle,==,true) THEN EXECUTE_DEFAULT @10;"
         ///   EVENT number → "WHEN EVENT(heat,>=,0.5) THEN PAUSE_OPS @100;"</summary>

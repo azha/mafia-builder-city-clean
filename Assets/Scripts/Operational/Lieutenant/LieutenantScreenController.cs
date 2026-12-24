@@ -810,8 +810,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // field from another archetype never lingers on the builder when the archetype switches (e.g. after picking
         // SECURITY, a leftover COOK `heat` rule becomes a `building_damaged` rule). Rules already on a valid palette field
         // are left untouched. Also realigns MY_STATE condition slots independently — a rule whose trigger field survives
-        // the switch can still carry a stranded condField that belongs to the old archetype. Does NOT re-render — the
-        // caller re-renders.
+        // the switch can still carry a stranded condField: one of the old archetype, or a non-STATE one (heat), which a
+        // condition cannot read. Does NOT re-render — the caller re-renders.
         private void RealignRulesToArchetype(string archetype)
         {
             FieldSpec[] palette = RuleModel.FieldsFor(archetype);
@@ -822,13 +822,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
                 // Phase-20: realign the condition slot FIRST (independent of the trigger check below — a rule
                 // whose trigger field survives the switch can still carry a stranded MY_STATE condField). A
-                // MY_STATE condition reads MY archetype's palette; PEER_STATE reads the PEER role's palette and
+                // MY_STATE condition reads MY archetype's STATE fields; PEER_STATE reads the PEER role's and
                 // is unaffected by an archetype switch.
                 if (r.condKind == "MY_STATE")
                 {
                     bool condInPalette = false;
-                    for (int j = 0; j < palette.Length; j++)
-                        if (palette[j].Key == r.condField) { condInPalette = true; break; }
+                    foreach (FieldSpec f in RuleModel.ConditionFieldsFor(archetype))
+                        if (f.Key == r.condField) { condInPalette = true; break; }
                     if (!condInPalette) ResetConditionField(r);
                 }
 
@@ -3971,7 +3971,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AddCycleButton(row.transform, "Field",
                 () => RuleModel.MotDuChamp(rule.condField, RuleModel.Polarite(rule.condField, rule.condComparator, rule.condValue)), () =>
             {
-                FieldSpec[] palette = RuleModel.FieldsFor(ConditionPaletteArchetype(rule));
+                FieldSpec[] palette = RuleModel.ConditionFieldsFor(ConditionPaletteArchetype(rule));
                 int i = 0;
                 for (int j = 0; j < palette.Length; j++)
                     if (palette[j].Key == rule.condField) { i = j; break; }
@@ -4024,16 +4024,16 @@ namespace MafiaCleanCity.Operational.Lieutenant
             ResetConditionField(rule);
         }
 
-        // Seed the condition field/cmp/value from the relevant palette's FIRST field.
+        // Seed the condition field/cmp/value from the relevant palette's FIRST STATE field.
         private void ResetConditionField(RuleRow rule)
         {
-            FieldSpec f = RuleModel.FieldsFor(ConditionPaletteArchetype(rule))[0];
+            FieldSpec f = RuleModel.ConditionFieldsFor(ConditionPaletteArchetype(rule))[0];
             rule.condField = f.Key;
             rule.condComparator = f.Comparators[0];
             rule.condValue = f.IsBool ? "true" : "0";
         }
 
-        // MY_STATE reads MY archetype's palette; PEER_STATE reads the PEER role's palette.
+        // MY_STATE reads MY archetype's palette; PEER_STATE reads the PEER role's palette (STATE fields only, both).
         private string ConditionPaletteArchetype(RuleRow rule) =>
             rule.condKind == "PEER_STATE" ? rule.condPeerRole : CurrentArchetype;
 

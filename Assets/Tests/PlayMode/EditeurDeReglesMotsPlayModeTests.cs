@@ -32,6 +32,9 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M12 argent TAPÉ, règle et condition : unités à l'écran, centimes au DSL posté, refus = vide ; langue du jeu ≠ culture de l'appareil
     //   M13 la chaleur : séparateur de la langue du jeu au champ et à l'aperçu, point au DSL
     //   M14 « Relire » : une phrase quand c'est sûr, sinon « Règle avancée · action · Priorité »
+    //   M15 un tour du bouton « champ » de la CONDITION, MY_STATE par métier et PEER_STATE par rôle : des champs STATE seuls
+    //   M16 contrôle : le bouton « champ » du DÉCLENCHEUR du cuisinier atteint toujours la chaleur
+    //   M17 réalignement : une condition sur la chaleur est réinitialisée, le déclencheur sur la chaleur reste (TD-2324)
     [Category("EcranRegleLieutenant")]
     public class EditeurDeReglesMotsPlayModeTests
     {
@@ -615,6 +618,91 @@ namespace MafiaCleanCity.CityMap.Tests
                 "2. Règle avancée · suspendre les opérations · Priorité 7",
                 "3. Règle avancée · Priorité 8",
             }, ctl.GetComponentsInChildren<TextMeshProUGUI>().Where(t => t.name == "RegleTexte").Select(t => t.text).ToArray());
+        }
+
+        // ----- la condition ne lit que `state` (TD-2324)
+
+        [UnityTest]
+        public IEnumerator M15_LaCondition_NeProposeQueDesChampsState()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            palier = 2;
+            yield return ctl.RefreshProgression();
+
+            foreach (string metier in RuleModel.Archetypes)
+            {
+                archetype = metier;
+                yield return ctl.RefreshBands();
+                Assert.AreEqual(metier, ctl.CurrentArchetype);
+                yield return TourDeLaCondition(ctl, "MY_STATE", null, metier);
+            }
+            foreach (string role in RuleModel.Archetypes)
+                yield return TourDeLaCondition(ctl, "PEER_STATE", role, role);
+        }
+
+        // Autant de tapes que la palette ENTIÈRE du métier lu, plus une : un champ EVENT resté dans le cycle serait atteint.
+        private static IEnumerator TourDeLaCondition(LieutenantScreenController ctl, string sorte, string role, string lu)
+        {
+            FieldSpec mien = RuleModel.FieldsFor(ctl.CurrentArchetype)[0];
+            ctl.SetRules(new List<RuleRow>
+            {
+                Conditionnee(mien, sorte, role, "same_zone", RuleModel.ConditionFieldsFor(lu)[0]),
+            });
+            yield return null;
+
+            var vus = new HashSet<string>();
+            for (int tape = 0; tape <= RuleModel.FieldsFor(lu).Length; tape++)
+            {
+                Dans(ctl, 0, "Condition", "Cycle_Field").onClick.Invoke();
+                yield return null;
+                string champ = ctl.Rules[0].condField;
+                Assert.AreEqual("STATE", RuleModel.FieldByKey(champ).TriggerKind, sorte + " " + lu + " : " + champ);
+                vus.Add(champ);
+            }
+            CollectionAssert.AreEquivalent(RuleModel.FieldsFor(lu).Where(f => f.TriggerKind == "STATE").Select(f => f.Key), vus,
+                sorte + " " + lu + " : le tour passe par chaque champ STATE");
+        }
+
+        [UnityTest]
+        public IEnumerator M16_Controle_LeDeclencheurDuCuisinier_AtteintLaChaleur()
+        {
+            LieutenantScreenController ctl = null;
+            yield return Ouvrir(c => ctl = c);
+            ctl.SetRules(new List<RuleRow> { new RuleRow("STATE", "cook_idle", "==", "true", "PAUSE_OPS", 10) });
+            yield return null;
+
+            Dans(ctl, 0, "Controls", "Cycle_Field").onClick.Invoke();
+            yield return null;
+            Assert.AreEqual("heat", ctl.Rules[0].field);
+            Assert.AreEqual("EVENT", ctl.Rules[0].triggerKind);
+        }
+
+        [UnityTest]
+        public IEnumerator M17_LeRealignement_ReinitialiseUneConditionSurLaChaleur()
+        {
+            var host = new GameObject("RegleMotsHost");
+            montes.Add(host);
+            var ctl = host.AddComponent<LieutenantScreenController>();
+            ctl.enabled = false;   // pas de `Start` : il se connecterait
+            ctl.PickedArchetype = "SECURITY";   // avant recrutement, la palette suit le sélecteur
+            ctl.SetRules(new List<RuleRow>
+            {
+                new RuleRow("EVENT", "heat", "<", "0.7", "PAUSE_OPS", 10)
+                    { condKind = "MY_STATE", condField = "heat", condComparator = ">=", condValue = "0.5" },
+            });
+
+            ctl.PickedArchetype = "COOK";
+            yield return null;
+
+            RuleRow r = ctl.Rules[0];
+            Assert.AreEqual("cook_idle", r.condField);
+            Assert.AreEqual("==", r.condComparator);
+            Assert.AreEqual("true", r.condValue);
+            Assert.AreEqual("heat", r.field, "le déclencheur garde la palette entière");
+            Assert.AreEqual("EVENT", r.triggerKind);
+            Assert.AreEqual("<", r.comparator);
+            Assert.AreEqual("0.7", r.value);
         }
 
         private static TMP_InputField Champ(LieutenantScreenController ctl, string nom) =>
