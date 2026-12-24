@@ -154,7 +154,7 @@ namespace MafiaCleanCity.Shell.Tests
         });
 
         [Test]
-        public void Cuire_B3_B5_LesDeuxRolesSExcluent_EtLaListeEstCelleDuPupitre() => AvecEcran(e =>
+        public void Cuire_B3_B5_LesDeuxRolesSExcluent_EtLaListeEstCelleDeLaCuisson() => AvecEcran(e =>
         {
             foreach (string type in TypesDeLaFiche)
             {
@@ -185,7 +185,8 @@ namespace MafiaCleanCity.Shell.Tests
         // ── CRICK-FICHE : la fiche ② d'une raffinerie et d'une presse ───────────────────────────────────────────────
 
         /// <summary>Rend la fiche ② SANS réseau et la donne à `corps`, puis la détruit.</summary>
-        private static void AvecFicheQuiCuit(string type, string substance, System.Action<UnityEngine.GameObject> corps)
+        private static void AvecFicheQuiCuit(string type, string substance, System.Action<UnityEngine.GameObject> corps,
+                                             string feu = "IDLE", bool operationnel = true)
         {
             var hote = new UnityEngine.GameObject("Fiche_Cuisson", typeof(UnityEngine.RectTransform), typeof(UnityEngine.Canvas));
             try
@@ -196,12 +197,13 @@ namespace MafiaCleanCity.Shell.Tests
                 fiche.SetMountParent(hote.transform);
                 fiche.RendrePourTest(new MafiaCleanCity.Operational.BuildingCardDto
                     {
-                        building = "b-1", setup_state = "OPERATIONAL", cover_band = "WEAK", operational = true, operational_type = type,
+                        building = "b-1", setup_state = operationnel ? "OPERATIONAL" : "IN_SETUP", cover_band = "WEAK", operational = operationnel, operational_type = type,
                         structural_state = "OPERATIONAL", seized_amount = "NONE", repair_cost = "NONE", raid_risk = "LOW", lab_tier_band = "NONE",
                     },
                     new MafiaCleanCity.Operational.StorageDto { building = "b-1", substance_type = substance, product_band = "NONE" },
-                    new MafiaCleanCity.Operational.LabCookDto { building = "b-1", substance_type = substance, cook_stage_band = "IDLE" },
-                    new MafiaCleanCity.Operational.GetOperationalPrecursorsResponseDto { building = "b-1", stock_band = "LOW", cook_blocker = "NONE" });
+                    feu == null ? null : new MafiaCleanCity.Operational.LabCookDto { building = "b-1", substance_type = substance, cook_stage_band = feu },
+                    new MafiaCleanCity.Operational.GetOperationalPrecursorsResponseDto { building = "b-1", stock_band = "LOW", cook_blocker = "NONE" },
+                    lieutenant: new MafiaCleanCity.Operational.LieutenantRowDto { lieutenant_id = "lt-1", name = "Lt. Vesk", archetype = "COOK" });
                 corps(hote);
             }
             finally { UnityEngine.Object.DestroyImmediate(hote); }
@@ -237,6 +239,28 @@ namespace MafiaCleanCity.Shell.Tests
                 Assert.IsFalse(Porte(f, "Action_allumer_le_feu"), "pas de substance, pas de bouton");
                 Assert.AreEqual(1, Textes(f).Count(t => t == "La substance n’est pas arrivée. On ne cuit pas à l’aveugle."));
             });
+        }
+
+        /// <summary>`lab/:id` non lu : sur un bâtiment en service la ligne le dit ; en travaux (404 normal) elle se tait.</summary>
+        [TestCase(true, 1)]
+        [TestCase(false, 0)]
+        public void Cuisson_NonLue_LaLigneSeulementSurUnBatimentEnService(bool operationnel, int lignes)
+        {
+            I18nCatalog.Oublier();
+            AvecFicheQuiCuit("refinery", "CRICK", f =>
+            {
+                Assert.IsFalse(Porte(f, "Action_allumer_le_feu"), "cuisson non lue : aucun allumage");
+                Assert.AreEqual(lignes, Textes(f).Count(t => t == "La substance n’est pas arrivée. On ne cuit pas à l’aveugle."));
+            }, feu: null, operationnel: operationnel);
+        }
+
+        [TestCase("refinery", "CRICK", "cuve")]
+        [TestCase("press_house", "HUSH", "presse")]
+        public void Cuisson_EnCours_LaRepliqueNommeSonOutil(string type, string substance, string outil)
+        {
+            I18nCatalog.Oublier();
+            AvecFicheQuiCuit(type, substance, f => CollectionAssert.Contains(Textes(f),
+                "— et ne me lancez pas une deuxième " + outil + " tant que celle-là tourne."), feu: "MID");
         }
 
         [Test]

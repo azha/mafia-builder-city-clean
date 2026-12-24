@@ -2737,8 +2737,9 @@ namespace MafiaCleanCity.Operational
             SecondGesteAffiche = SecondGeste(feu, etagere, produit, delegue, cause);
             PoserLeGeste(GesteDuPupitreAffiche, ash, presse, avecReplique: true);
             PoserLeGeste(SecondGesteAffiche, ash, presse, avecReplique: false);   // une seule voix par état : celle du premier geste
-            // D1 — cuisson non lue : l'état n'appelle aucun geste, la ligne dit pourquoi (sinon `case Allumer` la pose).
-            if (GesteDuPupitreAffiche == GesteDuPupitre.Aucun && string.IsNullOrEmpty(CurrentLab?.substance_type))
+            // D1 — cuisson non lue : l'état n'appelle aucun geste, la ligne dit pourquoi (sinon `case Allumer` la pose). En travaux, `lab/:id`
+            // répond 404 : ce n'est pas une substance attendue, et « Mise en place » dit déjà l'état.
+            if (card.operational && GesteDuPupitreAffiche == GesteDuPupitre.Aucun && string.IsNullOrEmpty(CurrentLab?.substance_type))
                 AddLigneSubstanceIndisponible();
         }
 

@@ -2739,7 +2739,7 @@ namespace MafiaCleanCity.CityMap
             switch (laquelle)
             {
                 case "COLLECTER":
-                    // La même case, sur un labo : « Cuire ». L'écouteur posé à la construction n'est PAS re-posé à chaque ouverture : il relit le
+                    // La même case, sur un bâtiment qui cuisine : « Cuire ». L'écouteur posé à la construction n'est PAS re-posé à chaque ouverture : il relit le
                     // type de la fiche au toucher, donc rien ne peut se cumuler (la fiche survit à `ClearContent`, construite une seule fois).
                     if (CuirePossible(ficheOperationalType))
                     {
