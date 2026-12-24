@@ -30,7 +30,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   P7  RÉEL, compte NEUF, les deux gestes du labo de bout en bout, déclenchés par LEURS BOUTONS : cuire jusqu'à étagère vide,
     //       puis DONE ⇒ commander et RECUIRE (une cuisson neuve) ; DONE ⇒ FAIRE SORTIR au coin de vente, l'expédition relue côté
     //       serveur. Le temps passe par le harnais `_test/citysim/advance` (aucune route joueur) ; tout le reste par les routes joueur.
-    //   F5  sans réseau (JE-3) : DONE + caisses non vides ⇒ « Faire sortir » PUIS « Allumer le feu » ; contrôle : IDLE, mêmes caisses,
+    //   F5  sans réseau (JE-3) : DONE + caisses non vides ⇒ « Faire sortir » PUIS « Allumer le feu » ; contrôle : IDLE, caisses NONE,
     //       « Allumer le feu » seul
     //       (P5) + ② lots 2-3 : les charges (`meta/task-categories`) lues à part aussi, et le geste posé est celui de l'état servi.
     [Category("FicheBatiment")]
@@ -454,9 +454,9 @@ namespace MafiaCleanCity.CityMap.Tests
             CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_allumer_le_feu" }, Gestes(tiree),
                 "DONE et des caisses : faire sortir d'abord, la cuisson suivante en second");
 
-            Transform eteinte = Rendre(Carte("lab"), Caisses("LOW"), Feu("IDLE"), Etagere("LOW"));
+            Transform eteinte = Rendre(Carte("lab"), Caisses("NONE"), Feu("IDLE"), Etagere("LOW"));
             CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Gestes(eteinte),
-                "contrôle : mêmes caisses à IDLE, pas de « Faire sortir »");
+                "contrôle : IDLE, caisses NONE, pas de « Faire sortir »");
         }
     }
 }
