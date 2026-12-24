@@ -38,6 +38,7 @@ namespace MafiaCleanCity.Shell.Tests
     //       ni A3 (S reste) ; non lue ⇒ la règle du stock
     //   K6  TD-1937 : PRIMARY, commande en route ET une livraison passée, au repos ⇒ A2 ; cause non lue ⇒ aucune ligne de labo
     //   K7-K8 `cook_blocker` se lit sur le DTO precursors, puis par `SourceDeLaSuiteReseau.Lire` (écouteur local)
+    //   C4-7 `garnet_salt` se nomme ; la source réseau retient le bâtiment que ㉚ retient (raffinerie seule ; labo avant une presse)
     [Category("LaSuite")]
     public class LaSuitePlayModeTests
     {
@@ -356,18 +357,12 @@ namespace MafiaCleanCity.Shell.Tests
         [UnityTest]
         public IEnumerator K8_LaSourceReseauPorteLeBlocageJusquaLEtat()
         {
-            var sonde = new TcpListener(IPAddress.Loopback, 0);
-            sonde.Start();
-            int port = ((IPEndPoint)sonde.LocalEndpoint).Port;
-            sonde.Stop();
-            var ecouteur = new HttpListener();
-            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
-            ecouteur.Start();
+            HttpListener ecouteur = Ecouter(out string url);
             try
             {
                 Servir(ecouteur);
                 EtatDeLaSuite e = null;
-                yield return new SourceDeLaSuiteReseau { BaseUrl = "http://127.0.0.1:" + port }.Lire("jeton", false, lu => e = lu);
+                yield return new SourceDeLaSuiteReseau { BaseUrl = url }.Lire("jeton", false, lu => e = lu);
                 Assert.IsNotNull(e);
                 Assert.AreEqual("b-lab", e.LaboId, "anti-vacuité : le labo est découvert");
                 Assert.AreEqual("PRIMARY", e.CauseDuRefus);
@@ -376,8 +371,55 @@ namespace MafiaCleanCity.Shell.Tests
             finally { ecouteur.Close(); }
         }
 
-        /// <summary>Les routes que la source lit pour le labo ; toute autre rend 503 (sa donnée reste non lue).</summary>
-        private static void Servir(HttpListener ecouteur)
+        [Test]
+        public void C47_LeSelDeGrenat_SeNomme()
+        {
+            Assert.AreEqual("Sel de grenat", LaSuite.NomDuPrecurseur("GARNET_SALT"));
+        }
+
+        /// <summary>Le choix lui-même est gardé côté ㉚ (`BatimentQuiCuisine`) ; ici, que la source réseau le SUIT.</summary>
+        [UnityTest]
+        public IEnumerator C47_LaSourceReseauRetientLeBatimentQuiCuisine()
+        {
+            var cas = new[]
+            {
+                (servis: "{\"building\":\"b-ref\",\"operational_type\":\"refinery\"}", retenu: "b-ref"),
+                (servis: "{\"building\":\"b-presse\",\"operational_type\":\"press_house\"},{\"building\":\"b-lab\",\"operational_type\":\"lab\"}",
+                    retenu: "b-lab"),
+            };
+            foreach (var c in cas)
+            {
+                HttpListener ecouteur = Ecouter(out string url);
+                try
+                {
+                    Servir(ecouteur, c.servis, c.retenu);
+                    EtatDeLaSuite e = null;
+                    yield return new SourceDeLaSuiteReseau { BaseUrl = url }.Lire("jeton", false, lu => e = lu);
+                    Assert.IsNotNull(e);
+                    Assert.AreEqual(c.retenu, e.LaboId, c.servis);
+                    Assert.AreEqual("IDLE", e.Cuisson, "la cuisson lue est celle du bâtiment retenu");
+                }
+                finally { ecouteur.Close(); }
+            }
+        }
+
+        private static HttpListener Ecouter(out string url)
+        {
+            var sonde = new TcpListener(IPAddress.Loopback, 0);
+            sonde.Start();
+            int port = ((IPEndPoint)sonde.LocalEndpoint).Port;
+            sonde.Stop();
+            url = "http://127.0.0.1:" + port;
+            var ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add(url + "/");
+            ecouteur.Start();
+            return ecouteur;
+        }
+
+        /// <summary>Les routes que la source lit pour le labo ; toute autre rend 503 (sa donnée reste non lue). `servis` : les bâtiments
+        /// de me/buildings ; `cuisine` : le seul dont la route `lab/:id` répond.</summary>
+        private static void Servir(HttpListener ecouteur, string servis = "{\"building\":\"b-lab\",\"operational_type\":\"lab\"}",
+            string cuisine = "b-lab")
         {
             ecouteur.BeginGetContext(ar =>
             {
@@ -385,11 +427,13 @@ namespace MafiaCleanCity.Shell.Tests
                 {
                     HttpListenerContext ctx = ecouteur.EndGetContext(ar);
                     string reponse = null;
-                    switch (ctx.Request.Url.AbsolutePath)
+                    string chemin = ctx.Request.Url.AbsolutePath;
+                    if (chemin == "/v1/operational/lab/" + cuisine)
+                        reponse = "{\"payload\":{\"data\":{\"building\":\"" + cuisine + "\",\"cook_stage_band\":\"IDLE\"}}}";
+                    switch (chemin)
                     {
                         case "/v1/progression": reponse = "{\"payload\":{\"data\":{\"vocabulary_tier\":1}}}"; break;
-                        case "/v1/me/buildings": reponse = "{\"payload\":{\"data\":{\"buildings\":[{\"building\":\"b-lab\",\"operational_type\":\"lab\"}]}}}"; break;
-                        case "/v1/operational/lab/b-lab": reponse = "{\"payload\":{\"data\":{\"building\":\"b-lab\",\"cook_stage_band\":\"IDLE\"}}}"; break;
+                        case "/v1/me/buildings": reponse = "{\"payload\":{\"data\":{\"buildings\":[" + servis + "]}}}"; break;
                         case "/v1/operational/precursors": reponse = CorpsDesPrecurseurs; break;
                     }
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse ?? "");
@@ -397,7 +441,7 @@ namespace MafiaCleanCity.Shell.Tests
                     ctx.Response.ContentType = "application/json";
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
                     ctx.Response.Close();
-                    Servir(ecouteur);
+                    Servir(ecouteur, servis, cuisine);
                 }
                 catch (Exception) { }   // écouteur fermé : fin du test
             }, null);
