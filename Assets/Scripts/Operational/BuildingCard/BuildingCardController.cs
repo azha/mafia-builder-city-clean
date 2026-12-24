@@ -469,7 +469,7 @@ namespace MafiaCleanCity.Operational
             string.IsNullOrEmpty(precursorType)
                 ? System.Linq.Enumerable.Empty<object>().GetEnumerator()
                 : GesteDuPupitrePuisRelecture(c => client.OrderPrecursors(buildingId, precursorType, quantityUnits, Token, c),
-                    LigneDeCommande);
+                    LigneDeCommande, debite: true, gardeApres: true);
 
         /// <summary>AVANT la commande : « {montant} partent du compte. »</summary>
         public static string PhraseDuPrix(string montant) =>
@@ -502,7 +502,7 @@ namespace MafiaCleanCity.Operational
             {
                 EffacerLeMontantDeBlanchir();   // le verrou est pris, le POST pas encore parti
                 return client.Inject(buildingId, safehouseId, Token, c);
-            }, LigneDeBlanchiment);
+            }, LigneDeBlanchiment, debite: true);
 
         /// <summary>APRÈS Blanchir : « {montant} partent de la planque. » seul (la ligne d'action est sur une ligne) ; sans montant servi,
         /// ou sur un refus, la ligne ordinaire.</summary>
@@ -653,7 +653,7 @@ namespace MafiaCleanCity.Operational
             // Refresh the card so it reflects REPAIRING (+ the wallet band debited). The reload re-renders → the Repair button drops
             // away (now REPAIRING) ; la phrase de l'action (avec le solde après) est reposée sur la fiche relue.
             yield return GesteDuPupitrePuisRelecture(c => client.Repair(buildingId, Token, c),
-                "Réparation lancée", Cle("bloc", "Impossible de réparer"));
+                "Réparation lancée", Cle("bloc", "Impossible de réparer"), debite: true);
         }
 
         // --------------------------------------------- Ash luxury channel actions (Phase-2c vector #2c)
@@ -673,7 +673,7 @@ namespace MafiaCleanCity.Operational
         {
             // Reload so the card reflects the new lab_tier_band (+ the wallet band debited).
             yield return GesteDuPupitrePuisRelecture(c => client.UpgradeTier(buildingId, Token, c),
-                "Labo agrandi", "Impossible d'agrandir");
+                "Labo agrandi", "Impossible d'agrandir", debite: true);
         }
 
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
@@ -857,7 +857,7 @@ namespace MafiaCleanCity.Operational
         /// Même verrou que « Envoyer » : un geste touché pendant qu'un autre se relit est ignoré.</summary>
         public IEnumerator Plant()
         {
-            if (gesteDuPupitreEnVol) yield break;
+            if (gesteDuPupitreEnVol || DebitsGardes) yield break;
             gesteDuPupitreEnVol = true;
             try
             {
@@ -1015,7 +1015,7 @@ namespace MafiaCleanCity.Operational
         {
             // Reload so the card reflects the new hub_tier_band (+ the wallet band debited).
             yield return GesteDuPupitrePuisRelecture(c => client.UpgradeHubTier(buildingId, Token, c),
-                "Relais agrandi", "Impossible d'agrandir");
+                "Relais agrandi", "Impossible d'agrandir", debite: true);
         }
 
         // --------------------------------------------- money_holding clean-cash vault actions (Phase-5 vector #5a)
@@ -1036,7 +1036,7 @@ namespace MafiaCleanCity.Operational
         {
             // Reload so the card reflects the new money_holding_tier_band (+ the wallet band debited).
             yield return GesteDuPupitrePuisRelecture(c => client.UpgradeMoneyHoldingTier(buildingId, Token, c),
-                "Banque agrandie", "Impossible d'agrandir");
+                "Banque agrandie", "Impossible d'agrandir", debite: true);
         }
 
         /// <summary>money_holding action: deposit the chosen clean-cash amount (the TransferAmountCents) from the wallet into
@@ -1122,14 +1122,19 @@ namespace MafiaCleanCity.Operational
         /// est ignoré jusqu'à la fin de la relecture (« Commander » débite : deux touchers feraient deux commandes).
         /// ⚠️ Cuire et commander RENDENT cet itérateur, sans l'imbriquer : le drapeau se lève dans l'appel `StartCoroutine` du toucher.</summary>
         private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
-            string okPrefix, string errPrefix) => GesteDuPupitrePuisRelecture(call, o => LigneDAction(o, okPrefix, errPrefix));
+            string okPrefix, string errPrefix, bool debite = false) =>
+            GesteDuPupitrePuisRelecture(call, o => LigneDAction(o, okPrefix, errPrefix), debite);
 
         private IEnumerator GesteDuPupitrePuisRelecture(System.Func<System.Action<ActionOutcome>, IEnumerator> call,
-            System.Func<ActionOutcome, string> ligne)
+            System.Func<ActionOutcome, string> ligne, bool debite = false, bool gardeApres = false)
         {
-            if (gesteDuPupitreEnVol) yield break;
+            if (gesteDuPupitreEnVol || debite && DebitsGardes) yield break;
             gesteDuPupitreEnVol = true;
-            try { yield return AgirPuisRelire(call, ligne); }
+            try
+            {
+                yield return AgirPuisRelire(call, ligne);
+                if (gardeApres) ArmerLaGardeDesDebits();   // la fiche est redessinée
+            }
             finally { gesteDuPupitreEnVol = false; }
         }
 
@@ -1154,6 +1159,10 @@ namespace MafiaCleanCity.Operational
         public const float DelaiAvantDePayerLEntretien = 0.6f;
         private bool annonceDEntretienOuverte;
         private float annonceDEntretienOuverteA;
+        // Garde anti double toucher : après un redessin qui peut glisser un autre bouton sous le doigt, aucun geste qui débite pendant le délai.
+        private float gardeDesDebitsJusqua;
+        private bool DebitsGardes => Time.unscaledTime < gardeDesDebitsJusqua;
+        private void ArmerLaGardeDesDebits() => gardeDesDebitsJusqua = Time.unscaledTime + DelaiAvantDePayerLEntretien;
         /// <summary>Un geste qui agit est en cours (verrou commun aux gestes qui débitent).</summary>
         public bool GesteEnVol => gesteDuPupitreEnVol;
 
@@ -1184,7 +1193,7 @@ namespace MafiaCleanCity.Operational
         public IEnumerator FaireLEntretien(string id, BuildingCardDto affichee, bool maintenant)
         {
             if (maintenant && (!annonceDEntretienOuverte || Time.unscaledTime - annonceDEntretienOuverteA < DelaiAvantDePayerLEntretien)) yield break;
-            if (gesteDuPupitreEnVol) yield break;
+            if (gesteDuPupitreEnVol || DebitsGardes) yield break;
             gesteDuPupitreEnVol = true;
             try
             {
@@ -1372,8 +1381,15 @@ namespace MafiaCleanCity.Operational
             gesteDuPupitreEnVol = true;
             try
             {
+                bool entretienAvant = CurrentCard != null && MemeOffreDEntretien(CurrentCard, CurrentCard);
                 yield return LoadBuilding(id);
                 if (Destroyed || buildingId != id || !CardLoaded || CurrentCard == null) yield break;
+                // L'entretien apparu ou disparu a déplacé les boutons : rien ne s'ouvre, le joueur relit et retouche.
+                if (MemeOffreDEntretien(CurrentCard, CurrentCard) != entretienAvant)
+                {
+                    ArmerLaGardeDesDebits();
+                    yield break;
+                }
                 if (OffreLue(CurrentCard) != OffreDeMontee.Bouton
                     || SoldeInsuffisant(SoldeCents, CurrentCard.next_tier_upgrade_cost_cents)) yield break;   // la fiche redessinée le dit
                 annonceDEquipement = id;
@@ -1388,13 +1404,14 @@ namespace MafiaCleanCity.Operational
         {
             if (annonceDEquipement != id || buildingId != id
                 || Time.unscaledTime - annonceDEquipementOuverteA < DelaiAvantDePayerLEntretien) yield break;
-            if (gesteDuPupitreEnVol || !CardLoaded || OffreLue(CurrentCard) != OffreDeMontee.Bouton
+            if (gesteDuPupitreEnVol || DebitsGardes || !CardLoaded || OffreLue(CurrentCard) != OffreDeMontee.Bouton
                 || SoldeInsuffisant(SoldeCents, CurrentCard.next_tier_upgrade_cost_cents)) yield break;
             gesteDuPupitreEnVol = true;
             try
             {
                 annonceDEquipement = null;
                 yield return AgirPuisRelire(c => client.UpgradeEquipmentTier(id, Token, c), LigneDeMontee);
+                ArmerLaGardeDesDebits();   // la fiche redessinée peut mettre « Commander » sous le doigt
             }
             finally { gesteDuPupitreEnVol = false; }
         }

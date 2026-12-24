@@ -23,6 +23,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   M5  commander depuis l'annonce la laisse ouverte, et le solde tombé sous le prix éteint le bouton qui paie
     //   M6  les places à l'écran : « Pas maintenant » prend celle d'« Améliorer » ; l'entretien payé ferme l'annonce de montée
     //       ; l'annonce d'entretien affichée retire « Améliorer », « Pas maintenant » le rend
+    //   G   garde des débits : « Commander » arrivé sous le doigt après la montée ; entretien apparu ou disparu pendant la relecture
     // Contrôles positifs (NON joués) : lire `upgraded` ⇒ M3 rougit (« Amélioration lancée ») ; poster depuis le premier bouton ⇒ M3 rougit
     //   (0 POST) ; ignorer `hold` ⇒ M1 et M2 rougissent.
     [Category("FicheBatiment")]
@@ -178,11 +179,12 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private HttpListener ecouteur;
         private readonly List<string> recues = new List<string>();
-        private volatile string servie, feuServi, approServi, holdServi, soldeServi, soldeApresCommande, corpsDuPaiement;
+        private volatile string servie, feuServi, approServi, holdServi, soldeServi, soldeApresCommande, corpsDuPaiement, champsApresPaiement;
         private volatile int codeDuPaiement, lenteurDeLecture;
 
         private const string Route = "/v1/operational/building/b";
         private const string Paiement = "POST " + Route + "/upgrade-equipment-tier";
+        private const string Commande = "POST /v1/operational/precursors/order";
         private const string PaiementDEntretien = "POST " + Route + "/schedule-maintenance";
 
         private static string Data(string json) => "{\"payload\":{\"data\":" + json + "}}";
@@ -195,7 +197,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private string Servir()
         {
             servie = Corps(); feuServi = "IDLE"; approServi = "SELF"; holdServi = null; soldeServi = "60000000"; soldeApresCommande = null;
-            codeDuPaiement = 200; lenteurDeLecture = 0;
+            codeDuPaiement = 200; lenteurDeLecture = 0; champsApresPaiement = "";
             corpsDuPaiement = Data("{\"upgrading\":true,\"upgrade_cost_cents\":\"" + Prix + "\",\"cash_cents_after\":\"10000000\"}");
             lock (recues) recues.Clear();
             LogAssert.ignoreFailingMessages = true;   // routes hors sujet en 503
@@ -239,13 +241,17 @@ namespace MafiaCleanCity.CityMap.Tests
                         case "GET /v1/economy/wallet":
                             corps = Data("{\"cash_cents\":\"" + soldeServi + "\",\"wallet_band\":\"FLUSH\"}");
                             break;
-                        case "POST /v1/operational/precursors/order":
+                        case Commande:
                             corps = Data("{\"order_id\":\"o-1\"}");
                             if (soldeApresCommande != null) soldeServi = soldeApresCommande;
                             break;
                         case Paiement:
                             code = codeDuPaiement; corps = corpsDuPaiement;
-                            if (code == 200) servie = Corps(etat: "IN_PROGRESS", jours: "");
+                            if (code == 200)
+                            {
+                                servie = Corps(etat: "IN_PROGRESS", jours: "", champs: champsApresPaiement);
+                                feuServi = "IDLE";   // le vrai back : la cuisson en cours est abandonnée
+                            }
                             break;
                         case PaiementDEntretien:
                             corps = Data("{\"scheduled\":true,\"cash_cents_after\":\"59880000\"}");
@@ -376,6 +382,7 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             BuildingCardController f = Fiche(Servir());
             servie = Corps(besoin: "NOW");
+            approServi = "DELEGATED";   // sans délégation, la phrase du lieutenant ne serait jamais écrite
             yield return Charger(f);
             yield return Toucher(f, Ouvrir);
             Assert.IsNotNull(LeBouton(f, Payer));
@@ -456,13 +463,10 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual(1, Recues(PaiementDEntretien), "précondition : en retard, ce toucher paie");
             Assert.IsNull(LeBouton(f, Payer), "l'annonce de montée est fermée");
 
-            Button dessous = f.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Action_"))
-                .SingleOrDefault(b => Place(b).Contains(placeDeLEntretien.center));
-            if (dessous != null)
-            {
-                dessous.onClick.Invoke();
-                yield return Attendre(f);
-            }
+            Button dessous = SousLeDoigt(f, placeDeLEntretien);
+            Assert.AreEqual("Action_" + Ouvrir, dessous?.name, "« Améliorer » descend à la place de l'entretien");
+            dessous.onClick.Invoke();
+            yield return Attendre(f);
             Assert.AreEqual(0, Recues(Paiement));
         }
 
@@ -482,6 +486,88 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(LeBouton(f, "faire_l_entretien_maintenant"));
             Assert.IsNotNull(LeBouton(f, Ouvrir));
             Assert.AreEqual(0, Recues(PaiementDEntretien), "pas en retard : rien n'est payé");
+            Assert.AreEqual(0, Recues(Paiement));
+        }
+
+        // ----- G (garde des débits)
+
+        private static Button SousLeDoigt(BuildingCardController f, Rect place) =>
+            f.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Action_"))
+                .SingleOrDefault(b => Place(b).Contains(place.center));
+
+        private const string Entretien = ",\"maintenance_cost_cents\":\"120000\",\"days_until_maintenance_due\":12";
+        private const string EntretienEnRetard =
+            ",\"maintenance_cost_cents\":\"120000\",\"days_until_maintenance_due\":-3,\"lapse_phase_bucket\":\"HARD\"";
+
+        private IEnumerator MonteePayee_LeSecondToucherNeCommandePas(bool entretienEncoreOffert)
+        {
+            BuildingCardController f = Fiche(Servir());
+            feuServi = "MID";
+            servie = Corps(champs: Entretien);
+            champsApresPaiement = entretienEncoreOffert ? Entretien : "";
+            yield return Charger(f);
+            yield return Toucher(f, Ouvrir);
+            yield return Delai();
+            Rect placeDePayer = Place(LeBouton(f, Payer));
+            yield return Toucher(f, Payer);
+            Assert.AreEqual(1, Recues(Paiement), "précondition : la montée est payée");
+            Assert.AreEqual(entretienEncoreOffert, LeBouton(f, "faire_l_entretien") != null, "précondition");
+
+            Button dessous = SousLeDoigt(f, placeDePayer);
+            Assert.IsNotNull(dessous, "anti-vacuité : un bouton est arrivé sous le doigt");
+            StringAssert.StartsWith("Action_commander_", dessous.name);
+            dessous.onClick.Invoke();
+            yield return Attendre(f);
+            Assert.AreEqual(0, Recues(Commande), "second toucher immédiat");
+
+            yield return Delai();
+            yield return Toucher(f, dessous.name.Substring("Action_".Length));
+            Assert.AreEqual(1, Recues(Commande), "après le délai");
+
+            yield return Toucher(f, "commander_thalmite");   // la commande redessine aussi : les lignes remontent
+            Assert.AreEqual(1, Recues(Commande), "aussitôt après une commande");
+        }
+
+        [UnityTest]
+        public IEnumerator G_MonteePayee_EntretienOffert_PasDeCommandeAussitot() => MonteePayee_LeSecondToucherNeCommandePas(true);
+
+        [UnityTest]
+        public IEnumerator G_MonteePayee_EntretienDisparu_PasDeCommandeAussitot() => MonteePayee_LeSecondToucherNeCommandePas(false);
+
+        [UnityTest]
+        public IEnumerator G_EntretienDisparuPendantLaRelecture_LAnnonceNeSOuvrePas()
+        {
+            BuildingCardController f = Fiche(Servir());
+            servie = Corps(champs: Entretien);
+            yield return Charger(f);
+            Assert.IsNotNull(LeBouton(f, "faire_l_entretien"), "précondition");
+            servie = Corps();
+            yield return Toucher(f, Ouvrir);
+            Assert.IsNull(LeBouton(f, Payer), "le bouton qui paie prendrait la place d'« Améliorer »");
+            Assert.IsNull(LeBouton(f, "faire_l_entretien"));
+
+            yield return Toucher(f, Ouvrir);
+            Assert.IsNotNull(LeBouton(f, Payer), "l'offre n'a plus changé : l'annonce s'ouvre");
+            Assert.AreEqual(0, Recues(Paiement));
+        }
+
+        [UnityTest]
+        public IEnumerator G_EntretienEnRetardApparuPendantLaRelecture_LeSecondToucherNePaiePas()
+        {
+            BuildingCardController f = Fiche(Servir());
+            yield return Charger(f);
+            Rect placeDOuvrir = Place(LeBouton(f, Ouvrir));
+            servie = Corps(champs: EntretienEnRetard);
+            yield return Toucher(f, Ouvrir);
+            Assert.IsNull(LeBouton(f, Payer), "l'annonce ne s'ouvre pas");
+
+            Assert.AreEqual("Action_faire_l_entretien", SousLeDoigt(f, placeDOuvrir)?.name, "précondition : sous le doigt, et il paierait");
+            yield return Toucher(f, "faire_l_entretien");
+            Assert.AreEqual(0, Recues(PaiementDEntretien), "second toucher immédiat");
+
+            yield return Delai();
+            yield return Toucher(f, "faire_l_entretien");
+            Assert.AreEqual(1, Recues(PaiementDEntretien), "après le délai");
             Assert.AreEqual(0, Recues(Paiement));
         }
 
