@@ -1,6 +1,10 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -24,7 +28,8 @@ namespace MafiaCleanCity.CityMap.Tests
     //   R2  le corps servi → le DTO (`harvest_stock`, ses deux types imbriqués)
     //   R3  la ligne « Récolte » : 0 / 1 / plusieurs destinations ⇒ phrase / nom / sélecteur, pousse ou non
     //   R4  serre pas en service : la ligne seule, ni « Planter », ni « Envoyer la récolte », ni phrase
-    //   ⚠️ Non couvert ici : l'envoi et la relecture réels (parcours back `recolte_utile` + créneau).
+    //   R5  par `LoadBuilding` (écouteur local) : fiche neuve ⇒ « Soigner » ; « Envoyer » tient le verrou contre « Soigner » et « Planter »
+    //   ⚠️ Non couvert ici : le back réel (parcours back `recolte_utile` + créneau).
     [Category("FicheBatiment")]
     public class SerrePlayModeTests
     {
@@ -37,6 +42,8 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             foreach (GameObject g in montes) if (g != null) Object.DestroyImmediate(g);
             montes.Clear();
+            if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
+            LogAssert.ignoreFailingMessages = false;
             I18nCatalog.Oublier();
         }
 
@@ -236,6 +243,103 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsFalse(chantier.PlantSelectorShown);
             Assert.IsNull(Trouver(chantier.transform, Envoyer));
             CollectionAssert.DoesNotContain(chantier.RenderedTexts, Phrase);
+        }
+
+        // ----- l'écouteur local (patron `FaireSortirPlayModeTests`) : `LoadBuilding` sans back
+
+        private HttpListener ecouteur;
+        private readonly List<string> recues = new List<string>();
+
+        private const string LectureDeLaFiche = "GET /v1/operational/building/b-serre";
+
+        private static string Data(string json) => "{\"payload\":{\"data\":" + json + "}}";
+        private string[] Recues() { lock (recues) return recues.ToArray(); }
+
+        private string DemarrerLeBack()
+        {
+            LogAssert.ignoreFailingMessages = true;   // les autres lectures de la fiche répondent 503
+            lock (recues) recues.Clear();
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            int port = ((IPEndPoint)l.LocalEndpoint).Port;
+            l.Stop();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            ecouteur.Start();
+            Ecouter();
+            return "http://127.0.0.1:" + port;
+        }
+
+        private void Ecouter()
+        {
+            if (ecouteur == null || !ecouteur.IsListening) return;
+            try { ecouteur.BeginGetContext(Recu, null); } catch (Exception) { }
+        }
+
+        private void Recu(IAsyncResult ar)   // hors du fil principal : rien d'Unity ici
+        {
+            try
+            {
+                HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath, corps;
+                using (var lecteur = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) corps = lecteur.ReadToEnd();
+                lock (recues) recues.Add(corps.Length > 0 ? route + " " + corps : route);
+                int statut = 200;
+                string reponse;
+                switch (route)
+                {
+                    case LectureDeLaFiche:
+                        reponse = Data("{\"building\":\"b-serre\",\"setup_state\":\"OPERATIONAL\",\"operational\":true,"
+                            + "\"operational_type\":\"grow_house\",\"grow_session\":\"g-1\",\"harvest_stock\":[]}");
+                        break;
+                    case "GET /v1/operational/grow-session/g-1":
+                        reponse = Data("{\"grow_session\":\"g-1\",\"grow_stage_band\":\"MID\",\"husbandry_band\":\"ON_TRACK\",\"tend_due\":true}");
+                        break;
+                    case "POST /v1/operational/grow-house/b-serre/send-harvest":
+                        reponse = Data("{\"precursor_type\":\"LULL_RESIN\",\"to_building_id\":\"b-a\",\"stock_band\":\"LOW\"}");
+                        break;
+                    default: statut = 503; reponse = ""; break;
+                }
+                byte[] octets = System.Text.Encoding.UTF8.GetBytes(reponse);
+                ctx.Response.StatusCode = statut;
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                ctx.Response.Close();
+            }
+            catch (Exception) { return; }
+            Ecouter();
+        }
+
+        [UnityTest]
+        public IEnumerator R5_ParLoadBuilding_SoignerALaReouverture_EtUnSeulGesteALaFois()
+        {
+            string url = DemarrerLeBack();
+            BuildingCardController fiche = FicheNue();   // neuve : rien en mémoire
+            fiche.enabled = false;
+            fiche.SetBaseUrl(url);
+            Assert.IsNull(fiche.GrowSessionId);
+
+            yield return fiche.LoadBuilding("b-serre");
+            yield return null;
+            Assert.AreEqual("g-1", fiche.GrowSessionId, "la pousse servie par la fiche est suivie");
+            Assert.IsTrue(fiche.TendButtonShown);
+            Assert.IsNotNull(Trouver(fiche.transform, "Action_soigner_la_culture"), "« Soigner » est là à la réouverture");
+
+            fiche.StartCoroutine(fiche.SendHarvest("b-a"));
+            fiche.StartCoroutine(fiche.Tend());
+            fiche.StartCoroutine(fiche.Plant());
+            float limite = Time.realtimeSinceStartup + 15f;
+            while ((Recues().Count(r => r == LectureDeLaFiche) < 2 || !fiche.CardLoaded) && Time.realtimeSinceStartup < limite)
+                yield return null;
+            for (int i = 0; i < 3; i++) yield return null;   // la phrase reposée, le verrou rendu
+            Assert.IsTrue(fiche.CardLoaded, "la relecture est allée au bout");
+            CollectionAssert.Contains(fiche.RenderedTexts, "Récolte livrée.");
+            CollectionAssert.AreEqual(
+                new[] { "POST /v1/operational/grow-house/b-serre/send-harvest {\"to_building_id\":\"b-a\"}" },
+                Recues().Where(r => r.StartsWith("POST ")).ToArray(), "un seul geste part, avec ce corps exact");
+
+            yield return fiche.Tend();   // le verrou est rendu
+            Assert.IsTrue(Recues().Any(r => r.StartsWith("POST /v1/operational/grow-session/g-1/tend")), "« Soigner » repart après l'envoi");
         }
     }
 }

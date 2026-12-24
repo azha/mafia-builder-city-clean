@@ -348,7 +348,7 @@ namespace MafiaCleanCity.Operational
 
             // ② lot 1 : un bâtiment qui cuit lit deux routes de plus — la cuisson et l'étagère. Seulement pour un type qui cuisine
             // (tranché (a) du 23/09) : pour les autres, les deux routes répondraient 404 et on ne les appelle pas.
-            yield return RefreshPupitre(id, CurrentCard.operational_type);
+            yield return RefreshPupitre(id, CurrentCard?.operational_type);   // nul : une autre relecture est partie
 
             // ② (f2 26/09) : une façade lit la planque la plus chargée de SON quartier — le geste « Blanchir » n'existe que si elle
             // tient de quoi blanchir. Pour les autres types, rien n'est lu.
@@ -358,14 +358,15 @@ namespace MafiaCleanCity.Operational
             if (Destroyed) yield break;
 
             // Phase-3 vector #3 (grow_house): also fetch the active grow's qualitative projection (grow_stage_band +
-            // husbandry_band + tend_due) when a grow_session is tracked for this grow_house (set on Plant or by a test).
+            // husbandry_band + tend_due) when a grow_session is tracked for this grow_house (celui que la fiche sert —
+            // `AccorderLaPousse` ; à défaut, celui posé par Plant).
             // A non-grow_house card, or a grow_house with no tracked grow, leaves CurrentGrow null → no grow rows render.
             // The grow projection is grow_session-scoped; the building's raid-risk band is read off THIS card (raid_risk).
             yield return RefreshGrow();
 
             // RefreshWalletBand + RefreshStorage + RefreshGrow are further network round-trips; re-check the guard
             // before rendering so a teardown that landed mid-load no-ops instead of hitting dead UI.
-            if (Destroyed) yield break;
+            if (Destroyed || CurrentCard == null) yield break;   // nul : la relecture partie entre-temps rendra la sienne
 
             CardLoaded = true;
             Render(CurrentCard);
@@ -679,17 +680,24 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>grow_house action: plant the selected growable precursor (the cultivation PLANT action — debits a
         /// cheap seed cost server-side). On success the new grow_session id is tracked + its projection refreshed → the
-        /// grow surface appears (EARLY, WITHERED, tend_due) and the card re-renders.</summary>
+        /// grow surface appears (EARLY, WITHERED, tend_due) and the card re-renders.
+        /// Même verrou que « Envoyer » : un geste touché pendant qu'un autre se relit est ignoré.</summary>
         public IEnumerator Plant()
         {
-            yield return RunAction(c => client.Plant(buildingId, SelectedPrecursor, Token, c),
-                "Planté", "Impossible de planter");
-            // The Post parser returns the new grow_session_id (the uuid) as ResultId on success → track it so the
-            // grow surface (the grow_session-scoped projection) loads on the re-render below.
-            if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
-                GrowSessionId = LastActionOutcome.ResultId;
-            // Re-load the card so the grow surface (the projection-derived bands) is fetched + rendered.
-            yield return LoadBuilding(buildingId);
+            if (gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return RunAction(c => client.Plant(buildingId, SelectedPrecursor, Token, c),
+                    "Planté", "Impossible de planter");
+                // The Post parser returns the new grow_session_id (the uuid) as ResultId on success → track it so the
+                // grow surface (the grow_session-scoped projection) loads on the re-render below.
+                if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
+                    GrowSessionId = LastActionOutcome.ResultId;
+                // Re-load the card so the grow surface (the projection-derived bands) is fetched + rendered.
+                yield return LoadBuilding(buildingId);
+            }
+            finally { gesteDuPupitreEnVol = false; }
         }
 
         /// <summary>grow_house action: tend the tracked in-progress grow_session (husbandry lever B — one tend per stage,
@@ -697,11 +705,16 @@ namespace MafiaCleanCity.Operational
         /// re-loaded so the projection-derived bands reflect it.</summary>
         public IEnumerator Tend()
         {
-            if (string.IsNullOrEmpty(GrowSessionId)) yield break;
-            yield return RunAction(c => client.Tend(GrowSessionId, Token, c),
-                "Culture soignée", "Impossible de soigner la culture");
-            // Re-load the card so the grow surface reflects the new husbandry_band + tend_due (server-authoritative).
-            yield return LoadBuilding(buildingId);
+            if (string.IsNullOrEmpty(GrowSessionId) || gesteDuPupitreEnVol) yield break;
+            gesteDuPupitreEnVol = true;
+            try
+            {
+                yield return RunAction(c => client.Tend(GrowSessionId, Token, c),
+                    "Culture soignée", "Impossible de soigner la culture");
+                // Re-load the card so the grow surface reflects the new husbandry_band + tend_due (server-authoritative).
+                yield return LoadBuilding(buildingId);
+            }
+            finally { gesteDuPupitreEnVol = false; }
         }
 
         /// <summary>Fetch the tracked grow_session's qualitative projection (grow_stage_band + husbandry_band + tend_due).
@@ -769,18 +782,18 @@ namespace MafiaCleanCity.Operational
                 }
                 else
                 {
-                    AddActionButton(rangee, "destination_precedente_" + culture, "‹", () => ChoisirLaDestination(card, culture, vers, rang - 1));
+                    AddActionButton(rangee, "destination_precedente_" + culture, "‹", () => ChoisirLaDestination(culture, vers, rang - 1));
                     AddNomDeDestination(rangee, culture, vers[rang]);
-                    AddActionButton(rangee, "destination_suivante_" + culture, "›", () => ChoisirLaDestination(card, culture, vers, rang + 1));
+                    AddActionButton(rangee, "destination_suivante_" + culture, "›", () => ChoisirLaDestination(culture, vers, rang + 1));
                     AddActionButton(actionBar, "envoyer_la_recolte_" + culture, envoyer, () => StartCoroutine(SendHarvest(destination)));
                 }
             }
         }
 
-        private void ChoisirLaDestination(BuildingCardDto card, string culture, HarvestDestinationDto[] vers, int rang)
+        private void ChoisirLaDestination(string culture, HarvestDestinationDto[] vers, int rang)
         {
             destinationChoisie[culture] = vers[(rang + vers.Length) % vers.Length].building;
-            BuildActions(card);
+            if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
         }
 
         private Transform NouvelleRangee(string nom)
@@ -1483,7 +1496,7 @@ namespace MafiaCleanCity.Operational
                             TrackText(hint, reason);
                         }
                     }
-                    else if (card.operational)
+                    else if (card.operational && string.IsNullOrEmpty(card.grow_session))   // occupée selon la fiche : pas de « Planter »
                     {
                         // Idle grow_house (no active grow) → the plant selector + Plant button.
                         PlantSelectorShown = true;
