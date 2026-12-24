@@ -101,6 +101,11 @@ namespace MafiaCleanCity.Operational
         /// de promotion ACTIF sur cette charge (confier OU reprendre refusés, 409 `promotion_lock_active`). Absent aujourd'hui ⇒ false,
         /// c'est-à-dire l'état d'avant ce champ : le serveur reste juge et son refus se dit en mots.</summary>
         public bool promotion_lock;
+
+        /// <summary>D4 (délégation sans acteur) — personne ne peut encore tenir cette charge à la place du joueur : elle ne se
+        /// propose pas, quelle que soit sa maîtrise. Clé de sens INVERSE exprès : absente, `JsonUtility` rend false, c'est-à-dire
+        /// l'écran d'avant ce champ. Elle ne touche pas la reprise d'une charge déjà confiée.</summary>
+        public bool not_delegable;
     }
 
     /// <summary>`successor` — le domaine qu'une graduation débloque. `substrate` vaut toujours
@@ -327,7 +332,7 @@ namespace MafiaCleanCity.Operational
     /// <summary>㉜ lot 3 — `payload.error.payload_vars` (protocol/envelope.ts:117), les variables SERVIES d'un refus.
     /// `category_id` : tous les 409 de la délégation (graduation.service.ts, promotion-lock.service.ts). `retry_scope` : le plafond
     /// (`next_session`, structural-decision-governor.service.ts:102). `reason` : DÉCLARÉ AVANT D'ÊTRE SERVI (forme G, annonce du back
-    /// du 23/09 : `not_self` · `not_delegated` · `promotion_lock_active` sur les 409 `RESOURCE_STATE_CONFLICT`) — absent aujourd'hui,
+    /// du 23/09 : `not_self` · `not_delegated` · `promotion_lock_active` · `no_actor` sur les 409 `RESOURCE_STATE_CONFLICT`) — absent aujourd'hui,
     /// `JsonUtility` le rend null et l'écran dit alors la phrase générique servie.</summary>
     [Serializable] public class ApiErreurVarsDto { public string reason; public string retry_scope; public int category_id; }
     [Serializable] public class ApiErreurPayload { public ApiErreurDto error; }

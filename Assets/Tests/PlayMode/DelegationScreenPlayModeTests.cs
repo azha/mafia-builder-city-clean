@@ -1164,6 +1164,102 @@ namespace MafiaCleanCity.Operational.Tests
             StringAssert.Contains("L’embauche", TexteDeLEcran());
         }
 
+        // ═══ Une charge que personne ne peut tenir (`not_delegable`, `no_actor`) ═══════════════
+
+        private const string CleVousLaFaites = "delegation.bloc.vous_la_faites";
+        private const string CleCertaines = "delegation.bloc.certaines_peuvent_etre_confiees_et_reprises_a_un_prix";
+        private const string CleNoActor = "delegation.refus.personne_ne_peut_encore_la_tenir_a_votre_place";
+        private const string Certaines = "Certaines peuvent être confiées — et reprises, à un prix.";
+        private const string Chacune = "Quatre choses. Chacune peut être confiée — et reprise, à un prix.";
+
+        /// <summary>Le corps BRUT, lu par le chemin réel : « sans la clé » ne se prouve pas avec un DTO C# à false.</summary>
+        private static GetMetaTaskCategoriesResponseDto CorpsBrut(string etat, string cleEnPlus) =>
+            DelegationClient.LireTaskCategories("{\"payload\":{\"data\":{\"task_categories\":[{\"category_key\":\"SUPPLY_SOURCING\","
+                + "\"category_id\":4,\"mastery_bucket\":\"ELIGIBLE\",\"progress_band\":\"HIGH\",\"delegation_state\":\"" + etat + "\""
+                + cleEnPlus + "}],\"delegated\":[]}}}");
+
+        private const string NonConfiable = ",\"not_delegable\":true";
+
+        private Button PlaqueTouchable() =>
+            Blocs("Plaque_SUPPLY_SOURCING").Single().Find("Touche")?.GetComponent<Button>();
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationND1_MureEtNonConfiable_NiPropose_NiCliquable_EtSansLaCleRienNeChange()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            var ecran = MonterEcran();
+            yield return null;
+
+            ecran.RendrePourTest(CorpsBrut("SELF", NonConfiable), UnLieutenant, jetonDepense: false);
+            yield return null;
+            string tout = TexteDeLEcran();
+            Assert.IsFalse(tout.Contains("prête à confier"), "personne ne la prendrait : elle n'est pas prête");
+            StringAssert.Contains("vous la faites", tout);
+            StringAssert.Contains(Certaines, tout, "« chacune peut être confiée » serait faux");
+            Assert.IsFalse(tout.Contains(Chacune));
+            Assert.IsNull(PlaqueTouchable(), "la plaque est inerte");
+            Assert.IsNull(GesteVivant(), "le geste du pied est éteint");
+
+            ecran.AllerA(DelegationScreenController.EtatEcran.Confier, "SUPPLY_SOURCING");
+            yield return null;
+            Assert.IsNull(GesteVivant(), "« La lui confier » n'est pas vivant non plus");
+            Assert.AreEqual("vous la faites", Precision());
+
+            ecran.AllerA(DelegationScreenController.EtatEcran.Tableau);
+            ecran.RendrePourTest(CorpsBrut("SELF", ""), UnLieutenant, jetonDepense: false);
+            yield return null;
+            tout = TexteDeLEcran();
+            StringAssert.Contains("prête à confier", tout, "sans la clé : l'écran d'aujourd'hui");
+            StringAssert.Contains(Chacune, tout);
+            Assert.IsFalse(tout.Contains(Certaines));
+            Assert.IsNotNull(PlaqueTouchable());
+            Assert.IsNotNull(GesteVivant());
+        }
+
+        /// <summary>Sans catalogue le repli masque une clé fausse : on sert une sentinelle sous la clé EXACTE.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationND2_LesDeuxMots_SontLusSousLeurCle()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+                { [CleVousLaFaites] = "MOT_VOUS", [CleCertaines] = "MOT_CERTAINES" });
+            var ecran = MonterEcran();
+            yield return null;
+            ecran.RendrePourTest(CorpsBrut("SELF", NonConfiable), UnLieutenant, jetonDepense: false);
+            yield return null;
+            StringAssert.Contains("MOT_VOUS", TexteDeLEcran());
+            StringAssert.Contains("MOT_CERTAINES", TexteDeLEcran());
+        }
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationND3_ConfieeEtNonConfiable_LaRepriseResteOuverte()
+        {
+            PoserLesMots();
+            var ecran = MonterEcran();
+            yield return null;
+            Tenir(ecran);
+            ecran.RendrePourTest(CorpsBrut("DELEGATED", NonConfiable), UnLieutenant, jetonDepense: false);
+            yield return null;
+            StringAssert.Contains("il la tient", TexteDeLEcran());
+            Button plaque = PlaqueTouchable();
+            Assert.IsNotNull(plaque, "une charge encore confiée garde sa reprise");
+
+            plaque.onClick.Invoke();
+            Assert.AreEqual(DelegationScreenController.EtatEcran.Reprendre, ecran.EtatCourant);
+            apercus.Last().ok(Apercu());
+            regles.Last().ok(Regles());
+            Assert.IsNotNull(GesteVivant(), "« La reprendre quand même » est vivant");
+        }
+
+        [Test, Category("EcranDelegation")]
+        public void EcranDelegationND4_LeRefusNoActor_DitSaPhrase()
+        {
+            var refus = Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict", "no actor", raison: "no_actor");
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            Assert.AreEqual("personne ne peut encore la tenir à votre place", DelegationScreenController.PhraseDeRefus(refus));
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { [CleNoActor] = "MOT_NO_ACTOR" });
+            Assert.AreEqual("MOT_NO_ACTOR", DelegationScreenController.PhraseDeRefus(refus), "lu sous la clé de la table 44");
+        }
+
         private static string TexteDeLEcran()
         {
             var sb = new System.Text.StringBuilder();

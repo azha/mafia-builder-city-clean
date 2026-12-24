@@ -506,8 +506,12 @@ namespace MafiaCleanCity.Operational
             else
             {
                 // m-73
-                EcrireTete("Ce que vous tenez encore vous-même",
-                           "Quatre choses. Chacune peut être confiée — et reprise, à un prix.");
+                string sous = "Quatre choses. Chacune peut être confiée — et reprise, à un prix.";
+                foreach (TaskCategoryRowDto r in rangs)
+                    if (r != null && r.not_delegable)   // « chacune » serait faux
+                        sous = MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.certaines_peuvent_etre_confiees_et_reprises_a_un_prix",
+                                                                   "Certaines peuvent être confiées — et reprises, à un prix.");
+                EcrireTete("Ce que vous tenez encore vous-même", sous);
             }
 
             ConstruireJeton(zoneCentrale, jetonDispo);
@@ -837,6 +841,7 @@ namespace MafiaCleanCity.Operational
                 case "not_self": return MafiaCleanCity.I18n.Libelle.De("delegation", "refus", "la charge n’est plus à vous");
                 case "not_delegated": return MafiaCleanCity.I18n.Libelle.De("delegation", "refus", "la charge n’est plus confiée");
                 case "promotion_lock_active": return MafiaCleanCity.I18n.Libelle.De("delegation", "refus", "un changement est déjà en cours sur cette charge");
+                case "no_actor": return MafiaCleanCity.I18n.Libelle.De("delegation", "refus", "personne ne peut encore la tenir à votre place");
                 default: return null;
             }
         }
@@ -859,9 +864,10 @@ namespace MafiaCleanCity.Operational
         private bool JetonDisponible => !JetonDepenseConnu || !JetonDepense;
 
         /// <summary>`mastery_bucket == "ELIGIBLE"` — le prédicat du serveur, pas une approximation :
-        /// la garde de `graduation.service.ts:225` évalue la MÊME fonction sur le MÊME score.</summary>
+        /// la garde de `graduation.service.ts:225` évalue la MÊME fonction sur le MÊME score. Une charge `not_delegable` n'est
+        /// jamais prête : personne ne la prendrait.</summary>
         private static bool EstPrete(TaskCategoryRowDto r) =>
-            r != null && r.delegation_state == "SELF" && r.mastery_bucket == "ELIGIBLE";
+            r != null && r.delegation_state == "SELF" && r.mastery_bucket == "ELIGIBLE" && !r.not_delegable;
 
         private static TaskCategoryRowDto PremierePrete(TaskCategoryRowDto[] rangs)
         {
@@ -940,6 +946,7 @@ namespace MafiaCleanCity.Operational
             if (!JetonDisponible) return "plus de décision aujourd’hui";
             if (visee == null) return "aucune charge visée";
             if (visee.delegation_state != "SELF") return "déjà confiée";
+            if (visee.not_delegable) return Lib("vous la faites");   // avant le verrou : lui passera, pas ceci
             if (visee.promotion_lock) return PhraseDeRaison("promotion_lock_active");   // ㉜ lot 3b : le verrou, dit AVANT l'appui
             return DelegationResolvers.PhraseDeMaitrise(visee.mastery_bucket);
         }
@@ -1325,6 +1332,7 @@ namespace MafiaCleanCity.Operational
                 if (r.recall_scar) return "repris une fois déjà";
                 return "il la tient";
             }
+            if (r.not_delegable) return Lib("vous la faites");   // ni maîtrise ni cicatrice : rien à annoncer
             if (r.recall_scar) return "vous l’avez reprise";
             if (r.recovery) return "vous rattrapez encore";
             return DelegationResolvers.PhraseDeMaitrise(r.mastery_bucket);
