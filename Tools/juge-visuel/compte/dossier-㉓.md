@@ -96,13 +96,19 @@
 
 | # | écart | pourquoi consigné |
 |---|---|---|
-| C1 | « DERRIÈRE LA VITRE / Bientôt » là où le cadre 99 écrit « PRIX DU MAGASIN » | le magasin n'est pas branché (`NullIapReceiptVerifier`) ; le juge du 07/10 : « cohérent avec l'état » ; la forme `.etiq.magasin` est reprise, les mots restent ceux servis |
+| C1 | « DERRIÈRE LA VITRE / Bientôt » là où le cadre 99 écrit « PRIX DU MAGASIN » | le magasin n'est pas branché (`NullIapReceiptVerifier`) ; le juge du 07/10 : « cohérent avec l'état » ; la forme `.etiq.magasin` est reprise, les mots restent ceux servis. Voir « Décisions du 24/12 (design vitrine) » |
 | C2 | « donne 100 Marks » là où le cadre écrit « + 100 Marks » | la clé `boutique.bloc.donne_n_marks` est SERVIE : la valeur servie s'affiche ; la forme `.accorde` (or, gras, 7 px) est reprise |
 | C3 | le montant de l'étiquette dit « 50 Marks » là où le cadre met « 50 » + le jeton | gabarit ICU servi (`n_marks`), pas de clé pour le seul nombre |
-| C4 | pas de sous-titre anglais `.en` sous le nom | aucune source servie ; le juge du 07/10 l'a compté POUR le client |
+| C4 | pas de sous-titre anglais `.en` sous le nom | aucune source servie ; le juge du 07/10 l'a compté POUR le client. Voir « Décisions du 24/12 (design vitrine) » |
 | C5 | dégradés (plaque de carte, comptoir OK ; pièces : disque radial or→or sombre au lieu du dégradé `#lai` ; vitre OK) et les deux reflets `.reflet` de la vitre | nuances de rendu |
 | C6 | « MARKS » en petites capitales grises à côté du nombre dans la pastille du solde | un seul texte servi « 50 Marks », 13 px crème |
 | C7 | la pastille du solde reste crème à 0 Mark (le client la peignait braise) | le cadre 100 la montre crème : suivi |
+
+## Décisions du 24/12 (design vitrine)
+
+> - **Aucun nom anglais sous le nom**, contre les cadres 98 à 100 : c'est le nom interne servi (S3-6 / O16, F9). Annule 23-B2. Cartes donc plus basses que la référence. Ni à remettre, ni à compter en écart.
+> - **Extras sans effet : « DERRIÈRE LA VITRE / Bientôt »**, sans prix ni refus, contre les cadres 98 et 100 (ruling user Q5/D24). Ni à remettre, ni à compter en écart.
+> - **Wexler muet, nom et rôle seuls**, quand rien n'est à vendre. Ce n'est pas une réplique manquante.
 
 ## Ce que ce dossier ne fournit pas
 
