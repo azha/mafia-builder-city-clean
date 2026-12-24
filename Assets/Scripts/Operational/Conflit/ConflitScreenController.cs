@@ -745,8 +745,9 @@ namespace MafiaCleanCity.Operational
             TrackText(libelle.text);
         }
 
-        /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 4,2 (≈ 15 px sur 1080) ; sous ce corps, l'élision prend le relais. MESURÉ au rejeu du 21/12 : la plus longue ligne servie
-        /// (« ils partent en morceaux · rien ne bouge », 542 px à 6,4) ne tient dans les ~397 px d'`Identite` qu'à ≈ 4,5 css — le plancher de 5 l'élidait (« …rien ne b… »). TD-1407 : corps petit, l'atelier doit donner un emplacement/des mots plus courts.</summary>
+        /// <summary>Plancher (px CSS de la maquette) de la réduction de la ligne rival : 6,4 → 4,2 (≈ 15 px sur 1080) ; sous ce corps, l'élision prend le relais. CALCULÉ le 24/12 (métriques
+        /// de la police, NON rendu), compte non flexible : la plus longue ligne (« leur approvisionnement faiblit · rien ne bouge », ≈ 627 unités à 6,4) demande ≈ 4,8 css dans les ≈ 484 d'`Identite`,
+        /// hors famille choisie (le badge « En cours » prend sa place, l'élision y reste possible). TD-1407 : corps petit, l'atelier doit donner un emplacement/des mots plus courts.</summary>
         private const float CssLigneRivalMin = 4.2f;
 
         private bool aAjusterLesRivaux;
@@ -910,6 +911,9 @@ namespace MafiaCleanCity.Operational
                 vl.childControlWidth = true; vl.childControlHeight = true;
                 vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
                 vl.childAlignment = TextAnchor.MiddleRight;
+                // `childForceExpandWidth` donne au compte une largeur flexible de 1 : il prenait la moitié de l'espace libre (du vide à sa gauche) et la
+                // ligne rival d'`Identite` s'élidait. Le `LayoutElement` prime (priorité 1) : le compte prend sa préférée, `Identite` tout le reste.
+                AddLayoutElement(bloc, flexibleWidth: 0);
 
                 // Cadres 59-61, arbitrage de l'orchestrateur (23/09) : on compte les envois RENTRÉS (`resolved`) — un envoi
                 // `scheduled` n'y est pas encore allé. À 0, la seule ligne « on ne les a pas croisés » ; l'ICU `fois_chez_eux`
@@ -1672,7 +1676,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>`behavioral_indicator` (SLUG servi, D3) → le mot de la famille — clé `conflit.rival.indicateur.<slug>` (forme `ParValeur`, servie
-        /// depuis le back 11b84b7f) ; repli = le FR de la spec §6. Un slug hors des 5 (`unknown_<v>`) ⇒ repli VIDE : jamais la valeur machine.</summary>
+        /// depuis le back 11b84b7f) ; repli = le FR de la spec §6, sauf `supply_lines_thin` : le mot de la branche back `lot/mots-b1-0-p2d` (la spec §6 porte encore l'ancien). Un slug hors des 5 (`unknown_<v>`) ⇒ repli VIDE : jamais la valeur machine.</summary>
         public static string IndicateurRival(string slug)
         {
             string repli;

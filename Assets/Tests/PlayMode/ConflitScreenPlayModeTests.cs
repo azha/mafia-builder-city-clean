@@ -1362,8 +1362,8 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>㉙-1 (juge visuel du 21/12) : la ligne rival tient sur UNE ligne, et le compte de droite (« Visites ») aussi — LU sur le rendu (`textInfo.lineCount`
-        /// après la mise en page), jamais sur un réglage. La maquette (cadres 59-66) a UNE ligne à droite sur les 4 cartes ; ce sont les deux familles aux lignes rival
-        /// les plus longues (tarcum, saltline) qui gonflaient la préférée d'`Identite` et faisaient rogner le compte à 2 lignes. Les mots servis sont intacts (rien d'élidé).
+        /// après la mise en page), jamais sur un réglage. La maquette (cadres 59-66) a UNE ligne à droite sur les 4 cartes ; au juge du 21/12, les lignes
+        /// rival longues gonflaient la préférée d'`Identite` et faisaient rogner le compte à 2 lignes. Les mots servis sont intacts (rien d'élidé).
         /// Contrôle positif de l'instrument : le même texte, dans une boîte étroite qui ENVELOPPE, se lit sur ≥ 2 lignes.</summary>
         [UnityTest]
         public IEnumerator EcranConflitRivaux_LaLigneRivalEtLeCompteDeDroite_TiennentChacunSurUneLigne()
@@ -1403,6 +1403,44 @@ namespace MafiaCleanCity.Operational.Tests
             tmp.ForceMeshUpdate();
             Assert.GreaterOrEqual(tmp.textInfo.lineCount, 2, "contrôle positif : l'instrument sait compter une ligne qui enveloppe");
             Object.Destroy(controle);
+        }
+
+        /// <summary>Le mot le plus long de l'indicateur (`supply_lines_thin`) est indépendant de la tension et vaut pour les 4 familles : les 12 couples tiennent
+        /// sur UNE ligne, sans élision, et le compte de droite (sa phrase la plus longue : aucun envoi rentré) aussi. Aucune famille choisie.</summary>
+        [UnityTest]
+        public IEnumerator EcranConflitRivaux_ApprovisionnementQuiFaiblit_TientSurUneLigne_QuatreFamillesTroisTensions()
+        {
+            var ecran = MonterEcran();
+            foreach (string bande in new[] { "silent", "mounting", "crushing" })
+            {
+                var rangees = new List<RivalRowDto>();
+                foreach (string cle in ConflitResolvers.DomaineFamilles) rangees.Add(Rangee(cle, "supply_lines_thin", bande));
+                ecran.RendrePourTest(
+                    new GetLieutenantsResponseDto { lieutenants = new LieutenantRowDto[0] },
+                    new GetEngagementsResponseDto { engagements = new EngagementDto[0] },
+                    new GetRivauxResponseDto { rivals = rangees.ToArray() });
+                yield return null;   // les rangées du rendu précédent sont détruites en fin de frame
+                Canvas.ForceUpdateCanvases();
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)RacineEcran().transform);
+                Canvas.ForceUpdateCanvases();
+                yield return null;
+                yield return null;   // la seconde passe d'`AjusterLesLignesRival`
+
+                foreach (RivalRowDto rangee in rangees)
+                {
+                    string cas = rangee.rival_key + " / " + bande;
+                    Transform famille = RacineEcran().transform.Find("Corps/Contenu/Table/Famille_" + rangee.rival_key);
+                    Assert.IsNotNull(famille, cas + " : rangée introuvable");
+                    TextMeshProUGUI rival = famille.Find("Identite/Rival").GetComponent<TextMeshProUGUI>();
+                    TextMeshProUGUI visites = famille.Find("Compte/Visites").GetComponent<TextMeshProUGUI>();
+                    rival.ForceMeshUpdate();
+                    visites.ForceMeshUpdate();
+                    Assert.AreEqual(ConflitResolvers.LigneRival(rangee), rival.text, cas + " : la ligne mesurée est celle du couple");
+                    Assert.AreEqual(1, rival.textInfo.lineCount, cas + " : la ligne rival « " + rival.text + " » doit tenir sur UNE ligne");
+                    Assert.IsFalse(rival.isTextTruncated, cas + " : la ligne rival tient en entier (« " + rival.text + " »)");
+                    Assert.AreEqual(1, visites.textInfo.lineCount, cas + " : le compte de droite (« " + visites.text + " ») reste sur UNE ligne");
+                }
+            }
         }
 
         /// <summary>Silence honnête : route muette (rivaux null) ⇒ AUCUNE ligne rival, sur les 4 familles, et le reste de la table est
