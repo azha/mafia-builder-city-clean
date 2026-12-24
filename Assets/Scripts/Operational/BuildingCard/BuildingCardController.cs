@@ -753,6 +753,82 @@ namespace MafiaCleanCity.Operational
             yield return RefreshAppointment();
         }
 
+        // --------------------------------------------- Ash : montrer la vente (design Ash §4.2)
+
+        private string rendezVousReplie;   // l'id du rendez-vous ENCORE PRIS que « Revenir au labo » a replié
+
+        /// <summary>Le rendez-vous suivi ouvre l'écrin : tous, sauf un rendez-vous encore pris qui a été replié. L'état replié tient à
+        /// son id : expiré, ou remplacé par un autre, l'écrin se rouvre.</summary>
+        private bool EcrinOuvert() => CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status)
+            && !(CurrentAppointment.status == "SCHEDULED" && rendezVousReplie != null && CurrentAppointment.appointment_id == rendezVousReplie);
+
+        private AshVenueOfferDto LieuDAsh(string batiment) => CurrentVentesAsh?.venues == null ? null
+            : System.Array.Find(CurrentVentesAsh.venues, v => v != null && v.glass_venue_building_id == batiment);
+
+        /// <summary>La liste est lue et ce labo n'y est pas : le client de l'Ash n'y vient pas. Liste non lue : on n'en sait rien.</summary>
+        private bool LaboHorsDuVerre(string batiment) => CurrentVentesAsh?.venues != null && LieuDAsh(batiment) == null;
+
+        public static string PhraseDOffre(string montant) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_offre", "Le client du Verre offre {montant} pour tout l’Ash d’ici.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+
+        public static string PhraseVenteEncaissee(string montant) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_encaissee", "Le client a payé {montant}.",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } }, "montant");
+
+        public static string PhraseHorsDuVerre(string[] quartiers) =>
+            MafiaCleanCity.I18n.Libelle.GabaritExigeant("building.bloc.vente_ash_ailleurs",
+                "Le client de l’Ash ne vient pas dans ce quartier. Seulement ici\u00A0: {quartiers}.",
+                new System.Collections.Generic.Dictionary<string, string> { { "quartiers", string.Join(", ", quartiers ?? new string[0]) } }, "quartiers");
+
+        /// <summary>Le bloc de vente du labo d'Ash. Un geste n'existe qu'avec son montant servi, et dans un lieu que la liste nomme.</summary>
+        private void AddBlocDeVente(BuildingCardDto card)
+        {
+            string statut = CurrentAppointment?.status;
+            if (statut == "HONORED" && CurrentAppointment.payout_cents > 0)   // 0 = absent : aucune ligne
+            {
+                string recu = MafiaCleanCity.Shell.Argent.Servi(CurrentAppointment.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (recu != null) AddLigneDuGeste("Bloc", PhraseVenteEncaissee(recu));
+            }
+            if (CurrentVentesAsh?.venues == null)
+            {
+                AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_prix_indisponible",
+                    "Le prix du client n’est pas arrivé. Pas de rendez-vous sans prix."));
+                return;
+            }
+            AshVenueOfferDto lieu = LieuDAsh(card.building);
+            if (lieu == null)
+            {
+                AddLigneDuGeste("Bloc", PhraseHorsDuVerre(CurrentVentesAsh.glass_district_names));
+                return;
+            }
+            bool pris = statut == "SCHEDULED";
+            // terminé, ou suivi mais non lu : aucun geste
+            if (!pris && (CurrentAppointment != null || !string.IsNullOrEmpty(AppointmentId))) return;
+            string offre = MafiaCleanCity.Shell.Argent.Servi(lieu.sale_quote_cents);
+            if (offre == null)
+            {
+                if (pris && string.IsNullOrEmpty(lieu.sale_quote_cents))
+                    AddLigneDuGeste("Bloc", MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_plus_de_stock", "Il n’y a plus d’Ash à vendre ici."));
+                return;
+            }
+            AddLigneDuGeste("Bloc", PhraseDOffre(offre));
+            string lieuDuRendezVous = card.building;
+            HabillerLeGeste(pris
+                ? AddActionButton(actionBar, "honorer_le_rendez_vous", Cle("bloc", "Honorer le rendez-vous"), () => StartCoroutine(HonorAppointment()))
+                : AddActionButton(actionBar, "prendre_rendez_vous", Cle("action", "Prendre rendez-vous"), () => StartCoroutine(BookAppointment(lieuDuRendezVous))));
+        }
+
+        /// <summary>« Revenir au labo » : un rendez-vous encore pris est replié (la fiche ordinaire garde son montant et « Honorer ») ;
+        /// un rendez-vous terminé est oublié.</summary>
+        public void RevenirAuLabo()
+        {
+            if (gesteDuPupitreEnVol) return;
+            if (CurrentAppointment?.status == "SCHEDULED") rendezVousReplie = CurrentAppointment.appointment_id;
+            else { AppointmentId = null; CurrentAppointment = null; }
+            if (CurrentCard != null) Render(CurrentCard);
+        }
+
         // --------------------------------------------- grow_house cultivation actions (Phase-3 vector #3)
 
         /// <summary>Set the growable precursor the next Plant will use (verdant_root_extract | lull_resin | glass_lily).
@@ -1171,8 +1247,7 @@ namespace MafiaCleanCity.Operational
             TrackText(titleText, titleText.text);
             TrackText(typeText, typeText.text);
 
-            bool ecrinAshActif = card.operational_type == "specialized_lab"
-                && CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status);
+            bool ecrinAshActif = card.operational_type == "specialized_lab" && EcrinOuvert();
             bool pupitreActif = !ecrinAshActif && APupitre(card.operational_type) && CurrentLab != null;
 
             // Status rows — each line: glyph (shape) + label + qualitative band value.
@@ -1259,7 +1334,7 @@ namespace MafiaCleanCity.Operational
             PurityBandShown = false;
             if (card.operational_type == "specialized_lab")
             {
-                bool rendezVousAsh = CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status);
+                bool rendezVousAsh = ecrinAshActif;
                 Transform parentAsh = statusRows;
                 if (rendezVousAsh)
                 {
@@ -1467,8 +1542,7 @@ namespace MafiaCleanCity.Operational
             for (int i = actionBar.childCount - 1; i >= 0; i--)
                 Object.Destroy(actionBar.GetChild(i).gameObject);
 
-            bool pupitreFocal = APupitre(card.operational_type) && CurrentLab != null
-                && (CurrentAppointment == null || string.IsNullOrEmpty(CurrentAppointment.status));
+            bool pupitreFocal = APupitre(card.operational_type) && CurrentLab != null && !EcrinOuvert();
             // Correctifs du 24/09 : AUCUN en-tête au-dessus des gestes. « LE PUPITRE » n'avait aucune source ; « ACTIONS » non plus :
             // l'atelier a vérifié les 146 cadres de la série 6, aucun ne porte ce mot (ordre de l'orchestrateur : retiré).
 
@@ -1489,13 +1563,12 @@ namespace MafiaCleanCity.Operational
             WithdrawActionShown = false;
 
             // L'écrin est un moment de vente, pas le pupitre du labo : on ne mélange pas agrandissement, cuisson et
-            // conversion avec le geste du rendez-vous. La fiche technique ordinaire revient dès qu'aucun rendez-vous
-            // n'est suivi. SCHEDULED porte son unique geste vivant ; HONORED / EXPIRED sont des états de lecture.
-            if (card.operational_type == "specialized_lab"
-                && CurrentAppointment != null && !string.IsNullOrEmpty(CurrentAppointment.status))
+            // conversion avec le geste du rendez-vous. La fiche technique ordinaire revient par « Revenir au labo » ; l'écrin porte le
+            // bloc de vente et ce retour.
+            if (card.operational_type == "specialized_lab" && EcrinOuvert())
             {
-                if (CurrentAppointment.status == "SCHEDULED")
-                    AddActionButton(actionBar, "honorer_le_rendez_vous", "Honorer le rendez-vous", () => StartCoroutine(HonorAppointment()));
+                AddBlocDeVente(card);
+                AddActionButton(actionBar, "revenir_au_labo", Cle("action", "Revenir au labo"), RevenirAuLabo);
                 AddActionStatus(10);
                 return;
             }
@@ -1607,10 +1680,8 @@ namespace MafiaCleanCity.Operational
                     AddGesteDuPupitre(card);
                     break;
                 case "specialized_lab":
+                    AddBlocDeVente(card);   // la vente d'abord (offre, ou rendez-vous replié), puis le pupitre — même pendant une cuisson
                     AddGesteDuPupitre(card);
-                    // Honor affordance — only when a SCHEDULED appointment is tracked for this lab (the Ash sale path).
-                    if (CurrentAppointment != null && CurrentAppointment.status == "SCHEDULED")
-                        AddActionButton(actionBar, "honorer_le_rendez_vous", "Honorer le rendez-vous", () => StartCoroutine(HonorAppointment()));
                     break;
                 case "front_shop":
                     // ⛔ ② (f2 26/09) : « Injecter » avait un geste VIDE — un bouton qui ne faisait rien. « Blanchir » vise la planque la plus
@@ -3091,7 +3162,11 @@ namespace MafiaCleanCity.Operational
                         "«\u00A0C’est tiré. Ça ne peut pas dormir ici — chaque nuit que ça reste, c’est une nuit de trop.\u00A0»"));
                     // L'Ash s'arrête ICI : le back l'enverrait au coin, où il ne se vend jamais.
                     if (ash)
-                        AddLigneDuGeste("Bloc", Cle("bloc", "Ça ne se vend pas dans la rue. On prend rendez-vous."));
+                    {
+                        // Hors du Verre, on ne prend pas rendez-vous : le bloc de vente dit où (Ash §4.2). Liste non lue : la ligne reste.
+                        if (!LaboHorsDuVerre(CurrentCard?.building))
+                            AddLigneDuGeste("Bloc", Cle("bloc", "Ça ne se vend pas dans la rue. On prend rendez-vous."));
+                    }
                     else if (EtatDesCoins == EtatCoins.Aucun)
                         AddLigneDuGeste("Bloc", Cle("bloc", "Vous n’avez pas de coin de vente où l’envoyer."));
                     else

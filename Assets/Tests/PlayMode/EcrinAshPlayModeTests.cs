@@ -1,8 +1,11 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
 using MafiaCleanCity.I18n;
 using MafiaCleanCity.Operational;
 using Object = UnityEngine.Object;
@@ -33,7 +36,11 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private static readonly string[] Payout6 = { "PENDING", "NONE", "MODEST", "FAIR", "STRONG", "PREMIUM" };   // ash-appointment.service.ts:53
 
-        private Transform Rendre(string statut, string gain, string palier = "REFINED", string purete = null)
+        private Transform Rendre(string statut, string gain, string palier = "REFINED", string purete = null,
+                                 AshAppointmentsDto ventes = null) => Monter(statut, gain, palier, purete, ventes).racine;
+
+        private (BuildingCardController fiche, Transform racine) Monter(string statut, string gain = "PENDING", string palier = "REFINED",
+                                 string purete = null, AshAppointmentsDto ventes = null, string feu = null)
         {
             var host = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));   // un Canvas À NOUS : aucun ne fuit
             montes.Add(host);
@@ -45,9 +52,22 @@ namespace MafiaCleanCity.CityMap.Tests
                 building = "b-ash", setup_state = "OPERATIONAL", cover_band = "WEAK", operational = true, operational_type = "specialized_lab",
                 structural_state = "OPERATIONAL", seized_amount = "NONE", repair_cost = "NONE", raid_risk = "LOW", lab_tier_band = palier,
             }, storage: purete == null ? null : new StorageDto { substance_type = "ASH", purity_band = purete },
-               rendezVous: statut == null ? null : new AppointmentDto { appointment_id = "a-1", status = statut, payout_band = gain });
-            return host.transform;
+               lab: feu == null ? null : new LabCookDto { building = "b-ash", substance_type = "ASH", cook_stage_band = feu },
+               rendezVous: statut == null ? null : new AppointmentDto { appointment_id = "a-1", status = statut, payout_band = gain },
+               ventes: ventes);
+            return (fiche, host.transform);
         }
+
+        // La liste des lieux : `lieu` (null : ce labo n'y est pas) et son offre ("" sans stock).
+        private static AshAppointmentsDto Ventes(string offre, string lieu = "b-ash") => new AshAppointmentsDto
+        {
+            glass_district_names = new[] { "Verre Un", "Verre Deux" },
+            venues = lieu == null ? new AshVenueOfferDto[0]
+                : new[] { new AshVenueOfferDto { glass_venue_building_id = lieu, appointment_id = "", sale_quote_cents = offre } },
+        };
+
+        private static string[] Blocs(Transform r) => r.GetComponentsInChildren<TextMeshProUGUI>(true).Where(t => t.name == "Bloc").Select(t => t.text).ToArray();
+        private static bool Vend(Transform r) => Trouver(r, "Action_honorer_le_rendez_vous") != null || Trouver(r, "Action_prendre_rendez_vous") != null;
 
         private static Transform Trouver(Transform r, string nom) => r.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == nom);
         private static string Texte(Transform r, string nom) => Trouver(r, nom)?.GetComponent<TextMeshProUGUI>().text;
@@ -148,8 +168,72 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotNull(Trouver(sansRendezVous, "Action_agrandir_le_labo"));
             Assert.IsNotNull(Trouver(sansRendezVous, "Action_ouvrir"));
 
-            Transform reserve = Rendre("SCHEDULED", "PENDING", "REFINED", "PURE");
-            Assert.IsNotNull(Trouver(reserve, "Action_honorer_le_rendez_vous"), "réservé : le seul geste de l'écrin est vivant");
+            Transform reserve = Rendre("SCHEDULED", "PENDING", "REFINED", "PURE", Ventes("12300"));
+            Assert.IsNotNull(Trouver(reserve, "Action_honorer_le_rendez_vous"), "réservé : l'écrin porte le geste de vente");
+        }
+
+        [Test]
+        public void E6_HorsDuVerre_EteintEtSansStock_LesQuartiersServisSontDits_SansGesteDeVente()
+        {
+            var (_, r) = Monter(null, ventes: Ventes("", lieu: null), feu: "IDLE");
+            string attendu = BuildingCardController.PhraseHorsDuVerre(new[] { "Verre Un", "Verre Deux" });
+            StringAssert.Contains("Verre Un, Verre Deux", attendu);
+            CollectionAssert.Contains(Blocs(r), attendu);
+            Assert.IsFalse(Vend(r), "un labo absent de `venues` ne montre aucun geste de vente");
+        }
+
+        [Test]
+        public void E7_SansMontant_AucunGesteDeVente_Et_CuissonEnCours_LaReservationResteOfferte()
+        {
+            foreach (AshAppointmentsDto sans in new[] { null, Ventes("") })
+                foreach (string statut in new[] { null, "SCHEDULED" })
+                    Assert.IsFalse(Vend(Rendre(statut, "PENDING", ventes: sans)), $"{statut ?? "aucun rendez-vous"} : pas de geste sans montant");
+            CollectionAssert.Contains(Blocs(Rendre(null, null)), "Le prix du client n’est pas arrivé. Pas de rendez-vous sans prix.");
+            CollectionAssert.Contains(Blocs(Rendre("SCHEDULED", "PENDING", ventes: Ventes(""))), "Il n’y a plus d’Ash à vendre ici.");
+
+            var (_, cuit) = Monter(null, ventes: Ventes("12300"), feu: "MID");
+            Assert.IsNotNull(Trouver(cuit, "Action_prendre_rendez_vous"));
+            CollectionAssert.Contains(Blocs(cuit), BuildingCardController.PhraseDOffre(MafiaCleanCity.Shell.Argent.Servi("12300")));
+        }
+
+        [UnityTest]
+        public IEnumerator E8_RevenirAuLabo_RendLePupitre_ReplieUnRendezVousPris_QuiSeRouvreExpire()
+        {
+            foreach (string statut in new[] { "SCHEDULED", "HONORED", "EXPIRED" })
+            {
+                var (fiche, r) = Monter(statut, ventes: Ventes("12300"), feu: "IDLE");
+                Assert.IsNull(Trouver(r, "Action_agrandir_le_labo"), $"{statut} : précondition, l'écrin");
+                Trouver(r, "Action_revenir_au_labo").GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                Assert.IsNull(Trouver(r, "EcrinAsh"), statut);
+                Assert.IsNotNull(Trouver(r, "Action_agrandir_le_labo"), $"{statut} : la fiche ordinaire et ses gestes reviennent");
+                Assert.AreEqual(statut == "SCHEDULED", Trouver(r, "Action_honorer_le_rendez_vous") != null, $"{statut} : replié, le geste reste");
+                Assert.AreEqual(statut != "SCHEDULED", fiche.CurrentAppointment == null, $"{statut} : un rendez-vous terminé est oublié");
+
+                if (statut != "SCHEDULED") continue;
+                fiche.CurrentAppointment.status = "EXPIRED";
+                fiche.SetRefiningPasses(1);   // redessine les gestes
+                yield return null;
+                Assert.IsNotNull(Trouver(r, "Action_revenir_au_labo"), "expiré : l'écrin se rouvre");
+            }
+        }
+
+        [Test]
+        public void E9_CatalogueAnglais_LesGestesEtLOffreSortentEnAnglais()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["building.action.prendre_rendez_vous"] = "Book an appointment",
+                ["building.bloc.honorer_le_rendez_vous"] = "Honour the appointment",
+                ["building.action.revenir_au_labo"] = "Back to the lab",
+                ["building.bloc.vente_ash_offre"] = "The Glass client offers {montant} for all the Ash here.",
+            });
+            Transform libre = Rendre(null, null, ventes: Ventes("12300"));
+            Assert.AreEqual("Book an appointment", Trouver(libre, "Action_prendre_rendez_vous").GetComponentInChildren<TextMeshProUGUI>(true).text);
+            StringAssert.StartsWith("The Glass client offers ", Blocs(libre).First());
+            Transform pris = Rendre("SCHEDULED", "PENDING", ventes: Ventes("12300"));
+            Assert.AreEqual("Honour the appointment", Trouver(pris, "Action_honorer_le_rendez_vous").GetComponentInChildren<TextMeshProUGUI>(true).text);
+            Assert.AreEqual("Back to the lab", Trouver(pris, "Action_revenir_au_labo").GetComponentInChildren<TextMeshProUGUI>(true).text);
         }
     }
 }

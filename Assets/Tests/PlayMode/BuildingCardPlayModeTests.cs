@@ -225,6 +225,11 @@ namespace MafiaCleanCity.Operational.Tests
                 || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents)
                 || EstLeDevis(t, BuildingCardController.LibelleEntretien, carte.maintenance_cost_cents)
                 || EstLeDevis(t, BuildingCardController.LibelleEntretienMaintenant, carte.maintenance_cost_cents))) return true;
+            // Ash : l'offre de la liste et le montant reçu, par égalité avec la phrase composée
+            if (fiche.CurrentVentesAsh?.venues != null && fiche.CurrentVentesAsh.venues.Any(v =>
+                    MafiaCleanCity.Shell.Argent.Servi(v.sale_quote_cents) is string offre && t == BuildingCardController.PhraseDOffre(offre))) return true;
+            if (MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentAppointment?.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture)) is string paye
+                && t == BuildingCardController.PhraseVenteEncaissee(paye)) return true;
             ActionOutcome o = fiche.LastActionOutcome;
             return o != null && o.Ok && o.SoldeApresCents != null
                 && (t == BuildingCardController.LigneDeCommande(o)

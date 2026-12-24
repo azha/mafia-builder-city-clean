@@ -158,10 +158,14 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.PurityBandShown, "the purity-band row is shown for a cooked Ash batch");
 
             // Ash §4.1 : `LoadBuilding` retrouve seul le rendez-vous semé, et l'écrin prend la place du pupitre. La suite porte sur la
-            // fiche ordinaire : les MÊMES données lues, rendues sans rendez-vous.
-            controller.RendrePourTest(card, storage, controller.CurrentLab, controller.CurrentPrecursors, controller.CurrentGrow,
-                controller.CurrentTaskCategories, rendezVous: null, lieutenant: controller.CurrentLieutenant,
-                solde: controller.SoldeCents, ventes: controller.CurrentVentesAsh);
+            // fiche ordinaire : quand l'écrin est là, « Revenir au labo » la rend. (Semé déjà honoré par le test voisin : pas d'écrin.)
+            if (controller.CurrentAppointment != null)
+            {
+                Button revenir = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name == "Action_revenir_au_labo");
+                Assert.IsNotNull(revenir, "l'écrin porte « Revenir au labo »");
+                revenir.onClick.Invoke();
+                yield return null;
+            }
             var texts = controller.RenderedTexts;
             // ② lot 5 : « L’atelier » (D14, clé `building.row.taille_du_labo` inchangée) et les mots servis des paliers (« amélioré »).
             Assert.IsTrue(texts.Any(t => t == "L’atelier"), "lab-tier row label rendered");
