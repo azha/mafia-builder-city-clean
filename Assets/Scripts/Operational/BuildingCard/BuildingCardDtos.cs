@@ -291,12 +291,14 @@ namespace MafiaCleanCity.Operational
 
     // POST /v1/operational/building/:id/repair → { repairing: bool } (Phase-2b). NOTE: verify this shape
     // against the live repair response via curl before trusting it (contract-capture discipline).
-    [Serializable] public class MaintenanceResultDto { public bool scheduled; }
-    [Serializable] public class MaintenanceEnvelope { public MaintenanceResultPayload payload; }
-    [Serializable] public class MaintenanceResultPayload { public MaintenanceResultDto data; }
     [Serializable] public class RepairResultDto { public bool repairing; }
     [Serializable] public class RepairEnvelope { public RepairResultPayload payload; }
     [Serializable] public class RepairResultPayload { public RepairResultDto data; }
+
+    // POST /v1/operational/building/:id/schedule-maintenance → { scheduled: bool } ; `cash_cents_after` se lit par `MontantsServisDto`.
+    [Serializable] public class MaintenanceResultDto { public bool scheduled; }
+    [Serializable] public class MaintenanceEnvelope { public MaintenanceResultPayload payload; }
+    [Serializable] public class MaintenanceResultPayload { public MaintenanceResultDto data; }
 
     // =========================================================================
     // Phase-2c vector #2c (Ash luxury channel) — captured verbatim via curl against the live stack
