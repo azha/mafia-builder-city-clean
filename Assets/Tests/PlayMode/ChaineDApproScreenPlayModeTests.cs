@@ -517,6 +517,41 @@ namespace MafiaCleanCity.Operational.Tests
                 "(m-49 : aucun bouton actif, seulement une note système)");
         }
 
+        /// <summary>Les deux usages et « est en route » passent par le catalogue : valeurs injectées DIFFÉRENTES du repli, clés écrites en
+        /// clair (`ValeurAttendue` retomberait sur le repli). Un des trois sites redevenu littéral nu rougit ici, pas en E2.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproE2b_UsageEtCommande_SontLusAuCatalogue()
+        {
+            var ecran = MonterEcran();
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            {
+                { "appro.bloc.pour_le_brindle", "usage servi brindle" },
+                { "appro.bloc.sert_a_la_production", "usage servi production" },
+                { "appro.bloc.est_en_route", "commande servie" },
+            });
+
+            ecran.RendrePourTest(CorpsFabrique());
+            yield return null;
+            Assert.AreEqual("usage servi brindle", ValeurDeLaLigne("a_quoi_ca_sert"), "PYRALIN : appro.bloc.pour_le_brindle");
+
+            GetOperationalPrecursorsResponseDto autre = CorpsFabrique();
+            autre.precursor_type = "THALMITE";
+            ecran.RendrePourTest(autre);
+            yield return null;   // `ViderLaFiche` détruit en différé : sans cette frame, l'ancienne ligne serait lue
+            Assert.AreEqual("usage servi production", ValeurDeLaLigne("a_quoi_ca_sert"), "autre type : appro.bloc.sert_a_la_production");
+
+            ecran.RendrePourTest(CorpsFabrique(enCours: true, penurie: false));
+            yield return null;
+            Assert.AreEqual("commande servie", ValeurDeLaLigne("la_commande"), "commande en cours : appro.bloc.est_en_route");
+        }
+
+        private string ValeurDeLaLigne(string idStable)
+        {
+            Transform ligne = Trouver(Trouver(RacineEcran().transform, "Fiche"), "Ligne_" + idStable);
+            Assert.IsNotNull(ligne, "ligne absente du bon : " + idStable);
+            return Trouver(ligne, "Valeur").GetComponent<TMPro.TextMeshProUGUI>().text;
+        }
+
         [UnityTest]
         public IEnumerator EcranApproE3_ChaineVide_AfficheUnMessageHonnetePasUneListeFabriquee()
         {

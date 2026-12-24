@@ -527,8 +527,8 @@ namespace MafiaCleanCity.Operational
             // pis-aller GÉNÉRIQUE plutôt que de recopier un texte faux pour un autre précurseur —
             // voir implementation-notes.md § Deviations pour la portée exacte du trou.
             string usage = string.Equals(dto.precursor_type, "PYRALIN", StringComparison.OrdinalIgnoreCase)
-                ? "pour le brindle"                // m-48, verbatim — seul cas couvert par la mesure
-                : "sert à la production";           // pis-aller générique — aucune source pour les autres types
+                ? Libelle.De("appro", "bloc", "pour le brindle")        // m-48, verbatim — seul cas couvert par la mesure
+                : Libelle.De("appro", "bloc", "sert à la production");  // pis-aller générique — aucune source pour les autres types
             ConstruireLigne(ficheRoot, "a_quoi_ca_sert", "À QUOI ÇA SERT", usage, EncreSombre);
 
             string valeurStock = ChaineDApproResolvers.TexteStock(dto.stock_band) + " · " +
@@ -548,7 +548,7 @@ namespace MafiaCleanCity.Operational
                 ChaineDApproResolvers.CouleurPressionFournisseur(dto.supplier_pressure_bucket, RougeDuBon, EncreSombre));
 
             if (enCours)
-                ConstruireLigne(ficheRoot, "la_commande", "LA COMMANDE", "est en route", VertBon);   // m-49, verbatim
+                ConstruireLigne(ficheRoot, "la_commande", "LA COMMANDE", Libelle.De("appro", "bloc", "est en route"), VertBon);   // m-49, verbatim
 
             if (dto.scarcity_active)
             {
