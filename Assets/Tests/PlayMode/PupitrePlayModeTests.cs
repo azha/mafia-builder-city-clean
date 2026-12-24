@@ -25,10 +25,13 @@ namespace MafiaCleanCity.CityMap.Tests
     //   P5  RÉEL, LECTURE SEULE (demande de l'orchestrateur, 23/09) : sur un vrai labo du compte `operational_demo`, `LoadBuilding`
     //       remplit les trois échelles depuis `lab/:id`, `precursors?building_id` et `storage/:id`, et chaque échelle dit la VALEUR
     //       que le back sert (vérité terrain lue À PART, par une connexion et trois GET indépendants). Aucune mutation, aucune semence.
-    //   P6  RÉEL, compte NEUF (il cuit) : « Allumer le feu » relit la fiche, et « Cuisson lancée » reste affichée
-    //   P7  RÉEL, compte NEUF, les deux gestes du labo de bout en bout, déclenchés par LEURS BOUTONS : cuire, puis DONE ⇒ commander
-    //       et RECUIRE (seconde cuisson) ; DONE ⇒ FAIRE SORTIR au coin de vente, l'expédition relue côté serveur. Le temps passe par
-    //       le harnais `_test/citysim/advance` (aucune route joueur) ; tout le reste par les routes joueur.
+    //   P6  RÉEL, compte NEUF (pas en cuisson : IDLE à l'ancien kit, DONE au kit garni JE-1) : « Allumer le feu » relit la fiche, et
+    //       « Cuisson lancée » reste affichée. P6 et P7 impriment le kit rencontré.
+    //   P7  RÉEL, compte NEUF, les deux gestes du labo de bout en bout, déclenchés par LEURS BOUTONS : cuire jusqu'à étagère vide,
+    //       puis DONE ⇒ commander et RECUIRE (une cuisson neuve) ; DONE ⇒ FAIRE SORTIR au coin de vente, l'expédition relue côté
+    //       serveur. Le temps passe par le harnais `_test/citysim/advance` (aucune route joueur) ; tout le reste par les routes joueur.
+    //   F5  sans réseau (JE-3) : DONE + caisses non vides ⇒ « Faire sortir » PUIS « Allumer le feu » ; contrôle : IDLE, mêmes caisses,
+    //       « Allumer le feu » seul
     //       (P5) + ② lots 2-3 : les charges (`meta/task-categories`) lues à part aussi, et le geste posé est celui de l'état servi.
     [Category("FicheBatiment")]
     public class PupitrePlayModeTests
@@ -192,7 +195,8 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.SetMountParent(host.transform);
             fiche.SetToken(jeton);
             yield return fiche.LoadBuilding(labo.building);
-            Assert.AreEqual("IDLE", fiche.CurrentLab?.cook_stage_band, "avant : rien n'a encore cuit");
+            CollectionAssert.Contains(PasEnCuisson, fiche.CurrentLab?.cook_stage_band, "avant : aucune cuve ne tourne");
+            ImprimerLeKit("P6", fiche);
 
             yield return fiche.StartCook();
             Assert.IsTrue(fiche.LastActionOutcome.Ok, $"la cuisson part : {fiche.LastActionOutcome.HttpStatus} {fiche.LastActionOutcome.Message}");
@@ -203,6 +207,16 @@ namespace MafiaCleanCity.CityMap.Tests
                 "la phrase de l'action survit à la relecture");
             CollectionAssert.Contains(fiche.RenderedTexts, "Cuisson lancée");
         }
+
+        // Un compte neuf ne cuit pas : IDLE (ancien kit), ou DONE (kit garni, JE-1 : une cuisson déjà tirée).
+        private static readonly string[] PasEnCuisson = { "IDLE", "DONE" };
+        private static readonly string[] BoutonsDuPupitre = { "Action_commander", "Action_allumer_le_feu", "Action_faire_sortir_la_marchandise" };
+        private const int GardeFouCuissonsDuKit = 10;   // borne de boucle, pas le nombre de lots du kit
+
+        private static void ImprimerLeKit(string essai, BuildingCardController fiche) =>
+            Debug.Log($"{essai} — kit rencontré : {(fiche.CurrentLab?.cook_stage_band == "DONE" ? "garni" : "ancien")} "
+                + $"(feu {fiche.CurrentLab?.cook_stage_band}, étagère {fiche.CurrentPrecursors?.stock_band}, "
+                + $"caisses {fiche.CurrentStorage?.product_band})");
 
         // Ticks d'horloge = minutes de jeu. Cuisson Brindle : 4 étapes × 30 (back `production-tunables.ts`) = 120.
         private const int TicksDUneCuisson = 130;
@@ -285,18 +299,28 @@ namespace MafiaCleanCity.CityMap.Tests
             Transform r = host.transform;
             yield return fiche.LoadBuilding(labo.building);
             yield return null;
-            Assert.AreEqual("IDLE", fiche.CurrentLab?.cook_stage_band, "avant : rien n'a encore cuit");
+            CollectionAssert.Contains(PasEnCuisson, fiche.CurrentLab?.cook_stage_band, "avant : aucune cuve ne tourne");
+            ImprimerLeKit("P7", fiche);
 
-            // ----- la première cuisson, jusqu'à DONE
-            yield return Toucher(fiche, r, "allumer_le_feu");
-            string premiereCuisson = fiche.LastActionOutcome.ResultId;
-            Assert.IsFalse(string.IsNullOrEmpty(premiereCuisson), "la première cuisson a un identifiant");
-            Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band);
-            yield return Avancer(bourse.player_id, TicksDUneCuisson);
-            yield return fiche.LoadBuilding(labo.building);
-            yield return null;
-            Assert.AreEqual("DONE", fiche.CurrentLab?.cook_stage_band, $"après {TicksDUneCuisson} ticks, la cuisson est tirée");
-            Assert.AreEqual("NONE", fiche.CurrentPrecursors?.stock_band, "le lot du kit est consommé");
+            // ----- les cuissons du kit, chacune jusqu'à DONE, jusqu'à étagère vide
+            var cuissonsDuKit = new HashSet<string>();
+            do
+            {
+                Assert.Less(cuissonsDuKit.Count, GardeFouCuissonsDuKit,
+                    $"l'étagère ne se vide pas : {fiche.CurrentPrecursors?.stock_band}, caisses {fiche.CurrentStorage?.product_band}");
+                yield return Toucher(fiche, r, "allumer_le_feu");
+                string cuisson = fiche.LastActionOutcome.ResultId;
+                Assert.IsFalse(string.IsNullOrEmpty(cuisson), "la cuisson a un identifiant");
+                Assert.IsTrue(cuissonsDuKit.Add(cuisson), "chaque allumage est une cuisson neuve");
+                Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band);
+                yield return Avancer(bourse.player_id, TicksDUneCuisson);
+                yield return fiche.LoadBuilding(labo.building);
+                yield return null;
+                Assert.AreEqual("DONE", fiche.CurrentLab?.cook_stage_band, $"après {TicksDUneCuisson} ticks, la cuisson est tirée");
+                Assert.IsNotNull(fiche.CurrentPrecursors, "l'étagère est lue : une route en erreur ne passe pas pour « non vide »");
+            }
+            while (fiche.CurrentPrecursors.stock_band != "NONE");
+            Debug.Log($"P7 — cuissons du kit avant de commander : {cuissonsDuKit.Count}, caisses {fiche.CurrentStorage?.product_band}");
 
             // ----- (1) RECUIRE : la commande, sa livraison, le geste revient, une SECONDE cuisson part
             yield return Toucher(fiche, r, "commander");
@@ -306,8 +330,8 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("DONE", fiche.CurrentLab?.cook_stage_band, "personne n'a rallumé à la place du joueur");
             Assert.AreNotEqual("NONE", fiche.CurrentPrecursors?.stock_band, "la commande est livrée");
             yield return Toucher(fiche, r, "allumer_le_feu");
-            Assert.IsFalse(string.IsNullOrEmpty(fiche.LastActionOutcome.ResultId), "la seconde cuisson a un identifiant");
-            Assert.AreNotEqual(premiereCuisson, fiche.LastActionOutcome.ResultId, "une SECONDE cuisson");
+            Assert.IsFalse(string.IsNullOrEmpty(fiche.LastActionOutcome.ResultId), "la cuisson d'après commande a un identifiant");
+            Assert.IsFalse(cuissonsDuKit.Contains(fiche.LastActionOutcome.ResultId), "une cuisson NEUVE, aucune de celles du kit");
             Assert.AreEqual("EARLY", fiche.CurrentLab?.cook_stage_band, "la fiche relue dit la cuve qui tourne");
             Assert.AreEqual(BuildingCardController.GesteDuPupitre.EnCuisson, fiche.GesteDuPupitreAffiche);
             Assert.AreEqual("Cuisson lancée", Phrase(r));
@@ -417,6 +441,21 @@ namespace MafiaCleanCity.CityMap.Tests
             Transform r = Rendre(Carte("lab"), null, Feu("LATE"), Etagere("HIGH"));
             Assert.AreEqual((4, 5, "the fire", "Refining"), Lire(Ligne(r, "le_feu")));
             Assert.AreEqual((4, 4, "the shelf", "High"), Lire(Ligne(r, "l_etagere")));
+        }
+
+        [Test]
+        public void F5_CuissonTiree_CaissesPleines_FaireSortirPuisAllumer()
+        {
+            string[] Gestes(Transform racine) => racine.GetComponentsInChildren<Button>(true).Select(b => b.name)
+                .Where(n => BoutonsDuPupitre.Contains(n)).ToArray();
+
+            Transform tiree = Rendre(Carte("lab"), Caisses("LOW"), Feu("DONE"), Etagere("LOW"));
+            CollectionAssert.AreEqual(new[] { "Action_faire_sortir_la_marchandise", "Action_allumer_le_feu" }, Gestes(tiree),
+                "DONE et des caisses : faire sortir d'abord, la cuisson suivante en second");
+
+            Transform eteinte = Rendre(Carte("lab"), Caisses("LOW"), Feu("IDLE"), Etagere("LOW"));
+            CollectionAssert.AreEqual(new[] { "Action_allumer_le_feu" }, Gestes(eteinte),
+                "contrôle : mêmes caisses à IDLE, pas de « Faire sortir »");
         }
     }
 }
