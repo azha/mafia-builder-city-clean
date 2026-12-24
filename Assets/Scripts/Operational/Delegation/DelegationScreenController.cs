@@ -2066,9 +2066,9 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireFenetre(b))
             {
-                case Fenetre.Short:    return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "SHORT", "pendant peu");
+                case Fenetre.Short:    return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "SHORT", "pendant peu de temps");
                 case Fenetre.Standard: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "STANDARD", "pendant un temps");
-                case Fenetre.Extended: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "EXTENDED", "pendant long");
+                case Fenetre.Extended: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "EXTENDED", "pendant longtemps");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeFenetre");
             }
         }
