@@ -19,14 +19,18 @@ namespace MafiaCleanCity.Shell
     //   · pas de paire stockée ⇒ générer (nom + secret) et STOCKER AVANT l'appel ⇒ signup(paire, clé K). K ne sert qu'à CET appel
     //     et n'est JAMAIS stockée : aucune clé ne franchit un lancement (un back remis à zéro ne rejoue pas un vieux 201). « Réessayer »
     //     repasse par la paire stockée, donc par un SIGNIN d'abord : une inscription aboutie dont la réponse s'est perdue est retrouvée.
-    //   · paire stockée ⇒ SIGNIN d'abord :
+    //   · paire stockée ⇒ SIGNIN d'abord. La paire n'est abandonnée ou réinscrite QUE si LE JEU la refuse (TD-1922) : code HTTP ET code
+    //     servi, 401 AUTH_INVALID_CREDENTIALS ou 404 ACCOUNT_NOT_FOUND — un 404 de proxy n'a aucun code :
     //       succès ⇒ c'est le compte ;
-    //       401 AUTH_INVALID_CREDENTIALS (callsign inconnu OU mot de passe faux, anti-énumération) ⇒ signup(même paire, clé NEUVE) ;
     //       403 ACCOUNT_SUSPENDED | ACCOUNT_BANNED ⇒ ARRÊT : la phrase servie, AUCUN signup (sinon l'appli contourne la sanction) ;
+    //       401 AUTH_INVALID_CREDENTIALS (callsign inconnu OU mot de passe faux, anti-énumération) ⇒ signup(même paire, clé NEUVE) ;
     //       404 ACCOUNT_NOT_FOUND (tombstone, le callsign reste pris) ⇒ paire NEUVE directement ;
-    //       5xx / réseau ⇒ on n'inscrit JAMAIS (une panne ne fabrique pas d'orphelin) : échec « Réessayer ».
+    //       tout le reste (réseau, 5xx, 200 illisible, refus sans code connu) ⇒ échec « Réessayer », aucune inscription, rien d'écrit.
     //   · signup 409 SIGNUP_CALLSIGN_TAKEN ⇒ d'abord un SIGNIN avec la paire (souvent NOTRE inscription aboutie dont la réponse s'est
-    //     perdue) ; s'il réussit, c'est le compte ; sinon paire neuve (graine + 1), 2 fois au plus.
+    //     perdue) ; s'il réussit, c'est le compte ; sanction ⇒ ARRÊT ; si le jeu refuse la paire, paire neuve (graine + 1), 2 fois au
+    //     plus ; sinon échec « Réessayer ».
+    //   · avant qu'une paire neuve remplace celle qui était stockée AU DÉBUT du lancement, celle-ci est copiée au premier numéro libre
+    //     sous `mafia.appareil.secours.` (les paires intermédiaires d'un même lancement ne le sont pas).
     //   · 409 IDEMPOTENCY_KEY_CONFLICT ⇒ clé neuve, une fois (ne devrait pas arriver : une clé = un corps).
     // Journaux : l'EMPREINTE seule (`DemoIdentityResolver.Empreinte`) — jamais le nom, jamais le secret.
 
@@ -68,6 +72,14 @@ namespace MafiaCleanCity.Shell
         public int TimeoutSeconds = MafiaCleanCity.ClientHttp.DelaiParDefautS;
         private static readonly Regex CodeServi = new Regex("\"code\"\\s*:\\s*\"([A-Z0-9_]+)\"");
 
+        /// <summary>Le `code` d'erreur servi dans un corps de réponse ; null s'il n'y en a pas (page d'un proxy, corps vide).</summary>
+        public static string LireCode(string corps)
+        {
+            if (string.IsNullOrEmpty(corps)) return null;
+            Match m = CodeServi.Match(corps);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
         public IEnumerator SeConnecter(string identifiant, string secret, Action<ReponseDAuth> fin) =>
             Poster("/v1/auth/signin", JsonUtility.ToJson(new SigninRequestDto { identifier = identifiant, password = secret }), null, fin);
 
@@ -92,11 +104,7 @@ namespace MafiaCleanCity.Shell
                     try { r.Jeton = JsonUtility.FromJson<SigninEnvelope>(r.Corps)?.payload?.data?.access_token; }
                     catch (Exception) { r.Jeton = null; }
                 }
-                else if (!string.IsNullOrEmpty(r.Corps))
-                {
-                    Match m = CodeServi.Match(r.Corps);
-                    if (m.Success) r.Code = m.Groups[1].Value;
-                }
+                else r.Code = LireCode(r.Corps);
                 fin?.Invoke(r);
             }
         }
@@ -143,6 +151,8 @@ namespace MafiaCleanCity.Shell
     {
         public const string CleNom = "mafia.appareil.callsign", CleSecret = "mafia.appareil.secret";
         public const int PairesNeuvesAuPlus = 2;
+        // Les copies de secours des paires remplacées : personne ne relit ces clés aujourd'hui.
+        private const string PrefixeSecours = "mafia.appareil.secours.";
 
         /// <summary>Un secret de 32 caractères, tiré d'un générateur CRYPTOGRAPHIQUE.</summary>
         public static string SecretNeuf()
@@ -172,20 +182,16 @@ namespace MafiaCleanCity.Shell
             string nom = stockage.Lire(CleNom), mdp = stockage.Lire(CleSecret);
             bool stockee = !string.IsNullOrEmpty(nom) && !string.IsNullOrEmpty(mdp);
             long g = graine();
+            string nomDuDebut = nom, secretDuDebut = mdp;
+            bool aSecourir = stockee;   // la paire du début, une seule fois par lancement
 
             if (stockee)
             {
                 ReponseDAuth s = null;
                 yield return auth.SeConnecter(nom, mdp, r => s = r);
                 if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s.Jeton, nom, false); fin(issue); yield break; }
-                if (s != null && (s.Code == "ACCOUNT_SUSPENDED" || s.Code == "ACCOUNT_BANNED"))
-                {
-                    issue.Quoi = IssueDuCompte.Etat.Sanctionne;
-                    issue.PhraseServie = MafiaCleanCity.I18n.RefusServi.Phrase(s.Corps);
-                    issue.Empreinte = DemoIdentityResolver.Empreinte(nom);
-                    fin(issue); yield break;
-                }
-                if (s == null || s.Http == 0 || s.Http >= 500 || (s.Http != 401 && s.Http != 404))
+                if (EstSanction(s)) { Sanctionner(issue, s, nom); fin(issue); yield break; }
+                if (!LeJeuRefuseLaPaire(s))
                 {
                     Debug.LogWarning($"[CompteDeLAppareil] signin indisponible ({s?.Http}) : aucune inscription — « Réessayer »");
                     issue.Empreinte = DemoIdentityResolver.Empreinte(nom);
@@ -198,6 +204,7 @@ namespace MafiaCleanCity.Shell
             {
                 nom = composer(g); mdp = secret();
                 if (string.IsNullOrEmpty(nom)) { Debug.LogError("[CompteDeLAppareil] listes de noms absentes"); fin(issue); yield break; }
+                if (aSecourir) { MettreAuSecours(stockage, nomDuDebut, secretDuDebut); aSecourir = false; }
                 stockage.Ecrire(CleNom, nom); stockage.Ecrire(CleSecret, mdp);   // AVANT l'appel : une réponse perdue ne fait pas d'orphelin
             }
 
@@ -215,9 +222,13 @@ namespace MafiaCleanCity.Shell
                     ReponseDAuth s = null;
                     yield return auth.SeConnecter(nom, mdp, r => s = r);
                     if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s.Jeton, nom, false); fin(issue); yield break; }
-                    if (neuves >= PairesNeuvesAuPlus) break;
+                    if (EstSanction(s)) { Sanctionner(issue, s, nom); fin(issue); yield break; }
+                    if (!LeJeuRefuseLaPaire(s) || neuves >= PairesNeuvesAuPlus) break;
                     neuves++; g++;
-                    nom = composer(g); mdp = secret(); cle = cleNeuve();
+                    string suivant = composer(g);
+                    if (string.IsNullOrEmpty(suivant)) { Debug.LogError("[CompteDeLAppareil] listes de noms absentes"); break; }
+                    nom = suivant; mdp = secret(); cle = cleNeuve();
+                    if (aSecourir) { MettreAuSecours(stockage, nomDuDebut, secretDuDebut); aSecourir = false; }
                     stockage.Ecrire(CleNom, nom); stockage.Ecrire(CleSecret, mdp);
                     continue;
                 }
@@ -226,6 +237,28 @@ namespace MafiaCleanCity.Shell
             issue.Empreinte = DemoIdentityResolver.Empreinte(nom);
             Debug.LogWarning($"[CompteDeLAppareil] inscription impossible — identité={issue.Empreinte}");
             fin(issue);
+        }
+
+        /// <summary>Le jeu lui-même refuse CETTE paire : code HTTP et code servi. Seul cas où elle est réinscrite ou remplacée.</summary>
+        private static bool LeJeuRefuseLaPaire(ReponseDAuth r) =>
+            r != null && ((r.Http == 401 && r.Code == "AUTH_INVALID_CREDENTIALS") || (r.Http == 404 && r.Code == "ACCOUNT_NOT_FOUND"));
+
+        private static bool EstSanction(ReponseDAuth r) => r != null && (r.Code == "ACCOUNT_SUSPENDED" || r.Code == "ACCOUNT_BANNED");
+
+        private static void Sanctionner(IssueDuCompte i, ReponseDAuth r, string nom)
+        {
+            i.Quoi = IssueDuCompte.Etat.Sanctionne;
+            i.PhraseServie = MafiaCleanCity.I18n.RefusServi.Phrase(r.Corps);
+            i.Empreinte = DemoIdentityResolver.Empreinte(nom);
+        }
+
+        /// <summary>Copie la paire au premier numéro dont les DEUX clés sont libres : une copie antérieure n'est jamais écrasée.</summary>
+        private static void MettreAuSecours(IStockageDeCompte stockage, string nom, string secret)
+        {
+            int n = 1;
+            while (stockage.Lire(PrefixeSecours + n + ".callsign") != null || stockage.Lire(PrefixeSecours + n + ".secret") != null) n++;
+            stockage.Ecrire(PrefixeSecours + n + ".callsign", nom);
+            stockage.Ecrire(PrefixeSecours + n + ".secret", secret);
         }
 
         private static void Finir(IssueDuCompte i, IssueDuCompte.Etat quoi, string jeton, string nom, bool neuf)
