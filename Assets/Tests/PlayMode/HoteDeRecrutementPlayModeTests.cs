@@ -220,7 +220,7 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return OuvrirEtAttendre(ecran);
             Assert.IsNull(Actif(ecran, "Action_hote_b-lab"), "aucun hôte du métier de A sur la fiche de B");
             Assert.IsFalse(Actif(ecran, "Action_confirmer_la_reaffectation").interactable, "« Confirmer » éteint");
-            CollectionAssert.AreEqual(new[] { "Le lieutenant arrive… rouvrez « Réaffecter » quand sa fiche est là." }, ecran.LignesDeReaffectationRendues,
+            CollectionAssert.AreEqual(new[] { "Le lieutenant arrive… rouvrez «\u00A0Réaffecter\u00A0» quand sa fiche est là." }, ecran.LignesDeReaffectationRendues,
                 "une phrase vraie, et jamais « aucun autre bâtiment »");
 
             ecran.RendreBandesPourTest(BandesDeCuisinier());   // la fiche de B arrive
