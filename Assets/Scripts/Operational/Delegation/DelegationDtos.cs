@@ -207,7 +207,7 @@ namespace MafiaCleanCity.Operational
     ///
     /// Les six lignes de l'aperçu, dans l'ordre de la maquette, sont exactement ces six champs :
     /// ce qu'il a appris (`drop_bucket`) · pour tout regagner (`recovery_bucket`) · ce qu'on lui
-    /// doit (`severance_bucket`) · il vous en veut (`window_days_band`) · celui qu'il formait
+    /// doit (`severance_bucket`) · impossible à reconfier (`window_days_band`, la durée du verrou) · celui qu'il formait
     /// (`suspended_successor_key`) · si vous reconfiez plus tard (`re_delegation_penalty`).
     /// **Rien n'est inventé côté maquette — tout était déjà nommé côté serveur.**</summary>
     [Serializable]
@@ -228,6 +228,13 @@ namespace MafiaCleanCity.Operational
 
     [Serializable] public class GetMetaRecallPreviewPayload { public GetMetaRecallPreviewResponseDto data; }
     [Serializable] public class GetMetaRecallPreviewEnvelope { public GetMetaRecallPreviewPayload payload; }
+
+    /// <summary>`GET /v1/me/house-rules`, ce que ㉜ en lit avant une reprise (TD-2148) : les règles données que la reprise rompt
+    /// (`broken_by` : « recall » | « nothing »). Pas de `rule_id` : aucun geste ici. Noms distincts de ceux de ㊲ (même assembly, TD-1944).</summary>
+    [Serializable] public class ReglesMaisonDeRepriseDto { public RegleMaisonDeRepriseDto[] rules; }
+    [Serializable] public class RegleMaisonDeRepriseDto { public string name_i18n_key; public bool declared; public string broken_by; }
+    [Serializable] public class ReglesMaisonDeReprisePayload { public ReglesMaisonDeRepriseDto data; }
+    [Serializable] public class ReglesMaisonDeRepriseEnvelope { public ReglesMaisonDeReprisePayload payload; }
 
     /// <summary>`POST /v1/meta/graduation` → `{ graduated: true, category_id, lieutenant_id }`
     /// (contrat du contrôleur, `meta-progression.controller.ts:106`). Corps de succès NON observé

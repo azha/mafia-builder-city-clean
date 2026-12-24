@@ -629,6 +629,39 @@ namespace MafiaCleanCity.Operational.Tests
             StringAssert.Contains("plus de décision aujourd’hui", tout, "contrôle positif : c'est bien l'état du cadre 77");
         }
 
+        // ═══ « Reprendre » : les lecteurs de corps (TD-2148) ═════════════════════════════════
+
+        private static GetMetaRecallPreviewResponseDto Apercu(string fenetre = "SHORT") => new GetMetaRecallPreviewResponseDto
+            { drop_bucket = "FAIBLE", recovery_bucket = "COURT", severance_bucket = "LOW", window_days_band = fenetre };
+
+        /// <summary>Des `name_i18n_key` FABRIQUÉES : la preuve qu'aucun identifiant de règle n'est écrit dans le client.</summary>
+        private static RegleMaisonDeRepriseDto Regle(string nom, string rompue = "recall", bool donnee = true) =>
+            new RegleMaisonDeRepriseDto { name_i18n_key = "test.regle." + nom, broken_by = rompue, declared = donnee };
+
+        private static ReglesMaisonDeRepriseDto Regles(params RegleMaisonDeRepriseDto[] r) => new ReglesMaisonDeRepriseDto { rules = r };
+
+        /// <summary>RR-9a — les lecteurs de corps, sur les fonctions.</summary>
+        [Test, Category("EcranDelegation")]
+        public void EcranDelegationRR9a_UnCorpsIllisible_RendNull_EtLaBandeFautiveEstNommee()
+        {
+            foreach (string corps in new[] { "<html>", "" })
+            {
+                Assert.IsNull(DelegationClient.LireApercuDeReprise(corps));
+                Assert.IsNull(DelegationClient.LireReglesMaison(corps));
+            }
+            Assert.IsNull(DelegationClient.LireReglesMaison("{}"));
+            Assert.IsNull(DelegationClient.LireReglesMaison(Data("{\"rules\":[]}")), "liste vide : pas « aucune règle »");
+            Assert.AreEqual(1, DelegationClient.LireReglesMaison(Data(JsonUtility.ToJson(Regles(Regle("alpha"))))).rules.Length);
+
+            LogAssert.Expect(LogType.Error, "[㉜] recall-preview : bande « window_days_band » absente ou hors domaine");
+            Assert.IsNull(DelegationClient.LireApercuDeReprise(Data(JsonUtility.ToJson(Apercu("__HORS__")))));
+            LogAssert.Expect(LogType.Error, "[㉜] recall-preview : bande « recovery_bucket » absente ou hors domaine");
+            Assert.IsNull(DelegationClient.LireApercuDeReprise(Data("{\"drop_bucket\":\"FAIBLE\"}")));
+            Assert.IsNotNull(DelegationClient.LireApercuDeReprise(Data(JsonUtility.ToJson(Apercu()))), "contrôle positif");
+        }
+
+        private static string Data(string json) => "{\"payload\":{\"data\":" + json + "}}";
+
         /// <summary>Le bouton du geste (`Geste` → sa zone `Touche`), s'il est vivant — un geste mort n'a AUCUN gestionnaire.</summary>
         private Button GesteVivant()
         {

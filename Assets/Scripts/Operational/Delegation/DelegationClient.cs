@@ -5,13 +5,14 @@ using UnityEngine.Networking;
 
 namespace MafiaCleanCity.Operational
 {
-    // ㉜ « Ce que vous avez confié » — les cinq appels de l'écran du tableau de service.
+    // ㉜ « Ce que vous avez confié » — les six appels de l'écran du tableau de service.
     // Idiome enveloppe/payload/data + Idempotency-Key sur les mutations, patron `ReputationClient`
     // (㊲, la référence à deux juges).
     //
     //   GET  /v1/meta/task-categories          les 4 charges LIVE et leur état
     //   GET  /v1/lieutenants                   les NOMS (la première route n'en sert aucun)
     //   GET  /v1/meta/recall-preview/{int}     l'aperçu de reprise, six lignes
+    //   GET  /v1/me/house-rules                les règles maison qu'une reprise romprait
     //   POST /v1/meta/graduation               confier
     //   POST /v1/meta/recall                   reprendre
     //
@@ -134,13 +135,62 @@ namespace MafiaCleanCity.Operational
                 yield return req.SendWebRequest();
                 if (Reussi(req))
                 {
-                    GetMetaRecallPreviewResponseDto dto =
-                        JsonUtility.FromJson<GetMetaRecallPreviewEnvelope>(req.downloadHandler.text)?.payload?.data;
+                    GetMetaRecallPreviewResponseDto dto = LireApercuDeReprise(req.downloadHandler.text);
                     if (dto == null) { onErr?.Invoke(CorpsVide(req, "recall-preview")); yield break; }
                     onOk?.Invoke(dto);
                 }
                 else onErr?.Invoke(Lire(req));
             }
+        }
+
+        /// <summary>Le corps de `recall-preview` → son DTO, ou null : illisible, sans `payload.data`, ou une des 4 bandes absente ou hors
+        /// domaine (nommée au journal) — l'écran lèverait sinon en la dessinant, après avoir vidé son pied : plus aucun bouton.</summary>
+        public static GetMetaRecallPreviewResponseDto LireApercuDeReprise(string corps)
+        {
+            GetMetaRecallPreviewResponseDto dto;
+            try { dto = JsonUtility.FromJson<GetMetaRecallPreviewEnvelope>(corps ?? "")?.payload?.data; }
+            catch (Exception) { return null; }
+            if (dto == null) return null;
+            string bande = "drop_bucket";
+            try
+            {
+                DelegationResolvers.LireChute(dto.drop_bucket);
+                bande = "recovery_bucket"; DelegationResolvers.LireRecuperation(dto.recovery_bucket);
+                bande = "severance_bucket"; DelegationResolvers.LireIndemnite(dto.severance_bucket);
+                bande = "window_days_band"; DelegationResolvers.LireFenetre(dto.window_days_band);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                Debug.LogError($"[㉜] recall-preview : bande « {bande} » absente ou hors domaine");
+                return null;
+            }
+            return dto;
+        }
+
+        public IEnumerator GetReglesMaison(string bearer, Action<ReglesMaisonDeRepriseDto> onOk, Action<Refus> onErr)
+        {
+            using (UnityWebRequest req = UnityWebRequest.Get(Url("/v1/me/house-rules")))
+            {
+                Preparer(req, bearer);
+                yield return req.SendWebRequest();
+                if (Reussi(req))
+                {
+                    ReglesMaisonDeRepriseDto dto = LireReglesMaison(req.downloadHandler.text);
+                    if (dto == null) { onErr?.Invoke(CorpsVide(req, "house-rules")); yield break; }
+                    onOk?.Invoke(dto);
+                }
+                else onErr?.Invoke(Lire(req));
+            }
+        }
+
+        /// <summary>Le corps de `house-rules` → son DTO, ou null. La route sert toujours le catalogue : une liste VIDE n'est pas « aucune
+        /// règle », c'est un corps qui n'a pas la forme attendue.</summary>
+        public static ReglesMaisonDeRepriseDto LireReglesMaison(string corps)
+        {
+            ReglesMaisonDeRepriseDto dto;
+            try { dto = JsonUtility.FromJson<ReglesMaisonDeRepriseEnvelope>(corps ?? "")?.payload?.data; }
+            catch (Exception) { return null; }
+            return dto?.rules == null || dto.rules.Length == 0 ? null : dto;
         }
 
         // ═══ Mutations — les deux qui puisent au MÊME jeton de structure ═════════════════════
