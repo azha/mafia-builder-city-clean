@@ -706,7 +706,7 @@ namespace MafiaCleanCity.CityMap.Tests
         {
             var cle = new System.Text.RegularExpressions.Regex(@"\b(held_cents|held_cents_after|capacity_cents|maintenance_cost_cents|PrixEntretien)\b");   // la fonction rend le prix : on la suit comme la clé
             var calcul = new System.Text.RegularExpressions.Regex(
-                @"_cents(_after)?\s*[-+*/]|[-+*/]\s*(\w+\.)?\w*_cents|PrixEntretien\s*\([^()]*\)[)\s]*[-+*/]|[-+*/][\s(]*([\w.]+\()?(\w+\.)?PrixEntretien\b");
+                @"_cents(_after)?\s*[-+*/]|[-+*/]\s*(\w+\.)?\w*_cents|PrixEntretien\s*\([^()]*\)[)\s]*[-+*/]|[-+*/][\s(]*([\w.]+\()?(\w+\.)?PrixEntretien\b|\bParse\(|\bTryParse\(|\bMultiply\(");
             int usages = 0;
             foreach (string fichier in System.IO.Directory.GetFiles(Application.dataPath + "/Scripts/Operational/BuildingCard", "*.cs"))
             {
@@ -714,7 +714,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 StringAssert.DoesNotContain("stash_held_cents", code, fichier);
                 foreach (string instruction in code.Split(';').Where(i => cle.IsMatch(i)))
                 {
-                    if (instruction.Contains("public string ")) continue;   // la déclaration
+                    if (System.Text.RegularExpressions.Regex.IsMatch(instruction, @"public string \w+\s*$")) continue;   // la déclaration du champ, elle seule
                     usages++;
                     if (!instruction.Contains("string PrixEntretien(")) StringAssert.Contains("Argent.Suivi(", instruction, fichier);
                     Assert.IsFalse(calcul.IsMatch(instruction), fichier + " : " + instruction.Trim());
