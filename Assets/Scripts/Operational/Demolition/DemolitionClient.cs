@@ -5,16 +5,14 @@ using UnityEngine.Networking;
 
 namespace MafiaCleanCity.Operational
 {
-    // ㉝ « Raser un site » — les cinq routes de la friction, plus les DEUX qui mènent à un
-    // `building_id`, faute de route qui liste les bâtiments d'un joueur.
+    // ㉝ « Raser un site » — les cinq routes de la friction. Les sites du joueur ne passent pas
+    // par ce client : l'écran les lit sur `GET /v1/me/buildings`.
     //
     //   GET  /v1/friction/state                          l'état global
     //   GET  /v1/friction/nodes/{uuid}                   la fiche d'un site
     //   POST /v1/friction/nodes/{uuid}/decommission      raser — exige {confirm:true}
     //   GET  /v1/friction/replacement-options            les deux offres classées
     //   POST /v1/friction/replacement-options/{uuid}/pick
-    //   GET  /v1/world/districts                         ─┐ le SEUL chemin joueur
-    //   GET  /v1/city/district/{int}/interior            ─┘ vers un building_id
     //
     // ⛔ LES REFUS DE CET ÉCRAN SONT DU JEU, PAS DES PANNES — et c'est pourquoi ce client lit le
     // CORPS des réponses d'erreur au lieu de remonter une ligne de statut HTTP. Trois des six
@@ -138,44 +136,6 @@ namespace MafiaCleanCity.Operational
                     // objet vide et on laisse l'appelant recharger les offres — l'état réel se lit
                     // sur `replacement-options`, jamais sur ce qu'on croit que `pick` a rendu.
                     onOk?.Invoke(dto ?? new PostFrictionReplacementOptionsPickResponseDto { picked = true });
-                }
-                else onErr?.Invoke(Lire(req));
-            }
-        }
-
-        // ═══ Le chemin joueur vers un building_id ════════════════════════════════════════════
-
-        public IEnumerator GetWorldDistricts(string bearer,
-            Action<GetWorldDistrictsResponseDto> onOk, Action<Refus> onErr)
-        {
-            using (UnityWebRequest req = UnityWebRequest.Get(Url("/v1/world/districts")))
-            {
-                Preparer(req, bearer);
-                yield return req.SendWebRequest();
-                if (Reussi(req))
-                {
-                    var dto = JsonUtility.FromJson<GetWorldDistrictsEnvelope>(req.downloadHandler.text)?.payload?.data;
-                    if (dto == null) { onErr?.Invoke(CorpsVide(req, "world/districts")); yield break; }
-                    onOk?.Invoke(dto);
-                }
-                else onErr?.Invoke(Lire(req));
-            }
-        }
-
-        public IEnumerator GetCityDistrictInterior(string bearer, int districtId,
-            Action<GetCityDistrictInteriorResponseDto> onOk, Action<Refus> onErr)
-        {
-            using (UnityWebRequest req = UnityWebRequest.Get(
-                Url("/v1/city/district/") + districtId.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + "/interior"))
-            {
-                Preparer(req, bearer);
-                yield return req.SendWebRequest();
-                if (Reussi(req))
-                {
-                    var dto = JsonUtility.FromJson<GetCityDistrictInteriorEnvelope>(req.downloadHandler.text)?.payload?.data;
-                    if (dto == null) { onErr?.Invoke(CorpsVide(req, "district/interior")); yield break; }
-                    onOk?.Invoke(dto);
                 }
                 else onErr?.Invoke(Lire(req));
             }
