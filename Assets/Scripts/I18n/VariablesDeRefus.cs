@@ -34,30 +34,63 @@ namespace MafiaCleanCity.I18n
             if (i < 0) return vars;
             i = Blancs(corps, i + 1);
             if (i >= corps.Length || corps[i] != '{') return vars;
+            LireDepuis(corps, i + 1, vars);
+            return vars;
+        }
+
+        /// <summary>Les objets du tableau nommé `racine`, chacun lu comme un objet PLAT (l'imbriqué est sauté) ; liste vide si absent ou
+        /// illisible. Sert aux montants par élément que `JsonUtility` confondrait : un nombre absent ou `null` y vaut 0. Pur.</summary>
+        public static List<Dictionary<string, string>> LireTableau(string corps, string racine)
+        {
+            var objets = new List<Dictionary<string, string>>();
+            if (string.IsNullOrEmpty(corps) || string.IsNullOrEmpty(racine)) return objets;
+            int i = corps.IndexOf("\"" + racine + "\"", System.StringComparison.Ordinal);
+            if (i < 0) return objets;
+            i = corps.IndexOf(':', i);
+            if (i < 0) return objets;
+            i = Blancs(corps, i + 1);
+            if (i >= corps.Length || corps[i] != '[') return objets;
             i++;
             while (true)
             {
                 i = Blancs(corps, i);
-                if (i >= corps.Length || corps[i] == '}') return vars;
+                if (i >= corps.Length) return objets;
                 if (corps[i] == ',') { i++; continue; }
-                if (corps[i] != '"') return vars;
-                string nom = Chaine(corps, ref i);
-                if (nom == null) return vars;
+                if (corps[i] != '{') return objets;
+                var o = new Dictionary<string, string>();
+                LireDepuis(corps, i + 1, o);
+                objets.Add(o);
+                i = SauterImbrique(corps, i);
+                if (i < 0) return objets;
+            }
+        }
+
+        /// <summary>Les paires d'un objet plat, `i` juste après son accolade ouvrante.</summary>
+        private static void LireDepuis(string corps, int i, Dictionary<string, string> vars)
+        {
+            while (true)
+            {
                 i = Blancs(corps, i);
-                if (i >= corps.Length || corps[i] != ':') return vars;
+                if (i >= corps.Length || corps[i] == '}') return;
+                if (corps[i] == ',') { i++; continue; }
+                if (corps[i] != '"') return;
+                string nom = Chaine(corps, ref i);
+                if (nom == null) return;
+                i = Blancs(corps, i);
+                if (i >= corps.Length || corps[i] != ':') return;
                 i = Blancs(corps, i + 1);
-                if (i >= corps.Length) return vars;
+                if (i >= corps.Length) return;
                 char c = corps[i];
                 if (c == '"')
                 {
                     string v = Chaine(corps, ref i);
-                    if (v == null) return vars;
+                    if (v == null) return;
                     vars[nom] = v;
                 }
                 else if (c == '{' || c == '[')
                 {
                     i = SauterImbrique(corps, i);   // non plat : sauté, jamais deviné
-                    if (i < 0) return vars;
+                    if (i < 0) return;
                 }
                 else
                 {

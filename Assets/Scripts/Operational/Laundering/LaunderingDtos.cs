@@ -21,6 +21,8 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class LaunderingNodeDto
     {
+        /// <summary>PRIX EXACTS (back p8) — les centimes tenus là, en chaîne ; absent ⇒ aucun montant.</summary>
+        public string occupancy_cents;
         public string node;              // uuid identity (the Stage-1 laundering node)
         public string cleanliness_band;  // DIRTY | PARTIAL | MOSTLY_CLEAN | CLEAN (System 8's CleanlinessBucket)
         public bool deviation_active;    // the host front-shop's AUDIT_PIN_ACTIVE (deviation/audit badge)
@@ -39,6 +41,8 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class LaunderingStageDto
     {
+        /// <summary>PRIX EXACTS (back p8) — les centimes tenus là, en chaîne ; absent ⇒ aucun montant.</summary>
+        public string occupancy_cents;
         public string node;             // uuid identity (this stage's laundering node)
         public string building_id;      // le bâtiment qui porte cette étape (`laundering_node.building_id`, jamais vide côté back)
         public int stage_index;         // le rang de l'étape (1 = Stage-1) — un ordinal, jamais un scalaire de simulation (R2.2)
@@ -97,6 +101,8 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class LaunderingNodeRefDto
     {
+        /// <summary>PRIX EXACTS (back p8) — les centimes tenus là, en chaîne ; absent ⇒ aucun montant.</summary>
+        public string occupancy_cents;
         public string node;               // l'UUID — c'est LUI que `GetLaunderingPipeline` attend
         public int stage_index;
         public string cleanliness_band;   // DIRTY | PARTIAL | MOSTLY_CLEAN | CLEAN

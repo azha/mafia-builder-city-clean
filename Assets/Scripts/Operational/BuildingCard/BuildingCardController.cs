@@ -595,11 +595,10 @@ namespace MafiaCleanCity.Operational
         /// On success the backend flips structural_state → REPAIRING; we re-load the card so it reflects that.</summary>
         public IEnumerator Repair()
         {
-            yield return RunAction(c => client.Repair(buildingId, Token, c),
+            // Refresh the card so it reflects REPAIRING (+ the wallet band debited). The reload re-renders → the Repair button drops
+            // away (now REPAIRING) ; la phrase de l'action (avec le solde après) est reposée sur la fiche relue.
+            yield return GesteDuPupitrePuisRelecture(c => client.Repair(buildingId, Token, c),
                 "Réparation lancée", "Impossible de réparer");
-            // Refresh the card so it reflects REPAIRING (+ the wallet band debited). Only if the building id
-            // is intact (it always is here). The reload re-renders → the Repair button drops away (now REPAIRING).
-            yield return LoadBuilding(buildingId);
         }
 
         // --------------------------------------------- Ash luxury channel actions (Phase-2c vector #2c)
@@ -617,10 +616,9 @@ namespace MafiaCleanCity.Operational
         /// reloaded so the lab_tier_band reflects the new tier (BASIC → REFINED → MASTER).</summary>
         public IEnumerator UpgradeTier()
         {
-            yield return RunAction(c => client.UpgradeTier(buildingId, Token, c),
-                "Labo agrandi", "Impossible d'agrandir");
             // Reload so the card reflects the new lab_tier_band (+ the wallet band debited).
-            yield return LoadBuilding(buildingId);
+            yield return GesteDuPupitrePuisRelecture(c => client.UpgradeTier(buildingId, Token, c),
+                "Labo agrandi", "Impossible d'agrandir");
         }
 
         /// <summary>specialized_lab action: start an Ash cook with the chosen refining passes (the time↔purity lever).</summary>
@@ -735,10 +733,9 @@ namespace MafiaCleanCity.Operational
         /// (SMALL → MEDIUM → … → MAX).</summary>
         public IEnumerator UpgradeHubTier()
         {
-            yield return RunAction(c => client.UpgradeHubTier(buildingId, Token, c),
-                "Relais agrandi", "Impossible d'agrandir");
             // Reload so the card reflects the new hub_tier_band (+ the wallet band debited).
-            yield return LoadBuilding(buildingId);
+            yield return GesteDuPupitrePuisRelecture(c => client.UpgradeHubTier(buildingId, Token, c),
+                "Relais agrandi", "Impossible d'agrandir");
         }
 
         /// <summary>distribution_hub action: dispatch a courier with the chosen vehicle (the SelectedVehicle — foot/bike/car).
@@ -771,10 +768,9 @@ namespace MafiaCleanCity.Operational
         /// reflects the new tier (SMALL → MEDIUM → … → MAX).</summary>
         public IEnumerator UpgradeMoneyHoldingTier()
         {
-            yield return RunAction(c => client.UpgradeMoneyHoldingTier(buildingId, Token, c),
-                "Banque agrandie", "Impossible d'agrandir");
             // Reload so the card reflects the new money_holding_tier_band (+ the wallet band debited).
-            yield return LoadBuilding(buildingId);
+            yield return GesteDuPupitrePuisRelecture(c => client.UpgradeMoneyHoldingTier(buildingId, Token, c),
+                "Banque agrandie", "Impossible d'agrandir");
         }
 
         /// <summary>money_holding action: deposit the chosen clean-cash amount (the TransferAmountCents) from the wallet into
@@ -1228,7 +1224,10 @@ namespace MafiaCleanCity.Operational
                 bool affordable = CanAfford(card.repair_cost, WalletBand);
                 RepairButtonAffordable = affordable;
                 string cout = RepairCostLabel(card.repair_cost);
-                string repairLabel = cout == null ? "Réparer" : $"Réparer · {cout}";   // atelier c1 : « Réparer · gros frais … »
+                // PRIX EXACTS : le devis servi l'emporte sur la bande ; sans lui, la bande comme avant.
+                string repairLabel = MafiaCleanCity.Shell.Argent.Servi(card.repair_cost_cents) != null
+                    ? MafiaCleanCity.Shell.Argent.Suivi("Réparer", card.repair_cost_cents)
+                    : cout == null ? "Réparer" : $"Réparer · {cout}";   // atelier c1 : « Réparer · gros frais … »
                 repairButton = AddActionButton(actionBar, "reparer", repairLabel, () => StartCoroutine(Repair()));
                 SetButtonInteractable(repairButton, affordable);
                 if (!affordable)
@@ -1254,7 +1253,7 @@ namespace MafiaCleanCity.Operational
                 UpgradeTierButtonShown = true;
                 bool affordable = CanAffordUpgrade(WalletBand);
                 UpgradeTierButtonAffordable = affordable;
-                Button upgradeBtn = AddActionButton(actionBar, "agrandir_le_labo", "Agrandir le labo", () => StartCoroutine(UpgradeTier()));
+                Button upgradeBtn = AddActionButton(actionBar, "agrandir_le_labo", MafiaCleanCity.Shell.Argent.Suivi("Agrandir le labo", card.next_tier_upgrade_cost_cents), () => StartCoroutine(UpgradeTier()));
                 SetButtonInteractable(upgradeBtn, affordable);
                 if (!affordable)
                 {
@@ -1280,7 +1279,7 @@ namespace MafiaCleanCity.Operational
                 UpgradeHubTierButtonShown = true;
                 bool affordable = CanAffordUpgrade(WalletBand);
                 UpgradeHubTierButtonAffordable = affordable;
-                Button upgradeBtn = AddActionButton(actionBar, "agrandir_le_relais", "Agrandir le relais", () => StartCoroutine(UpgradeHubTier()));
+                Button upgradeBtn = AddActionButton(actionBar, "agrandir_le_relais", MafiaCleanCity.Shell.Argent.Suivi("Agrandir le relais", card.next_tier_upgrade_cost_cents), () => StartCoroutine(UpgradeHubTier()));
                 SetButtonInteractable(upgradeBtn, affordable);
                 if (!affordable)
                 {
@@ -1306,7 +1305,7 @@ namespace MafiaCleanCity.Operational
                 UpgradeMoneyHoldingTierButtonShown = true;
                 bool affordable = CanAffordUpgrade(WalletBand);
                 UpgradeMoneyHoldingTierButtonAffordable = affordable;
-                Button upgradeBtn = AddActionButton(actionBar, "agrandir_la_banque", "Agrandir la banque", () => StartCoroutine(UpgradeMoneyHoldingTier()));
+                Button upgradeBtn = AddActionButton(actionBar, "agrandir_la_banque", MafiaCleanCity.Shell.Argent.Suivi("Agrandir la banque", card.next_tier_upgrade_cost_cents), () => StartCoroutine(UpgradeMoneyHoldingTier()));
                 SetButtonInteractable(upgradeBtn, affordable);
                 if (!affordable)
                 {

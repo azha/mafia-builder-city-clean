@@ -521,7 +521,9 @@ namespace MafiaCleanCity.Operational
             catch (ArgumentException) { }   // corps qui n'est pas du JSON : aucun montant
             if (m == null || issue == null) return;
             string debit = !string.IsNullOrEmpty(m.acquisition_price_cents) ? m.acquisition_price_cents
-                : !string.IsNullOrEmpty(m.conversion_cost_cents) ? m.conversion_cost_cents : m.order_cost_cents;
+                : !string.IsNullOrEmpty(m.conversion_cost_cents) ? m.conversion_cost_cents
+                : !string.IsNullOrEmpty(m.repair_cost_cents) ? m.repair_cost_cents
+                : !string.IsNullOrEmpty(m.upgrade_cost_cents) ? m.upgrade_cost_cents : m.order_cost_cents;
             issue.DebitCents = string.IsNullOrEmpty(debit) ? null : debit;
             issue.SoldeApresCents = string.IsNullOrEmpty(m.cash_cents_after) ? null : m.cash_cents_after;
         }

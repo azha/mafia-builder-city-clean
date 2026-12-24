@@ -26,6 +26,44 @@ namespace MafiaCleanCity.Operational
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
         public int TimeoutSeconds = MafiaCleanCity.ClientHttp.DelaiParDefautS;
 
+        /// <summary>PRIX EXACTS — les montants par élément, lus du corps brut et posés sur les DTO par identifiant. Pur.</summary>
+        public static void PoserLesPrix(string corps, LawyerDto[] avocats, LegalCaseDto[] affaires)
+        {
+            foreach (var o in MafiaCleanCity.I18n.VariablesDeRefus.LireTableau(corps, "lawyerRoster"))
+                foreach (LawyerDto a in avocats ?? new LawyerDto[0])
+                    if (a != null && o.TryGetValue("lawyerId", out string id) && a.lawyerId == id)
+                    {
+                        a.PrixDEmbaucheCents = o.TryGetValue("hire_cost_cents", out string h) ? h : null;
+                        a.TarifContracteCents = o.TryGetValue("retainer_monthly_cost_cents", out string r) ? r : null;
+                    }
+            foreach (var o in MafiaCleanCity.I18n.VariablesDeRefus.LireTableau(corps, "activeCases"))
+                foreach (LegalCaseDto c in affaires ?? new LegalCaseDto[0])
+                    if (c != null && o.TryGetValue("caseId", out string id) && c.caseId == id)
+                        c.PrixDuClassementCents = o.TryGetValue("payoff_cost_cents", out string p) ? p : null;
+        }
+
+        /// <summary>PRIX EXACTS — `hire_cost_cents_by_tier` (racine du panneau) : palier → centimes. Champ absent ⇒ carte vide.</summary>
+        private static System.Collections.Generic.Dictionary<string, string> LirePrixParPalier(string corps) =>
+            MafiaCleanCity.I18n.VariablesDeRefus.LireObjetPlat(corps, "hire_cost_cents_by_tier");
+
+        /// <summary>Le corps brut de `GET /v1/me/legal` → le DTO et ses montants. Pur.</summary>
+        public static GetLegalResponseDto LirePanneau(string corps)
+        {
+            GetLegalResponseDto dto = JsonUtility.FromJson<GetLegalEnvelope>(corps)?.payload?.data;
+            if (dto == null) return null;
+            PoserLesPrix(corps, dto.lawyerRoster, dto.activeCases);
+            dto.PrixParPalierCents = LirePrixParPalier(corps);
+            return dto;
+        }
+
+        /// <summary>`cost_cents` / `cash_cents_after` à la racine de `data` ; absent ⇒ null.</summary>
+        private static void LireLeDebit(string corps, out string debit, out string solde)
+        {
+            var racine = MafiaCleanCity.I18n.VariablesDeRefus.LireObjetPlat(corps, "data");
+            racine.TryGetValue("cost_cents", out debit);
+            racine.TryGetValue("cash_cents_after", out solde);
+        }
+
         /// <summary>`GET /v1/me/legal` — mesuré (2026-09-03) : `{activeCases: [], lawyerRoster: [...]}`
         /// — l'état complet du parloir. `activeCases` mesuré VIDE sur les deux comptes sondés
         /// (démo ET frais).</summary>
@@ -40,8 +78,7 @@ namespace MafiaCleanCity.Operational
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    GetLegalResponseDto dto =
-                        JsonUtility.FromJson<GetLegalEnvelope>(req.downloadHandler.text)?.payload?.data;
+                    GetLegalResponseDto dto = LirePanneau(req.downloadHandler.text);
                     if (dto == null) { onErr?.Invoke(0, "corps vide (GetLegal)"); yield break; }
                     onOk?.Invoke(dto);
                 }
@@ -76,6 +113,10 @@ namespace MafiaCleanCity.Operational
                     PostLegalLawyersResponseDto dto =
                         JsonUtility.FromJson<PostLegalLawyersEnvelope>(req.downloadHandler.text)?.payload?.data;
                     if (dto == null) { onErr?.Invoke(0, "corps vide (PostLegalLawyers)"); yield break; }
+                    PoserLesPrix(req.downloadHandler.text, dto.lawyerRoster, dto.activeCases);
+                    dto.PrixParPalierCents = LirePrixParPalier(req.downloadHandler.text);
+                    LireLeDebit(req.downloadHandler.text, out string debit, out string solde);
+                    dto.DebitCents = debit; dto.SoldeApresCents = solde;
                     onOk?.Invoke(dto);
                 }
                 else
@@ -114,6 +155,8 @@ namespace MafiaCleanCity.Operational
                     PutLegalLawyersRetainerResponseDto dto =
                         JsonUtility.FromJson<PutLegalLawyersRetainerEnvelope>(req.downloadHandler.text)?.payload?.data;
                     if (dto == null) { onErr?.Invoke(0, "corps vide (PutLegalLawyersRetainer)"); yield break; }
+                    PoserLesPrix(req.downloadHandler.text, dto.lawyerRoster, dto.activeCases);
+                    dto.PrixParPalierCents = LirePrixParPalier(req.downloadHandler.text);
                     onOk?.Invoke(dto);
                 }
                 else
@@ -182,6 +225,9 @@ namespace MafiaCleanCity.Operational
                     PostLegalCasesPayoffResponseDto dto =
                         JsonUtility.FromJson<PostLegalCasesPayoffEnvelope>(req.downloadHandler.text)?.payload?.data;
                     if (dto == null) { onErr?.Invoke(0, "corps vide (PostLegalCasesPayoff)"); yield break; }
+                    PoserLesPrix(req.downloadHandler.text, dto.lawyerRoster, dto.activeCases);
+                    LireLeDebit(req.downloadHandler.text, out string debit, out string solde);
+                    dto.DebitCents = debit; dto.SoldeApresCents = solde;
                     onOk?.Invoke(dto);
                 }
                 else

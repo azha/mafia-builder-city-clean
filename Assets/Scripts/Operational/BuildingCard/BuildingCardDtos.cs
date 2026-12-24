@@ -108,6 +108,11 @@ namespace MafiaCleanCity.Operational
         // §16). A higher band → a purer Ash batch. The upgrade-tier button gates on this (BASIC/REFINED → upgradable).
         public string lab_tier_band;     // NONE | BASIC | REFINED | MASTER (NONE for non-specialized_lab)
 
+        /// <summary>PRIX EXACTS — les devis de la fiche, centimes en chaîne (back p4) : `repair_cost_cents` servi seulement si DAMAGED,
+        /// `next_tier_upgrade_cost_cents` absent au dernier palier. Clé absente ⇒ aucun montant.</summary>
+        public string repair_cost_cents;
+        public string next_tier_upgrade_cost_cents;
+
         // ----- Phase-4 vector #4 (distribution_hub — T6) hub-dispatch surface (present on EVERY building-card response) -----
         // Captured verbatim via curl against the live stack (OPERATIONAL_CONTRACTS.md §18). Every leaf is a closed band
         // STRING or a categorical-label array — NEVER a raw scalar (no hub_tier int / shift count / cap number / vehicle
@@ -449,9 +454,10 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class AchatBatimentData { public string building_id; }
     /// <summary>Les montants d'une réponse de mutation, recopiés de `real-estate.controller.ts` (back e56141de) : achat =
     /// `acquisition_price_cents`, ouverture = `conversion_cost_cents`, commande de précurseur (② pupitre) =
-    /// `order_cost_cents` ; `cash_cents_after` sur les trois. Dépôt et retrait : `cash_cents_after` et `held_cents_after` (le pot de la
-    /// banque — ce n'est pas `stash_held_cents`, la planque de ①) ; `held_cents_after` est déclaré, la fiche relue dit le pot.</summary>
-    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string cash_cents_after; public string held_cents_after; }
+    /// `order_cost_cents`, réparation = `repair_cost_cents`, montées de palier = `upgrade_cost_cents` (back p4) ; `cash_cents_after` sur toutes.
+    /// Dépôt et retrait : `cash_cents_after` et `held_cents_after` (le pot de la banque — ce n'est pas `stash_held_cents`, la planque de ①) ;
+    /// `held_cents_after` est déclaré, la fiche relue dit le pot.</summary>
+    [Serializable] public class MontantsServisDto { public string acquisition_price_cents; public string conversion_cost_cents; public string order_cost_cents; public string repair_cost_cents; public string upgrade_cost_cents; public string cash_cents_after; public string held_cents_after; }
     [Serializable] public class MontantsServisPayload { public MontantsServisDto data; }
     [Serializable] public class MontantsServisEnvelope { public MontantsServisPayload payload; }
     [Serializable] public class AchatBatimentPayload { public AchatBatimentData data; }

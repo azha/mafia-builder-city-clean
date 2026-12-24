@@ -204,7 +204,7 @@ namespace MafiaCleanCity.Operational
             renderedTexts.Clear();
             RendreTitre();
             RendreRoster(dto.lawyerRoster);
-            RendreRecrutement();
+            RendreRecrutement(dto);
             RendreAffaires(dto.activeCases);
             RendreMessageErreur();
             RendreBande(dto);
@@ -396,7 +396,7 @@ namespace MafiaCleanCity.Operational
                 TrackText(tag.text);
 
                 TextMeshProUGUI etat = NouveauTexteFiche(bloc.transform, "Retainer",
-                    LoiResolvers.TexteRetainer(avocat.retainer), 8f,
+                    TexteDeRetenue(avocat), 8f,
                     avocat.retainer ? VertBon : DesignTokens.Current.onSurfaceMuted, false);
                 TrackText(etat.text);
 
@@ -425,8 +425,28 @@ namespace MafiaCleanCity.Operational
             }
         }
 
+        /// <summary>L'état de rétention, suivi du tarif CONTRACTÉ quand il est servi. ⛔ Rien ne le prélève : aucun mot de débit.</summary>
+        private static string TexteDeRetenue(LawyerDto avocat)
+        {
+            string etat = LoiResolvers.TexteRetainer(avocat.retainer);
+            string montant = Argent.Servi(avocat.TarifContracteCents);
+            return montant == null ? etat : etat + " · " + Libelle.Gabarit("loi.bloc.tarif_contracte_montant", "tarif contracté\u00A0: {montant}",
+                new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } });
+        }
+
         private static string TexteCompteAffaires(int n) =>
             n == 0 ? "0 affaire en cours" : n == 1 ? "1 affaire en cours" : $"{n} affaires en cours";
+
+        /// <summary>PRIX EXACTS — le devis d'embauche d'un palier : la carte servie par palier (roster vide compris), sinon l'avocat de ce palier
+        /// au roster. Ni l'un ni l'autre ⇒ null ⇒ aucun montant sur la carte.</summary>
+        private static string PrixDuPalier(GetLegalResponseDto dto, string tier)
+        {
+            if (dto.PrixParPalierCents != null && dto.PrixParPalierCents.TryGetValue(tier, out string servi) && !string.IsNullOrEmpty(servi))
+                return servi;
+            foreach (LawyerDto a in dto.lawyerRoster ?? new LawyerDto[0])
+                if (a != null && a.tier == tier && !string.IsNullOrEmpty(a.PrixDEmbaucheCents)) return a.PrixDEmbaucheCents;
+            return null;
+        }
 
         /// <summary>§2 — Recrutement, copie VERBATIM de m-68 (« Lui trouver un avocat » /
         /// « Trois façons de le défendre. Aucune n'est sans revers. » — ce COUPLE-là reste
@@ -439,7 +459,7 @@ namespace MafiaCleanCity.Operational
         /// ⚠️ L'EYEBROW « QUI PEUT VOUS DÉFENDRE » (adapté depuis « QUI PEUT LE DÉFENDRE » — cet
         /// écran n'a personne de spécifique « à défendre ») N'EST PAS une citation exacte, voir
         /// Tools/loi-implementation-notes.md § Deviations.</summary>
-        private void RendreRecrutement()
+        private void RendreRecrutement(GetLegalResponseDto dto)
         {
             ViderEnfants(recruteRoot);
 
@@ -451,10 +471,10 @@ namespace MafiaCleanCity.Operational
                 "gratuit — il fait ce qu'il peut", "EN PLACE", DecorsDeScene.Filets.Loi.Tag, null);
             ConstruireCarteAvocat(recruteRoot, "un_cabinet", "Un cabinet",
                 "ça coûte — il connaît les juges", "DISPONIBLE", DecorsDeScene.Filets.Loi.Tag_2,
-                "boutique");
+                "boutique", PrixDuPalier(dto, "boutique"));
             ConstruireCarteAvocat(recruteRoot, "la_filiere", "La filière",
                 "ça coûte cher — et ça peut se retourner", "À VOS RISQUES",
-                DecorsDeScene.Filets.Loi.Tag_3, "corruption_pipeline");
+                DecorsDeScene.Filets.Loi.Tag_3, "corruption_pipeline", PrixDuPalier(dto, "corruption_pipeline"));
 
             // ㉛ B3 : `.pl-rien{margin-top:10px;padding:8px 10px;border-left:2px solid #3b4650;font:6.9px/1.35}` et `b{font-weight:600}` sur « filière »
             GameObject avert = NouveauUI("AvertissementFiliere", recruteRoot);
@@ -506,7 +526,7 @@ namespace MafiaCleanCity.Operational
         }
 
         private void ConstruireCarteAvocat(Transform parent, string idStable, string titreLitteral,
-            string sousTitreLitteral, string badgeLitteral, SpecFilet[] recettePastille, string tier)
+            string sousTitreLitteral, string badgeLitteral, SpecFilet[] recettePastille, string tier, string prixCents = null)
         {
             GameObject carte = NouveauUI("Carte_" + idStable, parent);
             // `.pl-choix` : l'ÉTAT de la carte (fond ET bord ensemble, `Filets.Etat` refuse un bord égal au fond — le A du juge sur ㉛).
@@ -529,7 +549,7 @@ namespace MafiaCleanCity.Operational
             AddLayoutElement(nom, flexibleWidth: 1);
 
             TextMeshProUGUI titre = NouveauTexteFiche(nom.transform, "Titre",
-                Libelle.De("loi", "bloc", titreLitteral), 9f, DesignTokens.Current.onSurfacePrimary, true);
+                Argent.Suivi(Libelle.De("loi", "bloc", titreLitteral), prixCents), 9f, DesignTokens.Current.onSurfacePrimary, true);
             titre.font = DesignTokens.Current.hudSerifFont;   // `.n b{font:700 9px 'DejaVu Serif'}`
             TrackText(titre.text);
 
@@ -600,6 +620,9 @@ namespace MafiaCleanCity.Operational
         private void RendreMessageErreur()
         {
             ViderEnfants(erreurRoot);
+            // PRIX EXACTS : après une embauche débitée, le solde servi (« Il vous reste … ») ; absent ⇒ rien.
+            string reste = Argent.AvecLeReste(null, soldeApresCents);
+            if (reste != null) TrackText(NouveauTexteFiche(erreurRoot, "SoldeApres", reste, 7.5f, VertBon, false).text);
             // la phrase du refus (servie, sinon celle de l'écran), jamais `DerniereErreur` (garde de classe des refus)
             if (string.IsNullOrEmpty(PhraseDuRefus)) return;
             TextMeshProUGUI msg = NouveauTexteFiche(erreurRoot, "Erreur", PhraseDuRefus, 7.5f,
@@ -637,6 +660,7 @@ namespace MafiaCleanCity.Operational
         private IEnumerator RecruterAvocatCoroutine(string tier)
         {
             DernierRecrutementOk = false;
+            soldeApresCents = null;
             var body = new PostLegalLawyersBody { tier = tier };
             string erreur = null;
             PostLegalLawyersResponseDto rep = null;
@@ -658,7 +682,10 @@ namespace MafiaCleanCity.Operational
             {
                 activeCases = rep.activeCases,
                 lawyerRoster = rep.lawyerRoster,
+                PrixParPalierCents = rep.PrixParPalierCents,
             };
+            soldeApresCents = rep.SoldeApresCents;
+            if (Argent.Servi(soldeApresCents) != null) RelectureDuPortefeuille.Demander();
             AppliquerEtat(DernierChargement);
         }
 
@@ -676,6 +703,7 @@ namespace MafiaCleanCity.Operational
         private IEnumerator BasculerRetainerCoroutine(string lawyerId, bool nouvelEtat)
         {
             DernierBasculementRetainerOk = false;
+            soldeApresCents = null;
             var body = new PutLegalLawyersRetainerBody { active = nouvelEtat };
             string erreur = null;
             PutLegalLawyersRetainerResponseDto rep = null;
@@ -697,6 +725,7 @@ namespace MafiaCleanCity.Operational
             {
                 activeCases = rep.activeCases,
                 lawyerRoster = rep.lawyerRoster,
+                PrixParPalierCents = rep.PrixParPalierCents,
             };
             AppliquerEtat(DernierChargement);
         }
@@ -814,6 +843,7 @@ namespace MafiaCleanCity.Operational
             basRoot = basGo.transform;
         }
 
+        private string soldeApresCents;
         private Transform rosterRoot, recruteRoot, affairesRoot, erreurRoot, basRoot;
         private ListeDefilante listeDefilante;
         private TextMeshProUGUI titreTexte, sousTitreTexte;

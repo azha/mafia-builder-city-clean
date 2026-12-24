@@ -537,9 +537,12 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI tete = NouveauTexte(corps.transform, "Rang", rangTexte, Px(8.2f),
                 DesignTokens.Current.hudCreme, DesignTokens.Current.primaryFont);
             tete.fontStyle = FontStyles.Bold;
-            // ⚠️ `has_cash` est un DRAPEAU DE PRÉSENCE, jamais un montant — le serveur ne projette pas les centimes ici.
+            // PRIX EXACTS : `has_cash` dit la présence, `occupancy_cents` le montant (toujours servi, « 0 » compris : on ne l'écrit qu'à côté
+            // de l'argent qui attend, et jamais « 0 € » pour quelques centimes).
+            string tenu = e != null ? MafiaCleanCity.Shell.Argent.Servi(e.occupancy_cents) : null;
+            if (tenu == MafiaCleanCity.Shell.Argent.Servi("0")) tenu = null;
             NouveauTexte(corps.transform, "Texte",
-                e != null && e.has_cash ? Lib("de l'argent attend à cette étape")
+                e != null && e.has_cash ? Lib("de l'argent attend à cette étape") + (tenu == null ? "" : " · " + tenu)
                                         : Lib("rien n'attend à cette étape"),
                 Px(5.8f), EncreEteinte, DesignTokens.Current.primaryFont);
 

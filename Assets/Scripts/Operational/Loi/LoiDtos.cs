@@ -45,6 +45,11 @@ namespace MafiaCleanCity.Operational
         public string tier;
         public bool retainer;
         public int activeCaseCount;
+        /// <summary>PRIX EXACTS (lot H du back, pas encore fusionné : noms susceptibles de bouger) — `hire_cost_cents` et
+        /// `retainer_monthly_cost_cents`, `number | null`. Lus du corps brut (`LoiClient.PoserLesPrix`) : un `long` de `JsonUtility` vaudrait 0
+        /// pour une clé absente ou `null`. Null ⇒ aucun montant. Le second est un tarif CONTRACTÉ : rien ne le prélève.</summary>
+        public string PrixDEmbaucheCents { get; set; }
+        public string TarifContracteCents { get; set; }
     }
 
     /// <summary>Une affaire — `ActiveCaseView`, 7 clés (5 de TD-823 + 2 de LB-1/LB-4, plus bas), RECOPIÉES du CODE (V15) : `legal.types.ts:147-167` (back main) — `caseId`,
@@ -67,6 +72,8 @@ namespace MafiaCleanCity.Operational
         /// <summary>LB-4 (`legal.types.ts:187`) — ADDITIVE : `offered` | `unavailable`. DÉCLARÉE, NON LUE (TD-1082) : elle vaut `offered` sur TOUTE
         /// affaire active tant que le back n'a pas de vraie offre (TD-383 du back) ; le geste « ACCEPTER L’ACCORD » n'est pas rendu.</summary>
         public string pleaOffer;
+        /// <summary>PRIX EXACTS — `payoff_cost_cents` (`number`), lu du corps brut. Aucun geste de l'écran ne l'offre.</summary>
+        public string PrixDuClassementCents { get; set; }
     }
 
     /// <summary>LB-1 — la référence servie de l'élément fuité : `{key, params: {}}`. `params` est un objet VIDE (aucun trou) : non déclaré.</summary>
@@ -87,6 +94,9 @@ namespace MafiaCleanCity.Operational
         public LawyerDto[] lawyerRoster;
         /// <summary>TD-823 : la 3ᵉ clé de racine (additive), `{id, name} | null`.</summary>
         public LocuteurServiDto speaker;
+        /// <summary>PRIX EXACTS — `hire_cost_cents_by_tier` (palier embauchable → centimes), servi roster vide compris. Lu du corps brut
+        /// (`JsonUtility` ne lit pas de carte) ; null ou palier absent ⇒ aucun montant.</summary>
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
     [Serializable] public class GetLegalPayload { public GetLegalResponseDto data; }
     [Serializable] public class GetLegalEnvelope { public GetLegalPayload payload; }
@@ -98,6 +108,10 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        /// <summary>PRIX EXACTS — `cost_cents` (débité) et `cash_cents_after`, à côté du panneau ; null quand le back ne les sert pas.</summary>
+        public string DebitCents { get; set; }
+        public string SoldeApresCents { get; set; }
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
     [Serializable] public class PostLegalLawyersPayload { public PostLegalLawyersResponseDto data; }
     [Serializable] public class PostLegalLawyersEnvelope { public PostLegalLawyersPayload payload; }
@@ -122,6 +136,7 @@ namespace MafiaCleanCity.Operational
     {
         public LegalCaseDto[] activeCases;
         public LawyerDto[] lawyerRoster;
+        public System.Collections.Generic.Dictionary<string, string> PrixParPalierCents { get; set; }
     }
     [Serializable] public class PutLegalLawyersRetainerPayload { public PutLegalLawyersRetainerResponseDto data; }
     [Serializable] public class PutLegalLawyersRetainerEnvelope { public PutLegalLawyersRetainerPayload payload; }
@@ -163,7 +178,11 @@ namespace MafiaCleanCity.Operational
     [Serializable]
     public class PostLegalCasesPayoffResponseDto
     {
-        // MÉTIER ICI — jamais atteignable sur les comptes sondés (0 affaire active).
+        // Forme du back lot H (panneau + montants) ; la route reste sans geste à l'écran.
+        public LegalCaseDto[] activeCases;
+        public LawyerDto[] lawyerRoster;
+        public string DebitCents { get; set; }
+        public string SoldeApresCents { get; set; }
     }
 
     [Serializable] public class PostLegalCasesPayoffPayload { public PostLegalCasesPayoffResponseDto data; }

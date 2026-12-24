@@ -375,6 +375,196 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsTrue(string.IsNullOrEmpty(L("").refining_passes), "clé absente ≠ « 0 passe »");
         }
 
+        // ───────────────────────────── ② réparer et montées ; ㉛ la Loi ; ㊵ la Filière ─────────────────────────────
+
+        private static string Montant(long euros) => Argent.Montant(euros, "fr");
+        private static string Fiche(string champs) => Corps("\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"operational\":true," + champs);
+
+        private BuildingCardController MonterFiche(string url)
+        {
+            var hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var fiche = hote.AddComponent<BuildingCardController>();
+            fiche.SetBaseUrl(url);
+            fiche.SetMountParent(hote.transform);
+            fiche.BuildingId = "b";
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
+            return fiche;
+        }
+
+        private static string Bouton(BuildingCardController f, string nom) =>
+            f.transform.parent.GetComponentsInChildren<Button>(true).Last(b => b.name == nom).GetComponentInChildren<TextMeshProUGUI>(true).text;
+
+        private static string Statut(BuildingCardController f) =>
+            f.transform.parent.GetComponentsInChildren<TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
+
+        // ② Réparer : le devis sur le bouton, puis le solde APRÈS encore écrit sur la fiche RELUE.
+        [UnityTest]
+        public IEnumerator P14_Reparer_DevisAvant_SoldeApres_ClesAbsentes_Rien()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            string abimee = "\"operational_type\":\"stash\",\"structural_state\":\"DAMAGED\",\"repair_cost\":\"MAJOR\"";
+            string url = Servir(new Dictionary<string, string>
+            {
+                ["/v1/operational/building/b"] = Fiche(abimee),   // la relecture
+                ["/v1/operational/building/b/repair"] = Corps("\"repairing\":true,\"repair_cost_cents\":\"1000000\",\"cash_cents_after\":\"880000\""),
+            });
+            BuildingCardController fiche = MonterFiche(url);
+            fiche.RendrePourTest(BuildingCardClient.LireFiche(Fiche(abimee + ",\"repair_cost_cents\":\"1000000\"")));
+            Assert.AreEqual("Réparer · " + DixMille, Bouton(fiche, "Action_reparer"));
+            yield return fiche.Repair();
+            yield return null;
+            Assert.AreEqual("1000000", fiche.LastActionOutcome.DebitCents);
+            Assert.AreEqual("Réparation lancée. " + Reste, Statut(fiche), "le solde survit à la relecture");
+            fiche.RendrePourTest(BuildingCardClient.LireFiche(Fiche(abimee)));
+            yield return null;
+            StringAssert.DoesNotContain("€", Bouton(fiche, "Action_reparer"), "devis absent : aucun montant");
+        }
+
+        // ② les trois montées qui ont un geste : devis `next_tier_upgrade_cost_cents`, débit `upgrade_cost_cents`.
+        [UnityTest]
+        public IEnumerator P15_Montees_DevisAvant_SoldeApres_DernierPalier_Rien()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            var cas = new[]
+            {
+                ("specialized_lab", "\"lab_tier_band\":\"BASIC\"", "upgrade-tier", "Action_agrandir_le_labo", "Agrandir le labo", "Labo agrandi. "),
+                ("distribution_hub", "\"hub_tier_band\":\"SMALL\"", "upgrade-hub-tier", "Action_agrandir_le_relais", "Agrandir le relais", "Relais agrandi. "),
+                ("money_holding", "\"money_holding_tier_band\":\"SMALL\"", "upgrade-money-holding-tier", "Action_agrandir_la_banque", "Agrandir la banque", "Banque agrandie. "),
+            };
+            var routes = new Dictionary<string, string>();
+            foreach (var c in cas)
+                routes["/v1/operational/building/b/" + c.Item3] = Corps("\"upgraded\":true,\"upgrade_cost_cents\":\"1000000\",\"cash_cents_after\":\"880000\"");
+            string url = Servir(routes);
+            foreach (var c in cas)
+            {
+                string champs = "\"operational_type\":\"" + c.Item1 + "\",\"structural_state\":\"OPERATIONAL\"," + c.Item2;
+                routes["/v1/operational/building/b"] = Fiche(champs);
+                BuildingCardController fiche = MonterFiche(url);
+                fiche.RendrePourTest(BuildingCardClient.LireFiche(Fiche(champs + ",\"next_tier_upgrade_cost_cents\":\"1000000\"")));
+                Assert.AreEqual(c.Item5 + " · " + DixMille, Bouton(fiche, c.Item4));
+                yield return c.Item1 == "specialized_lab" ? fiche.UpgradeTier()
+                    : c.Item1 == "distribution_hub" ? fiche.UpgradeHubTier() : fiche.UpgradeMoneyHoldingTier();
+                yield return null;
+                Assert.AreEqual("1000000", fiche.LastActionOutcome.DebitCents, c.Item3);
+                Assert.AreEqual(c.Item6 + Reste, Statut(fiche), c.Item3);
+                fiche.RendrePourTest(BuildingCardClient.LireFiche(Fiche(champs)));
+                yield return null;
+                Assert.AreEqual(c.Item5, Bouton(fiche, c.Item4), "clé absente : le libellé seul");
+                Object.DestroyImmediate(fiche.transform.parent != null ? fiche.transform.parent.gameObject : fiche.gameObject);
+            }
+        }
+
+        private static string Parloir(string avocats, string suite = "") =>
+            Corps("\"activeCases\":[{\"caseId\":\"c\",\"leak\":\"low\",\"payoff_cost_cents\":4000000},{\"caseId\":\"d\",\"leak\":\"low\"}],\"lawyerRoster\":[" + avocats + "]" + suite);
+
+        private static string Avocat(string id, string tier, string prix) =>
+            "{\"lawyerId\":\"" + id + "\",\"lawyerLabel\":\"X\",\"lawyerNameI18n\":{\"key\":\"k\",\"params\":{\"nom\":\"N\"}},\"tier\":\"" + tier
+            + "\",\"retainer\":true,\"activeCaseCount\":0" + prix + "}";
+
+        // ㉛ `number | null` : absent et null ne sont PAS 0 ; devis sur la carte du palier, tarif contracté sans mot de débit, solde après l'embauche.
+        [UnityTest]
+        public IEnumerator P16_Loi_DevisAvant_SoldeApres_AbsentOuNull_Rien()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            GetLegalResponseDto lu = LoiClient.LirePanneau(Parloir(
+                Avocat("a", "boutique", ",\"hire_cost_cents\":1000000,\"retainer_monthly_cost_cents\":500000") + ","
+                + Avocat("b", "corruption_pipeline", ",\"hire_cost_cents\":null,\"retainer_monthly_cost_cents\":null") + ","
+                + Avocat("z", "public_defender", "")));
+            Assert.AreEqual(("1000000", "500000"), (lu.lawyerRoster[0].PrixDEmbaucheCents, lu.lawyerRoster[0].TarifContracteCents));
+            Assert.IsNull(lu.lawyerRoster[1].PrixDEmbaucheCents); Assert.IsNull(lu.lawyerRoster[1].TarifContracteCents);
+            Assert.IsNull(lu.lawyerRoster[2].PrixDEmbaucheCents); Assert.IsNull(lu.lawyerRoster[2].TarifContracteCents);
+            Assert.AreEqual("4000000", lu.activeCases[0].PrixDuClassementCents); Assert.IsNull(lu.activeCases[1].PrixDuClassementCents);
+
+            string url = Servir(new Dictionary<string, string>
+            {
+                ["/v1/me/legal/lawyers"] = Parloir(Avocat("a", "boutique", ",\"hire_cost_cents\":1000000"),
+                    ",\"cost_cents\":1000000,\"cash_cents_after\":\"880000\""),
+            });
+            AdresseDuBack.PoserPourTest(url);
+            var hote = new GameObject("Loi", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<LoiScreenController>();
+            ecran.SetToken("jeton");
+            ecran.RendrePourTest(lu);
+            yield return null;
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"), "devis null : le titre seul");
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "sous rétention · tarif contracté\u00A0: " + Montant(5000)));
+            Assert.AreEqual(2, ecran.RenderedTexts.Count(t => t == "sous rétention"), "tarif null ou absent : l'état seul");
+            Assert.IsFalse(ecran.RenderedTexts.Any(t => t.StartsWith("Il vous reste")), "avant le geste : aucun solde");
+
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return null;
+            Assert.IsTrue(ecran.DernierRecrutementOk);
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == Reste));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille), "le devis survit au rendu d'après");
+
+            ecran.RendrePourTest(LoiClient.LirePanneau(Corps("\"activeCases\":[],\"lawyerRoster\":[]")));
+            yield return null;
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet"), "aucun avocat de ce palier : aucun devis");
+        }
+
+        // ㉛ le devis par palier est servi à la racine du panneau : affiché sans aucun avocat au roster, et il survit au rendu d'après l'embauche.
+        [UnityTest]
+        public IEnumerator P16b_Loi_PalierSansAvocatAuRoster_PrixAffiche()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            const string parPalier = ",\"hire_cost_cents_by_tier\":{\"boutique\":1000000,\"corruption_pipeline\":4000000}";
+            string url = Servir(new Dictionary<string, string>
+            {
+                ["/v1/me/legal/lawyers"] = Parloir("", parPalier + ",\"cost_cents\":1000000,\"cash_cents_after\":\"880000\""),
+            });
+            AdresseDuBack.PoserPourTest(url);
+            var hote = new GameObject("Loi", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<LoiScreenController>();
+            ecran.SetToken("jeton");
+            ecran.RendrePourTest(LoiClient.LirePanneau(Parloir("", parPalier)));
+            yield return null;
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière · " + Montant(40000)));
+
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return null;
+            Assert.IsTrue(ecran.DernierRecrutementOk);
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière · " + Montant(40000)));
+        }
+
+        // ㉛ champ absent (ou palier absent de la carte) et roster sans avocat de ce palier : le titre seul.
+        [UnityTest]
+        public IEnumerator P16c_Loi_ChampAbsent_AucunPrixInvente()
+        {
+            LogAssert.ignoreFailingMessages = true;
+            AdresseDuBack.PoserPourTest(Servir(new Dictionary<string, string>()));
+            var hote = new GameObject("Loi", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<LoiScreenController>();
+            ecran.SetToken("jeton");
+            ecran.RendrePourTest(LoiClient.LirePanneau(Parloir(Avocat("z", "public_defender", ""))));
+            yield return null;
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet"));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"));
+
+            ecran.RendrePourTest(LoiClient.LirePanneau(Parloir("", ",\"hire_cost_cents_by_tier\":{\"boutique\":1000000}")));
+            yield return null;
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"), "palier absent de la carte : le titre seul");
+        }
+
+        // ㊵ le montant de l'étape, à côté de l'argent qui attend, jamais « 0 € ».
+        [UnityTest]
+        public IEnumerator P17_Filiere_LeMontantDeLEtape_AbsentOuSousLEuro_Rien()
+        {
+            string Etape(string n, string occupation) => "{\"node\":\"" + n + "\",\"cleanliness_band\":\"PARTIAL\",\"has_cash\":true" + occupation + "}";
+            LaunderingPipelineDto dto = JsonUtility.FromJson<LaunderingPipelineEnvelope>(Corps("\"stages\":["
+                + Etape("a", ",\"occupancy_cents\":\"1000000\"") + "," + Etape("b", "") + "," + Etape("c", ",\"occupancy_cents\":\"40\"") + "]")).payload.data;
+            var hote = new GameObject("Filiere", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<FiliereScreenController>();
+            ecran.RendrePourTest(dto);
+            yield return null;
+            string[] textes = Textes(hote.transform);
+            Assert.AreEqual(1, textes.Count(t => t == "de l'argent attend à cette étape · " + DixMille));
+            Assert.AreEqual(2, textes.Count(t => t.EndsWith("attend à cette étape")), "absent ou quelques centimes : la phrase seule");
+        }
+
         /// <summary>Un montant dans une fonte sans ses glyphes serait un carré : les deux fontes qui l'écrivent le savent dessiner.</summary>
         [Test]
         public void P12_LesFontesDessinentLeMontant()
