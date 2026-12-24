@@ -86,12 +86,12 @@ namespace MafiaCleanCity.Operational
         public static void OublierLesClesPourTest() => clesEnSuspens.Clear();
 
         /// <summary>Vrai si ce refus CLÔT le geste : un 4xx que le back a mémorisé sous la clé (la garder le ferait rejouer à chaque essai) ou qui
-        /// la rend inutilisable. Faux ⇒ la clé reste : pas de réponse, 5xx, 2xx illisible, 401/408/429 (le métier n'est pas atteint), et les 409 qui
-        /// ne disent rien de l'achat (requête encore en vol, `RESOURCE_BUSY`, code illisible).</summary>
+        /// la rend inutilisable. TOUT 4xx exige un CODE servi lisible : sans lui, ce n'est pas le back qui a parlé (un proxy pendant un redémarrage
+        /// rend un 405 HTML) et l'issue est inconnue. Faux ⇒ la clé reste : pas de réponse, 5xx, 2xx illisible, 4xx sans code, 401/408/429 (le
+        /// métier n'est pas atteint), requête encore en vol, `RESOURCE_BUSY`.</summary>
         private static bool LeRefusClotLAchat(long statut, string corps)
         {
             if (statut < 400 || statut >= 500 || statut == 401 || statut == 408 || statut == 429) return false;
-            if (statut != 409) return true;
             string code = MafiaCleanCity.I18n.RefusServi.Code(corps);
             return code != null && code != "IDEMPOTENCY_REQUEST_IN_FLIGHT" && code != "RESOURCE_BUSY";
         }

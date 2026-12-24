@@ -210,7 +210,7 @@ namespace MafiaCleanCity.Operational
                 DernierCodeDeRefus = MafiaCleanCity.I18n.RefusServi.Code(corps);
                 bool paiement = DernierCodeDeRefus == "PAYMENT_REQUIRED" || DernierCodeDeRefus == "INSUFFICIENT_FUNDS"   // TD-1514 : le back neuf rend 409, l’ancien 402
                     || (DernierCodeDeRefus == null && statut == 402);
-                bool rien = DernierCodeDeRefus == "RESOURCE_NOT_FOUND" || (DernierCodeDeRefus == null && statut == 404);
+                bool rien = DernierCodeDeRefus == "RESOURCE_NOT_FOUND";   // J-7d : un 404 SANS code est une issue inconnue (site 4/4), la ligne ne se fige pas
                 if (paiement)
                 {
                     // site 2/4 : TOUJOURS le mot 9, même quand le bundle sert `error.payment.required` — la phrase générique servie parle
