@@ -1117,7 +1117,10 @@ namespace MafiaCleanCity.CityMap.Tests
         // Contrôles positifs à jouer quand Unity sera ouvert (NON joués) : retirer la ligne, voir rougir, remettre.
         //   F6 `LancerLaLectureDuDevis(chercher: true)` dans `OuvrirFiche` · F7 les `numero != ficheNumero` et le test des drapeaux de
         //   `LancerLaLectureDuDevis` · F8 la recherche de `LireLeDevisDeLaFiche` sans montant · F9 le prédicat d'arrêt de la recherche
-        //   · F10 `DebutDuGeste`/`FinDuGeste` dans `CollecterDepuisFiche` · F12 `PhraseApresLeMontantParti` · M3 `listeIllisible`.
+        //   · F10 `FinDuGeste` dans `CollecterDepuisFiche` (lui seul : `DebutDuGeste` y est une ceinture, l'ouverture du point de vente a déjà
+        //   augmenté le numéro et effacé le montant) · F12 `PhraseApresLeMontantParti` · M3 `listeIllisible`.
+        //   F7c `FicheBuildingId` à la place de `frontShopId` au POST · F7d le `numero != ficheNumero` qui suit le devis sur la planque connue
+        //   · F10b la remise de « vide » à faux dans `FinDuGeste` · F12b la relecture limitée au succès.
 
         private DistrictInteriorScreenController quartier;
 
@@ -1245,6 +1248,46 @@ namespace MafiaCleanCity.CityMap.Tests
                 }
                 Demonter();
             }
+        }
+
+        /// <summary>La fiche change pendant la recherche du geste : le POST porte la façade touchée.</summary>
+        [UnityTest]
+        public IEnumerator F7c_LaFacadeDuPost_EstCelleDuToucher()
+        {
+            System.Threading.ManualResetEventSlim duStock = Vanne();
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+            {
+                if (d == StashDuQuartier) duStock.Wait(8000);   // à TOUS les rangs : l'ouverture en demande déjà un
+                return null;
+            }));
+            Ouvrir("a");
+            Blanchir();
+            yield return Jusqua(() => Demandes(StashDuQuartier).Length == 2);
+            Ouvrir("g");
+            duStock.Set();
+            yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+            StringAssert.Contains("\"front_shop_id\":\"a\"", corpsRecu);
+            StringAssert.Contains("\"safehouse_id\":\"x\"", corpsRecu);
+        }
+
+        [UnityTest]
+        public IEnumerator F7d_UnDevisEnRetard_SurUnePlanqueDejaConnue_NeChangeRien()
+        {
+            System.Threading.ManualResetEventSlim retenu = Vanne();
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+            {
+                if (d.StartsWith(DemandeDeDevis + "front_shop_id=a&") && rang == 2) retenu.Wait(8000);
+                return d.StartsWith(DemandeDeDevis + "front_shop_id=g&") ? (200, DevisDe("70000")) : ((int, string)?)null;
+            }));
+            Ouvrir("a");
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));   // la planque est connue
+            Ouvrir("a");
+            yield return Jusqua(() => DevisDemandes("a") == 2);
+            Ouvrir("g");
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(700));
+            retenu.Set();
+            yield return Laisser();
+            Assert.AreEqual(Chiffre(700), MotDeBlanchir.text);
         }
 
         [UnityTest]
@@ -1375,6 +1418,26 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
+        /// <summary>Le dépôt remplit la planque vue vide, puis le devis échoue : « vide » ne doit plus être retenu.</summary>
+        [UnityTest]
+        public IEnumerator F10b_ApresUnDepot_SansDevis_LeToucherEnvoieLePost()
+        {
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+            {
+                if (d == StashDuQuartier) return (200, Planques("x", "EMPTY"));
+                return d.StartsWith(DemandeDeDevis) ? (409, Conflit) : ((int, string)?)null;
+            }));
+            Ouvrir("d");
+            Collecter();
+            Ouvrir("a");
+            yield return Jusqua(() => quartier.FicheCollecteReussites == 1 && DevisDemandes("a") == 1);
+            yield return Laisser();
+            Assert.AreEqual("BLANCHIR", MotDeBlanchir.text);
+            Blanchir();
+            yield return Jusqua(() => quartier.FicheBlanchimentReussites == 1);
+            Assert.AreEqual(1, Demandes(DemandeDInject).Length);
+        }
+
         [Test]
         public void F11_UnSeulEcrivain_DeLaPlanque_DuVide_DuMontant_DuMot()
         {
@@ -1421,6 +1484,21 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual(2, DevisDemandes("a"));
                 Demonter();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator F12b_UnPostRefuse_LaPhraseReste_EtLeDevisEstRelu()
+        {
+            yield return OuvrirLeQuartier(Servir(RoutesDuQuartier(), crochet: (d, rang) =>
+            {
+                if (d == DemandeDInject) return (409, Conflit);
+                return d.StartsWith(DemandeDeDevis) && rang == 2 ? (200, DevisDe("70000")) : ((int, string)?)null;
+            }));
+            Ouvrir("a");
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(100));
+            Blanchir();
+            yield return Jusqua(() => MotDeBlanchir.text == Chiffre(700));
+            Assert.AreEqual("Blanchiment refusé. Il manque de l’argent ou de la place.", Sortie.text);
         }
 
         /// <summary>Un 2xx illisible sur la liste des dealers n'est pas « personne ne tient ce point de vente ».</summary>
