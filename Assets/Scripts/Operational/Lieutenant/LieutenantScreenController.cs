@@ -235,9 +235,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
             get => pickedArchetype;
             set
             {
+                bool autreMetier = pickedArchetype != value;
                 pickedArchetype = value;
                 EnsureInitialized();
                 if (Destroyed) return;
+                if (autreMetier) { reassignBuildingId = ""; reassignTargetBuildingId = ""; RenderReassignConfirm(); }
                 RenderRecruitSection();
                 // Pre-recruit, the builder palette follows the picker; reset any in-progress rule rows to the new palette's
                 // first field so a stale field from another archetype never lingers on the builder.
@@ -307,14 +309,24 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private RectTransform reassignSection;   // holds the Reassign label + the new-building inputs + the Reassign button.
         private RectTransform reassignConfirm;    // the confirmation block (projected disruption + the tenure/bonus lost), shown on demand.
         private GameObject reassignTargetRow;     // the new-target-building input row — shown only when NeedsTarget(CurrentArchetype).
-        // The NEW building the reassign moves the lieutenant to (+ the optional new dispatch target). Test hooks (the
-        // PlayMode test sets these directly, no UI typing), mirroring AssignedBuildingId/TargetBuildingId.
+        // The NEW building the reassign moves the lieutenant to (+ the optional new dispatch target). The building is chosen
+        // by TOUCHING a row of the confirmation block (lot C0) : read-only from outside.
         private string reassignBuildingId = "";
         private string reassignTargetBuildingId = "";
-        /// <summary>The NEW (assigned/host) building a Reassign moves the lieutenant to. Settable before OpenReassign/ReassignChosen.</summary>
-        public string ReassignBuildingId { get => reassignBuildingId; set => reassignBuildingId = value; }
+        /// <summary>The NEW (assigned/host) building a Reassign moves the lieutenant to. Set by touching a row (`ChoisirLHote`) ; empty = nothing chosen.</summary>
+        public string ReassignBuildingId => reassignBuildingId;
         /// <summary>The NEW dispatch TARGET building for a 2-building archetype on the reassign. Ignored for single-building archetypes.</summary>
         public string ReassignTargetBuildingId { get => reassignTargetBuildingId; set => reassignTargetBuildingId = value; }
+
+        // Lot C0 — les deux lectures de « où réaffecter », gardées BRUTES : la liste se compose au rendu, d'après le métier de la fiche affichée.
+        private HostEligibiliteData eligibiliteDeReaffectation;
+        private MafiaCleanCity.Shell.BatimentPossedeDto[] batimentsDeReaffectation;
+        private bool hotesLus;                    // les deux lectures sont revenues (réussies ou non)
+        private int generationDesHotes;           // une réponse lancée pour une fiche quittée n'écrase rien
+        /// <summary>Crochet de test : les deux lectures de la liste sont revenues (réussies ou non).</summary>
+        public bool HotesDeReaffectationLus => hotesLus;
+        /// <summary>Couture de test : remplace la lecture réseau de `me/buildings` (réponse, échec).</summary>
+        public System.Func<System.Action<MafiaCleanCity.Shell.BatimentPossedeDto[]>, System.Action<long, string>, IEnumerator> LectureMesBatiments;
 
 
         private AuthClient auth;
@@ -517,8 +529,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (!string.IsNullOrEmpty(id))
             {
                 LastRecruitedId = id;
-                SetOutcome(RetourDeRecrutement(archetype), AccentMild);
-                if (!Destroyed) StartCoroutine(RafraichirBlocageRecrutement());   // TD-878 : ce recrutement a pu dépenser le budget / remplir l'équipe
+                OublierLaDestination();   // une autre fiche : rien de choisi
+                StartCoroutine(RafraichirBlocageRecrutement());   // TD-878 : ce recrutement a pu dépenser le budget / remplir l'équipe
+                MafiaCleanCity.Shell.BatimentPossedeDto[] miens = null;
+                yield return LireMesBatiments(l => miens = l, (c, m) => Debug.LogWarning($"[Lieutenant] me/buildings indisponible ({c}) : {m}"));
+                if (Destroyed) yield break;
+                string lieu = NomServi(affecte, MafiaCleanCity.Operational.ChaineDApproGraphe.ParId(miens));
+                // le nom d'un bâtiment porte son îlot et son rang : hors du corpus « aucun scalaire brut » (il vise les bandes)
+                SetOutcome(RetourDeRecrutement(archetype, lieu), AccentMild, horsCorpus: lieu != null);
                 // Pull the fresh lieutenant bands so the Status section reflects the just-recruited lieutenant (CurrentBands
                 // .archetype set → the rule-builder palette switches to this archetype's fields).
                 yield return RefreshBands();
@@ -657,6 +675,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (Destroyed) return;
             // REUSE the existing current-lieutenant id field — no parallel selection state. RefreshBands reads it.
             LastRecruitedId = id;
+            OublierLaDestination();
             MajVisibiliteDetail();
             RendreLaFeuille();   // un autre lieutenant : la feuille du précédent disparaît avant la lecture
             StartCoroutine(RefreshBands());
@@ -678,6 +697,57 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (!IsAuthenticated) { SetOutcome(Lib("Connectez-vous d'abord."), AccentSevere); return; }
             if (string.IsNullOrEmpty(LastRecruitedId)) { SetOutcome(Lib("Recrutez ou ouvrez d'abord un lieutenant."), AccentModerate); return; }
             ReassignConfirmOpen = true;
+            hotesLus = false;
+            reassignBuildingId = "";         // à l'ouverture rien n'est choisi : une ligne pas (encore) affichée ne s'envoie pas
+            reassignTargetBuildingId = "";
+            RenderReassignConfirm();
+            StartCoroutine(LireLesHotesDeReaffectation(++generationDesHotes));
+        }
+
+        private IEnumerator LireLesHotesDeReaffectation(int generation)
+        {
+            HostEligibiliteData servie = null;
+            MafiaCleanCity.Shell.BatimentPossedeDto[] miens = null;
+            System.Action<long, string> enEchec = (c, m) => Debug.LogWarning($"[Lieutenant] hôtes de réaffectation indisponibles ({c}) : {m}");
+            yield return LectureHostEligibilite != null
+                ? LectureHostEligibilite(d => servie = d, enEchec)
+                : hostEligibilite.Lire(Token, d => servie = d, enEchec);
+            if (Destroyed || generation != generationDesHotes) yield break;
+            yield return LireMesBatiments(l => miens = l, enEchec);
+            if (Destroyed || generation != generationDesHotes) yield break;
+            eligibiliteDeReaffectation = servie;
+            batimentsDeReaffectation = miens;
+            hotesLus = true;
+            RenderReassignConfirm();
+        }
+
+        private IEnumerator LireMesBatiments(System.Action<MafiaCleanCity.Shell.BatimentPossedeDto[]> onOk, System.Action<long, string> onErr) =>
+            LectureMesBatiments != null ? LectureMesBatiments(onOk, onErr) : mesBatiments.Lire(Token, onOk, onErr);
+
+        /// <summary>Le nom SERVI d'un bâtiment de la liste ; null s'il n'y est pas (jamais « un bâtiment détruit » pour un hôte, jamais l'identifiant).</summary>
+        private static string NomServi(string id, Dictionary<string, MafiaCleanCity.Shell.BatimentPossedeDto> parId) =>
+            !string.IsNullOrEmpty(id) && parId.TryGetValue(id, out MafiaCleanCity.Shell.BatimentPossedeDto b) && !string.IsNullOrEmpty(b.name_i18n?.key)
+                ? MafiaCleanCity.Operational.ChaineDApproGraphe.NomDuBatiment(id, parId)
+                : null;
+
+        /// <summary>Autre fiche, ou réaffectation faite : plus rien de choisi, plus de liste, le dialogue se referme.</summary>
+        private void OublierLaDestination()
+        {
+            generationDesHotes++;
+            ReassignConfirmOpen = false;
+            reassignBuildingId = "";
+            reassignTargetBuildingId = "";
+            eligibiliteDeReaffectation = null;
+            batimentsDeReaffectation = null;
+            hotesLus = false;
+            RenderReassignConfirm();
+        }
+
+        /// <summary>Toucher une ligne la choisit ; la cible d'un métier à deux bâtiments suit l'hôte (TD-2375).</summary>
+        private void ChoisirLHote(string id)
+        {
+            reassignBuildingId = id;
+            reassignTargetBuildingId = HostEligibilite.Cible(CurrentArchetype, id, eligibiliteDeReaffectation) ?? "";
             RenderReassignConfirm();
         }
 
@@ -738,7 +808,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             if (moved)
             {
-                ReassignConfirmOpen = false;
+                OublierLaDestination();
                 SetOutcome(Lib("Réaffecté — ancienneté remise à zéro, période de stabilisation."), AccentMild);
                 // Pull the fresh bands so the card reflects the reset (tenure_bucket → FRESH, op_state_band → SETTLING).
                 yield return RefreshBands();
@@ -983,7 +1053,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // ----------------------------------------------------------- rendering
 
         // Set the outcome status text + the public LastOutcome hook (re-tracked for the no-raw-scalar scan).
-        private void SetOutcome(string text, Color accent)
+        private void SetOutcome(string text, Color accent, bool horsCorpus = false)
         {
             LastOutcome = text;
             if (Destroyed) return;
@@ -992,7 +1062,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 outcomeText.text = text;
                 outcomeText.color = accent;
             }
-            TrackText(outcomeText, text);
+            TrackText(outcomeText, horsCorpus ? null : text);
         }
 
         // --------------------------------------------------------------- status render (T2)
@@ -1723,11 +1793,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.recruter_archetype", "Recruter — {archetype}",
                 new Dictionary<string, string> { { "archetype", FamilleLabels.Archetype(archetype) } });
 
-        /// <summary>⑳ — le retour d'un recrutement réussi : « Nouvelle recrue : {archetype}. » (jamais « COOK recruté. » : brut, et accordé à
-        /// la personne, D13).</summary>
-        public static string RetourDeRecrutement(string archetype) =>
-            MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.nouvelle_recrue_archetype", "Nouvelle recrue\u00A0: {archetype}.",
-                new Dictionary<string, string> { { "archetype", FamilleLabels.Archetype(archetype) } });
+        /// <summary>⑳ — le retour d'un recrutement réussi : « Nouvelle recrue : {archetype}, {batiment}. » (jamais « COOK recruté. » : brut, et accordé à
+        /// la personne, D13). Sans nom servi (`me/buildings` en échec), la phrase sans bâtiment.</summary>
+        public static string RetourDeRecrutement(string archetype, string batiment = null) =>
+            string.IsNullOrEmpty(batiment)
+                ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.nouvelle_recrue_archetype", "Nouvelle recrue\u00A0: {archetype}.",
+                    new Dictionary<string, string> { { "archetype", FamilleLabels.Archetype(archetype) } })
+                : MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.nouvelle_recrue_archetype_batiment", "Nouvelle recrue\u00A0: {archetype}, {batiment}.",
+                    new Dictionary<string, string> { { "archetype", FamilleLabels.Archetype(archetype) }, { "batiment", batiment } });
 
         // The Status section (T2): a section label + a Refresh button (re-fetch the bands) + the player-authored script
         // text block. The band ROWS render into statusRows (above); this section holds the controls + the script. The
@@ -3103,8 +3176,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         // The Reassign section: a section label + a NEW-building caption row + a CONDITIONAL new-target row (shown only when
         // the current archetype NeedsTarget) + a "Reassign…" button that OPENS the confirmation + the confirmation block
-        // (built empty; populated on demand by RenderReassignConfirm). The new-building uuid is set via the test hooks /
-        // SerializeField (the M1 demo seeds it) — the screen shows a readable caption, mirroring the recruit section's idiom.
+        // (built empty; populated on demand by RenderReassignConfirm). The new building is chosen by touching one of the rows
+        // of that block (lot C0).
         private void BuildReassignSection()
         {
             NewSectionLabel(reassignSection, Lib("RÉAFFECTER — déplacer ce lieutenant (remet l'ancienneté à zéro)"));
@@ -3207,10 +3280,34 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AddReassignConfirmLine(PrefixeAnciennete + TenureBucketLabel(b.tenure_bucket), TenureBucketAccent(b.tenure_bucket));
             AddReassignConfirmLine(PrefixeRendement + EfficiencyBonusLabel(b.role_efficiency_bonus), EfficiencyBonusAccent(b.role_efficiency_bonus));
 
+            // Lot C0 — OÙ : les hôtes éligibles servis, moins le bâtiment actuel, chacun par son nom. Null = lecture en échec (ou aucune ligne servie pour ce métier).
+            Dictionary<string, MafiaCleanCity.Shell.BatimentPossedeDto> parId =
+                MafiaCleanCity.Operational.ChaineDApproGraphe.ParId(batimentsDeReaffectation);
+            string actuel = batimentsDeReaffectation?.FirstOrDefault(x => x?.lieutenant_ids != null && x.lieutenant_ids.Contains(LastRecruitedId))?.building;
+            string[] autres = hotesLus && batimentsDeReaffectation != null
+                ? HostEligibilite.AutresHotes(CurrentArchetype, eligibiliteDeReaffectation, actuel)?.Where(id => NomServi(id, parId) != null).ToArray()
+                : null;
+            if (autres != null && !autres.Contains(reassignBuildingId)) { reassignBuildingId = ""; reassignTargetBuildingId = ""; }
+            foreach (string id in autres ?? System.Array.Empty<string>())
+            {
+                string hote = id;   // capture par appel
+                Button ligne = AddActionButton(reassignConfirm, "hote_" + hote, NomServi(hote, parId), () => ChoisirLHote(hote), horsCorpus: true);
+                if (hote != reassignBuildingId) continue;
+                ligne.targetGraphic.color = LapseChoisiTeinte;   // la ligne choisie : la teinte de choix de l'écran, encre sombre dessus
+                ligne.GetComponentInChildren<TextMeshProUGUI>().color = SurfaceBg;
+            }
+
             // The Confirm / Cancel decision pair.
             Button confirmerLaReaffectation = AddActionButton(reassignConfirm, "confirmer_la_reaffectation", Lib("Confirmer la réaffectation"), () => StartCoroutine(ReassignChosen()));
             // Passe UI/UX v3, O5 (B-Pb) : « confirmer » était le jumeau d'« annuler ». La forme du geste principal pour l'un, le bouton sobre pour l'autre.
-            MafiaCleanCity.Shell.PiedDEcran.StylerLeBouton(confirmerLaReaffectation.gameObject, confirmerLaReaffectation.GetComponentInChildren<TextMeshProUGUI>());
+            bool choisi = !string.IsNullOrEmpty(reassignBuildingId);
+            confirmerLaReaffectation.interactable = choisi;
+            MafiaCleanCity.Shell.PiedDEcran.StylerLeBouton(confirmerLaReaffectation.gameObject, confirmerLaReaffectation.GetComponentInChildren<TextMeshProUGUI>(),
+                etat: choisi ? MafiaCleanCity.Shell.PiedDEcran.Etat.Allume : MafiaCleanCity.Shell.PiedDEcran.Etat.Eteint);
+            // Jamais un bouton éteint sans phrase : lecture en échec, aucun autre bâtiment, rien de choisi — trois phrases distinctes.
+            if (hotesLus && autres == null) AddReassignConfirmLine(Lib("Échec de la réaffectation."), AccentSevere);
+            else if (autres != null && autres.Length == 0) AddReassignConfirmLine(Lib("Aucun autre bâtiment ne peut l’accueillir."), AccentModerate);
+            else if (!choisi) AddReassignConfirmLine(Lib("Choisissez un bâtiment de destination."), AccentModerate);
             AddActionButton(reassignConfirm, "garder_l_anciennete_annuler", Lib("Garder l'ancienneté (annuler)"), CancelReassign);
         }
 
@@ -4302,7 +4399,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             TrackText(v, horsCorpus ? null : value);
         }
 
-        private Button AddActionButton(Transform parent, string idStable, string label, UnityEngine.Events.UnityAction onClick)
+        private Button AddActionButton(Transform parent, string idStable, string label, UnityEngine.Events.UnityAction onClick, bool horsCorpus = false)
         {
             GameObject btn = NewUI("Action_" + idStable, parent);
             Image img = btn.AddComponent<Image>();
@@ -4315,7 +4412,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             TextMeshProUGUI t = NewText("Label", btn.transform, label, 15, TextAlignmentOptions.Center);
             t.color = CtaColor;
             Stretch((RectTransform)t.transform, new Vector2(8, 2), new Vector2(-8, -2));
-            TrackText(t, label);
+            TrackText(t, horsCorpus ? null : label);
             return b;
         }
 

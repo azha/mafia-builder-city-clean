@@ -92,8 +92,23 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (ligne == null) return (null, null);
             string hote = ligne.eligible_host_building_ids?.FirstOrDefault(id => !string.IsNullOrEmpty(id));
             if (hote == null || !ligne.PrendUneCible) return (hote, null);
-            string cible = ligne.valid_target_building_ids?.FirstOrDefault(id => !string.IsNullOrEmpty(id) && id != hote);
-            return (hote, cible);
+            return (hote, Cible(archetype, hote, donnees));
+        }
+
+        /// <summary>La cible d'un hôte CHOISI : la première servie différente de lui (recrutement et réaffectation, TD-2375). Null pour un archétype sans cible ou sans candidat servi.</summary>
+        public static string Cible(string archetype, string hote, HostEligibiliteData donnees)
+        {
+            HostArchetypeDto ligne = donnees?.archetypes?.FirstOrDefault(a => a != null && a.archetype == archetype);
+            if (ligne == null || !ligne.PrendUneCible) return null;
+            return ligne.valid_target_building_ids?.FirstOrDefault(id => !string.IsNullOrEmpty(id) && id != hote);
+        }
+
+        /// <summary>Les hôtes éligibles SERVIS de `archetype`, moins `actuel` (le bâtiment où le lieutenant est déjà). `[]` = il n'y en a pas d'autre ; null = aucune ligne
+        /// servie pour l'archétype, on ne sait pas — ce n'est PAS une liste vide.</summary>
+        public static string[] AutresHotes(string archetype, HostEligibiliteData donnees, string actuel)
+        {
+            HostArchetypeDto ligne = donnees?.archetypes?.FirstOrDefault(a => a != null && a.archetype == archetype);
+            return ligne?.eligible_host_building_ids?.Where(id => !string.IsNullOrEmpty(id) && id != actuel).ToArray();
         }
     }
 

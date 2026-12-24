@@ -99,6 +99,102 @@ namespace MafiaCleanCity.CityMap.Tests
             StringAssert.Contains(mot, retour, "le mot SERVI de l'archétype");
             StringAssert.DoesNotContain("COOK", retour, "jamais l'identifiant brut");
             StringAssert.DoesNotContain("recruté", retour, "jamais accordé à la personne (D13)");
+
+            // lot C0 : le retour nomme le bâtiment quand son nom est servi
+            string avecLieu = LieutenantScreenController.RetourDeRecrutement("COOK", "Chez Marrek");
+            StringAssert.StartsWith("Nouvelle recrue", avecLieu);
+            StringAssert.Contains(mot, avecLieu);
+            StringAssert.Contains("Chez Marrek", avecLieu, "le bâtiment est nommé");
+        }
+
+        // ---- Lot C0 — « où réaffecter ». H13 : la liste (pure) et la cible. H14 : les trois phrases, jamais un « Confirmer » éteint sans rien à lire.
+        [Test]
+        public void H13_LesAutresHotes_MoinsLeBatimentActuel_EtLaCibleSuitLHote()
+        {
+            CollectionAssert.AreEqual(new[] { "b-stash" }, HostEligibilite.AutresHotes("LOGISTICS", Servie(), "b-lab"), "le bâtiment actuel sort de la liste");
+            CollectionAssert.IsEmpty(HostEligibilite.AutresHotes("COOK", Servie(), "b-lab"), "un seul hôte, occupé : liste vide");
+            Assert.IsNull(HostEligibilite.AutresHotes("SECURITY", Servie(), "b-lab"), "aucune ligne servie : on ne sait pas, ce n'est pas une liste vide");
+            Assert.IsNull(HostEligibilite.AutresHotes("COOK", null, "b-lab"), "sans réponse : on ne sait pas");
+            Assert.AreEqual("b-lab", HostEligibilite.Cible("LOGISTICS", "b-stash", Servie()), "la première cible servie différente de l'hôte");
+            Assert.AreEqual("b-stash", HostEligibilite.Cible("LOGISTICS", "b-lab", Servie()));
+            Assert.IsNull(HostEligibilite.Cible("COOK", "b-lab", Servie()), "un métier sans cible");
+        }
+
+        private const string PhraseChoisir = "Choisissez un bâtiment de destination.",
+            PhraseAucunAutre = "Aucun autre bâtiment ne peut l’accueillir.", PhraseEchec = "Échec de la réaffectation.";
+
+        private static BatimentPossedeDto Possede(string id, params string[] lieutenants) => new BatimentPossedeDto
+        {
+            building = id, lieutenant_ids = lieutenants,
+            name_i18n = new NomDeBatimentI18nDto { key = "game.fiction.building.name", @params = new NomDeBatimentParamsDto { enseigne = id } },
+        };
+
+        private static IEnumerator LectureDesBatiments(BatimentPossedeDto[] servis, Action<BatimentPossedeDto[]> ok, Action<long, string> ko)
+        {
+            if (servis != null) ok(servis); else ko(500L, "panne");
+            yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator H14_ConfirmerEteint_DitToujoursPourquoi_TroisPhrasesDistinctes()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            hote = new GameObject("LieutenantScreenController_OuReaffecter");
+            LieutenantScreenController ecran = hote.AddComponent<LieutenantScreenController>();
+            ecran.enabled = false;   // pas de `Start` : aucune connexion, les deux lectures passent par les coutures
+            ecran.ClearRules();
+            ecran.OpenLieutenant("lt-a");
+            ecran.SetToken("jeton-de-test");
+            ecran.RendreBandesPourTest(new LieutenantBands
+            {
+                name = "A", archetype = "COOK", granted_role = "executor", mode = "delegated", op_state_band = "ACTIVE", rule_count_band = "FEW",
+                tenure_bucket = "FRESH", script_revision_cost = "COST_1", reassignment_disruption = "DISRUPT_SHORT", role_efficiency_bonus = "BONUS_NONE",
+                reassign_availability = "AVAILABLE", script_source = "",
+            });
+
+            HostEligibiliteData eligibilite = Servie();   // COOK : un seul hôte, « b-lab »
+            BatimentPossedeDto[] batiments = { Possede("b-lab", "lt-a") };
+            ecran.LectureHostEligibilite = (ok, ko) => EnsembleDeLecture(eligibilite, (500L, "panne"), ok, ko);
+            ecran.LectureMesBatiments = (ok, ko) => LectureDesBatiments(batiments, ok, ko);
+
+            yield return OuvrirEtExiger(ecran, PhraseAucunAutre);
+
+            batiments = null;   // me/buildings en échec
+            yield return OuvrirEtExiger(ecran, PhraseEchec);
+
+            batiments = new[] { Possede("b-lab", "lt-a") };
+            eligibilite = null;   // host-eligibility en échec
+            yield return OuvrirEtExiger(ecran, PhraseEchec);
+
+            eligibilite = Servie();
+            batiments = new[] { Possede("b-lab"), Possede("b-autre", "lt-a") };   // le lieutenant est ailleurs : « b-lab » est offert, rien de choisi
+            yield return OuvrirEtExiger(ecran, PhraseChoisir);
+            Assert.IsNotNull(Actif(ecran, "Action_hote_b-lab"), "les listes sont arrivées : la ligne de « b-lab » est là");
+
+            // une ligne choisie, annulé, rouvert sur une lecture en échec : rien de choisi, « Confirmer » éteint
+            Actif(ecran, "Action_hote_b-lab").onClick.Invoke();
+            Assert.AreEqual("b-lab", ecran.ReassignBuildingId, "précondition : une ligne est choisie");
+            ecran.CancelReassign();
+            batiments = null;
+            yield return OuvrirEtExiger(ecran, PhraseEchec);
+            Assert.AreEqual("", ecran.ReassignBuildingId, "une réouverture ne garde pas une destination que rien n'affiche");
+        }
+
+        private static UnityEngine.UI.Button Actif(LieutenantScreenController ecran, string nom) =>
+            Array.Find(ecran.GetComponentsInChildren<UnityEngine.UI.Button>(false), b => b.name == nom);
+
+        private static IEnumerator OuvrirEtExiger(LieutenantScreenController ecran, string phrase)
+        {
+            ecran.OpenReassign();
+            for (int i = 0; i < 60 && !ecran.HotesDeReaffectationLus; i++) yield return null;
+            Assert.IsTrue(ecran.HotesDeReaffectationLus, "les deux lectures sont revenues");
+            yield return null;   // les blocs détruits (différé) sortent de l'arbre
+            List<string> lignes = ecran.LignesDeReaffectationRendues;
+            foreach (string p in new[] { PhraseChoisir, PhraseAucunAutre, PhraseEchec })
+                Assert.AreEqual(p == phrase, lignes.Contains(p), "attendu « " + phrase + " » seule — rendu : [" + string.Join(" | ", lignes) + "]");
+            UnityEngine.UI.Button confirmer = Actif(ecran, "Action_confirmer_la_reaffectation");
+            Assert.IsNotNull(confirmer, "« Confirmer » est monté");
+            Assert.IsFalse(confirmer.interactable, "rien de choisi : « Confirmer » est éteint");
         }
 
         // ---- TD-878 (11/11) — host-eligibility sert `structural_budget_band` ∈ {AVAILABLE, SPENT} et `roster_room_band` ∈ {ROOM, FULL} (back @8d0184a4, budget-bands.ts).
