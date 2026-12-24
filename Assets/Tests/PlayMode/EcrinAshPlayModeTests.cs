@@ -235,5 +235,27 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("Honour the appointment", Trouver(pris, "Action_honorer_le_rendez_vous").GetComponentInChildren<TextMeshProUGUI>(true).text);
             Assert.AreEqual("Back to the lab", Trouver(pris, "Action_revenir_au_labo").GetComponentInChildren<TextMeshProUGUI>(true).text);
         }
+
+        [Test]
+        public void E10_LaLigneDeVente_DitLeMontantRendu_PasLOffre_EtSeTraduit()
+        {
+            var recu80 = new ActionOutcome { Ok = true, RecuCents = "8000", SoldeApresCents = "88000" };
+            string paye = BuildingCardController.PhraseVenteEncaissee(MafiaCleanCity.Shell.Argent.Servi("8000"));
+            string ligne = BuildingCardController.LigneDeVente(recu80, "10000");
+            StringAssert.StartsWith(paye, ligne);
+            StringAssert.DoesNotContain(MafiaCleanCity.Shell.Argent.Servi("10000"), ligne);
+            StringAssert.Contains("Le stock ou sa pureté a changé après l’offre", ligne);
+            StringAssert.Contains(MafiaCleanCity.Shell.Argent.Servi("88000"), ligne, "le solde après");
+            StringAssert.DoesNotContain("a changé", BuildingCardController.LigneDeVente(recu80, "8000"));
+            StringAssert.DoesNotContain("a payé", BuildingCardController.LigneDeVente(new ActionOutcome { Ok = true }, "10000"), "montant absent : aucune ligne de montant");
+
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["building.bloc.vente_ash_encaissee"] = "The client paid {montant}.",
+                ["building.bloc.impossible_d_honorer_le_rendez_vous"] = "Could not honour the appointment",
+            });
+            StringAssert.StartsWith("The client paid ", BuildingCardController.LigneDeVente(recu80, "8000"));
+            Assert.AreEqual("Could not honour the appointment.", BuildingCardController.LigneDeVente(new ActionOutcome { HttpStatus = 409 }, "8000"));
+        }
     }
 }

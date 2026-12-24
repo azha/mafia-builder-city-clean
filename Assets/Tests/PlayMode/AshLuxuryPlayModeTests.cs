@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
@@ -413,6 +415,99 @@ namespace MafiaCleanCity.Operational.Tests
                 Corps("\"honored\":true,\"payout_cents\":8000000000")).payload.data.payout_cents);
             Assert.AreEqual(8000000000L, JsonUtility.FromJson<AppointmentEnvelope>(
                 Corps("\"status\":\"HONORED\",\"payout_cents\":8000000000")).payload.data.payout_cents);
+        }
+
+        private HttpListener ecouteur;
+        private GameObject hote;
+
+        [TearDown]
+        public void Fermer()
+        {
+            ecouteur?.Close();
+            ecouteur = null;
+            if (hote != null) Object.DestroyImmediate(hote);
+        }
+
+        // Serveur local : deux refus 409 puis une vente. Le back mémorise un 409 sous sa clé : la même clé rejouée ne vendrait jamais.
+        [UnityTest]
+        [Category("AshLuxury")]
+        public IEnumerator Honorer_Apres409_AutreCle_PuisLaVenteDitLeMontantRendu_EtLeSoldeEstRelu()
+        {
+            LogAssert.ignoreFailingMessages = true;   // les routes non servies répondent 503
+            var cles = new List<string>();
+            var libre = new TcpListener(IPAddress.Loopback, 0);
+            libre.Start();
+            string url = "http://127.0.0.1:" + ((IPEndPoint)libre.LocalEndpoint).Port;
+            libre.Stop();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add(url + "/");
+            ecouteur.Start();
+            void Suivante() { try { ecouteur.BeginGetContext(Repondre, null); } catch (System.Exception) { } }   // écouteur fermé : fin du test
+            void Repondre(System.IAsyncResult ar)
+            {
+                try
+                {
+                    HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                    Suivante();
+                    int statut = 200;
+                    string corps = null;
+                    bool vendu;
+                    lock (cles) vendu = cles.Count > 2;
+                    switch (ctx.Request.Url.AbsolutePath)
+                    {
+                        case "/v1/operational/appointment/a-1/honor":
+                            lock (cles) cles.Add(ctx.Request.Headers[MafiaCleanCity.ClientHttp.EnTeteIdempotence]);
+                            lock (cles) if (cles.Count < 3) statut = 409;
+                            corps = statut == 200 ? Corps("\"honored\":true,\"payout_cents\":8000,\"cash_cents_after\":\"88000\"") : "{}";
+                            break;
+                        case "/v1/operational/building/b":
+                            corps = Corps("\"building\":\"b\",\"setup_state\":\"OPERATIONAL\",\"operational\":true,\"operational_type\":\"specialized_lab\"");
+                            break;
+                        case "/v1/operational/appointments":
+                            corps = Corps(Noms + ",\"venues\":[{\"glass_venue_building_id\":\"b\",\"appointment_id\":\"\",\"sale_quote_cents\":\"" + (vendu ? "" : "10000") + "\"}]");
+                            break;
+                        case "/v1/operational/appointment/a-1":
+                            corps = Corps("\"appointment_id\":\"a-1\",\"status\":\"" + (vendu ? "HONORED\",\"payout_cents\":8000" : "SCHEDULED\""));
+                            break;
+                        case "/v1/economy/wallet":
+                            corps = Corps("\"cash_cents\":\"" + (vendu ? "88000" : "80000") + "\",\"wallet_band\":\"FLUSH\"");
+                            break;
+                        default:
+                            statut = 503;
+                            break;
+                    }
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps ?? "");
+                    ctx.Response.StatusCode = statut;
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                }
+                catch (System.Exception) { }   // une réponse perdue se voit au test
+            }
+            Suivante();
+
+            hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas));
+            var fiche = hote.AddComponent<BuildingCardController>();
+            fiche.SetBaseUrl(url);
+            fiche.SetMountParent(hote.transform);
+            fiche.BuildingId = "b";
+            fiche.enabled = false;   // pas de `Start` : il se connecterait
+
+            yield return fiche.LoadBuilding("b");
+            fiche.AppointmentId = "a-1";
+            yield return fiche.LoadBuilding("b");
+            yield return fiche.HonorAppointment();
+            Assert.AreEqual(409, fiche.LastActionOutcome.HttpStatus);
+            yield return fiche.HonorAppointment();
+            Assert.AreEqual(2, cles.Count);
+            Assert.IsFalse(string.IsNullOrEmpty(cles[0]));
+            Assert.AreNotEqual(cles[0], cles[1], "après un 409, le second appui envoie une autre clé");
+
+            yield return fiche.HonorAppointment();
+            yield return null;
+            Assert.AreEqual("88000", fiche.SoldeCents, "le solde est relu après la vente");
+            Assert.AreEqual("HONORED", fiche.CurrentAppointment?.status);
+            string statutAffiche = fiche.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
+            Assert.AreEqual(BuildingCardController.LigneDeVente(fiche.LastActionOutcome, "10000"), statutAffiche, "la phrase survit à la relecture");
         }
     }
 }

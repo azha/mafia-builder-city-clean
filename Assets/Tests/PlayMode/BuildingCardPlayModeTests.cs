@@ -231,6 +231,9 @@ namespace MafiaCleanCity.Operational.Tests
             if (MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentAppointment?.payout_cents.ToString(System.Globalization.CultureInfo.InvariantCulture)) is string paye
                 && t == BuildingCardController.PhraseVenteEncaissee(paye)) return true;
             ActionOutcome o = fiche.LastActionOutcome;
+            // la ligne de statut d'une vente d'Ash : sans, puis avec « le prix a changé » (l'offre d'avant n'est plus lisible ici)
+            if (o != null && o.Ok && o.RecuCents != null
+                && (t == BuildingCardController.LigneDeVente(o, o.RecuCents) || t == BuildingCardController.LigneDeVente(o, "0"))) return true;
             return o != null && o.Ok && o.SoldeApresCents != null
                 && (t == BuildingCardController.LigneDeCommande(o)
                     || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie", BuildingCardController.PhraseEntretienProgramme }

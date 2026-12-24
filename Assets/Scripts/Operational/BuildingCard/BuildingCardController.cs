@@ -676,35 +676,41 @@ namespace MafiaCleanCity.Operational
             GesteDuPupitrePuisRelecture(c => client.StartCookAsh(buildingId, RefiningPasses, Token, c),
                 "Cuisson d'ash lancée", "Impossible de lancer la cuisson");
 
-        /// <summary>Appointment action: book an Ash appointment at a Glass venue (the ONLY Ash sale path). On success the
-        /// appointment id is tracked + its projection refreshed → the appointment panel appears (SCHEDULED).</summary>
+        /// <summary>Réserver (le seul chemin de vente de l'Ash), par le verrou du pupitre : la fiche est relue et la phrase reposée. L'id
+        /// rendu est suivi avant la relecture, qui lit sa projection et ouvre l'écrin — sauf si la fiche a changé entre-temps.</summary>
         public IEnumerator BookAppointment(string glassVenueBuildingId)
         {
             string fiche = buildingId;
-            yield return RunAction(c => client.BookAppointment(glassVenueBuildingId, Token, c),
-                "Rendez-vous réservé", "Impossible de réserver");
-            if (Destroyed || buildingId != fiche) yield break;   // une autre fiche : ce rendez-vous n'est pas le sien
-            if (LastActionOutcome != null && LastActionOutcome.Ok && !string.IsNullOrEmpty(LastActionOutcome.ResultId))
-            {
-                AppointmentId = LastActionOutcome.ResultId;
-                yield return RefreshAppointment();
-                if (Destroyed || buildingId != fiche) yield break; // torn down, or another card → don't render.
-                if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show the new panel.
-            }
+            return GesteDuPupitrePuisRelecture(c => client.BookAppointment(glassVenueBuildingId, Token, o =>
+                {
+                    if (buildingId == fiche && o.Ok && !string.IsNullOrEmpty(o.ResultId)) AppointmentId = o.ResultId;
+                    c(o);
+                }),
+                o => LigneDAction(o, Cle("bloc", "Un rendez-vous est pris"), Cle("bloc", "Impossible de réserver")));
         }
 
-        /// <summary>Appointment action: honor the tracked SCHEDULED appointment (sells the Ash at the venue → HONORED). On
-        /// success the appointment projection is refreshed → the panel reflects HONORED + the realized payout band.</summary>
+        /// <summary>Honorer le rendez-vous suivi. Chaque geste part avec sa clé d'idempotence (un 409 est mémorisé par le back). L'offre
+        /// affichée AVANT le geste sert seulement à dire que le prix a changé ; le montant dit est celui de la réponse.</summary>
         public IEnumerator HonorAppointment()
         {
-            if (string.IsNullOrEmpty(AppointmentId)) yield break;
-            string fiche = buildingId;
-            yield return RunAction(c => client.HonorAppointment(AppointmentId, Token, c),
-                "Rendez-vous honoré", "Impossible d'honorer le rendez-vous");
-            if (Destroyed || buildingId != fiche) yield break;
-            yield return RefreshAppointment();
-            if (Destroyed || buildingId != fiche) yield break; // torn down, or another card → don't render.
-            if (CardLoaded && CurrentCard != null) Render(CurrentCard); // re-render to show HONORED + the payout band.
+            string suivi = AppointmentId;
+            if (string.IsNullOrEmpty(suivi)) yield break;
+            string offre = LieuDAsh(CurrentCard?.building)?.sale_quote_cents;
+            yield return GesteDuPupitrePuisRelecture(c => client.HonorAppointment(suivi, Token, c), o => LigneDeVente(o, offre));
+        }
+
+        /// <summary>La ligne de statut d'une vente : le `payout_cents` RENDU, « le prix a changé » s'il diffère de l'offre lue, puis le
+        /// solde. Sans montant rendu : le titre seul. Refus : l'échec (puis la fiche relue montre la cause).</summary>
+        public static string LigneDeVente(ActionOutcome outcome, string offreAvantCents)
+        {
+            if (outcome == null || !outcome.Ok) return LigneDAction(outcome, null, Cle("bloc", "Impossible d’honorer le rendez-vous"));
+            string recu = MafiaCleanCity.Shell.Argent.Servi(outcome.RecuCents);
+            if (recu == null) return LigneDAction(outcome, Cle("bloc", "Le rendez-vous est honoré"), null);
+            string phrase = PhraseVenteEncaissee(recu);
+            if (!string.IsNullOrEmpty(offreAvantCents) && offreAvantCents != outcome.RecuCents)
+                phrase += " " + MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.vente_ash_prix_change",
+                    "Le stock ou sa pureté a changé après l’offre, et le prix avec.");
+            return MafiaCleanCity.Shell.Argent.AvecLeReste(phrase, outcome.SoldeApresCents);
         }
 
         /// <summary>Fetch the tracked appointment's qualitative projection (status + payout band). 404 : l'id est oublié. Autre
@@ -1077,6 +1083,7 @@ namespace MafiaCleanCity.Operational
             System.Func<ActionOutcome, string> ligne)
         {
             ActionOutcome outcome = null;
+            string fiche = buildingId;
             yield return call(o => outcome = o);
             LastActionOutcome = outcome;
             // de l'argent est parti, et le back le dit : la barre du haut relit, sinon elle contredirait le solde écrit ici
@@ -1084,7 +1091,7 @@ namespace MafiaCleanCity.Operational
 
             // The action POST is a network round-trip; bail if the controller was torn down meanwhile,
             // before touching actionStatusText (a destroyed serialized TextMeshProUGUI → NullReferenceException).
-            if (Destroyed) yield break;
+            if (Destroyed || buildingId != fiche) yield break;   // réponse tardive : sa phrase n'est pas celle de cette fiche
 
             PoserLaPhraseDAction(ligne(outcome));
         }
@@ -1121,11 +1128,12 @@ namespace MafiaCleanCity.Operational
 
         private IEnumerator AgirPuisRelire(System.Func<System.Action<ActionOutcome>, IEnumerator> call, System.Func<ActionOutcome, string> ligne)
         {
+            string fiche = buildingId;
             yield return RunAction(call, ligne);
-            if (Destroyed) yield break;
+            if (Destroyed || buildingId != fiche) yield break;
             string phrase = dernierePhraseDAction;
-            yield return LoadBuilding(buildingId);
-            if (Destroyed || actionStatusText == null) yield break;
+            yield return LoadBuilding(fiche);
+            if (Destroyed || buildingId != fiche || actionStatusText == null) yield break;
             PoserLaPhraseDAction(phrase);
         }
 
