@@ -280,7 +280,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
                         texte = Accroche(MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.vous_avez_repousse_la_semaine",
                                     "Vous avez repoussé la semaine."))
                               + " " + MafiaCleanCity.I18n.Libelle.Gabarit("semaine.bloc.reglez_ce_qui_traine",
-                                    "Pendant quelques jours, elle ne s’ouvrira pas toute seule. Réglez ce que vous pouvez : il y en aura moins sur la table.");
+                                    "Pendant quelques jours, elle ne s’ouvrira pas toute seule. Réglez ce que vous pouvez\u00a0: il y en aura moins sur la table.");
                     else
                     {
                         string suite;
@@ -461,8 +461,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
         }
 
         /// <summary>REPORTER : la mécanique d'OUVRIR (verrou, une requête, relecture dans tous les cas), mais la semaine reste ANNONCÉE après un
-        /// report abouti : le succès se lit à `deferral_state == "running"`, et « n'a pas abouti » ne se dit jamais au-dessus. Une phrase SERVIE
-        /// (409) se dit toujours : elle est capturée avant la relecture, qui écrase `DernierePhraseDeRefus`.</summary>
+        /// report abouti : le succès se lit à `deferral_state == "running"`, et alors AUCUNE note, quel que soit le refus — M8 et M9 disent l'état.
+        /// Sinon la phrase SERVIE (409) se dit : elle est capturée avant la relecture, qui écrase `DernierePhraseDeRefus`.</summary>
         private IEnumerator Reporter()
         {
             MontrerLaNote(refus = null);
@@ -473,9 +473,8 @@ namespace MafiaCleanCity.CoreLoops.Compression
                                          (c, m) => { echec = true; code = c; phrase = client.DernierePhraseDeRefus; });
             yield return Charger(token, () =>
             {
-                bool aDire = echec && ((code != 404 && code != 0) || Etat?.week_state == "warning");
-                if (!aDire) return null;
-                return phrase ?? (Etat?.deferral_state == "running" ? null : PhraseDEchec());
+                bool aDire = echec && Etat?.deferral_state != "running" && ((code != 404 && code != 0) || Etat?.week_state == "warning");
+                return aDire ? phrase ?? PhraseDEchec() : null;
             });
             gesteEnCours = false;
         }

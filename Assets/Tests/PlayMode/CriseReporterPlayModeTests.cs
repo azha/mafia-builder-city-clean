@@ -20,7 +20,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   RC-1  quand le geste est offert ; `deferral_state` absent, nul, vide ou inconnu ⇒ l'écran d'OUVRIR, inchangé
     //   RC-2  `running`, `over`, tension trop forte : trois textes, aucun REPORTER, un OUVRIR ; rien hors de la branche « annoncée »
     //   RC-3  l'appui, le succès lu à `deferral_state`, la réponse perdue, le verrou commun aux gestes
-    //   RC-4  les deux refus 409 : leur phrase servie survit à la relecture
+    //   RC-4  les deux refus 409 : leur phrase servie survit à la relecture ; relu `running`, aucune note
     [Category("JaugeDeTension")]
     public class CriseReporterPlayModeTests
     {
@@ -28,7 +28,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private const string M6 = "REPORTER";
         private const string M7 = "appui long — une seule fois, et la tension monte";
         private const string M8 = "Vous avez repoussé la semaine.";
-        private const string M9 = "Pendant quelques jours, elle ne s’ouvrira pas toute seule. Réglez ce que vous pouvez : il y en aura moins sur la table.";
+        private const string M9 = "Pendant quelques jours, elle ne s’ouvrira pas toute seule. Réglez ce que vous pouvez\u00a0: il y en aura moins sur la table.";
         private const string M10 = "Vous l’avez déjà repoussée. Si la tension reste trop forte, elle s’ouvrira toute seule.";
         private const string M11 = "La tension est trop forte pour la repousser.";
         private const string Montante = "Vos problèmes s’accumulent";
@@ -40,7 +40,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private const string RouteTableau = "GET /v1/compression/board";
         private const string RouteOuvrir = "POST /v1/compression/engage";
         private const string RouteReporter = "POST /v1/compression/defer";
-        private const int ReponsePerdue = -1;   // la connexion est coupée sans réponse
+        private const int ReponsePerdue = -1;   // aucun octet de réponse avant le délai du client : il abandonne, code 0
 
         private readonly List<GameObject> montes = new List<GameObject>();
         private HttpListener ecouteur;
@@ -136,7 +136,13 @@ namespace MafiaCleanCity.CityMap.Tests
                     lock (appels) { appels.TryGetValue(cle, out rang); appels[cle] = rang + 1; }
                     if (lentes.Contains(cle)) System.Threading.Thread.Sleep(600);   // fil du serveur, déjà réarmé
                     (int code, string corps) = routes.TryGetValue(cle, out (int, string)[] suite) ? suite[System.Math.Min(rang, suite.Length - 1)] : (503, "");
-                    if (code == ReponsePerdue) { ctx.Response.Abort(); return; }
+                    if (code == ReponsePerdue)
+                    {
+                        // `Abort()` seul envoie « 200, corps vide » : on se tait au-delà de `UnityWebRequest.timeout` AVANT d'y toucher
+                        System.Threading.Thread.Sleep((ClientHttp.DelaiParDefautS + 2) * 1000);
+                        ctx.Response.Abort();
+                        return;
+                    }
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
                     ctx.Response.StatusCode = code;
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
@@ -294,6 +300,22 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         [UnityTest]
+        public IEnumerator RC3_LInstrument_CoupeVraiment()
+        {
+            foreach (int code in new[] { ReponsePerdue, 200 })
+            {
+                Servir(new Dictionary<string, (int, string)[]> { [RouteReporter] = new[] { Code(code) } });
+                var client = new CompressionClient { TimeoutSeconds = 1 };
+                bool succes = false;
+                long? erreur = null;
+                Monter().StartCoroutine(client.Reporter("jeton", () => succes = true, (c, m) => erreur = c));
+                yield return Attendre(() => succes || erreur != null, "le client n'a rien conclu");
+                Assert.AreEqual(code == 200, succes, "code " + code);
+                Assert.AreEqual(code == 200 ? (long?)null : 0L, erreur, "réponse perdue ⇒ échec réseau, code 0 ; contrôle : 200 ⇒ succès");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RC3_ReponsePerdueOuRefus_LeSuccesSeLitALEtatRelu()
         {
             // (code du geste, état relu, note attendue ou null)
@@ -309,8 +331,15 @@ namespace MafiaCleanCity.CityMap.Tests
                 CompressionScreenController e = Monter();
                 yield return Charger(e);
                 int avant = e.RendusEffectues;
+                float depart = Time.realtimeSinceStartup;
                 e.BoutonReporter.SimulateCompletedLongPress();
                 yield return AttendreUnRendu(e, avant);
+                if (code == ReponsePerdue)
+                {
+                    Assert.GreaterOrEqual(Time.realtimeSinceStartup - depart, ClientHttp.DelaiParDefautS - 1f, nom + " : le client a attendu son délai");
+                    TestContext.WriteLine(nom + " : " + Compte(RouteReporter) + " POST defer reçu(s)");
+                }
+                Assert.GreaterOrEqual(Compte(RouteReporter), 1, nom);
                 Assert.AreEqual(note != null, Note(e).gameObject.activeSelf, nom);
                 if (note != null) Assert.AreEqual(note, Note(e).text, nom);
                 if (relu == EnCours) Assert.IsTrue(Dit(e, M8) && Dit(e, M9), nom);
@@ -380,7 +409,7 @@ namespace MafiaCleanCity.CityMap.Tests
             var cas = new[]
             {
                 (Refus("DEFERRAL_EXHAUSTED", "error.compression.deferral_exhausted"), Servi("warning", false, "\"over\""), Epuise, M10),
-                (Refus("DEFERRAL_EXHAUSTED", "error.compression.deferral_exhausted"), EnCours, Epuise, M8),
+                (Refus("DEFERRAL_EXHAUSTED", "error.compression.deferral_exhausted"), EnCours, null, M8),
                 (Refus("FORCED_ENGAGEMENT", "error.compression.forced_engagement"), Servi("warning", false, "\"none\""), Force, M11),
             };
             foreach (((int, string) refus, (int, string) relu, string phrase, string texte) in cas)
@@ -395,9 +424,9 @@ namespace MafiaCleanCity.CityMap.Tests
                 int avant = e.RendusEffectues;
                 e.BoutonReporter.SimulateCompletedLongPress();
                 yield return AttendreUnRendu(e, avant);
-                Assert.AreEqual(2, Compte(RouteEtat), phrase + " : l'état est relu");
-                Assert.IsTrue(Note(e).gameObject.activeSelf, texte);
-                Assert.AreEqual(phrase, Note(e).text, texte);
+                Assert.AreEqual(2, Compte(RouteEtat), texte + " : l'état est relu");
+                Assert.AreEqual(phrase != null, Note(e).gameObject.activeSelf, texte);
+                if (phrase != null) Assert.AreEqual(phrase, Note(e).text, texte);
                 Assert.IsTrue(Dit(e, texte), "l'état relu : " + texte);
                 Assert.IsNull(e.BoutonReporter, texte);
             }
