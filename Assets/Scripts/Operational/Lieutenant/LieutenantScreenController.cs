@@ -3105,10 +3105,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
             img.raycastTarget = !inerte;
             if (inerte) return;
 
-            string renvoi;
-            if (manque) renvoi = MafiaCleanCity.I18n.Libelle.Gabarit("district.type_batiment.laboratoire", "Labo") + " ›";
-            else renvoi = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›";
-            TextMeshProUGUI v = NewText(manque ? "VersLeLabo" : "VersLAppro", vide.transform, renvoi, FamilleVideTaille, TextAlignmentOptions.Center);
+            string nom, renvoi;
+            if (manque) { nom = "VersLeLabo"; renvoi = MafiaCleanCity.I18n.Libelle.Gabarit("district.type_batiment.laboratoire", "Labo") + " ›"; }
+            else { nom = "VersLAppro"; renvoi = MafiaCleanCity.I18n.Libelle.De("plus", "entree", "La chaîne d’appro") + " ›"; }
+            TextMeshProUGUI v = NewText(nom, vide.transform, renvoi, FamilleVideTaille, TextAlignmentOptions.Center);
             v.color = DesignTokens.Current.hudMoneyUnderlineGold;
             v.textWrappingMode = TextWrappingModes.Normal;
             v.overflowMode = TextOverflowModes.Overflow;

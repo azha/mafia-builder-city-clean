@@ -14,7 +14,7 @@ namespace MafiaCleanCity.Shell
     // (`72-accueil-la-suite-2026-09-26.tsv`). Le vide du joueur neuf est rempli par ses OBJECTIFS, chacun éteint par SON état servi.
     //   · le bloc n'existe que sans carte à fort levier (`hl_card` null) ET au palier 1 (`vocabulary_tier`) — jamais au-dessus d'une carte ;
     //   · au plus trois lignes, dans l'ordre A (labo) · B ou C (vente / caisse) · D (règles) ; le PREMIER geste est doré ;
-    //   · aucune donnée neuve au back : une requête par écran existant (progression, me/buildings, lab, storage, precursors, dealers,
+    //   · aucune donnée neuve au back : une requête par écran existant (progression, me/buildings, lab, storage, precursors, building, dealers,
     //     lieutenants).
     // Tout ce qui décide est PUR (`Lignes`) : les tests le pilotent par état, hors réseau.
 
