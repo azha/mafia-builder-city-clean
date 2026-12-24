@@ -10,6 +10,7 @@ namespace MafiaCleanCity.Operational
 
     /// <summary>`GET /v1/operational/precursors?building_id=<uuid>` — réponse : 9 clés mesurées, plus les 3 du devis (lot prix-exacts P3, L2-a) et le devis du pupitre ②
     /// (le back en sert 14 au 88e45631, `cook_blocker` compris).
+    /// Il en sert 15 au a8711a2c, `secondary_precursors` compris.
     /// R2.2 — aucun champ ici n'est une projection P5 réduite : les trois « bandes »
     /// (`stock_band`/`price_trend_bucket`/`supplier_pressure_bucket`) sont des scalaires DE
     /// NAISSANCE côté back (un bucket fermé, pas une liste qu'on aurait comptée) — les résolveurs
@@ -37,6 +38,7 @@ namespace MafiaCleanCity.Operational
         public string order_cost_cents_for_batch;       // devis de `units_per_batch`, jamais recalculé ici
         public string order_cost_cents_for_ten_units;   // ② : devis des 10 unités que commande le pupitre (`UnitesDuPupitre`) ; la quantité est dans le nom
         // Servie (`precursors.projection.service.ts` @a8711a2c) : THALMITE puis GARNET_SALT sur un `lab` de tout palier, `[]` sur tout autre type.
+        // Clé absente (pile antérieure) ⇒ `null`, à lire comme une liste vide (`2026-12-24-palier-equipement.md` @a6615265).
         public SecondaryPrecursorDto[] secondary_precursors;
         // D'après le design, NON SERVIE à ce jour (`2026-12-24-appro-delegue.md` @85c6f2a2) — voir `DelegatedSupplyDto` avant de la lire.
         public DelegatedSupplyDto delegated_supply;
@@ -57,14 +59,15 @@ namespace MafiaCleanCity.Operational
 
     /// <summary>L'approvisionnement délégué à un lieutenant — clé `delegated_supply`, d'après le design, NON SERVIE à ce jour
     /// (`2026-12-24-appro-delegue.md` @85c6f2a2, §5). Servie `null` si la charge n'est pas déléguée ou si le bâtiment ne cuit rien.
-    /// ⚠️ JsonUtility rend un objet VIDE pour `null` : « délégué » se lit à `hold` non vide, JAMAIS à `delegated_supply != null`.
+    /// ⚠️ JsonUtility rend un objet VIDE pour `null` : « délégué » se lit à `delegated_supply?.hold` non vide
+    /// (un DTO construit à la main laisse le champ `null`), JAMAIS à `delegated_supply != null`, vrai aussi d'un objet vide issu du JSON.
     /// De même, un montant `null` au serveur se lit avec `string.IsNullOrEmpty`.</summary>
     [Serializable]
     public class DelegatedSupplyDto
     {
         public string hold;                  // NONE | LOW_CASH (un labo `damaged` ou en montée rend NONE)
         public string needed_cents;          // coût d'une cuisson des matières manquantes ; `null` hors LOW_CASH
-        public string reserve_cents;         // ce qui reste toujours en caisse ; jamais `null` quand la charge est déléguée
+        public string reserve_cents;         // seuil que le débit de l'acheteur délégué respecte (le joueur, lui, peut descendre dessous) ; jamais `null` si délégué
         public string last_order_cents;      // dernière commande déléguée de ce bâtiment ; `null` avant la première
         public bool last_order_arrived;      // toutes ses lignes livrées ; sans objet tant que `last_order_cents` est vide
     }
