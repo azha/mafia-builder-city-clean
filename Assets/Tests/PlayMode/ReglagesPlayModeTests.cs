@@ -161,7 +161,9 @@ namespace MafiaCleanCity.CityMap.Tests
             var geste = (RectTransform)Ligne(e, "FermerLeCoffre").transform;
             var l = geste.Find("L").GetComponent<TextMeshProUGUI>();
             var r = geste.Find("R").GetComponent<TextMeshProUGUI>();
-            Assert.AreEqual(langue == "en" ? "Close the vault" : "Fermer le coffre", l.text, "le libellé garde sa casse");
+            Assert.AreEqual(langue == "en" ? "Close the vault" : "Fermer le coffre", l.text, "le texte reste le mot servi : la casse est au rendu");
+            Assert.AreEqual(FontStyles.UpperCase, l.fontStyle & FontStyles.UpperCase, "la maquette ratifiée écrit « FERMER LE COFFRE »");
+            Assert.AreEqual((FontStyles)0, r.fontStyle & FontStyles.UpperCase, "la sous-ligne reste en minuscules");
             Rect cadreDuGeste = geste.rect, rl = DansLeGeste(geste, l), rr = DansLeGeste(geste, r);
             foreach ((TextMeshProUGUI t, Rect boite) in new[] { (l, rl), (r, rr) })
             {

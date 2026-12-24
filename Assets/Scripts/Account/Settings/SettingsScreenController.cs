@@ -328,7 +328,7 @@ namespace MafiaCleanCity.Account.Settings
             filet.raycastTarget = false;
 
             TextMeshProUGUI l = Texte(b.transform, "L", libelle, Px(9f), Or, DesignTokens.Current.primaryFont);
-            l.fontStyle = FontStyles.Bold;
+            l.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // la casse est au RENDU ; `preferredWidth` la mesure
             l.characterSpacing = 0.6f / 9f * 100f;
             l.enableWordWrapping = true;
             TextMeshProUGUI r = Texte(b.transform, "R", sous, Px(6.5f), Hex("#9a8a6a"), DesignTokens.Current.primaryFont);
