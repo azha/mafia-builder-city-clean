@@ -184,6 +184,12 @@ namespace MafiaCleanCity.Shell
         public float CadenceDuRenouvellementS = SondageDuRenouvellementS;
         private readonly SessionRenouvelable sessionRenouvelable = new SessionRenouvelable();
         private VolDeRenouvellement volDeRenouvellement;
+        private RepriseDeSession repriseDeSession;
+        /// <summary>Ce qui sépare deux essais de reprise, en secondes RÉELLES.</summary>
+        public System.Func<float, object> AttenteDeRepriseS = s => new WaitForSecondsRealtime(s);
+        /// <summary>Test hooks : écrans remontés par une reprise, boucles de renouvellement parties.</summary>
+        public int RemonteesDeReprise { get; private set; }
+        public int BouclesDeRenouvellement { get; private set; }
         private System.Func<string, string> substitutionDeLaSession;
         private Coroutine coroutineRenouvellement;
         public SessionRenouvelable SessionRenouvelablePourTest => sessionRenouvelable;
@@ -910,8 +916,10 @@ namespace MafiaCleanCity.Shell
         private HorlogeLegereBoucle boucleHorloge;
         private Coroutine coroutineHorloge;
 
-        private ITransportDeLHorloge TransportDeLHorloge() =>
-            TransportDeLHorlogePourTest ?? new TransportDeLHorlogeHttp(new HorlogeLegereClient { BaseUrl = baseUrl, EnArrierePlan = () => enArrierePlan });
+        // Le transport réel comme celui d'un test passent par l'écoute du 401.
+        private ITransportDeLHorloge TransportDeLHorloge() => new HorlogeSousSurveillance(
+            TransportDeLHorlogePourTest ?? new TransportDeLHorlogeHttp(new HorlogeLegereClient { BaseUrl = baseUrl, EnArrierePlan = () => enArrierePlan }),
+            sessionRenouvelable, () => Token, StockageDeLAppareil, () => Reprise().Declencher(true));
 
         private HorlogeLegereBoucle BoucleDeLHorloge() =>
             boucleHorloge ?? (boucleHorloge = new HorlogeLegereBoucle(TransportDeLHorloge(), () => Token, () => enArrierePlan,
@@ -938,14 +946,21 @@ namespace MafiaCleanCity.Shell
                 () => TransportDeRenouvellementPourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
                 AuthDeLAppareil, StockageDeLAppareil, () => Horloge(), () => this != null, jeton => Token = jeton));
 
-        /// <summary>C3-1 — UN contrôle : seuil atteint ⇒ le vol ; sinon rien. Public : les tests le jouent sans attendre la cadence.</summary>
+        private RepriseDeSession Reprise() =>
+            repriseDeSession ?? (repriseDeSession = new RepriseDeSession(sessionRenouvelable, Vol(), c => StartCoroutine(c),
+                () => enArrierePlan, () => Horloge(), s => AttenteDeRepriseS(s), () => { RemonteesDeReprise++; RemonterLEcranCourant(); }));
+
+        /// <summary>L'essai de reprise en attente part tout de suite (S2) ; sinon rien.</summary>
+        public void RelancerLaReprise() => repriseDeSession?.Relancer();
+
+        /// <summary>C3-1 — UN contrôle : seuil atteint ⇒ la reprise ; sinon rien. Public : les tests le jouent sans attendre la cadence.</summary>
         public IEnumerator UnControleDeRenouvellement()
         {
             System.DateTime? seuil = sessionRenouvelable.Seuil;
             if (enArrierePlan || string.IsNullOrEmpty(Token) || !seuil.HasValue || Horloge() < seuil.Value) yield break;
-            // Signin de repli sans issue, sans écran jusqu'à C3-1c : `Ambigu` se réessaie au sondage suivant ; le reste attend une nouvelle session.
-            if (volDeRenouvellement != null && volDeRenouvellement.EssaiAutomatiqueArrete) yield break;
-            yield return Vol().Voler();
+            // La reprise part sur le shell ; on n'attend que son premier vol. Pendant S2, ses paliers sont seuls à essayer.
+            RepriseDeSession.Episode episode = Reprise().Declencher(false);
+            while (episode != null && !episode.PremierVolFini) yield return null;
         }
 
         private void DemarrerLaBoucleDeRenouvellement()
@@ -953,6 +968,7 @@ namespace MafiaCleanCity.Shell
             if (coroutineRenouvellement != null) return;
             if (Application.isBatchMode && TransportDeRenouvellementPourTest == null) return;
             coroutineRenouvellement = StartCoroutine(BoucleDeRenouvellement());
+            BouclesDeRenouvellement++;
         }
 
         private IEnumerator BoucleDeRenouvellement()
@@ -1067,9 +1083,10 @@ namespace MafiaCleanCity.Shell
             if (regimeAppareil)
             {
                 envoiDuCompte = Horloge();   // AVANT l'envoi : l'échéance tombe un peu tôt, jamais trop tard
+                int epoque = sessionRenouvelable.Epoque;
                 yield return CompteDeLAppareil.Acquerir(AuthDeLAppareil(), StockageDeLAppareil(),
                     CompteDeLAppareil.GraineNeuve, CompteDeLAppareil.SecretNeuf, () => System.Guid.NewGuid().ToString(), x => issue = x);
-                if (this == null) yield break;
+                if (this == null || sessionRenouvelable.Epoque != epoque) yield break;   // détruit, ou coffre fermé pendant l'acquisition
                 DerniereIssueDuCompte = issue;
                 if (issue == null || issue.Quoi != IssueDuCompte.Etat.Connecte)
                 {
@@ -1200,9 +1217,10 @@ namespace MafiaCleanCity.Shell
             Token = t;
             if (issue != null)
             {
+                if (issue.CompteNeuf) sessionRenouvelable.JeterTout();   // un compte neuf : aucun ancien jeton ne mène à lui
                 sessionRenouvelable.Poser(t, issue.Refresh, issue.SessionId, issue.ExpiresInS, envoiDuCompte);
                 issue.Refresh = null;   // l'issue survit dans `DerniereIssueDuCompte` : le refresh_token n'y reste pas
-                volDeRenouvellement?.Oublier();
+                repriseDeSession?.Oublier();
             }
             SessionOpenDto dto = null;
             string sessionErr = null;
@@ -2182,7 +2200,7 @@ namespace MafiaCleanCity.Shell
             JetonAvantFermeture = Token;
             Token = null;
             sessionRenouvelable.JeterTout();              // ni refresh_token ni échéance ; une réponse en vol sera jetée
-            volDeRenouvellement?.Oublier();
+            repriseDeSession?.Oublier();
             UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
             CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
             if (TopBar != null) TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MafiaCleanCity.Shell
 {
-    // LA SESSION DE 15 MINUTES (C3-1, design 2026-12-24 §3.1, §3.3, §3.5) — socle : le refresh et l'état de la session renouvelable.
+    // LA SESSION DE 15 MINUTES (C3-1, design 2026-12-24 §3.1, §3.3, §3.4, §3.5, §3.6) — le refresh, l'état de la session renouvelable et la reprise.
     // Tout est en mémoire : jamais `PlayerPrefs`, jamais un journal.
 
     /// <summary>`POST /v1/auth/refresh`. Interface SÉPARÉE d'`IAuthDuCompte` : ses doubles n'ont pas à la porter.</summary>
@@ -60,6 +60,16 @@ namespace MafiaCleanCity.Shell
             Seuil = fin.AddSeconds(-Math.Min(MargeMaxS, expiresInS / (double)DiviseurDeLaMarge));
         }
 
+        /// <summary>La règle du 401 (§3.4) : une session POSÉE, et de quoi la reprendre — un refresh_token (lu sans le prendre) ou la paire
+        /// stockée. La paire seule n'arme pas : hors régime appareil, elle ferait changer d'identité une session d'éditeur ou de capture.</summary>
+        public bool Armee(Func<IStockageDeCompte> stockage)
+        {
+            if (courant == null) return false;
+            if (refresh != null) return true;
+            IStockageDeCompte s = stockage();
+            return !string.IsNullOrEmpty(s.Lire(CompteDeLAppareil.CleNom)) && !string.IsNullOrEmpty(s.Lire(CompteDeLAppareil.CleSecret));
+        }
+
         /// <summary>Le refresh_token SORT de la mémoire à la prise : un second envoi est impossible (il révoquerait la session).</summary>
         public string PrendreLeRefresh()
         {
@@ -97,6 +107,8 @@ namespace MafiaCleanCity.Shell
         private readonly Action<string> poserLeJeton;
         private bool enVol;
 
+        /// <summary>Un vol court, peut-être parti dans une époque passée.</summary>
+        public bool EnVol => enVol;
         /// <summary>Ce que le dernier vol a tranché (`Connecte` = jeton neuf posé) ; null tant qu'aucun vol de la session n'a abouti.
         /// La réponse elle-même n'est pas gardée : son corps porte le refresh_token.</summary>
         public IssueDeReprise.Etat? DerniereIssue { get; private set; }
@@ -190,6 +202,131 @@ namespace MafiaCleanCity.Shell
                 else yield return attendu;
             }
             foreach (IEnumerator reste in pile) (reste as IDisposable)?.Dispose();
+        }
+    }
+
+    /// <summary>LA REPRISE (§3.6) : la seule fonction qu'appellent la minuterie et le 401. S1 est un vol ; sans rien de tranché, S2 le
+    /// répète aux paliers, au premier plan seulement. L'épisode courant est le SEUL propriétaire du prochain essai.</summary>
+    public sealed class RepriseDeSession
+    {
+        /// <summary>S2 : les attentes, en secondes, comptées depuis la FIN de l'essai précédent ; la dernière se répète sans fin.</summary>
+        public static readonly int[] PaliersS = { 5, 10, 20, 40, 60 };
+
+        /// <summary>Une reprise, de son entrée à son issue ; ce qu'elle a lu à l'entrée, le succès ne peut plus le relire (`Poser` remplace l'échéance).</summary>
+        public sealed class Episode
+        {
+            internal int Epoque;
+            internal DateTime? Echeance;
+            internal bool Echue, Par401;
+            /// <summary>S1 est finie ou jetée : qui l'attendait rend la main (S2, elle, n'est attendue par personne).</summary>
+            public bool PremierVolFini { get; internal set; }
+        }
+
+        private readonly SessionRenouvelable session;
+        private readonly VolDeRenouvellement vol;
+        private readonly Action<IEnumerator> lancer;
+        private readonly Func<bool> enArrierePlan;
+        private readonly Func<DateTime> horloge;
+        private readonly Func<float, object> attente;
+        private readonly Action remonter;
+        private Episode courant;
+        private bool relance;
+
+        /// <param name="lancer">le `StartCoroutine` DU SHELL : un hôte qui s'arrête laisserait le vol pris à vie.</param>
+        /// <param name="attente">ce qui sépare deux essais de S2 : en production `WaitForSecondsRealtime`. Un `IEnumerator` est interruptible.</param>
+        public RepriseDeSession(SessionRenouvelable session, VolDeRenouvellement vol, Action<IEnumerator> lancer, Func<bool> enArrierePlan,
+                                Func<DateTime> horloge, Func<float, object> attente, Action remonter)
+        {
+            this.session = session;
+            this.vol = vol;
+            this.lancer = lancer;
+            this.enArrierePlan = enArrierePlan;
+            this.horloge = horloge;
+            this.attente = attente;
+            this.remonter = remonter;
+        }
+
+        /// <summary>Ouvre une reprise, ou rend celle qui est déjà ouverte (sa cause ne change pas). Null : plus d'essai automatique.</summary>
+        public Episode Declencher(bool par401)
+        {
+            if (courant != null && courant.Epoque == session.Epoque) return courant;
+            if (vol.EssaiAutomatiqueArrete) return null;
+            relance = false;
+            DateTime? echeance = session.Echeance;
+            Episode e = courant = new Episode { Epoque = session.Epoque, Echeance = echeance, Echue = Passee(echeance), Par401 = par401 };
+            lancer(Mener(e));
+            return e;
+        }
+
+        /// <summary>S2 : l'essai suivant part tout de suite, et le barème repart du premier palier. Hors S2 : rien.</summary>
+        public void Relancer() => relance = courant != null && courant.PremierVolFini;
+
+        /// <summary>Coffre fermé ou session neuve : cause, palier et S2 sont jetés, avec les verdicts du vol.</summary>
+        public void Oublier()
+        {
+            courant = null;
+            relance = false;
+            vol.Oublier();
+        }
+
+        private bool Passee(DateTime? echeance) => echeance.HasValue && echeance.Value <= horloge();
+        private bool Jetee(Episode e) => courant != e || session.Epoque != e.Epoque;
+
+        private IEnumerator Mener(Episode e)
+        {
+            for (int essai = 0; ; essai++)
+            {
+                while (vol.EnVol) yield return null;   // le vol d'une époque passée : le nôtre vient après lui
+                if (Jetee(e)) break;                   // `Voler` prend son époque à l'entrée : la garder ici, avant CHAQUE envoi
+                yield return vol.Voler();
+                e.PremierVolFini = true;
+                if (Jetee(e) || vol.DerniereIssue != IssueDeReprise.Etat.Ambigu) break;
+                object delai = attente(PaliersS[Math.Min(essai, PaliersS.Length - 1)]);
+                if (delai is IEnumerator minuterie)
+                    while (!relance && !Jetee(e) && minuterie.MoveNext()) yield return minuterie.Current;
+                else yield return delai;
+                while (!Jetee(e) && enArrierePlan()) yield return null;
+                if (relance) { relance = false; essai = -1; }
+            }
+            e.PremierVolFini = true;
+            if (Jetee(e)) yield break;
+            courant = null;   // avant la remontée : si elle lève, la reprise suivante reste possible
+            // R2 : l'écran n'est remonté que si le joueur a pu voir un refus.
+            if (vol.DerniereIssue == IssueDeReprise.Etat.Connecte && (e.Par401 || e.Echue || Passee(e.Echeance))) remonter();
+        }
+    }
+
+    /// <summary>Le transport de l'horloge, écouté : le 401 d'une session encore en place ⇒ `refuse`. Il transmet tout à l'identique et ne
+    /// lit que le statut.</summary>
+    public sealed class HorlogeSousSurveillance : ITransportDeLHorloge
+    {
+        private const long AccesRefuse = 401;
+
+        private readonly ITransportDeLHorloge transport;
+        private readonly SessionRenouvelable session;
+        private readonly Func<string> jetonCourant;
+        private readonly Func<IStockageDeCompte> stockage;
+        private readonly Action refuse;
+
+        public HorlogeSousSurveillance(ITransportDeLHorloge transport, SessionRenouvelable session, Func<string> jetonCourant,
+                                       Func<IStockageDeCompte> stockage, Action refuse)
+        {
+            this.transport = transport;
+            this.session = session;
+            this.jetonCourant = jetonCourant;
+            this.stockage = stockage;
+            this.refuse = refuse;
+        }
+
+        public IEnumerator Lire(string jeton, Action<HorlogeLegereDto> ok, Action<long, string> echec)
+        {
+            int epoque = session.Epoque;   // AVANT la lecture : partie avant le coffre, elle ne déclenche rien
+            return transport.Lire(jeton, ok, (code, message) =>
+            {
+                echec?.Invoke(code, message);
+                // Un jeton qui n'est plus le courant : la rotation a déjà eu lieu.
+                if (code == AccesRefuse && session.Epoque == epoque && jeton == jetonCourant() && session.Armee(stockage)) refuse();
+            });
         }
     }
 }
