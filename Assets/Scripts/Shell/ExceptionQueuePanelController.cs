@@ -534,7 +534,7 @@ namespace MafiaCleanCity.Shell
             vaBtn.onClick.AddListener(() => StartCoroutine(ViewAll()));
             LayoutElement vaLe = viewAllGo.AddComponent<LayoutElement>();
             vaLe.minHeight = 32;
-            viewAllLabel = NewText(viewAllGo.transform, "Voir l'ardoise ›", 200);
+            viewAllLabel = NewText(viewAllGo.transform, MafiaCleanCity.I18n.Libelle.De("chrome", "bloc", "Voir l'ardoise ›"), 200);
         }
 
         private TextMeshProUGUI NewText(Transform parent, string value, float preferredWidth)

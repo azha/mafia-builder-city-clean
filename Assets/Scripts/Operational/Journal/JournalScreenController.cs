@@ -590,7 +590,7 @@ namespace MafiaCleanCity.Operational
                     acquis ? AccentVif : AccentOr, DesignTokens.Current.primaryFont);
 
             // Le repli reste un ARGUMENT de l'appel : l'extracteur des chaînes joueur (`Tools/chaines-joueur.py`) le voit là.
-            NouveauTexte(go.transform, "Titre", titreEcrit ?? cle ?? "(sans clé)", Px(11f), TexteFort,
+            NouveauTexte(go.transform, "Titre", titreEcrit ?? cle ?? Lib("(sans clé)"), Px(11f), TexteFort,
                 DesignTokens.Current.hudSerifFont);
 
             string dessous = quartier ?? "";
@@ -628,7 +628,7 @@ namespace MafiaCleanCity.Operational
         {
             string servi = MafiaCleanCity.I18n.Libelle.Gabarit(cle, null, parametres);
             if (servi == null) LignesSansTexte++;
-            return servi != null ? Capitale(servi) : cle ?? "(sans clé)";
+            return servi != null ? Capitale(servi) : cle ?? Lib("(sans clé)");
         }
 
         private TextMeshProUGUI Etiquette(Transform parent, string nom, string texte, float corpsCss, Color couleur,
@@ -966,12 +966,16 @@ namespace MafiaCleanCity.Operational
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
-            TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", Lib("Le journal"),
+            TextMeshProUGUI titre = NouveauTexte(go.transform, "Titre", MafiaCleanCity.I18n.Libelle.Gabarit("plus.entree.le_journal_la_rue", "Le journal & la rue"),
                 Px(17f), AccentOr, DesignTokens.Current.hudSerifFont);
             titre.alignment = TextAlignmentOptions.Center;
             titre.fontStyle = FontStyles.Bold;
             titre.characterSpacing = 20f;   // `.enseigne b{font:700 17px/1;letter-spacing:.2em}`
             Ligne1(titre, Px(17f));
+            // UNE ligne : le corps ne se réduit que si le mot servi déborde de la plaque (EN « The paper & the street ») ; plancher 10 px CSS.
+            titre.enableAutoSizing = true;
+            titre.fontSizeMax = Px(17f);
+            titre.fontSizeMin = Px(10f);
 
             sousTitre = NouveauTexte(go.transform, "SousTitre", "", Px(6.4f), TexteFaible,
                 DesignTokens.Current.primaryFont);
@@ -1198,7 +1202,7 @@ namespace MafiaCleanCity.Operational
             string phrase = MafiaCleanCity.I18n.Libelle.De("journal", "bloc", "on peut assister à ce qui se passe — c’est le seul geste que la rue accepte");
             // `#f2c96b` EST hudMoneyGold et `#8a979c` EST onSurfaceSecondary (garde Palette) : les jetons, dans la balise aussi
             // la valeur d'AVANT le déploiement dit encore « assister » : le mot en or suit la phrase réellement servie
-            string mot = "assister";
+            string mot = Lib("assister");
             if (phrase.Contains("prêter attention")) mot = "prêter attention";
             noteParDefaut = phrase.Replace(mot, "<b><color=#" + ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold) + ">" + mot + "</color></b>");
             TextMeshProUGUI note = NouveauTexte(pied.transform, "Note",

@@ -298,7 +298,7 @@ namespace MafiaCleanCity.CityMap.Tests
         // sans le receveur d'`Indiquer` ⇒ la prémisse est fausse pour cet écran ; n°0 ou n°1 rouge ⇒ l'instrument ou le monde.
 
         [UnityEngine.TestTools.UnityTest, Timeout(120000)]
-        public System.Collections.IEnumerator L6a_LeMiroir_A1920_LeDoigtFaitDefiler_EtLeBoutonSAtteint()
+        public System.Collections.IEnumerator L6a_LeMiroir_A1920_LeBoutonTientSansGlisser_EtLeDoigtFaitDefilerJusquAuPanneau()
         {
             using (var tel = new TelephoneDebout(1920))
             {
@@ -308,10 +308,32 @@ namespace MafiaCleanCity.CityMap.Tests
 
                 tel.AssertPose("ReputationRoot");
                 ListeDefilante l = LaListe(tel);
+                var (corps, fenetre, contenu, pied, panneau) = LeMiroirEnPieces(tel, l);
                 RectTransform cta = (RectTransform)ecran.CtaDonnerRegle.transform;
-                LeDoigtPuisLaCourse(tel, l, cta, "miroir", cta);
+
+                // à l'ouverture, sans glisser : le bouton est entier, le pied tient au bas du cadre, et le panneau passe au pli
+                Assert.IsTrue(TelephoneDebout.DansLaFenetre(corps, cta), "à 1920 le bouton du pied est entier dans le cadre SANS glisser");
+                Assert.AreEqual(corps.rect.yMin, DansLeRepere(corps, pied).yMin, 1f, "contenu long : le pied tient au bas du cadre");
+                Assert.IsFalse(TelephoneDebout.DansLaFenetre(fenetre, panneau), "anti-vacuité : à l'ouverture le panneau n'est pas entier");
+                var mir6 = (RectTransform)contenu.Find("Miroir/Mir6");
+                Assert.IsNotNull(mir6, "N°0 (monde) : le portrait et ses voyants (Mir6) sont là");
+                Assert.IsTrue(TelephoneDebout.DansLaFenetre(fenetre, mir6), "à l'ouverture le portrait et les quatre voyants sont entiers");
+                Assert.GreaterOrEqual(DansLeRepere(fenetre, mir6).yMin, fenetre.rect.yMin + ListeDefilante.HauteurDuFondu, "et au-dessus du fondu");
                 LeBoutonNEstPasVole(ecran, cta);
-                LeControle(l, "miroir", cta);
+
+                float course = contenu.rect.height - fenetre.rect.height;
+                LeDoigtPuisLaCourse(tel, l, panneau, "miroir", null);
+                Assert.AreEqual(course, contenu.anchoredPosition.y, 1f, "la course est contenu − fenêtre");
+                Assert.GreaterOrEqual(DansLeRepere(corps, panneau).yMin, DansLeRepere(corps, pied).yMax - 1f,
+                    "au bout de la course, le panneau n'est pas resté SOUS le pied");
+                LeControle(l, "miroir", null);
+
+                // CONTRÔLE : le pied remis dans le flux (le monde d'avant) ⇒ le bouton n'est plus entier à l'ouverture
+                contenu.anchoredPosition = Vector2.zero;
+                pied.SetParent(contenu, false);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(corps);
+                Canvas.ForceUpdateCanvases();
+                Assert.IsFalse(TelephoneDebout.DansLaFenetre(corps, cta), "CONTRÔLE : pied dans le contenu ⇒ le bouton est coupé à 1920");
             }
         }
 
@@ -325,6 +347,12 @@ namespace MafiaCleanCity.CityMap.Tests
                 yield return null; yield return null;
 
                 tel.AssertPose("ReputationRoot");
+                ListeDefilante l = LaListe(tel);
+                var (corps, _, _, pied, panneau) = LeMiroirEnPieces(tel, l);
+                Assert.IsFalse(l.ContenuDepasse, "à 2400 tout tient : rien à faire défiler");
+                // le bouton reste à sa place de FLUX : un écart de bloc (9 px CSS sur 300) sous le panneau — ancré au bas du cadre, il descendrait de 3 u
+                Assert.AreEqual(9f * 1280f / 300f, DansLeRepere(corps, panneau).yMin - DansLeRepere(corps, pied).yMax, 1f,
+                    "à 2400 le pied n'a pas bougé : il suit le panneau");
                 LeBoutonNEstPasVole(ecran, (RectTransform)ecran.CtaDonnerRegle.transform);
             }
         }
@@ -404,6 +432,39 @@ namespace MafiaCleanCity.CityMap.Tests
                 boss_mirror = new BossMirrorDto { consistency_cue = "indeterminate", declared_rules = new DeclaredRuleDto[0], portrait_posture = "attentive" },
             });
             return ecran;
+        }
+
+        /// <summary>Le Miroir monté, pièce par pièce, STRUCTURE vérifiée avant toute mesure : la fenêtre est un enfant de `Corps` qui porte le
+        /// défilement et le masque ; le pied est un enfant direct de `Corps`, après elle ; le panneau est le dernier bloc qui défile.</summary>
+        private static (RectTransform corps, RectTransform fenetre, RectTransform contenu, RectTransform pied, RectTransform panneau) LeMiroirEnPieces(
+            TelephoneDebout tel, ListeDefilante l)
+        {
+            var corps = (RectTransform)tel.AssertPose("ReputationRoot").Find("Corps");
+            Assert.IsNotNull(corps, "le cadre (Corps) est introuvable");
+            var fenetre = (RectTransform)l.Defilement.transform;
+            Assert.AreEqual("Fenetre", fenetre.name, "le défilement est porté par la fenêtre");
+            Assert.AreSame(corps, fenetre.parent, "la fenêtre est un enfant de Corps");
+            Assert.AreSame(fenetre, l.Defilement.viewport, "viewport = Fenetre");
+            Assert.IsNotNull(fenetre.GetComponent<RectMask2D>(), "la fenêtre porte le masque");
+            Assert.IsNull(corps.GetComponent<RectMask2D>(), "Corps ne masque plus");
+            Assert.IsNull(corps.GetComponent<ScrollRect>(), "Corps ne défile plus");
+            var pied = (RectTransform)corps.Find("Pied");
+            Assert.IsNotNull(pied, "le pied est un enfant direct de Corps");
+            Assert.Greater(pied.GetSiblingIndex(), fenetre.GetSiblingIndex(), "le pied est dessiné et touché par-dessus la fenêtre");
+            RectTransform contenu = l.Defilement.content;
+            Assert.AreSame(fenetre, contenu.parent, "le contenu est dans la fenêtre");
+            var panneau = (RectTransform)contenu.GetChild(contenu.childCount - 1);
+            Assert.AreEqual("Panneau", panneau.name, "le panneau est le dernier bloc qui défile");
+            return (corps, fenetre, contenu, pied, panneau);
+        }
+
+        /// <summary>Le rect de `element` dans le repère de `repere`.</summary>
+        private static Rect DansLeRepere(RectTransform repere, RectTransform element)
+        {
+            var coins = new Vector3[4];
+            element.GetWorldCorners(coins);
+            Vector3 bas = repere.InverseTransformPoint(coins[0]), haut = repere.InverseTransformPoint(coins[2]);
+            return Rect.MinMaxRect(bas.x, bas.y, haut.x, haut.y);
         }
 
         /// <summary>La liste de l'écran monté : une seule sous le `Cadre`, déjà rafraîchie.</summary>
