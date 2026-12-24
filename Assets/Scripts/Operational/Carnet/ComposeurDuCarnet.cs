@@ -77,7 +77,8 @@ namespace MafiaCleanCity.Operational
         ///   candidat   : `GET recruitment/candidates` sert EXACTEMENT les `available` (:410).
         /// Plus strict que le back (les démolis que compose accepterait ne sont pas proposés) : jamais un refus proposé.
         /// Fermeture : le back sert les cibles éligibles par type (même patron que `next_stage_candidates`) ⇒ cette fonction sort.
-        /// Une cible sans nom servi n'est PAS proposée (un itinéraire vers un bâtiment qui n'est plus au joueur).</summary>
+        /// Une cible sans nom servi n'est PAS proposée (un itinéraire vers un bâtiment qui n'est plus au joueur).
+        /// Une route coupée (`state == "severed"`) n'est PAS proposée (A-4-2) ; tout autre état, nul compris, l'est.</summary>
         public static Dictionary<string, List<CibleDuCarnet>> CiblesEligibles(BatimentPossedeDto[] batiments, RouteSauveeDto[] routes,
             ExceptionCardDto[] ardoises, CandidatDto[] candidats)
         {
@@ -89,7 +90,7 @@ namespace MafiaCleanCity.Operational
 
             foreach (RouteSauveeDto r in routes ?? new RouteSauveeDto[0])
             {
-                if (r == null || string.IsNullOrEmpty(r.route_id)) continue;
+                if (r == null || string.IsNullOrEmpty(r.route_id) || r.state == "severed") continue;
                 if (!parId.TryGetValue(r.destination_building_id ?? "", out BatimentPossedeDto dest) || Enseigne(dest) == null) continue;
                 Ajouter(res[Distribution], new CibleDuCarnet { SlotType = Distribution, Kind = "route", Id = r.route_id,
                     Batiment = Enseigne(dest), Quartier = dest.district_name });

@@ -16,6 +16,7 @@ namespace MafiaCleanCity.Operational.Tests
     // ㉞ LE COMPOSEUR DES ORDRES DU SOIR (commande f2 26/09 ; table 73 @a2c0b2e4, table 83 @903a6a6f ; mesure des sources @1ffb08b4).
     //   K1  éligibilité (TD-764, UN site) : route vers un bâtiment connu ; entretien = operational_type non vide ; ardoise = candidate_actions
     //       d'une carte pending (jamais building.id) ; candidat available ; cibles DISTINCTES ; une cible sans nom n'est pas proposée
+    //   K1b route coupée (`severed`) non proposée, les autres états oui ; liaison du champ `state` depuis l'enveloppe servie (A-4-2)
     //   K2  Recruter CACHÉ tant que son libellé n'est pas servi, OFFERT dès qu'il l'est (décision f2 B, TD-766)
     //   K3  le brouillon : jamais deux fois la même cible, 8 au plus, « encore n », déplacer ; le corps de compose (5 champs par créneau)
     //   K4  les refus par CODE (table 73) ; hors table : la phrase servie ; jamais le message de développeur
@@ -78,6 +79,32 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("à Outillage Halde (La Lisière)", c[ComposeurDuCarnet.Ardoise][0].Libelle());
             CollectionAssert.AreEqual(new[] { "k1" }, c[ComposeurDuCarnet.Recrutement].Select(x => x.Id), "seuls les available");
             Assert.AreEqual("Quelqu’un du quartier", c[ComposeurDuCarnet.Recrutement][0].Libelle(), "table 83, jamais profile.name");
+        }
+
+        [Test]
+        public void K1b_RouteCoupee_NonProposee_LesAutresEtatsOui()
+        {
+            var bats = new[] { Bat("b1", "Outillage Halde", "specialized_lab") };
+            var routes = new[] { new RouteSauveeDto { route_id = "coupee", destination_building_id = "b1", state = "severed" },
+                                 new RouteSauveeDto { route_id = "active", destination_building_id = "b1", state = "active" },
+                                 new RouteSauveeDto { route_id = "saturee", destination_building_id = "b1", state = "saturated" },
+                                 new RouteSauveeDto { route_id = "sans_etat", destination_building_id = "b1" } };
+            var c = ComposeurDuCarnet.CiblesEligibles(bats, routes, null, null);
+
+            CollectionAssert.AreEqual(new[] { "active", "saturee", "sans_etat" }, c[ComposeurDuCarnet.Distribution].Select(x => x.Id),
+                "seule la route coupée est écartée");
+        }
+
+        [Test]
+        public void K1b_LeChampState_EstLieDepuisLEnveloppeServie()
+        {
+            const string json = "{\"payload\":{\"data\":{\"routes\":["
+                + "{\"route_id\":\"coupee\",\"destination_building_id\":\"b1\",\"is_saved\":true,\"state\":\"severed\"},"
+                + "{\"route_id\":\"active\",\"destination_building_id\":\"b1\",\"is_saved\":true,\"state\":\"active\"}]}}}";
+            RouteSauveeDto[] routes = JsonUtility.FromJson<RoutesSauveesEnvelope>(json).payload.data.routes;
+            var c = ComposeurDuCarnet.CiblesEligibles(new[] { Bat("b1", "Outillage Halde", "specialized_lab") }, routes, null, null);
+
+            CollectionAssert.AreEqual(new[] { "active" }, c[ComposeurDuCarnet.Distribution].Select(x => x.Id));
         }
 
         [Test]
