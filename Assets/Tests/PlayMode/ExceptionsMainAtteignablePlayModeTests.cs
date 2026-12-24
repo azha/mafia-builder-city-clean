@@ -16,6 +16,7 @@ namespace MafiaCleanCity.Operational.Tests
     //   R19bis  une carte SANS issue ESCALATE (le raid démo : fix_quiet / pay_off / lay_low) : ses trois issues partent, ET la
     //           carte « Escalader » du talon envoie ESCALATE avec l'id suggéré
     //   R19ter  plus de bouton « Escalate » ; « Retour » hors shell seulement
+    //   R19quater  A-4-1 : carte SANS suggestion servie (corps brut) ⇒ pas de carte « Suggéré », ESCALATE avec « escalate »
     [Category("EcranFile")]
     public class ExceptionsMainAtteignablePlayModeTests
     {
@@ -221,6 +222,64 @@ namespace MafiaCleanCity.Operational.Tests
             ExceptionDetailController sousShell = Main(Raid(), slot.transform);
             Assert.IsNull(Chercher(sousShell.FeuillePourTest.transform, "Btn_back"), "sous shell, le retour est le geste du shell");
             Assert.IsNull(Chercher(sousShell.FeuillePourTest.transform, "Btn_escalate"));
+        }
+
+        // A-4-1 — la carte « le lieutenant demande votre avis » : la route sert `"suggested_action":null` et `"candidate_actions":[]`
+        // (`{}` est la forme en base, gardée aussi). Le corps BRUT passe par l'enveloppe du client ; seul l'`id` décide.
+        private static ExceptionCardDto CarteServie(string candidates, string suggestion) =>
+            JsonUtility.FromJson<ExceptionQueueEnvelope>("{\"payload\":{\"data\":{\"exceptions\":[{\"exception_id\":\"avis\","
+                + "\"event_descriptor\":\"operator_input_requested\",\"severity_band\":\"MODERATE\",\"priority_band\":\"watching\","
+                + "\"confidence_band\":\"unsure\",\"candidate_actions\":" + candidates + ",\"suggested_action\":" + suggestion
+                + "}]}}}").payload.data.exceptions.Single();
+
+        private static int RolesSuggere(ExceptionDetailController d) =>
+            d.FeuillePourTest.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Count(t => t.name == "Role" && t.text == "Suggéré");
+
+        [UnityTest]
+        public IEnumerator R19quater_SansSuggestionServie_PasDeCarteSuggeree_EscaladerPartAvecSonSlug()
+        {
+            var corps = new List<string>();
+            foreach (string sansSuggestion in new[] { "null", "{}" })   // le corps SERVI, puis la forme en base
+            {
+                ExceptionCardDto carte = CarteServie("[]", sansSuggestion);
+                Assert.IsTrue(string.IsNullOrEmpty(carte.suggested_action?.id), "précondition : aucun id de suggestion — " + sansSuggestion);
+
+                ExceptionDetailController d = Main(carte);
+                corps.Clear();
+                d.ClientPourTest.SubstitutResolvePourTest = r =>
+                {
+                    corps.Add(r.Corps);
+                    return new ResolveResponse { resolved = true, outcome = "ESCALATED" };
+                };
+                Assert.AreEqual(0, d.CartesPourTest.Count, "aucune carte avant le dépliage");
+                Assert.AreEqual(0, RolesSuggere(d), "pas de carte « Suggéré » vide");
+                Assert.IsNull(d.SelectionId, "pas de sélection fantôme");
+                Assert.IsNull(d.TamponAppuiPourTest, "rien de choisi : pas de tampon");
+                Assert.IsNotNull(d.TalonPourTest, "le talon reste");
+
+                d.TalonPourTest.onClick.Invoke();
+                var escalader = d.CartesPourTest.Single();
+                Assert.IsTrue(escalader.Escalade, "le talon se déplie en « Escalader »");
+                escalader.Bouton.onClick.Invoke();
+                Assert.AreEqual("ESCALADER", d.SelectionId);
+                d.TamponAppuiPourTest.SimulateCompletedLongPress();
+                for (int i = 0; i < 3; i++) yield return null;
+                CollectionAssert.AreEqual(new[] { "{\"method\":\"ESCALATE\",\"chosen_action_id\":\"escalate\"}" }, corps);
+            }
+
+            // TÉMOIN — suggestion servie : carte « Suggéré » présente, et c'est son id qui part
+            ExceptionDetailController temoin = Main(CarteServie("[]", "{\"id\":\"teach_idle\",\"label\":\"Teach\",\"method\":\"ONE_TIME\"}"));
+            corps.Clear();
+            temoin.ClientPourTest.SubstitutResolvePourTest = r =>
+            {
+                corps.Add(r.Corps);
+                return new ResolveResponse { resolved = true, outcome = "RESOLVED" };
+            };
+            Assert.AreEqual(1, RolesSuggere(temoin), "la suggestion servie a sa carte");
+            Assert.AreEqual("teach_idle", temoin.SelectionId, "et elle est choisie d'entrée");
+            temoin.TamponAppuiPourTest.SimulateCompletedLongPress();
+            for (int i = 0; i < 3; i++) yield return null;
+            CollectionAssert.AreEqual(new[] { "{\"method\":\"ONE_TIME\",\"chosen_action_id\":\"teach_idle\"}" }, corps);
         }
 
         private static Transform Chercher(Transform racine, string nom)

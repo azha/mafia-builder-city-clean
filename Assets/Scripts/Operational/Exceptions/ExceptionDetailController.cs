@@ -21,7 +21,7 @@ namespace MafiaCleanCity.Operational.Exceptions
     //   candidate.effect.type non-empty → method = effect.type (raid REPAIR/BRIBE/LAY_LOW)
     //   else addAsRule && add_rule_dsl non-empty → ADD_RULE
     //   else → ONE_TIME
-    // Escalate is its own affordance → ESCALATE with chosen_action_id = suggested_action.id.
+    // Escalate is its own affordance → ESCALATE with chosen_action_id = suggested_action.id, else "escalate".
     public class ExceptionDetailController : MonoBehaviour, MafiaCleanCity.Shell.IShellTenant
     {
         // ---- Public state (PlayMode test hooks) ----
@@ -168,16 +168,32 @@ namespace MafiaCleanCity.Operational.Exceptions
             yield return DoResolve(MethodPour(candidate, AddAsRule), candidate != null ? candidate.id : "", candidate);
         }
 
-        /// <summary>Escalate the card (ESCALATE; chosen_action_id = the suggested action's id).</summary>
+        /// <summary>Escalate the card (ESCALATE; chosen_action_id = the suggested action's id, else <see cref="ActionEscalader"/>).</summary>
         public IEnumerator Escalate()
         {
-            string suggestedId = CurrentCard != null && CurrentCard.suggested_action != null ? CurrentCard.suggested_action.id : "";
-            yield return DoResolve("ESCALATE", suggestedId, CurrentCard != null ? CurrentCard.suggested_action : null);
+            CandidateActionDto suggeree = Suggestion(CurrentCard);
+            yield return DoResolve("ESCALATE", IdDEscalade(CurrentCard), suggeree);
         }
+
+        /// <summary>Le slug d'action canonique du back pour une escalade sans suggestion (la route exige une chaîne non vide).</summary>
+        private const string ActionEscalader = "escalate";
+
+        /// <summary>La suggestion SERVIE, ou null. Sans suggestion (carte « le lieutenant demande votre avis »), la route sert
+        /// `"suggested_action":null` (`{}` est la forme en base) ; `JsonUtility` peut rendre un objet NON NULL aux champs vides —
+        /// c'est l'`id` qui dit s'il y en a une.</summary>
+        private static CandidateActionDto Suggestion(ExceptionCardDto c) =>
+            c != null && c.suggested_action != null && !string.IsNullOrEmpty(c.suggested_action.id) ? c.suggested_action : null;
+
+        private static string IdDEscalade(ExceptionCardDto c) => Suggestion(c)?.id ?? ActionEscalader;
 
         private IEnumerator DoResolve(string method, string chosenActionId, CandidateActionDto action)
         {
             if (CurrentCard == null || resolving || ferme) yield break;
+            if (string.IsNullOrEmpty(chosenActionId))
+            {
+                Debug.LogWarning($"[⑩] résolution non envoyée : id d'action vide (method={method}, carte={CurrentCard.exception_id})");
+                yield break;   // jamais "" sur le fil (422)
+            }
             resolving = true;
             LastError = null;
             PhraseDuRefus = null;
@@ -326,7 +342,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         private const float CssTalonL      = 34f;    // .talon{width:34px}
         private const float CssTalonH      = 50f;    // .talon{height:50px}
         private const float CssChipCorps   = 6.5f;   // .bulle .qui .chip{font-size:6.5px}
-        private const float CssTamponHaut  = 46f;    // le tampon de ⑨, même châssis
+        private const float CssTamponHaut  = 58f;    // le tampon de ⑨, même châssis : la consigne de réparation prend deux lignes
         private const float CssMargeEcran  = 10f;    // .comptoir{padding-inline:10px} (⑨, même châssis)
 
         private float PxD(float css) => MafiaCleanCity.Shell.EchelleMaquette.Px(
@@ -344,7 +360,7 @@ namespace MafiaCleanCity.Operational.Exceptions
         {
             cartesTouchables.Clear();
             talonBouton = null; tampon = null;
-            string idSug = c.suggested_action != null ? c.suggested_action.id : "";
+            string idSug = Suggestion(c)?.id;
             CandidateActionDto sug = null, apprendre = null, risquee = null;
             var restantes = new List<CandidateActionDto>();
 
@@ -357,7 +373,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                     if (risquee == null) { risquee = ca; continue; }
                     restantes.Add(ca);
                 }
-            if (sug == null) sug = c.suggested_action;
+            if (sug == null) sug = Suggestion(c);   // suggérée hors des candidates ; aucune servie ⇒ pas de carte « Suggéré »
             if (selection == null && !selectionEscalade) selection = sug;
 
             // ⑩-1b — l'escalade est-elle SERVIE comme issue ? (le `method`, ou le type d'effet pour une pile antérieure à D4)
@@ -370,7 +386,8 @@ namespace MafiaCleanCity.Operational.Exceptions
             h.spacing = PxD(CssMainEcart);
             h.childAlignment = TextAnchor.LowerCenter;
             h.childControlWidth = true; h.childControlHeight = true;
-            h.childForceExpandWidth = true; h.childForceExpandHeight = false;
+            // sans aucune carte, le talon est seul : ForceExpand l'étirerait sur toute la largeur malgré son `flexibleWidth: 0`
+            h.childForceExpandWidth = risquee != null || sug != null || apprendre != null; h.childForceExpandHeight = false;
             h.padding = new RectOffset(0, 0, 0, Mathf.CeilToInt(PxD(CssDebordEventail)));   // ⑩ : le débord de l'éventail reste dans la main
             AddLayoutElement(main, minHeight: PxD(CssCarteLargeur * CssCarteRatio + CssCarteLeve + CssDebordEventail),
                              flexibleHeight: 0);
@@ -433,7 +450,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                     Carte(deplie.transform, string.Empty, r, sombre: true, levee: false);
                 if (!escaladeServie)
                     Carte(deplie.transform, string.Empty,
-                          new CandidateActionDto { id = idSug, label = TexteEscalader(), method = "ESCALATE" },
+                          new CandidateActionDto { id = IdDEscalade(c), label = TexteEscalader(), method = "ESCALATE" },
                           sombre: true, levee: false, escalade: true);
             }
 
@@ -445,11 +462,18 @@ namespace MafiaCleanCity.Operational.Exceptions
             if (selectionEscalade || selection != null)
             {
                 GameObject cadre = NewUI("Tampon", body);
-                AddLayoutElement(cadre, minHeight: PxD(CssTamponHaut), preferredHeight: PxD(CssTamponHaut), flexibleHeight: 0);
+                // LIS-TAMPON — le tampon se convertit sur la racine PLEIN ÉCRAN, comme ⑨ : `body` est rentré de 10 CSS de chaque
+                // côté, et `PxD` y rendrait la consigne de 9 CSS à 11 dp.
+                var plein = (RectTransform)sheetGo.transform.parent;
+                Func<float, float> pxT = css => MafiaCleanCity.Shell.EchelleMaquette.Px(
+                    css, plein, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar4);
+                Func<float, int> pxTI = css => MafiaCleanCity.Shell.EchelleMaquette.PxTrait(
+                    css, plein, MafiaCleanCity.Shell.EchelleMaquette.LargeurEcransBrennar4);
+                AddLayoutElement(cadre, minHeight: pxT(CssTamponHaut), preferredHeight: pxT(CssTamponHaut), flexibleHeight: 0);
                 string servi = selectionEscalade ? TexteEscalader() : Texte(selection.label, selection.label_i18n);
                 // S03 — « Réparer {enseigne} » quand le libellé servi dit « le bâtiment » et que la carte vise une enseigne.
                 string libelle = selectionEscalade ? servi : ExceptionBandes.LibelleNomme(CurrentCard, selection, servi);
-                tampon = new TamponAuComptoir(PxD, PxDI, TrackText).Construire(cadre.transform,
+                tampon = new TamponAuComptoir(pxT, pxTI, TrackText).Construire(cadre.transform,
                     (libelle ?? string.Empty).ToUpperInvariant(), SousTitreMain(selectionEscalade ? null : selection),
                     suivreSous: true, surTap: null,
                     surAppuiLong: () => { if (!Destroyed) StartCoroutine(ResoudreLeChoix()); },
@@ -642,7 +666,7 @@ namespace MafiaCleanCity.Operational.Exceptions
                 new Dictionary<string, string>
                 { { "montant", Argent.Servi(centimes.ToString(System.Globalization.CultureInfo.InvariantCulture)) } }, "montant");
 
-        /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du tampon de ⑨.</summary>
+        /// <summary>`#93402c` — l'encre bordeaux des cartes claires (`.carte .l`, `.carte .s`), celle du bord et du filet du tampon (ses textes : #8a2a18).</summary>
         private static Color Bordeaux => Hex("#93402c");
         /// <summary>`var(--braise)` — l'encre des cartes sombres (même jeton que le rail « grave » de ⑨).</summary>
         private static Color Braise => DesignTokens.Current.hudGaugeArcHot;

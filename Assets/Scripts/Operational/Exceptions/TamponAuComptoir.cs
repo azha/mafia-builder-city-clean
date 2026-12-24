@@ -9,7 +9,9 @@ namespace MafiaCleanCity.Operational.Exceptions
 {
     /// <summary>LE TAMPON DU COMPTOIR — `.tampon` de `ecrans-brennar-4.html`, cadres 14 (⑨) et 15 (⑩) : papier PLEIN #d9cca9
     /// (`RoundedRectMask` teint, jamais un contour teint), rayon 11, bord 2px #93402c, filet intérieur (inset 3px #93402c55,
-    /// rayon 7), encre #93402c en capitales espacées .22em, graisse 800 ; `small` 8,5px à .85.
+    /// rayon 7), capitales espacées .22em, graisse 800. ⚠️ LIS-TAMPON (design textes-illisibles §2, écarts VOULUS à la maquette) :
+    /// les TEXTES sont en #8a2a18 opaque (bord et filet restent #93402c), la consigne (`small`) est à 9 CSS, et le titre suit
+    /// trois paliers (`CalerLeTitre`) — jamais sous 9 CSS, jamais coupé.
     /// DEUX GESTES sur le même objet (patron du jeton de ⑯) : l'APPUI LONG résout ; le TAP fait ce que l'écran demande (⑨ :
     /// ouvrir sa main ; ⑩ : rien). `Button` tire AUSSI au relâchement d'un appui long : le tap est CONSOMMÉ quand l'appui long
     /// a abouti.
@@ -27,6 +29,14 @@ namespace MafiaCleanCity.Operational.Exceptions
             public LongPressButton Appui;
         }
 
+        private const float CssCorpsTitre = 12f;      // `.tampon` : le corps du titre quand il tient
+        private const float CssCorpsPlancher = 9f;     // 11,8 dp : le titre ne descend pas sous lui
+        private const float CssCorpsConsigne = 9f;     // `.tampon small`, 8,5 à la maquette
+        private const float CssLargeurUtile = 256f;    // 300 − 2×10 (marges du comptoir) − 2×12 (padding du tampon)
+        private const float CssMargeDeMesure = 1f;     // les paddings sont arrondis à l'unité
+        private const float EspacementLarge = 22f;     // `.tampon{letter-spacing:.22em}`
+        private const float EspacementSerre = 16f;     // .16em : le palier des titres longs
+
         private readonly Func<float, float> px;
         private readonly Func<float, int> pxI;
         private readonly Action<TextMeshProUGUI, string> suivre;
@@ -41,8 +51,11 @@ namespace MafiaCleanCity.Operational.Exceptions
         private float Px(float css) => px(css);
         private int PxI(float css) => pxI(css);
 
-        /// <summary>`#93402c` — l'encre du tampon.</summary>
+        /// <summary>`#93402c` — le bord et le filet du tampon.</summary>
         public static Color Encre => Hex("#93402c");
+
+        /// <summary>`#8a2a18`, opaque — l'encre du titre ET de la consigne : 5,43:1 sur le papier (#93402c : 4,37, et 2,9 à .85).</summary>
+        public static Color EncreDuTexte => Hex("#8a2a18");
 
         /// <summary>Le tampon, étiré dans `parent`. `suivreSous` : le sous-titre entre-t-il au corpus suivi (⑨ : non quand il
         /// porte le compte des issues, R2.2). `surTap` null ⇒ pas de tap ; `surAppuiLong` null ⇒ pas d'appui long.</summary>
@@ -67,21 +80,14 @@ namespace MafiaCleanCity.Operational.Exceptions
             v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             v.childAlignment = TextAnchor.MiddleCenter;
 
-            r.Libelle = Texte(t.transform, "Libelle", libelle, 12f, Encre);
+            r.Libelle = Texte(t.transform, "Libelle", libelle, CssCorpsTitre, EncreDuTexte);
             r.Libelle.alignment = TextAlignmentOptions.Center;
-            r.Libelle.characterSpacing = 22f;             // `.tampon{letter-spacing:.22em}`
             r.Libelle.fontStyle = FontStyles.Bold;        // `.tampon{font-weight:800}`
-            // S03 — UNE ligne, et le CORPS se réduit si elle ne tient pas ; le texte n'est JAMAIS coupé (atelier §3.11 §2 : « RÉPARER
-            // TRAITEMENT DES EAUX DORN », 32 signes, contre 21 dans la maquette). Plancher déclaré : 7 px CSS.
-            r.Libelle.enableWordWrapping = false;
             r.Libelle.overflowMode = TextOverflowModes.Overflow;
-            r.Libelle.enableAutoSizing = true;
-            r.Libelle.fontSizeMax = Px(12f);
-            r.Libelle.fontSizeMin = Px(7f);
+            CalerLeTitre(r.Libelle);                      // après la police et la graisse : il les mesure
             if (suivreLibelle) suivre(r.Libelle, r.Libelle.text);
 
-            Color encreSous = Encre; encreSous.a = 0.85f;  // `.tampon small{opacity:.85}` sur fond CONNU (le papier)
-            r.Sous = Texte(t.transform, "SousTexte", sousTitre, 8.5f, encreSous);
+            r.Sous = Texte(t.transform, "SousTexte", sousTitre, CssCorpsConsigne, EncreDuTexte);
             r.Sous.alignment = TextAlignmentOptions.Center;
             r.Sous.enableWordWrapping = true;
             if (suivreSous) suivre(r.Sous, r.Sous.text);
@@ -108,6 +114,28 @@ namespace MafiaCleanCity.Operational.Exceptions
             }
             return r;
         }
+
+        /// <summary>S03 — le texte n'est JAMAIS coupé (« RÉPARER TRAITEMENT DES EAUX DORN », 32 signes). Trois paliers, dans
+        /// cet ordre : une ligne de 12 à 9 CSS à .22em ; une ligne à 9 CSS à .16em ; deux lignes à 9 CSS à .16em. Pas
+        /// d'auto-size TMP : avec le repli il passerait à deux lignes avant de réduire. La largeur utile est celle du châssis
+        /// (⑨ et ⑩), pas celle du rect, qui n'est pas encore mis en page ici.</summary>
+        private void CalerLeTitre(TextMeshProUGUI t)
+        {
+            float utile = Px(CssLargeurUtile - CssMargeDeMesure);
+            t.enableAutoSizing = false;
+            t.enableWordWrapping = false;
+            t.characterSpacing = EspacementLarge;
+            float large = LargeurDUneLigne(t);
+            if (large <= utile) return;
+            float reduit = t.fontSize * utile / large;    // la largeur est proportionnelle au corps
+            if (reduit >= Px(CssCorpsPlancher)) { t.fontSize = reduit; return; }
+            t.fontSize = Px(CssCorpsPlancher);
+            t.characterSpacing = EspacementSerre;
+            t.enableWordWrapping = LargeurDUneLigne(t) > utile;
+        }
+
+        private static float LargeurDUneLigne(TextMeshProUGUI t) =>
+            t.GetPreferredValues(t.text, Mathf.Infinity, Mathf.Infinity).x;
 
         private TextMeshProUGUI Texte(Transform parent, string nom, string texte, float corpsCss, Color couleur)
         {

@@ -19,7 +19,7 @@ namespace MafiaCleanCity.Operational.Tests
     //             « Réparer tout de suite » ne nomme rien ; sans enseigne, le libellé servi
     //   R22ter    l'après : repairing / repairing_slow / deferred nommés ; demolished reste sans nom ; sans enseigne, §3.10
     //   R22quater la plus longue des 72 enseignes (« RÉPARER TRAITEMENT DES EAUX DORN », 32 signes) tient sur UNE ligne, entière,
-    //             corps réduit au besoin ; le libellé et le contexte nommés sortent du corpus suivi (R2.2 : « Remise du 3 »)
+    //             corps et espacement réduits au besoin ; le libellé et le contexte nommés sortent du corpus suivi (R2.2 : « Remise du 3 »)
     [Category("EcranFile")]
     public class ExceptionsEnseignePlayModeTests
     {
@@ -123,7 +123,6 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(((RectTransform)libelle.transform).rect.width, 0f, "le tampon a une largeur mise en page");
             Assert.AreEqual(1, libelle.textInfo.lineCount, "UNE ligne : on réduit le corps, on ne coupe pas");
             Assert.IsFalse(libelle.isTextTruncated, "jamais coupé");
-            Assert.IsFalse(libelle.enableWordWrapping);
 
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, libelle.text, "un libellé nommé sort du corpus suivi (R2.2)");
             foreach (string t in ecran.RenderedTexts)
