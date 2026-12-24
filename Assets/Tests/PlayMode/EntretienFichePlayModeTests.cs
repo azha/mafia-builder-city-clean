@@ -21,6 +21,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F3  sans vente possible (clé absente, vide, illisible, bâtiment pas en service) : l'échéance seule
     // Lot C1b — LE GESTE, contre un « back » local qui note chaque requête (méthode et chemin) :
     //   F4  le bouton : un par hôte, sous le geste du feu ; aucun en écrin, en cours, hors service ou sans prix
+    //   F14 l'échéance et l'échec d'un geste lisent le catalogue ; F15 deux relectures chevauchées gardent le nom
     //   F5  pas en retard : un toucher ouvre l'annonce, le bouton qui paie refuse 0,6 s ; puis un seul POST, et la fiche relue
     //   F6  en retard : deux touchers pendant une relecture lente ⇒ un seul POST
     //   F7  fiche changée ou illisible ⇒ aucun POST, au premier comme au second toucher ; F8 autre bâtiment ; F9 refus du serveur
@@ -140,7 +141,7 @@ namespace MafiaCleanCity.CityMap.Tests
         /// <summary>Lot C1-8b1 — l'échéance et l'échec d'un geste passent par `building.bloc.*` : un catalogue chargé est servi, le retard
         /// remplit `jours_retard` (positif).</summary>
         [Test]
-        public void F4_EcheanceEtEchec_LisentLeCatalogue()
+        public void F14_EcheanceEtEchec_LisentLeCatalogue()
         {
             I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
             {
@@ -153,6 +154,30 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("3d overdue", Valeur(Rendre(Carte("front_shop", "", echeance: "HARD", jours: -3))).text);
             Assert.AreEqual("Due today", Valeur(Rendre(Carte("front_shop", "", echeance: "SOFT", jours: 0))).text);
             Assert.AreEqual("Cannot order.", BuildingCardController.LigneDeCommande(null));
+        }
+
+        /// <summary>Revue C1-8b1 I1 — deux relectures qui se chevauchent (banque) ne reposent pas le titre d'attente sur le nom ; un AUTRE
+        /// bâtiment, si. Un `MoveNext` mène chaque lecture jusqu'à son GET, sans réseau.</summary>
+        [Test]
+        public void F15_DeuxRelecturesQuiSeChevauchent_LeNomReste()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "t.nom", "The Depot" }, { "building.bloc.batiment_operationnel", "OPERATIONAL BUILDING" },
+            });
+            BuildingCardDto carte = Carte("front_shop", "");
+            carte.name_i18n = new BuildingNameI18nDto { key = "t.nom" };
+            Transform hote = Rendre(carte);
+            var fiche = hote.GetComponent<BuildingCardController>();
+            TextMeshProUGUI titre = Tous(hote, "Title").Single().GetComponent<TextMeshProUGUI>();
+            Assert.AreEqual("The Depot", titre.text, "précondition : la fiche est rendue");
+
+            fiche.LoadBuilding("b").MoveNext();
+            fiche.LoadBuilding("b").MoveNext();
+            Assert.AreEqual("The Depot", titre.text);
+
+            fiche.LoadBuilding("c").MoveNext();
+            Assert.AreEqual("OPERATIONAL BUILDING", titre.text);
         }
 
         // ───────────────────────────── lot C1b : le geste ─────────────────────────────

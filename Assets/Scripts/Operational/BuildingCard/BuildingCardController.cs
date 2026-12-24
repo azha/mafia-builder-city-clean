@@ -241,6 +241,7 @@ namespace MafiaCleanCity.Operational
         // guard, NOT a render skip in the live app: it only triggers on a genuinely destroyed object.
         private bool destroyed;
         private bool Destroyed => destroyed || this == null;
+        private string batimentRendu;   // le bâtiment dont le nom est au titre (posé par `Render`)
 
         private void OnDestroy()
         {
@@ -307,9 +308,9 @@ namespace MafiaCleanCity.Operational
         public IEnumerator LoadBuilding(string id)
         {
             EnsureInitialized();
-            // Le titre d'attente est posé à la construction, peut-être avant le catalogue : reposé tant qu'aucune fiche n'est rendue
-            // (après, c'est le nom du bâtiment qui est à l'écran).
-            if (CurrentCard == null) titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
+            // Le titre d'attente est posé à la construction, peut-être avant le catalogue : reposé tant que la fiche de CE bâtiment n'est pas
+            // rendue (après, c'est son nom qui est à l'écran). Pas `CurrentCard` : chaque relecture le remet à null.
+            if (!Destroyed && batimentRendu != id) titleText.text = Cle("bloc", "BÂTIMENT OPÉRATIONNEL");
             buildingId = id;
             annonceDEntretienOuverte = false;   // l'annonce de l'entretien tombe à toute relecture (pas à un simple redessin des boutons)
             CardLoaded = false;
@@ -1252,6 +1253,7 @@ namespace MafiaCleanCity.Operational
             ClearRows();
 
             titleText.text = NomDuBatiment(card);
+            batimentRendu = buildingId;
             // ② (relevé f1 P5, atelier 26/09) : le type SEUL, par valeur (building.type.<operational_type>) — le préfixe « Type: » en dur
             // (hors i18n, typographie anglaise) n'apprenait rien au joueur ; comme sur ①, le type suit le nom.
             typeText.text = TypeLabel(card.operational_type);
