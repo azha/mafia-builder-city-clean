@@ -704,8 +704,9 @@ namespace MafiaCleanCity.CityMap.Tests
         [Test]
         public void P17_Banque_AucunCalculSurLesMontantsServis()
         {
-            var cle = new System.Text.RegularExpressions.Regex(@"\b(held_cents|held_cents_after|capacity_cents|maintenance_cost_cents)\b");
-            var calcul = new System.Text.RegularExpressions.Regex(@"_cents(_after)?\s*[-+*/]|[-+*/]\s*(\w+\.)?\w*_cents");
+            var cle = new System.Text.RegularExpressions.Regex(@"\b(held_cents|held_cents_after|capacity_cents|maintenance_cost_cents|PrixEntretien)\b");   // la fonction rend le prix : on la suit comme la clé
+            var calcul = new System.Text.RegularExpressions.Regex(
+                @"_cents(_after)?\s*[-+*/]|[-+*/]\s*(\w+\.)?\w*_cents|PrixEntretien\s*\([^()]*\)[)\s]*[-+*/]|[-+*/][\s(]*([\w.]+\()?(\w+\.)?PrixEntretien\b");
             int usages = 0;
             foreach (string fichier in System.IO.Directory.GetFiles(Application.dataPath + "/Scripts/Operational/BuildingCard", "*.cs"))
             {
@@ -715,11 +716,11 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     if (instruction.Contains("public string ")) continue;   // la déclaration
                     usages++;
-                    StringAssert.Contains("Argent.Suivi(", instruction, fichier);
+                    if (!instruction.Contains("string PrixEntretien(")) StringAssert.Contains("Argent.Suivi(", instruction, fichier);
                     Assert.IsFalse(calcul.IsMatch(instruction), fichier + " : " + instruction.Trim());
                 }
             }
-            Assert.AreEqual(2, usages, "anti-vacuité : la ligne d'entretien et la ligne « En dépôt »");
+            Assert.AreEqual(3, usages, "anti-vacuité : PrixEntretien, la ligne d'entretien et la ligne « En dépôt »");
         }
 
         /// <summary>G1 — l'EFFET : chaque chiffre des trois lignes dessine des pixels (un texte `Truncate` trop étroit les mangerait en premier,

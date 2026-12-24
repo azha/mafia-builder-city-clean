@@ -913,8 +913,8 @@ namespace MafiaCleanCity.Operational
             //
             // ⚠️ Les jours et le DEVIS servi (prix exacts, `maintenance_cost_cents`) : les deux seuls nombres de cette ligne.
             // La heat reste une jauge (R2.2).
-            // ⚠️ TD-1747 : ligne non rendue sous pupitre (lab) ou écrin — le devis servi n’a alors aucun hôte.
-                AddStatusRow("entretien", "Entretien", LigneEntretien(card), LapseAccent(card.lapse_phase_bucket));
+            // ⚠️ Sous pupitre, la même ligne est posée APRÈS le bloc du pupitre (TD-1747) ; l'écrin Ash n'en a aucune.
+                AddLigneEntretien(card);
 
             // ----- Phase-2b raid / repair / risk surface (a11y F2: glyph + text, never colour-only; R2.2: bands only) -----
                 AddStatusRow("structure", "Structure", StructuralLabel(card.structural_state), StructuralAccent(card.structural_state));
@@ -954,6 +954,7 @@ namespace MafiaCleanCity.Operational
                     AddEchelle("les_caisses", "les caisses", CransDuStock(CurrentStorage.product_band), CransStock,
                         StockLabel(CurrentStorage.product_band), CaissesAccent(CurrentStorage.product_band), parentPupitre);
             }
+            if (pupitreActif) AddLigneEntretien(card);   // dans la zone d'état, sous le pupitre, pas dedans
 
             // ----- Phase-2b vector #2 (Crick) cold-chain surface — ONLY when the storage projection carries a
             // cold-chain temperature_status (a refinery holding Crick). A non-cook building (no storage / 404) or a
@@ -2250,9 +2251,19 @@ namespace MafiaCleanCity.Operational
             return jours == 0 ? "Dû aujourd'hui" : $"Dans {jours} j";
         }
 
-        /// <summary>② L'entretien : l'échéance, puis le devis servi COLLÉ à elle (il est périssable) ; sans devis, l'échéance seule.</summary>
-        public static string LigneEntretien(BuildingCardDto card) => MafiaCleanCity.Shell.Argent.Suivi(
-            EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), card.maintenance_cost_cents);
+        /// <summary>La SEULE lecture de `maintenance_cost_cents` : le prix servi, ou null s'il est absent, vide, illisible, ou si le
+        /// bâtiment n'est pas en service (pendant l'ouverture le back sert un prix, et payer n'achète rien).</summary>
+        public static string PrixEntretien(BuildingCardDto card) =>
+            card.operational && MafiaCleanCity.Shell.Argent.Servi(card.maintenance_cost_cents) != null ? card.maintenance_cost_cents : null;
+
+        /// <summary>② L'entretien. Un travail en cours passe AVANT l'échéance, qui ne bouge qu'à la fin du travail. Sinon l'échéance, puis
+        /// le prix servi COLLÉ à elle (il est périssable) ; sans prix, l'échéance seule.</summary>
+        public static string LigneEntretien(BuildingCardDto card) => card.maintenance_in_progress
+            ? Cle("bloc", "En cours, fini à la prochaine aube")
+            : MafiaCleanCity.Shell.Argent.Suivi(EcheanceLabel(card.lapse_phase_bucket, card.days_until_maintenance_due), PrixEntretien(card));
+
+        private void AddLigneEntretien(BuildingCardDto card) => AddStatusRow("entretien", "Entretien", LigneEntretien(card),
+            card.maintenance_in_progress ? AccentModerate : LapseAccent(card.lapse_phase_bucket));
 
         private static Color LapseAccent(string bucket)
         {
