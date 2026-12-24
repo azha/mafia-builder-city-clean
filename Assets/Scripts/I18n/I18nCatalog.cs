@@ -49,6 +49,17 @@ namespace MafiaCleanCity.I18n
         public static void EpinglerLaLangue(string code) => LangueEpinglee = code;
         public static void LeverLEpingle() => LangueEpinglee = null;
 
+        /// <summary>La langue que le jeu veut MAINTENANT : l'épingle d'un banc, sinon `LocaleVoulue`.</summary>
+        public static string LangueVoulue => LangueEpinglee ?? LocaleVoulue;
+
+        // Le code DEMANDÉ du bundle chargé (pas celui que le serveur rend) ; null si rien n'est chargé ou si le bundle est injecté.
+        private static string langueDemandee;
+        private static bool injecte;
+
+        /// <summary>Vrai si un bundle SERVI est chargé dans une autre langue que la voulue : `Amorcer` le redemandera. Toujours faux
+        /// sur une injection de test, qui n'est jamais rechargée.</summary>
+        public static bool ChargeDansUneAutreLangue => Charge && !injecte && langueDemandee != LangueVoulue;
+
         /// <summary>Levé à chaque chargement RÉUSSI (boot, geste, succès tardif) : le chrome persistant repose ses mots sur lui. La
         /// ré-application pend au chargement, pas à l'appelant — `Account` ne peut pas voir le shell.</summary>
         public static event Action ApresChargement;
@@ -69,8 +80,10 @@ namespace MafiaCleanCity.I18n
         /// <summary>Nombre de clés servies — un compte, jamais une preuve de couverture.</summary>
         public static int NbClesServies => Messages.Count;
 
-        /// <summary>Charge le bundle UNE fois par langue demandée : il n'est rendu (`Oublier`) qu'au changement de langue ou de
-        /// compte, et le recharger à chaque écran ferait dépendre l'affichage d'un aléa réseau.
+        /// <summary>Charge le bundle de la langue voulue, et ne fait rien s'il est déjà là : le recharger à chaque écran ferait
+        /// dépendre l'affichage d'un aléa réseau. Au changement de langue, l'ancien bundle reste en place jusqu'à l'arrivée du
+        /// nouveau (rien n'est vidé avant). Un bundle qui arrive dans une langue qui n'est plus voulue est jeté, et la voulue est
+        /// redemandée. Un échec sort sans reprise.
         ///
         /// ⚠️ LA POLITIQUE EXACTE, parce que « cache par session » n'était pas tout à fait vrai :
         /// `Charge` ne passe à `true` qu'au SUCCÈS. Un bundle indisponible est donc **re-tenté par
@@ -80,42 +93,51 @@ namespace MafiaCleanCity.I18n
         /// ⇒ Écrit ici parce qu'un lecteur qui lit « cache » n'attend pas N appels réseau.</summary>
         public static IEnumerator Amorcer(I18nClient client, string token)
         {
-            if (Charge) yield break;
             string demande = ContexteCourant;   // à la DEMANDE : c'est elle qu'on attribue, même si la réponse arrive plus tard
-            client.Locale = LangueEpinglee ?? LocaleVoulue;
-            yield return client.GetBundle(token,
-                (locale, messages) =>
-                {
-                    Locale = locale;
-                    Messages.Clear();
-                    foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
-                    Charge = true;
-                    DemandePendant = demande;
-                    ArrivePendant = ContexteCourant;
-                    ApresChargement?.Invoke();
-                },
-                // ⛔⛔ CE MESSAGE DÉCRIVAIT UN SYMPTÔME QUI N'ARRIVE JAMAIS, et ça a coûté cher.
-                // Il annonçait des identifiants bruts à l'écran. Or `Libelle.De` rend
-                // `Connait(cle) ? Traduire(cle) : litteral` : catalogue vide ⇒ **le LITTÉRAL**.
-                // Un bundle en panne donne donc un écran parfaitement lisible en français, pas un
-                // écran couvert d'identifiants.
-                // ★ *Une documentation qui promet un symptôme plus spectaculaire que le vrai
-                //   apprend à chercher le mauvais signe — et son absence rassure.* Mesuré le
-                //   2026-09-04 : mes 7 écrans « convertis » n'amorçaient pas du tout ce
-                //   dictionnaire, donc leur i18n était INERTE depuis le début. Personne ne l'a
-                //   vu, parce que tout le monde guettait le symptôme annoncé ici — qui ne
-                //   pouvait pas se produire.
-                (code, msg) => Debug.LogWarning(
-                    $"[i18n] bundle indisponible ({code} {msg}) — les écrans rendent leur " +
-                    "LITTÉRAL de repli (français, lisible), jamais un identifiant brut. " +
-                    "⚠️ L'écran a donc l'air NORMAL : ce message est le seul signe. Aucune " +
-                    "traduction n'est fabriquée, et un nouvel essai aura lieu au prochain écran."));
+            while (!Charge || ChargeDansUneAutreLangue)
+            {
+                string voulue = LangueVoulue;
+                bool perime = false;
+                client.Locale = voulue;
+                yield return client.GetBundle(token,
+                    (locale, messages) =>
+                    {
+                        if (injecte) return;   // injecté pendant le vol : le bundle du banc n'est pas écrasé
+                        if (voulue != LangueVoulue) { perime = true; return; }
+                        Locale = locale;
+                        Messages.Clear();
+                        foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
+                        Charge = true;
+                        langueDemandee = voulue;
+                        DemandePendant = demande;
+                        ArrivePendant = ContexteCourant;
+                        ApresChargement?.Invoke();
+                    },
+                    // ⛔⛔ CE MESSAGE DÉCRIVAIT UN SYMPTÔME QUI N'ARRIVE JAMAIS, et ça a coûté cher.
+                    // Il annonçait des identifiants bruts à l'écran. Or `Libelle.De` rend
+                    // `Connait(cle) ? Traduire(cle) : litteral` : catalogue vide ⇒ **le LITTÉRAL**.
+                    // Un bundle en panne donne donc un écran parfaitement lisible en français, pas un
+                    // écran couvert d'identifiants.
+                    // ★ *Une documentation qui promet un symptôme plus spectaculaire que le vrai
+                    //   apprend à chercher le mauvais signe — et son absence rassure.* Mesuré le
+                    //   2026-09-04 : mes 7 écrans « convertis » n'amorçaient pas du tout ce
+                    //   dictionnaire, donc leur i18n était INERTE depuis le début. Personne ne l'a
+                    //   vu, parce que tout le monde guettait le symptôme annoncé ici — qui ne
+                    //   pouvait pas se produire.
+                    (code, msg) => Debug.LogWarning(
+                        $"[i18n] bundle indisponible ({code} {msg}) — les écrans gardent le bundle déjà chargé, sinon " +
+                        "rendent leur LITTÉRAL de repli (français, lisible), jamais un identifiant brut. " +
+                        "⚠️ L'écran a donc l'air NORMAL : ce message est le seul signe. Aucune " +
+                        "traduction n'est fabriquée, et un nouvel essai aura lieu au prochain écran."));
+                if (!perime) yield break;
+            }
         }
 
-        /// <summary>Réinitialise le bundle chargé (changement de langue ou de compte, tests). Ne touche NI `LocaleVoulue` NI l'épingle.</summary>
+        /// <summary>Réinitialise le bundle chargé (changement de compte, tests). Ne touche NI `LocaleVoulue` NI l'épingle.</summary>
         public static void Oublier()
         {
             Messages.Clear(); Charge = false; Locale = null; DemandePendant = null; ArrivePendant = null;
+            langueDemandee = null; injecte = false;
         }
 
         /// <summary>Injecte un bundle sans réseau — RÉSERVÉ AUX TESTS. Ne prouve jamais que le
@@ -131,6 +153,7 @@ namespace MafiaCleanCity.I18n
             Locale = locale;
             if (messages != null) foreach (KeyValuePair<string, string> kv in messages) Messages[kv.Key] = kv.Value;
             Charge = true;
+            injecte = true;
             DemandePendant = demandePendant;
             ArrivePendant = ContexteCourant;
         }

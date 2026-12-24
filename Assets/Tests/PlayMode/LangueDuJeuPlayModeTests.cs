@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using MafiaCleanCity.I18n;
@@ -25,6 +27,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   C1-C4  le dock par `Libelle`, le garde de la descente contourné, l'abonnement rendu, le succès TARDIF (back réel)
     //   M1     l'argent reposé sans réseau
     //   P1     le parcours de ⑲ en → fr → en (back réel, compte neuf)
+    //   R1-R5  la langue change après ou pendant un chargement (revue ⊥ r1 ; écouteur HTTP local)
     // ⚠️ C4 et P1 demandent les 4 clés `chrome.onglet.*` SERVIES (et P1 le défaut `en` au signup) : ils rougissent tant que le
     // back qui les porte n'est pas déployé.
     [Category("LangueDuJeu")]
@@ -55,6 +58,9 @@ namespace MafiaCleanCity.CityMap.Tests
             I18nCatalog.LeverLEpingle();
             I18nCatalog.LocaleVoulue = "en";
             Libelle.RemettreLesCompteurs();
+            if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
+            lock (demandes) demandes.Clear();
+            langueEnPanne = null;
         }
 
         // ── G : le producteur unique (§8.1) ─────────────────────────────────────────────────────
@@ -232,6 +238,148 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return I18nCatalog.Amorcer(new I18nClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url }, null);
             Assert.IsTrue(I18nCatalog.Charge, "la pile répond-elle ?");
             Assert.AreEqual("PIPELINE", Dock(shell, AppShell.Tab.Pipeline), "le succès tardif repose le chrome, sans geste");
+        }
+
+        // ── R : la langue change (revue ⊥ r1) ───────────────────────────────────────────────────
+        // Un écouteur local tient lieu de route `/v1/i18n/bundle?locale=X` : il rend le mot `mot` = X, ou 500 pour la langue en panne.
+
+        private HttpListener ecouteur;
+        private readonly List<string> demandes = new List<string>();
+        private string langueEnPanne;
+
+        private sealed class Porteur : MonoBehaviour { }
+
+        private I18nClient ServirLeBundle()
+        {
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            int port = ((IPEndPoint)l.LocalEndpoint).Port;
+            l.Stop();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            ecouteur.Start();
+            Ecouter();
+            return new I18nClient { BaseUrl = "http://127.0.0.1:" + port };
+        }
+
+        private void Ecouter()
+        {
+            if (ecouteur == null || !ecouteur.IsListening) return;
+            try { ecouteur.BeginGetContext(Recu, null); } catch (Exception) { }
+        }
+
+        private void Recu(IAsyncResult ar)
+        {
+            try
+            {
+                HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                Ecouter();
+                string langue = ctx.Request.QueryString["locale"];
+                lock (demandes) demandes.Add(langue);
+                byte[] octets = System.Text.Encoding.UTF8.GetBytes("{\"locale\":\"" + langue + "\",\"messages\":{\"mot\":\"" + langue + "\"}}");
+                ctx.Response.StatusCode = langue == langueEnPanne ? 500 : 200;
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                ctx.Response.Close();
+            }
+            catch (Exception) { }
+        }
+
+        private string[] Demandes() { lock (demandes) return demandes.ToArray(); }
+
+        private static IEnumerator Suivre(IEnumerator amorce, Action fin) { yield return amorce; fin(); }
+
+        /// <summary>Lance `Amorcer` sans l'attendre : au retour, la requête est partie et aucune réponse n'est encore lue.</summary>
+        private Func<bool> Lancer(I18nClient client)
+        {
+            var go = new GameObject("PorteurDAmorce");
+            montes.Add(go);
+            bool fini = false;
+            go.AddComponent<Porteur>().StartCoroutine(Suivre(I18nCatalog.Amorcer(client, null), () => fini = true));
+            return () => fini;
+        }
+
+        private static IEnumerator Attendre(Func<bool> fini)
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!fini() && Time.realtimeSinceStartup - t0 < 45f) yield return null;
+            Assert.IsTrue(fini(), "le chargement n'a pas rendu la main");
+        }
+
+        [UnityTest]
+        public IEnumerator R1_BundleDejaCharge_LaLangueVoulueChange_IlEstRedemande()
+        {
+            I18nClient client = ServirLeBundle();
+            yield return I18nCatalog.Amorcer(client, null);
+            Assert.AreEqual("en", I18nCatalog.Locale, "prémisse");
+
+            I18nCatalog.LocaleVoulue = "fr";
+            yield return I18nCatalog.Amorcer(client, null);
+            Assert.AreEqual("fr", I18nCatalog.Locale);
+            Assert.AreEqual("fr", I18nCatalog.Traduire("mot"));
+
+            yield return I18nCatalog.Amorcer(client, null);
+            CollectionAssert.AreEqual(new[] { "en", "fr" }, Demandes(), "la langue déjà chargée n'est pas redemandée");
+        }
+
+        [UnityTest]
+        public IEnumerator R2_LaLangueChangePendantLeVol_LeBundlePerimeEstJete()
+        {
+            I18nClient client = ServirLeBundle();
+            Func<bool> fini = Lancer(client);
+            Assert.IsFalse(fini(), "prémisse : le bundle « en » est en vol");
+            Assert.IsFalse(I18nCatalog.Charge);
+            var chargees = new List<string>();
+            Action noter = () => chargees.Add(I18nCatalog.Locale);
+            I18nCatalog.ApresChargement += noter;
+            try
+            {
+                I18nCatalog.LocaleVoulue = "fr";
+                yield return Attendre(fini);
+            }
+            finally { I18nCatalog.ApresChargement -= noter; }
+            Assert.AreEqual("fr", I18nCatalog.Locale);
+            CollectionAssert.AreEqual(new[] { "fr" }, chargees, "le bundle périmé n'a jamais été posé");
+            CollectionAssert.AreEqual(new[] { "en", "fr" }, Demandes());
+        }
+
+        [UnityTest]
+        public IEnumerator R3_LeNouveauBundleEchoue_LAncienResteEnPlace()
+        {
+            I18nClient client = ServirLeBundle();
+            yield return I18nCatalog.Amorcer(client, null);
+            Assert.AreEqual("en", I18nCatalog.Locale, "prémisse");
+
+            langueEnPanne = "fr";
+            I18nCatalog.LocaleVoulue = "fr";
+            yield return I18nCatalog.Amorcer(client, null);
+            Assert.IsTrue(I18nCatalog.Charge, "rien n'est vidé");
+            Assert.AreEqual("en", I18nCatalog.Locale);
+            Assert.AreEqual("en", I18nCatalog.Traduire("mot"));
+            CollectionAssert.AreEqual(new[] { "en", "fr" }, Demandes(), "un échec sort sans boucler");
+        }
+
+        [UnityTest]
+        public IEnumerator R4_UneInjectionNEstJamaisRechargee()
+        {
+            I18nClient client = ServirLeBundle();
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { ["mot"] = "injecté" });
+            I18nCatalog.LocaleVoulue = "en";
+            yield return I18nCatalog.Amorcer(client, null);
+            Assert.AreEqual("fr", I18nCatalog.Locale);
+            Assert.AreEqual("injecté", I18nCatalog.Traduire("mot"));
+            CollectionAssert.IsEmpty(Demandes());
+        }
+
+        [UnityTest]
+        public IEnumerator R5_UneInjectionPendantLeVol_NEstPasEcrasee()
+        {
+            I18nClient client = ServirLeBundle();
+            Func<bool> fini = Lancer(client);
+            I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { ["mot"] = "injecté" });
+            yield return Attendre(fini);
+            Assert.AreEqual("injecté", I18nCatalog.Traduire("mot"));
+            CollectionAssert.AreEqual(new[] { "en" }, Demandes());
         }
 
         // ── M : l'argent (§8.5) ─────────────────────────────────────────────────────────────────

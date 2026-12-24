@@ -1157,7 +1157,7 @@ namespace MafiaCleanCity.Shell
             // conversion sûre est exactement ce qui a caché qu'elle ne servait à rien.
             // ⇒ Le catalogue est un global de SESSION. L'amorcer par écran, c'est onze appels qui
             //   peuvent tous manquer ; l'amorcer ici, c'est un endroit qu'aucun écran ne contourne
-            //   — les appels par écran deviennent des no-op (`Amorcer` sort si `Charge`).
+            //   — les appels par écran deviennent des no-op (`Amorcer` ne demande rien si la langue voulue est déjà chargée).
             // ⚠️ AVANT `TopBar.Load` et avant le premier `MountTenant` : la barre haute rend du
             // texte elle aussi, et un écran monté avant l'amorçage afficherait ses replis pour
             // toute la session (un écran ne se re-rend pas au chargement ; seul le chrome le fait, par `ApresChargement`).
@@ -1348,6 +1348,10 @@ namespace MafiaCleanCity.Shell
             // shell n'a pas encore résolu, ou a échoué) ⇒ repli inchangé — le locataire signe
             // lui-même (`IShellTenant.cs`).
             if (!string.IsNullOrEmpty(Token)) tenant.SetToken(Token);
+            // Le changement de langue de ⑲ court sur ⑲, qu'un onglet détruit : le shell, qui survit, le reprend au montage suivant.
+            if (MafiaCleanCity.I18n.I18nCatalog.ChargeDansUneAutreLangue && !string.IsNullOrEmpty(Token))
+                StartCoroutine(MafiaCleanCity.I18n.I18nCatalog.Amorcer(
+                    new MafiaCleanCity.I18n.I18nClient { BaseUrl = baseUrl }, Token));
             return tenant;
         }
 

@@ -400,11 +400,11 @@ namespace MafiaCleanCity.Account.Settings
             string echo = null;
             yield return client.DefinirLangue(code, token, l => { LangueCourante = l; echo = l; },
                                               (c, m) => DerniereErreur = $"langue {c}: {m}");
-            // L'ÉCHO du serveur, jamais le code touché : le bundle est rendu puis redemandé, et le chrome se repose sur son chargement.
+            // L'ÉCHO du serveur, jamais le code touché : son bundle est demandé, l'ancien reste jusqu'à son arrivée (un échec ne vide
+            // rien), et le chrome se repose sur le chargement.
             if (!string.IsNullOrEmpty(echo))
             {
                 MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = echo;
-                MafiaCleanCity.I18n.I18nCatalog.Oublier();
                 yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(
                     new MafiaCleanCity.I18n.I18nClient { BaseUrl = MafiaCleanCity.AdresseDuBack.Url }, token);
             }
