@@ -78,39 +78,28 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class GetOperationalDistributionProjectionPayload { public GetOperationalDistributionProjectionResponseDto data; }
     [Serializable] public class GetOperationalDistributionProjectionEnvelope { public GetOperationalDistributionProjectionPayload payload; }
 
-    /// <summary>`POST /v1/operational/distribution/dispatch` — réponse JAMAIS MESURÉE : le seul
-    /// bâtiment `distribution_hub` trouvable sur le compte de démo (`operational_type ==
-    /// "distribution_hub"`, district 1) a un stock DE ZÉRO — `cargo_grams: 1` (le minimum
-    /// possible) rend déjà 409 « Insufficient product at the source building to dispatch 1 g. »
-    /// Même famille que ChaineDAppro/`stock_band: NONE` : la route existe, le corps de succès ne
-    /// se laisse pas mesurer sur CE compte. Placeholder de désérialisation seulement — voir
-    /// implementation-notes.md § Deviations.</summary>
+    /// <summary>`POST /v1/operational/distribution/dispatch` — réponse du succès : les trois ids (même forme que « faire sortir »,
+    /// `DispatchResultDto`). L'écran ne les lit pas : il recharge.</summary>
     [Serializable]
     public class PostOperationalDistributionDispatchResponseDto
     {
-        // MÉTIER ICI — jamais atteint sur le compte de démo (stock source à zéro). À mesurer le
-        // jour où un compte porte du stock au hub de distribution.
+        public string courier_id;
+        public string route_id;
+        public string shift_id;
     }
 
     [Serializable] public class PostOperationalDistributionDispatchPayload { public PostOperationalDistributionDispatchResponseDto data; }
     [Serializable] public class PostOperationalDistributionDispatchEnvelope { public PostOperationalDistributionDispatchPayload payload; }
 
-    /// <summary>Corps envoyé à `POST /v1/operational/distribution/dispatch` — MESURÉ en direct
-    /// via l'énumération successive des erreurs 422 (`rtk proxy curl`, 2026-09-03) : 3 champs,
-    /// dans cet ordre de validation, `{from_building_id, to_building_id, cargo_grams}`. Ni
-    /// `vehicle_type` ni `route_id` ne sont demandés — la route ne prend PAS le `route_id` de la
-    /// projection : voir `DistributionScreenController.DecouvrirRoute` pour la conséquence (le
-    /// mapping route affichée ↔ bâtiments envoyés est INDISCOUVRABLE depuis les 4 routes
-    /// données, voir implementation-notes.md § Deviations).
-    /// ⚠️ `cargo_grams` — aucune UI de quantité dans la maquette (m-54..m-58 : un seul bouton,
-    /// zéro sélecteur). Pis-aller retenu (1, le minimum) posé au site d'appel, pas ici — même
-    /// idiome que `ChaineDApproScreenController.PasserCommandeCoroutine`.</summary>
+    /// <summary>Corps envoyé à `POST /v1/operational/distribution/dispatch`, SANS quantité : `{from_building_id, to_building_id}`. Ni
+    /// `vehicle_type` ni `route_id` — la route ne prend PAS le `route_id` de la projection (le mapping route affichée ↔ bâtiments envoyés
+    /// est INDISCOUVRABLE depuis les routes données). `cargo_grams` est facultatif côté serveur et doit être ABSENT du DTO :
+    /// `JsonUtility.ToJson` écrirait `cargo_grams: 0`, refusé en 422. Patron : `FaireSortirRequestDto`.</summary>
     [Serializable]
-    public class PostOperationalDistributionDispatchBody
+    public class PostOperationalDistributionDispatchSansQuantiteBody
     {
         public string from_building_id;
         public string to_building_id;
-        public int cargo_grams;
     }
 
     /// <summary>`POST /v1/operational/vehicles/purchase` — réponse MESURÉE (succès réel obtenu,

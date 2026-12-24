@@ -207,14 +207,19 @@ namespace MafiaCleanCity.CityMap.Tests
             + "{\"building_type\":\"dealer_spot_front\",\"acquisition_price_band\":\"MINOR\",\"acquisition_price_cents\":\"" + coin + "\"}]");
 
         /// <summary>Le joueur est au quartier 1 ; un relais ne s'ouvre qu'au quartier 2. Quatre prix distincts : un mauvais type ou un mauvais quartier rougit.</summary>
-        private string ServirDeuxQuartiers() => Servir(new Dictionary<string, string>
+        private string ServirDeuxQuartiers(Dictionary<string, string> enPlus = null)
         {
-            ["/v1/me/buildings"] = Corps("\"buildings\":[{\"building\":\"b\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"}]"),
-            ["/v1/world/districts"] = Corps("\"districts\":[{\"id\":1,\"profile\":\"lattice\",\"openable_types\":[\"lab\"]},{\"id\":2,\"profile\":\"stack\",\"openable_types\":[\"distribution_hub\"]}]"),
-            ["/v1/city/district/1/interior"] = Interieur(1, "110000", "120000"),
-            ["/v1/city/district/2/interior"] = Interieur(2, "210000", "220000"),
-            ["/v1/operational/dealers"] = Corps("\"dealers\":[]"),
-        });
+            var routes = new Dictionary<string, string>
+            {
+                ["/v1/me/buildings"] = Corps("\"buildings\":[{\"building\":\"b\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"}]"),
+                ["/v1/world/districts"] = Corps("\"districts\":[{\"id\":1,\"profile\":\"lattice\",\"openable_types\":[\"lab\"]},{\"id\":2,\"profile\":\"stack\",\"openable_types\":[\"distribution_hub\"]}]"),
+                ["/v1/city/district/1/interior"] = Interieur(1, "110000", "120000"),
+                ["/v1/city/district/2/interior"] = Interieur(2, "210000", "220000"),
+                ["/v1/operational/dealers"] = Corps("\"dealers\":[]"),
+            };
+            if (enPlus != null) foreach (var r in enPlus) routes[r.Key] = r.Value;
+            return Servir(routes);
+        }
 
         // ② le pupitre : 10 unités envoyées, le débit et le solde LUS du corps, la phrase d'après, et la barre du haut relit.
         [UnityTest]
@@ -251,14 +256,19 @@ namespace MafiaCleanCity.CityMap.Tests
         public IEnumerator P5b_LePrixDuRelais_VientDuQuartierOuIlSOuvre()
         {
             LogAssert.ignoreFailingMessages = true;   // les routes hors sujet répondent 503
-            AdresseDuBack.PoserPourTest(ServirDeuxQuartiers());
+            // La source de ㉘ est le labo `b` : sans `couriers`, le chargement finit en « indisponible » avant le geste.
+            AdresseDuBack.PoserPourTest(ServirDeuxQuartiers(new Dictionary<string, string>
+            {
+                ["/v1/operational/couriers"] = Corps("\"couriers\":[]"),
+                ["/v1/operational/distribution/projection"] = Corps("\"routes\":[],\"caught\":null"),
+                ["/v1/operational/storage/b"] = Corps("\"building\":\"b\",\"product_band\":\"LOW\""),
+            }));
             var hote = new GameObject("DistributionScreen", typeof(RectTransform)); montes.Add(hote);
             var ecran = hote.AddComponent<DistributionScreenController>();
             ecran.SetToken("jeton");
             float fin = Time.realtimeSinceStartup + 20f;
-            while (ecran.PrixDuRelaisCents == null && Time.realtimeSinceStartup < fin) yield return null;
+            while (ecran.BlocDAchatDeRelais < 0 && Time.realtimeSinceStartup < fin) yield return null;   // le prix et le geste sont posés dans la même trame
             Assert.AreEqual((2, "210000"), (ecran.QuartierDAchatDeRelais, ecran.PrixDuRelaisCents));
-            while (!ecran.ProposeAchatTermine && Time.realtimeSinceStartup < fin) yield return null;
             yield return null;
             Assert.AreEqual(1, Textes(GameObject.Find("DistributionRoot").transform).Count(t => t == "Acheter un relais · 2" + Fine + "100" + Fine + "€"));
         }

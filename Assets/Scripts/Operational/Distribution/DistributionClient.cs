@@ -12,7 +12,7 @@ namespace MafiaCleanCity.Operational
     // `DailyReviewClient`/`ReputationClient` (㊲, la référence à deux juges). Routes couvertes :
     // GET /v1/operational/couriers                    (aucun paramètre)
     // GET /v1/operational/distribution/projection      (aucun paramètre)
-    // POST /v1/operational/distribution/dispatch        {from_building_id, to_building_id, cargo_grams}
+    // POST /v1/operational/distribution/dispatch        {from_building_id, to_building_id}  (cargo_grams facultatif, omis)
     // POST /v1/operational/vehicles/purchase             {vehicle_type: foot|bike|car|refrigerated_van}
     public class DistributionClient
     {
@@ -68,14 +68,12 @@ namespace MafiaCleanCity.Operational
         /// CHAQUE requête (garde de classe des refus) : null sur un 2xx ou sans clé servie.</summary>
         public string DernierePhraseDeRefus { get; private set; }
 
-        /// <summary>`POST /v1/operational/distribution/dispatch` — corps mesuré (422 successifs,
-        /// 2026-09-03) : `{from_building_id, to_building_id, cargo_grams}`. Réponse de succès
-        /// JAMAIS atteinte sur le compte de démo (stock source à zéro — voir
-        /// `PostOperationalDistributionDispatchResponseDto`). Idempotency-Key posée par défaut
+        /// <summary>`POST /v1/operational/distribution/dispatch` — corps `{from_building_id, to_building_id}`, sans quantité (le serveur
+        /// choisit). Idempotency-Key posée par défaut
         /// (l'`IdempotencyInterceptor` global du back l'honore, qu'un `@Idempotent` explicite
         /// soit présent ou non côté contrôleur — patron `DailyReviewClient`) : à RETIRER si la
         /// route back ne le supporte pas.</summary>
-        public IEnumerator PostOperationalDistributionDispatch(string bearer, PostOperationalDistributionDispatchBody corps,
+        public IEnumerator PostOperationalDistributionDispatch(string bearer, PostOperationalDistributionDispatchSansQuantiteBody corps,
                                      Action<PostOperationalDistributionDispatchResponseDto> onOk, Action<long, string> onErr)
         {
             string json = corps != null ? JsonUtility.ToJson(corps) : "{}";

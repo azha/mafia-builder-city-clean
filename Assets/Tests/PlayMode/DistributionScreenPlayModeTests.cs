@@ -1,5 +1,10 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,8 +24,9 @@ namespace MafiaCleanCity.Operational.Tests
     /// COUVERT : le montage structurel (CanvasRenderer, MaskableGraphic — S1 pour le squelette à
     /// vide, S2 pour la ficelle une fois une route connue, S1 tournant trop tôt pour la voir), la
     /// capture pour le juge visuel (armée, jamais exécutée cette passe — éditeur non lancé), DEUX
-    /// PARCOURS joueur réels (§P — un compte FRAIS, sans distribution_hub dans son kit de départ,
-    /// et le compte de démo nommé par le brief, qui EN a un), les 6 états pilotés par la donnée
+    /// PARCOURS joueur réel (§P — un compte FRAIS, sans distribution_hub dans son kit de départ : la source
+    /// est son labo ; et le compte de démo nommé par le brief), l'envoi sans quantité et le geste d'achat contre un
+    /// back local (§Q, couture de transport), les 6 états pilotés par la donnée
     /// (§E, via `RendrePourTest` — dont E6 : aucune route ⇒ aucune ficelle fabriquée) et les
     /// résolveurs des 5 domaines DE TEXTE + 3 domaines DE FORME (§R, tous à repli gracieux — aucun
     /// n'est confirmé fermé par un message d'erreur, contrairement à ㉚ ; TD-558 : `route_state`
@@ -30,8 +36,7 @@ namespace MafiaCleanCity.Operational.Tests
     /// implementation-notes.md).
     /// NON COUVERT : le geste « ENVOYER CE SOIR »/« ACHETER UN VÉLO » de bout en bout contre le
     /// vrai back (les coroutines `*EtRecharger()` sont exposées pour un futur test qui le
-    /// ferait ; `EnvoyerCeSoirCoroutine` ne peut de toute façon pas réussir sur le compte de démo,
-    /// stock source à zéro — voir `DistributionDtos.cs`).</summary>
+    /// ferait ; contre le back local, seul l'envoi l'est : PM2).</summary>
     [Category("EcranDistribution")]
     public class DistributionScreenPlayModeTests
     {
@@ -50,6 +55,10 @@ namespace MafiaCleanCity.Operational.Tests
             while (reste != null) { Object.DestroyImmediate(reste); reste = GameObject.Find("DistributionRoot"); }
             if (hostGo != null) Object.Destroy(hostGo);
             hostGo = null;
+            LogAssert.ignoreFailingMessages = false;
+            if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
+            MafiaCleanCity.AdresseDuBack.Oublier();
+            JetonDeStructure.OublierPourTest();
         }
 
         /// <summary>La racine RÉELLE de l'écran n'est PAS `hostGo` : hors shell, le contrôleur
@@ -271,7 +280,7 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>Le compte de démo NOMMÉ par le brief (`operational_demo@example.test`) — le
-        /// SEUL compte mesuré à posséder un `distribution_hub` (voir `EcranDistributionP2`).</summary>
+        /// SEUL compte mesuré à posséder un `distribution_hub` (2026-09-03).</summary>
         private IEnumerator OuvrirCompteDemo()
         {
             var auth = new AuthClient { BaseUrl = BaseUrl };
@@ -302,36 +311,34 @@ namespace MafiaCleanCity.Operational.Tests
 
         // ═══ P — PARCOURS joueur réel (doctrine 4-couches, CLAUDE.md § « quatre couches ») ═══════
 
-        /// <summary>⛔⛔ MESURÉ EN DIRECT (2026-09-03, `rtk proxy curl`, signup frais RÉEL) : un
-        /// compte FRAÎCHEMENT SIGNÉ NE PORTE AUCUN `distribution_hub` — son kit de départ (4
-        /// bâtiments, district `Verge-A`) est `lab`, `stash`, `front_shop`, `cash_safehouse`.
-        /// La PRÉMISSE de cet écran (un hub de distribution) NE TIENT DONC PAS au jour 1 sur ce
-        /// back — même famille que « insurance mort à 3 maillons » du socle (CLAUDE.md). Ce
-        /// n'est pas un défaut de cet écran ni de ce lot : c'est une mesure due, consignée ici
-        /// plutôt que masquée (voir implementation-notes.md § Deviations).
-        /// ⇒ Cette assertion est VOLONTAIREMENT auto-invalidante : si le starter kit change pour
-        /// inclure un `distribution_hub`, `FromBuildingId` cessera d'être `null` et ce test
-        /// ROUGIRA — c'est le signal qui doit alors faire relire cette note, pas la supprimer.</summary>
+        /// <summary>⛔⛔ MESURÉ EN DIRECT (2026-09-03, `rtk proxy curl`, signup frais RÉEL) : un compte FRAÎCHEMENT SIGNÉ NE PORTE AUCUN
+        /// `distribution_hub` — son kit de départ (district `Verge-A`) porte un `lab`. La source de ㉘ est le labo ; le relais ne fait que
+        /// relever le plafond d'envois : l'écran n'est pas vide au jour 1, et il propose d'en acheter un.
+        /// ⇒ Ce test doit ROUGIR si le kit gagne un `distribution_hub`, ou si la source de ㉘ cesse d'être le labo.</summary>
         [UnityTest]
-        public IEnumerator EcranDistributionP1_ParcoursJoueurFrais_AucunHubDeDistributionAuJourUn()
+        public IEnumerator EcranDistributionP1_ParcoursJoueurFrais_SourceAuLaboPasDeHub()
         {
             yield return OuvrirJoueurFrais();
 
             var ecran = MonterEcran();
-            ecran.SetToken(token);
-            yield return ecran.Charger();
+            ecran.SetToken(token);   // `Start()` charge : un `Charger()` de plus ferait deux chargements concurrents
+            yield return Attendre(() => ecran.ProposeAchatTermine && ecran.BlocDAchatDeRelais >= 0, 60f);
+            yield return null;
 
-            Assert.IsNull(ecran.FromBuildingId,
-                "un compte fraîchement signé a désormais un distribution_hub — RE-MESURER : le " +
-                "starter kit a changé, cette note est PÉRIMÉE et doit être réécrite, pas ignorée");
-            Assert.IsNotNull(ecran.DerniereErreur,
-                "l'échec de découverte doit être un message NOMMÉ, jamais un écran muet");
-            StringAssert.Contains("distribution_hub", ecran.DerniereErreur);
+            Assert.IsNotNull(ecran.FromBuildingId, "compte frais : la source est le labo du kit");
+            BatimentPossedeDto source = ecran.PossedesLus.FirstOrDefault(b => b.building == ecran.FromBuildingId);
+            Assert.AreEqual("lab", source?.operational_type, "la source de l'envoi est le labo du kit");
+            Assert.IsNull(ecran.DerniereErreur, $"plus d'écran muet à expliquer : {ecran.DerniereErreur}");
+            Assert.IsFalse(ecran.AucunRelais, "sans relais, l'écran n'est plus l'état vide");
+            Assert.GreaterOrEqual(ecran.BlocDAchatDeRelais, 0, "la recherche d'un bloc libre a abouti");
+            Transform racine = RacineEcran().transform;
+            Assert.IsNotNull(racine.Find("Bas/Pied/BoutonAcheterRelais"), "le geste d'achat de relais est rendu sous le pied");
+            Assert.IsTrue(racine.Find("Corps/Couriers").gameObject.activeSelf, "la zone des coursiers reste montrée");
         }
 
         /// <summary>Le compte NOMMÉ par le brief — c'est le SEUL test qui ferme les six formes de
         /// chaîne morte pour cet écran quand la prémisse EST remplie : un joueur qui possède un
-        /// hub de distribution peut atteindre sa fiche, ses courriers ET sa projection de route.</summary>
+        /// labo peut atteindre sa fiche, ses courriers ET sa projection de route.</summary>
         [UnityTest]
         public IEnumerator EcranDistributionP2_CompteDemo_DecouvreLeHubEtChargeLesDeuxListes()
         {
@@ -342,8 +349,9 @@ namespace MafiaCleanCity.Operational.Tests
             yield return ecran.Charger();
 
             Assert.IsNotNull(ecran.FromBuildingId,
-                "aucun distribution_hub découvert sur le compte de démo — la prémisse mesurée le " +
-                "2026-09-03 ne tient plus, RE-MESURER avant d'accuser cet écran");
+                "aucun labo découvert sur le compte de démo — RE-MESURER avant d'accuser cet écran");
+            Assert.AreEqual("lab", ecran.PossedesLus.FirstOrDefault(b => b.building == ecran.FromBuildingId)?.operational_type,
+                "la source de l'envoi est un labo");
             Assert.IsNull(ecran.DerniereErreur, $"Charger() a levé une erreur : {ecran.DerniereErreur}");
             Assert.IsNotNull(ecran.DernierChargementCouriers, "GET /v1/operational/couriers n'a rien rendu");
             Assert.IsNotNull(ecran.DernierChargementCouriers.couriers, "clé absente : couriers");
@@ -369,6 +377,159 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(r0.available_vehicles, "clé absente : routes[0].available_vehicles");
 
             Assert.Greater(ecran.RenderedTexts.Count, 0, "aucun texte rendu — l'écran est vide");
+        }
+
+        // ═══ Q — Couture de TRANSPORT : un back local répond par clé « MÉTHODE chemin » (patron `FaireSortirPlayModeTests`), et l'écran
+        // fait un VRAI chargement (`Start()` ⇒ `Charger()`) : ni `RendrePourTest` ni le crochet d'état vide, qui n'amènent pas le geste. ═══
+
+        private HttpListener ecouteur;
+        private readonly List<string> recues = new List<string>();
+        private Dictionary<string, string> routes;
+
+        private static string Data(string champs) => "{\"payload\":{\"data\":{" + champs + "}}}";
+
+        private const string Envoi = "POST /v1/operational/distribution/dispatch";
+
+        /// <summary>Le monde du jour 1 : un labo, des coins de vente, aucun relais ; un bloc libre au seul quartier où un relais s'ouvre.</summary>
+        private static Dictionary<string, string> MondeSansRelais(string bandeDuLabo) => new Dictionary<string, string>
+        {
+            ["GET /v1/me/buildings"] = Data("\"buildings\":[{\"building\":\"b-lab\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"},"
+                + "{\"building\":\"coin-1\",\"block_id\":2,\"district_id\":1,\"operational_type\":\"dealer_spot_front\"}]"),
+            ["GET /v1/operational/storage/b-lab"] = Data("\"building\":\"b-lab\",\"product_band\":\"" + bandeDuLabo + "\""),
+            // le premier coin SERVI n'est pas au travail, le premier au travail n'est pas le plus petit id : seul `coin-1` est juste
+            ["GET /v1/operational/dealers"] = Data("\"dealers\":[{\"dealer\":\"d0\",\"dealer_spot_id\":\"coin-0\",\"activity_band\":\"IDLE\"},"
+                + "{\"dealer\":\"d2\",\"dealer_spot_id\":\"coin-2\",\"activity_band\":\"WORKING\"},"
+                + "{\"dealer\":\"d1\",\"dealer_spot_id\":\"coin-1\",\"activity_band\":\"WORKING\"}]"),
+            ["GET /v1/operational/couriers"] = Data("\"couriers\":[]"),
+            ["GET /v1/operational/distribution/projection"] = Data("\"routes\":[]"),
+            ["GET /v1/world/districts"] = Data("\"districts\":[{\"id\":2,\"profile\":\"stack\",\"openable_types\":[\"distribution_hub\"]}]"),
+            ["GET /v1/city/district/2/interior"] = Data("\"district_id\":2,\"blocks\":[{\"block_id\":29,\"x\":1,\"y\":1}]"),
+            ["POST /v1/operational/building/purchase"] = Data("\"building_id\":\"neuf\""),
+            [Envoi] = Data("\"courier_id\":\"c\",\"route_id\":\"r\",\"shift_id\":\"s\""),
+        };
+
+        private DistributionScreenController MonterContreLeBackLocal(Dictionary<string, string> monde)
+        {
+            LogAssert.ignoreFailingMessages = true;   // les routes hors sujet (catalogue) répondent 503
+            routes = monde;
+            lock (recues) recues.Clear();
+            var libre = new TcpListener(IPAddress.Loopback, 0);
+            libre.Start();
+            string url = "http://127.0.0.1:" + ((IPEndPoint)libre.LocalEndpoint).Port;
+            libre.Stop();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add(url + "/");
+            ecouteur.Start();
+            Ecouter();
+            MafiaCleanCity.AdresseDuBack.PoserPourTest(url);   // AVANT le montage : le client est créé avec
+            var ecran = MonterEcran();
+            ecran.SetToken("jeton");
+            return ecran;
+        }
+
+        private void Ecouter()
+        {
+            if (ecouteur == null || !ecouteur.IsListening) return;
+            try { ecouteur.BeginGetContext(Recu, null); } catch (Exception) { }
+        }
+
+        private void Recu(IAsyncResult ar)
+        {
+            try
+            {
+                HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath, corps;
+                using (var lecteur = new StreamReader(ctx.Request.InputStream, System.Text.Encoding.UTF8)) corps = lecteur.ReadToEnd();
+                lock (recues) recues.Add(corps.Length > 0 ? route + " " + corps : route);
+                bool connue = routes.TryGetValue(route, out string reponse);
+                byte[] octets = System.Text.Encoding.UTF8.GetBytes(connue ? reponse : "");
+                ctx.Response.StatusCode = connue ? 200 : 503;
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                ctx.Response.Close();
+            }
+            catch (Exception) { return; }
+            Ecouter();
+        }
+
+        private string[] Recues() { lock (recues) return recues.ToArray(); }
+
+        private static IEnumerator Attendre(Func<bool> fait, float secondes = 20f)
+        {
+            float fin = Time.realtimeSinceStartup + secondes;
+            while (!fait() && Time.realtimeSinceStartup < fin) yield return null;
+        }
+
+        private Transform Pied() => RacineEcran().transform.Find("Bas/Pied");
+
+        /// <summary>PM1 — labo vide : aucun bouton d'envoi, la ligne à sa place.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM1_LaboVide_AucunBoutonDEnvoi_LaLigneALaPlace()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansRelais("NONE"));
+            yield return Attendre(() => ecran.ProposeAchatTermine && ecran.BlocDAchatDeRelais >= 0);
+            yield return null;
+
+            Assert.AreEqual(DistributionScreenController.EtatStock.Aucun, ecran.EtatDuStock, "le stock a été lu : NONE");
+            Assert.IsNull(Pied().Find("BoutonEnvoyer"), "rien à faire sortir ⇒ aucun bouton");
+            Assert.IsNotNull(Pied().Find("NoteSansStock"), "la ligne remplace le bouton");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.Cle("distribution.bloc.rien_a_faire_sortir_du_labo_pour_l_instant",
+                "Rien à faire sortir du labo pour l’instant."));
+        }
+
+        /// <summary>PM2 — labo plein et un coin au travail : le bouton est posé, et le corps REÇU par le back n'a PAS de `cargo_grams`.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM2_LaboPlein_LEnvoiPartSansQuantite()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansRelais("LOW"));
+            yield return Attendre(() => ecran.ProposeAchatTermine);
+            yield return null;
+
+            Transform bouton = Pied().Find("BoutonEnvoyer");
+            Assert.IsNotNull(bouton, "stock et destination ⇒ le bouton est posé");
+            bouton.GetComponent<Button>().onClick.Invoke();
+            yield return Attendre(() => Recues().Any(r => r.StartsWith(Envoi)));
+
+            string envoi = Recues().FirstOrDefault(r => r.StartsWith(Envoi));
+            Assert.IsNotNull(envoi, "aucun envoi reçu : " + string.Join(" | ", Recues()));
+            StringAssert.Contains("\"from_building_id\":\"b-lab\"", envoi);
+            StringAssert.Contains("\"to_building_id\":\"coin-1\"", envoi, "le premier coin AU TRAVAIL par `dealer_spot_id`");
+            StringAssert.DoesNotContain("cargo_grams", envoi, "absent, jamais 0 (422)");
+        }
+
+        /// <summary>PM3 — sans relais : l'écran n'est pas vide, les coursiers restent montrés, et l'envoi coexiste avec le geste d'achat.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM3_SansRelais_LeGesteDAchatSousLEnvoi_RienNEstEteint()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansRelais("LOW"));
+            yield return Attendre(() => ecran.ProposeAchatTermine && ecran.BlocDAchatDeRelais >= 0);
+            yield return null;
+
+            Assert.IsTrue(RacineEcran().transform.Find("Corps/Couriers").gameObject.activeSelf, "la zone des coursiers reste montrée");
+            Assert.IsNotNull(Pied().Find("CoutAchatRelais"), "le geste d'achat est là");
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"), "et l'envoi aussi");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, ValeurAttendue.Cle("distribution.vide.sans_relais_rien_ne_part_c_est_de_la_que_vos_coursiers_livrent",
+                "Sans relais, rien ne part\u00A0: c’est de là que vos coursiers livrent."), "le sous-titre n'est pas celui du vide");
+        }
+
+        /// <summary>PM3-bis — après un achat RÉUSSI : le pied se re-rend, l'envoi reste, le geste se retire.</summary>
+        [UnityTest]
+        public IEnumerator EcranDistributionPM3bis_ApresUnAchatReussi_LEnvoiReste_LeGesteSeRetire()
+        {
+            var ecran = MonterContreLeBackLocal(MondeSansRelais("LOW"));
+            yield return Attendre(() => ecran.ProposeAchatTermine && ecran.BlocDAchatDeRelais >= 0);
+            yield return null;
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"), "anti-vacuité : l'envoi avant l'achat");
+            Assert.IsNotNull(Pied().Find("BoutonAcheterRelais"), "anti-vacuité : le geste avant l'achat");
+
+            yield return ecran.AcheterUnRelais();
+            yield return null;   // `Destroy` est différé
+
+            Assert.IsTrue(ecran.DernierAchatDeRelais.Ok, "l'achat a réussi");
+            Assert.IsNotNull(Pied().Find("BoutonEnvoyer"), "l'envoi n'a pas disparu avec le geste");
+            Assert.IsNotNull(Pied().Find("ResultatAchatRelais"), "la ligne de résultat");
+            Assert.IsNull(Pied().Find("BoutonAcheterRelais"), "le geste se retire");
+            Assert.IsNull(Pied().Find("CoutAchatRelais"), "et son coût");
         }
 
         // ═══ E — États pilotés par la donnée (RendrePourTest) ══════════════════════════════════
