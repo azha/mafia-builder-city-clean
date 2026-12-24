@@ -484,6 +484,143 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.Contains(ecran.RenderedTexts, "2 affaires en cours");
         }
 
+        // ═══ C2-4b — embaucher débite : jamais deux fois (serveur de boucle, aucune pile ne répond ici) ════════════════════════════════
+
+        private const string Embauche = "POST /v1/me/legal/lawyers";
+        private System.Net.HttpListener ecouteur;
+        private readonly Dictionary<string, (int statut, string corps)> routes = new Dictionary<string, (int, string)>();   // route absente ⇒ réponse PERDUE
+        private readonly List<(string route, string cle, string corps)> recus = new List<(string, string, string)>();
+
+        [TearDown]
+        public void FermerLeServeur()
+        {
+            if (ecouteur != null) { ecouteur.Close(); ecouteur = null; MafiaCleanCity.AdresseDuBack.Oublier(); }
+            routes.Clear();
+            recus.Clear();
+        }
+
+        private static string Corps(string champs) => "{\"payload\":{\"data\":{" + champs + "}}}";
+        private static string Refus(string code) => "{\"payload\":{\"error\":{\"code\":\"" + code + "\"}}}";
+        private const string UnCabinet = "{\"lawyerId\":\"cab\",\"lawyerLabel\":\"Boutique Counsel\",\"tier\":\"boutique\",\"retainer\":false,\"activeCaseCount\":0}";
+
+        private LoiScreenController MonterSurServeur()
+        {
+            var libre = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            libre.Start();
+            string url = "http://127.0.0.1:" + ((System.Net.IPEndPoint)libre.LocalEndpoint).Port;
+            libre.Stop();
+            var l = new System.Net.HttpListener();
+            l.Prefixes.Add(url + "/");
+            l.Start();
+            ecouteur = l;
+            void Suivante() { try { l.BeginGetContext(Repondre, null); } catch (System.Exception) { } }
+            void Repondre(System.IAsyncResult ar)
+            {
+                try
+                {
+                    System.Net.HttpListenerContext ctx = l.EndGetContext(ar);
+                    Suivante();
+                    string corps;
+                    using (var lecteur = new System.IO.StreamReader(ctx.Request.InputStream)) corps = lecteur.ReadToEnd();
+                    string route = ctx.Request.HttpMethod + " " + ctx.Request.Url.AbsolutePath;
+                    lock (recus) recus.Add((route, ctx.Request.Headers["Idempotency-Key"], corps));
+                    if (!routes.TryGetValue(route, out (int statut, string corps) r)) { ctx.Response.Abort(); return; }
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(r.corps);
+                    ctx.Response.StatusCode = r.statut;
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                }
+                catch (System.Exception) { }
+            }
+            Suivante();
+            MafiaCleanCity.AdresseDuBack.PoserPourTest(url);
+            LogAssert.ignoreFailingMessages = true;
+            LoiScreenController ecran = MonterEcran();
+            ecran.SetToken("jeton");
+            ecran.RendrePourTest(new GetLegalResponseDto
+            {
+                lawyerRoster = new LawyerDto[0],
+                activeCases = new[] { Affaire("significant") },
+                speaker = new LocuteurServiDto { id = "r", name = "Lt. Rin" },
+            });
+            return ecran;
+        }
+
+        private List<(string route, string cle, string corps)> Recus(string route) { lock (recus) return recus.FindAll(r => r.route == route); }
+
+        [UnityTest]
+        public IEnumerator C24b_DoubleAppui_UnSeulEnvoi()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            routes[Embauche] = (201, Corps("\"activeCases\":[],\"lawyerRoster\":[" + UnCabinet + "]"));
+            ecran.RecruterAvocat("boutique");
+            ecran.RecruterAvocat("boutique");
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual(1, Recus(Embauche).Count, "le second appui, envoi en vol, n'envoie rien");
+            Assert.IsTrue(ecran.DernierRecrutementOk);
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(2, Recus(Embauche).Count, "CONTRÔLE : le verrou est rendu après la réponse");
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_ReponsePerdue_MemeCle_PuisCleNeuveApresReponseDefinitive()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            yield return ecran.RecruterAvocatEtRecharger("boutique");   // aucune route : la réponse est perdue
+            Assert.IsFalse(ecran.DernierRecrutementOk);
+            string premiere = ecran.DerniereCleDIdempotence;
+            Assert.IsTrue(Recus(Embauche).Count > 0 && Recus(Embauche).TrueForAll(r => r.cle == premiere), "la clé émise est celle du crochet");
+
+            yield return ecran.RecruterAvocatEtRecharger("corruption_pipeline");
+            Assert.AreNotEqual(premiere, ecran.DerniereCleDIdempotence, "autre rang : clé neuve");
+
+            routes[Embauche] = (409, Refus("IDEMPOTENCY_REQUEST_IN_FLIGHT"));
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, "même rang, issue inconnue : la MÊME clé, même après l'autre rang");
+
+            routes[Embauche] = (201, Corps("\"activeCases\":[],\"lawyerRoster\":[" + UnCabinet + "]"));
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreEqual(premiere, ecran.DerniereCleDIdempotence, "« encore en vol » n'est pas une réponse définitive");
+            Assert.IsTrue(ecran.DernierRecrutementOk);
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            string apresSucces = ecran.DerniereCleDIdempotence;
+            Assert.AreNotEqual(premiere, apresSucces, "après un succès : clé neuve");
+
+            routes[Embauche] = (402, Refus("INSUFFICIENT_FUNDS"));
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            string refusee = ecran.DerniereCleDIdempotence;
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            Assert.AreNotEqual(refusee, ecran.DerniereCleDIdempotence, "après un refus définitif : clé neuve (le back rejouerait le refus)");
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_DejaEmbauche_409_LePanneauEstRelu()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            routes[Embauche] = (409, Refus("RESOURCE_STATE_CONFLICT"));
+            routes["GET /v1/me/legal"] = (200, Corps("\"activeCases\":[],\"lawyerRoster\":[" + UnCabinet + "],\"speaker\":null"));
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return null;
+            Assert.AreEqual(1, Recus("GET /v1/me/legal").Count, "le panneau est relu");
+            Assert.AreEqual(1, ecran.DernierChargement.lawyerRoster.Length, "l'avocat déjà embauché paraît");
+            CollectionAssert.Contains(ecran.RenderedTexts, "Boutique Counsel");
+        }
+
+        [UnityTest]
+        public IEnumerator C24b_EmbaucheEtRetention_GardentLeLocuteur()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            string panneau = Corps("\"activeCases\":[{\"caseId\":\"c\",\"leak\":\"significant\"}],\"lawyerRoster\":[" + UnCabinet + "]");
+            routes[Embauche] = (201, panneau);
+            routes["PUT /v1/me/legal/lawyers/cab/retainer"] = (200, panneau);
+            yield return ecran.RecruterAvocatEtRecharger("boutique");
+            yield return null;
+            StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, "embauche : la voix reste (TD-1890)");
+            yield return ecran.BasculerRetainerEtRecharger("cab", true);
+            yield return null;
+            StringAssert.StartsWith("Lt. Rin", ecran.RepliqueRendue, "rétention : la voix reste");
+        }
+
         // ═══ R — Résolveurs ════════════════════════════════════════════════════════════════════
 
         [Test]

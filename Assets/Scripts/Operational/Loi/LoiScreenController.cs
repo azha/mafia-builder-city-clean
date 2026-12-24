@@ -657,35 +657,84 @@ namespace MafiaCleanCity.Operational
         /// <summary>Crochet de test : awaitable, contrairement à `RecruterAvocat()`.</summary>
         public IEnumerator RecruterAvocatEtRecharger(string tier) => RecruterAvocatCoroutine(tier);
 
+        // C2-4b — embaucher DÉBITE. Deux gardes (trouvaille A-5-2) : le verrou d'envoi (un double appui n'envoie qu'une fois), et la
+        // clé d'idempotence d'un envoi dont on ne sait pas s'il est parti, RÉÉMISE au prochain essai DU MÊME RANG (le back rejoue, il ne
+        // redébite pas). Règle d'« issue inconnue » de ㉙ (`ConflitResolvers.ClasserRefusDEnvoi`, « reseau ») : aucune réponse, ou le même envoi
+        // encore en vol. Une réponse définitive oublie la clé de CE rang (un 4xx est MÉMORISÉ et rejoué par le back).
+        private bool embaucheEnCours;
+        private readonly Dictionary<string, string> clesEnSuspens = new Dictionary<string, string>();
+        /// <summary>L'Idempotency-Key émise à la dernière embauche — crochet de test (elle ne s'affiche jamais).</summary>
+        public string DerniereCleDIdempotence { get; private set; }
+
+        // Unity n'exécute pas le `finally` d'une coroutine arrêtée : un écran désactivé ne garde pas son verrou.
+        private void OnDisable() => embaucheEnCours = false;
+
         private IEnumerator RecruterAvocatCoroutine(string tier)
         {
-            DernierRecrutementOk = false;
-            soldeApresCents = null;
-            var body = new PostLegalLawyersBody { tier = tier };
-            string erreur = null;
-            PostLegalLawyersResponseDto rep = null;
-            yield return client.PostLegalLawyers(token, body,
-                dto => rep = dto,
-                (code, msg) => erreur = $"{code}: {msg}");
-            if (erreur != null)
+            if (embaucheEnCours) yield break;   // AVANT toute écriture d'état : un appui ignoré n'efface rien
+            embaucheEnCours = true;             // AVANT le premier yield
+            try
             {
-                DerniereErreur = erreur;
-                PhraseDuRefus = client.DernierePhraseDeRefus   // table 70
-                    ?? Libelle.Gabarit("loi.refus.l_embauche_n_a_pas_abouti_reessayez_plus_tard", "L\u2019embauche n\u2019a pas abouti. Réessayez plus tard.");
-                RendreMessageErreur();
-                yield break;
+                DernierRecrutementOk = false;
+                soldeApresCents = null;
+                var body = new PostLegalLawyersBody { tier = tier };
+                if (!clesEnSuspens.TryGetValue(tier, out string cle)) cle = System.Guid.NewGuid().ToString();
+                clesEnSuspens[tier] = cle;
+                DerniereCleDIdempotence = cle;
+                string erreur = null;
+                long code = 0;
+                PostLegalLawyersResponseDto rep = null;
+                yield return client.PostLegalLawyers(token, body,
+                    dto => rep = dto,
+                    (c, msg) => { code = c; erreur = $"{c}: {msg}"; }, cle);
+                // Un 2xx en échec de transport (réponse coupée après les en-têtes) est lui aussi une issue inconnue.
+                bool inconnue = erreur != null
+                    && (code == 0 || (code >= 200 && code < 300) || client.DernierCodeApi == "IDEMPOTENCY_REQUEST_IN_FLIGHT");
+                if (!inconnue) clesEnSuspens.Remove(tier);
+                if (erreur != null)
+                {
+                    DerniereErreur = erreur;
+                    string servie = client.DernierePhraseDeRefus;   // table 70 — lue AVANT la relecture, qui l'écrase
+                    if (client.DernierCodeApi == "RESOURCE_STATE_CONFLICT")
+                    {
+                        // Un avocat libre de ce rang existe déjà : le premier envoi avait sans doute réussi (et débité). On RELIT.
+                        GetLegalResponseDto relu = null;
+                        yield return client.GetLegal(token, dto => relu = dto, (c, msg) => { });
+                        RelectureDuPortefeuille.Demander();
+                        if (relu != null)
+                        {
+                            PhraseDuRefus = servie;
+                            Adopter(relu.activeCases, relu.lawyerRoster, relu.PrixParPalierCents, relu.speaker);
+                            yield break;
+                        }
+                    }
+                    PhraseDuRefus = servie
+                        ?? Libelle.Gabarit("loi.refus.l_embauche_n_a_pas_abouti_reessayez_plus_tard", "L\u2019embauche n\u2019a pas abouti. Réessayez plus tard.");
+                    RendreMessageErreur();
+                    yield break;
+                }
+                DernierRecrutementOk = true;
+                DerniereErreur = null;
+                PhraseDuRefus = null;
+                soldeApresCents = rep.SoldeApresCents;
+                if (Argent.Servi(soldeApresCents) != null) RelectureDuPortefeuille.Demander();
+                Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents);
             }
-            DernierRecrutementOk = true;
-            DerniereErreur = null;
-            PhraseDuRefus = null;
+            finally { embaucheEnCours = false; }
+        }
+
+        /// <summary>Le panneau reçu d'un geste devient le chargement courant, puis se rend. TD-1890 : les réponses de POST/PUT ne déclarent pas
+        /// `speaker` — sans valeur neuve, celui d'avant reste ; de même les prix par palier quand la réponse n'en porte aucun.</summary>
+        private void Adopter(LegalCaseDto[] affaires, LawyerDto[] roster, Dictionary<string, string> prix, LocuteurServiDto locuteur = null)
+        {
+            GetLegalResponseDto avant = DernierChargement;
             DernierChargement = new GetLegalResponseDto
             {
-                activeCases = rep.activeCases,
-                lawyerRoster = rep.lawyerRoster,
-                PrixParPalierCents = rep.PrixParPalierCents,
+                activeCases = affaires,
+                lawyerRoster = roster,
+                speaker = LoiResolvers.NomDuLocuteur(locuteur) != null ? locuteur : avant?.speaker,
+                PrixParPalierCents = prix != null && prix.Count > 0 ? prix : avant?.PrixParPalierCents,
             };
-            soldeApresCents = rep.SoldeApresCents;
-            if (Argent.Servi(soldeApresCents) != null) RelectureDuPortefeuille.Demander();
             AppliquerEtat(DernierChargement);
         }
 
@@ -721,13 +770,7 @@ namespace MafiaCleanCity.Operational
             DernierBasculementRetainerOk = true;
             DerniereErreur = null;
             PhraseDuRefus = null;
-            DernierChargement = new GetLegalResponseDto
-            {
-                activeCases = rep.activeCases,
-                lawyerRoster = rep.lawyerRoster,
-                PrixParPalierCents = rep.PrixParPalierCents,
-            };
-            AppliquerEtat(DernierChargement);
+            Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents);
         }
 
         // ═══ Construction de la mise en page ═════════════════════════════════════════════════
