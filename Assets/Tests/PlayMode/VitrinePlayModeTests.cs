@@ -378,6 +378,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(ShopScreenController.RepliqueDeWexler(500, 4, 0, 0), "avec des acquis aussi");
             Assert.IsNull(ShopScreenController.RepliqueDeWexler(0, 0, 0, 0), "à 0 sans acquis : pas de « dehors » quand personne ne peut acheter");
             Assert.AreEqual(claque, ShopScreenController.RepliqueDeWexler(0, 1, 0, 0), "à 0 avec un acquis : « tout claqué », même sans rien à vendre");
+            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(0, 0, -1, -1), "à 0, catalogue NON LU : « dehors » — seul `aVendre` 0 fait taire, pas -1");
             foreach (string r in new[] { claque, vendre, dehors })
                 Assert.IsTrue(r.StartsWith("«\u00A0") && r.EndsWith("\u00A0»") && !r.Contains("Wexler"), "sans {nom} (la bande dit qui parle), guillemets à U+00A0");
         }
@@ -397,7 +398,12 @@ namespace MafiaCleanCity.CityMap.Tests
                 "49 Marks devant un article à 50 ⇒ « dehors » (atteignable : le juge l'avait déclaré inatteignable)");
             Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 50, new[] { "cosm_callsign_color" }, LaPlaqueSeule), "déjà possédé ⇒ pas à portée");
             Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 50, null, ShopScreenController.SkusAvecEffet), "sans effet en jeu ⇒ jamais à portée");
-            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 49, null, LesExtras), "le catalogue fabriqué : le moins cher est à 50 ; les packs d'argent réel ne comptent jamais");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 49, null, LesExtras), "le catalogue fabriqué : le moins cher est à 50");
+            // l'argent réel ne compte jamais, MÊME avec un prix en Marks et un SKU dans la liste : seul son `kind` l'écarte
+            SkuDto[] argentReel = { Sku("marks_pack_small", "MARKS_PACK", prixMarks: 10), Sku("support_pack", "SUPPORT", prixMarks: 10) };
+            string[] leursSku = { "marks_pack_small", "support_pack" };
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(argentReel, 500, null, leursSku), "argent réel : jamais à portée");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAVendre(argentReel, leursSku), "argent réel : jamais à vendre");
             Assert.AreEqual(1, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 50, null, LesExtras), "CONTRÔLE : à 50, exactement un article du catalogue fabriqué");
             Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 500, null, ShopScreenController.SkusAvecEffet), "la production ne vend rien");
             Assert.AreEqual(4, ShopScreenController.ArticlesAVendre(CatalogueFabrique(), LesExtras), "les quatre extras injectés");

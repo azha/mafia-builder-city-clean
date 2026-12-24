@@ -284,7 +284,7 @@ namespace MafiaCleanCity.Economy.Shop
                 return;
             }
 
-            // Deux étagères, dans l'ordre de la maquette : les extras (cadre 98, le NOMINAL — ce qu'on peut prendre avec ses Marks), puis la caisse (cadre 99 : les liasses en 2 × 2, le soutien sur une planche large).
+            // Deux étagères, dans l'ordre de la maquette : les extras (cadre 98, le NOMINAL — les articles payés en Marks, gardés derrière la vitre tant qu'ils sont sans effet), puis la caisse (cadre 99 : les liasses en 2 × 2, le soutien sur une planche large).
             var extras = new List<SkuDto>();
             var liasses = new List<SkuDto>();
             var soutiens = new List<SkuDto>();

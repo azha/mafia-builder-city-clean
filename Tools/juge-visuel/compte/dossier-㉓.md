@@ -9,7 +9,7 @@
 
 - **Nom** : La vitrine (㉓, canon `screen_c2` dans `front.md` ; dossier `compte`) — contrôleur
   `Assets/Scripts/Economy/Shop/ShopScreenController.cs`, dessins `VitrinePictogrammes.cs`.
-- **Ce qu'on vient y faire** : acheter des extras avec ses Marks ; voir les liasses de Marks (derrière
+- **Ce qu'on vient y faire** : voir les extras (derrière la vitre, « Bientôt » : aucun n'a encore d'effet en jeu) ; voir les liasses de Marks (derrière
   la vitre : le magasin n'est pas branché) ; voir ce qu'on possède déjà.
 - **Chemin joueur pour y arriver** : Plus → LA VITRINE.
 - **Routes du domaine** : `GET /v1/iap/catalogue` · `GET /v1/me/iap/balance` ·
