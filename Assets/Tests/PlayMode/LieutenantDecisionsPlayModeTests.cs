@@ -1,10 +1,12 @@
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using MafiaCleanCity.Operational.Lieutenant;
 using MafiaCleanCity.Tests;   // SeederSupport
+using MafiaCleanCity.Theme;
 using Object = UnityEngine.Object;
 
 namespace MafiaCleanCity.Operational.Tests
@@ -88,9 +90,41 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(FamilleLabels.Repere("TIME_SLOT"), ctl.LibellesDesReperes["TIME_SLOT"], "sans fiabilité servie : le repère seul");
 
             ctl.RendreBandesPourTest(Bandes("RESETTING", "FRESH", false));
-            Assert.IsFalse(ctl.SectionSignalVisible, "se recale : le cadre 1 part (seul DRIFTING l'ouvre)");
+            Assert.IsFalse(ctl.SectionSignalVisible, "se recale : le cadre 1 part");
             Assert.IsTrue(ctl.SectionOrdreVisible, "un ordre récent : le cadre 2 reste");
             Assert.IsFalse(ctl.PromouvoirVisible, "sans promotion_suggested, PROMOTE n'est pas offert (le back le refuserait en 409)");
+        }
+
+        // Un contrôleur neuf par phase : `ClearStatusRows` détruit en différé, deux rendus laisseraient deux lignes « signal ».
+        [TestCase("DRIFTING", true)]
+        [TestCase("INCIDENTAL_LOCKED", true)]
+        [TestCase("DIRECT_ALIGNED", false)]
+        [TestCase("RESETTING", false)]
+        [TestCase(null, false)]
+        [TestCase("PHASE_INCONNUE", false)]
+        public void Fabrique_LeCadreDuSignalEtLeRouge_SuiventLaPhase(string phase, bool detourne)
+        {
+            var ctl = Monter();
+            ctl.RendreBandesPourTest(Bandes(phase, "NONE", false));
+            Assert.AreEqual(detourne, ctl.SectionSignalVisible, $"cadre 1 en phase '{phase}'");
+
+            var lignes = (RectTransform)typeof(LieutenantScreenController)
+                .GetField("statusRows", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ctl);
+            Transform ligne = lignes.Cast<Transform>().Single(t => t.name == "Row_signal");
+            Color encre = ligne.Find("Value").GetComponent<TMPro.TextMeshProUGUI>().color;
+            Assert.AreNotEqual(DesignTokens.Current.accentDanger, DesignTokens.Current.accentSuccess, "précondition : deux encres");
+            Assert.AreEqual(detourne ? DesignTokens.Current.accentDanger : DesignTokens.Current.accentSuccess, encre,
+                $"encre de la ligne Signal en phase '{phase}'");
+
+            if (!detourne) return;
+            var section = (RectTransform)typeof(LieutenantScreenController)
+                .GetField("signalSection", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ctl);
+            foreach (string geste in new[] { "rappeler_l_ordre_direct", "remettre_l_ecoute_a_zero", "brouiller_un_repere" })
+            {
+                Transform bouton = section.Find("Action_" + geste);
+                Assert.IsNotNull(bouton, $"« {geste} » manque sous le cadre 1");
+                Assert.IsTrue(bouton.gameObject.activeSelf, $"« {geste} » offert en phase '{phase}'");
+            }
         }
 
         [Test]

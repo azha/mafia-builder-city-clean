@@ -1189,7 +1189,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             // ⑦ (2026-09-23) — les deux lignes que le back servait et qu'aucun écran ne lisait (atelier 26, cadre 0).
             AddStatusRow("signal", Lib("Signal"), FamilleLabels.Signal(b.drift_phase),
-                b.drift_phase == "DRIFTING" ? AccentSevere : AccentMild);
+                SignalDetourne(b.drift_phase) ? AccentSevere : AccentMild);
             AddStatusRow("ordre_permanent", Lib("Ordre permanent"),
                 FamilleLabels.OrdrePermanent(b.standing_order != null ? b.standing_order.freshness : null), AccentMild);
             AjouterLesLignesDuPalier();
@@ -3548,7 +3548,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private void BuildDecisionsSections(Transform parent)
         {
             // Cadre 1 — « {nom} écoute autre chose que vos ordres » (table 55, a6159d89 : D13, le nom servi plutôt que « Il ») : visible
-            // ssi drift_phase == DRIFTING. Le texte se pose au RENDU (`RenderDecisions`), quand le nom du lieutenant ouvert est connu.
+            // ssi drift_phase == DRIFTING ou INCIDENTAL_LOCKED (`SignalDetourne`). Le texte se pose au RENDU (`RenderDecisions`), quand le nom du lieutenant ouvert est connu.
             GameObject sig = NewUI("SignalDeriveSection", parent);
             ConfigurerPile(sig);
             signalSection = (RectTransform)sig.transform;
@@ -3716,7 +3716,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public string DerniereRegleSignee { get; private set; }
 
         /// <summary>Crochet de test : rend des bandes FABRIQUÉES (sans réseau) — pour les états des cadres 1 et 2 qu'un compte réel
-        /// n'atteint pas à coup sûr (DRIFTING naît du tick ; un ordre n'existe que si on l'émet). Ne prouve jamais ce que le back sert.</summary>
+        /// n'atteint pas à coup sûr (la dérive naît du tick ; un ordre n'existe que si on l'émet). Ne prouve jamais ce que le back sert.</summary>
         public void RendreBandesPourTest(LieutenantBands bandes)
         {
             EnsureInitialized();
@@ -3725,11 +3725,15 @@ namespace MafiaCleanCity.Operational.Lieutenant
             RenderBands();
         }
 
+        /// <summary>Le lieutenant n'écoute plus vos ordres : DRIFTING, puis INCIDENTAL_LOCKED (la phase la plus grave, où le back agit
+        /// à la place des ordres). Une seule réponse pour la ligne d'état rouge ET le cadre 1 ; les trois gestes valent dans les deux.</summary>
+        private static bool SignalDetourne(string phase) => phase == "DRIFTING" || phase == "INCIDENTAL_LOCKED";
+
         /// <summary>La visibilité des deux cadres suit le DERNIER GET (jamais la décision envoyée).</summary>
         private void RenderDecisions()
         {
             LieutenantBands b = CurrentBands;
-            bool derive = b != null && b.drift_phase == "DRIFTING";
+            bool derive = b != null && SignalDetourne(b.drift_phase);
             string fraicheur = b != null && b.standing_order != null ? b.standing_order.freshness : null;
             bool ordre = !string.IsNullOrEmpty(fraicheur) && fraicheur != "NONE";
             if (signalSection != null) signalSection.gameObject.SetActive(derive);
