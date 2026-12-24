@@ -26,10 +26,16 @@ namespace MafiaCleanCity
         /// autre délai (sondage, envoi de fichier) le donne EXPLICITEMENT à <see cref="Delai"/> ; aucun ne le fait aujourd'hui.</summary>
         public const int DelaiParDefautS = 10;
 
-        /// <summary>`Authorization: Bearer <jeton>` — seulement quand le jeton est non vide (comme chacun des 103 sites le faisait).</summary>
+        /// <summary>Remplace le jeton d'un appelant par celui à envoyer (session renouvelée : une copie périmée part avec le jeton courant).
+        /// Null = identité. Statique MUTABLE hors de la garde S1 (elle ne couvre pas I18n) : `MafiaCI.TestFinished` le rend à la sortie de chaque classe.</summary>
+        public static Func<string, string> Substitution;
+
+        /// <summary>`Authorization: Bearer <jeton>` — seulement quand le jeton est non vide (comme chacun des 103 sites le faisait), après `Substitution`.</summary>
         public static UnityWebRequest Authentifier(UnityWebRequest req, string bearer)
         {
-            if (req != null && !string.IsNullOrEmpty(bearer)) req.SetRequestHeader(EnTeteAutorisation, "Bearer " + bearer);
+            if (req == null || string.IsNullOrEmpty(bearer)) return req;
+            string jeton = Substitution != null ? Substitution(bearer) : bearer;
+            if (!string.IsNullOrEmpty(jeton)) req.SetRequestHeader(EnTeteAutorisation, "Bearer " + jeton);
             return req;
         }
 

@@ -52,6 +52,9 @@ namespace MafiaCleanCity.Shell
         public long Http;
         public string Code;
         public string Corps;
+        public string Refresh;      // refresh_token servi, sinon null
+        public string SessionId;    // session_id servi, sinon null
+        public int ExpiresInS;      // expires_in_s servi, sinon 0
         public bool Ok => !string.IsNullOrEmpty(Jeton);
     }
 
@@ -62,7 +65,7 @@ namespace MafiaCleanCity.Shell
     }
 
     /// <summary>Le transport réel : les deux routes d'auth, avec le code HTTP et le `code` servi (AuthClient ne rend qu'une chaîne).</summary>
-    public sealed class AuthDuCompteHttp : IAuthDuCompte
+    public sealed partial class AuthDuCompteHttp : IAuthDuCompte
     {
         public string BaseUrl = MafiaCleanCity.AdresseDuBack.Url;
         public int TimeoutSeconds = MafiaCleanCity.ClientHttp.DelaiParDefautS;
@@ -75,6 +78,24 @@ namespace MafiaCleanCity.Shell
             Poster("/v1/auth/signup", JsonUtility.ToJson(new InscriptionDto { callsign = nom, password = secret }), cleDIdempotence, fin);
 
         [Serializable] private class InscriptionDto { public string callsign; public string password; }
+
+        // Ce que la session renouvelable lit en plus du jeton (mêmes routes, même enveloppe).
+        [Serializable] private class EnveloppeDeSession { public ChargeDeSession payload; }
+        [Serializable] private class ChargeDeSession { public SessionServie data; }
+        [Serializable] private class SessionServie { public string refresh_token; public string session_id; public int expires_in_s; }
+
+        private static void LireLaSession(ReponseDAuth r)
+        {
+            try
+            {
+                SessionServie s = JsonUtility.FromJson<EnveloppeDeSession>(r.Corps)?.payload?.data;
+                if (s == null) return;
+                r.Refresh = string.IsNullOrEmpty(s.refresh_token) ? null : s.refresh_token;
+                r.SessionId = string.IsNullOrEmpty(s.session_id) ? null : s.session_id;
+                r.ExpiresInS = s.expires_in_s;
+            }
+            catch (Exception) { }   // corps illisible : champs absents ; le corps n'est jamais journalisé
+        }
 
         private IEnumerator Poster(string chemin, string corps, string cle, Action<ReponseDAuth> fin)
         {
@@ -91,6 +112,7 @@ namespace MafiaCleanCity.Shell
                 {
                     try { r.Jeton = JsonUtility.FromJson<SigninEnvelope>(r.Corps)?.payload?.data?.access_token; }
                     catch (Exception) { r.Jeton = null; }
+                    LireLaSession(r);
                 }
                 else if (!string.IsNullOrEmpty(r.Corps))
                 {
@@ -137,6 +159,18 @@ namespace MafiaCleanCity.Shell
         public string Empreinte;       // sha256 du nom, pour le journal P0
         public string PhraseServie;    // la phrase du refus (403), sinon null
         public int Inscriptions;       // signup émis dans ce lancement (gardes)
+        public string Refresh;         // de la réponse qui a connecté, sinon null
+        public string SessionId;
+        public int ExpiresInS;
+    }
+
+    /// <summary>L'issue d'une reprise par signin seul (session renouvelée). `Ambigu` = rien n'est tranché, on peut réessayer.</summary>
+    public sealed class IssueDeReprise
+    {
+        public enum Etat { Ambigu, Connecte, Refuse, Sanctionne, SansPaire }
+        public Etat Quoi;
+        public ReponseDAuth Reponse;   // la réponse du signin, null sans paire stockée
+        public string PhraseServie;    // la phrase du refus (403), sinon null
     }
 
     public static class CompteDeLAppareil
@@ -177,7 +211,7 @@ namespace MafiaCleanCity.Shell
             {
                 ReponseDAuth s = null;
                 yield return auth.SeConnecter(nom, mdp, r => s = r);
-                if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s.Jeton, nom, false); fin(issue); yield break; }
+                if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s, nom, false); fin(issue); yield break; }
                 if (s != null && (s.Code == "ACCOUNT_SUSPENDED" || s.Code == "ACCOUNT_BANNED"))
                 {
                     issue.Quoi = IssueDuCompte.Etat.Sanctionne;
@@ -208,13 +242,13 @@ namespace MafiaCleanCity.Shell
                 ReponseDAuth u = null;
                 issue.Inscriptions++;
                 yield return auth.SInscrire(nom, mdp, cle, r => u = r);
-                if (u != null && u.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, u.Jeton, nom, true); fin(issue); yield break; }
+                if (u != null && u.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, u, nom, true); fin(issue); yield break; }
                 if (u != null && u.Code == "IDEMPOTENCY_KEY_CONFLICT" && !cleRenouvelee) { cle = cleNeuve(); cleRenouvelee = true; continue; }
                 if (u != null && u.Code == "SIGNUP_CALLSIGN_TAKEN")
                 {
                     ReponseDAuth s = null;
                     yield return auth.SeConnecter(nom, mdp, r => s = r);
-                    if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s.Jeton, nom, false); fin(issue); yield break; }
+                    if (s != null && s.Ok) { Finir(issue, IssueDuCompte.Etat.Connecte, s, nom, false); fin(issue); yield break; }
                     if (neuves >= PairesNeuvesAuPlus) break;
                     neuves++; g++;
                     nom = composer(g); mdp = secret(); cle = cleNeuve();
@@ -228,9 +262,33 @@ namespace MafiaCleanCity.Shell
             fin(issue);
         }
 
-        private static void Finir(IssueDuCompte i, IssueDuCompte.Etat quoi, string jeton, string nom, bool neuf)
+        /// <summary>Reprise d'une session perdue : SIGNIN SEUL avec la paire stockée — jamais d'inscription, paire jamais réécrite.</summary>
+        public static IEnumerator SeReconnecter(IAuthDuCompte auth, IStockageDeCompte stockage, Action<IssueDeReprise> fin)
         {
-            i.Quoi = quoi; i.Jeton = jeton; i.CompteNeuf = neuf; i.Empreinte = DemoIdentityResolver.Empreinte(nom);
+            var issue = new IssueDeReprise();
+            string nom = stockage.Lire(CleNom), mdp = stockage.Lire(CleSecret);
+            if (string.IsNullOrEmpty(nom) || string.IsNullOrEmpty(mdp))
+            {
+                issue.Quoi = IssueDeReprise.Etat.SansPaire;
+                fin(issue); yield break;
+            }
+            ReponseDAuth s = null;
+            yield return auth.SeConnecter(nom, mdp, r => s = r);
+            issue.Reponse = s;
+            if (s != null && s.Ok) issue.Quoi = IssueDeReprise.Etat.Connecte;
+            else if (s != null && (s.Code == "ACCOUNT_SUSPENDED" || s.Code == "ACCOUNT_BANNED"))
+            {
+                issue.Quoi = IssueDeReprise.Etat.Sanctionne;
+                issue.PhraseServie = MafiaCleanCity.I18n.RefusServi.Phrase(s.Corps);
+            }
+            else if (s != null && (s.Http == 401 || s.Http == 404)) issue.Quoi = IssueDeReprise.Etat.Refuse;
+            fin(issue);
+        }
+
+        private static void Finir(IssueDuCompte i, IssueDuCompte.Etat quoi, ReponseDAuth r, string nom, bool neuf)
+        {
+            i.Quoi = quoi; i.Jeton = r.Jeton; i.CompteNeuf = neuf; i.Empreinte = DemoIdentityResolver.Empreinte(nom);
+            i.Refresh = r.Refresh; i.SessionId = r.SessionId; i.ExpiresInS = r.ExpiresInS;
             Debug.Log($"[CompteDeLAppareil] régime=appareil · {(neuf ? "compte neuf créé" : "compte de l'appareil")} sur {MafiaCleanCity.AdresseDuBack.Url} · identité={i.Empreinte}");
         }
     }

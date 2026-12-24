@@ -1,0 +1,285 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Networking;
+using MafiaCleanCity;
+
+namespace MafiaCleanCity.Shell.Tests
+{
+    // LA SESSION DE 15 MINUTES, socle C3-1a (design 2026-12-24 §6) — HORS RÉSEAU : transport, stockage et heure injectés.
+    //   F1   une copie périmée du jeton part avec le courant ; un inconnu part à l'identique ; vide ⇒ aucun en-tête
+    //   F2   les DEUX dates, à 900 et à 300 ; à 0, rien de planifié
+    //   F5   la reprise est un signin SEUL : 0 inscription, 0 écriture de la paire ; les cinq issues se distinguent
+    //   F10  MafiaCI rend le statique à la sortie de chaque classe, hors des deux `if` conditionnés
+    //   et : la prise unique du refresh_token, « jeter tout », la transmission des champs par `Acquerir`
+    [Category("SessionRenouvelee")]
+    public class SessionRenouveleePlayModeTests
+    {
+        private static readonly DateTime Envoi = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc);
+
+        private sealed class Stockage : IStockageDeCompte
+        {
+            public readonly Dictionary<string, string> D = new Dictionary<string, string>();
+            public int Ecritures;
+            public string Lire(string cle) => D.TryGetValue(cle, out string v) ? v : null;
+            public void Ecrire(string cle, string valeur) { Ecritures++; D[cle] = valeur; }
+        }
+
+        private sealed class Auth : IAuthDuCompte
+        {
+            public Func<ReponseDAuth> Signin, Signup;
+            public int Signins, Signups;
+            public IEnumerator SeConnecter(string id, string secret, Action<ReponseDAuth> fin) { Signins++; fin(Signin()); yield break; }
+            public IEnumerator SInscrire(string nom, string secret, string cle, Action<ReponseDAuth> fin) { Signups++; fin(Signup()); yield break; }
+        }
+
+        private static ReponseDAuth Servie(string jeton) =>
+            new ReponseDAuth { Http = 200, Jeton = jeton, Refresh = "r-" + jeton, SessionId = "s-" + jeton, ExpiresInS = 900 };
+        private static ReponseDAuth Ko(long http, string code = null) => new ReponseDAuth { Http = http, Code = code };
+
+        private static Stockage AvecPaire()
+        {
+            var s = new Stockage();
+            s.D[CompteDeLAppareil.CleNom] = "Holm le Clou";
+            s.D[CompteDeLAppareil.CleSecret] = "secret-stocke";
+            return s;
+        }
+
+        private static void Derouler(IEnumerator racine)
+        {
+            var pile = new Stack<IEnumerator>(); pile.Push(racine);
+            while (pile.Count > 0)
+            {
+                if (!pile.Peek().MoveNext()) { pile.Pop(); continue; }
+                if (pile.Peek().Current is IEnumerator imbriquee) pile.Push(imbriquee);
+            }
+        }
+
+        private static IssueDeReprise Reprendre(Auth a, Stockage s)
+        {
+            IssueDeReprise issue = null;
+            Derouler(CompteDeLAppareil.SeReconnecter(a, s, x => issue = x));
+            return issue;
+        }
+
+        private static IssueDuCompte Acquerir(Auth a, Stockage s)
+        {
+            IssueDuCompte issue = null;
+            Derouler(CompteDeLAppareil.Acquerir(a, s, () => 1, () => "secret-neuf", () => "cle", x => issue = x, g => "Nom " + g));
+            return issue;
+        }
+
+        private static string EnTetePose(string jeton)
+        {
+            using (var req = UnityWebRequest.Get("http://hote/x"))
+            {
+                ClientHttp.Authentifier(req, jeton);
+                return req.GetRequestHeader(ClientHttp.EnTeteAutorisation);
+            }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ClientHttp.Substitution = null;
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+        }
+
+        // ── F1 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        [Test]
+        public void F1_UneCopiePerimee_PartAvecLeJetonCourant_UnInconnuALIdentique()
+        {
+            var session = new SessionRenouvelable();
+            session.Poser("jeton-1", "r1", "s1", 900, Envoi);
+            session.Poser("jeton-2", "r2", "s1", 900, Envoi);
+            StringAssert.EndsWith(" jeton-1", EnTetePose("jeton-1"), "POSITIF : sans délégué branché, l'ancien ressort inchangé");
+
+            ClientHttp.Substitution = session.Substituer;
+            StringAssert.EndsWith(" jeton-2", EnTetePose("jeton-1"), "ancien ⇒ courant");
+            StringAssert.EndsWith(" jeton-2", EnTetePose("jeton-2"), "le courant reste le courant");
+            StringAssert.EndsWith(" jeton-x", EnTetePose("jeton-x"), "inconnu ⇒ à l'identique");
+            Assert.IsNull(EnTetePose(""), "vide : aucun en-tête");
+            Assert.IsNull(EnTetePose(null), "null : aucun en-tête");
+
+            var issue = Reprendre(new Auth { Signin = () => Servie("jeton-3") }, AvecPaire());
+            ReponseDAuth r = issue.Reponse;
+            session.Poser(r.Jeton, r.Refresh, r.SessionId, r.ExpiresInS, Envoi);
+            StringAssert.EndsWith(" jeton-3", EnTetePose("jeton-1"), "après un signin de reprise, les anciens mènent encore au neuf");
+            StringAssert.EndsWith(" jeton-3", EnTetePose("jeton-2"));
+
+            ClientHttp.Substitution = _ => "";
+            Assert.IsNull(EnTetePose("jeton-1"), "un résultat vide ne pose aucun en-tête");
+        }
+
+        // ── F2 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        [TestCase(900, 780)]
+        [TestCase(300, 225)]
+        public void F2_LesDeuxDates_SuiventLaDureeServie(int expiresInS, int seuilS)
+        {
+            var session = new SessionRenouvelable();
+            session.Poser("jeton-1", "r1", "s1", expiresInS, Envoi);
+            Assert.AreEqual(Envoi.AddSeconds(expiresInS), session.Echeance, "échéance = envoi + expires_in_s");
+            Assert.AreEqual(Envoi.AddSeconds(seuilS), session.Seuil, "seuil = échéance − Min(120 s, expires_in_s / 4)");
+
+            session.Poser("jeton-2", "r2", "s1", 0, Envoi);
+            Assert.IsNull(session.Echeance, "expires_in_s = 0 : rien de planifié, même après une session planifiée");
+            Assert.IsNull(session.Seuil);
+        }
+
+        // ── F5 ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        [TestCase(401L, "AUTH_INVALID_CREDENTIALS", false)]
+        [TestCase(404L, "ACCOUNT_NOT_FOUND", true)]
+        public void F5_LaReprise_NInscritJamais_EtNeReecritPasLaPaire(long http, string code, bool acquerirChangeLeNom)
+        {
+            var auth = new Auth { Signin = () => Ko(http, code), Signup = () => Servie("jeton-neuf") };
+            Stockage appareil = AvecPaire();
+            var avant = new Dictionary<string, string>(appareil.D);
+
+            Assert.AreEqual(IssueDeReprise.Etat.Refuse, Reprendre(auth, appareil).Quoi);
+            Assert.AreEqual(1, auth.Signins);
+            Assert.AreEqual(0, auth.Signups, "la reprise n'inscrit JAMAIS");
+            Assert.AreEqual(0, appareil.Ecritures, "la paire n'est jamais réécrite");
+            CollectionAssert.AreEquivalent(avant, appareil.D);
+
+            // CONTRÔLE POSITIF, mêmes doubles : `Acquerir`, lui, inscrit (une fois) — et sur 404 change de paire.
+            Acquerir(auth, appareil);
+            Assert.AreEqual(1, auth.Signups, "les doubles voient bien une inscription quand il y en a une");
+            Assert.AreEqual(acquerirChangeLeNom, appareil.D[CompteDeLAppareil.CleNom] != avant[CompteDeLAppareil.CleNom]);
+        }
+
+        [Test]
+        public void F5_LesAutresIssuesDeLaReprise_SeDistinguent()
+        {
+            foreach (var reponse in new[] { Ko(0), Ko(503), Ko(200), Ko(429), Ko(403), null })
+            {
+                var auth = new Auth { Signin = () => reponse };
+                Assert.AreEqual(IssueDeReprise.Etat.Ambigu, Reprendre(auth, AvecPaire()).Quoi, "rien de tranché : " + reponse?.Http);
+                Assert.AreEqual(0, auth.Signups);
+            }
+
+            const string cle = "error.auth.account_banned", phrase = "Ce compte est fermé.";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { cle, phrase } });
+            var sanction = new Auth { Signin = () => new ReponseDAuth { Http = 403, Code = "ACCOUNT_BANNED",
+                Corps = "{\"payload\":{\"error\":{\"code\":\"ACCOUNT_BANNED\",\"user_facing_i18n_key\":\"" + cle + "\"}}}" } };
+            var issue = Reprendre(sanction, AvecPaire());
+            Assert.AreEqual(IssueDeReprise.Etat.Sanctionne, issue.Quoi);
+            Assert.AreEqual(phrase, issue.PhraseServie, "la phrase servie accompagne la sanction");
+
+            var sansPaire = new Auth();
+            Assert.AreEqual(IssueDeReprise.Etat.SansPaire, Reprendre(sansPaire, new Stockage()).Quoi);
+            Assert.AreEqual(0, sansPaire.Signins + sansPaire.Signups, "aucune paire : aucun appel");
+        }
+
+        // ── la transmission par `Acquerir` (ses trois sorties « connecté ») ─────────────────────────────────────────────────────
+        [Test]
+        public void Acquerir_TransmetLaSession_ParSesTroisSorties()
+        {
+            void Verifier(IssueDuCompte i, string jeton, string sortie)
+            {
+                Assert.AreEqual(IssueDuCompte.Etat.Connecte, i.Quoi, sortie);
+                Assert.AreEqual(jeton, i.Jeton, sortie);
+                Assert.AreEqual("r-" + jeton, i.Refresh, sortie);
+                Assert.AreEqual("s-" + jeton, i.SessionId, sortie);
+                Assert.AreEqual(900, i.ExpiresInS, sortie);
+            }
+
+            Verifier(Acquerir(new Auth { Signin = () => Servie("a") }, AvecPaire()), "a", "signin");
+            Verifier(Acquerir(new Auth { Signup = () => Servie("b") }, new Stockage()), "b", "signup");
+            Verifier(Acquerir(new Auth { Signup = () => Ko(409, "SIGNUP_CALLSIGN_TAKEN"), Signin = () => Servie("c") }, new Stockage()),
+                "c", "signin après nom pris");
+        }
+
+        // ── la prise et le coffre ────────────────────────────────────────────────────────────────────────────────────────────────
+        [Test]
+        public void LeRefresh_NeSePrendQuUneFois()
+        {
+            var session = new SessionRenouvelable();
+            session.Poser("jeton-1", "r1", "s1", 900, Envoi);
+            Assert.AreEqual("r1", session.PrendreLeRefresh());
+            Assert.IsNull(session.PrendreLeRefresh(), "un second envoi révoquerait la session");
+            session.Poser("jeton-2", "r2", null, 900, Envoi);
+            Assert.AreEqual("r2", session.PrendreLeRefresh(), "la session suivante en porte un neuf");
+            Assert.AreEqual("s1", session.SessionId, "sans session_id servi, celui de l'authentification reste");
+        }
+
+        [Test]
+        public void JeterTout_VideLaTable_EtChangeLEpoque()
+        {
+            var session = new SessionRenouvelable();
+            session.Poser("jeton-1", "r1", "s1", 900, Envoi);
+            session.Poser("jeton-2", "r2", "s1", 900, Envoi);
+            int epoque = session.Epoque;
+            Assert.AreEqual("jeton-2", session.Substituer("jeton-1"), "POSITIF : la table mène au courant avant de jeter");
+
+            session.JeterTout();
+            Assert.AreEqual("jeton-1", session.Substituer("jeton-1"), "la table est vide");
+            Assert.AreEqual(epoque + 1, session.Epoque);
+            Assert.IsNull(session.PrendreLeRefresh());
+            Assert.IsNull(session.SessionId);
+            Assert.IsNull(session.Echeance);
+            Assert.IsNull(session.Seuil);
+
+            session.Poser("jeton-3", "r3", "s3", 900, Envoi);
+            Assert.AreEqual("jeton-2", session.Substituer("jeton-2"), "un jeton d'avant le coffre ne mène pas à la session neuve");
+        }
+
+        // ── F10 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        private const string Remise = "ClientHttp.Substitution = null;";
+        private const string CondCatalogue = "I18nCatalog.Charge)", CondEtatDuShell = "EtatPublieParLeShell.Vierge)";
+
+        /// <summary>Le corps de `TestFinished` et la suite, commentaires de ligne retirés.</summary>
+        private static string Crochet(string source)
+        {
+            int debut = source.IndexOf("public void TestFinished(", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(debut, 0, "MafiaCI.TestFinished introuvable");
+            return Regex.Replace(source.Substring(debut), "//[^\n]*", "");
+        }
+
+        /// <summary>L'intervalle [ouvrante, fermante] du bloc qui suit la condition.</summary>
+        private static (int debut, int fin) Bloc(string code, string condition)
+        {
+            int c = code.IndexOf(condition, StringComparison.Ordinal);
+            Assert.GreaterOrEqual(c, 0, "condition introuvable : " + condition);
+            int ouvrante = code.IndexOf('{', c), profondeur = 0;
+            for (int i = ouvrante; i < code.Length; i++)
+            {
+                if (code[i] == '{') profondeur++;
+                else if (code[i] == '}' && --profondeur == 0) return (ouvrante, i);
+            }
+            Assert.Fail("bloc non fermé : " + condition);
+            return default;
+        }
+
+        /// <summary>Vrai si la remise à null est dans la branche « nœud de classe » (avant son `return;`) et hors des deux `if` conditionnés.</summary>
+        private static bool RendueAChaqueSortieDeClasse(string source)
+        {
+            string code = Crochet(source);
+            int r = code.IndexOf(Remise, StringComparison.Ordinal), retour = code.IndexOf("return;", StringComparison.Ordinal);
+            if (r < 0 || r > retour) return false;
+            foreach (string condition in new[] { CondCatalogue, CondEtatDuShell })
+            {
+                var (debut, fin) = Bloc(code, condition);
+                if (r > debut && r < fin) return false;
+            }
+            return true;
+        }
+
+        [Test]
+        public void F10_MafiaCIRendLeStatique_HorsDesDeuxIfConditionnes()
+        {
+            string ci = File.ReadAllText(Path.Combine(Application.dataPath, "Editor", "MafiaCI.cs"));
+            Assert.IsTrue(RendueAChaqueSortieDeClasse(ci), "MafiaCI.TestFinished doit rendre ClientHttp.Substitution à CHAQUE sortie de classe");
+
+            // CONTRÔLES POSITIFS : la même lecture, sur la source mutée.
+            string sans = Crochet(ci).Replace(Remise, "");
+            Assert.IsFalse(RendueAChaqueSortieDeClasse(sans), "remise retirée : vue");
+            foreach (string condition in new[] { CondCatalogue, CondEtatDuShell })
+                Assert.IsFalse(RendueAChaqueSortieDeClasse(sans.Insert(Bloc(sans, condition).debut + 1, Remise)),
+                    "remise déplacée sous « " + condition + " » : vue");
+        }
+    }
+}
