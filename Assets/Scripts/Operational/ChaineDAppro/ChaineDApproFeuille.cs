@@ -178,7 +178,6 @@ namespace MafiaCleanCity.Operational
         private void ConstruireUnMode(SpecDeGeste spec, ModeDeGeste mode, ICoutsParMode couts, bool jetonDisponible)
         {
             string centimes = ChaineDApproGestes.CentimesLisibles(couts, mode.Id);   // illisible = non servi
-            string locale = I18nCatalog.LocaleDArgent();
             bool actionnable = ChaineDApproGestes.Actionnable(mode, centimes, jetonDisponible);
             bool jetonPris = mode.Structurel && !jetonDisponible;
 
@@ -240,7 +239,7 @@ namespace MafiaCleanCity.Operational
             // le coût : le montant SERVI (`Argent`, le seul formateur d'argent du client) ; absent ⇒ « On ne sait pas encore combien. » — jamais un montant du poseur
             string cout;
             if (string.IsNullOrEmpty(centimes)) cout = Libelle.De("appro", "cout", "On ne sait pas encore combien.");
-            else cout = Argent.DepuisCentimes(centimes, locale);
+            else cout = Argent.Servi(centimes);
             Color encreDuCout = actionnable ? DesignTokens.Current.hudMoneyUnderlineGold : ChaineDApproScreenController.EncreFleche;
             TextMeshProUGUI c = Texte(ligne.transform, "Cout", cout, 8.4f, encreDuCout, true);
             c.enableWordWrapping = false;

@@ -1315,15 +1315,15 @@ namespace MafiaCleanCity.Operational.Tests
         }
 
         /// <summary>G1 — remplace l'ancien « aucun montant affiché » (vert à vide : il cherchait « 8 000 » avec une espace 0x20, `Argent` sépare par
-        /// U+202F). UN SI-ET-SEULEMENT-SI : vue acteurs, prix servi ⇒ le pied est dessiné ET sa note contient le retour d'`Argent.DepuisCentimes`
-        /// APPELÉ ; prix absent ⇒ le pied est dessiné et porte la note d'avant, sans montant. Et un ENSEMBLE : `Libelle.ClesEnRepli` ne porte
+        /// U+202F). UN SI-ET-SEULEMENT-SI : vue acteurs, prix servi ⇒ le pied est dessiné ET sa note contient le montant
+        /// au centime, écrit en LITTÉRAL (« 8 000,50 € ») ; prix absent ⇒ le pied est dessiné et porte la note d'avant, sans montant. Et un ENSEMBLE : `Libelle.ClesEnRepli` ne porte
         /// qu'UNE clé `forensic.bloc.le_renseignement_coute…` (une note composée par `Riche` en ajouterait une 2ᵉ, parasite — contrôle exécuté ici).
         /// Bundle SERVANT la clé : la phrase servie gagne et l'or du montant survit (valeur substituée, jamais re-scannée).</summary>
         [UnityTest]
         [Category("ScreenB7")]
         public IEnumerator ScreenB7RG1_LePrixServi_EstDitAuPiedDesActeurs_SiEtSeulementSi()
         {
-            string montant = MafiaCleanCity.Shell.Argent.DepuisCentimes("800000", "fr");
+            string montant = "8" + MafiaCleanCity.Shell.Argent.EspaceFine + "000,50" + MafiaCleanCity.Shell.Argent.EspaceFine + "€";
             const string cle = "forensic.bloc.le_renseignement_coute_montant_par_acteur";
             MafiaCleanCity.I18n.I18nCatalog.Oublier();   // bundle muet : locale du montant = le français de la maquette
             try
@@ -1331,9 +1331,9 @@ namespace MafiaCleanCity.Operational.Tests
                 ForensicScreenController ecran = MonterEcran();
                 yield return null;
                 MafiaCleanCity.I18n.Libelle.RemettreLesCompteurs();
-                yield return MonterActeurs(ecran, 800000L);
+                yield return MonterActeurs(ecran, 800050L);
                 Assert.AreEqual(1, PiedsVisibles(), "prix servi : le pied des acteurs est dessiné");
-                StringAssert.Contains(montant, NoteDuPied(), "prix servi : la note porte le montant FORMATÉ PAR `Argent` (appelé, jamais recopié)");
+                StringAssert.Contains(montant, NoteDuPied(), "prix servi : la note porte le montant au centime");
                 StringAssert.Contains(montant, Nu(NoteDuPied()), "le montant est du TEXTE, pas un fragment de balise");
                 StringAssert.DoesNotContain("{montant}", NoteDuPied(), "le trou est rempli");
                 StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color>", NoteDuPied(), "l'or va sur le MONTANT");
@@ -1347,7 +1347,7 @@ namespace MafiaCleanCity.Operational.Tests
 
                 // la clé SERVIE : la phrase du bundle gagne, le trou est rempli, l'or survit
                 MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { [cle] = "SERVI : {montant} l’acteur" });
-                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, 800000L);
+                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4(), null, 800050L);
                 yield return null;
                 StringAssert.StartsWith("SERVI : ", NoteDuPied(), "bundle servant la clé : la phrase servie");
                 StringAssert.Contains($"<color=#{ColorUtility.ToHtmlStringRGB(DesignTokens.Current.hudMoneyGold)}>{montant}</color>", NoteDuPied(), "l'or survit dans la phrase servie");

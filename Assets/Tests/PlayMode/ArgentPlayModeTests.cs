@@ -13,6 +13,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   A1  la VALEUR, octet par octet (U+202F entre les milliers ET avant le symbole), tronquée, jamais arrondie
     //   A2  au-delà de 2^53 le montant survit sans perte ; « — » pour une valeur absente ou illisible ; la barre délègue
     //   A4  le prix au gramme garde ses centimes non nuls (ruling 22/12) ; absent ou illisible ⇒ null
+    //   A5  `Servi`, `Suivi` et `AvecLeReste` aussi, dans la langue du catalogue ; le compteur (`DepuisCentimes`) reste tronqué
     //   A3  AUCUN autre formateur d'argent dans `Assets/Scripts` que `Argent` (garde structurelle, contrôles positif et négatif)
     [Category("EcranDistrict")]
     public class ArgentPlayModeTests
@@ -27,11 +28,11 @@ namespace MafiaCleanCity.CityMap.Tests
                 "« 24 850 € » : U+202F (e2 80 af) entre les milliers et avant le symbole");
             Assert.AreEqual("9 627 820 €", Argent.Montant(9627820m, "fr"), "l'exemple du point 10");
             Assert.AreEqual("24 850 €", Argent.DepuisCentimes("2485075", "fr"),
-                "24 850,75 ⇒ 24 850 : tronqué, l'écran ne montre jamais de l'argent qu'on n'a pas");
+                "24 850,75 ⇒ 24 850 : le compteur est tronqué, il ne montre jamais de l'argent qu'on n'a pas");
             Assert.AreEqual("0 €", Argent.DepuisCentimes("99", "fr"));
             Assert.AreEqual("-1 500 €", Argent.DepuisCentimes("-150000", "fr"));
             Assert.AreEqual("850 €", Argent.Montant(850m, "fr"), "sous mille : aucun séparateur");
-            Assert.IsFalse(Argent.Montant(24850m, "fr").Contains(","), "aucune virgule : plus de centimes");
+            Assert.IsFalse(Argent.Montant(24850m, "fr").Contains(","), "aucune virgule : le compteur n'a pas de centimes");
             Assert.IsFalse(Argent.Montant(24850m, "fr").Contains(" "), "pas l'espace insécable de Mono (U+00A0)");
             Assert.AreEqual("$24,850", Argent.Montant(24850m, "en"), "l'anglais : en-US, sans centimes");
         }
@@ -64,6 +65,29 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNull(Argent.AuCentime(null, "fr"));
             Assert.IsNull(Argent.AuCentime("", "fr"), "un `null` servi, lu vide par `JsonUtility`");
             Assert.IsNull(Argent.AuCentime("douze", "fr"));
+        }
+
+        [Test]
+        public void A5_Servi_MontreLesCentimes_LeCompteurLesTronque()
+        {
+            const string fine = Argent.EspaceFine;
+            try
+            {
+                MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>());
+                Assert.AreEqual("762,60" + fine + "€", Argent.Servi("76260"));
+                Assert.AreEqual("762" + fine + "€", Argent.Servi("76200"), "sans centimes quand ils sont nuls");
+                Assert.AreEqual("0" + fine + "€", Argent.Servi("0"));
+                Assert.IsNull(Argent.Servi(null));
+                Assert.IsNull(Argent.Servi(""));
+                Assert.IsNull(Argent.Servi("douze"));
+                Assert.AreEqual("Réparer · 762,60" + fine + "€", Argent.Suivi("Réparer", "76260"));
+                Assert.AreEqual("Il vous reste 5" + fine + "487,50" + fine + "€.", Argent.AvecLeReste(null, "548750"));
+                Assert.AreEqual("762" + fine + "€", Argent.DepuisCentimes("76260", "fr"), "le contrat des compteurs : tronqué");
+
+                MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>());
+                Assert.AreEqual("$762.60", Argent.Servi("76260"));
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
         }
 
         // Les formes d'un formateur d'argent : un spécificateur monétaire `C` (ToString / interpolation / String.Format), le
