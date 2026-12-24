@@ -27,6 +27,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   V4  (design vitrine D1/D4) la production ne VEND rien : derrière la vitre, « Bientôt », Wexler muet ; contrôle positif par injection d'un SKU
     //   V5  (design vitrine D2) un seul nom par carte : le `display_name` servi n'est que le repli de `boutique.sku.*`
     //   V6  l'achat (audit A-5-1) : la clé émise est un UUID v4, le refus se montre et s'efface, jamais deux envois en vol
+    //   V7  l'achat : un 200 tient même si la relecture échoue, un 200 `{}` n'est pas un reçu, un 401 dit la connexion expirée
     [Category("EcranVitrine")]
     public class VitrinePlayModeTests
     {
@@ -409,6 +410,56 @@ namespace MafiaCleanCity.CityMap.Tests
                     yield return Attendre(() => ecran.PhraseDeRefus != null);
                     Assert.AreEqual("La vitrine n'a pas confirmé l'achat.", ecran.PhraseDeRefus);
                 }
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator V7_Achat_RecuTenuSiLaRelectureEchoue_CorpsVideNonConfirme_Session401()
+        {
+            (long, string)? reponseDAchat = null;
+            bool relectureRatee = false;
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.TransportPourTest = req =>
+                {
+                    if (req.url.EndsWith("/items/purchase")) return reponseDAchat;
+                    if (relectureRatee) return (500, "");
+                    if (req.url.EndsWith("/iap/catalogue")) return (200, "{\"payload\":{\"data\":{\"skus\":[{\"sku_id\":\"save_slot_2\",\"kind\":\"SAVE_SLOT\",\"price_marks\":100}]}}}");
+                    if (req.url.EndsWith("/iap/balance")) return (200, "{\"payload\":{\"data\":{\"marks_balance\":500}}}");
+                    return (200, "{\"payload\":{\"data\":{\"skus\":[]}}}");
+                };
+                ecran.SetToken("jeton-de-test");
+                yield return Attendre(() => ecran.RendusEffectues >= 1);
+
+                // 200 puis relecture ratée : l'article payé ne reste pas en vente
+                relectureRatee = true;
+                reponseDAchat = (200, "{\"payload\":{\"data\":{\"sku_id\":\"save_slot_2\",\"price_marks\":100,\"marks_after\":400}}}");
+                int rendus = ecran.RendusEffectues;
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.RendusEffectues > rendus);
+                yield return null;   // `Destroy` différé
+                CollectionAssert.Contains(ecran.Possedes, "save_slot_2");
+                Assert.AreEqual(400, ecran.Solde);
+                Assert.IsNotNull(Trouver(hote.transform, "Sku_save_slot_2").Find("Acquis"));
+                Assert.IsNull(ecran.PhraseDeRefus);
+
+                // 200 `{}` : illisible, non confirmé, rien d'acquis (relecture ratée : elle ne peut pas masquer un ajout)
+                reponseDAchat = (200, "{}");
+                ecran.ConfirmerParSaisie("save_slot_3", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("La vitrine n'a pas confirmé l'achat.", ecran.PhraseDeRefus);
+                CollectionAssert.DoesNotContain(ecran.Possedes, "save_slot_3");
+
+                reponseDAchat = Refus(401, "AUTH_TOKEN_EXPIRED");
+                ecran.ConfirmerParSaisie("save_slot_3", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("La connexion a expiré.", ecran.PhraseDeRefus);
             }
             finally
             {

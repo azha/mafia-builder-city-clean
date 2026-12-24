@@ -642,22 +642,33 @@ namespace MafiaCleanCity.Economy.Shop
             achatEnVol = true;
             MontrerLeRefus(null);   // le texte seul : `Rendre()` détruirait la carte au milieu de son propre geste
             bool echec = false;
+            long statut = 0;
             string code = null;
-            yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; },
-                                        (c, corps) => { echec = true; code = MafiaCleanCity.I18n.RefusServi.Code(corps); });
+            yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; Acquerir(skuId); },
+                                        (c, corps) => { echec = true; statut = c; code = MafiaCleanCity.I18n.RefusServi.Code(corps); });
             // On RELIT le solde et les possessions au lieu de les décrémenter localement : le
-            // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde du reçu tient si la relecture échoue.
+            // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde et l'acquis du reçu tiennent si la relecture échoue.
             yield return Charger(token);
-            if (echec) MontrerLeRefus(PhraseDuRefus(skuId, code));
+            if (echec) MontrerLeRefus(PhraseDuRefus(skuId, statut, code));
             achatEnVol = false;
+        }
+
+        /// <summary>Un article PAYÉ ne reste pas en vente si la relecture des possessions échoue.</summary>
+        private void Acquerir(string skuId)
+        {
+            var acquis = new List<string>(Possedes ?? new string[0]);
+            if (!acquis.Contains(skuId)) acquis.Add(skuId);
+            Possedes = acquis.ToArray();
         }
 
         private void OnDisable() => achatEnVol = false;   // une coroutine coupée ne rend pas la garde elle-même
 
         /// <summary>Lue APRÈS la relecture : le back sert le même `RESOURCE_STATE_CONFLICT` pour « déjà possédé » et « article retiré »
         /// (`iap.controller.ts`), seules les possessions relues les départagent.</summary>
-        private string PhraseDuRefus(string skuId, string code)
+        private string PhraseDuRefus(string skuId, long statut, string code)
         {
+            // 401 : réessayer ne sert à rien. Pas la phrase servie `error.auth.*`, qui annonce un renouvellement que ce client ne fait pas.
+            if (statut == 401) return MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.connexion_expiree", "La connexion a expiré.");
             if (code == "INSUFFICIENT_MARKS") return Solde == 0 ? PlusAucunMark() : PasAssezDeMarks();
             bool possede = Possedes != null && System.Array.IndexOf(Possedes, skuId) >= 0;
             if (possede && code == "RESOURCE_STATE_CONFLICT") return Lib("vous l’avez déjà");

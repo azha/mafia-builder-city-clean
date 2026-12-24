@@ -161,11 +161,13 @@ namespace MafiaCleanCity.Economy.Shop
             }
         }
 
-        /// <summary>Le reçu brut → le DTO, avec `SoldeServi` = la clé `marks_after` est dans le corps. Pur.</summary>
+        /// <summary>Le reçu brut → le DTO, avec `SoldeServi` = la clé `marks_after` est dans le corps. Null si le corps n'est pas un reçu :
+        /// `JsonUtility` INSTANCIE les objets imbriqués absents (`{}` rendrait un reçu vide), c'est donc `sku_id` qui l'atteste. Pur.</summary>
         public static PurchaseData LireRecu(string corps)
         {
             PurchaseData dto = JsonUtility.FromJson<PurchaseEnvelope>(corps)?.payload?.data;
-            if (dto != null) dto.SoldeServi = corps.Contains("\"marks_after\"");
+            if (dto == null || string.IsNullOrEmpty(dto.sku_id)) return null;
+            dto.SoldeServi = corps.Contains("\"marks_after\"");
             return dto;
         }
     }
