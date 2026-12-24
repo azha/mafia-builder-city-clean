@@ -65,7 +65,7 @@ namespace MafiaCleanCity.I18n
         }, estUneSorte: true);
 
         // ⑮ — la charge de la file et le régime du répartiteur : les mots du cadre 32 (« VIDE », « LEGERE », « NOMINAL », « ARRIERE » — en capitales de listing, sans accent : le registre les écrit en police à chasse fixe) ;
-        // les accents sont rétablis (légère) ; « arriéré » est CONFIRMÉ par le back (`inspection.regime.backlogged`). MODERATE, HEAVY, SATURATED, BUDGET_CUT, SURGE : aucun cadre ne les dessine — le repli est le mot
+        // les accents sont rétablis (légère) ; « en retard », le mot du back (`inspection.regime.backlogged`, dcf674e5, non fusionnée), remplace l’« ARRIERE » du cadre. MODERATE, HEAVY, SATURATED, BUDGET_CUT, SURGE : aucun cadre ne les dessine — le repli est le mot
         // DÉJÀ SERVI par le back (`inspection.charge.*`, `inspection.regime.*`), recopié du fichier : l'écran ne change pas de mot hors ligne ou avant l'amorçage.
         public static readonly Domaine ChargeDeLaFile = new Domaine("inspection", "charge", new Dictionary<string, string>
         {
@@ -73,7 +73,7 @@ namespace MafiaCleanCity.I18n
         });
         public static readonly Domaine Regime = new Domaine("inspection", "regime", new Dictionary<string, string>
         {
-            { "NOMINAL", "nominal" }, { "BACKLOGGED", "arriéré" }, { "BUDGET_CUT", "budget coupé" }, { "SURGE", "en renfort" },
+            { "NOMINAL", "nominal" }, { "BACKLOGGED", "en retard" }, { "BUDGET_CUT", "budget coupé" }, { "SURGE", "en renfort" },
         });
 
         /// <summary>Tous les domaines (la garde et le rapport les parcourent).</summary>

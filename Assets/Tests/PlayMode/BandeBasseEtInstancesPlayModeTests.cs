@@ -64,7 +64,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("vide", MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.ChargeDeLaFile, "EMPTY"));
             Assert.AreEqual("légère", MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.ChargeDeLaFile, "LIGHT"));
             Assert.AreEqual("nominal", MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Regime, "NOMINAL"));
-            Assert.AreEqual("arriéré", MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Regime, "BACKLOGGED"));
+            Assert.AreEqual("en retard", MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Regime, "BACKLOGGED"));
             MafiaCleanCity.I18n.MotsDesEnumeres.OublierLesManquants();
         }
 
