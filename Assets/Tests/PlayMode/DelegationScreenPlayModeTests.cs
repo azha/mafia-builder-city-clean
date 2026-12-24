@@ -1,6 +1,9 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,6 +40,8 @@ namespace MafiaCleanCity.Operational.Tests
             // publié par un test survit à tous les suivants. Ce dépôt a déjà payé exactement ça
             // (un lot voisin a fait tomber un seeder inchangé en laissant une session ouverte).
             MafiaCleanCity.Shell.JetonDeStructure.OublierPourTest();
+            MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            if (ecouteur != null) { try { ecouteur.Close(); } catch (ObjectDisposedException) { } ecouteur = null; }
             GameObject reste = GameObject.Find("DelegationRoot");
             while (reste != null) { Object.DestroyImmediate(reste); reste = GameObject.Find("DelegationRoot"); }
             if (hostGo != null) Object.Destroy(hostGo);
@@ -629,7 +634,26 @@ namespace MafiaCleanCity.Operational.Tests
             StringAssert.Contains("plus de décision aujourd’hui", tout, "contrôle positif : c'est bien l'état du cadre 77");
         }
 
-        // ═══ « Reprendre » : les lecteurs de corps (TD-2148) ═════════════════════════════════
+        // ═══ « Reprendre » et les règles maison (TD-2148) ═════════════════════════════════════
+        // RR-1 à RR-8 : les deux lectures sont tenues par le test, qui choisit l'ordre des réponses. RR-9 et RR-10 : les vraies.
+
+        private const string M4 = "reputation.regle.reprise_la_rompt", W2 = "reputation.regle.reprise_les_rompt";
+        private const string Attente = "On demande ce que ça coûterait…";
+
+        private readonly List<(Action<GetMetaRecallPreviewResponseDto> ok, Action<DelegationClient.Refus> non)> apercus =
+            new List<(Action<GetMetaRecallPreviewResponseDto>, Action<DelegationClient.Refus>)>();
+        private readonly List<(Action<ReglesMaisonDeRepriseDto> ok, Action<DelegationClient.Refus> non)> regles =
+            new List<(Action<ReglesMaisonDeRepriseDto>, Action<DelegationClient.Refus>)>();
+
+        private static IEnumerator RienNePart() { yield break; }
+
+        private static GetMetaTaskCategoriesResponseDto CorpsConfie() => new GetMetaTaskCategoriesResponseDto
+        {
+            task_categories = new[] { ("SUPPLY_SOURCING", 4), ("HEAT_MANAGEMENT", 5) }.Select(c => new TaskCategoryRowDto
+                { category_key = c.Item1, category_id = c.Item2, mastery_bucket = "ELIGIBLE", progress_band = "HIGH",
+                  delegation_state = "DELEGATED", delegated_lieutenant_ref = "lt-1" }).ToArray(),
+            delegated = new DelegatedSummaryDto[0],
+        };
 
         private static GetMetaRecallPreviewResponseDto Apercu(string fenetre = "SHORT") => new GetMetaRecallPreviewResponseDto
             { drop_bucket = "FAIBLE", recovery_bucket = "COURT", severance_bucket = "LOW", window_days_band = fenetre };
@@ -639,6 +663,201 @@ namespace MafiaCleanCity.Operational.Tests
             new RegleMaisonDeRepriseDto { name_i18n_key = "test.regle." + nom, broken_by = rompue, declared = donnee };
 
         private static ReglesMaisonDeRepriseDto Regles(params RegleMaisonDeRepriseDto[] r) => new ReglesMaisonDeRepriseDto { rules = r };
+
+        private static void PoserLesMots() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+        {
+            ["test.regle.alpha"] = "Régler juste", ["test.regle.beta"] = "Payer la sortie", [M4] = "PHRASE_UNE", [W2] = "PHRASE_PLUSIEURS",
+            ["delegation.fenetre.short"] = "F_COURTE", ["delegation.fenetre.standard"] = "F_MOYENNE", ["delegation.fenetre.extended"] = "F_LONGUE",
+        });
+
+        private void Tenir(DelegationScreenController ecran)
+        {
+            apercus.Clear(); regles.Clear();
+            ecran.LireApercuPourTest = (t, id, ok, non) => { apercus.Add((ok, non)); return RienNePart(); };
+            ecran.LireReglesPourTest = (t, ok, non) => { regles.Add((ok, non)); return RienNePart(); };
+        }
+
+        private IEnumerator MonterReprise(Action<DelegationScreenController> pret)
+        {
+            PoserLesMots();
+            var ecran = MonterEcran();
+            yield return null;
+            Tenir(ecran);
+            ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+            pret(ecran);
+        }
+
+        private static void Ouvrir(DelegationScreenController ecran, string cle = "SUPPLY_SOURCING") =>
+            ecran.StartCoroutine(ecran.OuvrirReprise(cle));
+
+        private Transform[] Blocs(string nom) =>
+            RacineEcran().GetComponentsInChildren<Transform>(true).Where(t => t.name == nom).ToArray();
+
+        /// <summary>Les pavés de la zone centrale, texte compris.</summary>
+        private string[] Paves() => Blocs("Rien").Where(t => t.parent.name == "Contenu")
+            .Select(t => t.GetComponentInChildren<TMPro.TextMeshProUGUI>().text).ToArray();
+
+        private string Precision() => Blocs("Geste").Single().Find("Precision").GetComponent<TMPro.TextMeshProUGUI>().text;
+
+        private static int Occurrences(string tout, string mot) => tout.Split(new[] { mot }, StringSplitOptions.None).Length - 1;
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR1a4_LePave_SelonLesReglesRompues()
+        {
+            DelegationScreenController ecran = null;
+            yield return MonterReprise(e => ecran = e);
+
+            void Jouer(params RegleMaisonDeRepriseDto[] r)
+            {
+                Ouvrir(ecran);
+                apercus.Last().ok(Apercu());
+                regles.Last().ok(Regles(r));
+                Assert.IsNotNull(GesteVivant(), "les deux lectures finies : le geste est vivant");
+            }
+
+            Jouer(Regle("alpha", donnee: false));
+            Assert.IsEmpty(Paves(), "0 règle donnée (et `recall` non donnée) : aucun pavé");
+            Jouer(Regle("alpha", "nothing"));
+            Assert.IsEmpty(Paves(), "donnée mais `nothing` : aucun pavé");
+
+            Jouer(Regle("alpha"));
+            Assert.AreEqual(1, Paves().Length, "contrôle : la même, donnée et `recall` ⇒ pavé");
+            Assert.AreEqual(1, Occurrences(TexteDeLEcran(), "Régler juste"));
+            Assert.AreEqual(1, Occurrences(TexteDeLEcran(), "PHRASE_UNE"));
+            Assert.Less(Blocs("Rien").Single().GetSiblingIndex(), Blocs("Apercu").Single().GetSiblingIndex(), "le pavé précède l'aperçu");
+
+            Jouer(Regle("beta"), Regle("alpha"));
+            StringAssert.Contains("<b>Payer la sortie\nRégler juste</b>", Paves().Single(), "les deux noms, dans l'ordre SERVI");
+            Assert.AreEqual(1, Occurrences(TexteDeLEcran(), "PHRASE_PLUSIEURS"), "dite une fois");
+            Assert.IsFalse(TexteDeLEcran().Contains("PHRASE_UNE"));
+
+            Jouer(Regle("alpha"), Regle("beta", "__HORS__"));
+            Assert.AreEqual(2, Paves().Length, "`broken_by` hors contrat : la règle connue, ET le pavé d'échec");
+        }
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR5_UneLectureEnEchec_SeDit_EtLeGesteReste()
+        {
+            DelegationScreenController ecran = null;
+            yield return MonterReprise(e => ecran = e);
+            foreach (long statut in new long[] { 404, 0 })
+            {
+                Ouvrir(ecran);
+                apercus.Last().ok(Apercu());
+                regles.Last().non(new DelegationClient.Refus { statut = statut });
+                StringAssert.Contains("Pas de réponse", Paves().Single());
+                Assert.AreEqual(1, Blocs("Apercu").Length, "l'aperçu reste");
+                Assert.IsNotNull(GesteVivant(), "le geste reste possible");
+                Assert.IsFalse(MafiaCleanCity.Shell.JetonDeStructure.PlafondAtteint, "le jeton n'est pas touché");
+                Assert.IsFalse(TexteDeLEcran().Contains("PHRASE_"));
+                Assert.IsFalse(TexteDeLEcran().Contains("Rien n’a été changé."), "ni `refusAffiche`");
+            }
+            Ouvrir(ecran);
+            apercus.Last().non(Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict", "not delegated"));
+            regles.Last().ok(Regles(Regle("alpha")));
+            StringAssert.Contains("PHRASE_UNE", Paves().Single(), "l'aperçu en échec n'efface pas les règles");
+            StringAssert.Contains("Rien n’a été changé.", TexteDeLEcran(), "et le refus se dit");
+        }
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR6_UneReponsePerimee_EstJetee()
+        {
+            DelegationScreenController ecran = null;
+            yield return MonterReprise(e => ecran = e);
+
+            Ouvrir(ecran);
+            apercus[0].ok(Apercu()); regles[0].ok(Regles(Regle("alpha")));
+            Ouvrir(ecran, "HEAT_MANAGEMENT");
+            apercus[1].ok(Apercu("EXTENDED")); regles[1].ok(Regles(Regle("alpha", donnee: false)));
+            Assert.IsEmpty(Paves(), "rien de A sous B");
+
+            Ouvrir(ecran);                       // A, en vol
+            Ouvrir(ecran, "HEAT_MANAGEMENT");    // puis B
+            apercus[3].ok(Apercu("EXTENDED")); regles[3].ok(Regles(Regle("beta")));
+            int rendus = ecran.RendusEffectues;
+            apercus[2].ok(Apercu()); regles[2].ok(Regles(Regle("alpha")));
+            Assert.AreEqual(rendus, ecran.RendusEffectues, "les réponses de A, livrées APRÈS, ne rendent rien");
+            StringAssert.Contains("Payer la sortie", Paves().Single());
+            StringAssert.Contains("F_LONGUE", TexteDeLEcran(), "l'aperçu reste celui de B");
+
+            Ouvrir(ecran);
+            ecran.AllerA(DelegationScreenController.EtatEcran.Tableau);
+            rendus = ecran.RendusEffectues;
+            apercus[4].non(Refus("STRUCTURAL_CAP_EXHAUSTED", "error.core_loops.structural_cap_exhausted", "x"));
+            regles[4].ok(Regles(Regle("alpha")));
+            Assert.AreEqual(rendus, ecran.RendusEffectues, "retour au tableau : la réponse n'écrit rien");
+            Assert.IsFalse(MafiaCleanCity.Shell.JetonDeStructure.PlafondAtteint, "pas même le jeton partagé");
+        }
+
+        /// <summary>RR-7 — vérifié AVANT toute réponse, sans autre rendu : `EnCours` posé après le premier rendu ⇒ rouge.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR7_LeGesteNaitEteint_EtAttendLesDeuxLectures()
+        {
+            DelegationScreenController ecran = null;
+            yield return MonterReprise(e => ecran = e);
+            foreach (bool apercuDAbord in new[] { true, false })
+            foreach (bool reglesEnSucces in new[] { true, false })
+            {
+                Ouvrir(ecran);
+                Assert.IsNull(GesteVivant(), "à l'ouverture, avant toute réponse");
+                Assert.AreEqual(Attente, Precision());
+
+                Action apercu = () => apercus.Last().ok(Apercu());
+                Action lesRegles = () =>
+                {
+                    if (reglesEnSucces) regles.Last().ok(Regles(Regle("alpha")));
+                    else regles.Last().non(new DelegationClient.Refus { statut = 404 });
+                };
+                (apercuDAbord ? apercu : lesRegles)();
+                Assert.IsNull(GesteVivant(), "une seule des deux est arrivée");
+                Assert.AreEqual(Attente, Precision());
+                if (apercuDAbord) Assert.AreEqual(1, Blocs("Apercu").Length, "l'aperçu n'attend pas les règles");
+                (apercuDAbord ? lesRegles : apercu)();
+                Assert.IsNotNull(GesteVivant(), "les deux finies, en succès comme en échec");
+            }
+        }
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR8_LaLigneDitLeVerrou_JamaisUneRancune()
+        {
+            DelegationScreenController ecran = null;
+            yield return MonterReprise(e => ecran = e);
+            foreach (var (bande, mot) in new[] { ("SHORT", "F_COURTE"), ("STANDARD", "F_MOYENNE"), ("EXTENDED", "F_LONGUE") })
+            foreach (int cas in new[] { 0, 1, 2 })
+            {
+                Ouvrir(ecran);
+                apercus.Last().ok(Apercu(bande));
+                if (cas == 2) regles.Last().non(new DelegationClient.Refus { statut = 404 });
+                else regles.Last().ok(Regles(Regle("alpha", donnee: cas == 1)));
+                Assert.Less(TexteDeLEcran().IndexOf("EN VEUT", StringComparison.OrdinalIgnoreCase), 0);
+                Transform ligne = Blocs("Ligne_impossible_a_reconfier").Single();
+                Assert.AreEqual(mot, ligne.Find("Valeur").GetComponent<TMPro.TextMeshProUGUI>().text, "la valeur SERVIE de la bande");
+                var libelle = ligne.Find("Libelle").GetComponent<TMPro.TextMeshProUGUI>();
+                Assert.AreEqual("Impossible à reconfier", libelle.text);
+                Assert.IsTrue((libelle.fontStyle & TMPro.FontStyles.UpperCase) != 0, "en capitales comme ses voisines");
+            }
+        }
+
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR8b_DeuxRegles_LePaveTientSansDefiler_A1920()
+        {
+            using (var tel = new TelephoneDebout(1920))
+            {
+                yield return null;
+                var ecran = tel.Monter<DelegationScreenController>();
+                yield return null;
+                Tenir(ecran);
+                ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+                Ouvrir(ecran);
+                apercus.Last().ok(Apercu());
+                regles.Last().ok(Regles(Regle("alpha"), Regle("beta")));   // sans catalogue : la phrase FR entière, la plus longue
+                yield return null; yield return null;
+                tel.AssertPose("DelegationRoot");
+                RectTransform pave = (RectTransform)Blocs("Rien").Single();
+                Assert.IsTrue(TelephoneDebout.DansLaFenetre(pave.GetComponentInParent<ScrollRect>().viewport, pave),
+                    "le pavé entier est dans la fenêtre sans défiler");
+            }
+        }
 
         /// <summary>RR-9a — les lecteurs de corps, sur les fonctions.</summary>
         [Test, Category("EcranDelegation")]
@@ -660,7 +879,115 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsNotNull(DelegationClient.LireApercuDeReprise(Data(JsonUtility.ToJson(Apercu()))), "contrôle positif");
         }
 
+        private HttpListener ecouteur;
+        private volatile string corpsApercu, corpsRegles;
         private static string Data(string json) => "{\"payload\":{\"data\":" + json + "}}";
+
+        private string DemarrerLEcouteur()
+        {
+            LogAssert.ignoreFailingMessages = true;   // des corps illisibles sont servis exprès
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            int port = ((IPEndPoint)l.LocalEndpoint).Port;
+            l.Stop();
+            ecouteur = new HttpListener();
+            ecouteur.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            ecouteur.Start();
+            Ecouter();
+            return "http://127.0.0.1:" + port;
+        }
+
+        private void Ecouter()
+        {
+            try { ecouteur?.BeginGetContext(Recu, null); } catch (Exception) { }
+        }
+
+        private void Recu(IAsyncResult ar)
+        {
+            try
+            {
+                HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                string corps = ctx.Request.Url.AbsolutePath == "/v1/me/house-rules" ? corpsRegles : corpsApercu;
+                byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
+                ctx.Response.ContentType = "application/json";
+                ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                ctx.Response.Close();
+            }
+            catch (Exception) { return; }
+            Ecouter();
+        }
+
+        private static IEnumerator Attendre(Func<bool> fini)
+        {
+            float fin = Time.realtimeSinceStartup + 20f;
+            while (!fini() && Time.realtimeSinceStartup < fin) yield return null;
+        }
+
+        /// <summary>RR-9 — les VRAIES lectures, sur un serveur local : un 200 illisible rappelle quand même, une fois.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR9_UnDeuxCentsIllisible_NeLaissePasLeBoutonEteint()
+        {
+            PoserLesMots();
+            var ecran = MonterEcran();
+            ecran.SetBaseUrl(DemarrerLEcouteur());
+            yield return null;
+            ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+
+            string bonApercu = Data(JsonUtility.ToJson(Apercu())), bonnesRegles = Data(JsonUtility.ToJson(Regles(Regle("alpha"))));
+            var illisibles = new[] { "<html></html>", "", "{}", Data("{}") };
+            var cas = new List<(string apercu, string regles)> { (bonApercu, bonnesRegles), (Data(JsonUtility.ToJson(Apercu("__HORS__"))), bonnesRegles) };
+            foreach (string x in illisibles) { cas.Add((x, bonnesRegles)); cas.Add((bonApercu, x)); }
+            cas.Add((bonApercu, Data("{\"rules\":[]}")));
+
+            foreach (var (a, r) in cas)
+            {
+                corpsApercu = a; corpsRegles = r;
+                int avant = ecran.RendusEffectues;
+                Ouvrir(ecran);
+                yield return Attendre(() => ecran.RendusEffectues >= avant + 3);
+                yield return null;
+                Assert.AreEqual(avant + 3, ecran.RendusEffectues, "l'ouverture, puis UN rappel par lecture : " + a + " | " + r);
+                Assert.IsNotNull(GesteVivant(), "le geste revient : " + a + " | " + r);
+                Assert.AreEqual(a == bonApercu ? 1 : 0, Blocs("Apercu").Length);
+                StringAssert.Contains(r == bonnesRegles ? "PHRASE_UNE" : "Pas de réponse", Paves().Single());
+            }
+        }
+
+        /// <summary>RR-10 — le branchement réel : la règle donnée par la route joueur, les lectures par défaut, le bundle servi. Le compte
+        /// frais n'a rien de confié : la charge est FABRIQUÉE, et `recall-preview` la refuse (409).</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationRR10_UneRegleDonneeAuServeur_SeDitAvantLaReprise()
+        {
+            var ecran = MonterEcran();
+            yield return null;
+            foreach (bool avecRegle in new[] { true, false })
+            {
+                yield return OuvrirJoueurFrais();
+                MafiaCleanCity.I18n.I18nCatalog.Oublier();
+                yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(new MafiaCleanCity.I18n.I18nClient { BaseUrl = BaseUrl }, token);
+                if (avecRegle)
+                {
+                    string erreur = null;
+                    yield return new ReputationClient { BaseUrl = BaseUrl }.DeclareHouseRule(token, "settle_fair", _ => { }, (c, m) => erreur = m);
+                    Assert.IsNull(erreur, erreur);
+                }
+                ReglesMaisonDeRepriseDto servies = null;
+                yield return new DelegationClient { BaseUrl = BaseUrl }.GetReglesMaison(token, d => servies = d, r => { });
+                Assert.IsNotNull(servies, "GET /v1/me/house-rules");
+
+                ecran.SetToken(token);
+                ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+                Ouvrir(ecran);
+                yield return Attendre(() => GesteVivant() != null);
+                Assert.AreEqual(DelegationScreenController.LectureDesRegles.Lue, ecran.EtatDesRegles);
+                Assert.AreEqual(0, Blocs("Apercu").Length, "charge fabriquée : l'aperçu est refusé");
+                if (!avecRegle) { Assert.IsEmpty(Paves(), "contrôle : un compte sans règle n'a aucun pavé"); continue; }
+                string cle = servies.rules.Single(r => r.declared).name_i18n_key;
+                Assert.IsTrue(MafiaCleanCity.I18n.Libelle.EstServie(cle), "le nom est servi : " + cle);
+                StringAssert.Contains(MafiaCleanCity.I18n.Libelle.Gabarit(cle, null), Paves().Single());
+                StringAssert.Contains(MafiaCleanCity.I18n.Libelle.Gabarit(M4, "Reprendre une charge confiée va contre cette règle"), Paves().Single());
+            }
+        }
 
         /// <summary>Le bouton du geste (`Geste` → sa zone `Touche`), s'il est vivant — un geste mort n'a AUCUN gestionnaire.</summary>
         private Button GesteVivant()

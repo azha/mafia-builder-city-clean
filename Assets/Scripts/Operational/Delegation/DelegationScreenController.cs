@@ -174,6 +174,28 @@ namespace MafiaCleanCity.Operational
 
         private int candidatIndex;
         private GetMetaRecallPreviewResponseDto apercuCourant;
+
+        // ── « Reprendre » : ses DEUX lectures (l'aperçu, les règles maison) ──
+        public enum LectureDesRegles { PasDemandee, EnCours, Lue, Echec }
+        public LectureDesRegles EtatDesRegles { get; private set; }
+        private RegleMaisonDeRepriseDto[] reglesLues;
+        private bool apercuEnCours;
+        private int numeroDeReprise;   // toute réponse d'un autre numéro est jetée, sans rien écrire ni rendre
+
+        /// <summary>⛔ Réservées aux tests : remplacent les deux lectures, pour choisir l'ordre des réponses. null = le client HTTP.</summary>
+        public System.Func<string, int, System.Action<GetMetaRecallPreviewResponseDto>, System.Action<DelegationClient.Refus>, IEnumerator> LireApercuPourTest;
+        public System.Func<string, System.Action<ReglesMaisonDeRepriseDto>, System.Action<DelegationClient.Refus>, IEnumerator> LireReglesPourTest;
+
+        /// <summary>Périme les lectures parties et oublie ce qu'elles disaient.</summary>
+        private int OublierLaReprise()
+        {
+            apercuEnCours = false;
+            EtatDesRegles = LectureDesRegles.PasDemandee;
+            reglesLues = null;
+            return ++numeroDeReprise;
+        }
+
+        private void OnDisable() => OublierLaReprise();   // une coroutine arrêtée ne rappelle pas
         private string refusAffiche;
         private string phraseIndisponible;
 
@@ -409,6 +431,7 @@ namespace MafiaCleanCity.Operational
             EnsureInitialized();
             DernierChargement = dto;
             DernierRoster = roster;
+            OublierLaReprise();
             JetonDepenseConnu = jetonDepense.HasValue;
             JetonDepense = jetonDepense.GetValueOrDefault();
             PrendreLeBudgetServi(dto);   // même chemin que `Charger` : un budget servi l'emporte sur l'état passé au test
@@ -422,6 +445,7 @@ namespace MafiaCleanCity.Operational
             EtatCourant = etat;
             cleVisee = cleCategorie ?? cleVisee;
             refusAffiche = null;
+            OublierLaReprise();
             if (DernierChargement != null) AppliquerEtat(DernierChargement);
         }
 
@@ -576,6 +600,7 @@ namespace MafiaCleanCity.Operational
 
             if (visee != null) ConstruirePlaqueDeCharge(zoneCentrale, visee, false);
 
+            ConstruirePaveDesRegles(zoneCentrale);   // AVANT l'aperçu : la conséquence sans retour reste dans l'écran
             if (apercuCourant != null) ConstruireApercu(zoneCentrale, apercuCourant);
             else ConstruireNote(zoneCentrale, refusAffiche ?? "On demande ce que ça coûterait…");   // ㉜ lot 3 : le refus en mots
 
@@ -587,12 +612,44 @@ namespace MafiaCleanCity.Operational
                       + "vous devrez le réapprendre. »");
 
             bool verrou = visee != null && visee.promotion_lock;
-            bool possible = visee != null && visee.delegation_state != "SELF" && JetonDisponible && CodeServi(visee) && !verrou;
-            ConstruireGeste(pied, "LA REPRENDRE QUAND MÊME",
-                            possible ? "c’est votre décision du jour"
-                                     : verrou && JetonDisponible ? PhraseDeRaison("promotion_lock_active") : "plus de décision aujourd’hui",
-                            !possible,
+            bool attente = apercuEnCours || EtatDesRegles == LectureDesRegles.EnCours;
+            bool possible = visee != null && visee.delegation_state != "SELF" && JetonDisponible && CodeServi(visee) && !verrou && !attente;
+            string precision = "plus de décision aujourd’hui";
+            if (possible) precision = "c’est votre décision du jour";
+            else if (verrou && JetonDisponible) precision = PhraseDeRaison("promotion_lock_active");
+            else if (attente && JetonDisponible) precision = Lib("On demande ce que ça coûterait…");
+            ConstruireGeste(pied, "LA REPRENDRE QUAND MÊME", precision, !possible,
                             possible ? (System.Action)(() => StartCoroutine(Reprendre(visee))) : null);
+        }
+
+        /// <summary>TD-2148 — les règles maison que la reprise rompra, dites avant le geste. Aucune règle rompue : aucun pavé. Lecture en
+        /// échec, ou un `broken_by` hors contrat : on le DIT (la tête promet « avant, pas après »), et le geste reste possible.</summary>
+        private void ConstruirePaveDesRegles(Transform parent)
+        {
+            bool echec = EtatDesRegles == LectureDesRegles.Echec;
+            var noms = new System.Collections.Generic.List<string>();
+            foreach (RegleMaisonDeRepriseDto r in reglesLues ?? new RegleMaisonDeRepriseDto[0])
+            {
+                if (r == null || !r.declared) continue;
+                if (r.broken_by == "recall")
+                    noms.Add(MafiaCleanCity.I18n.Libelle.Gabarit(r.name_i18n_key, null) ?? MafiaCleanCity.I18n.Repli.Etat(r.name_i18n_key));
+                else if (r.broken_by != "nothing") echec = true;
+            }
+            if (noms.Count > 0)
+            {
+                // Deux clés LITTÉRALES, une phrase dite une fois : le serveur n'écrit qu'une violation, quel que soit le nombre de règles.
+                string phrase;
+                if (noms.Count == 1)
+                    phrase = MafiaCleanCity.I18n.Libelle.Gabarit("reputation.regle.reprise_la_rompt",
+                        "Reprendre une charge confiée va contre cette règle, à chaque fois. Qui la tenait vous en voudra pour de bon, et retirer la règle ensuite n’y changera rien.");
+                else
+                    phrase = MafiaCleanCity.I18n.Libelle.Gabarit("reputation.regle.reprise_les_rompt",
+                        "Reprendre une charge confiée va contre ces règles, à chaque fois. Qui la tenait vous en voudra pour de bon, et retirer les règles ensuite n’y changera rien.");
+                ConstruireRien(parent, string.Join("\n", noms), "\n" + phrase);
+            }
+            if (echec)
+                ConstruireRien(parent, MafiaCleanCity.I18n.Libelle.De("reputation", "bloc", "règles données"),
+                               " — " + MafiaCleanCity.I18n.Libelle.De("carnet", "bloc", "Pas de réponse"));
         }
 
         // ── m-78 — la réserve ────────────────────────────────────────────────────────────────
@@ -662,23 +719,61 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Ouvre l'aperçu de reprise : c'est la SEULE transition d'état qui appelle le
-        /// réseau, parce que les six lignes de m-76 ne sont dans aucun corps déjà chargé.</summary>
+        /// réseau, parce que les six lignes de m-76 ne sont dans aucun corps déjà chargé. L'aperçu et les règles maison partent
+        /// ENSEMBLE (un seul délai d'attente) ; le geste reste éteint tant que l'une des deux est en cours.</summary>
         public IEnumerator OuvrirReprise(string cleCategorie)
         {
             cleVisee = cleCategorie;
             apercuCourant = null;
             refusAffiche = null;
+            int numero = OublierLaReprise();
             EtatCourant = EtatEcran.Reprendre;
-            AppliquerEtat(DernierChargement);
 
+            // Décidé AVANT le premier rendu : le bouton naît éteint, sinon un appui pendant l'attente reprend sans l'avertissement.
             TaskCategoryRowDto ligne = Trouver(DernierChargement?.task_categories, cleCategorie);
-            if (!CodeServi(ligne)) yield break;
-            DerniereCategorieDemandee = ligne.category_id;
-            yield return client.GetMetaRecallPreview(token, ligne.category_id,
-                dto => apercuCourant = dto,
-                PrendreLeRefus);
-
+            bool part = CodeServi(ligne);
+            if (part) { apercuEnCours = true; EtatDesRegles = LectureDesRegles.EnCours; }
             AppliquerEtat(DernierChargement);
+            if (!part) yield break;
+
+            DerniereCategorieDemandee = ligne.category_id;
+            StartCoroutine(LireLApercu(ligne.category_id, numero));
+            StartCoroutine(LireLesRegles(numero));
+            while (numero == numeroDeReprise && (apercuEnCours || EtatDesRegles == LectureDesRegles.EnCours)) yield return null;
+        }
+
+        private IEnumerator LireLApercu(int categoryId, int numero)
+        {
+            System.Func<string, int, System.Action<GetMetaRecallPreviewResponseDto>, System.Action<DelegationClient.Refus>, IEnumerator>
+                lecture = client.GetMetaRecallPreview;
+            yield return (LireApercuPourTest ?? lecture)(token, categoryId,
+                dto =>
+                {
+                    if (numero != numeroDeReprise) return;
+                    apercuCourant = dto; apercuEnCours = false; AppliquerEtat(DernierChargement);
+                },
+                refus =>
+                {
+                    if (numero != numeroDeReprise) return;   // AVANT `PrendreLeRefus`, qui publie le jeton partagé
+                    PrendreLeRefus(refus); apercuEnCours = false; AppliquerEtat(DernierChargement);
+                });
+        }
+
+        private IEnumerator LireLesRegles(int numero)
+        {
+            System.Func<string, System.Action<ReglesMaisonDeRepriseDto>, System.Action<DelegationClient.Refus>, IEnumerator>
+                lecture = client.GetReglesMaison;
+            yield return (LireReglesPourTest ?? lecture)(token,
+                dto =>
+                {
+                    if (numero != numeroDeReprise) return;
+                    reglesLues = dto.rules; EtatDesRegles = LectureDesRegles.Lue; AppliquerEtat(DernierChargement);
+                },
+                _ =>
+                {
+                    if (numero != numeroDeReprise) return;   // ni `refusAffiche` ni le jeton : seul le pavé le dit
+                    EtatDesRegles = LectureDesRegles.Echec; AppliquerEtat(DernierChargement);
+                });
         }
 
         /// <summary>㉜ lot 3 — après confier ou reprendre : relire le tableau, puis dire le refus s'il y en a eu un.
@@ -1323,8 +1418,9 @@ namespace MafiaCleanCity.Operational
             LigneApercu(go.transform, "ce_qu_on_lui_doit", "CE QU’ON LUI DOIT",
                         DelegationResolvers.PhraseDIndemnite(p.severance_bucket),
                         DelegationResolvers.CouleurDIndemnite(p.severance_bucket));
-            LigneApercu(go.transform, "il_vous_en_veut", "IL VOUS EN VEUT",
-                        "pendant " + DelegationResolvers.PhraseDeFenetre(p.window_days_band),
+            // `window_days_band` est la durée du VERROU de la charge, pas celle d'une rancune.
+            LigneApercu(go.transform, "impossible_a_reconfier", Lib("Impossible à reconfier"),
+                        DelegationResolvers.PhraseDeFenetre(p.window_days_band),
                         DelegationResolvers.TexteVif);
             // ⚠️ Ces deux lignes sont CONDITIONNELLES dans la maquette (`if successeur` / `if
             // penalite`) : absentes, elles ne laissent pas de ligne vide. Une ligne « — » à leur
@@ -1350,6 +1446,7 @@ namespace MafiaCleanCity.Operational
 
             TextMeshProUGUI u = NouveauTexte(go.transform, "Libelle", libelle, Px(CssApercuLibelle),
                                              DelegationResolvers.Muet, DesignTokens.Current.primaryFont);
+            u.fontStyle = FontStyles.UpperCase;   // .l u{text-transform:uppercase} : un mot servi n'est pas écrit en capitales
             u.characterSpacing = 13f;   // .l u{letter-spacing:.9px} sur 6,5px
             u.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
@@ -1961,9 +2058,9 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireFenetre(b))
             {
-                case Fenetre.Short:    return "court";
-                case Fenetre.Standard: return "normal";
-                case Fenetre.Extended: return "long";
+                case Fenetre.Short:    return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "SHORT", "pendant peu");
+                case Fenetre.Standard: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "STANDARD", "pendant un temps");
+                case Fenetre.Extended: return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "fenetre", "EXTENDED", "pendant long");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeFenetre");
             }
         }
