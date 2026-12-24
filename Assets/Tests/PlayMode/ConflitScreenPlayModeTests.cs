@@ -325,7 +325,7 @@ namespace MafiaCleanCity.Operational.Tests
             yield return null;
 
             Assert.AreEqual(0, ecran.MuscleLieutenants.Count);
-            CollectionAssert.Contains(ecran.RenderedTexts, MafiaCleanCity.Tests.ValeurAttendue.Cle("conflit.bloc.le_coup_de_ce_soir", "Le prochain coup"));   // table 80 : clé gardée, valeur réécrite
+            CollectionAssert.Contains(ecran.RenderedTexts, MafiaCleanCity.Tests.ValeurAttendue.Cle("plus.entree.le_conflit", "Le conflit"));   // le titre est le mot du menu (nommer-pareil §5, ㉙)
             CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("conflit", "bloc", "Aucun de vos lieutenants n’est du genre Gros bras."));
             Assert.IsNull(GameObject.Find("LEnvoyerCeSoir"), "sans gros bras, aucun bouton d'envoi");
             // `TryGetComponent`, pas `GetComponent == null` sous NUnit : dans l'éditeur, un composant absent rend un « faux null ».
