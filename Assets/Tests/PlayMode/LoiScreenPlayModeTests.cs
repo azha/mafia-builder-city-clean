@@ -400,7 +400,7 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.Contains(ecran.RenderedTexts, "cabinet", "tag de tier absent (boutique)");
             CollectionAssert.Contains(ecran.RenderedTexts, "libre", "état de rétention absent");
             CollectionAssert.Contains(ecran.RenderedTexts, "0 affaire en cours", "compte d'affaires absent");
-            CollectionAssert.Contains(ecran.RenderedTexts, "METTRE SOUS RÉTENTION", "bouton de rétention absent");
+            CollectionAssert.Contains(ecran.RenderedTexts, "METTRE SOUS CONTRAT", "bouton de rétention absent");
         }
 
         [UnityTest]
@@ -422,8 +422,8 @@ namespace MafiaCleanCity.Operational.Tests
             ecran.RendrePourTest(Etat(roster: new[] { Avocat(tier: "corruption_pipeline", retainer: true) }));
             yield return null;
 
-            CollectionAssert.Contains(ecran.RenderedTexts, "filière", "tag de tier absent (corruption_pipeline)");
-            CollectionAssert.Contains(ecran.RenderedTexts, "sous rétention", "état de rétention absent");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("loi", "bloc", "filière"), "tag de tier absent (corruption_pipeline)");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.Cle("loi.bloc.sous_retention", "sous contrat"), "état de rétention absent");
             CollectionAssert.Contains(ecran.RenderedTexts, "LIBÉRER", "bouton de libération absent");
         }
 
@@ -1053,6 +1053,100 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(limite[0].transform.GetSiblingIndex(), existante[0].transform.GetSiblingIndex(), "APRÈS la phrase existante");
         }
 
+        // ═══ « Plaider coûte » L2a (bande `pleaDisclosure`, champ `plea_disclosure_seen`). NON joués. ═══════════════════════════════════
+
+        private const string CleAvert = "loi.bloc.s_il_plaide_il_livre_tout_ce_qu_il_sait_encore";
+        private const string Avertissement = "Avertissement servi.";
+        private const string AveuDit = "Aveu servi.";
+
+        private static string Plaidable(string id, string bande) => "{\"caseId\":\"" + id + "\",\"daysRemaining\":3,\"leak\":\"low\",\"pleaOffer\":\"offered\""
+            + (bande == null ? "" : ",\"pleaDisclosure\":\"" + bande + "\"") + ClesDuCommis + "}";
+
+        private static void ServirLesMotsDeLAveu() => MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            { { "loi.prevenu.courier", "Un coursier" }, { "hl.outcome.legal_case.executed", Arrangement },
+              { CleAvert, Avertissement }, { "hl.outcome.legal_case.executed_full", AveuDit } });
+
+        private string Legende(string caseId) => Trouver(Plaidoyer(caseId).transform, "Legende").GetComponent<TMPro.TextMeshProUGUI>().text;
+
+        /// <summary>Rend une affaire à cette bande (null : back d'avant le lot), plaide, et rend le corps reçu et la phrase d'issue.</summary>
+        private IEnumerator PlaideALaBande(string bande, string sousTexte, string corpsAttendu, string issue)
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLAveu();
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(Plaidable("c1", bande), "")));
+            yield return null;
+            routes[Plaidee("c1")] = (200, Panneau("", ""));
+            Assert.AreEqual(sousTexte, Legende("c1"), "la phrase sous le geste, AVANT l'appui");
+
+            Plaidoyer("c1").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            yield return null;
+
+            Assert.AreEqual(1, Recus(Plaidee("c1")).Count);
+            Assert.AreEqual(corpsAttendu, Recus(Plaidee("c1"))[0].corps);
+            Assert.AreEqual(issue, ecran.PhraseDuResultat);
+        }
+
+        [UnityTest]
+        public IEnumerator PD1_BandeFull_LAvertissementRemplaceLaPhrase_LeChampPart_LIssueDitLAveu() =>
+            PlaideALaBande("full", Avertissement, "{\"plea_disclosure_seen\":\"full\"}", AveuDit);
+
+        [UnityTest]
+        public IEnumerator PD2_BandeNone_LaPhraseDAvant_LeChampDitNone() =>
+            PlaideALaBande("none", "il plaide, et c’est fini", "{\"plea_disclosure_seen\":\"none\"}", Arrangement);
+
+        [UnityTest]
+        public IEnumerator PD3_BandeAbsente_LaPhraseDAvant_LeChampEstOmisDuCorps() =>
+            PlaideALaBande(null, "il plaide, et c’est fini", "{}", Arrangement);
+
+        /// <summary>409 : relire, montrer le texte à jour, exiger un NOUVEL appui long — aucun renvoi, clé neuve. L'appui court garde l'avertissement.</summary>
+        [UnityTest]
+        public IEnumerator PD4_Refus409_RelectureEtNouvelAppui_SansRenvoiAutomatique()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLAveu();
+            ecran.RendrePourTest(LoiClient.LirePanneau(Panneau(Plaidable("c1", "none"), "")));
+            yield return null;
+            routes[Plaidee("c1")] = (409, Refus("RESOURCE_STATE_CONFLICT", "error.resource.state_conflict"));
+            routes[Relecture] = (200, Panneau(Plaidable("c1", "full"), ""));
+
+            Plaidoyer("c1").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return null;
+            Assert.AreEqual(1, Recus(Plaidee("c1")).Count, "aucun renvoi automatique");
+            Assert.AreEqual(Avertissement, Legende("c1"), "le texte à jour");
+
+            Plaidoyer("c1").SimulateShortTap();
+            yield return null;
+            Assert.AreEqual(Avertissement + "\nappui long", Legende("c1"), "l'avertissement reste à l'écran");
+            Assert.AreEqual(1, Recus(Plaidee("c1")).Count);
+
+            routes[Plaidee("c1")] = (200, Panneau("", ""));
+            Plaidoyer("c1").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            var envois = Recus(Plaidee("c1"));
+            Assert.AreEqual(2, envois.Count);
+            Assert.AreEqual("{\"plea_disclosure_seen\":\"full\"}", envois[1].corps);
+            Assert.AreNotEqual(envois[0].cle, envois[1].cle, "même clé après un 409 : le back rejouerait le refus, ou dirait le conflit de clé");
+        }
+
+        /// <summary>La valeur envoyée est celle AFFICHÉE : la donnée qui change sans nouveau rendu ne change pas l'envoi.</summary>
+        [UnityTest]
+        public IEnumerator PD5_LaValeurEnvoyeeEstCelleAffichee()
+        {
+            LoiScreenController ecran = MonterSurServeur();
+            ServirLesMotsDeLAveu();
+            GetLegalResponseDto dto = LoiClient.LirePanneau(Panneau(Plaidable("c1", "none"), ""));
+            ecran.RendrePourTest(dto);
+            yield return null;
+            routes[Plaidee("c1")] = (200, Panneau("", ""));
+            dto.activeCases[0].pleaDisclosure = "full";
+
+            Plaidoyer("c1").SimulateCompletedLongPress();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreEqual("{\"plea_disclosure_seen\":\"none\"}", Recus(Plaidee("c1"))[0].corps);
+        }
+
         // ═══ PC — « faire classer » (design plaider §4). NON joués. ═════════════
 
         private const string ClasseeServie = "Classée servie.";
@@ -1442,7 +1536,7 @@ namespace MafiaCleanCity.Operational.Tests
         public void EcranLoiR1_TierLabelCourt_CouvreLesDeuxValeursMesurees()
         {
             Assert.AreEqual("cabinet", LoiResolvers.TierLabelCourt("boutique"));
-            Assert.AreEqual("filière", LoiResolvers.TierLabelCourt("corruption_pipeline"));
+            Assert.AreEqual(ValeurAttendue.De("loi", "bloc", "filière"), LoiResolvers.TierLabelCourt("corruption_pipeline"));
         }
 
         [Test]
@@ -1458,15 +1552,15 @@ namespace MafiaCleanCity.Operational.Tests
         [Test]
         public void EcranLoiR3_TexteRetainer_CouvreLesDeuxValeurs()
         {
-            Assert.AreEqual("sous rétention", LoiResolvers.TexteRetainer(true));
+            Assert.AreEqual("sous contrat", LoiResolvers.TexteRetainer(true));
             Assert.AreEqual("libre", LoiResolvers.TexteRetainer(false));
         }
 
         [Test]
         public void EcranLoiR4_TexteBoutonRetainer_CouvreLesDeuxValeurs()
         {
-            Assert.AreEqual("LIBÉRER", LoiResolvers.TexteBoutonRetainer(true));
-            Assert.AreEqual("METTRE SOUS RÉTENTION", LoiResolvers.TexteBoutonRetainer(false));
+            Assert.AreEqual("LIBÉRER", LoiResolvers.MotDuBoutonRetainer(true));
+            Assert.AreEqual("METTRE SOUS CONTRAT", LoiResolvers.MotDuBoutonRetainer(false));
         }
     
         // ═══ TD-823 — la voix du lieutenant (`.pl-dit`), f2 11/11, design BACK-2 dette/b2 @949e5613 §6.2 ═══════════════════════
