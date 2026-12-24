@@ -223,11 +223,12 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        /// <summary>`POST /v1/me/legal/cases/:id/plea` — faire plaider : l'affaire se clôt. 200 = le panneau (forme de `GetLegal`).</summary>
+        /// <summary>`POST /v1/me/legal/cases/:id/plea` — faire plaider : l'affaire se clôt. 200 = le panneau (forme de `GetLegal`).
+        /// Sans bande vue, le corps est `{}` : le champ `plea_disclosure_seen` n'y figure pas du tout.</summary>
         public IEnumerator PostLegalCasesPlea(string bearer, string id, PostLegalCasesPleaBody corps,
                                      Action<PostLegalCasesPleaResponseDto> onOk, Action<long, string> onErr)
         {
-            string json = corps != null ? JsonUtility.ToJson(corps) : "{}";
+            string json = corps == null || string.IsNullOrEmpty(corps.plea_disclosure_seen) ? "{}" : JsonUtility.ToJson(corps);
             using (var req = new UnityWebRequest(BaseUrl.TrimEnd('/') + "/v1/me/legal/cases/" + UnityWebRequest.EscapeURL(id) + "/plea", "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));

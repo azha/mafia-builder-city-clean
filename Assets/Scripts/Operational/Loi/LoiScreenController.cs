@@ -665,7 +665,7 @@ namespace MafiaCleanCity.Operational
             // Back d'avant le lot (`defendantI18n.key` vide) : il ne dit ni qui défend ni n'accepte de « Confier » — ni ligne ni bouton.
             if (!string.IsNullOrEmpty(affaire.defendantI18n?.key)) RendreLaDefense(bloc.transform, affaire, roster);
             // « Faire plaider » ne dépend que de la bande servie ; bande absente (back plus ancien) ⇒ pas de geste.
-            if (affaire.pleaOffer == "offered") BoutonPlaider(bloc.transform, affaire.caseId);
+            if (affaire.pleaOffer == "offered") BoutonPlaider(bloc.transform, affaire);
             // « Faire classer » DÉBITE : la bande ouvre le geste, et il ne s'offre pas sans son montant.
             if (affaire.payoffOffer == "offered" && Argent.Servi(affaire.PrixDuClassementCents) != null)
                 BoutonClasser(bloc.transform, affaire);
@@ -698,8 +698,28 @@ namespace MafiaCleanCity.Operational
 
         // ═══ Le geste « Confier l'affaire » (`POST .../cases/:id/lawyer`) ═══════════════════════════════════════════════════════════
 
-        private void BoutonPlaider(Transform parent, string caseId) => BoutonIrreversible(parent, "BoutonPlaider",
-            Libelle.De("loi", "bouton", "LE FAIRE PLAIDER"), Libelle.De("loi", "bloc", "il plaide, et c’est fini"), () => Plaider(caseId));
+        /// <summary>« Plaider coûte » L2a : bande `full` ⇒ l'avertissement REMPLACE « il plaide, et c’est fini » sous le geste. La bande renvoyée
+        /// (`vue`) est figée ICI, au rendu, avec la phrase montrée — jamais relue à l'envoi ; `full` seulement si la phrase est à l'écran.
+        /// Bande absente ou hors domaine ⇒ rien n'est renvoyé.</summary>
+        private void BoutonPlaider(Transform parent, LegalCaseDto affaire)
+        {
+            string caseId = affaire.caseId, sousTexte = null, vue = null;
+            bool avertit = false;
+            if (affaire.pleaDisclosure == BandeFull)
+            {
+                sousTexte = Libelle.Gabarit("loi.bloc.s_il_plaide_il_livre_tout_ce_qu_il_sait_encore",
+                    "S\u2019il plaide, il livre à la police tout ce qu\u2019il sait encore, à commencer par l\u2019endroit d\u2019où il travaillait.");
+                avertit = !string.IsNullOrWhiteSpace(sousTexte);
+                if (avertit) vue = BandeFull;
+            }
+            else if (affaire.pleaDisclosure == BandeNone) vue = BandeNone;
+            if (!avertit) sousTexte = Libelle.De("loi", "bloc", "il plaide, et c’est fini");
+            BoutonIrreversible(parent, "BoutonPlaider", Libelle.De("loi", "bouton", "LE FAIRE PLAIDER"), sousTexte,
+                () => Plaider(caseId, vue), garderLeSousTexte: avertit);
+        }
+
+        // Les deux valeurs de `pleaDisclosure` / `plea_disclosure_seen`.
+        private const string BandeFull = "full", BandeNone = "none";
 
         private void BoutonClasser(Transform parent, LegalCaseDto affaire)
         {
@@ -710,8 +730,9 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Un geste irréversible de la ligne : un APPUI LONG (`LongPressButton`), jamais un `Button`. Un appui court n'envoie rien et dit
-        /// « appui long » en légende.</summary>
-        private void BoutonIrreversible(Transform parent, string nom, string texte, string sousTexte, System.Action geste)
+        /// « appui long » en légende — sous le sous-texte, qui reste, quand c'est un avertissement (`garderLeSousTexte`).</summary>
+        private void BoutonIrreversible(Transform parent, string nom, string texte, string sousTexte, System.Action geste,
+                                        bool garderLeSousTexte = false)
         {
             GameObject bouton = NouveauUI(nom, parent);
             AjouterFond(bouton, DesignTokens.Current.surfaceRaised).raycastTarget = true;
@@ -737,7 +758,8 @@ namespace MafiaCleanCity.Operational
             appui.OnLongPressCompleted += geste;
             appui.OnShortTap += () =>
             {
-                legende.text = Libelle.De("revue", "bloc", "appui long");
+                string indice = Libelle.De("revue", "bloc", "appui long");
+                legende.text = garderLeSousTexte ? sousTexte + "\n" + indice : indice;
                 TrackText(legende.text);
             };
         }
@@ -772,10 +794,11 @@ namespace MafiaCleanCity.Operational
         public string PhraseDuResultat { get; private set; }
         public bool DernierPlaidoyerOk { get; private set; }
 
-        public void Plaider(string caseId) => StartCoroutine(PlaiderEtRecharger(caseId));
+        public void Plaider(string caseId, string bandeVue) => StartCoroutine(PlaiderEtRecharger(caseId, bandeVue));
 
-        /// <summary>Crochet de test : awaitable, contrairement à `Plaider()`.</summary>
-        public IEnumerator PlaiderEtRecharger(string caseId)
+        /// <summary>Crochet de test : awaitable, contrairement à `Plaider()`. `bandeVue` = ce qui était à l'écran à l'appui (null ⇒ champ omis).
+        /// Sur 409 : relecture, texte à jour, nouvel appui long exigé ; aucun renvoi, et la clé d'idempotence est neuve à chaque envoi.</summary>
+        public IEnumerator PlaiderEtRecharger(string caseId, string bandeVue)
         {
             if (!PrendreLeVerrou()) yield break;
             try
@@ -783,7 +806,7 @@ namespace MafiaCleanCity.Operational
                 DernierPlaidoyerOk = false;
                 string erreur = null;
                 PostLegalCasesPleaResponseDto rep = null;
-                yield return client.PostLegalCasesPlea(token, caseId, new PostLegalCasesPleaBody(),
+                yield return client.PostLegalCasesPlea(token, caseId, new PostLegalCasesPleaBody { plea_disclosure_seen = bandeVue },
                     dto => rep = dto,
                     (code, msg) => erreur = $"{code}: {msg}");
                 if (erreur != null)
@@ -794,8 +817,12 @@ namespace MafiaCleanCity.Operational
                 }
                 DernierPlaidoyerOk = true;
                 DerniereErreur = null;
-                PhraseDuResultat = Libelle.Gabarit("hl.outcome.legal_case.executed",
-                    "L\u2019avocat a négocié un arrangement. L\u2019affaire se solde à moindre peine.");
+                if (bandeVue == BandeFull)
+                    PhraseDuResultat = Libelle.Gabarit("hl.outcome.legal_case.executed_full",
+                        "Il a plaidé, et il a tout dit à la police. L\u2019affaire est close.");
+                else
+                    PhraseDuResultat = Libelle.Gabarit("hl.outcome.legal_case.executed",
+                        "L\u2019avocat a négocié un arrangement. L\u2019affaire se solde à moindre peine.");
                 Adopter(rep.activeCases, rep.lawyerRoster, rep.PrixParPalierCents, rep.speaker);
                 yield return null;   // les anciennes lignes ne sont détruites qu'en fin de frame
                 DefilerJusqua((RectTransform)erreurRoot);
