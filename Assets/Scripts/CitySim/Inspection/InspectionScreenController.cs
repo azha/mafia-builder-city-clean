@@ -349,7 +349,7 @@ namespace MafiaCleanCity.CitySim.Inspection
             if (DernierRapport != null)
             {
                 prixRangee.SetActive(true);
-                prixTexte.text = DernierRapport.cost_resolved.ToString();
+                prixTexte.text = Argent.Montant(DernierRapport.cost_resolved, Argent.LocaleCourante);   // des dollars entiers, jamais des centimes
                 prixNote.text = Libelle.De("inspection", "bloc", "annoncé par le serveur — rien n’est débité aujourd’hui");
             }
             else if (DerniereErreurDepot != null)

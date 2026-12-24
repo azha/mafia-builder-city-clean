@@ -831,8 +831,10 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual("GENUINE_REPORT", ecran.DernierRapport.entry_type, "le type déposé revient tel quel");
             Assert.Greater(ecran.DernierRapport.cost_resolved, 0, "le prix est SERVI (50 mesuré), jamais deviné");
             Assert.IsFalse(ecran.DernierRapport.backlash_triggered, "un signalement fondé ne retourne jamais la police");
-            StringAssert.Contains(ecran.DernierRapport.cost_resolved.ToString(), ecran.TexteDuPrix,
-                "le prix affiché est celui de la réponse, pas un littéral");
+            // en tête de la ligne, devise comprise (l'espace ferme le montant) ; ordinal : une comparaison culturelle laisserait passer U+202F
+            string prixAttendu = Argent.Montant(ecran.DernierRapport.cost_resolved, Argent.LocaleCourante);
+            Assert.IsTrue(ecran.TexteDuPrix.StartsWith(prixAttendu + " ", System.StringComparison.Ordinal),
+                $"le prix affiché est celui de la réponse, avec sa devise : attendu « {prixAttendu} », lu « {ecran.TexteDuPrix} »");
             Assert.AreEqual("", ecran.TexteDuBaton, "sans retour de bâton, la ligne du bâton reste éteinte");
             Assert.Greater(ecran.RendusEffectues, rendusAvant, "après le dépôt, le registre est relu et redessiné");
         }
