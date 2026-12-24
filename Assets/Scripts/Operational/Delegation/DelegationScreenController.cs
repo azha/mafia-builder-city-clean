@@ -493,25 +493,31 @@ namespace MafiaCleanCity.Operational
             if (!jetonDispo)
             {
                 // m-77 : le titre change AVANT tout le reste — c'est lui qui explique le gris.
-                EcrireTete("Vous avez déjà tranché aujourd’hui",
-                           "On ne redessine pas la maison deux fois dans la même journée.");
+                EcrireTete(Lib("Vous avez déjà tranché aujourd’hui"),
+                           Lib("On ne redessine pas la maison deux fois dans la même journée."));
             }
             else if (confiees > 0)
             {
                 // m-75 : le titre SUIT l'état réel du tableau (generateur-service.py:107-110).
-                EcrireTete("Ce que vous avez confié",
-                           string.Format("{0} charge{1} tenue{1} par quelqu’un d’autre. Vous pouvez les reprendre, à un prix.",
-                                         confiees, confiees > 1 ? "s" : ""));
+                EcrireTete(Lib("Ce que vous avez confié"),
+                           MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.charges_tenues_ailleurs",
+                               "{n, plural, one {# charge tenue par quelqu’un d’autre. Vous pouvez la reprendre, à un prix.} "
+                               + "other {# charges tenues par quelqu’un d’autre. Vous pouvez les reprendre, à un prix.}}",
+                               new System.Collections.Generic.Dictionary<string, string>
+                               { ["n"] = confiees.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
             }
             else
             {
                 // m-73
-                string sous = "Quatre choses. Chacune peut être confiée — et reprise, à un prix.";
-                foreach (TaskCategoryRowDto r in rangs)
-                    if (r != null && r.not_delegable)   // « chacune » serait faux
-                        sous = MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.certaines_peuvent_etre_confiees_et_reprises_a_un_prix",
-                                                                   "Certaines peuvent être confiées — et reprises, à un prix.");
-                EcrireTete("Ce que vous tenez encore vous-même", sous);
+                bool certaines = false;   // « quatre choses peuvent » serait faux
+                foreach (TaskCategoryRowDto r in rangs) certaines |= r != null && r.not_delegable;
+                // Une seule des deux clés est demandée : le repli d'un mot non affiché se compterait.
+                string sous = certaines
+                    ? MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.certaines_peuvent_etre_confiees_et_reprises_a_un_prix",
+                                                          "Certaines peuvent être confiées — et reprises, à un prix.")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.quatre_choses_chacune_peut_etre_confiee_et_reprise_a_un_prix",
+                                                          "Rien encore. Quatre choses peuvent être confiées — et reprises, à un prix.");
+                EcrireTete(Lib("Ce que vous tenez encore vous-même"), sous);
             }
 
             ConstruireJeton(zoneCentrale, jetonDispo);
@@ -527,20 +533,19 @@ namespace MafiaCleanCity.Operational
                 // gouverneur. La phrase ne se dit que si la décision de la session est SERVIE (`taken`) ; sinon, rien.
                 string decisionDuJour = DitDeLaDecisionDuJour(DernierChargement);
                 if (decisionDuJour != null) EcrireDit(pied, decisionDuJour, "", "");
-                ConstruireGeste(pied, "EN CONFIER UNE", "plus de décision aujourd’hui", true, null);
-                ConstruireRien(pied, "Une seule décision de structure par journée", ", confier et reprendre "
-                    + "comprises. Ce n’est pas une limite d’énergie : c’est pour qu’une maison ne se redessine "
-                    + "pas entièrement en un après-midi.");
+                ConstruireGeste(pied, Lib("En confier une"), DecisionDejaPrise(), true, null);
+                ConstruireRien(pied, "", Gras(Lib("{Une seule décision de structure par journée}, confier et reprendre comprises. Ce n’est pas une limite d’énergie\u00a0: c’est pour qu’une maison ne se redessine pas entièrement en un après-midi.")));
                 return;
             }
 
-            EcrireDit(pied, "Tant que vous tenez tout, ", "rien ne se fait sans vous",
-                      " — et rien ne se fait pendant que vous dormez.");
+            EcrireDitServi(pied, MafiaCleanCity.I18n.Libelle.Gabarit(
+                "delegation.bloc.tant_que_vous_tenez_tout_rien_ne_se_fait_sans_vous_et_rien_ne_se_fait_pendant_que_vous_dormez",
+                "Tant que vous tenez les quatre charges, {c’est à vous de trancher}."));
 
             TaskCategoryRowDto prete = PremierePrete(rangs);
             if (prete != null)
             {
-                ConstruireGeste(pied, "EN CONFIER UNE", "vous ne la ferez plus vous-même", false,
+                ConstruireGeste(pied, Lib("En confier une"), Lib("vous ne la ferez plus vous-même"), false,
                                 () => AllerA(EtatEcran.Confier, prete.category_key));
             }
             else
@@ -548,7 +553,7 @@ namespace MafiaCleanCity.Operational
                 // Le style ÉTEINT existe déjà dans la planche (m-77) : on le réemploie pour un
                 // refus DIFFÉRENT, et on écrit lequel — un bouton gris sans raison est pire qu'un
                 // bouton absent.
-                ConstruireGeste(pied, "EN CONFIER UNE", "aucune n’est encore prête", true, null);
+                ConstruireGeste(pied, Lib("En confier une"), Lib("aucune n’est encore prête"), true, null);
             }
 
             if (refusAffiche != null) ConstruireRien(pied, "", refusAffiche);   // ㉜ lot 3 : la phrase servie, sans « Refusé : » en dur
@@ -558,8 +563,8 @@ namespace MafiaCleanCity.Operational
 
         private void RendreConfier(TaskCategoryRowDto[] rangs)
         {
-            EcrireTete("Confier une de vos charges",
-                       "Vous ne la ferez plus. Quelqu’un d’autre la fera, à sa façon.");
+            EcrireTete(Lib("Confier une de vos charges"),
+                       Lib("Vous ne la ferez plus. Quelqu’un d’autre la fera, à sa façon."));
 
             ConstruireJeton(zoneCentrale, JetonDisponible);
             foreach (TaskCategoryRowDto r in rangs) ConstruirePlaqueDeCharge(zoneCentrale, r, true);
@@ -570,23 +575,23 @@ namespace MafiaCleanCity.Operational
             if (candidat == null)
             {
                 // Le kit de départ en donne deux ; zéro reste possible et se dit.
-                EcrireDit(pied, "", "Personne à qui la confier", " — la maison n’a aucun lieutenant.");
-                ConstruireGeste(pied, "LA LUI CONFIER", "aucun candidat", true, null);
+                EcrireDitServi(pied, Lib("{Personne à qui la confier} — la maison n’a aucun lieutenant."));
+                ConstruireGeste(pied, Lib("La lui confier"), Lib("aucun candidat"), true, null);
                 return;
             }
 
             // La réplique de la maquette est de Salvatore ; le NOM vient du roster réel, jamais
             // d'un personnage écrit en dur. Toucher la réplique fait défiler les candidats — c'est
             // le seul choix de lieutenant que la planche laisse la place d'exprimer.
-            string nomCharge = visee != null ? LibelleDeCharge(visee.category_key).ToLowerInvariant() : "cette charge";
-            EcrireDit(pied, "", candidat.name + " :",
-                      " « Donnez-moi " + nomCharge + ". Je m’en occupe, et vous ne verrez plus passer "
-                      + "les commandes. »   ▸ un autre",
-                      () => { candidatIndex++; AppliquerEtat(DernierChargement); });
+            EcrireDitNomme(pied, MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.donnez_moi_charge_je_m_en_occupe",
+                    "{nom}\u00a0: «\u00a0Donnez-moi {charge}. Je m’en occupe, et vous ne verrez plus passer les commandes.\u00a0»   ▸ un autre",
+                    new System.Collections.Generic.Dictionary<string, string>
+                    { ["nom"] = candidat.name, ["charge"] = ChargeDansLaPhrase(visee) }),
+                () => { candidatIndex++; AppliquerEtat(DernierChargement); });
 
             bool possible = visee != null && EstPrete(visee) && JetonDisponible && CodeServi(visee) && !visee.promotion_lock;
-            ConstruireGeste(pied, "LA LUI CONFIER",
-                            possible ? "c’est votre décision du jour" : RaisonDuRefus(visee),
+            ConstruireGeste(pied, Lib("La lui confier"),
+                            possible ? VotreDecisionDuJour() : RaisonDuRefus(visee),
                             !possible,
                             possible ? (System.Action)(() => StartCoroutine(Confier(visee, candidat))) : null);
 
@@ -598,31 +603,32 @@ namespace MafiaCleanCity.Operational
         private void RendreReprendre(TaskCategoryRowDto[] rangs)
         {
             TaskCategoryRowDto visee = Trouver(rangs, cleVisee);
-            string nom = visee != null ? LibelleDeCharge(visee.category_key) : "cette charge";
-            EcrireTete("Reprendre " + nom.ToLowerInvariant(),
-                       "Voilà ce que ça coûterait. On vous le dit avant, pas après.");
+            EcrireTete(Lib("Reprendre ") + ChargeDansLaPhrase(visee),
+                       Lib("Voilà ce que ça coûterait. On vous le dit avant, pas après."));
 
             if (visee != null) ConstruirePlaqueDeCharge(zoneCentrale, visee, false);
 
             ConstruirePaveDesRegles(zoneCentrale);   // AVANT l'aperçu : la conséquence sans retour reste dans l'écran
             if (apercuCourant != null) ConstruireApercu(zoneCentrale, apercuCourant);
-            else ConstruireNote(zoneCentrale, refusAffiche ?? "On demande ce que ça coûterait…");   // ㉜ lot 3 : le refus en mots
+            else ConstruireNote(zoneCentrale, refusAffiche ?? Lib("On demande ce que ça coûterait…"));   // ㉜ lot 3 : le refus en mots
 
             ConstruireNote(zoneCentrale,
-                "Ceci est un avertissement, pas un mur : le jeu vous laissera le faire.");
+                Lib("Ceci est un avertissement, pas un mur\u00a0: le jeu vous laissera le faire."));
 
-            EcrireDit(pied, "", NomDuLieutenant(visee) + " :",
-                      " « Vous pouvez la reprendre. Il ne le prendra pas bien, et ce qu’il savait faire, "
-                      + "vous devrez le réapprendre. »");
+            EcrireDitNomme(pied, MafiaCleanCity.I18n.Libelle.Gabarit(
+                "delegation.bloc.vous_pouvez_la_reprendre_il_ne_le_prendra_pas_bien_et_ce_qu_il_savait_faire_vous_devrez_le_reapprendre",
+                "{nom}\u00a0: «\u00a0Vous pouvez la reprendre. Ce sera mal pris, et tout ce qui s’y était appris, il faudra le réapprendre.\u00a0»",
+                new System.Collections.Generic.Dictionary<string, string> { ["nom"] = NomDuLieutenant(visee) }));
 
             bool verrou = visee != null && visee.promotion_lock;
             bool attente = apercuEnCours || EtatDesRegles == LectureDesRegles.EnCours;
             bool possible = visee != null && visee.delegation_state != "SELF" && JetonDisponible && CodeServi(visee) && !verrou && !attente;
-            string precision = "plus de décision aujourd’hui";
-            if (possible) precision = "c’est votre décision du jour";
+            string precision;
+            if (possible) precision = VotreDecisionDuJour();
             else if (verrou && JetonDisponible) precision = PhraseDeRaison("promotion_lock_active");
             else if (attente && JetonDisponible) precision = Lib("On demande ce que ça coûterait…");
-            ConstruireGeste(pied, "LA REPRENDRE QUAND MÊME", precision, !possible,
+            else precision = DecisionDejaPrise();
+            ConstruireGeste(pied, Lib("La reprendre quand même"), precision, !possible,
                             possible ? (System.Action)(() => StartCoroutine(Reprendre(visee))) : null);
         }
 
@@ -943,9 +949,9 @@ namespace MafiaCleanCity.Operational
 
         private string RaisonDuRefus(TaskCategoryRowDto visee)
         {
-            if (!JetonDisponible) return "plus de décision aujourd’hui";
-            if (visee == null) return "aucune charge visée";
-            if (visee.delegation_state != "SELF") return "déjà confiée";
+            if (!JetonDisponible) return DecisionDejaPrise();
+            if (visee == null) return Lib("aucune charge visée");
+            if (visee.delegation_state != "SELF") return Lib("déjà confiée");
             if (visee.not_delegable) return Lib("vous la faites");   // avant le verrou : lui passera, pas ceci
             if (visee.promotion_lock) return PhraseDeRaison("promotion_lock_active");   // ㉜ lot 3b : le verrou, dit AVANT l'appui
             return DelegationResolvers.PhraseDeMaitrise(visee.mastery_bucket);
@@ -963,13 +969,23 @@ namespace MafiaCleanCity.Operational
         /// UUID à un joueur, et on n'invente jamais un nom qu'aucune route n'a servi.</summary>
         private string NomDuLieutenant(TaskCategoryRowDto r)
         {
-            if (r == null || string.IsNullOrEmpty(r.delegated_lieutenant_ref)) return "Quelqu’un";
+            if (r == null || string.IsNullOrEmpty(r.delegated_lieutenant_ref)) return Lib("Quelqu’un");
             LieutenantRowDto[] l = DernierRoster != null ? DernierRoster.lieutenants : null;
             if (l != null)
                 foreach (LieutenantRowDto x in l)
                     if (x != null && x.lieutenant_id == r.delegated_lieutenant_ref) return x.name;
-            return "Quelqu’un";
+            return Lib("Quelqu’un");
         }
+
+        private static string DecisionDejaPrise() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.plus_de_decision_aujourd_hui", "décision de structure déjà prise");
+
+        private static string VotreDecisionDuJour() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.c_est_votre_decision_du_jour", "votre décision de structure du jour");
+
+        /// <summary>La charge visée au milieu d'une phrase : la famille servie, jamais un titre mis en minuscules.</summary>
+        private static string ChargeDansLaPhrase(TaskCategoryRowDto visee) =>
+            (visee != null ? ChargeEnPhrase(visee.category_key) : null) ?? Lib("cette charge");
 
         private static string LibelleDeCharge(string cle) => DelegationCatalogue.LibellePour(cle);
 
@@ -1208,7 +1224,8 @@ namespace MafiaCleanCity.Operational
             bord.raycastTarget = false;
 
             TextMeshProUGUI titre = NouveauTexte(go.transform, "Phrase",
-                disponible ? "Une décision de structure aujourd’hui" : "Décision déjà prise aujourd’hui",
+                disponible ? Lib("Une décision de structure aujourd’hui")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.decision_deja_prise_aujourd_hui", "Décision de structure déjà prise"),
                 Px(CssJetonTitre),
                 disponible ? DelegationResolvers.Or : DelegationResolvers.JetonEncreUse,
                 DesignTokens.Current.primaryFont);
@@ -1220,7 +1237,7 @@ namespace MafiaCleanCity.Operational
             leTitre.flexibleWidth = 1f;
 
             TextMeshProUGUI sous = NouveauTexte(go.transform, "Precision",
-                disponible ? "confier ou reprendre — pas les deux" : "la prochaine sera pour demain",
+                disponible ? Lib("confier ou reprendre — pas les deux") : Lib("la prochaine sera pour demain"),
                 Px(CssJetonSous), DelegationResolvers.OrMuet, DesignTokens.Current.primaryFont);
             sous.alignment = TextAlignmentOptions.Right;
             // `.sv-jeton i{flex:none;max-width:52%}` — sa largeur NATURELLE, plafonnée à 52 % du contenu du jeton, et jamais
@@ -1417,13 +1434,15 @@ namespace MafiaCleanCity.Operational
             h4.fontStyle = FontStyles.Bold;
             h4.margin = new Vector4(0f, 0f, 0f, Px(CssApercuTitreBas));
 
-            LigneApercu(go.transform, "ce_qu_il_a_appris", "CE QU’IL A APPRIS",
+            LigneApercu(go.transform, "ce_qu_il_a_appris",
+                        MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.ce_qu_il_a_appris", "Ce qui a été appris"),
                         DelegationResolvers.PhraseDeChute(p.drop_bucket),
                         DelegationResolvers.CouleurDeChute(p.drop_bucket));
-            LigneApercu(go.transform, "pour_tout_regagner", "POUR TOUT REGAGNER",
+            LigneApercu(go.transform, "pour_tout_regagner", Lib("Pour tout regagner"),
                         DelegationResolvers.PhraseDeRecuperation(p.recovery_bucket),
                         DelegationResolvers.TexteVif);
-            LigneApercu(go.transform, "ce_qu_on_lui_doit", "CE QU’ON LUI DOIT",
+            LigneApercu(go.transform, "ce_qu_on_lui_doit",
+                        MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.ce_qu_on_lui_doit", "L’indemnité"),
                         DelegationResolvers.PhraseDIndemnite(p.severance_bucket),
                         DelegationResolvers.CouleurDIndemnite(p.severance_bucket));
             // `window_days_band` est la durée du VERROU de la charge, pas celle d'une rancune.
@@ -1434,9 +1453,14 @@ namespace MafiaCleanCity.Operational
             // penalite`) : absentes, elles ne laissent pas de ligne vide. Une ligne « — » à leur
             // place ferait croire à une valeur nulle là où il n'y a pas de sujet.
             if (!string.IsNullOrEmpty(p.suspended_successor_key))
-                LigneApercu(go.transform, "celui_qu_il_formait", "CELUI QU’IL FORMAIT", "s’arrête aussi", DelegationResolvers.Rouge);
+                LigneApercu(go.transform, "celui_qu_il_formait",
+                            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.celui_qu_il_formait", "Sa relève"),
+                            Lib("s’arrête aussi"), DelegationResolvers.Rouge);
             if (p.re_delegation_penalty)
-                LigneApercu(go.transform, "si_vous_reconfiez_plus_tard", "SI VOUS RECONFIEZ PLUS TARD", "ça coûtera plus", DelegationResolvers.Rouge);
+                LigneApercu(go.transform, "si_vous_reconfiez_plus_tard",
+                            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.si_vous_reconfiez_plus_tard", "Déjà reprise une fois"),
+                            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.ca_coutera_plus", "ça coûte plus"),
+                            DelegationResolvers.Rouge);
         }
 
         /// <summary>`.sv-apercu .l{display:flex;justify-content:space-between;padding:4.5px 0;
@@ -1507,6 +1531,26 @@ namespace MafiaCleanCity.Operational
             if (action != null) RendreCliquable(go, action);
         }
 
+        /// <summary>Le gras est porté par les `{…}` de la phrase SERVIE, dans chaque langue. Sans accolade, aucun gras.</summary>
+        private void EcrireDitServi(Transform parent, string phrase)
+        {
+            int o = phrase.IndexOf('{');
+            int f = o < 0 ? -1 : phrase.IndexOf('}', o);
+            if (f < 0) EcrireDit(parent, phrase, "", "");
+            else EcrireDit(parent, phrase.Substring(0, o), phrase.Substring(o + 1, f - o - 1), phrase.Substring(f + 1));
+        }
+
+        /// <summary>Une réplique « Nom : « … » » : le gras s'arrête à la première guillemet ouvrante (« ou “), la ponctuation
+        /// venant de la langue servie (les cinq lignes de `CarnetScreenController.MettreEnForme`, qui est privé).</summary>
+        private void EcrireDitNomme(Transform parent, string phrase, System.Action action = null)
+        {
+            int g = phrase.IndexOfAny(new[] { '«', '\u201C' });
+            if (g <= 0) EcrireDit(parent, phrase, "", "", action);
+            else EcrireDit(parent, "", phrase.Substring(0, g).TrimEnd(), " " + phrase.Substring(g), action);
+        }
+
+        private static string Gras(string phrase) => phrase.Replace("{", "<b>").Replace("}", "</b>");
+
         /// <summary>`.sv-geste` — le grand bouton d'action, et son style `.mort`.</summary>
         private void ConstruireGeste(Transform parent, string libelle, string precision,
                                      bool mort, System.Action action)
@@ -1527,7 +1571,7 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI t = NouveauTexte(go.transform, "Libelle", libelle, Px(CssGeste),
                 mort ? DelegationResolvers.JetonEncreUse : DelegationResolvers.Or,
                 DesignTokens.Current.primaryFont);
-            t.fontStyle = FontStyles.Bold;
+            t.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // les capitales par le style : le mot servi est en casse normale
             t.characterSpacing = 7f;    // .sv-geste{letter-spacing:.7px} sur 9,5px
             t.GetComponent<LayoutElement>().flexibleWidth = 1f;
 
@@ -1757,11 +1801,7 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Item 0.6 — les littéraux STATIQUES passent par `delegation.bloc.<slug>`,
-        /// repli sur le littéral (affichage byte-identique tant que la clé n'est pas servie).
-        /// ⚠️ CET ÉCRAN N'EN PORTE QUE DEUX, pas dix-huit. Mon outil comptait les NOMS DE
-        /// GAMEOBJECT passés en argument (`NouveauTexte(parent, "Titre", texte, …)`) et les
-        /// balises de texte riche. Une regex ne peut pas trancher : l'ordre des arguments
-        /// diffère d'un contrôleur à l'autre, donc « le texte » n'a pas de position fiable.</summary>
+        /// repli sur le littéral (affichage byte-identique tant que la clé n'est pas servie).</summary>
         private static string Lib(string litteral) =>
             MafiaCleanCity.I18n.Libelle.De("delegation", "bloc", litteral);
 

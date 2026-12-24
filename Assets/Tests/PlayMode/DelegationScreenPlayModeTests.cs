@@ -631,7 +631,7 @@ namespace MafiaCleanCity.Operational.Tests
             string tout = TexteDeLEcran();
             Assert.IsFalse(tout.Contains("ce matin"), "« ce matin » n'a aucune source");
             Assert.IsFalse(tout.Contains("Vous avez déjà confié"), "aucune décision servie : on n'affirme pas qu'une charge a été confiée");
-            StringAssert.Contains("plus de décision aujourd’hui", tout, "contrôle positif : c'est bien l'état du cadre 77");
+            Assert.AreEqual("décision de structure déjà prise", Precision(), "contrôle positif : c'est bien l'état du cadre 77");
         }
 
         // ═══ « Reprendre » et les règles maison (TD-2148) ═════════════════════════════════════
@@ -1104,7 +1104,7 @@ namespace MafiaCleanCity.Operational.Tests
 
             string tout = TexteDeLEcran();
             StringAssert.Contains("Vous avez déjà tranché aujourd’hui", tout);
-            StringAssert.Contains("plus de décision aujourd’hui", tout,
+            Assert.AreEqual("décision de structure déjà prise", Precision(),
                 "le geste doit dire POURQUOI il est éteint — un bouton gris sans raison est pire " +
                 "qu'un bouton absent");
             StringAssert.Contains("Une seule décision de structure par journée", tout,
@@ -1170,7 +1170,7 @@ namespace MafiaCleanCity.Operational.Tests
         private const string CleCertaines = "delegation.bloc.certaines_peuvent_etre_confiees_et_reprises_a_un_prix";
         private const string CleNoActor = "delegation.refus.personne_ne_peut_encore_la_tenir_a_votre_place";
         private const string Certaines = "Certaines peuvent être confiées — et reprises, à un prix.";
-        private const string Chacune = "Quatre choses. Chacune peut être confiée — et reprise, à un prix.";
+        private const string Chacune = "Rien encore. Quatre choses peuvent être confiées — et reprises, à un prix.";
 
         /// <summary>Le corps BRUT, lu par le chemin réel : « sans la clé » ne se prouve pas avec un DTO C# à false.</summary>
         private static GetMetaTaskCategoriesResponseDto CorpsBrut(string etat, string cleEnPlus) =>
@@ -1258,6 +1258,69 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual("personne ne peut encore la tenir à votre place", DelegationScreenController.PhraseDeRefus(refus));
             MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { [CleNoActor] = "MOT_NO_ACTOR" });
             Assert.AreEqual("MOT_NO_ACTOR", DelegationScreenController.PhraseDeRefus(refus), "lu sous la clé de la table 44");
+        }
+
+        /// <summary>Sans catalogue le repli masque une clé fausse : sentinelles sous les clés EXACTES des phrases que personne ne
+        /// lisait (BACK-1 : reconfier, coûte plus, quatre charges) et des quatre NOMMER.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationMots1_LesPhrasesReecrites_SontLuesSousLeurCle()
+        {
+            const string b = "delegation.bloc.";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string>
+            {
+                [b + "tant_que_vous_tenez_tout_rien_ne_se_fait_sans_vous_et_rien_ne_se_fait_pendant_que_vous_dormez"] = "MOT_TANT {MOT_GRAS}.",
+                [b + "quatre_choses_chacune_peut_etre_confiee_et_reprise_a_un_prix"] = "MOT_QUATRE",
+                [b + "c_est_votre_decision_du_jour"] = "MOT_DU_JOUR",
+                [b + "decision_deja_prise_aujourd_hui"] = "MOT_JETON_PRIS",
+                [b + "plus_de_decision_aujourd_hui"] = "MOT_PLUS_DE",
+                [b + "si_vous_reconfiez_plus_tard"] = "MOT_RECONFIEZ",
+                [b + "ca_coutera_plus"] = "MOT_COUTE",
+            });
+            var ecran = MonterEcran();
+            yield return null;
+            Tenir(ecran);
+
+            ecran.RendrePourTest(CorpsSupply(), UnLieutenant, jetonDepense: false);
+            yield return null;
+            string tout = TexteDeLEcran();
+            StringAssert.Contains("MOT_QUATRE", tout);
+            StringAssert.Contains("MOT_TANT <b>", tout);
+            StringAssert.Contains(">MOT_GRAS</color></b>.", tout);
+
+            ecran.RendrePourTest(CorpsSupply(), UnLieutenant, jetonDepense: true);
+            yield return null;
+            StringAssert.Contains("MOT_JETON_PRIS", TexteDeLEcran());
+            Assert.AreEqual("MOT_PLUS_DE", Precision());
+
+            ecran.RendrePourTest(CorpsConfie(), UnLieutenant, jetonDepense: false);
+            Ouvrir(ecran);
+            var apercu = Apercu();
+            apercu.re_delegation_penalty = true;
+            apercus.Last().ok(apercu);
+            regles.Last().ok(Regles());
+            yield return null;
+            tout = TexteDeLEcran();
+            StringAssert.Contains("MOT_RECONFIEZ", tout);
+            StringAssert.Contains("MOT_COUTE", tout);
+            Assert.AreEqual("MOT_DU_JOUR", Precision());
+        }
+
+        /// <summary>L'anglais : le gras suit les accolades SERVIES, et aucune accolade ne s'affiche.</summary>
+        [UnityTest, Category("EcranDelegation")]
+        public IEnumerator EcranDelegationMots2_EnAnglais_LeGrasSuitLesAccoladesServies()
+        {
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                ["delegation.bloc.tant_que_vous_tenez_tout_rien_ne_se_fait_sans_vous_et_rien_ne_se_fait_pendant_que_vous_dormez"] =
+                    "As long as you hold all four duties, {the calls are yours to make}.",
+            });
+            var ecran = MonterEcran();
+            yield return null;
+            ecran.RendrePourTest(CorpsSupply(), UnLieutenant, jetonDepense: false);
+            yield return null;
+            string tout = TexteDeLEcran();
+            StringAssert.Contains(">the calls are yours to make</color></b>.", tout);
+            Assert.IsFalse(tout.Contains("{") || tout.Contains("}"), "aucune accolade à l'écran");
         }
 
         private static string TexteDeLEcran()
