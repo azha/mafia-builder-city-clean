@@ -29,7 +29,7 @@ namespace MafiaCleanCity.CityMap.Tests
         private const string M5 = "Rien à trancher. Elle se refermera d’elle-même dans quelques jours.";
         private const string Calme = "Rien ne presse — aucune semaine en vue.";
         private const string Montante = "Vos problèmes s’accumulent";
-        private const string Panne = "Le tableau n'a pas répondu.";
+        private const string Panne = "Le tableau n’a pas répondu.";
         private const string Echec = "L’action n’a pas abouti.";
 
         private static readonly string[] Bandes = { "calm", "mounting", "crushing", "compression_active" };

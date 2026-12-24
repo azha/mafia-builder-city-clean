@@ -279,7 +279,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
                 }
             }
             videTexte.gameObject.SetActive(panne);
-            if (panne) videTexte.text = Lib("Le tableau n'a pas répondu.");
+            if (panne) videTexte.text = Lib("Le tableau n’a pas répondu.");
             plaque.SetActive(texte != null);
             if (texte != null) plaqueTexte.text = texte;
             RendreOuvrir(ouvrir);
@@ -330,7 +330,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
 
             if (p.addressed)
             {
-                Texte(r.transform, "Traite", "TRANCHÉ", Px(7.5f), Or, DesignTokens.Current.primaryFont);
+                Texte(r.transform, "Traite", Lib("TRANCHÉ"), Px(7.5f), Or, DesignTokens.Current.primaryFont);
                 return;
             }
             Gestes(r.transform, p);
@@ -344,9 +344,9 @@ namespace MafiaCleanCity.CoreLoops.Compression
             GameObject g = Bloc("Gestes", parent, true, Px(5f));
             g.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
             bool signalement = p.source_kind == "flag";
-            if (signalement || p.source_kind == "cue_cascade_card") Geste(g.transform, p.id, "resolve", "RÉGLER", Or);
-            if (signalement) Geste(g.transform, p.id, "dismiss", "ÉCARTER", Creme2);
-            Geste(g.transform, p.id, "skip", "PASSER", Eteint);
+            if (signalement || p.source_kind == "cue_cascade_card") Geste(g.transform, p.id, "resolve", Lib("RÉGLER"), Or);
+            if (signalement) Geste(g.transform, p.id, "dismiss", Lib("ÉCARTER"), Creme2);
+            Geste(g.transform, p.id, "skip", Lib("PASSER"), Eteint);
 
             string lieu = LieuOuRegler(p.source_kind);
             if (lieu == null || Tableau == null || Tableau.decisions_remaining <= 0) return;
@@ -932,7 +932,7 @@ namespace MafiaCleanCity.CoreLoops.Compression
             legendeTexte.text = LegendeDeTension(cran, semaine);
             if (unAutreApparait)
                 legendeTexte.text = (MafiaCleanCity.I18n.MotsDesEnumeres.Dire(MafiaCleanCity.I18n.MotsDesEnumeres.Tension, cran)
-                                     + " — " + Lib("un autre problème vient d'apparaître")).ToUpperInvariant();
+                                     + " — " + Lib("un autre problème vient d’apparaître")).ToUpperInvariant();
             unAutreApparait = false;
             bool calme = cran == "calm" && (string.IsNullOrEmpty(semaine) || semaine == "none");
             Eclairer(calme ? LuminositeAuCalme : decor.Spec.Luminosite);
@@ -1079,29 +1079,25 @@ namespace MafiaCleanCity.CoreLoops.Compression
         /// de ternaires : une correspondance portée par l'ordre d'un tableau ou par un commentaire
         /// n'a aucune forme exécutable à asserter, et un balayage écrit pour la traquer rend zéro
         /// sur le fichier fautif lui-même.</summary>
-        private static (string accroche, string suite) PlaqueDeTension(string bucket)
+        private static string PlaqueDeTension(string bucket)
         {
             switch (bucket)
             {
                 case "calm":
-                    return ("Rien ne presse — aucune semaine en vue.",
-                            "La tension monte quand les problèmes s’accumulent sans réponse : "
-                          + "montante, puis écrasante — et la semaine s’ouvre.");
+                    return Lib("{Rien ne presse — aucune semaine en vue.} La tension monte quand les problèmes s’accumulent sans réponse\u00a0: "
+                             + "montante, puis écrasante — et la semaine s’ouvre.");
                 default:
-                    return ("Vos problèmes s’accumulent",
-                            "— tout ce qui traîne va être mis sur la table. Une fois ouverte, la semaine ne se "
-                          + "referme pas, et vous n’aurez que quelques décisions.");
+                    return Lib("{Vos problèmes s’accumulent} — tout ce qui traîne va être mis sur la table. Une fois ouverte, la semaine ne se "
+                             + "referme pas, et vous n’aurez que quelques décisions.");
             }
         }
 
         private static string Accroche(string texte) =>
             "<b><color=#" + ColorUtility.ToHtmlStringRGB(Creme) + "><cspace=0.04em>" + texte + "</cspace></color></b>";
 
-        private static string TexteDeLaPlaque(string bucket)
-        {
-            (string accroche, string suite) = PlaqueDeTension(bucket);
-            return Accroche(accroche) + " " + suite;
-        }
+        /// <summary>L'accroche vit DANS la phrase servie, entre accolades (FR et EN) : le client ne pose que son balisage.</summary>
+        private static string TexteDeLaPlaque(string bucket) =>
+            System.Text.RegularExpressions.Regex.Replace(PlaqueDeTension(bucket), @"\{([^{}]+)\}", m => Accroche(m.Groups[1].Value));
 
         /// <summary>`.plaque-fer-texte` (série 6) : `margin:12px 6px 0;padding:10px 12px`, 90° #3a3f47 → #2b2f35, bord 1 px (haut clair) sans rayon, 10 px / 1,35 #d9dde2.</summary>
         private void ConstruirePlaque(Transform parent)
