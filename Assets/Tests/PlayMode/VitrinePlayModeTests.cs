@@ -23,7 +23,11 @@ namespace MafiaCleanCity.CityMap.Tests
     //       B2 le médaillon de bonus hors mise en page ; B3 le comptoir : enseigne et solde dans la MÊME ligne, l'enseigne à gauche ; l'article possédé : ACQUIS et plus de prix ; l'article hors d'atteinte :
     //       sa raison en rouge et pas de geste ; l'article à portée : la carte est le geste, un APPUI LONG (décision de f2, 08/10) — un appui court n'achète rien, la vitre qui glisse lâche l'appui ;
     //       l'alternative par SAISIE (canon global_conventions_core.md:135, f2 08/10) : absente au repos, ouverte par l'appui court, seul le mot-clé achète ;
-    //       la bande basse SANS cadre rond de portrait (décision de f2, 08/10)
+    //       la bande basse SANS cadre rond de portrait (décision de f2, 08/10). V3 INJECTE les quatre SKU à effet : la production n'en a aucun.
+    //   V4  (design vitrine D1/D4) la production ne VEND rien : derrière la vitre, « Bientôt », Wexler muet ; contrôle positif par injection d'un SKU
+    //   V5  (design vitrine D2) un seul nom par carte : le `display_name` servi n'est que le repli de `boutique.sku.*`
+    //   V6  l'achat (audit A-5-1) : la clé émise est un UUID v4, le refus se montre et s'efface, jamais deux envois en vol
+    //   V7  l'achat : un 200 tient même si la relecture échoue, un 200 `{}` n'est pas un reçu, un 401 dit la connexion expirée
     [Category("EcranVitrine")]
     public class VitrinePlayModeTests
     {
@@ -68,6 +72,10 @@ namespace MafiaCleanCity.CityMap.Tests
             StringAssert.Contains("art.AddComponent<LongPressButton>()", s, "décision de f2 (08/10) : l'achat se prend d'un appui LONG");
             StringAssert.DoesNotContain("art.AddComponent<Button>()", s, "plus d'achat en un seul appui");
             StringAssert.Contains("if (buste == null) return;", s, "jamais un rond vide : le portrait ne se pose qu'avec son buste (f2 08/10, juge 22/12 23-A1)");
+            // design vitrine : la liste des SKU à effet n'est posée que deux fois (déclaration, couture des tests) — `Charger` ne l'ouvre pas, ce que V4 ne voit pas.
+            StringAssert.Contains("private ICollection<string> avecEffetCourant = SkusAvecEffet;", s, "par défaut, la liste de production");
+            string code = System.Text.RegularExpressions.Regex.Replace(s, @"/\*[\s\S]*?\*/|//[^\n]*", "");
+            Assert.AreEqual(2, System.Text.RegularExpressions.Regex.Matches(code, @"\bavecEffetCourant\s*(?:\?\?)?=(?![=>])").Count, "affectations de la liste courante : la déclaration et la couture");
             string p = Source("ShellContracts", "PiedDEcran.cs");
             StringAssert.Contains("public static GameObject BandeDeVoix(Transform parent, System.Func<float, float> px, Color plaque, Color filet)", p);
         }
@@ -91,6 +99,9 @@ namespace MafiaCleanCity.CityMap.Tests
             Sku("support_pack", "SUPPORT", donne: 500, produit: "support"),
         };
 
+        private static readonly string[] LesExtras = { "cosm_callsign_color", "cosm_dashboard_theme_1", "save_slot_2", "save_slot_3" };
+        private static readonly string[] LaPlaqueSeule = { "cosm_callsign_color" };
+
         [UnityTest]
         public IEnumerator V3_LEffet_SurUnCatalogueFabrique()
         {
@@ -105,7 +116,7 @@ namespace MafiaCleanCity.CityMap.Tests
             try
             {
                 yield return null;
-                ecran.RendrePourTest(CatalogueFabrique(), 100, new[] { "cosm_callsign_color" });
+                ecran.RendrePourTest(CatalogueFabrique(), 100, new[] { "cosm_callsign_color" }, LesExtras);
                 yield return null; yield return null;
                 Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate(hrt);
@@ -243,6 +254,225 @@ namespace MafiaCleanCity.CityMap.Tests
             }
         }
 
+        private ShopScreenController MonterLEcran(out GameObject hote)
+        {
+            canvasGo = new GameObject("CanvasVitrine", typeof(RectTransform), typeof(Canvas));
+            canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            hote = new GameObject("Vitrine", typeof(RectTransform));
+            hote.transform.SetParent(canvasGo.transform, false);
+            return hote.AddComponent<ShopScreenController>();
+        }
+
+        private static void AssertDerriereLaVitre(Transform etageres, string id)
+        {
+            Transform carte = Trouver(etageres, "Sku_" + id);
+            Assert.AreEqual("DERRIÈRE LA VITRE", carte.Find("Etiquette/Montant").GetComponent<TextMeshProUGUI>().text, id + " : pas de prix");
+            Assert.AreEqual("Bientôt", carte.Find("Note").GetComponent<TextMeshProUGUI>().text, id);
+            Assert.IsNull(carte.Find("Manque"), id + " : aucun refus sur ce qui ne se vend pas");
+        }
+
+        [UnityTest]
+        public IEnumerator V4_LaProductionNeVendRien()
+        {
+            Assert.IsEmpty(ShopScreenController.SkusAvecEffet, "le premier article ajouté livre aussi la ligne de geste, design vitrine D3, et la preuve de son effet");
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.RendrePourTest(CatalogueFabrique(), 500, new string[0]);
+                yield return null;
+                Transform etageres = hote.transform.Find("Defilement/Etageres");
+                Assert.AreEqual(0, hote.GetComponentsInChildren<LongPressButton>(true).Length, "à 500 Marks, aucun geste d'achat");
+                foreach (string id in LesExtras) AssertDerriereLaVitre(etageres, id);
+                Assert.AreEqual("", ecran.RepliqueAffichee, "rien à vendre : Wexler se tait");
+
+                // CONTRÔLE POSITIF : un SKU injecté, et lui seul, se vend
+                SkuDto[] avecInconnu = CatalogueFabrique().Append(Sku("cosm_inconnu", "COSMETIC", prixMarks: 10)).ToArray();
+                ecran.RendrePourTest(avecInconnu, 500, new string[0], new[] { "save_slot_2" });
+                yield return null;
+                LongPressButton[] appuis = hote.GetComponentsInChildren<LongPressButton>(true);
+                Assert.AreEqual(1, appuis.Length, "exactement un geste d'achat");
+                Assert.AreEqual("Sku_save_slot_2", appuis[0].name);
+                Assert.AreEqual("100", appuis[0].transform.Find("Etiquette/Montant").GetComponent<TextMeshProUGUI>().text);
+                Assert.AreEqual(ShopScreenController.RepliqueDeWexler(500, 0, 1, 1), ecran.RepliqueAffichee, "« à vendre »");
+                foreach (string id in new[] { "cosm_callsign_color", "cosm_dashboard_theme_1", "save_slot_3", "cosm_inconnu" }) AssertDerriereLaVitre(etageres, id);
+
+                // trois arguments sur la MÊME instance : de nouveau la liste de production
+                ecran.RendrePourTest(avecInconnu, 500, new string[0]);
+                yield return null;
+                Assert.AreEqual(0, hote.GetComponentsInChildren<LongPressButton>(true).Length, "la liste injectée ne survit pas au rendu de production");
+
+                ecran.RendrePourTest(CatalogueFabrique(), 500, new[] { "save_slot_2" });
+                yield return null;
+                Transform possede = Trouver(etageres, "Sku_save_slot_2");
+                Assert.IsNotNull(possede.Find("Acquis"), "un article possédé reste ACQUIS");
+                Assert.IsNull(possede.Find("Note"), "ni « Bientôt »");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator V5_UnSeulNomParCarte()
+        {
+            // `Sku()` pose `display_name = id` : le nom interne anglais doit être fabriqué ici pour pouvoir se montrer
+            SkuDto place = Sku("save_slot_2", "SAVE_SLOT", prixMarks: 100);
+            place.display_name = "Extra Save Slot";
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new System.Collections.Generic.Dictionary<string, string> { { "boutique.sku.save_slot_2", "Une deuxième partie" } });
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.RendrePourTest(new[] { place }, 500, new string[0]);
+                yield return null;
+                Transform carte = Trouver(hote.transform, "Sku_save_slot_2");
+                Assert.AreEqual("Une deuxième partie", carte.Find("Nom").GetComponent<TextMeshProUGUI>().text);
+                CollectionAssert.DoesNotContain(carte.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray(), "Extra Save Slot", "pas de nom anglais sous le nom");
+
+                MafiaCleanCity.I18n.I18nCatalog.Oublier();
+                ecran.RendrePourTest(new[] { place }, 500, new string[0]);
+                yield return null;
+                Assert.AreEqual("Extra Save Slot", Trouver(hote.transform, "Sku_save_slot_2").Find("Nom").GetComponent<TextMeshProUGUI>().text, "sans la clé : le repli sur ce que le back sert");
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        // ═══ V6 — l'achat, transport SUBSTITUÉ (aucune requête ne part) ═══════════════════════════════════════════════
+
+        private const string UuidV4 = "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
+
+        private static (long, string)? Refus(long statut, string code) => (statut, "{\"payload\":{\"error\":{\"code\":\"" + code + "\"}}}");
+
+        [UnityTest]
+        public IEnumerator V6_Achat_CleUuidV4_RefusMontre_UnSeulEnvoiEnVol()
+        {
+            var cles = new System.Collections.Generic.List<string>();
+            (long, string)? reponseDAchat = null;   // null : la réponse n'est pas arrivée
+            string possessions = "[]";
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.TransportPourTest = req =>
+                {
+                    if (req.url.EndsWith("/iap/catalogue")) return (200, "{\"payload\":{\"data\":{\"skus\":[{\"sku_id\":\"save_slot_2\",\"kind\":\"SAVE_SLOT\",\"price_marks\":100}]}}}");
+                    if (req.url.EndsWith("/iap/balance")) return (200, "{\"payload\":{\"data\":{\"marks_balance\":500}}}");
+                    if (req.url.EndsWith("/iap/entitlements")) return (200, "{\"payload\":{\"data\":{\"skus\":" + possessions + "}}}");
+                    string cle = req.GetRequestHeader(MafiaCleanCity.ClientHttp.EnTeteIdempotence);
+                    if (!cles.Contains(cle)) cles.Add(cle);   // le transport est rappelé à chaque frame : une clé = un envoi
+                    return reponseDAchat;
+                };
+                ecran.SetToken("jeton-de-test");
+                yield return Attendre(() => ecran.RendusEffectues >= 1);
+                Transform refus = Trouver(hote.transform, "Refus");
+                Assert.IsFalse(refus.gameObject.activeSelf, "au repos, aucun refus");
+
+                // deux gestes avant la réponse : un seul envoi
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                yield return null; yield return null; yield return null;
+                Assert.AreEqual(1, cles.Count, "pas deux envois en vol");
+                StringAssert.IsMatch(UuidV4, cles[0], "le back exige un UUID v4");
+
+                int rendus = ecran.RendusEffectues;
+                reponseDAchat = Refus(409, "INSUFFICIENT_MARKS");
+                yield return Attendre(() => ecran.RendusEffectues > rendus && ecran.PhraseDeRefus != null);
+                Assert.IsTrue(refus.gameObject.activeInHierarchy, "le refus se voit");
+                Assert.AreEqual("pas assez de Marks", refus.GetComponent<TextMeshProUGUI>().text);
+                Assert.IsNull(ecran.DerniereErreur, "le refus d'achat a son état à part");
+
+                // nouvel essai : le refus s'efface, clé neuve ; 409 partagé, départagé par les possessions relues
+                reponseDAchat = null;
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                Assert.IsNull(ecran.PhraseDeRefus, "effacé au prochain essai");
+                Assert.IsFalse(refus.gameObject.activeSelf);
+                yield return null; yield return null;
+                Assert.AreEqual(2, cles.Count, "la garde s'est relâchée");
+                Assert.AreNotEqual(cles[0], cles[1]);
+                possessions = "[\"save_slot_2\"]";
+                reponseDAchat = Refus(409, "RESOURCE_STATE_CONFLICT");
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("vous l’avez déjà", ecran.PhraseDeRefus);
+                yield return null;   // `Destroy` est différé : sans cette frame, l'ancienne carte est encore là, devant la neuve
+                Assert.IsNotNull(Trouver(hote.transform, "Sku_save_slot_2").Find("Acquis"), "possessions relues");
+
+                // 409 sur un article non possédé, puis pas de réponse : la phrase neutre, rien de technique
+                possessions = "[]";
+                foreach ((long, string)? servi in new[] { Refus(409, "RESOURCE_STATE_CONFLICT"), ((long, string)?)(0, null) })
+                {
+                    reponseDAchat = servi;
+                    ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                    yield return Attendre(() => ecran.PhraseDeRefus != null);
+                    Assert.AreEqual("La vitrine n'a pas confirmé l'achat.", ecran.PhraseDeRefus);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator V7_Achat_RecuTenuSiLaRelectureEchoue_CorpsVideNonConfirme_Session401()
+        {
+            (long, string)? reponseDAchat = null;
+            bool relectureRatee = false;
+            ShopScreenController ecran = MonterLEcran(out GameObject hote);
+            try
+            {
+                yield return null;
+                ecran.TransportPourTest = req =>
+                {
+                    if (req.url.EndsWith("/items/purchase")) return reponseDAchat;
+                    if (relectureRatee) return (500, "");
+                    if (req.url.EndsWith("/iap/catalogue")) return (200, "{\"payload\":{\"data\":{\"skus\":[{\"sku_id\":\"save_slot_2\",\"kind\":\"SAVE_SLOT\",\"price_marks\":100}]}}}");
+                    if (req.url.EndsWith("/iap/balance")) return (200, "{\"payload\":{\"data\":{\"marks_balance\":500}}}");
+                    return (200, "{\"payload\":{\"data\":{\"skus\":[]}}}");
+                };
+                ecran.SetToken("jeton-de-test");
+                yield return Attendre(() => ecran.RendusEffectues >= 1);
+
+                // 200 puis relecture ratée : l'article payé ne reste pas en vente
+                relectureRatee = true;
+                reponseDAchat = (200, "{\"payload\":{\"data\":{\"sku_id\":\"save_slot_2\",\"price_marks\":100,\"marks_after\":400}}}");
+                int rendus = ecran.RendusEffectues;
+                ecran.ConfirmerParSaisie("save_slot_2", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.RendusEffectues > rendus);
+                yield return null;   // `Destroy` différé
+                CollectionAssert.Contains(ecran.Possedes, "save_slot_2");
+                Assert.AreEqual(400, ecran.Solde);
+                Assert.IsNotNull(Trouver(hote.transform, "Sku_save_slot_2").Find("Acquis"));
+                Assert.IsNull(ecran.PhraseDeRefus);
+
+                // 200 `{}` : illisible, non confirmé, rien d'acquis (relecture ratée : elle ne peut pas masquer un ajout)
+                reponseDAchat = (200, "{}");
+                ecran.ConfirmerParSaisie("save_slot_3", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("La vitrine n'a pas confirmé l'achat.", ecran.PhraseDeRefus);
+                CollectionAssert.DoesNotContain(ecran.Possedes, "save_slot_3");
+
+                reponseDAchat = Refus(401, "AUTH_TOKEN_EXPIRED");
+                ecran.ConfirmerParSaisie("save_slot_3", ShopScreenController.MotCleDAchat);
+                yield return Attendre(() => ecran.PhraseDeRefus != null);
+                Assert.AreEqual("La connexion a expiré.", ecran.PhraseDeRefus);
+            }
+            finally
+            {
+                Object.DestroyImmediate(canvasGo);
+            }
+        }
+
+        private static IEnumerator Attendre(System.Func<bool> fini)
+        {
+            for (int i = 0; i < 120 && !fini(); i++) yield return null;
+            Assert.IsTrue(fini(), "attente dépassée");
+        }
+
         private static Transform Trouver(Transform racine, string nom)
         {
             foreach (Transform t in racine.GetComponentsInChildren<Transform>(true)) if (t.name == nom) return t;
@@ -252,29 +482,36 @@ namespace MafiaCleanCity.CityMap.Tests
     
         // ═══ TD-823 — la voix de Wexler (`.voix`), PNJ fixe ; règle de f2 du 11/11 : UNE réplique, par priorité ═══════════════════
 
-        /// <summary>TD-823 (pur) — RÈGLE FINALE f2 11/11 : (1) solde 0 ET ≥ 1 acquis ⇒ « tout claqué » ; (2) sinon « à vendre » si ≥ 1 article À PORTÉE ; (3) sinon « dehors ».
+        /// <summary>TD-823 (pur) — RÈGLE FINALE f2 11/11 : (1) solde 0 ET ≥ 1 acquis ⇒ « tout claqué » ; (2) sinon « à vendre » si ≥ 1 article À PORTÉE ; (3) sinon « dehors » —
+        /// et, design vitrine D4, RIEN quand aucun article ne se vend (`aVendre` 0).
         /// Les 3 états couverts, trois répliques distinctes. CONTRÔLE POSITIF (le cas que le juge a prouvé inatteignable) : grant de 50 + article à 50 ⇒ « à vendre » ;
         /// et un joueur à 50 Marks devant des articles tous à plus de 50 ⇒ « dehors » (l'ancienne règle disait « à vendre »).</summary>
         [Test]
         public void VitrineTD823_UneRepliqueParEtat_RegleFinale_TroisEtats()
         {
-            string claque = ShopScreenController.RepliqueDeWexler(0, 1, -1), vendre = ShopScreenController.RepliqueDeWexler(50, 0, 1),
-                   dehors = ShopScreenController.RepliqueDeWexler(50, 0, 0);
+            string claque = ShopScreenController.RepliqueDeWexler(0, 1, -1, -1), vendre = ShopScreenController.RepliqueDeWexler(50, 0, 1, 1),
+                   dehors = ShopScreenController.RepliqueDeWexler(50, 0, 0, 1);
             StringAssert.Contains("Vous avez tout claqué d’un coup.", claque);
             StringAssert.Contains("Ce qui est là est à vendre.", vendre);
             StringAssert.Contains("Les Marks, c’est dehors qu’on les achète.", dehors);
             Assert.AreEqual(3, new System.Collections.Generic.HashSet<string> { claque, vendre, dehors }.Count, "trois états, trois répliques");
             // (1) a priorité sur tout
-            Assert.AreEqual(claque, ShopScreenController.RepliqueDeWexler(0, 3, 0), "solde 0 + acquis ⇒ tout claqué");
-            Assert.AreNotEqual(claque, ShopScreenController.RepliqueDeWexler(0, 0, 0), "CONTRÔLE : joueur neuf à 0 ⇒ JAMAIS « tout claqué »");
-            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(0, 0, 0), "joueur neuf à 0, rien à portée ⇒ dehors");
+            Assert.AreEqual(claque, ShopScreenController.RepliqueDeWexler(0, 3, 0, 1), "solde 0 + acquis ⇒ tout claqué");
+            Assert.AreNotEqual(claque, ShopScreenController.RepliqueDeWexler(0, 0, 0, 1), "CONTRÔLE : joueur neuf à 0 ⇒ JAMAIS « tout claqué »");
+            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(0, 0, 0, 1), "joueur neuf à 0, rien à portée ⇒ dehors");
             // (2) et (3) : l'article à portée décide, plus le seul solde
-            Assert.AreEqual(vendre, ShopScreenController.RepliqueDeWexler(500, 4, 2), "solde > 0 avec acquis et un article à portée ⇒ à vendre");
-            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(500, 4, 0), "solde > 0 mais RIEN à portée ⇒ dehors, acquis ou pas");
+            Assert.AreEqual(vendre, ShopScreenController.RepliqueDeWexler(500, 4, 2, 1), "solde > 0 avec acquis et un article à portée ⇒ à vendre");
+            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(500, 4, 0, 1), "solde > 0 mais RIEN à portée ⇒ dehors, acquis ou pas");
             // ce qu'on ne sait pas ne se dit pas
-            Assert.IsNull(ShopScreenController.RepliqueDeWexler(-1, 2, 1), "solde non lu ⇒ rien n'est dit");
-            Assert.IsNull(ShopScreenController.RepliqueDeWexler(0, -1, 0), "solde 0 et possessions NON LUES ⇒ rien");
-            Assert.IsNull(ShopScreenController.RepliqueDeWexler(100, 0, -1), "solde > 0 et catalogue NON LU ⇒ rien (ni « à vendre » ni « dehors »)");
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(-1, 2, 1, 1), "solde non lu ⇒ rien n'est dit");
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(0, -1, 0, 1), "solde 0 et possessions NON LUES ⇒ rien");
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(100, 0, -1, -1), "solde > 0 et catalogue NON LU ⇒ rien (ni « à vendre » ni « dehors »)");
+            // design vitrine D4 : rien à vendre ⇒ rien n'est dit, sauf « tout claqué » (ce qui reste au mur ne s'obtient pas)
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(50, 0, 0, 0), "solde > 0, rien à vendre");
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(500, 4, 0, 0), "avec des acquis aussi");
+            Assert.IsNull(ShopScreenController.RepliqueDeWexler(0, 0, 0, 0), "à 0 sans acquis : pas de « dehors » quand personne ne peut acheter");
+            Assert.AreEqual(claque, ShopScreenController.RepliqueDeWexler(0, 1, 0, 0), "à 0 avec un acquis : « tout claqué », même sans rien à vendre");
+            Assert.AreEqual(dehors, ShopScreenController.RepliqueDeWexler(0, 0, -1, -1), "à 0, catalogue NON LU : « dehors » — seul `aVendre` 0 fait taire, pas -1");
             foreach (string r in new[] { claque, vendre, dehors })
                 Assert.IsTrue(r.StartsWith("«\u00A0") && r.EndsWith("\u00A0»") && !r.Contains("Wexler"), "sans {nom} (la bande dit qui parle), guillemets à U+00A0");
         }
@@ -285,22 +522,33 @@ namespace MafiaCleanCity.CityMap.Tests
         public void VitrineTD823_ArticlesAPortee_GrantDe50EtArticleA50_EstAVendre()
         {
             SkuDto[] seul = { Sku("cosm_callsign_color", "COSMETIC", prixMarks: 50) };
-            Assert.AreEqual(1, ShopScreenController.ArticlesAPortee(seul, 50, null), "CONTRÔLE POSITIF : 50 Marks devant un article à 50 ⇒ à portée");
-            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(50, 0, 1), ShopScreenController.RepliqueDeWexler(50, 0, ShopScreenController.ArticlesAPortee(seul, 50, null)));
-            StringAssert.Contains("Ce qui est là est à vendre.", ShopScreenController.RepliqueDeWexler(50, 0, ShopScreenController.ArticlesAPortee(seul, 50, null)),
+            Assert.AreEqual(1, ShopScreenController.ArticlesAPortee(seul, 50, null, LaPlaqueSeule), "CONTRÔLE POSITIF : 50 Marks devant un article à 50 ⇒ à portée");
+            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(50, 0, 1, 1), ShopScreenController.RepliqueDeWexler(50, 0, ShopScreenController.ArticlesAPortee(seul, 50, null, LaPlaqueSeule), 1));
+            StringAssert.Contains("Ce qui est là est à vendre.", ShopScreenController.RepliqueDeWexler(50, 0, ShopScreenController.ArticlesAPortee(seul, 50, null, LaPlaqueSeule), 1),
                 "le joueur neuf doté de 50 Marks devant le seul article à 50 entend « à vendre »");
-            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 49, null), "49 < 50 : rien à portée");
-            StringAssert.Contains("c’est dehors", ShopScreenController.RepliqueDeWexler(49, 0, ShopScreenController.ArticlesAPortee(seul, 49, null)),
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 49, null, LaPlaqueSeule), "49 < 50 : rien à portée");
+            StringAssert.Contains("c’est dehors", ShopScreenController.RepliqueDeWexler(49, 0, ShopScreenController.ArticlesAPortee(seul, 49, null, LaPlaqueSeule), 1),
                 "49 Marks devant un article à 50 ⇒ « dehors » (atteignable : le juge l'avait déclaré inatteignable)");
-            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 50, new[] { "cosm_callsign_color" }), "déjà possédé ⇒ pas à portée");
-            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 49, null), "le catalogue fabriqué : le moins cher est à 50 ; les packs d'argent réel ne comptent jamais");
-            Assert.AreEqual(1, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 50, null), "CONTRÔLE : à 50, exactement un article du catalogue fabriqué");
-            Assert.AreEqual(-1, ShopScreenController.ArticlesAPortee(null, 50, null), "catalogue non lu ⇒ -1");
-            Assert.AreEqual(-1, ShopScreenController.ArticlesAPortee(new SkuDto[0], 50, null), "catalogue vide ⇒ -1 (« aucun » ≠ « pas lu »)");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 50, new[] { "cosm_callsign_color" }, LaPlaqueSeule), "déjà possédé ⇒ pas à portée");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(seul, 50, null, ShopScreenController.SkusAvecEffet), "sans effet en jeu ⇒ jamais à portée");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 49, null, LesExtras), "le catalogue fabriqué : le moins cher est à 50");
+            // l'argent réel ne compte jamais, MÊME avec un prix en Marks et un SKU dans la liste : seul son `kind` l'écarte
+            SkuDto[] argentReel = { Sku("marks_pack_small", "MARKS_PACK", prixMarks: 10), Sku("support_pack", "SUPPORT", prixMarks: 10) };
+            string[] leursSku = { "marks_pack_small", "support_pack" };
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(argentReel, 500, null, leursSku), "argent réel : jamais à portée");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAVendre(argentReel, leursSku), "argent réel : jamais à vendre");
+            Assert.AreEqual(1, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 50, null, LesExtras), "CONTRÔLE : à 50, exactement un article du catalogue fabriqué");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAPortee(CatalogueFabrique(), 500, null, ShopScreenController.SkusAvecEffet), "la production ne vend rien");
+            Assert.AreEqual(4, ShopScreenController.ArticlesAVendre(CatalogueFabrique(), LesExtras), "les quatre extras injectés");
+            Assert.AreEqual(0, ShopScreenController.ArticlesAVendre(CatalogueFabrique(), ShopScreenController.SkusAvecEffet));
+            Assert.AreEqual(-1, ShopScreenController.ArticlesAVendre(null, LesExtras), "catalogue non lu ⇒ -1");
+            Assert.AreEqual(-1, ShopScreenController.ArticlesAVendre(new SkuDto[0], LesExtras), "catalogue vide ⇒ -1");
+            Assert.AreEqual(-1, ShopScreenController.ArticlesAPortee(null, 50, null, LesExtras), "catalogue non lu ⇒ -1");
+            Assert.AreEqual(-1, ShopScreenController.ArticlesAPortee(new SkuDto[0], 50, null, LesExtras), "catalogue vide ⇒ -1 (« aucun » ≠ « pas lu »)");
         }
 
-        /// <summary>TD-823 (EFFET) : la bande `.voix` porte « Wexler », « derrière le comptoir » et la réplique de l'état ; le joueur neuf à 0
-        /// entend « dehors », le joueur à 0 avec un acquis entend « tout claqué ».</summary>
+        /// <summary>TD-823 (EFFET) : la bande `.voix` porte « Wexler », « derrière le comptoir » et la réplique de l'état ; en production, rien à vendre ⇒ aucune réplique,
+        /// sauf « tout claqué » à 0 avec un acquis ; un SKU injecté rend les répliques « dehors » et « à vendre ».</summary>
         [UnityTest]
         public IEnumerator VitrineTD823_LaBandeDitWexler_SonRole_EtLaRepliqueDeLEtat()
         {
@@ -316,16 +564,25 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.IsNotNull(voix, "la colonne de la voix existe");
             Assert.AreEqual(MafiaCleanCity.Tests.ValeurAttendue.Cle("boutique.locuteur.nom", "Wexler"), voix.Find("Nom").GetComponent<TextMeshProUGUI>().text);
             Assert.AreEqual(MafiaCleanCity.Tests.ValeurAttendue.Cle("boutique.locuteur.role", "derrière le comptoir"), voix.Find("Role").GetComponent<TextMeshProUGUI>().text);
-            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(0, 0, 0), ecran.RepliqueAffichee, "joueur neuf à 0 : « dehors »");
+            Assert.AreEqual("", ecran.RepliqueAffichee, "production, joueur neuf à 0 : nom et rôle seuls");
+            ecran.RendrePourTest(CatalogueFabrique(), 0, new string[0], LaPlaqueSeule);
+            yield return null;
+            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(0, 0, 0, 1), ecran.RepliqueAffichee, "un article en vente, joueur neuf à 0 : « dehors »");
             ecran.RendrePourTest(CatalogueFabrique(), 0, new[] { "cosm_callsign_color" });
             yield return null;
-            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(0, 1, 0), ecran.RepliqueAffichee, "à 0 avec un acquis : « tout claqué »");
+            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(0, 1, 0, 0), ecran.RepliqueAffichee, "à 0 avec un acquis : « tout claqué »");
             ecran.RendrePourTest(CatalogueFabrique(), 50, new string[0]);
             yield return null;
-            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(50, 0, 1), ecran.RepliqueAffichee, "EFFET : grant de 50 + article à 50 ⇒ « à vendre » à l'écran");
+            Assert.AreEqual("", ecran.RepliqueAffichee, "production, 50 Marks : rien à vendre");
+            ecran.RendrePourTest(CatalogueFabrique(), 50, new string[0], LaPlaqueSeule);
+            yield return null;
+            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(50, 0, 1, 1), ecran.RepliqueAffichee, "EFFET : grant de 50 + article à 50 ⇒ « à vendre » à l'écran");
             ecran.RendrePourTest(CatalogueFabrique(), 49, new string[0]);
             yield return null;
-            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(49, 0, 0), ecran.RepliqueAffichee, "EFFET : 49 Marks, rien à portée ⇒ « dehors » à l'écran");
+            Assert.AreEqual("", ecran.RepliqueAffichee, "production, 49 Marks : rien à vendre");
+            ecran.RendrePourTest(CatalogueFabrique(), 49, new string[0], LaPlaqueSeule);
+            yield return null;
+            Assert.AreEqual(ShopScreenController.RepliqueDeWexler(49, 0, 0, 1), ecran.RepliqueAffichee, "EFFET : 49 Marks, rien à portée ⇒ « dehors » à l'écran");
         }
     }
 }

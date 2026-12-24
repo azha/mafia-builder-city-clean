@@ -27,15 +27,16 @@ namespace MafiaCleanCity.Economy.Shop
     //   B3 le COMPTOIR (`.compt`) : plaque bronze, enseigne à GAUCHE, solde en pastille à DROITE sur la même ligne, filet de laiton.
     // Ordre des étagères : le cadre nominal (98) montre les extras — ils ouvrent l'écran ; la caisse (99) suit, puis le soutien sur une planche large.
     // Le GESTE d'achat : la maquette ne dessine aucun bouton — la carte EST l'article, son étiquette de prix dit l'état (`.etiq`, `.etiq.hors` + « hors d'atteinte » en rouge, `.acquis`) ; une carte à portée se prend
-    // d'un appui (le `Button` est la carte). Les mots de l'état restent ceux que le back sert (table 69) : « pas assez de Marks », « plus aucun Mark, et rien n'en redonne », « Bientôt ».
-    // Juge du 22/12 (`compte/r-pixel-2026-12-22`) : sous-titre `.en` = le `display_name` SERVI ; prix et solde en NOMBRE (+ « MARKS » petit) ; bonus sur trois lignes ; dégradé `#lai` et cerne des pièces.
-    // Restent : les mots SERVIS priment (noms `boutique.sku.*`, « donne N Marks », « pas assez de Marks »), et « DERRIÈRE LA VITRE / Bientôt » (23-B4, à arbitrer, non touché).
+    // d'un APPUI LONG (la carte porte le geste, aucun `Button`). Les mots de l'état restent ceux que le back sert (table 69) : « pas assez de Marks », « plus aucun Mark, et rien n'en redonne », « Bientôt ».
+    // Juge du 22/12 (`compte/r-pixel-2026-12-22`) : prix et solde en NOMBRE (+ « MARKS » petit) ; bonus sur trois lignes ; dégradé `#lai` et cerne des pièces. Son sous-titre `.en` (23-B2) est RETIRÉ (design vitrine D2) :
+    // le `display_name` servi est le nom interne anglais, il ne sert plus que de repli à `boutique.sku.*`.
+    // Restent : les mots SERVIS priment (noms `boutique.sku.*`, « donne N Marks », « pas assez de Marks »), et « DERRIÈRE LA VITRE / Bientôt » sur l'argent réel (23-B4, à arbitrer, non touché).
     //
     // ⛔⛔ CE QUE CET ÉCRAN REND VISIBLE, ET QUI EST LE VRAI SUJET : *pour un joueur non payeur,
     // la vitrine est terminale.* Les TROIS écrivains de `economy_states.marks` sont le don de
-    // bienvenue (50, une fois), un reçu vérifié, une subvention staff. Et **le don vaut exactement
-    // le prix du seul article atteignable** : un achat, puis les autres sont hors d'atteinte pour
-    // toujours. ⇒ L'écran l'ÉCRIT, dans la bande du bas (`.pied p.mort` de la maquette), en une ligne, quand le solde est à zéro.
+    // bienvenue (50, une fois), un reçu vérifié, une subvention staff. Et **aucun article n'a encore d'effet en jeu**
+    // (`SkusAvecEffet` est vide) : les extras sont gardés, derrière la vitre, « Bientôt » (ruling user Q5/R3/D24) — rien ne se vend, et le don ne se dépense pas.
+    // ⇒ Quand le solde est à zéro, l'écran écrit dans la bande du bas (`.pied p.mort` de la maquette), en une ligne, que rien ne recrédite.
     //
     // ⛔ ET LE SECOND MUR, MESURÉ : les MARKS_PACK et SUPPORT sont en argent réel et passent par
     // `iap/purchase/validate`, qui **ne peut créditer dans AUCUN environnement** — la production
@@ -67,6 +68,17 @@ namespace MafiaCleanCity.Economy.Shop
         public int AchatsDemandes { get; private set; }
         private readonly List<LongPressButton> appuis = new List<LongPressButton>();
 
+        /// <summary>La phrase du dernier refus d'achat, MONTRÉE dans la bande `.voix` ; null si aucun. Séparée de <see cref="DerniereErreur"/>, qui
+        /// porte du technique et sert aux trois lectures. S'efface au prochain essai.</summary>
+        public string PhraseDeRefus { get; private set; }
+        private TextMeshProUGUI refusTexte;
+        private bool achatEnVol;
+        /// <summary>⛔ RÉSERVÉ AUX TESTS : voir `ShopClient.TransportPourTest`.</summary>
+        public System.Func<UnityEngine.Networking.UnityWebRequest, (long statut, string corps)?> TransportPourTest
+        {
+            set { Init(); client.TransportPourTest = value; }
+        }
+
         /// <summary>⛔ La vitrine DÉFILE, et un doigt qui la fait glisser reste posé sur une carte : sans ceci, un glissement lent de plus d'une
         /// seconde achèterait l'article sous le doigt. Tout mouvement de la vitre lâche les appuis en cours.</summary>
         private void LacherLesAppuis()
@@ -89,36 +101,51 @@ namespace MafiaCleanCity.Economy.Shop
         /// <summary>La réplique de Wexler affichée (crochet de test) ; "" si aucune.</summary>
         public string RepliqueAffichee => repliqueTexte != null && repliqueTexte.gameObject.activeSelf ? repliqueTexte.text : "";
 
-        /// <summary>TD-823 (RÈGLE FINALE de f2 du 11/11 — le juge a prouvé que la priorité « solde > 0 ⇒ à vendre » rendait « Marks dehors » inatteignable
-        /// pour un joueur neuf doté de 50 Marks devant un seul article à 50) : UNE réplique dans la bande `.voix`, par priorité : (1) solde = 0 ET au moins
-        /// un acquis ⇒ « Vous avez tout claqué d’un coup… » ; (2) sinon « Ce qui est là est à vendre… » si au moins un article est À PORTÉE (`aPortee` ≥ 1 :
-        /// prix ≤ solde, voir <see cref="ArticlesAPortee"/>) ; (3) sinon « Les Marks, c’est dehors qu’on les achète… ».
-        /// Rien n'est dit (null) quand on ne sait pas : solde NON LU (-1) ; solde 0 avec possessions NON LUES (`acquis` -1) — on ne sait pas s'il a « tout claqué » ;
+        /// <summary>TD-823 (RÈGLE FINALE de f2 du 11/11, amendée par le design vitrine D4) : UNE réplique dans la bande `.voix`, par priorité : (1) solde = 0 ET au moins
+        /// un acquis ⇒ « Vous avez tout claqué d’un coup… » ; (2) catalogue lu et RIEN à vendre (`aVendre` 0, voir <see cref="ArticlesAVendre"/>) ⇒ rien ; (3) « Ce qui est là est à vendre… »
+        /// si au moins un article est À PORTÉE (`aPortee` ≥ 1 : prix ≤ solde, voir <see cref="ArticlesAPortee"/>) ; (4) sinon « Les Marks, c’est dehors qu’on les achète… ».
+        /// Rien n'est dit non plus (null) quand on ne sait pas : solde NON LU (-1) ; solde 0 avec possessions NON LUES (`acquis` -1) — on ne sait pas s'il a « tout claqué » ;
         /// solde > 0 avec catalogue NON LU (`aPortee` -1) — on ne sait pas si « à vendre » est vrai. À solde 0 aucun article n'est à portée (un prix est > 0).
         /// Valeurs SANS {nom} (la bande dit qui parle), guillemets à U+00A0 ; clés dérivées jusqu'au SHA de BACK-2 (noms à figer). Pure.</summary>
-        public static string RepliqueDeWexler(int solde, int acquis, int aPortee)
+        public static string RepliqueDeWexler(int solde, int acquis, int aPortee, int aVendre)
         {
             if (solde < 0) return null;
             if (solde == 0 && acquis < 0) return null;
             if (solde == 0 && acquis >= 1)
                 return MafiaCleanCity.I18n.Libelle.De("boutique", "dit", "«\u00A0Vous avez tout claqué d’un coup. Ce qui reste au mur, vous ne l’aurez pas avec de la bonne volonté.\u00A0»");
             if (solde > 0 && aPortee < 0) return null;
+            if (aVendre == 0) return null;   // « dehors » serait la réplique permanente alors que personne ne peut acheter
             if (solde > 0 && aPortee >= 1)
                 return MafiaCleanCity.I18n.Libelle.De("boutique", "dit", "«\u00A0Ce qui est là est à vendre. Ce qui est trop cher pour vous, je le laisse en vitrine — ça vous fera un but.\u00A0»");
             return MafiaCleanCity.I18n.Libelle.De("boutique", "dit", "«\u00A0Les Marks, c’est dehors qu’on les achète. Moi je vous les compte, je ne les vends pas.\u00A0»");
         }
 
-        /// <summary>Combien d'articles du catalogue sont À PORTÉE du solde : la MÊME règle que la carte (`Article` : `abordable`) — ni monnaie réelle (MARKS_PACK, SUPPORT),
-        /// prix > 0, prix ≤ solde — et pas déjà possédé (on ne rachète pas). -1 si le catalogue n'est pas lu (null ou vide) : « aucun » ≠ « pas lu ». Pure.</summary>
-        public static int ArticlesAPortee(SkuDto[] catalogue, int solde, ICollection<string> possedes)
+        /// <summary>Les SKU dont la possession a un effet en jeu. VIDE au 24/12. Un SKU inconnu va derrière la vitre.</summary>
+        public static readonly ICollection<string> SkusAvecEffet = new string[0];
+        private ICollection<string> avecEffetCourant = SkusAvecEffet;
+
+        /// <summary>Un article SE VEND : payé en Marks (ni MARKS_PACK ni SUPPORT, prix > 0) et sa possession ouvre quelque chose (SKU dans `avecEffet`). Pure.</summary>
+        public static bool EstAVendre(SkuDto s, ICollection<string> avecEffet) =>
+            s.kind != "MARKS_PACK" && s.kind != "SUPPORT" && s.price_marks > 0 && avecEffet.Contains(s.sku_id);
+
+        /// <summary>Combien d'articles du catalogue se vendent (<see cref="EstAVendre"/>), possédés COMPRIS. -1 si le catalogue n'est pas lu (null ou vide). Pure.</summary>
+        public static int ArticlesAVendre(SkuDto[] catalogue, ICollection<string> avecEffet)
         {
             if (catalogue == null || catalogue.Length == 0) return -1;
             int n = 0;
             foreach (SkuDto s in catalogue)
-            {
-                bool argentReel = s.kind == "MARKS_PACK" || s.kind == "SUPPORT";
-                if (!argentReel && s.price_marks > 0 && solde >= s.price_marks && (possedes == null || !possedes.Contains(s.sku_id))) n++;
-            }
+                if (EstAVendre(s, avecEffet)) n++;
+            return n;
+        }
+
+        /// <summary>Combien d'articles du catalogue sont À PORTÉE du solde : la MÊME règle que la carte (`Article` : `abordable`) — à vendre (<see cref="EstAVendre"/>),
+        /// prix ≤ solde — et pas déjà possédé (on ne rachète pas). -1 si le catalogue n'est pas lu (null ou vide) : « aucun » ≠ « pas lu ». Pure.</summary>
+        public static int ArticlesAPortee(SkuDto[] catalogue, int solde, ICollection<string> possedes, ICollection<string> avecEffet)
+        {
+            if (catalogue == null || catalogue.Length == 0) return -1;
+            int n = 0;
+            foreach (SkuDto s in catalogue)
+                if (EstAVendre(s, avecEffet) && solde >= s.price_marks && (possedes == null || !possedes.Contains(s.sku_id))) n++;
             return n;
         }
 
@@ -147,7 +174,6 @@ namespace MafiaCleanCity.Economy.Shop
         private static readonly Color32 VertAcquis = new Color32(0x7f, 0xc9, 0x9a, 255);
         private static readonly Color32 RougeDuManque = new Color32(0xd9, 0x7a, 0x6a, 255);
         private static readonly Color32 EncreMorte = new Color32(0xd0, 0xa8, 0xa0, 255);      // `.mort`
-        private static readonly Color32 EncreSousTitre = new Color32(0x6f, 0x78, 0x87, 255);  // `.art .en`
         private static readonly Color32 EncreDeLUnite = new Color32(0x9a, 0x8a, 0x6a, 255);   // `.solde small`
         private static readonly Color32 FondDuPortrait = new Color32(0x24, 0x1f, 0x1c, 255), BordDuPortrait = new Color32(0x4a, 0x3a, 0x2a, 255);
 
@@ -219,13 +245,20 @@ namespace MafiaCleanCity.Economy.Shop
             Rendre();
         }
 
-        /// <summary>HORS RÉSEAU — pour la garde de classe (`Vitrine`) et les harnais : pose le catalogue, le solde et les possessions, puis dessine. Même chemin que `Charger` après ses trois requêtes.</summary>
-        public void RendrePourTest(SkuDto[] catalogue, int solde, string[] possedes)
+        /// <summary>HORS RÉSEAU — pour la garde de classe (`Vitrine`) et les harnais : pose le catalogue, le solde et les possessions, puis dessine. Même chemin que `Charger` après ses trois requêtes.
+        /// Rend TOUJOURS la liste de production <see cref="SkusAvecEffet"/>, même après un rendu injecté sur la même instance.</summary>
+        public void RendrePourTest(SkuDto[] catalogue, int solde, string[] possedes) => PoserEtRendre(catalogue, solde, possedes, SkusAvecEffet);
+
+        /// <summary>La même couture, la liste des SKU à effet INJECTÉE : la vente reste éprouvée tant que la production ne vend rien.</summary>
+        public void RendrePourTest(SkuDto[] catalogue, int solde, string[] possedes, ICollection<string> avecEffet) => PoserEtRendre(catalogue, solde, possedes, avecEffet);
+
+        private void PoserEtRendre(SkuDto[] catalogue, int solde, string[] possedes, ICollection<string> avecEffet)
         {
             Init();
             Catalogue = catalogue;
             Solde = solde;
             Possedes = possedes;
+            avecEffetCourant = avecEffet;
             Rendre();
         }
 
@@ -243,7 +276,8 @@ namespace MafiaCleanCity.Economy.Shop
             terminalBloc.SetActive(Solde == 0);
             if (repliqueTexte != null)
             {
-                string r = RepliqueDeWexler(Solde, Possedes == null ? -1 : Possedes.Length, ArticlesAPortee(Catalogue, Solde, Possedes));   // possessions / catalogue NON LUS ⇒ -1, jamais « aucun »
+                string r = RepliqueDeWexler(Solde, Possedes == null ? -1 : Possedes.Length, ArticlesAPortee(Catalogue, Solde, Possedes, avecEffetCourant),
+                                            ArticlesAVendre(Catalogue, avecEffetCourant));   // possessions / catalogue NON LUS ⇒ -1, jamais « aucun »
                 repliqueTexte.text = r ?? "";
                 repliqueTexte.gameObject.SetActive(r != null);
             }
@@ -261,7 +295,7 @@ namespace MafiaCleanCity.Economy.Shop
                 return;
             }
 
-            // Deux étagères, dans l'ordre de la maquette : les extras (cadre 98, le NOMINAL — ce qu'on peut prendre avec ses Marks), puis la caisse (cadre 99 : les liasses en 2 × 2, le soutien sur une planche large).
+            // Deux étagères, dans l'ordre de la maquette : les extras (cadre 98, le NOMINAL — les articles payés en Marks, gardés derrière la vitre tant qu'ils sont sans effet), puis la caisse (cadre 99 : les liasses en 2 × 2, le soutien sur une planche large).
             var extras = new List<SkuDto>();
             var liasses = new List<SkuDto>();
             var soutiens = new List<SkuDto>();
@@ -338,8 +372,8 @@ namespace MafiaCleanCity.Economy.Shop
         /// collés dans les angles, hors mise en page. Un article à portée se prend d'un APPUI LONG sur la carte (décision de f2, 08/10).</summary>
         private void Article(Transform rangee, SkuDto s, bool possede, Dictionary<string, int> rangs)
         {
-            bool argentReel = s.kind == "MARKS_PACK" || s.kind == "SUPPORT";
-            bool abordable = !argentReel && Solde >= s.price_marks && s.price_marks > 0;
+            bool aVendre = EstAVendre(s, avecEffetCourant);
+            bool abordable = aVendre && Solde >= s.price_marks;
 
             GameObject art = new GameObject("Sku_" + s.sku_id, typeof(RectTransform));
             art.transform.SetParent(rangee, false);
@@ -365,9 +399,6 @@ namespace MafiaCleanCity.Economy.Shop
             // ㉓ (table 69) : le nom se lit par la clé COMPOSÉE depuis l'id servi, `boutique.sku.<sku_id>` ; repli compté sur ce que le back sert.
             string nom = NomDuSku(s);
             Colonne(art.transform, "Nom", nom, 9f, Papier, Serif, true);
-            // `.en` (23-B2) : le nom que le back SERT (`display_name`, anglais) sous le nom traduit ; rien s'il est absent ou déjà celui affiché.
-            if (!string.IsNullOrEmpty(s.display_name) && s.display_name != nom)
-                Colonne(art.transform, "SousTitre", s.display_name, 6.5f, EncreSousTitre, Sans);
 
             // ce que la liasse DONNE (`.accorde`) — par la clé servie (le cadre écrit « + N Marks » : consigné)
             if (s.marks_granted > 0)
@@ -383,12 +414,12 @@ namespace MafiaCleanCity.Economy.Shop
             {
                 EtiquetteAcquis(art.transform);   // `.acquis` — et plus d'étiquette de prix (cadre 100)
             }
-            else if (argentReel)
+            else if (!aVendre)   // argent réel, ou un extra sans effet en jeu (Q5/R3/D24)
             {
                 Etiquette(art.transform, Lib("DERRIÈRE LA VITRE"), EtatDEtiquette.Magasin);
                 Colonne(art.transform, "Note", Bientot(), 6.5f, GrisDEtagere, Sans);
             }
-            else if (s.price_marks > 0)
+            else
             {
                 Etiquette(art.transform, Nombre(s.price_marks), abordable ? EtatDEtiquette.Papier : EtatDEtiquette.Hors);   // le jeton dit l'unité (23-B6)
                 // `.manque` : la raison, en rouge, sous l'étiquette — les deux refus disent « Marks » (table 69)
@@ -604,14 +635,52 @@ namespace MafiaCleanCity.Economy.Shop
             Ligne(a.transform, "Texte", Lib("ACQUIS"), 6.5f, VertAcquis, Sans, true).characterSpacing = 12f;
         }
 
+        // Un seul achat en vol : la garde tient jusqu'à la fin de la relecture, et un second geste entre-temps n'envoie rien.
         private IEnumerator Acheter(string skuId)
         {
-            if (string.IsNullOrEmpty(token)) yield break;
-            yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; },
-                                        (c, m) => DerniereErreur = $"achat {c}: {m}");
+            if (string.IsNullOrEmpty(token) || achatEnVol) yield break;
+            achatEnVol = true;
+            MontrerLeRefus(null);   // le texte seul : `Rendre()` détruirait la carte au milieu de son propre geste
+            bool echec = false;
+            long statut = 0;
+            string code = null;
+            yield return client.Acheter(skuId, token, recu => { if (recu.SoldeServi) Solde = recu.marks_after; Acquerir(skuId); },
+                                        (c, corps) => { echec = true; statut = c; code = MafiaCleanCity.I18n.RefusServi.Code(corps); });
             // On RELIT le solde et les possessions au lieu de les décrémenter localement : le
-            // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde du reçu tient si la relecture échoue.
+            // serveur résout le prix, donc lui seul sait ce qui a été débité. Le solde et l'acquis du reçu tiennent si la relecture échoue.
             yield return Charger(token);
+            if (echec) MontrerLeRefus(PhraseDuRefus(skuId, statut, code));
+            achatEnVol = false;
+        }
+
+        /// <summary>Un article PAYÉ ne reste pas en vente si la relecture des possessions échoue.</summary>
+        private void Acquerir(string skuId)
+        {
+            var acquis = new List<string>(Possedes ?? new string[0]);
+            if (!acquis.Contains(skuId)) acquis.Add(skuId);
+            Possedes = acquis.ToArray();
+        }
+
+        private void OnDisable() => achatEnVol = false;   // une coroutine coupée ne rend pas la garde elle-même
+
+        /// <summary>Lue APRÈS la relecture : le back sert le même `RESOURCE_STATE_CONFLICT` pour « déjà possédé » et « article retiré »
+        /// (`iap.controller.ts`), seules les possessions relues les départagent.</summary>
+        private string PhraseDuRefus(string skuId, long statut, string code)
+        {
+            // 401 : réessayer ne sert à rien. Pas la phrase servie `error.auth.*`, qui annonce un renouvellement que ce client ne fait pas.
+            if (statut == 401) return MafiaCleanCity.I18n.Libelle.Gabarit("vente.raison.connexion_expiree", "La connexion a expiré.");
+            if (code == "INSUFFICIENT_MARKS") return Solde == 0 ? PlusAucunMark() : PasAssezDeMarks();
+            bool possede = Possedes != null && System.Array.IndexOf(Possedes, skuId) >= 0;
+            if (possede && code == "RESOURCE_STATE_CONFLICT") return Lib("vous l’avez déjà");
+            if (possede && code == null) return null;   // pas de réponse lisible, mais l'article est là : l'achat est passé, la carte dit ACQUIS
+            return Lib("La vitrine n'a pas confirmé l'achat.");   // on ne dit pas que rien n'a été débité : on ne le sait pas
+        }
+
+        private void MontrerLeRefus(string phrase)
+        {
+            PhraseDeRefus = phrase;
+            refusTexte.text = phrase ?? "";
+            refusTexte.gameObject.SetActive(phrase != null);
         }
 
         private void Construire()
@@ -753,6 +822,10 @@ namespace MafiaCleanCity.Economy.Shop
             // `font:italic 8.5px/1.4` : TMP compte l'interligne AJOUTÉ à celui de la police, en centièmes de corps.
             var face = repliqueTexte.font.faceInfo;
             repliqueTexte.lineSpacing = (1.4f - face.lineHeight / face.pointSize) * 100f;
+
+            // le refus d'achat : hors des étagères (que chaque rendu rebâtit), dans la bande toujours visible ; absent au repos
+            refusTexte = Colonne(colonne.transform, "Refus", "", 8.5f, RougeDuManque, Sans, true, TextAlignmentOptions.Left);
+            refusTexte.gameObject.SetActive(false);
 
             // `.mort` : filet gauche rouge de 2 px, retrait de 6 px, encre rosée
             terminalBloc = Bloc("Terminal", colonne.transform, false, 0f);
@@ -924,7 +997,7 @@ namespace MafiaCleanCity.Economy.Shop
         private static Dictionary<string, string> N(int n) =>
             new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } };
 
-        /// <summary>㉓ (passe UX 2026-09-26, table 63 v2 ; R3/D24 « les garder, marqués bientôt ») : le pack en argent réel reste visible, marqué « Bientôt » — plus la phrase technique du vérificateur de reçu.</summary>
+        /// <summary>㉓ (passe UX 2026-09-26, table 63 v2 ; R3/D24 « les garder, marqués bientôt ») : ce qui ne se vend pas (argent réel, extra sans effet) reste visible, marqué « Bientôt » — plus la phrase technique du vérificateur de reçu.</summary>
         private static string Bientot() => MafiaCleanCity.I18n.Libelle.Gabarit("boutique.bloc.bientot", "Bientôt");
 
         /// <summary>㉓ (table 69) : les deux refus d'achat disent « Marks ».</summary>
