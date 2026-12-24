@@ -167,19 +167,20 @@ namespace MafiaCleanCity.Operational
             { "iron_throat", "Quelqu’un qui quitte Gorge-de-Fer" },
             { "saltline", "Quelqu’un qui quitte la Saltline" },
         };
-        private static readonly Dictionary<string, string> ReplisExperience = new Dictionary<string, string>
+        // TD-1809 : les trois bandes du profil sont servies en MAJUSCULES (`LOW`, `NONE`, `FAIR`…), pool et rival en minuscules.
+        private static readonly Dictionary<string, string> ReplisExperience = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "none", "N’a jamais travaillé pour une famille" },
             { "some", "A déjà rendu quelques services" },
             { "veteran", "A des années de métier" },
         };
-        private static readonly Dictionary<string, string> ReplisTerrain = new Dictionary<string, string>
+        private static readonly Dictionary<string, string> ReplisTerrain = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "low", "Connaît mal le terrain" },
             { "medium", "Connaît un peu le terrain" },
             { "high", "Connaît le terrain par cœur" },
         };
-        private static readonly Dictionary<string, string> ReplisDemande = new Dictionary<string, string>
+        private static readonly Dictionary<string, string> ReplisDemande = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "low", "Demande peu" },
             { "fair", "Demande le prix courant" },
