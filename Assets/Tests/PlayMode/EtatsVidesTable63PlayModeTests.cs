@@ -182,6 +182,20 @@ namespace MafiaCleanCity.Shell.Tests
             }
         });
 
+        /// <summary>Lot C1-8a — COLLECTER et AMÉLIORER passent par `district.bloc.*`, et le mot se pose à l'OUVERTURE : un catalogue arrivé
+        /// après la construction de la fiche est servi (posé à la construction seule, il resterait en français).</summary>
+        [Test]
+        public void C8a_CollecterEtAmeliorer_LisentLeCatalogueALOuverture() => AvecEcran(e =>
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "district.bloc.collecter", "COLLECT" }, { "district.bloc.ameliorer", "UPGRADE" },
+            });
+            e.OuvrirFiche(Fiche("dealer_spot_front", "FULL"));
+            Assert.AreEqual("COLLECT", Mot(Case(e, "Btn_COLLECTER")));
+            Assert.AreEqual("UPGRADE", Mot(Case(e, "Btn_AMÉLIORER")));
+        });
+
         // ── CRICK-FICHE : la fiche ② d'une raffinerie et d'une presse ───────────────────────────────────────────────
 
         /// <summary>Rend la fiche ② SANS réseau et la donne à `corps`, puis la détruit.</summary>

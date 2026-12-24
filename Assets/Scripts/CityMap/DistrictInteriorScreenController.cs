@@ -381,7 +381,7 @@ namespace MafiaCleanCity.CityMap
             // périmètre JUGE-D1 : ce repli ne couvre plus DAWN/DAY/DUSK (tous rendent un fond héros
             // désormais), seulement un `day_phase` inconnu.
             TextMeshProUGUI label = NewText("FallbackLabel", panel.transform,
-                "La ville ne se laisse pas voir à cette heure — revenez dans un moment.",
+                MafiaCleanCity.I18n.Libelle.De("district", "bloc", "La ville ne se laisse pas voir à cette heure — revenez dans un moment."),
                 16, TextAlignmentOptions.Center);
             Stretch((RectTransform)label.transform, new Vector2(24, 24), new Vector2(-24, -24));
             label.color = DesignTokens.Current.onSurfaceSecondary;
@@ -2023,7 +2023,7 @@ namespace MafiaCleanCity.CityMap
         //                  dépend que du type : l'état de la cuisson n'est pas connu de ① (seul `harvest_band` l'est).
         private GameObject ficheBoutonCollecter, ficheBoutonBlanchir;
         public const float CollecterEstompe = 0.35f;
-        private TextMeshProUGUI ficheCollecterLibelle;
+        private TextMeshProUGUI ficheCollecterLibelle, ficheAmeliorerLibelle;
         /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE COLLECTER sur la fiche ouverte.</summary>
         public bool FicheCollecterActif => Actif(ficheBoutonCollecter) && !CuirePossible(ficheOperationalType);
         /// <summary>Vrai si la 1ʳᵉ case est active EN TANT QUE « Cuire » sur la fiche ouverte.</summary>
@@ -2289,14 +2289,15 @@ namespace MafiaCleanCity.CityMap
             // ── les trois actions ─────────────────────────────────────────────────────────────
             // `.actions{gap:9px}` · `.btn{flex:1}` ⇒ (332 − 2×9) / 3 = 104,667 chacun.
             float largeurBouton = (largeurContenu - 2f * 9f) / 3f;
-            BuildFicheBouton(corps.transform, "COLLECTER", "COLLECTER", or: true, action: () => ActionFiche("COLLECTER"),
+            BuildFicheBouton(corps.transform, "COLLECTER", string.Empty, or: true, action: () => ActionFiche("COLLECTER"),
                              x: 0f, largeur: largeurBouton);
             BuildFicheBouton(corps.transform, "BLANCHIR", string.Empty, or: false, action: () => ActionFiche("BLANCHIR"),
                              x: largeurBouton + 9f, largeur: largeurBouton);
-            BuildFicheBouton(corps.transform, "AMÉLIORER", "AMÉLIORER", or: false, action: () => ActionFiche("AMÉLIORER"),
+            BuildFicheBouton(corps.transform, "AMÉLIORER", string.Empty, or: false, action: () => ActionFiche("AMÉLIORER"),
                              x: 2f * (largeurBouton + 9f), largeur: largeurBouton);
             Transform btnAmeliorer = corps.transform.Find("Btn_AMÉLIORER");
             ficheBoutonAmeliorer = btnAmeliorer != null ? btnAmeliorer.gameObject : null;
+            ficheAmeliorerLibelle = btnAmeliorer != null ? btnAmeliorer.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
             Transform btnCollecter = corps.transform.Find("Btn_COLLECTER");
             ficheBoutonCollecter = btnCollecter != null ? btnCollecter.gameObject : null;
             ficheCollecterLibelle = btnCollecter != null ? btnCollecter.Find("Texte").GetComponent<TextMeshProUGUI>() : null;
@@ -2622,7 +2623,8 @@ namespace MafiaCleanCity.CityMap
             ficheStatValeurs[0].color = TeinteACollecter(b.harvest_band);
             bool cuire = CuirePossible(b.operational_type);
             // Le mot se repose à CHAQUE ouverture ; celui de « Cuire » est la clé de l'Accueil (`LaSuite`).
-            if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : "COLLECTER";
+            if (ficheCollecterLibelle != null) ficheCollecterLibelle.text = cuire ? MafiaCleanCity.I18n.Libelle.Gabarit("accueil.suite.cuire", "Cuire") : MafiaCleanCity.I18n.Libelle.De("district", "bloc", "COLLECTER");
+            if (ficheAmeliorerLibelle != null) ficheAmeliorerLibelle.text = MafiaCleanCity.I18n.Libelle.De("district", "bloc", "AMÉLIORER");
             PoserAction(ficheBoutonCollecter, cuire || CollecterPossible(b.operational_type, b.harvest_band));   // §G P4 : ni sur « Rien », ni hors d'un point de vente
             PoserAction(ficheBoutonBlanchir, BlanchirPossible(b.operational_type));                     // §G P4 : le geste suit le type
             ficheStatValeurs[1].text = ValeurRevenus(b.revenue_band);
@@ -2787,7 +2789,7 @@ namespace MafiaCleanCity.CityMap
                     break;
                 case "AMÉLIORER":
                     if (!AmeliorableDepuisLaFiche(ficheOperationalType)) break;
-                    DemanderFicheOperationnelle("Amélioration indisponible : la fiche du bâtiment ne s'ouvre pas ici.");
+                    DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.De("district", "bloc", "Amélioration indisponible : la fiche du bâtiment ne s'ouvre pas ici."));
                     break;
             }
         }
@@ -2797,7 +2799,7 @@ namespace MafiaCleanCity.CityMap
         public void OuvrirFicheOperationnelle()
         {
             if (!FicheOuverte) return;
-            DemanderFicheOperationnelle("La fiche du bâtiment ne s'ouvre pas ici.");
+            DemanderFicheOperationnelle(MafiaCleanCity.I18n.Libelle.De("district", "bloc", "La fiche du bâtiment ne s'ouvre pas ici."));
         }
 
         /// <summary>Le geste commun à la tête et à AMÉLIORER : l'ouvreur de test d'abord, sinon celui du shell ; le bâtiment
