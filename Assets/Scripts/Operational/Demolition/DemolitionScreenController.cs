@@ -458,13 +458,11 @@ namespace MafiaCleanCity.Operational
             // ⛔ ÉTAT VIDE FAUX (passe UX 2026-09-26, table 63) : « L'organisation frotte » et « il va falloir en enlever une » étaient
             // dits à un joueur dont RIEN ne se gêne (friction 0, bande light, sans pénalité — le joueur neuf). Ce qui est VRAI alors :
             leger = EstLeger(DerniereFriction);
-            if (leger)
-                EcrireTete(MafiaCleanCity.I18n.Libelle.Gabarit("demolition.vide.rien_ne_se_gene_vos_sites_tournent_sans_se_marcher_dessus",
-                               "Rien ne se gêne\u00A0: vos sites tournent sans se marcher dessus."),
-                           MafiaCleanCity.I18n.Libelle.Gabarit("demolition.vide.rien_a_raser_pour_l_instant", "Rien à raser pour l’instant."));
-            else
-                EcrireTete("L'organisation frotte",
-                           "Plus vous tenez de choses, plus elles se gênent entre elles.");
+            // nommer-pareil §5 : à l'arrivée depuis le menu, le titre est le mot du menu, quel que soit l'état ; l'état se dit au sous-titre.
+            EcrireTete(MafiaCleanCity.I18n.Libelle.Gabarit("plus.entree.raser_un_site", "Raser un site"),
+                       leger ? MafiaCleanCity.I18n.Libelle.Gabarit("demolition.vide.rien_a_raser_pour_l_instant",
+                                   "Rien à raser pour l’instant\u00A0: vos sites tournent sans se marcher dessus.")
+                             : Bloc("Plus vous tenez de choses, plus elles se gênent entre elles."));
 
             GameObject bloc = NouveauUI("Global", zoneCentrale);
             AjouterPlaqueArrondie(bloc, DemolitionResolvers.BlocFond, DemolitionResolvers.BlocBord, CssRayonMoyen);
@@ -515,10 +513,13 @@ namespace MafiaCleanCity.Operational
                                             PxTrait(CssPenalPadY), PxTrait(CssPenalPadY));
                 vp.childControlWidth = true; vp.childControlHeight = true;
                 vp.childForceExpandWidth = true; vp.childForceExpandHeight = false;
+                string accroche = "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.OrPale) + ">"   // `.dm-penal b{color:#f0dfc4}`
+                    + MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.tout_produit_moins_accroche", "Tout produit moins en ce moment.")
+                    + "</color></b>";
                 NouveauTexte(pen.transform, "Texte",
-                    "<b><color=#" + ColorUtility.ToHtmlStringRGB(DemolitionResolvers.OrPale) + ">"   // `.dm-penal b{color:#f0dfc4}`
-                    + "Tout produit moins en ce moment.</color></b> Tant que ça grince, chaque site rend en "
-                    + "dessous de ce qu'il devrait. Ça s'arrête quand on allège.",
+                    MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.tout_produit_moins",
+                        "{mis_en_avant} Tant que ça grince, chaque site rend en dessous de ce qu’il devrait. Ça s’arrête quand on allège.",
+                        new System.Collections.Generic.Dictionary<string, string> { { "mis_en_avant", accroche } }),
                     Px(CssPenal), DemolitionResolvers.PenalEncre, DesignTokens.Current.primaryFont);
             }
 
@@ -536,13 +537,13 @@ namespace MafiaCleanCity.Operational
             if (batimentVise == null && DerniersBatiments != null && DerniersBatiments.Length > 0)
                 batimentVise = DerniersBatiments[0];
             bool possible = batimentVise != null;
-            ConstruireGeste(pied, "VOIR CE QUI COÛTE LE PLUS",
+            ConstruireGeste(pied, Bloc("VOIR CE QUI COÛTE LE PLUS"),
                             possible
-                                ? (fichesParSite.Count > 0 ? "le plus mauvais rapport" : "site par site")
-                                : "aucun site trouvé",
+                                ? (fichesParSite.Count > 0 ? Bloc("le plus mauvais rapport") : Bloc("site par site"))
+                                : Bloc("aucun site trouvé"),
                             !possible, false,
                             possible ? (System.Action)(() => StartCoroutine(OuvrirFiche(batimentVise))) : null);
-            if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
         }
 
         /// <summary>La liste des sites, et le COÛT du seul chemin joueur qui y mène. Elle n'est pas
@@ -560,8 +561,11 @@ namespace MafiaCleanCity.Operational
             // balayage complet, et l'annoncer sous le nom du premier district trouvé aurait été
             // faux dès qu'un joueur possède des sites dans deux endroits.
             string entete = DerniersBatiments == null || DerniersBatiments.Length == 0
-                ? "AUCUN SITE À VOUS"
-                : (DerniersBatiments.Length == 1 ? "VOTRE SITE" : $"VOS {DerniersBatiments.Length} SITES");
+                ? Bloc("AUCUN SITE À VOUS")
+                : (DerniersBatiments.Length == 1 ? Bloc("VOTRE SITE")
+                    : MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.vos_derniersbatiments_length_sites", "VOS {nb_sites} SITES",
+                        new System.Collections.Generic.Dictionary<string, string>
+                            { { "nb_sites", DerniersBatiments.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) } }));
             TextMeshProUGUI te = NouveauTexte(titron.transform, "Texte", entete, Px(CssTitron),
                                               DemolitionResolvers.Muet, DesignTokens.Current.primaryFont);
             te.characterSpacing = 22f;
@@ -569,7 +573,8 @@ namespace MafiaCleanCity.Operational
 
             if (DerniersBatiments == null || DerniersBatiments.Length == 0)
             {
-                ConstruireRien(zoneCentrale, "Vous ne tenez encore aucun site", " — rien à raser.");
+                Couper("{Vous ne tenez encore aucun site} — rien à raser.", out string avant, out string gras, out string apres);
+                ConstruireRien(zoneCentrale, gras, apres, avant);
                 return;
             }
 
@@ -634,7 +639,7 @@ namespace MafiaCleanCity.Operational
             leDroite.flexibleWidth = 0f;
 
             TextMeshProUGUI etat = NouveauTexte(droite.transform, "Etat",
-                bloque ? "quelqu'un y travaille" : "libre", Px(CssOffreSous),
+                bloque ? Bloc("quelqu’un y travaille") : MafiaCleanCity.I18n.Libelle.De("accueil", "jeton", "libre"), Px(CssOffreSous),
                 bloque ? DemolitionResolvers.Or : DemolitionResolvers.Muet,
                 DesignTokens.Current.primaryFont);
             etat.alignment = TextAlignmentOptions.Right;
@@ -660,15 +665,16 @@ namespace MafiaCleanCity.Operational
         private void RendreFiche(bool confirmation)
         {
             if (confirmation)
-                EcrireTete("Le raser", "La parcelle sera libre. Les voisins le sentiront.");
+                EcrireTete(Bloc("Le raser"), Bloc("La parcelle sera libre. Les voisins le sentiront."));
             else
-                EcrireTete("Ce bâtiment vous coûte",
-                           "Ce qu'il rapporte, ce qu'il gêne, et ce qu'il coûterait de le raser.");
+                EcrireTete(Bloc("Ce bâtiment vous coûte"),
+                           Bloc("Ce qu’il rapporte, ce qu’il gêne, et ce qu’il coûterait de le raser."));
 
             if (DerniereFiche == null)
             {
-                ConstruireRien(zoneCentrale, "La fiche n'est pas lisible",
-                    refusAffiche != null ? " : " + refusAffiche : " — on n'a pas eu de réponse.");
+                // un refus remplace la suite de la phrase : seul le fragment en emphase est alors repris de la phrase servie
+                Couper("{La fiche n’est pas lisible} — on n’a pas eu de réponse.", out string avant, out string gras, out string apres);
+                ConstruireRien(zoneCentrale, gras, refusAffiche != null ? " : " + refusAffiche : apres, avant);
             }
             else
             {
@@ -683,34 +689,35 @@ namespace MafiaCleanCity.Operational
                 Dit(pied, "demolition.dit.celui_la_on_le_garde_par_habitude_il_gene_les_voisins_et_il_ne_rend_presque_rien",
                     "{nom}\u00A0: «\u00A0Celui-là, on le garde par habitude. Il gêne les voisins et il ne rend presque rien.\u00A0»",
                     Locuteur(Roster, batimentVise != null ? batimentVise.lieutenant_ids : null, LocuteurServiDeLaFiche(DerniereFiche, DerniereFriction)));
-                ConstruireGeste(pied, "LE RASER",
-                                bloque ? "un lieutenant y travaille"
-                                       : !JetonDisponible ? "plus de décision aujourd'hui"
-                                       : "c'est votre décision du jour",
+                ConstruireGeste(pied, Bloc("Le raser").ToUpperInvariant(),   // la clé sert le titre « Le raser » ; le bouton garde ses capitales
+                                bloque ? Bloc("un lieutenant y travaille")
+                                       : !JetonDisponible ? PlusDeDecision()
+                                       : MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.c_est_votre_decision_du_jour", "votre décision de structure du jour"),
                                 bloque || !JetonDisponible, true,
                                 (bloque || !JetonDisponible) ? null : (System.Action)(() => AllerA(EtatEcran.Demolir)));
                 if (bloque)
-                    ConstruireRien(pied, "On ne rase pas un site où quelqu'un travaille",
-                        " — il faut d'abord le réaffecter. "
-                        + "C'est écrit avant le geste plutôt que découvert après.");
+                {
+                    Couper("{On ne rase pas un site où quelqu’un travaille} — il faut d’abord le réaffecter. C’est écrit avant le geste plutôt que découvert après.", out string avant, out string gras, out string apres);
+                    ConstruireRien(pied, gras, apres, avant);
+                }
             }
             else if (JetonDisponible)
             {
-                EcrireDit(pied, "Une fois rasé, ", "on ne le remet pas",
-                          ". La parcelle restera libre le temps de choisir quoi y mettre.");
-                ConstruireGeste(pied, "CONFIRMER — LE RASER", Argent.Suivi("et libérer la parcelle", DerniereFiche?.decommission_cost_cents), false, true,
+                Couper("Une fois rasé, {on ne le remet pas}. La parcelle restera libre le temps de choisir quoi y mettre.", out string avant, out string gras, out string apres);
+                EcrireDit(pied, avant, gras, apres);
+                ConstruireGeste(pied, Bloc("CONFIRMER — LE RASER"), Argent.Suivi(Bloc("et libérer la parcelle"), DerniereFiche?.decommission_cost_cents), false, true,
                                 () => StartCoroutine(Raser()));
             }
             else
             {
-                EcrireDit(pied, "Vous avez déjà tranché une chose de structure aujourd'hui.", "", "");
-                ConstruireGeste(pied, "CONFIRMER — LE RASER", "plus de décision aujourd'hui", true, true, null);
-                ConstruireRien(pied, "la décision de structure du jour",
-                    ", au même titre que confier ou reprendre une charge. Ce sera pour demain.",
-                    "Raser un site compte comme ");
+                EcrireDit(pied, MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.vous_avez_deja_tranche_une_chose_de_structure_aujourd_hui",
+                    "Votre décision de structure du jour est déjà prise."), "", "");
+                ConstruireGeste(pied, Bloc("CONFIRMER — LE RASER"), PlusDeDecision(), true, true, null);
+                Couper("Raser un site compte comme {la décision de structure du jour}, au même titre que confier ou reprendre une charge. Ce sera pour demain.", out string avant, out string gras, out string apres);
+                ConstruireRien(pied, gras, apres, avant);
             }
 
-            if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
         }
 
         /// <summary>`.dm-fiche` — la fiche cartonnée : crème sur fond sombre, dos brun à gauche,
@@ -748,7 +755,7 @@ namespace MafiaCleanCity.Operational
             hh.childControlWidth = true; hh.childControlHeight = true;
             hh.childForceExpandWidth = false; hh.childForceExpandHeight = false;
             TextMeshProUGUI titre = NouveauTexte(h4.transform, "Nom",
-                batimentVise != null ? TitreDeFiche(batimentVise) : "Ce site", Px(CssFicheTitre),
+                batimentVise != null ? TitreDeFiche(batimentVise) : Bloc("Ce site"), Px(CssFicheTitre),
                 DemolitionResolvers.FicheEncre, DesignTokens.Current.hudSerifFont);
             titre.fontStyle = FontStyles.Bold;
             titre.GetComponent<LayoutElement>().flexibleWidth = 1f;
@@ -759,19 +766,19 @@ namespace MafiaCleanCity.Operational
             etiq.GetComponent<LayoutElement>().flexibleWidth = 0f;
             Espaceur(go.transform, 8f);    // h4{margin-bottom:8px}
 
-            LigneDeFiche(go.transform, "ce_qu_il_rapporte", "CE QU'IL RAPPORTE",
+            LigneDeFiche(go.transform, "ce_qu_il_rapporte", Bloc("CE QU’IL RAPPORTE"),
                          DemolitionResolvers.PhraseDeRendement(f.output_value_bucket),
                          DemolitionResolvers.CouleurDeRendement(f.output_value_bucket), true);
-            LigneDeFiche(go.transform, "ce_qu_il_gene_autour", "CE QU'IL GÊNE AUTOUR",
+            LigneDeFiche(go.transform, "ce_qu_il_gene_autour", Bloc("CE QU’IL GÊNE AUTOUR"),
                          DemolitionResolvers.PhraseDeFriction(f.friction_load_bucket),
                          DemolitionResolvers.CouleurDeFriction(f.friction_load_bucket), true);
-            LigneDeFiche(go.transform, "au_total", "AU TOTAL",
+            LigneDeFiche(go.transform, "au_total", Bloc("AU TOTAL"),
                          DemolitionResolvers.PhraseDeRapport(f.output_to_friction_ratio_bucket),
                          DemolitionResolvers.CouleurDeRapport(f.output_to_friction_ratio_bucket), true);
-            LigneDeFiche(go.transform, "le_raser_couterait", "LE RASER COÛTERAIT",
+            LigneDeFiche(go.transform, "le_raser_couterait", Bloc("LE RASER COÛTERAIT"),
                          Argent.Servi(f.decommission_cost_cents) ?? DemolitionResolvers.PhraseDeCout(f.decommission_cost_bucket),
                          DemolitionResolvers.CouleurDeCout(f.decommission_cost_bucket), true);
-            LigneDeFiche(go.transform, "voisins_touches", "VOISINS TOUCHÉS",
+            LigneDeFiche(go.transform, "voisins_touches", Bloc("VOISINS TOUCHÉS"),
                          f.neighbor_count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                          DemolitionResolvers.FicheEncre, true);
 
@@ -906,7 +913,7 @@ namespace MafiaCleanCity.Operational
             //    offres avant le correctif du back) : le geste s'éteint, et sa RAISON suit le même prédicat, par offre (`JetonManque`).
                 ReplacementOptionDto autre = PremiereOffreOuverte(offres, 2);
                 ConstruireGeste(pied, "PRENDRE L'AUTRE",
-                                JetonManque(autre) ? "votre jeton de structure est déjà dépensé aujourd'hui"
+                                JetonManque(autre) ? JetonDejaPris()
                                 : autre != null ? Argent.Suivi("tant qu'elle est encore là", autre.acquisition_price_cents) : "il n'en reste aucune",
                                 autre == null || JetonManque(autre), false,
                                 autre != null && !JetonManque(autre)
@@ -921,7 +928,7 @@ namespace MafiaCleanCity.Operational
                     "{nom}\u00A0: «\u00A0Deux propositions. La première est mieux placée. Elles ne resteront pas sur la table.\u00A0»", Locuteur(Roster, null, DerniereFriction?.speaker));
                 ReplacementOptionDto premiere = PremiereOffreOuverte(offres, 1);
                 ConstruireGeste(pied, "PRENDRE LA PREMIÈRE",
-                                JetonManque(premiere) ? "votre jeton de structure est déjà dépensé aujourd'hui"
+                                JetonManque(premiere) ? JetonDejaPris()
                                 : premiere != null
                                     ? Argent.Suivi(DemolitionResolvers.NomDeType(premiere.candidate_building_type), premiere.acquisition_price_cents)
                                     : "il n'en reste aucune",
@@ -932,7 +939,7 @@ namespace MafiaCleanCity.Operational
             string reste = Argent.AvecLeReste(null, SoldeApresGesteCents);
             if (reste != null) ConstruireRien(pied, reste, "");
 
-            if (refusAffiche != null) ConstruireRien(pied, "Refusé", " : " + refusAffiche);
+            if (refusAffiche != null) ConstruireRien(pied, Bloc("Refusé"), " : " + refusAffiche);
         }
 
         /// <summary>« Parcelle libre — {district}, îlot {n} » (cadres 83/84) ; le district n'est dit que si le site rasé dans cette session est bien celui-là.</summary>
@@ -1166,11 +1173,14 @@ namespace MafiaCleanCity.Operational
         {
             if (b?.name_i18n?.@params != null && !string.IsNullOrEmpty(b.name_i18n.@params.enseigne))
                 return b.name_i18n.@params.enseigne;
-            if (b == null) return "Ce site";
+            if (b == null) return Bloc("Ce site");
             // le repli ratifié (㉝·80, vocabulaire servi `enseigne_inconnue`) : le lieu tient lieu de nom
+            var p = new System.Collections.Generic.Dictionary<string, string>
+                { { "ilot", b.block_id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "district", b.district_name } };
             return string.IsNullOrEmpty(b.district_name)
-                ? $"Local sans enseigne — îlot {b.block_id}"
-                : $"Local sans enseigne — {b.district_name}, îlot {b.block_id}";
+                ? MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.local_sans_enseigne_ilot_b_block_id", "Local sans enseigne — îlot {ilot}", p)
+                : MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.local_sans_enseigne_b_district_name_ilot_b_block_id",
+                    "Local sans enseigne — {district}, îlot {ilot}", p);
         }
 
         /// <summary>Le titre de la fiche cartonnée (cadre 80) : « {enseigne} — {district}, îlot {n} », sur deux lignes s'il le faut.</summary>
@@ -1516,6 +1526,29 @@ namespace MafiaCleanCity.Operational
         private static string Lib(string litteral) =>
             MafiaCleanCity.I18n.Libelle.De("demolition", "ecran", litteral);
 
+        private static string Bloc(string litteral) =>
+            MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", litteral);
+
+        private static string PlusDeDecision() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("delegation.bloc.plus_de_decision_aujourd_hui", "décision de structure déjà prise");
+
+        private static string JetonDejaPris() =>
+            MafiaCleanCity.I18n.Libelle.Gabarit("demolition.bloc.votre_jeton_de_structure_est_deja_depense_aujourd_hui",
+                "votre décision de structure du jour est déjà prise");
+
+        /// <summary>L'emphase vit entre `{…}` DANS la phrase servie (littéraux-en-dur §5ter) : la phrase est coupée en (avant, gras, après)
+        /// pour `EcrireDit` / `ConstruireRien`. Une valeur servie sans accolades les reprend quand le fragment s'y retrouve ; sinon tout est
+        /// en `avant`, sans emphase. Aucune accolade n'atteint l'écran.</summary>
+        private static void Couper(string litteral, out string avant, out string gras, out string apres)
+        {
+            string t = MafiaCleanCity.Operational.ForensicScreenController.ReposerLesEmphases(Bloc(litteral), litteral);
+            int i = t.IndexOf('{');
+            int j = i < 0 ? -1 : t.IndexOf('}', i + 1);
+            avant = j < 0 ? t : t.Substring(0, i);
+            gras = j < 0 ? "" : t.Substring(i + 1, j - i - 1);
+            apres = j < 0 ? "" : t.Substring(j + 1);
+        }
+
         private static void Vider(RectTransform zone)
         {
             if (zone == null) return;
@@ -1763,10 +1796,10 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireFriction(b))
             {
-                case Friction.Light:      return "Ça tourne rond";
-                case Friction.Balanced:   return "Ça tient";
-                case Friction.Strained:   return "Ça force";
-                case Friction.Overloaded: return "Ça grince partout";
+                case Friction.Light:      return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "Ça tourne rond");
+                case Friction.Balanced:   return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "Ça tient");
+                case Friction.Strained:   return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "Ça force");
+                case Friction.Overloaded: return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "Ça grince partout");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeFriction");
             }
         }
@@ -1805,11 +1838,11 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireRendement(b))
             {
-                case Rendement.VeryLow:  return "presque rien";
-                case Rendement.Low:      return "peu";
-                case Rendement.Medium:   return "correct";
-                case Rendement.High:     return "bien";
-                case Rendement.VeryHigh: return "très bien";
+                case Rendement.VeryLow:  return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "presque rien");
+                case Rendement.Low:      return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "low", "peu");
+                case Rendement.Medium:   return MafiaCleanCity.I18n.Libelle.Gabarit("accueil.etat.correct", "Correct").ToLowerInvariant();   // mot de milieu de fiche
+                case Rendement.High:     return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "bien");
+                case Rendement.VeryHigh: return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "très bien");
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeRendement");
             }
         }
@@ -1906,10 +1939,10 @@ namespace MafiaCleanCity.Operational
         {
             switch (LireCout(b))
             {
-                case Cout.Cheap:         return "trois fois rien";
-                case Cout.Moderate:      return "raisonnable";
-                case Cout.Expensive:     return "cher";
-                case Cout.VeryExpensive: return "très cher";
+                case Cout.Cheap:         return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "trois fois rien");
+                case Cout.Moderate:      return MafiaCleanCity.I18n.Libelle.De("demolition", "bloc", "raisonnable");
+                case Cout.Expensive:     return MafiaCleanCity.I18n.Libelle.ParValeur("delegation", "indemnite", "high", "cher");
+                case Cout.VeryExpensive: return MafiaCleanCity.I18n.Libelle.Gabarit("vente.bloc.tres_cher", "TRÈS CHER").ToLowerInvariant();
                 default: throw new System.ArgumentOutOfRangeException(nameof(b), b, "PhraseDeCout");
             }
         }

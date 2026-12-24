@@ -109,9 +109,9 @@ namespace MafiaCleanCity.Operational.Tests
 
         /// <summary>Les rangées remontent de 34 u à 1920 (et seulement là) : distance de haut à haut première rangée − tête, dans
         /// l'écran, inset du shell publié, liste au repos, 5 sites aux fiches lues, friction légère. ⛔ Les valeurs sont CALCULÉES
-        /// depuis le code et les métriques des fontes, jamais encore jouées. Au-dessus de 16:9, en u : 257,1 (tête : titre sur 2
-        /// lignes) + 43 (marge du corps) + 176,2 (bloc global) + 21,3 + 62,8 (titron) + 21,3 = 581,8 ; à 1920 : −17 (tête 47 → 30)
-        /// −17 (corps 43 → 26) = 547,8.</summary>
+        /// depuis le code et les métriques des fontes, jamais encore jouées. Au-dessus de 16:9, en u : 197,1 (tête : « Raser un site »
+        /// sur 1 ligne, sous-titre sur 1 ligne, 1065 u pour 1170 utiles) + 43 (marge du corps) + 176,2 (bloc global) + 21,3 + 62,8
+        /// (titron) + 21,3 = 521,8 ; à 1920 : −17 (tête 47 → 30) −17 (corps 43 → 26) = 487,8.</summary>
         [UnityTest]
         [Category("EcranDemolition")]
         public IEnumerator Ouverture_LesRangeesRemontentDe34u_A1920Seulement()
@@ -121,7 +121,7 @@ namespace MafiaCleanCity.Operational.Tests
                 building = "b" + i, block_id = 1500 + i, operational_type = "lab", district_name = "La Lisière",
             }).ToArray();
             var mesures = new Dictionary<int, float>();
-            foreach (var (hauteurPx, attendu) in new[] { (1920, 547.8f), (1921, 581.8f), (2400, 581.8f) })
+            foreach (var (hauteurPx, attendu) in new[] { (1920, 487.8f), (1921, 521.8f), (2400, 521.8f) })
             {
                 var tel = new MafiaCleanCity.Tests.TelephoneDebout(hauteurPx);
                 try
@@ -391,6 +391,71 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(c.DernierVisible, $"le {n}ᵉ site entre dans la fenêtre au bout de la course");
         }
 
+        // ═══ Titre = mot du menu, et emphase sans accolade (nommer-pareil §5, littéraux-en-dur §5ter) ═══════════════════════
+
+        /// <summary>La vue globale, léger ET non léger, porte le mot du menu ; l'état se dit au sous-titre. Catalogue non chargé : les replis.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Titre_VueGlobale_EstLeMotDuMenu_LegerEtNonLeger()
+        {
+            var ecran = MonterEcran();
+            var sousTitres = new List<string>();
+            foreach (var friction in new[]
+            {
+                new GetFrictionStateResponseDto { friction_bucket = "light", friction_node_count = 0 },
+                new GetFrictionStateResponseDto { friction_bucket = "strained", friction_node_count = 3 },
+            })
+            {
+                ecran.RendrePourTest(friction);
+                yield return null;
+                Transform tete = RacineEcran().transform.Find("Corps/Tete");
+                Assert.AreEqual("Raser un site", tete.Find("Titre").GetComponent<TMPro.TextMeshProUGUI>().text, friction.friction_bucket);
+                sousTitres.Add(tete.Find("SousTitre").GetComponent<TMPro.TextMeshProUGUI>().text);
+            }
+            Assert.AreNotEqual(sousTitres[0], sousTitres[1], "l'état se dit au sous-titre");
+        }
+
+        /// <summary>Les phrases à emphase de la liste vide, de la fiche et de la confirmation : le fragment est en gras, aucune accolade à
+        /// l'écran.</summary>
+        [UnityTest]
+        [Category("EcranDemolition")]
+        public IEnumerator Emphases_LeFragmentEstEnGras_AucuneAccoladeALEcran()
+        {
+            var friction = new GetFrictionStateResponseDto { friction_bucket = "light" };
+            var occupe = new[] { new DistrictBuildingDto { building = "b", block_id = 7, lieutenant_ids = new[] { "l1" } } };
+            var libre = new[] { new DistrictBuildingDto { building = "b", block_id = 7 } };
+            var ecran = MonterEcran();
+            void Verifier(string fragment)
+            {
+                string[] textes = RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Select(t => t.text).ToArray();
+                Assert.IsTrue(textes.Any(t => t.Contains(fragment + "</color></b>")), "emphase absente : " + fragment + " — " + string.Join(" | ", textes));
+                Assert.IsEmpty(textes.Where(t => t.IndexOf('{') >= 0 || t.IndexOf('}') >= 0).ToArray(), "accolade à l'écran");
+            }
+
+            var fiche = FicheDe("fair", null);
+            fiche.decommission_cost_bucket = "cheap";   // la fiche affichée lit la bande de coût, la liste non
+
+            ecran.RendrePourTest(friction);
+            yield return null;
+            Verifier("Vous ne tenez encore aucun site");
+
+            ecran.RendrePourTest(friction, batiments: occupe, jetonDepense: false);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Fiche);
+            yield return null;
+            Verifier("La fiche n’est pas lisible");
+            Verifier("On ne rase pas un site où quelqu’un travaille");
+
+            ecran.RendrePourTest(friction, fiche: fiche, batiments: libre, jetonDepense: false);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Demolir);
+            yield return null;
+            Verifier("on ne le remet pas");
+
+            ecran.RendrePourTest(friction, fiche: fiche, batiments: libre, jetonDepense: true);
+            ecran.AllerA(DemolitionScreenController.EtatEcran.Demolir);
+            yield return null;
+            Verifier("la décision de structure du jour");
+        }
+
         // ═══ O13 — la phrase graduée et le prix sur la liste ═══
 
         private static DistrictBuildingDto[] QuatreSites() => Enumerable.Range(1, 4).Select(i => new DistrictBuildingDto
@@ -468,7 +533,7 @@ namespace MafiaCleanCity.Operational.Tests
         private Button[] TouchesDesOffres() => RacineEcran().GetComponentsInChildren<Button>(true)
             .Where(b => b.transform.parent != null && b.transform.parent.name.StartsWith("Offre_")).ToArray();
 
-        private const string RaisonDuJeton = "votre jeton de structure est déjà dépensé aujourd'hui";
+        private const string RaisonDuJeton = "votre décision de structure du jour est déjà prise";
 
         private bool RaisonDite() => RacineEcran().GetComponentsInChildren<TMPro.TextMeshProUGUI>(true).Any(t => t.text == RaisonDuJeton);
 
