@@ -454,26 +454,24 @@ namespace MafiaCleanCity.Operational
 
         private void RendreTitre(GetOperationalPrecursorsResponseDto dto, bool enCours, bool arrivee)
         {
-            string titre, sousTitre;
+            // NOMMER §3 : à l'arrivée depuis le menu, le titre est le MOT DU MENU dans les 3 états ; l'état se dit au sous-titre (et au pied).
+            string sousTitre;
             if (arrivee)
             {
                 // ⛔ PIS-ALLER — aucune maquette ne couvre cet état (voir le commentaire de classe
-                // ci-dessus et implementation-notes.md § Deviations). Copie inventée, dans le
-                // registre des deux autres titres, pas une lecture de m-XX.
-                titre = "La commande est arrivée";
+                // ci-dessus et implementation-notes.md § Deviations). Sous-titre inventé, dans le
+                // registre des deux autres, pas une lecture de m-XX.
                 sousTitre = "Le stock est reconstitué. Vous pouvez commander à nouveau.";
             }
             else if (enCours)
             {
-                titre = "La commande est en route";                              // m-49, verbatim
                 sousTitre = "Elle est payée et partie. Il n'y a plus qu'à attendre."; // m-49, verbatim
             }
             else
             {
-                titre = "Commander de la matière première";                      // m-48, verbatim
                 sousTitre = "Sans elle, aucun labo ne rallume. Le fournisseur, lui, a ses humeurs."; // m-48
             }
-            titreTexte.text = Libelle.De("appro", "titre", titre);
+            titreTexte.text = Libelle.Gabarit("plus.entree.la_chaine_d_appro", "La chaîne d’appro");
             sousTitreTexte.text = Libelle.De("appro", "sous_titre", sousTitre);
             TrackText(titreTexte.text);
             TrackText(sousTitreTexte.text);
@@ -723,13 +721,31 @@ namespace MafiaCleanCity.Operational
             if (maillons.Count > 0)
             {
                 Titron(contenu, "TitronMaillons", Libelle.Gabarit("appro.titre.les_maillons", "Les maillons"), 0f);
-                foreach (ChaineDApproGraphe.Maillon m in maillons) ConstruireMaillon(contenu, m);
+                bool resumePose = false;
+                foreach (ChaineDApproGraphe.Maillon m in maillons)
+                {
+                    if (!resumePose && m.Rang == ChaineDApproGraphe.RangSansBlocage)
+                    {
+                        ConstruireResume(contenu, "ResumeMaillons", m.Mot, m.Rang);
+                        resumePose = true;
+                    }
+                    ConstruireMaillon(contenu, m);
+                }
             }
             if (liaisons.Count > 0)
             {
                 // `.gr30-titron2{margin-top:9px}` — seulement quand une section le précède
                 Titron(contenu, "TitronLiaisons", Libelle.Gabarit("appro.titre.les_liaisons", "Les liaisons"), maillons.Count > 0 ? 9f : 0f);
-                foreach (ChaineDApproGraphe.Liaison l in liaisons) ConstruireLiaison(contenu, l);
+                bool resumePose = false;
+                foreach (ChaineDApproGraphe.Liaison l in liaisons)
+                {
+                    if (!resumePose && l.Rang == ChaineDApproGraphe.RangSansBlocage)
+                    {
+                        ConstruireResume(contenu, "ResumeLiaisons", l.Mot, l.Rang);
+                        resumePose = true;
+                    }
+                    ConstruireLiaison(contenu, l);
+                }
             }
             if (routes.Count > 0)
             {
@@ -739,7 +755,11 @@ namespace MafiaCleanCity.Operational
             }
             // le titron de tête et sa première ligne : ce que `CorpsAuMoinsPlein` garde entier à l'ouverture
             corps.TitronDeTete = (RectTransform)contenu.GetChild(0);
-            corps.PremiereLigne = (RectTransform)contenu.GetChild(1);
+            // la première ligne est la première CARTE : quand la section de tête n'a que des bandes sans blocage, son résumé la précède (compté à part)
+            Transform apresLeTitron = contenu.GetChild(1);
+            bool resumeDeTete = apresLeTitron.name.StartsWith("Resume", StringComparison.Ordinal);
+            corps.ResumeDeTete = resumeDeTete ? (RectTransform)apresLeTitron : null;
+            corps.PremiereLigne = (RectTransform)contenu.GetChild(resumeDeTete ? 2 : 1);
         }
 
         // ── les pièces du cadre 154 (CSS `.appr6 .entete`, `.titron`, `.noeud.gr30-n`, `.gr30-l`, `.etat`, recopié du cadre @4ae50cca) ──
@@ -812,7 +832,7 @@ namespace MafiaCleanCity.Operational
             le.flexibleHeight = 1f; le.minHeight = Px(FenetreChaineMinCss); le.preferredHeight = 0f;
             fenetre.AddComponent<RectMask2D>();
             corps.Fenetre = (RectTransform)fenetre.transform;
-            corps.TitronDeTete = null; corps.PremiereLigne = null;
+            corps.TitronDeTete = null; corps.ResumeDeTete = null; corps.PremiereLigne = null;
 
             GameObject contenu = NouveauUI("ContenuChaine", fenetre.transform);
             RectTransform rtc = (RectTransform)contenu.transform;
@@ -862,6 +882,14 @@ namespace MafiaCleanCity.Operational
             TrackText(t.text);
         }
 
+        /// <summary>RÉP-R3 : « Rien ne bloque » / « Entretenu » dit UNE fois, avant la première carte de ce rang — un texte simple, sans cadre, à la teinte du rang.</summary>
+        private void ConstruireResume(Transform parent, string nom, string mot, int rang)
+        {
+            TextMeshProUGUI t = NouveauTexteFiche(parent, nom, mot, 7.4f, ChaineDApproGraphe.TeinteDeRang(rang).Resoudre(), true);
+            t.enableWordWrapping = true;
+            TrackText(t.text);
+        }
+
         /// <summary>F9 : le fond suit l'arrondi de son filet (`border-radius:3px`) — carré, il dépassait aux quatre coins.</summary>
         private void ArrondirLeFond(Image fond)
         {
@@ -869,7 +897,7 @@ namespace MafiaCleanCity.Operational
             fond.type = Image.Type.Sliced;
         }
 
-        /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot.</summary>
+        /// <summary>Un maillon (`.noeud.gr30-n`) : pastille de la bande · nom servi · « ↳ refoule vers {nom} » si et seulement si `has_arrow` · le mot (sauf `silent` : dit une fois par le résumé).</summary>
         private void ConstruireMaillon(Transform parent, ChaineDApproGraphe.Maillon m)
         {
             GameObject go = NouveauUI("Maillon", parent);
@@ -922,10 +950,10 @@ namespace MafiaCleanCity.Operational
                 c.enableWordWrapping = true;
                 TrackText(c.text);
             }
-            Etat(go.transform, m.Mot, m.Rang);
+            if (m.Rang != ChaineDApproGraphe.RangSansBlocage) Etat(go.transform, m.Mot, m.Rang);
         }
 
-        /// <summary>Une liaison (`.gr30-l`) : origine, « → » destination · si `bypassed` : filet TIRETÉ + « contournée » · le mot de la dette.</summary>
+        /// <summary>Une liaison (`.gr30-l`) : origine, « → » destination · si `bypassed` : filet TIRETÉ + « contournée » · le mot de la dette (sauf `fresh` : dit une fois par le résumé).</summary>
         private void ConstruireLiaison(Transform parent, ChaineDApproGraphe.Liaison l)
         {
             GameObject go = NouveauUI("Liaison", parent);
@@ -990,7 +1018,7 @@ namespace MafiaCleanCity.Operational
                 ent.enableWordWrapping = false;
                 TrackText(ent.text);
             }
-            Etat(dr.transform, l.Mot, l.Rang);
+            if (l.Rang != ChaineDApproGraphe.RangSansBlocage) Etat(dr.transform, l.Mot, l.Rang);
         }
 
         /// <summary>Une route (`.gr30-l.gr30-r`, cadre 159) : origine, « → » destination, les deux bandes (sinuosité · effondrement, chacune dans sa couleur) · « En reconstruction » si `rebuilding` · le mot de l'état.
@@ -1538,7 +1566,7 @@ namespace MafiaCleanCity.Operational
     /// fermée).</summary>
     public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
     {
-        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, PremiereLigne;
+        public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, ResumeDeTete, PremiereLigne;
         public VerticalLayoutGroup Pile, ContenuFenetre;
         /// <summary>Les blancs de la maquette (unités du canvas) et le plancher sous lequel on ne les resserre pas.</summary>
         public float MargeDeTete, Ecart, MargeDeFenetre, Plancher;
@@ -1576,6 +1604,7 @@ namespace MafiaCleanCity.Operational
             bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
             float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
                         + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
+            if (chaineRendue && ResumeDeTete != null) bas += LayoutUtility.GetPreferredHeight(ResumeDeTete) + ContenuFenetre.spacing;
             float manque = bas - vue;
             float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
             float part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
@@ -1740,8 +1769,14 @@ namespace MafiaCleanCity.Operational
     /// (égal à l'octet, apostrophes typographiques comprises — vérifié par la revue ⊥ du 11/11).</summary>
     public static class ChaineDApproGraphe
     {
-        /// <summary>Le rang d'affichage d'une bande : 0 = la pire. Hors domaine ⇒ 4 (en dernier, jamais confondu avec une bande connue).</summary>
+        /// <summary>Le rang d'affichage d'une bande : 0 = la pire. Hors domaine ⇒ 4 (jamais confondu avec une bande connue ; sa PLACE dans la liste est `OrdreDeBande`).</summary>
         public const int RangHorsDomaine = 4;
+
+        /// <summary>Le rang des bandes sans blocage (`silent` / `fresh`) : dites par la ligne de résumé, sans pilule.</summary>
+        public const int RangSansBlocage = 3;
+
+        /// <summary>La place d'un rang dans la liste : une bande hors domaine se range AVANT les bandes sans blocage (après la ligne de résumé, elle se lirait « Rien ne bloque »). La teinte reste celle du rang.</summary>
+        private static int OrdreDeBande(int rang) => rang == RangSansBlocage ? RangHorsDomaine + 1 : rang;
 
         public static int RangPression(string bucket)
         {
@@ -1869,7 +1904,7 @@ namespace MafiaCleanCity.Operational
         private static readonly System.Globalization.CompareInfo Francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
         private static int ParNom(string a, string b) => Francais.Compare(a ?? "", b ?? "", System.Globalization.CompareOptions.None);
 
-        /// <summary>Les maillons dans l'ordre d'affichage : rang de bande (pire → meilleure), puis nom AFFICHÉ (fr-FR), puis l'id (ordre
+        /// <summary>Les maillons dans l'ordre d'affichage : rang de bande (pire → meilleure, hors domaine avant `silent`), puis nom AFFICHÉ (fr-FR), puis l'id (ordre
         /// TOTAL : deux bâtiments détruits ont le même nom). Liste vide si rien n'est servi.</summary>
         public static List<Maillon> Maillons(SupplyChainNodeDto[] nodes, IReadOnlyDictionary<string, BatimentPossedeDto> parId)
         {
@@ -1891,7 +1926,7 @@ namespace MafiaCleanCity.Operational
             }
             l.Sort((a, b) =>
             {
-                int c = a.Rang.CompareTo(b.Rang);
+                int c = OrdreDeBande(a.Rang).CompareTo(OrdreDeBande(b.Rang));
                 if (c == 0) c = ParNom(a.Nom, b.Nom);
                 if (c == 0) c = string.CompareOrdinal(a.Id, b.Id);
                 return c;
@@ -1899,7 +1934,7 @@ namespace MafiaCleanCity.Operational
             return l;
         }
 
-        /// <summary>Les liaisons dans l'ordre d'affichage : rang de dette (Rompu → Entretenu), puis origine, puis destination (noms affichés),
+        /// <summary>Les liaisons dans l'ordre d'affichage : rang de dette (Rompu → Entretenu, hors domaine avant `fresh`), puis origine, puis destination (noms affichés),
         /// puis `leg_id`.</summary>
         public static List<Liaison> Liaisons(SupplyChainLegDto[] legs, IReadOnlyDictionary<string, BatimentPossedeDto> parId)
         {
@@ -1922,7 +1957,7 @@ namespace MafiaCleanCity.Operational
             }
             l.Sort((a, b) =>
             {
-                int c = a.Rang.CompareTo(b.Rang);
+                int c = OrdreDeBande(a.Rang).CompareTo(OrdreDeBande(b.Rang));
                 if (c == 0) c = ParNom(a.Origine, b.Origine);
                 if (c == 0) c = ParNom(a.Destination, b.Destination);
                 if (c == 0) c = string.CompareOrdinal(a.Id, b.Id);
