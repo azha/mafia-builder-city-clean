@@ -268,7 +268,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             Assert.AreEqual(0, ecranCourant.FilesOuvertes, "18 × 500 : aucune file ouverte");
             Assert.IsTrue(ecranCourant.EtatVide);
             Assert.IsNotNull(ecranCourant.DerniereErreur);
-            Assert.AreEqual("La file n'a pas répondu.", ecranCourant.TexteDuVide, "une panne totale est dite comme une panne");
+            Assert.AreEqual(MafiaCleanCity.Tests.ValeurAttendue.De("inspection", "bloc", "La file n'a pas répondu."), ecranCourant.TexteDuVide, "une panne totale est dite comme une panne");
             Assert.AreEqual(0, ecranCourant.LignesRendues);
             Nettoyer();
 

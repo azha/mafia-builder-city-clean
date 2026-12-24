@@ -1,9 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Theme;
+using MafiaCleanCity.I18n;
 using TMPro;
 
 namespace MafiaCleanCity.CitySim.Inspection
@@ -141,6 +143,20 @@ namespace MafiaCleanCity.CitySim.Inspection
         private TextMeshProUGUI batonTexte;
         private TextMeshProUGUI videTexte;
         private Button deposerBouton;
+        // les textes posés une fois à la construction : reposés à chaque `Rendre()`, le catalogue pouvant arriver (ou changer de langue) après le montage
+        private readonly List<System.Action> motsPoses = new List<System.Action>();
+
+        private void Dire(TextMeshProUGUI cible, System.Func<string> mot)
+        {
+            System.Action poser = () => cible.text = mot();
+            poser();
+            motsPoses.Add(poser);
+        }
+
+        private static Dictionary<string, string> Params(string nom, int valeur) =>
+            new Dictionary<string, string> { { nom, valeur.ToString(CultureInfo.InvariantCulture) } };
+
+        private static string Quartier(int id) => Libelle.Gabarit("inspection.bloc.quartier_id", "quartier {quartier}", Params("quartier", id));
 
         private void Awake() => Init();
 
@@ -274,12 +290,15 @@ namespace MafiaCleanCity.CitySim.Inspection
             // F1 (juge d'ensemble r2) : l'état vide est une fiche sous un registre court (cadres 33-35) — le liège y est borné en px CSS, la scène reste au-dessus ;
             // le registre de 18 lignes (cadre 32) commence à une hauteur fixe en px CSS (`PoserLeSupport`).
             PoserLeSupport();
-            DaterLeRegistre();
+            foreach (System.Action poser in motsPoses) poser();
+            DaterLeRegistre(true);
             int n = Districts != null && Districts.Length > 0 ? Districts.Length : NombreDeDistricts;
-            sousTitre.text = $"{n} districts";
+            sousTitre.text = Libelle.Gabarit("inspection.bloc.n_districts", "{n} districts", Params("n", n));
             videTexte.gameObject.SetActive(EtatVide);
             piedTexte.gameObject.SetActive(true);
-            piedTexte.text = $"{n} DISTRICTS · TOUT OU RIEN : LA POLICE OUVRE SES FILES PARTOUT À LA FOIS";
+            string pied = Libelle.Gabarit("inspection.bloc.n_districts_tout_ou_rien_la_police_ouvre_ses_files_partout_a_la_fois",
+                "{n} DISTRICTS · TOUT OU RIEN : LA POLICE OUVRE SES FILES PARTOUT À LA FOIS", Params("n", n));
+            piedTexte.text = pied;
             if (EtatVide)
             {
                 // table 63 v2 : la phrase de la police, PUIS l'état. Addendum 63 (client 33b422c5, 26/09) : « Rien à faire ici tant
@@ -289,8 +308,8 @@ namespace MafiaCleanCity.CitySim.Inspection
                 // ville vide est le registre de 18 lignes « VIDE ». La phrase « La police n'a pas encore ouvert ses files… » est RETIRÉE (ruling f2 11/11) : cette branche
                 // n'est plus atteinte que par des 404 dont la cause n'est pas dite (TD-1010), et l'écran n'en affirme plus rien.
                 videTexte.text = DerniereErreur == null
-                    ? MafiaCleanCity.I18n.Libelle.Gabarit("inspection.vide.aucune_inspection_en_cours", "Aucune inspection en cours.")
-                    : "La file n'a pas répondu.";
+                    ? Libelle.Gabarit("inspection.vide.aucune_inspection_en_cours", "Aucune inspection en cours.")
+                    : Libelle.De("inspection", "bloc", "La file n'a pas répondu.");
                 RendreDepot();
                 RendusEffectues++;
                 return;
@@ -302,33 +321,33 @@ namespace MafiaCleanCity.CitySim.Inspection
                 LignesRendues++;
             }
             enteteOrigines.SetActive(desOrigines);
-            piedTexte.text = $"{n} DISTRICTS · TOUT OU RIEN : LA POLICE OUVRE SES FILES PARTOUT À LA FOIS";
+            piedTexte.text = pied;
             RendreDepot();
             RendusEffectues++;
         }
 
         private void RendreDepot()
         {
-            cibleTexte.text = Cible != null ? NomDeBatiment(Cible) : "aucun bâtiment à vous";
+            cibleTexte.text = Cible != null ? NomDeBatiment(Cible) : Libelle.De("inspection", "bloc", "aucun bâtiment à vous");
             deposerBouton.interactable = PeutDeposer;
             // ⛔ la ligne PRIX du cadre 33 n'a pas de valeur AVANT le dépôt : aucune route de lecture ne sert le prix, il n'est que dans la réponse du POST (D3).
             if (DernierRapport != null)
             {
                 prixRangee.SetActive(true);
                 prixTexte.text = DernierRapport.cost_resolved.ToString();
-                prixNote.text = "annoncé par le serveur — rien n’est débité aujourd’hui";
+                prixNote.text = Libelle.De("inspection", "bloc", "annoncé par le serveur — rien n’est débité aujourd’hui");
             }
             else if (DerniereErreurDepot != null)
             {
                 prixRangee.SetActive(true);
                 prixTexte.text = "";
-                prixNote.text = "Le signalement n'a pas été pris.";
+                prixNote.text = Libelle.De("inspection", "bloc", "Le signalement n'a pas été pris.");
             }
             else prixRangee.SetActive(false);
             // ★ le retour de bâton (#34) : figé jusqu'au prochain geste, parce qu'aucune route ne le relit
             bool baton = DernierRapport != null && DernierRapport.backlash_triggered;
             batonTexte.gameObject.SetActive(baton);
-            if (baton) batonTexte.text = "LE RETOUR DE BÂTON — ils ont compris que les signalements venaient de vous";
+            if (baton) batonTexte.text = Libelle.De("inspection", "bloc", "LE RETOUR DE BÂTON — ils ont compris que les signalements venaient de vous");
         }
 
         private string NomDuDistrict(int id)
@@ -338,28 +357,36 @@ namespace MafiaCleanCity.CitySim.Inspection
                     if (d != null && d.id == id)
                         return !string.IsNullOrEmpty(d.name) ? d.name
                              : !string.IsNullOrEmpty(d.name_canonical) ? d.name_canonical
-                             : $"quartier {id}";
-            return $"quartier {id}";
+                             : Quartier(id);
+            return Quartier(id);
         }
 
         private static string NomDeBatiment(BatimentPossedeDto b)
         {
             string enseigne = b.name_i18n != null && b.name_i18n.@params != null ? b.name_i18n.@params.enseigne : null;
-            string district = !string.IsNullOrEmpty(b.district_name) ? b.district_name : $"quartier {b.district_id}";
-            return string.IsNullOrEmpty(enseigne) ? $"un bâtiment de {district}" : $"{enseigne} — {district}";
+            string district = !string.IsNullOrEmpty(b.district_name) ? b.district_name : Quartier(b.district_id);
+            return string.IsNullOrEmpty(enseigne)
+                ? Libelle.Gabarit("inspection.bloc.un_batiment_de_district", "un bâtiment de {district}", new Dictionary<string, string> { { "district", district } })
+                : $"{enseigne} — {district}";
         }
 
         private void EnTete(Transform parent)
         {
             GameObject l = RangDEnTete("EnTete", parent, 2f);
-            foreach (TextMeshProUGUI col in new[] {
-                Colonne(l.transform, "Nom", "DISTRICT", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, 0f, Px(ColonneNomCss)),
-                Colonne(l.transform, "Compte", "N", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, 0f, Px(ColonneCompteCss)),
-                Colonne(l.transform, "Charge", "CHARGE", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, 0f, Px(ColonneChargeCss)),
-                Colonne(l.transform, "Regime", "REGIME", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, 0f, Px(ColonneRegimeCss)) })
+            TextMeshProUGUI Titre(Transform rang, string nom, string mot, float flexible, float fixe)
+            {
+                TextMeshProUGUI col = Colonne(rang, nom, "", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, flexible, fixe);
+                Dire(col, () => Libelle.De("inspection", "bloc", mot));
+                col.fontStyle |= FontStyles.UpperCase;   // la valeur servie est en minuscules
                 TitreDeColonne(col);
+                return col;
+            }
+            Titre(l.transform, "Nom", "DISTRICT", 0f, Px(ColonneNomCss));
+            Titre(l.transform, "Compte", "N", 0f, Px(ColonneCompteCss));
+            Titre(l.transform, "Charge", "CHARGE", 0f, Px(ColonneChargeCss));
+            Titre(l.transform, "Regime", "REGIME", 0f, Px(ColonneRegimeCss));
             enteteOrigines = RangDEnTete("EnTeteOrigines", parent, 0f);
-            TitreDeColonne(Colonne(enteteOrigines.transform, "Origines", "ORIGINES", Px(CorpsDuRegistreCss), EncreFaibleDuRegistre, 1f, 0f));
+            Titre(enteteOrigines.transform, "Origines", "ORIGINES", 1f, 0f);
             enteteOrigines.SetActive(false);
         }
 
@@ -506,12 +533,14 @@ namespace MafiaCleanCity.CitySim.Inspection
 
             // A1 : le registre est le PREMIER objet de l'écran (la maquette n'a ni « LES INSPECTIONS » ni sous-titre : le papier porte « BPD · REGISTRE DE DISPATCH »). Titre et sous-titre restent construits (le texte
             // est écrit par `Rendre`) mais ne se montrent pas.
-            TextMeshProUGUI titre = Texte(contenu, "Titre", "LES INSPECTIONS", Px(13f), Or,
+            TextMeshProUGUI titre = Texte(contenu, "Titre", "", Px(13f), Or,
                                           DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
+            Dire(titre, () => Libelle.De("plus", "entree", "LES INSPECTIONS"));
+            titre.fontStyle |= FontStyles.UpperCase;
             titre.characterSpacing = 18f;
             titre.gameObject.SetActive(false);
-            sousTitre = Texte(contenu, "Sous", $"{NombreDeDistricts} districts", Px(8.5f), Creme2,
-                              DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            sousTitre = Texte(contenu, "Sous", Libelle.Gabarit("inspection.bloc.nombrededistricts_districts", "{n} districts", Params("n", NombreDeDistricts)),
+                              Px(8.5f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
             sousTitre.gameObject.SetActive(false);
 
             // le PAPIER : la feuille pleine largeur (déborde des marges de la page), ses rails de perforations, puis en-tête, filet, colonnes, lignes, filet, pied
@@ -526,8 +555,9 @@ namespace MafiaCleanCity.CitySim.Inspection
             Perforations(feuille.transform, true); Perforations(feuille.transform, false);
             // `.tete-l` : le titre du registre à gauche, la date à droite (`justify-content:space-between`).
             GameObject tete = Bloc("Tete", papier.transform, true, 0f);
-            TextMeshProUGUI enteteRegistre = Texte(tete.transform, "EnteteRegistre", "BPD · REGISTRE DE DISPATCH", Px(CorpsDuRegistreCss), EncreDuRegistre,
+            TextMeshProUGUI enteteRegistre = Texte(tete.transform, "EnteteRegistre", "", Px(CorpsDuRegistreCss), EncreDuRegistre,
                                                    PapiersDePolice.Mono(true), TextAlignmentOptions.Left);
+            Dire(enteteRegistre, () => Libelle.De("inspection", "bloc", "BPD · REGISTRE DE DISPATCH"));
             enteteRegistre.characterSpacing = 14f;
             enteteRegistre.margin = new Vector4(Px(2f), 0f, 0f, Px(5f));
             enteteRegistre.GetComponent<LayoutElement>().preferredWidth = -1f;
@@ -556,11 +586,14 @@ namespace MafiaCleanCity.CitySim.Inspection
             fiche.AddComponent<Image>().color = PapierDeLaFiche;
             fiche.GetComponent<VerticalLayoutGroup>().padding = new RectOffset((int)Px(12f), (int)Px(12f), (int)Px(16f), (int)Px(12f));
             PapiersDePolice.Epingler(fiche, 0.5f, Px);
-            TextMeshProUGUI depotTitre = Texte(fiche.transform, "DepotTitre", "DÉPOSER UN SIGNALEMENT", Px(10f), EncreDeLaFiche,
+            TextMeshProUGUI depotTitre = Texte(fiche.transform, "DepotTitre", "", Px(10f), EncreDeLaFiche,
                                                PapiersDePolice.Mono(true), TextAlignmentOptions.Center);
+            Dire(depotTitre, () => Libelle.De("inspection", "bloc", "DÉPOSER UN SIGNALEMENT"));
+            depotTitre.fontStyle |= FontStyles.UpperCase;
             depotTitre.characterSpacing = 20f;
             Regle(fiche.transform, Px(1f), Color.Lerp(PapierDeLaFiche, EncreDeLaFiche, 0.2f));
-            cibleTexte = LigneDeLaFiche(fiche.transform, "Cible", "SUR");
+            cibleTexte = LigneDeLaFiche(fiche.transform, "Cible", "");
+            Dire(cibleTexte.transform.parent.Find("Libelle").GetComponent<TextMeshProUGUI>(), () => Libelle.De("inspection", "bloc", "SUR"));
             prixTexte = LigneDeLaFiche(fiche.transform, "Prix", "PRIX");
             prixRangee = prixTexte.transform.parent.gameObject;
             prixTexte.GetComponent<LayoutElement>().flexibleWidth = 0f;
@@ -593,15 +626,18 @@ namespace MafiaCleanCity.CitySim.Inspection
             deposerBouton.onClick.AddListener(Deposer);
             LayoutElement hauteurDuBouton = bGo.AddComponent<LayoutElement>();
             hauteurDuBouton.preferredHeight = Px(34f); hauteurDuBouton.minHeight = Px(34f);
-            TextMeshProUGUI libBouton = Texte(bGo.transform, "Lib", "DÉPOSER", Px(12f), RougeDuTampon,
+            TextMeshProUGUI libBouton = Texte(bGo.transform, "Lib", "", Px(12f), RougeDuTampon,
                                               PapiersDePolice.Mono(true), TextAlignmentOptions.Center);
+            Dire(libBouton, () => Libelle.De("inspection", "bloc", "DÉPOSER"));
+            libBouton.fontStyle |= FontStyles.UpperCase;
             libBouton.characterSpacing = 24f;
             RectTransform libRt = (RectTransform)libBouton.transform;
             libRt.anchorMin = Vector2.zero; libRt.anchorMax = Vector2.one;
             libRt.offsetMin = Vector2.zero; libRt.offsetMax = Vector2.zero;
 
-            TextMeshProUGUI avert = Texte(fiche.transform, "Avert", "⚠ au bout de plusieurs, la police se retourne", Px(8.5f), EncreDeLAvertissement,
+            TextMeshProUGUI avert = Texte(fiche.transform, "Avert", "", Px(8.5f), EncreDeLAvertissement,
                                           PapiersDePolice.Italique(), TextAlignmentOptions.Center);
+            Dire(avert, () => "⚠ " + Libelle.De("inspection", "bloc", "au bout de plusieurs, la police se retourne"));
             avert.enableWordWrapping = true;
 
             // ★ le retour de bâton (#34) : figé jusqu'au prochain geste
@@ -644,12 +680,15 @@ namespace MafiaCleanCity.CitySim.Inspection
             decorPose.FixerLaHauteurDuSupport(h / e - DecorsDeScene.HautDuRegistreCss);
         }
 
-        private void DaterLeRegistre()
+        private int? jourEcrit;
+
+        /// <summary>Appelé à chaque `LateUpdate` : le texte ne se relit que si le jour change, ou depuis `Rendre()` (`relire`).</summary>
+        private void DaterLeRegistre(bool relire = false)
         {
             int? j = JourServi?.Invoke();
-            string date = "";
-            if (j.HasValue) date = $"JOUR {j.Value}";
-            if (jourDuRegistre.text != date) jourDuRegistre.text = date;
+            if (!relire && j == jourEcrit) return;
+            jourEcrit = j;
+            jourDuRegistre.text = j.HasValue ? Libelle.Gabarit("inspection.bloc.jour_j_value", "JOUR {jour}", Params("jour", j.Value)) : "";
         }
 
         // le rect n'est résolu qu'après le montage, et l'horloge du shell peut répondre après le rendu

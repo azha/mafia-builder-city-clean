@@ -103,6 +103,7 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual("Les Bassins · Quai-Nord · Sarnes", Texte(fiches[0], "Quartiers"), "les noms entiers, dans l'ordre des districts");
             Assert.AreEqual("6 commissariats · relevé de nos guetteurs", Nu(e.transform.Find("Tete/Entete/Rang/Sous").GetComponent<TextMeshProUGUI>().text));
             Assert.AreEqual(1, e.RendusEffectues);
+            Assert.AreEqual("Le commissariat", Texte(e.transform, "Tete/Entete/Rang/Titre"), "le titre est le mot du menu");
 
             PrecinctScreenController cinq = Rendu(Monde(5), Tous("WATCHFUL", "LOW"));
             Assert.AreEqual(5, Fiches(cinq).Count, "CONTRÔLE : le nombre de fiches est celui que le monde SERT");
