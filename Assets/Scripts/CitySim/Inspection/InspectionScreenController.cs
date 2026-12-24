@@ -526,12 +526,12 @@ namespace MafiaCleanCity.CitySim.Inspection
             Perforations(feuille.transform, true); Perforations(feuille.transform, false);
             // `.tete-l` : le titre du registre à gauche, la date à droite (`justify-content:space-between`).
             GameObject tete = Bloc("Tete", papier.transform, true, 0f);
-            TextMeshProUGUI enteteRegistre = Texte(tete.transform, "EnteteRegistre", "BPD · REGISTRE DE DISPATCH", Px(8.5f), EncreDuRegistre,
+            TextMeshProUGUI enteteRegistre = Texte(tete.transform, "EnteteRegistre", "BPD · REGISTRE DE DISPATCH", Px(CorpsDuRegistreCss), EncreDuRegistre,
                                                    PapiersDePolice.Mono(true), TextAlignmentOptions.Left);
             enteteRegistre.characterSpacing = 14f;
             enteteRegistre.margin = new Vector4(Px(2f), 0f, 0f, Px(5f));
             enteteRegistre.GetComponent<LayoutElement>().preferredWidth = -1f;
-            jourDuRegistre = Texte(tete.transform, "Jour", "", Px(8.5f), EncreDuRegistre, PapiersDePolice.Mono(true), TextAlignmentOptions.Right);
+            jourDuRegistre = Texte(tete.transform, "Jour", "", Px(CorpsDuRegistreCss), EncreDuRegistre, PapiersDePolice.Mono(true), TextAlignmentOptions.Right);
             jourDuRegistre.characterSpacing = 14f;
             jourDuRegistre.margin = new Vector4(0f, 0f, Px(2f), Px(5f));
             Regle(papier.transform, Px(2f), EncreDuRegistre);

@@ -546,7 +546,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
 
         private static float SurFondOpaque(Color encre, Color fond) => ProceduralUI.ContrasteApresVoile(encre, fond, fond, 0f);
 
-        /// <summary>R-1 — chaque texte des rangs, des origines, de l'en-tête de colonnes et du pied ≥ 11,7 dp et ≥ 4,5:1 sur le papier ET sur le zébrage.</summary>
+        /// <summary>R-1 — chaque texte du titre et de la date, des rangs, des origines, de l'en-tête de colonnes et du pied ≥ 11,7 dp et ≥ 4,5:1 sur le papier ET sur le zébrage.</summary>
         [UnityTest]
         public IEnumerator R1_Registre_TextesAuPlancher_EtContrastes_SurPapierEtZebrage()
         {
@@ -555,6 +555,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
             try
             {
                 var ecran = MonterSurBanc(banc);
+                ecran.JourServi = () => 12;   // sans jour servi la date est vide, et la mesure ne la lirait pas
                 // un rang sans file (404 : encre faible et tirets), un régime tendu (encre rouge), des origines
                 yield return Repeindre(ecran, banc, DixHuitFiles(id => id == 5 ? null : FileDe("SATURATED", id == 3 ? "SURGE" : "BUDGET_CUT", "SOME")));
 
@@ -565,10 +566,12 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                 var rangs = Rangs("L_").Concat(Rangs("O_")).ToArray();
                 Assert.AreEqual(InspectionScreenController.NombreDeDistricts, Rangs("L_").Length, "anti-vacuité : 18 rangs");
                 Assert.AreEqual(17, Rangs("O_").Length, "anti-vacuité : 17 rangs d'origines (le rang sans file n'en a pas)");
-                var lus = rangs.Concat(new[] { Papier().Find("EnTete"), Papier().Find("EnTeteOrigines"), Papier().Find("Pied") })
+                var lus = rangs.Concat(new[] { Papier().Find("Tete"), Papier().Find("EnTete"), Papier().Find("EnTeteOrigines"), Papier().Find("Pied") })
                     .SelectMany(r => r.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false))
                     .Where(t => !string.IsNullOrEmpty(t.text)).ToArray();
-                Assert.GreaterOrEqual(lus.Length, 18 * 3 + 17 + 6, "anti-vacuité : trois colonnes par rang, les origines, l'en-tête et le pied");
+                Assert.GreaterOrEqual(lus.Length, 18 * 3 + 17 + 2 + 6, "anti-vacuité : trois colonnes par rang, les origines, le titre et la date, l'en-tête et le pied");
+                var tete = (RectTransform)Papier().Find("Tete");
+                Assert.LessOrEqual(tete.GetComponentsInChildren<TMPro.TextMeshProUGUI>(false).Sum(LargeurVoulue), tete.rect.width, "le titre et la date tiennent ensemble dans la largeur");
                 foreach (TMPro.TextMeshProUGUI t in lus)
                 {
                     string quoi = $"{t.transform.parent.name}/{t.name} « {t.text} »";
@@ -680,7 +683,7 @@ namespace MafiaCleanCity.CitySim.Inspection.Tests
                     Assert.Greater(graphiques.Length, n, bande + " : anti-vacuité");
                     foreach (UnityEngine.UI.Graphic g in graphiques)
                     {
-                        Assert.IsNotNull(g.GetComponent<CanvasRenderer>(), g.name + " porte son CanvasRenderer");
+                        Assert.IsTrue(g.TryGetComponent<CanvasRenderer>(out _), g.name + " porte son CanvasRenderer");
                         Assert.IsInstanceOf<UnityEngine.UI.MaskableGraphic>(g, g.name + " est découpable sous la liste défilante");
                     }
                 }
