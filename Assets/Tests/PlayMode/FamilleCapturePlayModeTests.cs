@@ -359,30 +359,5 @@ namespace MafiaCleanCity.Shell.Tests
             Assert.IsTrue(famille.FaireDefilerVersReaffectation(), "rien à faire défiler : le bloc de réaffectation n'a pas pu être amené dans le cadre");
             yield return Photographier(famille, Chemin, 1080, 2400);
         }
-
-        [UnityTest]
-        public IEnumerator Capture_Famille_ReglesCadenas_1080x2400()
-        {
-            const string Chemin = "Assets/Screenshots/famille_regles_cadenas_1080x2400.png";
-            LieutenantScreenController famille = null;
-            yield return MonterLaFamilleEtOuvrirUnLieutenant("famille_regles_cadenas", f => famille = f);
-            yield return null;
-            var lignes = famille.LignesDuCadenasRendues;
-            // les libellés verrouillés RÉÉCRITS (a3404347), lus dans le RENDU et comparés à RuleModel (la source) ; le combinateur
-            // n'est affiché que sous le palier 2 (`ConditionEditorVisible`), comme l'écran le décide
-            string[] attendus = RuleModel.LockedPrimitiveLabels();
-            int verifies = 0;
-            for (int k = 0; k < attendus.Length; k++)
-            {
-                bool combinateur = k == attendus.Length - 1;
-                if (combinateur && famille.ConditionEditorVisible) continue;
-                Assert.IsTrue(lignes.Exists(l => l.Trim() == attendus[k].Trim()),
-                    $"le libellé verrouillé « {attendus[k]} » n'est pas rendu — vues : [{string.Join(" | ", lignes)}]");
-                verifies++;
-            }
-            Assert.Greater(verifies, 0, "aucun libellé verrouillé vérifié — le cadenas serait vide");
-            Assert.IsTrue(famille.FaireDefilerVersCadenas(), "rien à faire défiler : le cadenas n'a pas pu être amené dans le cadre");
-            yield return Photographier(famille, Chemin, 1080, 2400);
-        }
     }
 }

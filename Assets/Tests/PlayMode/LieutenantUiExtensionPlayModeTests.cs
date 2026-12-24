@@ -591,28 +591,28 @@ namespace MafiaCleanCity.Operational.Tests
             Debug.Log($"[LieutenantUiE2E] roster OK — {roster.Length} rows, opened COOK → palette={controller.CurrentArchetype}");
         }
 
-        // (3) LOCKED TEASER: the locked-tier primitives are SURFACED (non-empty 🔒 labels, with canonical tokens) yet
+        // (3) LOCKED CATALOGUE: the locked-tier primitives are catalogued (non-empty 🔒 labels, with canonical tokens; no longer rendered) and
         //     PROVABLY non-selectable. The cycle controls are private/UI-driven, so the robust proof is DISJOINTNESS: the
         //     executable cycle sets (RuleModel.Actions, and the palettes' trigger kinds — only STATE/EVENT) contain NO locked
-        //     token. This needs NO recruit (the labels + catalogues are static) — a bare controller suffices (offline).
+        //     token. This needs NO recruit (the labels + catalogues are static) — a bare controller suffices (offline). The screen does not draw them (C4-3a).
         [UnityTest]
         public IEnumerator LockedTeaser_SurfacedButNeverSelectable()
         {
             controllerGo = new GameObject("LieutenantScreenController");
             var controller = controllerGo.AddComponent<LieutenantScreenController>();
             controller.SetBaseUrl(BaseUrl);
-            yield return null; // let EnsureInitialized/Start build the layout (the teaser renders on build).
+            yield return null; // let EnsureInitialized/Start build the layout (the layout builds; no teaser is drawn).
 
-            // --- the locked teaser IS surfaced: a non-empty set of grayed labels, each carrying the 🔒 lock hint.
+            // --- the locked catalogue: a non-empty set of labels, each carrying the 🔒 lock hint.
             IReadOnlyList<string> labels = controller.LockedPrimitiveLabels;
-            Assert.IsNotEmpty(labels, "the locked-tier teaser surfaces ≥ 1 locked primitive label");
+            Assert.IsNotEmpty(labels, "the locked-tier catalogue holds ≥ 1 locked primitive label");
             Assert.IsTrue(labels.Any(l => l.Contains("🔒")), "at least one locked label carries the 🔒 lock hint");
 
-            // The canonical locked tokens are actually surfaced (not an empty/placeholder catalogue) — a sample across the
+            // The canonical locked tokens are actually catalogued (not an empty/placeholder catalogue) — a sample across the
             // trigger / action / combinator catalogues, each grounded VERBATIM in the backend grammar.
             foreach (string token in new[] { "TIME", "SEQ", "COHORT", "PEER_EVENT", "REROUTE_TO", "AND_IF" })
                 Assert.IsTrue(labels.Any(l => l.StartsWith(token, StringComparison.Ordinal)),
-                    $"the locked token '{token}' is surfaced in the teaser labels");
+                    $"the locked token '{token}' is in the catalogue labels");
 
             // --- DISJOINTNESS proof #1: no locked ACTION is in the executable action cycle set.
             foreach (RuleModel.LockedPrimitive locked in RuleModel.LockedActions)
@@ -633,12 +633,12 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.AreEquivalent(new[] { "STATE", "EVENT" }, executableTriggerKinds,
                 "the executable palettes use only the STATE/EVENT trigger kinds (the rest are locked)");
 
-            Debug.Log($"[LieutenantUiE2E] locked teaser OK — {labels.Count} labels surfaced, none reachable by the executable cycles");
+            Debug.Log($"[LieutenantUiE2E] locked catalogue OK — {labels.Count} labels, none reachable by the executable cycles");
         }
 
         // (4) R2.2 NO-RAW-SCALAR: recruit COOK, author + validate + attach, refresh the bands → scan ALL rendered band text
         //     for a raw scalar (the SAME regex the Phase-9 capstone uses). The band rows are worded; the player's authored
-        //     script_source / diagnostics / NL previews — and the locked teaser's tier NUMBERS — are deliberately EXCLUDED
+        //     script_source / diagnostics / NL previews — are deliberately EXCLUDED
         //     from RenderedTexts, so the scan corpus is band-only and must stay clean.
         [UnityTest]
         public IEnumerator NoRawScalarLeaks_InRenderedBands_WithLockedTeaser()
@@ -650,17 +650,13 @@ namespace MafiaCleanCity.Operational.Tests
             yield return AuthorValidateAttach(controller, CookRule());
             Assert.IsTrue(controller.StatusShown, "bands rendered after attach");
 
-            // The locked teaser is on-screen too (its tier numbers are intentional chrome) — prove the scan corpus still
-            // excludes it by asserting the teaser is non-empty while the band scan below stays clean.
-            Assert.IsNotEmpty(controller.LockedPrimitiveLabels, "the locked teaser is on-screen alongside the bands");
-
             foreach (string t in controller.RenderedTexts)
             {
                 Assert.IsFalse(Regex.IsMatch(t, @"(?<![A-Za-z])\d+(\.\d+)?(?![A-Za-z])"),
                     $"no raw scalar may be shown client-side in a band, but rendered text was: '{t}'");
             }
 
-            Debug.Log($"[LieutenantUiE2E] no-raw-scalar OK — scanned {controller.RenderedTexts.Count} band texts (teaser excluded), all worded");
+            Debug.Log($"[LieutenantUiE2E] no-raw-scalar OK — scanned {controller.RenderedTexts.Count} band texts, all worded");
         }
     }
 }

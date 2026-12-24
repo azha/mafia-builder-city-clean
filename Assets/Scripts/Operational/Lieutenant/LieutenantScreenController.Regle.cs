@@ -312,19 +312,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private static Dictionary<string, string> Numero(int i) =>
             new Dictionary<string, string> { { "n", (i + 1).ToString() } };
 
-        /// <summary>Sur le chemin joueur, l'éditeur, le script brut et « Rafraîchir » sont rangés derrière « Écrire une règle avancée ».
+        /// <summary>Sur le chemin joueur, l'éditeur et « Rafraîchir » sont rangés derrière « Écrire une règle avancée ».
         /// Sans mots (autre métier, back d'avant le lot), l'écran reste celui d'avant.</summary>
         private void MajVisibiliteDeLEditeur(bool mots)
         {
             bool avance = !mots || modeAvance;
             if (builderSection != null) builderSection.gameObject.SetActive(avance || ModeOrdre);   // l'ordre permanent vit dans l'éditeur
             if (refreshButton != null) refreshButton.gameObject.SetActive(avance);
-            if (scriptSourceText != null)
-            {
-                scriptSourceText.gameObject.SetActive(avance);
-                int i = scriptSourceText.transform.GetSiblingIndex();
-                if (i > 0) scriptSourceText.transform.parent.GetChild(i - 1).gameObject.SetActive(avance);   // son intertitre
-            }
         }
 
         // ----- la phrase

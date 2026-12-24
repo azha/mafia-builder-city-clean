@@ -113,8 +113,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         /// <summary>Les lignes RÉELLEMENT rendues du bloc de confirmation de réaffectation (les TMP, pas un état).</summary>
         public System.Collections.Generic.List<string> LignesDeReaffectationRendues => TextesRendusSous(reassignConfirm, "ReassignLine");
-        /// <summary>Les lignes RÉELLEMENT rendues du cadenas de l'éditeur de règles (a3404347).</summary>
-        public System.Collections.Generic.List<string> LignesDuCadenasRendues => TextesRendusSous(lockedTeaserRows, "Locked");
 
         private static System.Collections.Generic.List<string> TextesRendusSous(Transform racine, string nom)
         {
@@ -125,10 +123,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
             return textes;
         }
 
-        /// <summary>Amène le bloc de réaffectation, puis le cadenas, DANS LE CADRE — même leçon que `FaireDefilerVersEditeur`
+        /// <summary>Amène le bloc de réaffectation DANS LE CADRE — même leçon que `FaireDefilerVersEditeur`
         /// ci-dessous : rendu n'est pas visible. `false` s'il n'y a rien à faire défiler ou pas de cible.</summary>
         public bool FaireDefilerVersReaffectation() => FaireDefilerVers(reassignConfirm);
-        public bool FaireDefilerVersCadenas() => FaireDefilerVers(lockedTeaserRows);
 
         private bool FaireDefilerVers(RectTransform cible)
         {
@@ -194,7 +191,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// triggers, actions, and the AND_IF combinator, each with its 🔒 lock hint. Derived directly from the
         /// RuleModel catalogues (it does NOT read the live UI), so it is non-empty whenever the teaser renders. These
         /// are intentional UI chrome (they carry tier NUMBERS by design) and are deliberately KEPT OUT of RenderedTexts
-        /// — the no-raw-scalar scan covers the BAND corpus, not the locked teaser (see BuildLockedTeaser).</summary>
+        /// — the no-raw-scalar scan covers the BAND corpus; the locked catalogue is no longer drawn.</summary>
         public IReadOnlyList<string> LockedPrimitiveLabels => RuleModel.LockedPrimitiveLabels();
 
         /// <summary>The player's vocabulary tier (GET /v1/progression; 1 until fetched). Tier ≥ 2 reveals the
@@ -286,9 +283,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private TextMeshProUGUI recruitButtonLabel;       // the Recruit button's live caption ("Recruit COOK" → follows the pick).
         private GameObject targetRow;          // the target-building input row — shown only when NeedsTarget(picked).
         // ---- T2 Status section -------------------------------------------------
-        private RectTransform statusSection;   // holds the Status section label + the Refresh button + the script block.
+        private RectTransform statusSection;   // holds the Status section label + the Refresh button.
         private Button refreshButton;          // re-fetches the bands (GET /v1/lieutenants/:id).
-        private TextMeshProUGUI scriptSourceText;         // the player-authored DSL text block (the ONE allowed non-band field).
 
         // ---- B2 Roster section -------------------------------------------------
         private RectTransform rosterSection;   // holds the Roster section label + the "Refresh roster" button + the rows.
@@ -302,7 +298,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private RectTransform diagnosticsArea; // where RenderDiagnostics lists the 422 diagnostics (cleared on success).
         // ---- Phase-20 progression gating -------------------------------------
         private TextMeshProUGUI tierBadgeText;            // the tier badge below the builder section label (component-tracked only).
-        private RectTransform lockedTeaserRows; // the rows container inside the locked teaser (re-rendered by RenderLockedTeaser).
         // ---- B2 Reassign section (Phase-11 tenure inertia) --------------------
         private RectTransform reassignSection;   // holds the Reassign label + the new-building inputs + the Reassign button.
         private RectTransform reassignConfirm;    // the confirmation block (projected disruption + the tenure/bonus lost), shown on demand.
@@ -605,7 +600,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (changed)
             {
                 RenderRuleRows();      // the per-rule condition editor appears/disappears
-                RenderLockedTeaser();  // the AND_IF teaser line shows only below tier 2
             }
             RenderTierBadge();
         }
@@ -861,7 +855,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 {
                     if (Destroyed) return;
                     Debug.LogError($"[Lieutenant] validate rejected ({code}): {msg}");
-                    RenderDiagnostics(details, client.DernierePhraseDeRefus);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
+                    RenderDiagnostics(details, client.DernierePhraseDeRefus, parRegle: true);   // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
                 });
         }
 
@@ -895,61 +889,46 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 onRienDeNeuf: () => RetirerDeLEditeur(postees));
         }
 
-        // Render the structured DSL diagnostics (the 422 `details`) as readable lines in the diagnostics area, plus the
-        // backend's human `message` as a header (F2 — never a raw HTTP code). Each diagnostic → "Line {line}:{col} —
-        // {message} [{kind}]". Stores LastDiagnostics (test hook). When `details` is empty (e.g. a 404 not-owned, or a
-        // malformed body), we still show the readable message so the player isn't left silent. The client never judges
-        // validity — it renders exactly what the backend returned.
-        private void RenderDiagnostics(DslDiagnostic[] details, string message)
+        // Rend les diagnostics DSL (les `details` du 422) : par ligne, le seul mot du `kind` — ni ligne, ni colonne, ni code, ni message du
+        // compilateur. `parRegle` (« Valider », « Signer » : le source posté est celui de l'éditeur, la ligne N est la règle N) écrit la phrase
+        // dans le bloc de SA règle ; sinon (« Attacher » : le script servi décale les lignes) dans la zone de diagnostics. `message` est la
+        // phrase SERVIE du refus (ou null), jamais le message d'onErr. `LastDiagnostics` garde la donnée entière (crochet de test).
+        private void RenderDiagnostics(DslDiagnostic[] details, string message, bool parRegle = false)
         {
             LastDiagnostics = details ?? System.Array.Empty<DslDiagnostic>();
             if (Destroyed) return;
 
             ClearDiagnosticsRows();
 
-            // Header line — the readable error message (F2). The diagnostics-area header is band-safe (a sentence, no
-            // raw scalar) so it stays in the scan corpus; the per-diagnostic lines carry the player's own DSL spans.
-            // Fusion du 26/09 (ux/refus de CLIENT-2) : la version des refus l'emporte sur celle de b7d499f2 — `message` est désormais la
-            // phrase SERVIE du refus (plus l'anglais générique qui justifiait de l'ignorer) ; repli : la clé de la table 66.
-            // garde de classe des refus : `message` est la phrase SERVIE du refus (ou null), jamais le message d'onErr
-            // table 70 → la clé de l'en-tête du refus de la 66, réutilisée (pas de clé neuve)
             string header = string.IsNullOrEmpty(message)
                 ? MafiaCleanCity.I18n.Libelle.Gabarit("lieutenant.editeur.ces_regles_ne_passent_pas", "Ces règles ne passent pas.")
                 : message;
             SetOutcome(header, AccentSevere);
 
-            int n = LastDiagnostics.Length;
-            if (diagnosticsArea != null)
+            if (diagnosticsArea == null) return;
+            if (LastDiagnostics.Length == 0) AddDiagnosticLine(diagnosticsArea, header, AccentSevere);
+            foreach (DslDiagnostic d in LastDiagnostics)
             {
-                if (n == 0)
-                {
-                    AddDiagnosticLine(header, AccentSevere);
-                }
-                else
-                {
-                    for (int i = 0; i < n; i++)
-                    {
-                        DslDiagnostic d = LastDiagnostics[i];
-                        // ⛔ PASSE UX 26/09 (tâche 3) : `[{d.kind}]` (code interne du serveur, SCREAMING_SNAKE_CASE, entre crochets) sort de
-                        //    l'écran ; il reste dans `LastDiagnostics` (la donnée que les tests lisent).
-                        // Table 66 : le gabarit ENTIER (l'ordre des mots reste dans la langue) ; {message} = le mot du `kind`
-                        // (`lieutenant.diagnostic.<kind>`), repli le message servi par le compilateur DSL.
-                        string line = LigneDeDiagnostic(d);
-                        AddDiagnosticLine(line, AccentSevere);
-                    }
-                }
+                Transform bloc = parRegle ? BlocDeRegle(d.line - 1) : null;
+                AddDiagnosticLine(bloc != null ? bloc : diagnosticsArea, MotDeDiagnostic(d), AccentSevere);
             }
         }
 
-        /// <summary>Table 66 — « Ligne {ligne}, colonne {colonne} — {message} », {message} étant le mot du `kind` servi.</summary>
-        public static string LigneDeDiagnostic(DslDiagnostic d)
+        // Le DERNIER du nom : un re-rendu détruit les anciens blocs en fin d'image seulement.
+        private Transform BlocDeRegle(int index)
+        {
+            if (ruleRows == null) return null;
+            for (int i = ruleRows.childCount - 1; i >= 0; i--)
+                if (ruleRows.GetChild(i).name == "RuleEditor_" + index) return ruleRows.GetChild(i);
+            return null;
+        }
+
+        /// <summary>Le mot du `kind` servi (`lieutenant.diagnostic.<kind>`) ; hors domaine, la phrase de refus de l'écran.</summary>
+        public static string MotDeDiagnostic(DslDiagnostic d)
         {
             if (d == null) return string.Empty;
-            string mot = MafiaCleanCity.I18n.Libelle.ParValeur("lieutenant", "diagnostic", d.kind, d.message ?? string.Empty);
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
-            return MafiaCleanCity.I18n.Libelle.Gabarit("lieutenant.editeur.ligne_colonne_message",
-                "Ligne {ligne}, colonne {colonne} — {message}",
-                new Dictionary<string, string> { { "ligne", d.line.ToString(ci) }, { "colonne", d.col.ToString(ci) }, { "message", mot } });
+            return MafiaCleanCity.I18n.Libelle.ParValeur("lieutenant", "diagnostic", d.kind,
+                MafiaCleanCity.I18n.Libelle.Gabarit("lieutenant.editeur.ces_regles_ne_passent_pas", "Ces règles ne passent pas."));
         }
 
         // Clear the diagnostics area + the LastDiagnostics hook (on a successful validate/attach).
@@ -959,24 +938,25 @@ namespace MafiaCleanCity.Operational.Lieutenant
             ClearDiagnosticsRows();
         }
 
-        // Destroy the rendered diagnostic line GameObjects (independent of the rest of the screen).
+        // Détruit les phrases de diagnostic : celles de la zone ET celles écrites dans les blocs de règle.
         private void ClearDiagnosticsRows()
         {
-            if (diagnosticsArea == null) return;
-            for (int i = diagnosticsArea.childCount - 1; i >= 0; i--)
-                Object.Destroy(diagnosticsArea.GetChild(i).gameObject);
+            if (diagnosticsArea != null)
+                for (int i = diagnosticsArea.childCount - 1; i >= 0; i--)
+                    Object.Destroy(diagnosticsArea.GetChild(i).gameObject);
+            if (ruleRows != null)
+                foreach (TextMeshProUGUI t in ruleRows.GetComponentsInChildren<TextMeshProUGUI>(true))
+                    if (t.gameObject.name == "Diagnostic") Object.Destroy(t.gameObject);
         }
 
-        // One diagnostic line in the diagnostics area. The text carries the player's OWN authored DSL spans (line/col)
-        // + the backend's plain-English message — NOT a band corpus, so it is deliberately KEPT OUT of renderedTexts
-        // (the no-raw-scalar scan), like script_source: it legitimately references the player's own rule positions.
-        private void AddDiagnosticLine(string text, Color color)
+        // Une phrase de diagnostic. Suivie comme COMPOSANT seulement (hors du corpus `renderedTexts`, comme l'aperçu de règle).
+        private void AddDiagnosticLine(Transform parent, string text, Color color)
         {
-            TextMeshProUGUI t = NewText("Diagnostic", diagnosticsArea, text, 13, TextAlignmentOptions.TopLeft);
+            TextMeshProUGUI t = NewText("Diagnostic", parent, text, 13, TextAlignmentOptions.TopLeft);
             t.color = color;
+            t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
             AddLayoutElement(t.gameObject, minHeight: 20, flexibleHeight: 0);
-            // Track only the COMPONENT, not the string — excluded from the no-raw-scalar scan (player's own spans).
             if (!textComponents.Contains(t)) textComponents.Add(t);
         }
 
@@ -999,10 +979,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
         // Rebuild the status rows from CurrentBands. Each band → glyph (shape — a11y F2, never colour-only) + worded
         // label + worded value (a closed-domain map → human text). NO raw scalar leaks (R2.2): every band cell is a
-        // worded label, never the raw role_id / rules-count / delegation bool / tick. The script_source block (the
-        // player's OWN authored DSL — the one explicitly-allowed readable non-band field) is rendered as readable text
-        // below the rows; it is deliberately KEPT OUT of the no-raw-scalar scan corpus (renderedTexts) because it
-        // legitimately carries the player's own numbers (priorities / comparator values) — the T4 scan excludes it.
+        // worded label, never the raw role_id / rules-count / delegation bool / tick.
         private void RenderBands()
         {
             if (Destroyed) return;
@@ -1054,7 +1031,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
             AjouterLesLignesDuPalier();
             RenderDecisions();
 
-            RenderScriptSource(b.script_source);
             RendreLaFeuille();
             GriserBouton(attacherButton, BudgetStructurelDepense || Rangees(VocabulaireCourant).Length >= ReglesMax);
 
@@ -1065,29 +1041,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             StatusShown = true;
         }
 
-        // Render the player-authored DSL source as a readable text block (the ONE explicitly-allowed non-band field;
-        // spec §7 — the player WROTE it, so it reads back). Shows "(aucun script pour l'instant)" when empty (a fresh recruit). The
-        // content is tracked as a TextMeshProUGUI COMPONENT (so a re-render can find it) but its STRING is NOT added to the
-        // no-raw-scalar scan corpus (renderedTexts) — it legitimately contains the player's own scalars (priorities /
-        // values), and the T4 scan covers the BAND rows, not the player's authored text.
-        private void RenderScriptSource(string source)
-        {
-            if (Destroyed) return;
-            bool empty = string.IsNullOrEmpty(source);
-            string shown = empty ? Lib("(aucun script pour l'instant)") : source;
-            if (scriptSourceText != null)
-            {
-                scriptSourceText.text = shown;
-                scriptSourceText.color = empty ? DesignTokens.Current.onSurfaceSecondaryAlt : TextPrimary;
-                scriptSourceText.fontStyle = empty ? FontStyles.Italic : FontStyles.Normal;
-                // Track only the COMPONENT (not the string) — script_source is the allowed readable field, excluded from
-                // the no-raw-scalar scan; the "(aucun script pour l'instant)" placeholder is band-safe but we keep the policy uniform.
-                if (!textComponents.Contains(scriptSourceText)) textComponents.Add(scriptSourceText);
-            }
-        }
-
-        // Clear just the band rows (statusRows) — independent of the script_source block (a persistent TextMeshProUGUI in the
-        // status section). Mirrors BuildingCardController.ClearRows but scoped to the bands; it also prunes the band
+        // Clear just the band rows (statusRows). Mirrors BuildingCardController.ClearRows but scoped to the bands; it also prunes the band
         // rows' tracked text from renderedTexts so the no-raw-scalar scan reflects only the CURRENT render.
         private void ClearStatusRows()
         {
@@ -1413,7 +1367,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             statusRows = (RectTransform)rows.transform;
             AddLayoutElement(rows, flexibleHeight: 0);
 
-            // Status section (T2): the section label + a Refresh button + the player-authored script block. Built BELOW
+            // Status section (T2): the section label + a Refresh button. Built BELOW
             // the band rows (statusRows) so the bands render directly under the title, with the Refresh + script beneath.
             ConstruireLaFeuille(card.transform);   // « écrire une règle » : en tête de la fiche
 
@@ -1729,25 +1683,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MafiaCleanCity.I18n.Libelle.Gabarit("famille.ecran.nouvelle_recrue_archetype", "Nouvelle recrue\u00A0: {archetype}.",
                 new Dictionary<string, string> { { "archetype", FamilleLabels.Archetype(archetype) } });
 
-        // The Status section (T2): a section label + a Refresh button (re-fetch the bands) + the player-authored script
-        // text block. The band ROWS render into statusRows (above); this section holds the controls + the script. The
+        // The Status section (T2): a section label + a Refresh button (re-fetch the bands). The band ROWS render into statusRows (above); this section holds the controls. The
         // Refresh button drives RefreshBands() as a coroutine. Mirrors the building-card action-button + status-line style.
         private void BuildStatusSection()
         {
             NewSectionLabel(statusSection, Lib("ÉTAT — lieutenant délégué"));
 
             refreshButton = AddActionButton(statusSection, "rafraichir", Lib("Rafraîchir"), () => StartCoroutine(RefreshBands()));
-
-            // Script-source sub-label + the readable DSL block (the ONE allowed non-band field). Empty until a script is
-            // attached (T3); shows "(aucun script pour l'instant)" so a fresh recruit reads clearly.
-            NewSectionLabel(statusSection, Lib("Script de conduite"));
-            scriptSourceText = NewText("ScriptSource", statusSection, Lib("(aucun script pour l'instant)"), 13, TextAlignmentOptions.TopLeft);
-            scriptSourceText.color = DesignTokens.Current.onSurfaceSecondaryAlt;
-            scriptSourceText.fontStyle = FontStyles.Italic;
-            scriptSourceText.overflowMode = TextOverflowModes.Overflow;
-            AddLayoutElement(scriptSourceText.gameObject, minHeight: 40, flexibleHeight: 0);
-            // NOT TrackText'd: script_source is the player-authored field, excluded from the no-raw-scalar scan corpus.
-            textComponents.Add(scriptSourceText);
         }
 
         // ----------------------------------------------------------- en-tête « LA FAMILLE »
@@ -3550,7 +3492,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             {
                 DerniereClasseDeRefus = ClasserRefus(code, msg);
                 // garde de classe des refus : la phrase SERVIE, sinon celle de l'écran — jamais le message d'onErr
-                if (code == 422) RenderDiagnostics(diags, client.DernierePhraseDeRefus);   // la règle ne compile pas : les diagnostics de l'éditeur
+                if (code == 422) RenderDiagnostics(diags, client.DernierePhraseDeRefus, parRegle: true);   // la règle ne compile pas : la phrase dans son bloc
                 else SetOutcome(MotDuRefus(DerniereClasseDeRefus), AccentSevere);
                 if (decisionsRefusText != null) decisionsRefusText.text = client.DernierePhraseDeRefus ?? "";
                 yield break;
@@ -3721,10 +3663,9 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // is not violated (the values shown are the player's, like script_source).
         private void BuildRuleBuilderSection()
         {
-            NewSectionLabel(builderSection, Lib("ÉDITEUR DE RÈGLES — écrire un script de conduite"));
+            NewSectionLabel(builderSection, Lib("Règles"));
 
-            // Phase-20: the tier badge — carries the tier digit (intentional chrome): component-tracked only,
-            // excluded from the scan corpus (the locked-teaser technique).
+            // Phase-20 : la ligne de palier, sous le palier 2 seulement. Composant suivi, hors du corpus de scan.
             tierBadgeText = NewText("TierBadge", builderSection, "", 12, TextAlignmentOptions.Left);
             tierBadgeText.color = LockedDim;
             AddLayoutElement(tierBadgeText.gameObject, minHeight: 18, flexibleHeight: 0);
@@ -3750,7 +3691,6 @@ namespace MafiaCleanCity.Operational.Lieutenant
             BuildOrdreModeBlock(builderSection);
 
             // The diagnostics area — RenderDiagnostics lists the 422 details here (cleared on a successful validate/attach).
-            NewSectionLabel(builderSection, Lib("Diagnostics"));
             GameObject diags = NewUI("DiagnosticsArea", builderSection);
             VerticalLayoutGroup dvlg = diags.AddComponent<VerticalLayoutGroup>();
             dvlg.spacing = 3;
@@ -3761,98 +3701,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
             diagnosticsArea = (RectTransform)diags.transform;
             AddLayoutElement(diags, minHeight: 20, flexibleHeight: 0);
 
-            // B3 locked-tier teaser — grayed, non-selectable hints of the primitives beyond the executable subset.
-            // Built LAST in the builder section so it stays visually subordinate to the live (executable) controls.
-            BuildLockedTeaser();
-
             RenderRuleRows();
         }
 
         private void RenderTierBadge()
         {
             if (Destroyed || tierBadgeText == null) return;
-            tierBadgeText.text = ConditionEditorVisible
-                // ⛔ PAS DE `Lib(…)` ICI, ET C'EST LE CORRECTIF D'UNE FAUTE QUE J'AI COMMISE.
-                // Cette phrase est INTERPOLÉE : `Libelle.De` dérive sa clé du littéral, donc au
-                // palier 1 elle demanderait `…_palier_de_vocabulaire_1_…`, au palier 2
-                // `…_2_…` — UNE CLÉ PAR PALIER, dont aucune ne serait jamais servie.
-                // ⇒ `Libelle` l'interdit dans sa propre docstring : « RÉSERVÉ AUX PHRASES
-                //   FERMÉES … une phrase calculée relève d'une clé À PARAMÈTRES, donc d'un lot
-                //   back ». Je l'ai enfreint en convertissant en masse, et c'est l'extracteur de
-                //   clés qui l'a montré : il a produit `…_vocabularytier_…`, une clé dérivée du
-                //   TEXTE SOURCE que le client ne demandera jamais — j'allais la faire servir.
-                // ⇒ *Une conversion mécanique traverse les exceptions sans les voir.* Restaurée
-                //   en littéral tant qu'il n'y a pas de clé à paramètres. TD-537.
-                ? $"Palier de vocabulaire {VocabularyTier} — conditions débloquées (AND_IF)"
-                : Lib("Palier de vocabulaire 1 — conditions verrouillées 🔒 (résolvez des exceptions et enseignez des règles pour débloquer)");
-        }
-
-        // ----------------------------------------------------------- locked-tier teaser (B3)
-
-        // Render the locked-tier TEASER: a grayed, NON-interactive block hinting at the DSL primitives beyond the slice
-        // executable subset (STATE/EVENT triggers + EXECUTE_DEFAULT/PAUSE_OPS actions). Each locked primitive is a PLAIN
-        // TextMeshProUGUI label (NOT a Button) in the dim LockedDim colour with a 🔒 hint — it CANNOT be selected, and it is NEVER
-        // added to any cycle set (the executable CycleField/CycleAction reach only RuleModel.FieldsFor/Actions). The
-        // catalogues (RuleModel.LockedTriggers/LockedActions/LockedCombinator) are grounded VERBATIM in the backend
-        // grammar; the labels carry tier NUMBERS by design, so — like script_source / the NL preview / the diagnostics
-        // lines — they are deliberately KEPT OUT of the no-raw-scalar scan corpus (renderedTexts): we track only the
-        // TextMeshProUGUI COMPONENT (so a re-render can find it), never the string. The teaser is built once (static catalogues).
-        private void BuildLockedTeaser()
-        {
-            NewSectionLabel(builderSection, Lib("🔒 Verrouillé — se débloque avec la progression"));
-
-            GameObject teaser = NewUI("LockedTeaser", builderSection);
-            VerticalLayoutGroup tvlg = teaser.AddComponent<VerticalLayoutGroup>();
-            tvlg.spacing = 2;
-            tvlg.childControlWidth = true;
-            tvlg.childControlHeight = true;
-            tvlg.childForceExpandWidth = true;
-            tvlg.childForceExpandHeight = false;
-            lockedTeaserRows = (RectTransform)teaser.transform;
-            AddLayoutElement(teaser, flexibleHeight: 0);
-
-            RenderLockedTeaser();
-        }
-
-        // Re-render the teaser lines (Phase-20: the AND_IF/combinator line shows only below Tier 2 — once the
-        // condition editor is live the marker is no longer "locked").
-        private void RenderLockedTeaser()
-        {
-            if (Destroyed || lockedTeaserRows == null) return;
-            for (int i = lockedTeaserRows.childCount - 1; i >= 0; i--)
-                UnityEngine.Object.Destroy(lockedTeaserRows.GetChild(i).gameObject);
-
-            // Prune refs destroyed in EARLIER renders (Destroy is end-of-frame deferred, so this render's
-            // casualties only read as null on the NEXT pass — textComponents is a write-only registry, so the
-            // one-frame stragglers are harmless).
-            textComponents.RemoveAll(t => t == null);
-
-            AddLockedLine(lockedTeaserRows, Lib("Déclencheurs"));
-            foreach (RuleModel.LockedPrimitive p in RuleModel.LockedTriggers)
-                AddLockedLine(lockedTeaserRows, "  " + p.Label);
-
-            AddLockedLine(lockedTeaserRows, Lib("Actions"));
-            foreach (RuleModel.LockedPrimitive p in RuleModel.LockedActions)
-                AddLockedLine(lockedTeaserRows, "  " + p.Label);
-
-            if (!ConditionEditorVisible)
-            {
-                AddLockedLine(lockedTeaserRows, Lib("Combinateur"));
-                AddLockedLine(lockedTeaserRows, "  " + RuleModel.LockedCombinator.Label);
-            }
-        }
-
-        // One grayed teaser line: a plain (non-interactive) dim TextMeshProUGUI — NOT a Button, so it is NOT selectable. Tracked as
-        // a TextMeshProUGUI COMPONENT only; its STRING is NOT added to renderedTexts (the no-raw-scalar scan corpus) because the
-        // locked labels carry tier numbers as intentional UI chrome — the SAME excluded-from-scan technique as
-        // script_source / the NL preview / the diagnostics lines (see those comments).
-        private void AddLockedLine(Transform parent, string text)
-        {
-            TextMeshProUGUI t = NewText("Locked", parent, text, 12, TextAlignmentOptions.Left);
-            t.color = LockedDim;
-            AddLayoutElement(t.gameObject, minHeight: 18, flexibleHeight: 0);
-            // Track only the COMPONENT, not the string — excluded from the no-raw-scalar scan (intentional UI chrome).
-            if (!textComponents.Contains(t)) textComponents.Add(t);
+            tierBadgeText.gameObject.SetActive(!ConditionEditorVisible);
+            tierBadgeText.text = Lib("Palier de vocabulaire 1 — conditions verrouillées 🔒 (résolvez des exceptions et enseignez des règles pour débloquer)");
         }
 
         // Rebuild the per-rule editor rows from the `rules` model. Each rule → a row with: a field dropdown (drives the
@@ -3906,7 +3762,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             chlg.childControlHeight = true;
             chlg.childForceExpandWidth = false;
             chlg.childForceExpandHeight = true;
-            AddLayoutElement(controls, minHeight: 30, flexibleHeight: 0);
+            AddLayoutElement(controls, minHeight: 44, flexibleHeight: 0);
 
             // Field cycle — advancing the field also resets the trigger kind, comparator set, and value to that field's
             // defaults (so the rule stays internally consistent + the value editor matches the field's type).
@@ -3917,7 +3773,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             });
 
             // Comparator cycle — within the current field's palette comparator set.
-            AddCycleButton(controls.transform, "Cmp", () => rule.comparator, () =>
+            AddCycleButton(controls.transform, "Cmp", () => RuleModel.ComparatorWord(rule.comparator), () =>
             {
                 CycleComparator(rule);
                 if (preview != null) preview.text = RuleModel.PreviewRule(rule);
@@ -3927,7 +3783,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             FieldSpec spec = RuleModel.FieldByKey(CurrentArchetype, rule.field);
             if (spec != null && spec.IsBool)
             {
-                AddCycleButton(controls.transform, "Val", () => BoolValueLabel(rule), () =>
+                AddCycleButton(controls.transform, "Val", () => BoolValueLabel(rule.value), () =>
                 {
                     rule.value = (rule.value == "true") ? "false" : "true";
                     if (preview != null) preview.text = RuleModel.PreviewRule(rule);
@@ -3952,7 +3808,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             c2hlg.childControlHeight = true;
             c2hlg.childForceExpandWidth = false;
             c2hlg.childForceExpandHeight = true;
-            AddLayoutElement(controls2, minHeight: 30, flexibleHeight: 0);
+            AddLayoutElement(controls2, minHeight: 44, flexibleHeight: 0);
 
             AddCycleButton(controls2.transform, "Action", () => ActionLabelFor(rule), () =>
             {
@@ -3977,6 +3833,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             // The NL preview line.
             preview = NewText("Preview", block.transform, RuleModel.PreviewRule(rule), 13, TextAlignmentOptions.Left);
             preview.color = AccentMild;
+            preview.textWrappingMode = TextWrappingModes.Normal;
             preview.overflowMode = TextOverflowModes.Overflow;
             AddLayoutElement(preview.gameObject, minHeight: 20, flexibleHeight: 0);
             // The preview reads the player's OWN authored values (priority / value) — like script_source, it is excluded
@@ -4037,7 +3894,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = true; hlg.childControlHeight = true;
             hlg.childForceExpandWidth = false; hlg.childForceExpandHeight = true;
-            AddLayoutElement(row, minHeight: 30, flexibleHeight: 0);
+            AddLayoutElement(row, minHeight: 44, flexibleHeight: 0);
 
             AddCycleButton(row.transform, "AND_IF", () => string.IsNullOrEmpty(rule.condKind) ? "aucune" : rule.condKind, () =>
             {
@@ -4049,14 +3906,14 @@ namespace MafiaCleanCity.Operational.Lieutenant
 
             if (kind == "PEER_STATE")
             {
-                AddCycleButton(row.transform, "Peer", () => rule.condPeerRole, () =>
+                AddCycleButton(row.transform, "Peer", () => FamilleLabels.Archetype(rule.condPeerRole), () =>
                 {
                     int i = System.Array.IndexOf(RuleModel.Archetypes, rule.condPeerRole);
                     rule.condPeerRole = RuleModel.Archetypes[(i + 1 + RuleModel.Archetypes.Length) % RuleModel.Archetypes.Length];
                     ResetConditionField(rule); // the peer's palette changes with the role
                     RenderRuleRows();
                 });
-                AddCycleButton(row.transform, "Zone", () => rule.condPeerZone, () =>
+                AddCycleButton(row.transform, "Zone", () => ZoneLabel(rule.condPeerZone), () =>
                 {
                     rule.condPeerZone = rule.condPeerZone == "same_zone" ? "same_building" : "same_zone";
                     refreshPreview();
@@ -4076,7 +3933,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
                 RenderRuleRows(); // the value editor type may change (bool↔numeric)
             });
 
-            AddCycleButton(row.transform, "Cmp", () => rule.condComparator, () =>
+            AddCycleButton(row.transform, "Cmp", () => RuleModel.ComparatorWord(rule.condComparator), () =>
             {
                 FieldSpec spec = RuleModel.FieldByKey(rule.condField);
                 string[] set = spec != null ? spec.Comparators : new[] { "==", "!=" };
@@ -4088,7 +3945,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             FieldSpec condSpec = RuleModel.FieldByKey(rule.condField);
             if (condSpec != null && condSpec.IsBool)
             {
-                AddCycleButton(row.transform, "Val", () => rule.condValue, () =>
+                AddCycleButton(row.transform, "Val", () => BoolValueLabel(rule.condValue), () =>
                 {
                     rule.condValue = rule.condValue == "true" ? "false" : "true";
                     refreshPreview();
@@ -4135,13 +3992,19 @@ namespace MafiaCleanCity.Operational.Lieutenant
         private string FieldLabelFor(RuleRow rule)
         {
             FieldSpec spec = RuleModel.FieldByKey(CurrentArchetype, rule.field);
-            return spec != null ? spec.Label : (rule.field ?? "—");
+            return spec != null ? spec.Label : MafiaCleanCity.I18n.Repli.Type(rule.field);
         }
 
         private static string ActionLabelFor(RuleRow rule) =>
-            rule.action == "EXECUTE_DEFAULT" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Comme d’habitude") : rule.action == "PAUSE_OPS" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Suspendre") : (rule.action ?? "—");
+            rule.action == "EXECUTE_DEFAULT" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Comme d’habitude") : rule.action == "PAUSE_OPS" ? MafiaCleanCity.I18n.Libelle.De("famille", "regle", "Suspendre") : MafiaCleanCity.I18n.Repli.Type(rule.action);
 
-        private static string BoolValueLabel(RuleRow rule) => rule.value == "false" ? "false" : "true";
+        private static string BoolValueLabel(string value) => value == "false"
+            ? MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.non", "non")
+            : MafiaCleanCity.I18n.Libelle.Gabarit("carte.panneau.oui", "oui");
+
+        private static string ZoneLabel(string zone) => zone == "same_building"
+            ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_mon_batiment", "dans mon bâtiment")
+            : MafiaCleanCity.I18n.Libelle.Gabarit("famille.regle.dans_ma_zone", "dans ma zone");
 
         // --- rule-builder widget builders --------------------------------------
 
@@ -4154,10 +4017,11 @@ namespace MafiaCleanCity.Operational.Lieutenant
             img.color = DesignTokens.Current.surfaceRaised;
             Button b = Retour.NouveauBouton(btn);
             b.targetGraphic = img;
-            AddLayoutElement(btn, minHeight: 28, minWidth: 96, flexibleWidth: 1);
+            AddLayoutElement(btn, minHeight: 44, minWidth: 96, flexibleWidth: 1);
 
             TextMeshProUGUI t = NewText("Label", btn.transform, caption() ?? "—", 13, TextAlignmentOptions.Center);
             t.color = TextPrimary;
+            t.textWrappingMode = TextWrappingModes.Normal;
             Stretch((RectTransform)t.transform, new Vector2(6, 1), new Vector2(-6, -1));
             b.onClick.AddListener(() =>
             {

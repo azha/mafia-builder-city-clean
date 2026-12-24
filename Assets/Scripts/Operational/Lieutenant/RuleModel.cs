@@ -259,7 +259,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         public static readonly LockedPrimitive LockedCombinator = new LockedPrimitive("AND_IF", 2); // TIER_NOT_UNLOCKED below Tier 2
 
         /// <summary>The grayed teaser labels (triggers, then actions, then the AND_IF combinator) — the precomputed
-        /// captions the controller renders as dim, non-interactive lines + exposes via the LockedPrimitiveLabels test
+        /// captions the controller no longer draws (C4-3a) but exposes via the LockedPrimitiveLabels test
         /// hook. Derived directly from the catalogues; DISPLAY-ONLY (intentional UI chrome, NOT band data, so the
         /// controller keeps these OUT of its no-raw-scalar scan corpus — they carry tier numbers by design).</summary>
         public static string[] LockedPrimitiveLabels()
