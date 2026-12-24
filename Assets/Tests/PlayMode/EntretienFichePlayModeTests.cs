@@ -25,6 +25,11 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F6  en retard : deux touchers pendant une relecture lente ⇒ un seul POST
     //   F7  fiche changée ou illisible ⇒ aucun POST, au premier comme au second toucher ; F8 autre bâtiment ; F9 refus du serveur
     //   F10 « Pas maintenant » pendant la relecture du toucher qui paie ⇒ aucun POST
+    // Lot C1c — L'ARGENT
+    //   F11 solde lu sous le prix ⇒ inactif et la raison ; prix, prix + 1, non lu ou illisible ⇒ actif ; prix absent ⇒ toujours aucun bouton
+    //   F12 le solde tient pendant l'annonce ; F13 il vient du réseau (`LoadBuilding`, portefeuille servi), et c'est lui, pas la bande
+    // Contrôles positifs du lot C1c (NON joués) : comparer avec `<=` ⇒ F11 rougit (« 120000 ») ; ne pas garder `cash_cents` ⇒ F13 rougit ;
+    //   retirer `EntretienTropCher(relue)` du geste ⇒ F12 rougit (en retard, et « maintenant » retenu de l’annonce).
     // Contrôles positifs du lot, à jouer le jour de la machine (NON joués) :
     //   retirer le délai de 0,6 s ⇒ F5 rougit (« avant le délai ») ; poster sans relire ⇒ F7 rougit ;
     //   poster sur le champ `buildingId` sans le comparer à l’identifiant retenu ⇒ F8 rougit ;
@@ -57,7 +62,8 @@ namespace MafiaCleanCity.CityMap.Tests
                 + "\"raid_risk\":\"LOW\",\"lapse_phase_bucket\":\"" + echeance + "\",\"days_until_maintenance_due\":" + jours + champs + "}}}";
 
         /// <summary>Un hôte NEUF par rendu : `ClearRows` détruit en différé, un second rendu dans la même trame compterait double.</summary>
-        private Transform Rendre(BuildingCardDto carte, bool cuisson = false, string rendezVous = null, string url = "http://127.0.0.1:9")
+        private Transform Rendre(BuildingCardDto carte, bool cuisson = false, string rendezVous = null, string url = "http://127.0.0.1:9",
+                                 string solde = null)
         {
             var hote = new GameObject("FicheHost", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
             var fiche = hote.AddComponent<BuildingCardController>();
@@ -67,7 +73,8 @@ namespace MafiaCleanCity.CityMap.Tests
             fiche.BuildingId = "b";
             fiche.SetToken("jeton");
             fiche.RendrePourTest(carte, lab: cuisson ? new LabCookDto { cook_stage_band = "IDLE", substance_type = "BRINDLE" } : null,
-                rendezVous: rendezVous == null ? null : new AppointmentDto { appointment_id = "a-1", status = rendezVous, payout_band = "PENDING" });
+                rendezVous: rendezVous == null ? null : new AppointmentDto { appointment_id = "a-1", status = rendezVous, payout_band = "PENDING" },
+                solde: solde);
             return hote.transform;
         }
 
@@ -141,14 +148,14 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private HttpListener ecouteur;
         private readonly List<string> recues = new List<string>();
-        private volatile string servie, servieApresPaiement;
+        private volatile string servie, servieApresPaiement, portefeuille;
         private volatile int codeDeLecture, codeDuPaiement, lenteurDeLecture;
         private volatile string corpsDuPaiement;
 
         /// <summary>Un « back » local : la fiche `servie` et le paiement ; chaque requête est notée, le reste répond 503.</summary>
         private string Servir(string fiche)
         {
-            servie = fiche; servieApresPaiement = null; codeDeLecture = 200; codeDuPaiement = 200; lenteurDeLecture = 0;
+            servie = fiche; servieApresPaiement = null; portefeuille = null; codeDeLecture = 200; codeDuPaiement = 200; lenteurDeLecture = 0;
             corpsDuPaiement = "{\"payload\":{\"data\":{\"scheduled\":true,\"cash_cents_after\":\"880000\"}}}";
             recues.Clear();
             LogAssert.ignoreFailingMessages = true;   // routes hors sujet en 503, relectures en échec voulues
@@ -175,6 +182,10 @@ namespace MafiaCleanCity.CityMap.Tests
                     {
                         if (lenteurDeLecture > 0) System.Threading.Thread.Sleep(lenteurDeLecture);
                         code = codeDeLecture; corps = servie;
+                    }
+                    else if (requete == "GET /v1/economy/wallet" && portefeuille != null)
+                    {
+                        code = 200; corps = portefeuille;
                     }
                     else if (requete == Paiement)
                     {
@@ -382,6 +393,90 @@ namespace MafiaCleanCity.CityMap.Tests
                 Assert.AreEqual(2, Recues("GET " + Route), cle + " : relue avant d'agir, puis après le refus");
                 ecouteur.Close();
             }
+        }
+
+        private static void AssertSansArgent(BuildingCardController f, string ou)
+        {
+            Button b = LeBouton(f, Bouton);
+            Assert.IsFalse(b.interactable, ou);
+            Assert.AreEqual("Faire l’entretien — pas assez d’argent", b.GetComponentInChildren<TextMeshProUGUI>().text, ou);
+        }
+
+        private static void AssertPayable(BuildingCardController f, string ou)
+        {
+            Button b = LeBouton(f, Bouton);
+            Assert.IsTrue(b.interactable, ou);
+            Assert.AreEqual("Faire l’entretien · " + MafiaCleanCity.Shell.Argent.Servi("120000"), b.GetComponentInChildren<TextMeshProUGUI>().text, ou);
+        }
+
+        [Test]
+        public void F11_SoldeSousLePrix_InactifAvecLaRaison_SinonActif()
+        {
+            BuildingCardController Avec(string solde, string champs = Prix) =>
+                Rendre(Carte("front_shop", champs), solde: solde).GetComponent<BuildingCardController>();
+
+            AssertSansArgent(Avec("119999"), "prix − 1");
+            CollectionAssert.Contains(Libelle.ClesEnRepli, "building.bloc.faire_l_entretien_pas_assez_d_argent");
+            foreach (string solde in new[] { "120000", "120001", null, "", "abc", "1199.99" })
+                AssertPayable(Avec(solde), "solde « " + solde + " »");
+            Assert.IsNull(LeBouton(Avec("0", ""), Bouton), "prix absent : comme avant, aucun bouton");
+        }
+
+        [UnityTest]
+        public IEnumerator F12_PendantLAnnonce_SoldeSousLePrix_RienNePart()
+        {
+            BuildingCardController f = Ouvrir(12);
+            yield return Toucher(f, Bouton);
+            Assert.IsNotNull(LeBouton(f, Maintenant), "précondition : l'annonce est ouverte");
+            f.RendrePourTest(BuildingCardClient.LireFiche(servie), solde: "119999");
+            yield return null;
+            Assert.IsNull(LeBouton(f, Maintenant), "l'annonce ne propose pas de payer");
+            AssertSansArgent(f, "pendant l'annonce");
+            yield return Toucher(f, Bouton);   // un toucher forcé : `interactable` n'arrête pas `onClick.Invoke`
+            Assert.IsNull(LeBouton(f, Maintenant));
+            Assert.AreEqual(0, Posts().Count);
+            ecouteur.Close();
+
+            // Après la relecture, le geste revérifie le solde. En retard : sans cela, ce toucher paierait.
+            f = Ouvrir(-3);
+            f.RendrePourTest(BuildingCardClient.LireFiche(servie), solde: "119999");
+            yield return null;
+            yield return Toucher(f, Bouton);
+            Assert.AreEqual(1, Recues("GET " + Route), "précondition : le geste a bien relu");
+            Assert.AreEqual(0, Posts().Count, "en retard");
+            AssertSansArgent(f, "en retard");
+            ecouteur.Close();
+
+            // Le « maintenant » de l'annonce, retenu avant le redessin (il n'est détruit qu'en fin de trame).
+            f = Ouvrir(12);
+            yield return Toucher(f, Bouton);
+            yield return new WaitForSecondsRealtime(BuildingCardController.DelaiAvantDePayerLEntretien + 0.1f);
+            Button oui = LeBouton(f, Maintenant);
+            f.RendrePourTest(BuildingCardClient.LireFiche(servie), solde: "119999");
+            oui.onClick.Invoke();
+            yield return Attendre(f);
+            Assert.AreEqual(2, Recues("GET " + Route), "précondition : le toucher qui paie a bien relu");
+            Assert.AreEqual(0, Posts().Count, "pendant l'annonce");
+            AssertSansArgent(f, "après la relecture, pendant l'annonce");
+        }
+
+        [UnityTest]
+        public IEnumerator F13_LeSoldeVientDuReseau_PasDeLaBande()
+        {
+            foreach ((string solde, bool payable) in new[] { ("119999", false), ("120000", true) })
+            {
+                BuildingCardController f = Ouvrir(12);
+                portefeuille = Corps(solde);
+                AssertPayable(f, "avant toute lecture du portefeuille");
+                yield return f.LoadBuilding("b");
+                yield return null;   // les boutons remplacés ne sont détruits qu'en fin de trame
+                Assert.AreEqual(1, Recues("GET /v1/economy/wallet"), solde);
+                if (payable) AssertPayable(f, solde);
+                else AssertSansArgent(f, solde);
+                ecouteur.Close();
+            }
+
+            string Corps(string cents) => "{\"payload\":{\"data\":{\"cash_cents\":\"" + cents + "\",\"wallet_band\":\"FLUSH\"}}}";
         }
     }
 }

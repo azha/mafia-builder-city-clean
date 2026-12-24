@@ -225,11 +225,11 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class LabCookEnvelope { public LabCookPayload payload; }
     [Serializable] public class LabCookPayload { public LabCookDto data; }
 
-    // Wallet affordability for the Repair button reuses the EXISTING wallet DTOs from
-    // Dashboard/DashboardDtos.cs (WalletDto/WalletEnvelope/WalletPayload, same namespace
-    // MafiaCleanCity.Operational) — GET /v1/economy/wallet → { wallet_band }. Do NOT re-declare them
-    // here (CS0101 duplicate). Read ONLY to gate Repair affordability qualitatively (repair_cost band
-    // vs wallet band — never raw cents; R2.2).
+    // The wallet read REUSES the EXISTING wallet DTOs from Dashboard/DashboardDtos.cs
+    // (WalletDto/WalletEnvelope/WalletPayload, same namespace MafiaCleanCity.Operational) —
+    // GET /v1/economy/wallet → { cash_cents, wallet_band }. Do NOT re-declare them here (CS0101
+    // duplicate). `wallet_band` gates Repair / upgrades (band vs band); `cash_cents` is compared to
+    // a served price in integer cents (`SoldeInsuffisant`).
 
     [Serializable] public class BuildingCardEnvelope { public BuildingCardPayload payload; }
     [Serializable] public class BuildingCardPayload { public BuildingCardDto data; }

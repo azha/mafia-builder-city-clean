@@ -89,6 +89,9 @@ namespace MafiaCleanCity.Operational
         /// <summary>The player's qualitative wallet band (GET /v1/economy/wallet) used ONLY to gate Repair
         /// affordability (repair_cost band vs this band — never raw cents; R2.2). Null until first loaded.</summary>
         public string WalletBand { get; private set; }
+        /// <summary>Le solde EXACT (`cash_cents` servi, chaîne de centimes), de la même lecture que la bande. Null : non lu. Se compare
+        /// à un prix servi par `SoldeInsuffisant`, jamais à la bande.</summary>
+        public string SoldeCents { get; private set; }
         /// <summary>True when the Repair button is currently shown (structural_state==DAMAGED).</summary>
         public bool RepairButtonShown { get; private set; }
         /// <summary>True when the shown Repair button is INTERACTABLE (DAMAGED + wallet can afford the cost band).</summary>
@@ -335,9 +338,8 @@ namespace MafiaCleanCity.Operational
             // RÉCOLTE-FICHE : la pousse suivie vient de la fiche — « Soigner » survit à la fermeture.
             AccorderLaPousse(id, CurrentCard);
 
-            // Phase-2b: read the wallet band (affordability gate for the Repair button). A read failure
-            // leaves WalletBand null → the gate is CONSERVATIVE (Repair disabled). Only needed when DAMAGED,
-            // but we always refresh it so the card is consistent. Never compares raw cents (R2.2).
+            // Le portefeuille, à chaque lecture de la fiche : la bande (Repair / montées) et le solde exact (entretien). A read failure
+            // leaves both null → the band gates are CONSERVATIVE (disabled), the exact-balance one stays open (the server decides).
             yield return RefreshWalletBand();
 
             // Phase-2b vector #2 (Crick): also fetch the cook-building storage + cold-chain projection. The storage
@@ -387,9 +389,11 @@ namespace MafiaCleanCity.Operational
         public void RendrePourTest(BuildingCardDto card, StorageDto storage = null, LabCookDto lab = null,
                                    GetOperationalPrecursorsResponseDto precursors = null, GrowSessionDto grow = null,
                                    GetMetaTaskCategoriesResponseDto charges = null, AppointmentDto rendezVous = null,
-                                   LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null)
+                                   LieutenantRowDto lieutenant = null, MafiaCleanCity.Operational.Selling.DealerDto[] coins = null,
+                                   string solde = null)
         {
             EnsureInitialized();
+            SoldeCents = solde;
             PoserLesCoins(coins);
             CurrentLieutenant = lieutenant;
             CurrentTaskCategories = charges;
@@ -430,13 +434,21 @@ namespace MafiaCleanCity.Operational
             CurrentLieutenant = LieutenantDuBatiment(mes, id, roster?.lieutenants);
         }
 
-        /// <summary>Fetch the qualitative wallet band (REUSE the economy projection). Conservative on failure.</summary>
+        /// <summary>Fetch the wallet (REUSE the economy projection) : la bande (conservative on failure) et le solde exact.</summary>
         public IEnumerator RefreshWalletBand()
         {
-            string band = null;
-            yield return client.GetWalletBand(Token, b => band = b, (code, msg) => band = null);
-            WalletBand = band;
+            WalletDto lu = null;
+            yield return client.GetWallet(Token, w => lu = w, (code, msg) => lu = null);
+            WalletBand = string.IsNullOrEmpty(lu?.wallet_band) ? null : lu.wallet_band;
+            SoldeCents = lu?.cash_cents;
         }
+
+        /// <summary>Le solde servi ne couvre pas le prix servi : centimes entiers. Faux dès que l'un des deux n'est pas lu ou pas
+        /// lisible — le geste reste ouvert et le serveur tranche.</summary>
+        public static bool SoldeInsuffisant(string soldeCents, string prixCents) =>
+            long.TryParse(soldeCents, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long solde)
+            && long.TryParse(prixCents, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out long prix)
+            && solde < prix;
 
         // ----------------------------------------------------------- actions API
 
@@ -1010,6 +1022,10 @@ namespace MafiaCleanCity.Operational
         public static string LibelleEntretienMaintenant => MafiaCleanCity.I18n.Libelle.Gabarit("autonomy.facility.schedule_now", "Faire l’entretien maintenant");
         public static string PhraseEntretienProgramme => MafiaCleanCity.I18n.Libelle.Gabarit("autonomie.resultat.entretien_programme", "Entretien programmé.");
 
+        public static string LibelleEntretienSansArgent => Cle("bloc", "Faire l’entretien — pas assez d’argent");
+
+        private bool EntretienTropCher(BuildingCardDto card) => SoldeInsuffisant(SoldeCents, PrixEntretien(card));
+
         public static string PhraseEntretienPasEncoreDu(int jours) => MafiaCleanCity.I18n.Libelle.Gabarit("building.bloc.entretien_pas_encore_du",
             "{jours, plural, =0 {L’échéance est aujourd’hui.} one {Il reste # jour avant l’échéance.} other {Il reste # jours avant l’échéance.}} Payer maintenant relance une échéance complète\u00A0: les jours restants ne s’ajoutent pas.",
             new Dictionary<string, string> { { "jours", jours.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
@@ -1042,6 +1058,10 @@ namespace MafiaCleanCity.Operational
                     if (Destroyed || buildingId != id || actionStatusText == null) yield break;
                     PoserLaPhraseDAction(phrase);
                 }
+                else if (EntretienTropCher(relue))   // ni annonce ni paiement : le bouton redessiné dit pourquoi
+                {
+                    if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
+                }
                 else if (!maintenant && affichee.days_until_maintenance_due >= 0)
                 {
                     annonceDEntretienOuverte = true;
@@ -1061,14 +1081,17 @@ namespace MafiaCleanCity.Operational
             if (CardLoaded && CurrentCard != null) BuildActions(CurrentCard);
         }
 
-        /// <summary>Le bouton, ou l'annonce qui le remplace. Second rang : sans l'habillage de `HabillerLeGeste`.</summary>
+        /// <summary>Le bouton, ou l'annonce qui le remplace. Second rang : sans l'habillage de `HabillerLeGeste`. Solde lu et inférieur
+        /// au prix : le bouton simple, inactif, avec sa raison — l'annonce ne propose pas de payer ce qu'on n'a pas.</summary>
         private void AddEntretien(BuildingCardDto card)
         {
             string id = buildingId;
-            if (!annonceDEntretienOuverte)
+            bool tropCher = EntretienTropCher(card);
+            if (!annonceDEntretienOuverte || tropCher)
             {
-                AddActionButton(actionBar, "faire_l_entretien", MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretien, PrixEntretien(card)),
-                    () => StartCoroutine(FaireLEntretien(id, card, false)));
+                string libelle = tropCher ? LibelleEntretienSansArgent : MafiaCleanCity.Shell.Argent.Suivi(LibelleEntretien, PrixEntretien(card));
+                Button bouton = AddActionButton(actionBar, "faire_l_entretien", libelle, () => StartCoroutine(FaireLEntretien(id, card, false)));
+                if (tropCher) SetButtonInteractable(bouton, false);
                 return;
             }
             AddAnnonce(PhraseEntretienPasEncoreDu(card.days_until_maintenance_due), "faire_l_entretien_maintenant",

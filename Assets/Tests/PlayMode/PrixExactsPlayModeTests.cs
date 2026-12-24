@@ -716,13 +716,15 @@ namespace MafiaCleanCity.CityMap.Tests
                 {
                     if (System.Text.RegularExpressions.Regex.IsMatch(instruction, @"public string \w+\s*$")) continue;   // la déclaration du champ, elle seule
                     usages++;
-                    // exceptés NOMMÉMENT de `Argent.Suivi(` (pas de l'interdit de calcul) : la fonction, et la comparaison « fiche inchangée »
-                    if (!instruction.Contains("string PrixEntretien(") && !instruction.Contains("bool MemeOffreDEntretien("))
+                    // exceptés NOMMÉMENT de `Argent.Suivi(` (pas de l'interdit de calcul) : la fonction, la comparaison « fiche inchangée »
+                    // et la comparaison « solde insuffisant »
+                    if (!instruction.Contains("string PrixEntretien(") && !instruction.Contains("bool MemeOffreDEntretien(")
+                        && !instruction.Contains("bool EntretienTropCher("))
                         StringAssert.Contains("Argent.Suivi(", instruction, fichier);
                     Assert.IsFalse(calcul.IsMatch(instruction), fichier + " : " + instruction.Trim());
                 }
             }
-            Assert.AreEqual(6, usages, "anti-vacuité : PrixEntretien, la ligne d'entretien, « En dépôt », la comparaison du geste et les deux boutons");
+            Assert.AreEqual(7, usages, "anti-vacuité : PrixEntretien, la ligne d'entretien, « En dépôt », les deux comparaisons (fiche inchangée, solde insuffisant) et les deux boutons");
         }
 
         /// <summary>G1 — l'EFFET : chaque chiffre des trois lignes dessine des pixels (un texte `Truncate` trop étroit les mangerait en premier,

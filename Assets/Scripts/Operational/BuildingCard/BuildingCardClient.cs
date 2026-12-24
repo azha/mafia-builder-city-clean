@@ -500,11 +500,11 @@ namespace MafiaCleanCity.Operational
         // ----------------------------------------------------------- wallet (affordability gate)
 
         /// <summary>
-        /// GET /v1/economy/wallet — the player's qualitative wallet band (REUSE the economy projection; §11). Read only
-        /// to gate the Repair button's affordability (repair_cost band vs wallet band — never raw cents; R2.2). onOk
-        /// with the band string on 2xx; onErr otherwise (a wallet read failure leaves the gate conservative).
+        /// GET /v1/economy/wallet — the player's wallet (REUSE the economy projection; §11): `wallet_band` gates the Repair /
+        /// upgrade buttons (band vs band), `cash_cents` (exact) is compared to a served price. onOk with the DTO on 2xx; onErr
+        /// otherwise.
         /// </summary>
-        public IEnumerator GetWalletBand(string bearer, Action<string> onOk, Action<long, string> onErr)
+        public IEnumerator GetWallet(string bearer, Action<WalletDto> onOk, Action<long, string> onErr)
         {
             string url = $"{BaseUrl.TrimEnd('/')}/v1/economy/wallet";
             using (UnityWebRequest req = UnityWebRequest.Get(url))
@@ -515,11 +515,11 @@ namespace MafiaCleanCity.Operational
 
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    string band = null;
-                    try { band = JsonUtility.FromJson<WalletEnvelope>(req.downloadHandler.text)?.payload?.data?.wallet_band; }
+                    WalletDto wallet = null;
+                    try { wallet = JsonUtility.FromJson<WalletEnvelope>(req.downloadHandler.text)?.payload?.data; }
                     catch (Exception ex) { onErr?.Invoke(req.responseCode, "parse error: " + ex.Message); yield break; }
-                    if (string.IsNullOrEmpty(band)) { onErr?.Invoke(req.responseCode, "empty wallet payload"); yield break; }
-                    onOk?.Invoke(band);
+                    if (wallet == null) { onErr?.Invoke(req.responseCode, "empty wallet payload"); yield break; }
+                    onOk?.Invoke(wallet);
                 }
                 else
                 {
