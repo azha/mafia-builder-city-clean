@@ -24,6 +24,9 @@ namespace MafiaCleanCity.CityMap.Tests
     //   F5  pas en retard : un toucher ouvre l'annonce, le bouton qui paie refuse 0,6 s ; puis un seul POST, et la fiche relue
     //   F6  en retard : deux touchers pendant une relecture lente ⇒ un seul POST
     //   F7  fiche changée ou illisible ⇒ aucun POST, au premier comme au second toucher ; F8 autre bâtiment ; F9 refus du serveur
+    // Contrôles positifs du lot, à jouer le jour de la machine (NON joués) :
+    //   retirer le délai de 0,6 s ⇒ F5 rougit (« avant le délai ») ; poster sans relire ⇒ F7 rougit ;
+    //   poster sur le champ `buildingId` sans le comparer à l’identifiant retenu ⇒ F8 rougit.
     [Category("FicheBatiment")]
     public class EntretienFichePlayModeTests
     {
