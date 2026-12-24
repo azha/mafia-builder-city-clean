@@ -66,7 +66,7 @@ route « Ouverte » **+** « En reconstruction ». Jeton : `JetonDeStructure.Pla
 ## 7. Dettes (f) — numéros ARBITRÉS par CLIENT-1 (TD-1017..1019 sont PRIS par la branche marché C ; TD-980..989 et 1014..1016 aussi)
 TD-1046 coûts par mode non servis ⇒ les cinq modes éteints, et refus « Pas assez d'argent pour ça. » non servi (le back dit `error.resource.state_conflict`) (BACK-1) ·
 TD-1047 `legs[].maintaining` non servi ⇒ « en entretien » jamais dessiné · TD-1048 mots des feuilles en clés dérivées (DetteDatee) ·
-TD-1049 corps/réponse de `maintain` jamais mesurés + `POST /v1/operational/routes/:id/replan` sans CTA (question produit, juge § Actions) ·
+TD-1049 : `POST /v1/operational/routes/:id/replan` sans CTA (question produit, juge § Actions) ·
 TD-1080 le jeton de structure n'est pas republié après un geste structurel de ㉚ (revue ⊥ M2) : `JetonDeStructure.DepenseLocalement()` n'incrémente que `Utilises` (aucun cap fabriqué), la marque « votre grande décision du jour » n'est dessinée que si `Utilises == 0`, le mode reste actionnable ; une 2ᵉ décision de la même session finit en 409 servi (`structural_cap_exhausted`). Le client ne peut pas calculer `cap_reached` (cap = tunable 1..2, 0 sous fenêtre T4, jamais servi ; `structural_budget` ne sort que de `session/open`) ⇒ BACK-1 : servir `cap`, ou une route de RELECTURE du budget hors `session/open`.
 Plage TD-1040..1050 : 1040-1045 pris, 1046-1050 ici.
 

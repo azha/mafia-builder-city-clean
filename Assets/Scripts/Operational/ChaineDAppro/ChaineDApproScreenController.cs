@@ -110,7 +110,8 @@ namespace MafiaCleanCity.Operational
         public IReadOnlyList<string> RenderedTexts => renderedTexts;
         private readonly List<string> renderedTexts = new List<string>();
 
-        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327) : `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
+        /// <summary>㉚ « Les deux gestes » — LE POINT D'INJECTION UNIQUE DES COÛTS par mode (TD-1046). Lu du fil par `RelireLesCouts` (`GET /v1/supply-chain/upkeep-costs`, BACK-1 `lot/couts-30` @87820327) :
+        /// `CoutsServis` quand la route répond, `CoutsNonServis` sinon (⇒ chaque mode est ÉTEINT, règle (3) de f2). Un `Couts` posé par un test (ni l'un ni l'autre) n'est JAMAIS écrasé : les tests PlayMode
         /// injectent des coûts pour prouver le chemin actif (garde G-D1).</summary>
         public ICoutsParMode Couts = CoutsNonServis.Instance;
         private ChaineDApproFeuille feuille;

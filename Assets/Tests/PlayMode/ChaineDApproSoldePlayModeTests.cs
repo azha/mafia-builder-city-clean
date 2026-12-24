@@ -21,7 +21,7 @@ namespace MafiaCleanCity.Operational.Tests
         private const string Couts = "/v1/supply-chain/upkeep-costs", Graphe = "/v1/supply-chain/graph";
         private const string Entretien = "/v1/supply-chain/legs/l1/maintain", Reconstruction = "/v1/operational/routes/r1/rebuild";
 
-        /// <summary>Code de réponse qui veut dire : la connexion est coupée, sans réponse.</summary>
+        /// <summary>Code de réponse qui veut dire : la réponse est coupée avant sa fin.</summary>
         private const int Coupee = 0;
 
         private const string DuGeste = "Il vous reste 8\u202F800\u202F€.";
@@ -109,7 +109,14 @@ namespace MafiaCleanCity.Operational.Tests
                         if (!reponses.TryGetValue(chemin, out r)) r = (503, "");
                     }
                     ctx.Response.KeepAlive = false;
-                    if (r.code == Coupee) { ctx.Response.Abort(); return; }
+                    if (r.code == Coupee)
+                    {
+                        // `Abort()` seul rend, sous le Mono d'Unity, un 200 à corps vide : on annonce 100 octets, on en écrit un, puis on coupe
+                        ctx.Response.ContentLength64 = 100;
+                        ctx.Response.OutputStream.Write(new[] { (byte)'{' }, 0, 1);
+                        ctx.Response.Abort();
+                        return;
+                    }
                     byte[] octets = System.Text.Encoding.UTF8.GetBytes(r.corps);
                     ctx.Response.StatusCode = r.code;
                     ctx.Response.OutputStream.Write(octets, 0, octets.Length);
@@ -125,7 +132,7 @@ namespace MafiaCleanCity.Operational.Tests
         {
             LogAssert.ignoreFailingMessages = true;   // roster et catalogue tombent sur des 503
             Repondre(Batiments, 200, Corps("\"buildings\":[{\"building\":\"b\",\"block_id\":1,\"district_id\":1,\"operational_type\":\"lab\"}]"));
-            Repondre(Precurseurs, 200, Corps("\"building\":\"b\",\"precursor_type\":\"PYRALIN\",\"stock_band\":\"NONE\",\"units_per_batch\":10,\"order_cost_cents_for_batch\":\"120000\""));
+            Repondre(Precurseurs, 200, Corps("\"building\":\"b\",\"precursor_type\":\"PYRALIN\",\"stock_band\":\"NONE\",\"stock_liters_label\":\"0 L\",\"price_trend_bucket\":\"UP\",\"supplier_pressure_bucket\":\"FRESH\",\"units_per_batch\":10,\"order_cost_cents_for_batch\":\"120000\""));
             Repondre(Commande, 200, Corps("\"order_id\":\"o\",\"order_cost_cents\":\"120000\",\"cash_cents_after\":\"950000\""));
             Repondre(Couts, 200, Corps("\"maintenance\":[{\"mode\":\"quick_patch\",\"cost_cents\":5000,\"duration_band\":\"brief\"}],"
                 + "\"rebuild\":[{\"mode\":\"MINIMAL_REROUTE\",\"cost_cents\":10000,\"duration_band\":\"brief\"}]"));
@@ -176,6 +183,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.AreEqual(1, lignes, "une seule ligne « Solde »");
             CollectionAssert.AreEqual(new[] { phrase }, phrases);
         }
+
+        /// <summary>L'échec vient du transport (ou du code HTTP), pas d'un 2xx au corps vide.</summary>
+        private void AssertEchecDuPost() => StringAssert.Contains("a échoué", ecran.DerniereErreur ?? "", "le POST n'a pas échoué au transport");
 
         private void AssertFeuille(bool ouverte) => Assert.AreEqual(ouverte, ecran.Feuille.EstOuverte, "la feuille");
 
@@ -246,6 +256,7 @@ namespace MafiaCleanCity.Operational.Tests
             AssertLeReste(DUneCommande);
             Repondre(route ? Reconstruction : Entretien, code, "");
             yield return FaireLeGeste(route);
+            AssertEchecDuPost();
             AssertLeReste(null);
             AssertFeuille(true);
         }
@@ -259,7 +270,23 @@ namespace MafiaCleanCity.Operational.Tests
             Repondre(Commande, Coupee, "");
             yield return Commander();
             Assert.AreEqual(2, Appels("POST", Commande), "la seconde commande est partie, une fois");
+            AssertEchecDuPost();
             AssertLeReste(null);
+        }
+
+        [UnityTest]
+        public IEnumerator S6c_SecondeCommandeAuCorpsIllisible_EstUnEchec_EtLaSuivantePart()
+        {
+            yield return Monter();
+            yield return Commander();
+            AssertLeReste(DUneCommande);
+            Repondre(Commande, 200, "pas du JSON");
+            yield return Commander();
+            AssertLeReste(null);
+            Repondre(Commande, 200, Corps("\"order_id\":\"o\",\"order_cost_cents\":\"120000\",\"cash_cents_after\":\"950000\""));
+            yield return Commander();
+            Assert.AreEqual(3, Appels("POST", Commande), "la commande suivante part : le drapeau d'envoi est retombé");
+            AssertLeReste(DUneCommande);
         }
 
         [UnityTest]

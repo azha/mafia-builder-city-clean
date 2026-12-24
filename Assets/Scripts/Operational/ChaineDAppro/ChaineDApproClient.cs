@@ -77,9 +77,10 @@ namespace MafiaCleanCity.Operational
                 DernierePhraseDeRefus = req.result == UnityWebRequest.Result.Success ? null : MafiaCleanCity.I18n.RefusServi.Phrase(req.downloadHandler != null ? req.downloadHandler.text : null);
                 if (req.result == UnityWebRequest.Result.Success)
                 {
-                    PostOperationalPrecursorsOrderResponseDto dto =
-                        JsonUtility.FromJson<PostOperationalPrecursorsOrderEnvelope>(req.downloadHandler.text)?.payload?.data;
-                    if (dto == null) { onErr?.Invoke(0, "corps vide (PostOperationalPrecursorsOrder)"); yield break; }
+                    PostOperationalPrecursorsOrderResponseDto dto = null;
+                    try { dto = JsonUtility.FromJson<PostOperationalPrecursorsOrderEnvelope>(req.downloadHandler.text)?.payload?.data; }
+                    catch (Exception) { /* illisible : un échec, ci-dessous */ }
+                    if (dto == null) { onErr?.Invoke(0, "corps vide ou illisible (PostOperationalPrecursorsOrder)"); yield break; }
                     onOk?.Invoke(dto);
                 }
                 else
