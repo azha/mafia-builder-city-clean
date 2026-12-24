@@ -44,10 +44,6 @@ namespace MafiaCleanCity.Operational.Tests
         {
             // ㊳ (passe UX v3, O10, 23/12) : la note qui nomme la brève visée — servies par lot/petits-back @592ab292, pas déployées ; levée au service sur la pile.
             "journal.pied.cible", "journal.pied.rue_vide",
-            // LE DOCK (23/12, « l'anglais est la langue du jeu ») : les 4 libellés passent par `Libelle`. Au catalogue du back, NON déployé
-            // (back déployé 88e45631). FR = le littéral à l'octet ; EN ratifiés f2 23/12 : Empire · Family · Pipeline · More.
-            // LEVÉE : au déploiement du back qui les sert — la règle (2) rougit et les retire.
-            "chrome.onglet.empire", "chrome.onglet.famille", "chrome.onglet.filiere", "chrome.onglet.plus",
             // ⚠️ COUPE du 2026-12-21 (CLIENT-1, back 11b84b7f, instantané Tools/juge-donnees/i18n/cles-servies-11b84b7f.txt) : la garde de population a rougi « DETTE_PERIMEE (servie) » sur 108 clés, toutes SERVIES — retirées (accueil.carte/jeton, appro.*, autonomie.*, boutique.dit/locuteur, filiere.bloc.*, journal.bloc/bouton, loi.dit.*, vente.*, …). Les commentaires plus bas qui les nomment sont historiques.
             // ⚠️ COUPE du 2026-09-26 (créneau CLIENT-1, cumul 9e9704e1) contre la pile reconstruite sur main 256de0f8 (bundle fr 1996
             // clés) : la règle (2) a rougi, 37 des 43 clés de la dette SONT servies (vente.vide, accueil.suite ligne E, filiere.etat, ㉞…)

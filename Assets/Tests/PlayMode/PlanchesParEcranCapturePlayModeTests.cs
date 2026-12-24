@@ -697,7 +697,7 @@ namespace MafiaCleanCity.Capture.Tests
                 foreach (GesteDeCarte g in attendus) Assert.IsTrue(textes.Any(t => string.Equals(t, g.Libelle, System.StringComparison.OrdinalIgnoreCase)), pas + " : « " + g.Libelle + " » n'est pas à l'écran");
                 EffacerLesToasts();
                 foreach ((int largeur, int hauteur) in Resolutions)
-                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_{largeur}x{hauteur}_{signature}.png"), false, null);
+                    yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{pas}_{largeur}x{hauteur}_{signature}.png"), Langue.Fr, false, null);
                 Noter(pas, "⑤ avant le geste", "carte FABRIQUÉE " + carte.decision_type_key + " · " + string.Join(" / ", attendus.Select(g => g.Libelle + " — " + g.Consequence)), "decision-du-jour/reference-1080x2102.png (cadre 4 de ecrans-brennar-6.html)");
             }
         }

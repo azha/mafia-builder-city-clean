@@ -18,7 +18,7 @@ namespace MafiaCleanCity.Capture.Tests
     /// Planches de ㉑ « Le marché » pour le juge visuel : compte NEUF, entrée par le menu PLUS, puis données INJECTÉES (quartiers, lignes, prix)
     /// sous le vrai shell, aux deux résolutions portrait. Sortie : `MAFIA_PLANCHES_SORTIE`. ⚠️ Famille « Cliche » : hors du filtre MafiaCI,
     /// lancée à la demande. Les mots de ㉑ sont CHARGÉS (FR et EN, `string_table.ts` @2ef113bb) : la pile de dev sert encore les
-    /// phrases précédentes, qui contrediraient le prix affiché. Le chrome autour de l'écran n'est pas rechargé.
+    /// phrases précédentes, qui contrediraient le prix affiché. Le chrome est celui du bundle SERVI (`fr` épinglé) ; pour la planche EN, ses mots sont reposés sur le catalogue chargé.
     /// </summary>
     [MafiaCleanCity.Tests.PhotoSansEntree]
     public class PlanchesMarcheCapturePlayModeTests
@@ -38,7 +38,7 @@ namespace MafiaCleanCity.Capture.Tests
         private AppShell shell;
         private string dossier, urlAvant;
 
-        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable("MAFIA_PARCOURS_BACK_URL")); }
+        [SetUp] public void SetUp() { urlAvant = CibleDuParcours.Appliquer(System.Environment.GetEnvironmentVariable("MAFIA_PARCOURS_BACK_URL")); MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr"); }
 
         [TearDown]
         public void TearDown()
@@ -49,6 +49,8 @@ namespace MafiaCleanCity.Capture.Tests
             shell = null; shellGo = null;
             LogAssert.ignoreFailingMessages = false;
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             CibleDuParcours.Restaurer(urlAvant);
         }
 
@@ -87,6 +89,7 @@ namespace MafiaCleanCity.Capture.Tests
             while (string.IsNullOrEmpty(shell.Token) && Time.realtimeSinceStartup < fin) yield return null;
             Assert.IsFalse(string.IsNullOrEmpty(shell.Token), "le shell n'a pas ouvert de session");
             yield return CaptureSousShell.ShellConnecteOuEchoue(shell, callsign, "cliche_marche");
+            yield return CaptureSousShell.AlignerLaLangueDuCompte(shell, "fr");   // compte signé par le banc
             var echecs = new List<string>();
             yield return CaptureSousShell.AttendreUnShellCalme(shell, echecs);
             Assert.IsEmpty(echecs, string.Join(" · ", echecs));
@@ -95,20 +98,21 @@ namespace MafiaCleanCity.Capture.Tests
             MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", MafiaCleanCity.Operational.Tests.MarchePlayModeTests.MotsFr());
             MarcheScreenController ecran = null;
             yield return Ouvrir(e => ecran = e, Corps(false));
-            yield return Photographier("m1_ardoise_nue", ecran, null);
+            yield return Photographier("m1_ardoise_nue", ecran, null, Langue.Fr);
             yield return Recharger(ecran, Corps(true));
-            yield return Photographier("m2_partielle_pied_ferme", ecran, null);
+            yield return Photographier("m2_partielle_pied_ferme", ecran, null, Langue.Fr);
             ecran.Toucher(3, "crick");
             AsserterLaLangue(ecran, "quartier", "Le prix y change d’une vente à l’autre.");
-            yield return Photographier("m3_pied_ligne_dispersee", ecran, (3, "crick"));
-            yield return Photographier("m4_pied_jamais_ouverte", ecran, (15, "hush"));
+            yield return Photographier("m3_pied_ligne_dispersee", ecran, (3, "crick"), Langue.Fr);
+            yield return Photographier("m4_pied_jamais_ouverte", ecran, (15, "hush"), Langue.Fr);
 
             // en anglais : les libellés sont bâtis une fois, l'écran est donc remonté APRÈS le catalogue
             MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("en", MafiaCleanCity.Operational.Tests.MarchePlayModeTests.MotsEn());
+            shell.ReappliquerLesMotsDuChrome();   // l'injection ne lève pas `ApresChargement` : sans cela le bandeau garde son montant en « € »
             yield return Ouvrir(e => ecran = e, Corps(true));
             ecran.Toucher(3, "crick");
             AsserterLaLangue(ecran, "district", "The price there shifts from one sale to the next.");
-            yield return Photographier("m5_en_pied_ligne_dispersee", ecran, (3, "crick"));
+            yield return Photographier("m5_en_pied_ligne_dispersee", ecran, (3, "crick"), Langue.En);
         }
 
         /// <summary>L'en-tête dit la langue, la phrase du pied dit que ce sont les mots NEUFS.</summary>
@@ -149,7 +153,7 @@ namespace MafiaCleanCity.Capture.Tests
             yield return null;
         }
 
-        private IEnumerator Photographier(string nom, MarcheScreenController ecran, (int quartier, string substance)? pied)
+        private IEnumerator Photographier(string nom, MarcheScreenController ecran, (int quartier, string substance)? pied, Langue langue)
         {
             foreach (BandeauEphemere b in Object.FindObjectsByType<BandeauEphemere>(FindObjectsSortMode.None)) b.Effacer();
             yield return null;
@@ -161,7 +165,7 @@ namespace MafiaCleanCity.Capture.Tests
                 else ecran.Toucher(pied.Value.quartier, pied.Value.substance);
             };
             foreach ((int largeur, int hauteur) in Resolutions)
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{nom}_{largeur}x{hauteur}.png"), false, poser);
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, Path.Combine(dossier, $"{nom}_{largeur}x{hauteur}.png"), langue, false, poser);
             Debug.Log($"[PLANCHES] {nom} · état {ecran.EtatRendu} · pied {ecran.TitreDuPied}");
         }
     }

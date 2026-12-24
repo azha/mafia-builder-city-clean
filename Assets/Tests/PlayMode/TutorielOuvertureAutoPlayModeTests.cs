@@ -47,6 +47,9 @@ namespace MafiaCleanCity.CityMap.Tests
 
         private GameObject go;
 
+        // F1 photographie le vrai bundle, déclaré `Fr` : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
+        [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
+
         [TearDown]
         public void TearDown()
         {
@@ -58,6 +61,8 @@ namespace MafiaCleanCity.CityMap.Tests
             }
             MafiaCleanCity.AdresseDuBack.Oublier();
             MafiaCleanCity.I18n.I18nCatalog.Oublier();
+            MafiaCleanCity.I18n.I18nCatalog.LeverLEpingle();
+            MafiaCleanCity.I18n.I18nCatalog.LocaleVoulue = "en";
             LogAssert.ignoreFailingMessages = false;
         }
 
@@ -96,7 +101,7 @@ namespace MafiaCleanCity.CityMap.Tests
             for (float f = Time.realtimeSinceStartup + 5f; Time.realtimeSinceStartup < f;) yield return null;   // l'Accueil finit de charger ses panneaux dessous
             Assert.IsNotNull(o[0], "la leçon est toujours ouverte au moment du cliché");
             foreach ((int largeur, int hauteur) in new[] { (1080, 2400), (1080, 1920) })
-                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, System.IO.Path.Combine(sortie, $"L01_LeconDOffice_{largeur}x{hauteur}.png"));
+                yield return CaptureSousShell.CapturerLeShell(shell, largeur, hauteur, System.IO.Path.Combine(sortie, $"L01_LeconDOffice_{largeur}x{hauteur}.png"), MafiaCleanCity.Tests.Langue.Fr);
         }
 
         // F2 monde 1 — régime existant (défaut éditeur, compte de démo) ⇒ 0. Back vivant requis (il faut que le lancement ABOUTISSE).
