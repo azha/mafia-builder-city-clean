@@ -524,8 +524,8 @@ namespace MafiaCleanCity.Operational
             string rangTexte = Lib("ÉTAPE") + "   " + rang.ToString("00");
             if (e != null && e.terminal) rangTexte += "   ·   " + Lib("LA SORTIE");
 
-            // Le serveur ne livre aucun volume : le remplissage de la cuve représente exclusivement la BANDE qualitative (1/4…4/4),
-            // jamais un montant.
+            // Le remplissage de la cuve représente exclusivement la BANDE qualitative (1/4…4/4), jamais un montant ; le montant servi
+            // (`occupancy_cents`) s'écrit dans le texte de l'étape.
             Cuve(go.transform, bandeServie);
 
             GameObject corps = NouveauUI("Corps", go.transform);

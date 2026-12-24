@@ -207,8 +207,8 @@ namespace MafiaCleanCity.Operational.Tests
 
         // Montants à l'écran (design 2026-12-23) : l'échéance avec son devis, le pot avec son montant, le cran du transfert — par ÉGALITÉ
         // avec la phrase que la fiche compose.
-        // Prix exacts : la fiche ② dit deux montants SERVIS — le prix avant la commande, le solde après. Exemption par ÉGALITÉ avec ces deux
-        // phrases composées des valeurs lues, jamais « tout texte qui contient un montant ».
+        // Prix exacts : la fiche ② dit des montants SERVIS — le prix avant le geste (commande, réparation, montée de palier), le solde après.
+        // Exemption par ÉGALITÉ avec ces phrases composées des valeurs lues, jamais « tout texte qui contient un montant ».
         internal static bool MontantAttendu(string t, BuildingCardController fiche)
         {
             BuildingCardDto carte = fiche.CurrentCard;
@@ -216,10 +216,19 @@ namespace MafiaCleanCity.Operational.Tests
             if (t == BuildingCardController.LigneMontantDuTransfert(fiche.TransferAmountCents)) return true;
             string prix = MafiaCleanCity.Shell.Argent.Servi(fiche.CurrentPrecursors?.order_cost_cents_for_ten_units);
             if (prix != null && t == BuildingCardController.PhraseDuPrix(prix)) return true;
+            if (carte != null && (EstLeDevis(t, "Réparer", carte.repair_cost_cents)
+                || EstLeDevis(t, "Agrandir le labo", carte.next_tier_upgrade_cost_cents)
+                || EstLeDevis(t, "Agrandir le relais", carte.next_tier_upgrade_cost_cents)
+                || EstLeDevis(t, "Agrandir la banque", carte.next_tier_upgrade_cost_cents))) return true;
             ActionOutcome o = fiche.LastActionOutcome;
             return o != null && o.Ok && o.SoldeApresCents != null
-                && (t == BuildingCardController.LigneDeCommande(o) || t == BuildingCardController.LigneDAction(o, "Cuisson lancée", ""));
+                && (t == BuildingCardController.LigneDeCommande(o)
+                    || new[] { "Cuisson lancée", "Réparation lancée", "Labo agrandi", "Relais agrandi", "Banque agrandie" }
+                        .Any(succes => t == BuildingCardController.LigneDAction(o, succes, "")));
         }
+
+        private static bool EstLeDevis(string t, string libelle, string centimesServis) =>
+            MafiaCleanCity.Shell.Argent.Servi(centimesServis) != null && t == MafiaCleanCity.Shell.Argent.Suivi(libelle, centimesServis);
 
         [UnityTest]
         [Category("FicheOperationnelle")]   // TD-490 (2026-09-23) : sans catégorie, aucun filtre ne le lançait — sur la MÉTHODE (la classe emporterait la capture Screenshot)

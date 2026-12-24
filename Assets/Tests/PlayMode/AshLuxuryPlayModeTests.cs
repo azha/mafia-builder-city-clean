@@ -158,7 +158,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.UpgradeTierButtonShown, "Upgrade-tier button shown on a sub-MASTER specialized_lab");
             Assert.AreEqual("FLUSH", controller.WalletBand, "seeded wallet band is FLUSH");
             Assert.IsTrue(controller.UpgradeTierButtonAffordable, "Upgrade affordable with a FLUSH wallet");
-            Assert.IsTrue(texts.Any(t => t == "Agrandir le labo"), "Upgrade-tier button label rendered");
+            Assert.IsNotNull(MafiaCleanCity.Shell.Argent.Servi(card.next_tier_upgrade_cost_cents), "le back sert le devis du palier");
+            Assert.IsTrue(texts.Any(t => t == MafiaCleanCity.Shell.Argent.Suivi("Agrandir le labo", card.next_tier_upgrade_cost_cents)),
+                "Upgrade-tier button label rendered, devis servi compris");
 
             // ② lot 2 : UN geste selon l'état du pupitre. Le sélecteur « Passes » n'est posé que pour « Allumer » (feu éteint, étagère
             // non vide) — le lot semé a déjà cuit, son état réel décide ; plus de « PASSES DE RAFFINAGE » en toutes circonstances.

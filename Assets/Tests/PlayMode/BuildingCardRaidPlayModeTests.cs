@@ -131,7 +131,9 @@ namespace MafiaCleanCity.Operational.Tests
 
             // The Repair button is present on a DAMAGED building.
             Assert.IsTrue(controller.RepairButtonShown, "Repair button is shown on a DAMAGED building");
-            Assert.IsTrue(texts.Any(t => t.StartsWith("Réparer · ")), "Repair button label (with the cost band) rendered");
+            Assert.IsNotNull(MafiaCleanCity.Shell.Argent.Servi(card.repair_cost_cents), "le back sert le devis de réparation d'un bâtiment DAMAGED");
+            Assert.IsTrue(texts.Any(t => t == MafiaCleanCity.Shell.Argent.Suivi("Réparer", card.repair_cost_cents)),
+                "Repair button label (with the served quote) rendered");
 
             // R2.2: no raw scalar leaks client-side.
             AssertNoRawScalar(texts, controller);

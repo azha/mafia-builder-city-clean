@@ -392,14 +392,14 @@ namespace MafiaCleanCity.CityMap.Tests
         }
 
         private static string Bouton(BuildingCardController f, string nom) =>
-            f.transform.parent.GetComponentsInChildren<Button>(true).Last(b => b.name == nom).GetComponentInChildren<TextMeshProUGUI>(true).text;
+            f.GetComponentsInChildren<Button>(true).Last(b => b.name == nom).GetComponentInChildren<TextMeshProUGUI>(true).text;
 
         private static string Statut(BuildingCardController f) =>
-            f.transform.parent.GetComponentsInChildren<TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
+            f.GetComponentsInChildren<TextMeshProUGUI>(true).Last(t => t.name == "ActionStatus").text;
 
         // ② Réparer : le devis sur le bouton, puis le solde APRÈS encore écrit sur la fiche RELUE.
         [UnityTest]
-        public IEnumerator P14_Reparer_DevisAvant_SoldeApres_ClesAbsentes_Rien()
+        public IEnumerator P20_Reparer_DevisAvant_SoldeApres_ClesAbsentes_Rien()
         {
             LogAssert.ignoreFailingMessages = true;
             string abimee = "\"operational_type\":\"stash\",\"structural_state\":\"DAMAGED\",\"repair_cost\":\"MAJOR\"";
@@ -422,7 +422,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ② les trois montées qui ont un geste : devis `next_tier_upgrade_cost_cents`, débit `upgrade_cost_cents`.
         [UnityTest]
-        public IEnumerator P15_Montees_DevisAvant_SoldeApres_DernierPalier_Rien()
+        public IEnumerator P21_Montees_DevisAvant_SoldeApres_DernierPalier_Rien()
         {
             LogAssert.ignoreFailingMessages = true;
             var cas = new[]
@@ -450,7 +450,7 @@ namespace MafiaCleanCity.CityMap.Tests
                 fiche.RendrePourTest(BuildingCardClient.LireFiche(Fiche(champs)));
                 yield return null;
                 Assert.AreEqual(c.Item5, Bouton(fiche, c.Item4), "clé absente : le libellé seul");
-                Object.DestroyImmediate(fiche.transform.parent != null ? fiche.transform.parent.gameObject : fiche.gameObject);
+                Object.DestroyImmediate(fiche.gameObject);
             }
         }
 
@@ -463,7 +463,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ㉛ `number | null` : absent et null ne sont PAS 0 ; devis sur la carte du palier, tarif contracté sans mot de débit, solde après l'embauche.
         [UnityTest]
-        public IEnumerator P16_Loi_DevisAvant_SoldeApres_AbsentOuNull_Rien()
+        public IEnumerator P22_Loi_DevisAvant_SoldeApres_AbsentOuNull_Rien()
         {
             LogAssert.ignoreFailingMessages = true;
             GetLegalResponseDto lu = LoiClient.LirePanneau(Parloir(
@@ -505,7 +505,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ㉛ le devis par palier est servi à la racine du panneau : affiché sans aucun avocat au roster, et il survit au rendu d'après l'embauche.
         [UnityTest]
-        public IEnumerator P16b_Loi_PalierSansAvocatAuRoster_PrixAffiche()
+        public IEnumerator P22b_Loi_PalierSansAvocatAuRoster_PrixAffiche()
         {
             LogAssert.ignoreFailingMessages = true;
             const string parPalier = ",\"hire_cost_cents_by_tier\":{\"boutique\":1000000,\"corruption_pipeline\":4000000}";
@@ -531,7 +531,7 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ㉛ champ absent (ou palier absent de la carte) et roster sans avocat de ce palier : le titre seul.
         [UnityTest]
-        public IEnumerator P16c_Loi_ChampAbsent_AucunPrixInvente()
+        public IEnumerator P22c_Loi_ChampAbsent_AucunPrixInvente()
         {
             LogAssert.ignoreFailingMessages = true;
             AdresseDuBack.PoserPourTest(Servir(new Dictionary<string, string>()));
@@ -549,9 +549,61 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "La filière"), "palier absent de la carte : le titre seul");
         }
 
+        // ㉛ les deux gestes d'après l'embauche : la rétention efface le solde et garde les prix par palier (servis par le `PUT`) ; un refus
+        // efface le solde, dit sa phrase et ne touche pas aux prix. La barre n'est relue qu'après le débit.
+        [UnityTest]
+        public IEnumerator P22d_Loi_RetentionEtRefusApresEmbauche_SoldeEfface_PrixGardes()
+        {
+            LogAssert.ignoreFailingMessages = true;   // le refus est un 503
+            const string parPalier = ",\"hire_cost_cents_by_tier\":{\"boutique\":1000000,\"corruption_pipeline\":4000000}";
+            string commis = Avocat("z", "public_defender", "");
+            var routes = new Dictionary<string, string>
+            {
+                ["/v1/me/legal/lawyers"] = Parloir(commis, parPalier + ",\"cost_cents\":1000000,\"cash_cents_after\":\"880000\""),
+                ["/v1/me/legal/lawyers/z/retainer"] = Parloir(commis, parPalier),
+            };
+            string url = Servir(routes);
+            AdresseDuBack.PoserPourTest(url);
+            var hote = new GameObject("Loi", typeof(RectTransform), typeof(Canvas)); montes.Add(hote);
+            var ecran = hote.AddComponent<LoiScreenController>();
+            ecran.SetToken("jeton");
+            ecran.RendrePourTest(LoiClient.LirePanneau(Parloir(commis, parPalier)));
+            int relectures = 0;
+            System.Action avant = RelectureDuPortefeuille.Abonne;
+            RelectureDuPortefeuille.Abonne = () => relectures++;
+            try
+            {
+                yield return ecran.RecruterAvocatEtRecharger("boutique");
+                yield return null;
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == Reste));
+                Assert.AreEqual(1, relectures, "après le débit, la barre relit");
+
+                yield return ecran.BasculerRetainerEtRecharger("z", false);
+                yield return null;
+                Assert.IsTrue(ecran.DernierBasculementRetainerOk);
+                Assert.IsFalse(Textes(hote.transform).Any(t => t.StartsWith("Il vous reste")), "rétention : aucun solde périmé");
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "Un cabinet · " + DixMille));
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "La filière · " + Montant(40000)));
+
+                yield return ecran.RecruterAvocatEtRecharger("boutique");
+                yield return null;
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == Reste));
+                routes.Remove("/v1/me/legal/lawyers");   // la suivante est refusée
+                yield return ecran.RecruterAvocatEtRecharger("boutique");
+                yield return null;
+                Assert.IsFalse(ecran.DernierRecrutementOk);
+                Assert.IsFalse(Textes(hote.transform).Any(t => t.StartsWith("Il vous reste")), "refus : aucun solde périmé");
+                Assert.IsNotEmpty(ecran.PhraseDuRefus);
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == ecran.PhraseDuRefus), "le refus est dit");
+                Assert.AreEqual(1, Textes(hote.transform).Count(t => t == "Un cabinet · " + DixMille));
+                Assert.AreEqual(2, relectures, "ni la rétention ni le refus ne sollicitent la barre");
+            }
+            finally { RelectureDuPortefeuille.Abonne = avant; }
+        }
+
         // ㊵ le montant de l'étape, à côté de l'argent qui attend, jamais « 0 € ».
         [UnityTest]
-        public IEnumerator P17_Filiere_LeMontantDeLEtape_AbsentOuSousLEuro_Rien()
+        public IEnumerator P23_Filiere_LeMontantDeLEtape_AbsentOuSousLEuro_Rien()
         {
             string Etape(string n, string occupation) => "{\"node\":\"" + n + "\",\"cleanliness_band\":\"PARTIAL\",\"has_cash\":true" + occupation + "}";
             LaunderingPipelineDto dto = JsonUtility.FromJson<LaunderingPipelineEnvelope>(Corps("\"stages\":["
@@ -635,8 +687,10 @@ namespace MafiaCleanCity.CityMap.Tests
         public void P16_LesClesDeLaPlanque_DeclareesEtPasDAutres()
         {
             string[] Cents(System.Type t) => t.GetFields().Select(f => f.Name).Where(n => n.Contains("_cents")).OrderBy(n => n, System.StringComparer.Ordinal).ToArray();
-            CollectionAssert.AreEqual(new[] { "capacity_cents", "held_cents", "maintenance_cost_cents" }, Cents(typeof(BuildingCardDto)));
-            CollectionAssert.AreEqual(new[] { "acquisition_price_cents", "cash_cents_after", "conversion_cost_cents", "held_cents_after", "order_cost_cents" },
+            CollectionAssert.AreEqual(new[] { "capacity_cents", "held_cents", "maintenance_cost_cents", "next_tier_upgrade_cost_cents", "repair_cost_cents" },
+                Cents(typeof(BuildingCardDto)));
+            CollectionAssert.AreEqual(new[] { "acquisition_price_cents", "cash_cents_after", "conversion_cost_cents", "held_cents_after", "order_cost_cents",
+                    "repair_cost_cents", "upgrade_cost_cents" },
                 Cents(typeof(MontantsServisDto)));
             string depot = Corps("\"deposited\":true,\"cash_cents_after\":\"880000\",\"held_cents_after\":\"6000000\"");
             Assert.AreEqual("6000000", JsonUtility.FromJson<MontantsServisEnvelope>(depot).payload.data.held_cents_after);

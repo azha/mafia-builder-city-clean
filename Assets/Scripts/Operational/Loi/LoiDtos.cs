@@ -45,7 +45,7 @@ namespace MafiaCleanCity.Operational
         public string tier;
         public bool retainer;
         public int activeCaseCount;
-        /// <summary>PRIX EXACTS (lot H du back, pas encore fusionné : noms susceptibles de bouger) — `hire_cost_cents` et
+        /// <summary>PRIX EXACTS (lot H du back) — `hire_cost_cents` et
         /// `retainer_monthly_cost_cents`, `number | null`. Lus du corps brut (`LoiClient.PoserLesPrix`) : un `long` de `JsonUtility` vaudrait 0
         /// pour une clé absente ou `null`. Null ⇒ aucun montant. Le second est un tarif CONTRACTÉ : rien ne le prélève.</summary>
         public string PrixDEmbaucheCents { get; set; }

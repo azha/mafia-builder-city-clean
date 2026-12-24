@@ -165,7 +165,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.UpgradeMoneyHoldingTierButtonShown, "Upgrade-holding-tier button shown on a sub-MAX vault");
             Assert.AreEqual("FLUSH", controller.WalletBand, "seeded wallet band is FLUSH");
             Assert.IsTrue(controller.UpgradeMoneyHoldingTierButtonAffordable, "Upgrade affordable with a FLUSH wallet");
-            Assert.IsTrue(texts.Any(t => t == "Agrandir la banque"), "Upgrade-holding-tier button label rendered");
+            Assert.IsNotNull(MafiaCleanCity.Shell.Argent.Servi(card.next_tier_upgrade_cost_cents), "le back sert le devis du palier");
+            Assert.IsTrue(texts.Any(t => t == MafiaCleanCity.Shell.Argent.Suivi("Agrandir la banque", card.next_tier_upgrade_cost_cents)),
+                "Upgrade-holding-tier button label rendered, devis servi compris");
 
             // The deposit + withdraw actions + the amount selector are shown (the server-authoritative transfer affordances).
             Assert.IsTrue(controller.DepositActionShown, "the deposit-cash action is shown on a vault card");

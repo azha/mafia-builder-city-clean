@@ -138,7 +138,9 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.IsTrue(controller.UpgradeHubTierButtonShown, "Upgrade-hub-tier button shown on a sub-MAX distribution_hub");
             Assert.AreEqual("FLUSH", controller.WalletBand, "seeded wallet band is FLUSH");
             Assert.IsTrue(controller.UpgradeHubTierButtonAffordable, "Upgrade affordable with a FLUSH wallet");
-            Assert.IsTrue(texts.Any(t => t == "Agrandir le relais"), "Upgrade-hub-tier button label rendered");
+            Assert.IsNotNull(MafiaCleanCity.Shell.Argent.Servi(card.next_tier_upgrade_cost_cents), "le back sert le devis du palier");
+            Assert.IsTrue(texts.Any(t => t == MafiaCleanCity.Shell.Argent.Suivi("Agrandir le relais", card.next_tier_upgrade_cost_cents)),
+                "Upgrade-hub-tier button label rendered, devis servi compris");
 
             // The dispatch vehicle selector is shown (the server-authoritative foot/bike/car picker).
             Assert.IsTrue(controller.VehicleSelectorShown, "the dispatch vehicle selector is shown on a hub card");

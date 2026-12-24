@@ -12,8 +12,8 @@ namespace MafiaCleanCity.Operational
     //
     // R2.2 (information asymmetry): the laundering projection returns ONLY a
     // qualitative cleanliness band STRING, a BOOLEAN deviation flag, and a uuid
-    // identity STRING — NEVER a raw scalar (no buffered cents / dwell ticks /
-    // cleanliness float). These DTOs model exactly those; nothing numeric leaks.
+    // identity STRING — NEVER a raw gauge scalar (no dwell ticks / cleanliness float). The held amount
+    // is exact (prix exacts) : `occupancy_cents`, BigInt cents as a STRING.
     // ---------------------------------------------------------------------
 
     // GET /v1/operational/laundering/:nodeId
@@ -32,12 +32,12 @@ namespace MafiaCleanCity.Operational
     [Serializable] public class LaunderingNodePayload { public LaunderingNodeDto data; }
 
     // GET /v1/operational/laundering/:nodeId/pipeline  (Phase-2b MULTI-NODE overview, screen_6)
-    //   { stages: [ { node, building_id, stage_index, cleanliness_band, clean_enough_to_release, terminal, has_cash }, … ],
+    //   { stages: [ { node, building_id, stage_index, cleanliness_band, clean_enough_to_release, terminal, has_cash, occupancy_cents }, … ],
     //     next_stage_candidates: [ building_id, … ], next_stage_blocked: [ { building_id, blocked_reason, blocked_reason_i18n }, … ] }
-    // (lot « filière-étage », C1 — SEPT clés par étape, DEUX clés de pipeline ; recopiées de `laundering.projection.service.ts`, V15.)
+    // (lot « filière-étage », C1 — HUIT clés par étape, DEUX clés de pipeline ; recopiées de `laundering.projection.service.ts`, V15.)
     // The ordered chain head→tail (Stage1→2→3→4). Each stage carries a stage_index-derived cleanliness
     // BAND that RISES per stage (PARTIAL→MOSTLY_CLEAN→…→CLEAN), a terminal flag, and a has_cash presence
-    // flag — qualitative bands + booleans + uuid identity + the stage's ordinal ONLY (R2.2; no raw cents/float/length-int leaks).
+    // flag — qualitative bands + booleans + uuid identity + the stage's ordinal, plus the exact held amount (R2.2; no float/length-int leaks).
     [Serializable]
     public class LaunderingStageDto
     {
