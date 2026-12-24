@@ -15,7 +15,7 @@ namespace MafiaCleanCity.Operational
     /// <summary>screen_b7 « Forensic » ㊴ — LE DOSSIER, d'après les cadres 150 (les pistes), 151 (les acteurs) et 135 (l'état vide) de la
     /// maquette, DESIGN `Tools/ecran-39-elements-absents/DESIGN.md` (v5.2, revue ⊥ APPROVED).
     ///
-    /// Ce que l'écran montre est ce que le back SERT : trois bandes (`GET /v1/me/forensic`, dont UNE seule vivante) et le roster des
+    /// Ce que l'écran montre est ce que le back SERT : trois bandes (`GET /v1/me/forensic` ; la comptable ne s'allume que si son inspection est servie) et le roster des
     /// acteurs (`GET /v1/me/internal-affairs/actors`, qui sert aussi le PRIX d'un renseignement, TD-891). TD-988 : prix servi ⇒ le pied des acteurs
     /// dit le montant et le geste `.rg` de chaque ligne ACHÈTE (`POST …/actors/:ref/intel`) ; prix absent ⇒ tout reste ÉTEINT, et rien d'éteint
     /// n'émet de requête. Le `.cta6` de la vue pistes reste éteint (on achète sur un acteur, pas sur une piste).
@@ -47,6 +47,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>Q1 — `lawyerId → nom de la personne` (null : pas reçu, route en erreur, ou aucun avocat au roster).</summary>
         public Dictionary<string, string> DerniersNoms { get; private set; }
         public bool NomsIndisponibles { get; private set; }
+        /// <summary>Audit comptable — `me/buildings`, lu seulement si la piste comptable est hors `clean` et `never` (null : pas lu ou en erreur).</summary>
+        public BatimentPossedeDto[] DerniersBatiments { get; private set; }
+        /// <summary>Audit comptable — le roster des lieutenants, lu seulement sous `watched` ou `flagged` (null : pas lu ou en erreur).</summary>
+        public LieutenantRowDto[] DerniersLieutenants { get; private set; }
         /// <summary>La vue MONTRÉE (l'état vide l'emporte sur le choix du joueur).</summary>
         public VueDossier Vue { get; private set; } = VueDossier.Pistes;
         /// <summary>Les requêtes envoyées par l'écran (compteur des gardes « un geste éteint n'émet rien »).</summary>
@@ -134,6 +138,8 @@ namespace MafiaCleanCity.Operational
             PrixDuRenseignementCents = null;
             DerniersNoms = null;
             NomsIndisponibles = false;
+            DerniersBatiments = null;
+            DerniersLieutenants = null;
             PhraseDeRefus = null;          // un refus d'achat ne survit pas à un rechargement ; les bandes achetées et les 404, si (pour la session)
             DernierCodeDeRefus = null;
 
@@ -151,6 +157,17 @@ namespace MafiaCleanCity.Operational
                     noms => DerniersNoms = noms,
                     (code, msg) => NomsIndisponibles = true);
 
+            // Audit comptable — le nom de la façade, puis son comptable. Une erreur laisse null (« une de vos façades », N3/N4) : jamais un bandeau.
+            int cranDesLivres = DossierCalculs.CranServi(DossierCalculs.Pistes[0], DernierChargement);
+            if (DossierCalculs.EstVivante(DossierCalculs.Pistes[0], DernierChargement) && cranDesLivres > 0)
+            {
+                yield return new MesBatimentsClient { BaseUrl = client.BaseUrl }.Lire(token,
+                    b => DerniersBatiments = b, (code, msg) => DerniersBatiments = null);
+                if (DerniersBatiments != null && cranDesLivres < DossierCalculs.Crans - 1 && !string.IsNullOrEmpty(DernierChargement.audit_risk_building_id))
+                    yield return new DelegationClient { BaseUrl = client.BaseUrl }.GetLieutenants(token,
+                        r => DerniersLieutenants = r?.lieutenants, refus => DerniersLieutenants = null);
+            }
+
             // La frame de création rend des rects non résolus : on attend le layout AVANT de rendre quoi que ce soit qui lise une géométrie.
             yield return null;
             Rendre();
@@ -164,8 +181,11 @@ namespace MafiaCleanCity.Operational
 
         /// <summary>Rend des corps FABRIQUÉS, sans réseau — réservé aux tests. Ne prouve jamais que le back émet ces corps, seulement ce
         /// que l'écran EN FAIT. `acteurs` null = la route est en erreur (« — »), `new ActeurDto[0]` = roster vide servi.</summary>
-        public void RendrePourTest(GetForensicResponseDto dto, ActeurDto[] acteurs = null, Dictionary<string, string> noms = null, long? prixServiCents = null)
+        public void RendrePourTest(GetForensicResponseDto dto, ActeurDto[] acteurs = null, Dictionary<string, string> noms = null, long? prixServiCents = null,
+                                   BatimentPossedeDto[] batiments = null, LieutenantRowDto[] lieutenants = null)
         {
+            DerniersBatiments = batiments;
+            DerniersLieutenants = lieutenants;
             PrixDuRenseignementCents = prixServiCents;
             corpsImposeParUnTest = true;
             if (amorce != null) { StopCoroutine(amorce); amorce = null; }
@@ -356,7 +376,7 @@ namespace MafiaCleanCity.Operational
         {
             GetForensicResponseDto d = DernierChargement;
             ActeurDto[] a = DerniersActeurs;
-            int chaudes = d == null ? -1 : DossierCalculs.PistesChaudes(d), vivantes = d == null ? -1 : DossierCalculs.PistesVivantes();
+            int chaudes = d == null ? -1 : DossierCalculs.PistesChaudes(d), vivantes = d == null ? -1 : DossierCalculs.PistesVivantes(d);
             int franchies = d == null ? -1 : DossierCalculs.PistesFranchies(d);
             int tiennent = a == null ? -1 : DossierCalculs.ActeursQuiTiennent(a), connus = a == null ? -1 : a.Length;
             int peur = a == null ? -1 : DossierCalculs.ActeursQuiOntPeur(a);
@@ -469,28 +489,76 @@ namespace MafiaCleanCity.Operational
 
         // ── les pistes (150) ──────────────────────────────────────────────────────────────────
 
-        /// <summary>La note sous les pistes, suivie du cumul versé aux comptables quand il est SERVI et non nul (« 0 » : personne n'a rien touché, rien à dire).</summary>
-        public static string NoteDesPistes(GetForensicResponseDto d)
+        /// <summary>La note sous les pistes : ce que la piste comptable demande au joueur, puis le cumul versé aux comptables quand il est SERVI et non nul
+        /// (« 0 » : personne n'a rien touché). Sous une alerte (`watched`, `flagged`) le cumul se tait : l'alerte prime. Vide si rien à dire.</summary>
+        public static string NoteDesPistes(GetForensicResponseDto d, bool comptableSurLaFacade = false)
         {
-            string note = Lib("Les livres\u00A0: personne ne regarde par là. Pour l’instant.");   // TD-935 : clé servie `forensic.bloc.les_livres_personne_ne_regarde_par_la_pour_l_instant` (cumul back 9b401fdd)
+            string note = "";
+            if (DossierCalculs.EstVivante(DossierCalculs.Pistes[0], d))
+            {
+                if (DossierCalculs.JamaisRegarde(d, DossierCalculs.CleDeLaPisteDesLivres))
+                    note = Lib("Vos livres\u00A0: personne ne les a encore ouverts.");
+                else
+                    switch (DossierCalculs.CranServi(DossierCalculs.Pistes[0], d))
+                    {
+                        case 1:   // `watched`
+                            if (comptableSurLaFacade) return Lib("Un comptable tient ces livres. Si plus rien ne cloche, ça retombera.");
+                            return Lib("Les chiffres sonnent faux. Cessez d’y blanchir un temps, ou mettez-y un comptable.");
+                        case 2:   // `flagged`
+                            if (comptableSurLaFacade) return Lib("Un comptable tient ces livres. Si plus rien ne cloche, ça retombera.");
+                            return Lib("Encore un contrôle raté et ils se servent. Cessez d’y blanchir, ou mettez-y un comptable.");
+                        case 3:   // `audited`
+                            note = Lib("Ils ont pris leur part. Les livres repartent de zéro.");
+                            break;
+                    }
+            }
             string montant = Argent.Servi(d?.declared_cut_cents);
             if (montant == null || montant == Argent.Servi("0")) return note;   // le montant AFFICHÉ décide : seul « 0 » se tait, « 40 » dit « 0,40 € »
-            return note + "\n" + MafiaCleanCity.I18n.Libelle.Gabarit("forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
+            string cumul = MafiaCleanCity.I18n.Libelle.Gabarit("forensic.bloc.vos_comptables_ont_touche_montant_depuis_le_debut",
                 "Vos comptables ont touché {montant} depuis le début.", new Dictionary<string, string> { ["montant"] = montant });
+            if (note.Length == 0) return cumul;
+            return note + "\n" + cumul;
+        }
+
+        /// <summary>Le nom SERVI de la façade qui donne la bande ; identifiant absent, inconnu de `me/buildings`, sans nom ou route en erreur ⇒ « une de vos façades ».</summary>
+        public static string NomDeLaFacade(GetForensicResponseDto d, BatimentPossedeDto[] batiments)
+        {
+            Dictionary<string, BatimentPossedeDto> parId = ChaineDApproGraphe.ParId(batiments);
+            string id = d?.audit_risk_building_id;
+            if (!string.IsNullOrEmpty(id) && parId.TryGetValue(id, out BatimentPossedeDto b) && !string.IsNullOrEmpty(b.name_i18n?.key))
+                return ChaineDApproGraphe.NomDuBatiment(id, parId);
+            return Lib("une de vos façades");
+        }
+
+        /// <summary>Vrai si un des lieutenants posés sur la façade NOMMÉE est un comptable (jointure `lieutenant_ids` × `archetype`). Lecture manquante ⇒ faux.</summary>
+        public static bool ComptableSurLaFacade(GetForensicResponseDto d, BatimentPossedeDto[] batiments, LieutenantRowDto[] roster)
+        {
+            string id = d?.audit_risk_building_id;
+            if (string.IsNullOrEmpty(id) || batiments == null || roster == null) return false;
+            foreach (BatimentPossedeDto b in batiments)
+            {
+                if (b == null || b.building != id || b.lieutenant_ids == null) continue;
+                foreach (string lid in b.lieutenant_ids)
+                    foreach (LieutenantRowDto l in roster)
+                        if (l != null && !string.IsNullOrEmpty(lid) && l.lieutenant_id == lid && l.archetype == "BOOKKEEPER") return true;
+            }
+            return false;
         }
 
         private void RendrePistes()
         {
-            notePi.text = NoteDesPistes(DernierChargement);
+            notePi.text = NoteDesPistes(DernierChargement, ComptableSurLaFacade(DernierChargement, DerniersBatiments, DerniersLieutenants));
+            notePi.gameObject.SetActive(notePi.text.Length > 0);   // rien à dire : ni texte ni marges
             for (int i = 0; i < DossierCalculs.Pistes.Length; i++)
             {
                 DossierCalculs.Piste piste = DossierCalculs.Pistes[i];
                 string bande = DossierCalculs.BandeDe(DernierChargement, piste.Cle);
-                bool eteinte = !piste.Vivante;
-                int cran = eteinte ? -1 : DossierCalculs.CranDe(piste, bande);
+                bool eteinte = !DossierCalculs.EstVivante(piste, DernierChargement);
+                int cran = eteinte ? -1 : DossierCalculs.CranServi(piste, DernierChargement);
                 bool auBout = cran == DossierCalculs.Crans - 1;
                 Color encre = ForensicResolvers.CouleurPour(ForensicResolvers.NiveauDe(bande));
                 if (auBout) encre = DesignTokens.Current.accentDanger;   // 132 : le dernier cran est un ÉVÉNEMENT, tout en `#ff5a4d`
+                if (DossierCalculs.JamaisRegarde(DernierChargement, piste.Cle)) encre = DesignTokens.Current.onSurfaceSecondary;   // « jamais regardé » n'est pas le vert de « propre »
 
                 piTitre[i].text = TitreAffiche(piste, DernierChargement);
                 piTitre[i].color = eteinte ? EncreEteinte : (Color)DesignTokens.Current.onSurfaceSecondary;
@@ -506,6 +574,12 @@ namespace MafiaCleanCity.Operational
                     piMot[i].text = ForensicResolvers.MotDeLaPiste(DernierChargement, piste.Cle, bande); piMot[i].color = encre;
                     piCle[i].text = ForensicResolvers.CleDeLaPiste(DernierChargement, piste.Cle, bande);   // JAMAIS la bande brute (« watched », « visible » : l'énumération du back, B2 du juge r1) : la maquette r2 n'y met que « Ça se remarque »
                 }
+                // La façade nommée sous les livres (cran > 0), au corps et à l'encre de la note : « y » n'a qu'elle pour référent. Reposé à CHAQUE rendu.
+                bool facade = piste.Cle == DossierCalculs.CleDeLaPisteDesLivres && !eteinte && cran > 0;
+                if (facade) piCle[i].text = NomDeLaFacade(DernierChargement, DerniersBatiments);
+                piCle[i].fontSize = Px(facade ? 7f : 5.2f);
+                piCle[i].color = facade ? (Color)DesignTokens.Current.onSurfaceSecondary : (Color)EncreEteinte;
+                Interligne(piCle[i], 1.2f, Px(3f));
                 SpecFilet[] recette = eteinte ? DecorsDeScene.Filets.Forensic.PiEteinte
                                     : auBout ? DecorsDeScene.Filets.Forensic.PiBout
                                     : DecorsDeScene.Filets.Forensic.Pi;
@@ -1110,7 +1184,7 @@ namespace MafiaCleanCity.Operational
         public static string TitreAffiche(DossierCalculs.Piste piste, GetForensicResponseDto d)
         {
             string nom = d?.lifestyle_lieutenant_name;
-            if (piste.Cle != DossierCalculs.CleDeLaPisteNommee || !piste.Vivante || string.IsNullOrWhiteSpace(nom)
+            if (piste.Cle != DossierCalculs.CleDeLaPisteNommee || !DossierCalculs.EstVivante(piste, d) || string.IsNullOrWhiteSpace(nom)
                 || DossierCalculs.CranDe(piste, DossierCalculs.BandeDe(d, piste.Cle)) <= 0)
                 return Lib(piste.Titre);
             return MafiaCleanCity.I18n.Libelle.Gabarit(DossierCalculs.CleDuTitreNomme, "le train de vie de {nom}",
@@ -1244,6 +1318,10 @@ namespace MafiaCleanCity.Operational
         /// <summary>La piste qui peut porter un NOM (Q5) et la clé de sa phrase à trou (`Slug("le train de vie de {nom}")` sous le rôle `bloc`).</summary>
         public const string CleDeLaPisteNommee = "lifestyle_alarm_bucket";
         public const string CleDuTitreNomme = "forensic.bloc.le_train_de_vie_de_nom";
+        /// <summary>La piste des livres (vivante sur inspection servie ; porte le nom de la façade).</summary>
+        public const string CleDeLaPisteDesLivres = "audit_risk_bucket";
+        /// <summary>La valeur d'inspection « rien n'a encore été contrôlé » (`ForensicInspection`).</summary>
+        public const string Jamais = "never";
 
         public sealed class Piste
         {
@@ -1253,32 +1331,38 @@ namespace MafiaCleanCity.Operational
             public Piste(string cle, string titre, bool vivante, params string[] echelle) { Cle = cle; Titre = titre; Vivante = vivante; Echelle = echelle; }
         }
 
-        /// <summary>⛔ UN SEUL SITE (TD-881) : les pistes dont le back ne sert qu'une valeur CONSTANTE. `audit_risk_bucket` (source
-        /// `ledger_entry_ring`, TD-358) et `lifestyle_alarm_bucket` (source `lifestyle_audit_state`) rendent la même bande pour tout
-        /// joueur (`forensic.controller.ts:11-19`) et AUCUN champ ne le dit : le client le sait, ici, à la main. Sortie de la dette : le
-        /// back sert la vivacité de chaque piste (transmis à BACK-1).
-        /// MESURE (juge-données de ㊴, 08/10 ; lue, pas rejouée) : les deux bandes SONT servies — un compte frais rend `clean` et `quiet` (`mesures/forensic_frais.json`) — puis jetées ici. Elles restent
-        /// ÉTEINTES parce que le back lui-même les dit constantes : `forensic.controller.ts:11-19` (« stay CONSTANT for every player », la chaîne de blanchiment est « dead at 4 maillons », TD-358 ;
-        /// l'anti-péremption du back épingle `audit_risk_bucket` à « aucune donnée » pour un joueur qui a exercé la vraie chaîne de production) et `district-interior.projection.service.ts:20`
-        /// (`ledger_entry_ring` « n'a AUCUN écrivain de production »). Les écrivains de TICK existent (`leading-digit-audit.service.ts` WEEKLY, `standing-gap-heat.service.ts` mensuel) mais n'ont pas été
-        /// exercés sur un compte qui blanchit : CE QUI N'EST PAS MESURÉ est donc que la bande ne variera jamais par un chemin joueur. Le jour où le back sert la vivacité (ou qu'un compte mesuré montre une
-        /// bande ≠ premier cran), rallumer les deux pistes (de l'information au joueur) et supprimer cette liste.</summary>
-        // ⛔ 11/11 (TD-881, partie LIFESTYLE FERMÉE) : `lifestyle_alarm_bucket` n'est plus constante. Le lot écrivain-lifestyle du back (@8d0184a4) écrit `lifestyle_audit_state` à chaque recrutement
-        // (`lieutenant.repository.ts:924`) et la bande suit la ligne : MESURÉ sur un compte jetable de la pile, la ligne de Lt. Ilm passée à consecutive_flag_months=2 / tail_ramp_stage='passive' (UPDATE SQL, déclaré)
-        // fait servir `lifestyle_alarm_bucket:"watched"`, `lifestyle_lieutenant_name:"Lt. Ilm"`, `lifestyle_alarm_label_key:"forensic.gravite.on_vous_regarde"` (corps collé : ScreenB7Q5d). Tenue pour constante, la piste
-        // restait ÉTEINTE (« — ») et `TitreAffiche` (qui exige `Vivante`) ne posait JAMAIS le nom servi. `audit_risk_bucket` reste constante (source `ledger_entry_ring`, TD-358, aucun écrivain de production).
-        public static readonly string[] PistesConstantes = { "audit_risk_bucket" };
+        /// <summary>⛔ UN SEUL SITE (TD-881) : les pistes dont le back ne sert qu'une valeur CONSTANTE. VIDE depuis l'audit comptable : la comptable
+        /// s'allume sur la RÉPONSE (<see cref="EstVivante"/>), le train de vie l'est depuis le 11/11.</summary>
+        public static readonly string[] PistesConstantes = new string[0];
 
         /// <summary>Les trois pistes DANS L'ORDRE de la maquette (150) : la comptabilité, les cuves, le train de vie. Échelles lues dans le
         /// back (`forensic.projection.service.ts:79/98/118`, domaines CLOS à quatre crans).</summary>
         public static readonly Piste[] Pistes =
         {
-            new Piste("audit_risk_bucket", "la comptabilité", EstVivante("audit_risk_bucket"), "clean", "watched", "flagged", "audited"),
-            new Piste("effluent_visibility_bucket", "ce qui sort des cuves", EstVivante("effluent_visibility_bucket"), "clear", "faint", "visible", "glaring"),
-            new Piste("lifestyle_alarm_bucket", "le train de vie d’un lieutenant", EstVivante("lifestyle_alarm_bucket"), "quiet", "noticed", "watched", "subpoenaed"),
+            new Piste("audit_risk_bucket", "la comptabilité", HorsConstantes("audit_risk_bucket"), "clean", "watched", "flagged", "audited"),
+            new Piste("effluent_visibility_bucket", "ce qui sort des cuves", HorsConstantes("effluent_visibility_bucket"), "clear", "faint", "visible", "glaring"),
+            new Piste("lifestyle_alarm_bucket", "le train de vie d’un lieutenant", HorsConstantes("lifestyle_alarm_bucket"), "quiet", "noticed", "watched", "subpoenaed"),
         };
 
-        private static bool EstVivante(string cle) => System.Array.IndexOf(PistesConstantes, cle) < 0;
+        private static bool HorsConstantes(string cle) => System.Array.IndexOf(PistesConstantes, cle) < 0;
+
+        /// <summary>La piste est-elle allumée POUR CETTE réponse ? Les livres exigent `audit_risk_inspection` servie : sur un back antérieur le danger affiché serait injuste.</summary>
+        public static bool EstVivante(Piste p, GetForensicResponseDto d) =>
+            p.Vivante && (p.Cle != CleDeLaPisteDesLivres || !string.IsNullOrEmpty(d?.audit_risk_inspection));
+
+        /// <summary>Servie « jamais regardé » : les livres et les cuves seulement.</summary>
+        public static bool JamaisRegarde(GetForensicResponseDto d, string cle)
+        {
+            switch (cle)
+            {
+                case "audit_risk_bucket": return d != null && d.audit_risk_inspection == Jamais;
+                case "effluent_visibility_bucket": return d != null && d.effluent_visibility_inspection == Jamais;
+                default: return false;
+            }
+        }
+
+        /// <summary>Le cran à MONTRER : -1 si jamais regardé (aucun cran), sinon <see cref="CranDe"/> de la bande servie.</summary>
+        public static int CranServi(Piste p, GetForensicResponseDto d) => JamaisRegarde(d, p.Cle) ? -1 : CranDe(p, BandeDe(d, p.Cle));
 
         public static string BandeDe(GetForensicResponseDto d, string cle)
         {
@@ -1300,10 +1384,10 @@ namespace MafiaCleanCity.Operational
             return System.Array.IndexOf(p.Echelle, bande.Trim().ToLowerInvariant());
         }
 
-        public static int PistesVivantes()
+        public static int PistesVivantes(GetForensicResponseDto d)
         {
             int n = 0;
-            foreach (Piste p in Pistes) if (p.Vivante) n++;
+            foreach (Piste p in Pistes) if (EstVivante(p, d)) n++;
             return n;
         }
 
@@ -1311,7 +1395,7 @@ namespace MafiaCleanCity.Operational
         public static int PistesChaudes(GetForensicResponseDto d)
         {
             int n = 0;
-            foreach (Piste p in Pistes) if (p.Vivante && CranDe(p, BandeDe(d, p.Cle)) > 0) n++;
+            foreach (Piste p in Pistes) if (EstVivante(p, d) && CranServi(p, d) > 0) n++;
             return n;
         }
 
@@ -1319,7 +1403,7 @@ namespace MafiaCleanCity.Operational
         public static int PistesFranchies(GetForensicResponseDto d)
         {
             int n = 0;
-            foreach (Piste p in Pistes) if (p.Vivante && CranDe(p, BandeDe(d, p.Cle)) == Crans - 1) n++;
+            foreach (Piste p in Pistes) if (EstVivante(p, d) && CranServi(p, d) == Crans - 1) n++;
             return n;
         }
 
@@ -1338,7 +1422,7 @@ namespace MafiaCleanCity.Operational
         public static bool EtatVide(GetForensicResponseDto d, ActeurDto[] acteurs)
         {
             if (d == null || acteurs == null || acteurs.Length != 0) return false;
-            foreach (Piste p in Pistes) if (p.Vivante && CranDe(p, BandeDe(d, p.Cle)) != 0) return false;
+            foreach (Piste p in Pistes) if (EstVivante(p, d) && !JamaisRegarde(d, p.Cle) && CranDe(p, BandeDe(d, p.Cle)) != 0) return false;   // « jamais regardé » vaut le premier cran
             return true;
         }
 
@@ -1573,6 +1657,7 @@ namespace MafiaCleanCity.Operational
         /// (« ça se voit », `MotDeLaPiste`) et la ligne est la GRAVITÉ servie (`effluent_visibility_label_key` = `forensic.gravite.ca_se_remarque`, lue quand elle est connue ; sinon le littéral de repli).</summary>
         public static string CleDeLaPiste(GetForensicResponseDto d, string cle, string bande)
         {
+            if (DossierCalculs.JamaisRegarde(d, cle)) return "";
             if (cle != "effluent_visibility_bucket" || string.IsNullOrEmpty(bande) || bande.Trim().ToLowerInvariant() != "visible") return "";
             string gravite = d != null && !string.IsNullOrEmpty(d.effluent_visibility_label_key) && MafiaCleanCity.I18n.I18nCatalog.Connait(d.effluent_visibility_label_key)
                 ? MafiaCleanCity.I18n.I18nCatalog.Traduire(d.effluent_visibility_label_key)
@@ -1582,6 +1667,8 @@ namespace MafiaCleanCity.Operational
 
         public static string MotDeLaPiste(GetForensicResponseDto d, string cle, string bande)
         {
+            // « jamais regardé » AVANT tout : le back sert encore la clé de libellé de la bande (`clean`/`clear`), qui dirait « rien à signaler ».
+            if (DossierCalculs.JamaisRegarde(d, cle)) return MafiaCleanCity.I18n.Libelle.De("forensic", "cran", "jamais regardé");
             // D2 : à `visible` la clé servie de l'effluent est la GRAVITÉ (`forensic.gravite.ca_se_remarque`) — c'est la LIGNE sous le mot (`CleDeLaPiste`) ; le MOT est le cran « ça se voit » (`Phrase`).
             if (cle == "effluent_visibility_bucket" && !string.IsNullOrEmpty(bande) && bande.Trim().ToLowerInvariant() == "visible") return Phrase(bande);
             if (d != null)

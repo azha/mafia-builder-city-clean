@@ -295,11 +295,15 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (DossierCalculs.Piste p in DossierCalculs.Pistes)
             {
                 if (System.Array.IndexOf(DossierCalculs.PistesConstantes, p.Cle) >= 0) continue;
+                if (p.Cle == "audit_risk_bucket" && string.IsNullOrEmpty(d.audit_risk_inspection)) continue;   // les livres ne s'allument que sur inspection servie
                 vivantes++;
                 if (System.Array.IndexOf(p.Echelle, DossierCalculs.BandeDe(d, p.Cle)) > 0) chaudes++;
             }
             return $"{chaudes:00}/{vivantes}";
         }
+
+        /// <summary>Le même corps avec un cumul de comptables : sans lui, la note d'un corps sans inspection est VIDE (rien à mesurer).</summary>
+        private static GetForensicResponseDto AvecCumul(GetForensicResponseDto d) { d.declared_cut_cents = "1000000"; return d; }
 
         private static ActeurDto Acteur(string type, string statut, string reference) =>
             new ActeurDto { actorType = type, status = statut, actorRef = reference };
@@ -559,10 +563,10 @@ namespace MafiaCleanCity.Operational.Tests
                 Assert.AreEqual(-1, DossierCalculs.CranDe(p, "smouldering"), "un mot inconnu n'a pas de cran");
                 Assert.AreEqual(-1, DossierCalculs.CranDe(p, null));
             }
-            CollectionAssert.AreEqual(new[] { "audit_risk_bucket" }, DossierCalculs.PistesConstantes, "une seule piste constante : la comptabilité (TD-881, partie lifestyle fermée le 11/11 sur un corps réel : ScreenB7Q5d)");
-            Assert.AreEqual(DossierCalculs.Pistes.Length - DossierCalculs.PistesConstantes.Length, DossierCalculs.PistesVivantes(), "les pistes vivantes = les pistes moins les constantes");
-            // la vivacité ne dépend QUE de PistesConstantes : une bande « chaude » d'une piste constante ne compte pas
-            Assert.AreEqual(0, DossierCalculs.PistesChaudes(Bandes("audited", "clear", "quiet")), "les constantes ne chauffent pas le compteur");
+            CollectionAssert.IsEmpty(DossierCalculs.PistesConstantes, "plus aucune piste constante : les livres s'allument sur la réponse (audit comptable)");
+            Assert.AreEqual(DossierCalculs.Pistes.Length - 1, DossierCalculs.PistesVivantes(Bandes("clean", "clear", "quiet")), "sans inspection servie, les livres sont éteints");
+            // sans `audit_risk_inspection` (back antérieur), une bande « chaude » des livres ne compte pas
+            Assert.AreEqual(0, DossierCalculs.PistesChaudes(Bandes("audited", "clear", "quiet")), "les livres éteints ne chauffent pas le compteur");
             Assert.AreEqual(0, DossierCalculs.PistesFranchies(Bandes("audited", "clear", "quiet")));
             Assert.AreEqual(1, DossierCalculs.PistesChaudes(Bandes("clean", "clear", "watched")), "le train de vie, VIVANT, chauffe le compteur");
             Assert.AreEqual(1, DossierCalculs.PistesFranchies(Bandes("clean", "clear", "subpoenaed")), "le train de vie au dernier cran est franchi");
@@ -677,7 +681,7 @@ namespace MafiaCleanCity.Operational.Tests
                 hostGo = new GameObject("ForensicScreen", typeof(RectTransform));
                 hostGo.transform.SetParent(banc.Racine, false);
                 ForensicScreenController ecran = hostGo.AddComponent<ForensicScreenController>();
-                ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4());
+                ecran.RendrePourTest(AvecCumul(Bandes("clean", "visible", "quiet")), RosterDe4());
                 yield return null; yield return null;
                 t = banc.Rendre();
                 Color vide = new Color32(0x2A, 0x36, 0x48, 0xFF);
@@ -715,7 +719,7 @@ namespace MafiaCleanCity.Operational.Tests
 
                 // de l'ENCRE là où le texte doit être (des pixels qui DIFFÈRENT du fond : le texte antialiasé n'a presque jamais sa couleur exacte)
                 Color fondElast = DesignTokens.Current.surfaceBase, fondPiste = DesignTokens.Current.lieutenantMedallionOuter;
-                Assert.GreaterOrEqual(EncreDans(t, banc, (RectTransform)Sous("Elast/Contenu/NotePistes"), fondElast), 20, "la note « Les livres : personne ne regarde par là… » a de l'encre");
+                Assert.GreaterOrEqual(EncreDans(t, banc, (RectTransform)Sous("Elast/Contenu/NotePistes"), fondElast), 20, "la note (ici le cumul des comptables) a de l'encre");
                 Assert.GreaterOrEqual(EncreDans(t, banc, (RectTransform)Sous("Elast/Contenu/Pistes/Piste0/Mot"), fondPiste), 4, "le « — » de la piste éteinte a de l'encre");
                 Assert.GreaterOrEqual(EncreDans(t, banc, (RectTransform)Sous("Elast/Contenu/Pistes/Piste0/Cle"), fondPiste), 10, "« pas encore sur la table » a de l'encre");
 
@@ -762,7 +766,7 @@ namespace MafiaCleanCity.Operational.Tests
                 ForensicScreenController ecran = hostGo.AddComponent<ForensicScreenController>();
                 var vues = new (string nom, GetForensicResponseDto bandes, ActeurDto[] acteurs, string derniere)[]
                 {
-                    ("pistes", Bandes("clean", "visible", "quiet"), RosterDe4(), "Elast/Contenu/NotePistes"),
+                    ("pistes", AvecCumul(Bandes("clean", "visible", "quiet")), RosterDe4(), "Elast/Contenu/NotePistes"),
                     ("acteurs", Bandes("clean", "visible", "quiet"), RosterDe4(), "Elast/Contenu/Acteurs/Acteur3"),
                 };
                 foreach (var vue in vues)
@@ -833,7 +837,7 @@ namespace MafiaCleanCity.Operational.Tests
                     hostGo = new GameObject("ForensicScreen", typeof(RectTransform));
                     hostGo.transform.SetParent(banc.Racine, false);
                     ForensicScreenController ecran = hostGo.AddComponent<ForensicScreenController>();
-                    ecran.RendrePourTest(Bandes("clean", "visible", "quiet"), RosterDe4());
+                    ecran.RendrePourTest(AvecCumul(Bandes("clean", "visible", "quiet")), RosterDe4());
                     foreach (VueDossier vue in new[] { VueDossier.Pistes, VueDossier.Acteurs })
                     {
                         if (vue == VueDossier.Acteurs) ecran.Basculer();
@@ -1241,8 +1245,8 @@ namespace MafiaCleanCity.Operational.Tests
             StringAssert.Contains("Marrek", Nu(Texte("Elast/Contenu/Pistes/Piste2/Titre")), "le train de vie (vivant) porte le nom servi");
             string audit = Nu(Texte("Elast/Contenu/Pistes/Piste0/Titre"));
             StringAssert.DoesNotContain("Marrek", audit);
-            Assert.AreEqual(Nu(TitreDeMaquette(DossierCalculs.Pistes[0])), audit, "la comptabilité, constante : le titre de la maquette, rendu tel quel");
-            Assert.AreEqual("—", Texte("Elast/Contenu/Pistes/Piste0/Mot"), "la comptabilité reste éteinte");
+            Assert.AreEqual(Nu(TitreDeMaquette(DossierCalculs.Pistes[0])), audit, "la comptabilité ne porte jamais de nom : le titre de la maquette, rendu tel quel");
+            Assert.AreEqual("—", Texte("Elast/Contenu/Pistes/Piste0/Mot"), "sans inspection servie, la comptabilité reste éteinte");
         }
 
         // ═══ ㊴ TD-988 — ACHETER DU RENSEIGNEMENT (DESIGN `Tools/acheter-renseignement-39/DESIGN.md` v4, revue ⊥ 4 APPROVED) ═══════════

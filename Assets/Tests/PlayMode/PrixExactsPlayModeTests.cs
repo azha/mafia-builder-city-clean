@@ -385,14 +385,17 @@ namespace MafiaCleanCity.CityMap.Tests
         public void P9_LaCoupeDesComptables_UnCumul_JamaisUnMois()
         {
             GetForensicResponseDto D(string champs) => JsonUtility.FromJson<GetForensicEnvelope>(Corps("\"audit_risk_bucket\":\"quiet\"" + champs)).payload.data;
-            string note = ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"1000000\""));
-            StringAssert.EndsWith("\nVos comptables ont touché " + DixMille + " depuis le début.", note);
-            string nue = ForensicScreenController.NoteDesPistes(null);
-            Assert.IsNotEmpty(nue);
-            Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D("")), "clé absente : la note d'avant");
-            Assert.AreEqual(nue, ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"0\"")), "rien versé : rien à dire");
-            StringAssert.EndsWith("\nVos comptables ont touché 0,40" + Fine + "€ depuis le début.",
+            // Audit comptable : sans inspection servie la piste n'a rien à dire, la note est le CUMUL seul, sans saut de ligne devant.
+            Assert.AreEqual("Vos comptables ont touché " + DixMille + " depuis le début.",
+                ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"1000000\"")));
+            Assert.AreEqual("", ForensicScreenController.NoteDesPistes(null));
+            Assert.AreEqual("", ForensicScreenController.NoteDesPistes(D("")), "clé absente : rien à dire");
+            Assert.AreEqual("", ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"0\"")), "rien versé : rien à dire");
+            Assert.AreEqual("Vos comptables ont touché 0,40" + Fine + "€ depuis le début.",
                 ForensicScreenController.NoteDesPistes(D(",\"declared_cut_cents\":\"40\"")), "quelques centimes : dits au centime");
+            // avec une note de piste, le cumul passe à la ligne
+            StringAssert.EndsWith(".\nVos comptables ont touché " + DixMille + " depuis le début.",
+                ForensicScreenController.NoteDesPistes(D(",\"audit_risk_inspection\":\"never\",\"declared_cut_cents\":\"1000000\"")));
         }
 
         [Test]
