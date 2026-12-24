@@ -202,6 +202,48 @@ namespace MafiaCleanCity.CityMap.Tests
 
         // ----- les gardes
 
+        // TD-1356 (C4-5a) — un témoin par forme. Le catalogue sert une SENTINELLE : un site revenu au littéral rend le français et rougit.
+
+        [Test]
+        public void TD1356_REUSE_LesRaisonsDeGrisage_LisentLaCleDejaServie()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { LieutenantScreenController.CleReaffectationTropTot, "§trop-tot" }, { HostBlocage.CleEquipePleine, "§complet" },
+            });
+            Assert.AreEqual("§trop-tot", LieutenantScreenController.PhraseDeIndisponibilite("ON_COOLDOWN", null));
+            Assert.AreEqual("§complet", LieutenantScreenController.PhraseDeBlocage(BlocageRecrutement.EquipeComplete, null));
+        }
+
+        [UnityTest]
+        public IEnumerator TD1356_De_LaConfirmationDeReaffectationEtLaSectionAutonomie_LisentFamilleBloc()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string>
+            {
+                { "famille.bloc.confirmer_la_reaffectation_son_anciennete_repart_de_zero_et_il_lui_faudra_le_temps_de_s_installer", "§confirmer" },
+                { "famille.bloc.installation_prevue", "§installation " }, { "famille.bloc.anciennete_perdue", "§anciennete " },
+                { "famille.bloc.rendement_perdu", "§rendement " }, { "famille.bloc.autonomie", "§autonomie" },
+            });
+            LieutenantScreenController ctl = Monter();
+            yield return Ouvrir(ctl);
+
+            ctl.OpenReassign();
+            List<string> lignes = ctl.LignesDeReaffectationRendues;
+            Assert.GreaterOrEqual(lignes.Count, 4, "le bloc de confirmation est rendu");
+            Assert.AreEqual("§confirmer", lignes[0]);
+            StringAssert.StartsWith("§installation ", lignes[1]);
+            StringAssert.StartsWith("§anciennete ", lignes[2]);
+            StringAssert.StartsWith("§rendement ", lignes[3]);
+            CollectionAssert.Contains(ctl.GetComponentsInChildren<TextMeshProUGUI>(true).Select(t => t.text).ToArray(), "§autonomie");
+        }
+
+        [Test]
+        public void TD1356_Gabarit_LaZoneDUnPair_LitFamilleRegle()
+        {
+            I18nCatalog.ChargerPourTest("en", new Dictionary<string, string> { { "famille.regle.dans_ma_zone", "§zone" } });
+            Assert.AreEqual("§zone", RuleModel.MotDeLaZone("same_district"));
+        }
+
         [UnityTest]
         public IEnumerator F1_DeuxEntreesInventees_SeVoient()
         {

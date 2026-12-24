@@ -104,12 +104,13 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// « amené dans le cadre » de « il n'y avait pas de vue défilante », au lieu de croire que
         /// le geste a réussi parce qu'il n'a pas échoué.</summary>
         /// <summary>Le dialogue de réaffectation (f1bcd5d3) — UNE source : l'écran le rend, la capture
-        /// `Capture_Famille_Reaffectation_1080x2400` le lit ICI pour vérifier que le texte RÉÉCRIT est rendu avant le PNG.</summary>
+        /// `Capture_Famille_Reaffectation_1080x2400` le lit ICI pour vérifier que le texte RÉÉCRIT est rendu avant le PNG.
+        /// TD-1356 — ces quatre `const` sont les REPLIS : ils s'enveloppent au rendu (`Libelle.De`), jamais ici (un initialiseur précède le catalogue).</summary>
         public const string PhraseConfirmationReaffectation =
-            "Confirmer la réaffectation ? Son ancienneté repart de zéro, et il lui faudra le temps de s'installer.";
-        public const string PrefixeInstallation = "Installation prévue : ";
-        public const string PrefixeAnciennete = "Ancienneté perdue : ";
-        public const string PrefixeRendement = "Rendement perdu : ";
+            "Confirmer la réaffectation\u202F? Son ancienneté repart de zéro, et il lui faudra le temps de s’installer.";
+        public const string PrefixeInstallation = "Installation prévue\u00A0: ";
+        public const string PrefixeAnciennete = "Ancienneté perdue\u00A0: ";
+        public const string PrefixeRendement = "Rendement perdu\u00A0: ";
 
         /// <summary>Les lignes RÉELLEMENT rendues du bloc de confirmation de réaffectation (les TMP, pas un état).</summary>
         public System.Collections.Generic.List<string> LignesDeReaffectationRendues => TextesRendusSous(reassignConfirm, "ReassignLine");
@@ -821,14 +822,8 @@ namespace MafiaCleanCity.Operational.Lieutenant
             string dispo = CurrentBands != null ? CurrentBands.reassign_availability : null;
             if (!string.IsNullOrEmpty(dispo) && dispo != "AVAILABLE")
             {
-                // ⚠️ LITTÉRAL, PAS `Lib` — ET J'AVAIS REFAIT LA FAUTE QUE CE FICHIER DOCUMENTE.
-                //    La clé que `Libelle.De` dériverait de cette phrase n'est PAS servie (mesuré
-                //    sur le bundle `fr` réel). D-6 l'avait posée en `Lib()`, ce qui ajoutait un
-                //    repli de plus — exactement ce que `FamilleLabels.Mode` raconte dix lignes de
-                //    commentaire plus haut, à propos d'une clé de repli que j'avais inventée la
-                //    veille. *Nommer un piège ne protège pas de lui, et l'avoir nommé récemment ne
-                //    protège pas davantage.* La clé part en dette avec les trois autres.
-                SetOutcome("Ce lieutenant ne peut pas être réaffecté pour l'instant.", AccentModerate);
+                // TD-1356 — domaine `famille.bloc` (servi), pas `Lib` (`famille.ecran`, que personne ne sert pour cette phrase).
+                SetOutcome(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", "Ce lieutenant ne peut pas être réaffecté pour l’instant."), AccentModerate);
                 yield break;
             }
 
@@ -1702,7 +1697,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         /// <summary>Test hook : la raison affichée sous le bouton (vide si le recrutement est ouvert).</summary>
         public string RecruitReason { get { return recruitReasonText != null && recruitReasonText.gameObject.activeSelf ? recruitReasonText.text : ""; } }
 
-        /// <summary>TD-954 : la clé du libellé d'ON_COOLDOWN telle que le back la sert dans `reassign_availability_label_key` (lot/td-954-reassign @ff5430b2). Témoin des tests, jamais une source de lecture.</summary>
+        /// <summary>TD-954 : la clé du libellé d'ON_COOLDOWN telle que le back la sert dans `reassign_availability_label_key` (lot/td-954-reassign @ff5430b2). Témoin des tests ; le repli la redit en LITTÉRAL (la garde de population lit les littéraux).</summary>
         public const string CleReaffectationTropTot = "famille.reaffectation.trop_tot_pour_le_deplacer_a_nouveau";
 
         /// <summary>TD-954 : la raison de « Réaffecter… » quand la disponibilité SERVIE n'est pas AVAILABLE. La phrase de la clé SERVIE l'emporte (toute valeur non disponible) ; à défaut, ON_COOLDOWN seul retombe sur le mot
@@ -1712,7 +1707,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if (string.IsNullOrEmpty(disponibilite) || disponibilite == "AVAILABLE") return "";
             string servie = MafiaCleanCity.I18n.Libelle.Gabarit(cleServie, null);
             if (servie != null) return servie;
-            return disponibilite == "ON_COOLDOWN" ? Lib("Trop tôt pour le déplacer à nouveau.") : "";
+            return disponibilite == "ON_COOLDOWN" ? MafiaCleanCity.I18n.Libelle.Gabarit("famille.reaffectation.trop_tot_pour_le_deplacer_a_nouveau", "Trop tôt pour le déplacer à nouveau.") : "";
         }
 
         /// <summary>La phrase de blocage : budget dépensé = la phrase SERVIE du registre d'erreurs ; équipe au complet = la phrase de la clé SERVIE `roster_room_label_key` (TD-1092, `cleEquipePleine`), et le mot
@@ -1723,7 +1718,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             if ((b & BlocageRecrutement.BudgetDepense) != 0)
                 dit.Add(MafiaCleanCity.I18n.RefusServi.PhraseDeLaCle(HostBlocage.CleBudgetDepense) ?? Lib("Votre décision de structure d’aujourd’hui est prise. Reprenez demain."));
             if ((b & BlocageRecrutement.EquipeComplete) != 0)
-                dit.Add(MafiaCleanCity.I18n.Libelle.Gabarit(cleEquipePleine, null) ?? Lib("Votre équipe est au complet."));
+                dit.Add(MafiaCleanCity.I18n.Libelle.Gabarit(cleEquipePleine, null) ?? MafiaCleanCity.I18n.Libelle.Gabarit("famille.rosterroom.votre_equipe_est_au_complet", "Votre équipe est au complet."));
             return string.Join(" ", dit);
         }
 
@@ -2037,13 +2032,10 @@ namespace MafiaCleanCity.Operational.Lieutenant
         {
             if (familySubtitleText == null) return;
             int n = CurrentRoster == null ? 0 : CurrentRoster.Length;
-            // ⛔ PAS DE CLÉ ICI : c'est un PLURIEL CALCULÉ. `Libelle.De` dérive la clé du
-            // littéral, donc « 3 LIEUTENANTS » fabriquerait `…_3_lieutenants`, « 4 » une autre —
-            // une clé par effectif, dont aucune ne serait jamais servie. Et « LIEUTENANTS » seul
-            // est un FRAGMENT concaténé à un nombre, pas une phrase fermée.
-            // ⇒ Un pluriel relève d'ICU (`{n, plural, one{…} other{…}}`), donc d'une clé À
-            //   PARAMÈTRES côté back — le registre en sert déjà de cette forme. TD-542.
-            familySubtitleText.text = n == 1 ? "1 LIEUTENANT" : n + " LIEUTENANTS";
+            // ⛔ PLURIEL CALCULÉ : la clé ne doit jamais contenir le nombre (« 3 LIEUTENANTS » fabriquerait une clé par effectif).
+            // TD-1356 — deux clés fermes servies : le singulier entier, et le suffixe collé au nombre. Le pluriel ICU reste dû (TD-542).
+            familySubtitleText.text = n == 1 ? MafiaCleanCity.I18n.Libelle.De("famille", "bloc", "1 LIEUTENANT")
+                : n + MafiaCleanCity.I18n.Libelle.De("famille", "bloc", " LIEUTENANTS");
         }
 
         /// <summary>Les quatre sections de DÉTAIL d'un lieutenant (bandes, autonomie, réaffectation,
@@ -2766,11 +2758,12 @@ namespace MafiaCleanCity.Operational.Lieutenant
             //    casse mixte que la fente d'identité porte des deux côtés, sans toucher au mot.
             //    ★ *Un arbitrage sur le CONTENU n'excuse pas un écart sur la FORME* — les deux se
             //      jugent séparément, et seul le second est de mon ressort.
-            TextMeshProUGUI role = NewText("Role", bloc.transform, "Vous", FamilleNomDonTaille, TextAlignmentOptions.Left);
+            string vous = MafiaCleanCity.I18n.Libelle.Gabarit("plus.groupe.vous", "Vous");
+            TextMeshProUGUI role = NewText("Role", bloc.transform, vous, FamilleNomDonTaille, TextAlignmentOptions.Left);
             role.font = DesignTokens.Current.hudSerifFont;
             role.color = DesignTokens.Current.hudMoneyGold;
             AddLayoutElement(role.gameObject, minHeight: FX(34), flexibleHeight: 0);
-            TrackText(role, "Vous");
+            TrackText(role, vous);
 
             TextMeshProUGUI sous = NewText("Sous", bloc.transform, Lib("LE DON"), FamilleRoleTaille, TextAlignmentOptions.Left);
             sous.characterSpacing = 16f;
@@ -3317,12 +3310,12 @@ namespace MafiaCleanCity.Operational.Lieutenant
             LieutenantBands b = bandesDe == LastRecruitedId ? CurrentBands : null;
             if (b != null)
             {
-                AddReassignConfirmLine(PhraseConfirmationReaffectation, TextPrimary);
+                AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", PhraseConfirmationReaffectation), TextPrimary);
                 // The PROJECTED settling (the move's disruption) — the CURRENT reassignment_disruption band, worded.
-                AddReassignConfirmLine(PrefixeInstallation + DisruptionLabel(b.reassignment_disruption), DisruptionAccent(b.reassignment_disruption));
+                AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", PrefixeInstallation) + DisruptionLabel(b.reassignment_disruption), DisruptionAccent(b.reassignment_disruption));
                 // What the move FORFEITS — the CURRENT tenure bucket + the yield bonus you'd lose (worded bands).
-                AddReassignConfirmLine(PrefixeAnciennete + TenureBucketLabel(b.tenure_bucket), TenureBucketAccent(b.tenure_bucket));
-                AddReassignConfirmLine(PrefixeRendement + EfficiencyBonusLabel(b.role_efficiency_bonus), EfficiencyBonusAccent(b.role_efficiency_bonus));
+                AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", PrefixeAnciennete) + TenureBucketLabel(b.tenure_bucket), TenureBucketAccent(b.tenure_bucket));
+                AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", PrefixeRendement) + EfficiencyBonusLabel(b.role_efficiency_bonus), EfficiencyBonusAccent(b.role_efficiency_bonus));
             }
 
             // Lot C0 — OÙ : les hôtes éligibles servis, moins le bâtiment actuel, chacun par son nom. Null = lecture en échec (ou aucune ligne servie pour ce métier).
@@ -3351,7 +3344,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
             MafiaCleanCity.Shell.PiedDEcran.StylerLeBouton(confirmerLaReaffectation.gameObject, confirmerLaReaffectation.GetComponentInChildren<TextMeshProUGUI>(),
                 etat: choisi ? MafiaCleanCity.Shell.PiedDEcran.Etat.Allume : MafiaCleanCity.Shell.PiedDEcran.Etat.Eteint);
             // Jamais un bouton éteint sans phrase : fiche pas là, envoi en route, lecture en échec, aucun autre bâtiment, rien de choisi — des phrases distinctes.
-            if (b == null) AddReassignConfirmLine("Le lieutenant arrive… rouvrez « Réaffecter » quand sa fiche est là.", AccentModerate);
+            if (b == null) AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "bloc", "Le lieutenant arrive… rouvrez «\u00A0Réaffecter\u00A0» quand sa fiche est là."), AccentModerate);
             else if (enVol) AddReassignConfirmLine(MafiaCleanCity.I18n.Libelle.De("famille", "planstatus", "En cours"), AccentModerate);
             else if (hotesLus && autres == null) AddReassignConfirmLine(Lib("Échec de la réaffectation."), AccentSevere);
             else if (autres != null && autres.Length == 0) AddReassignConfirmLine(Lib("Aucun autre bâtiment ne peut l’accueillir."), AccentModerate);
@@ -3396,7 +3389,7 @@ namespace MafiaCleanCity.Operational.Lieutenant
         // Mirrors the Roster-section idiom: section label + a rows container + action buttons below.
         private void BuildAutonomySection(RectTransform parent)
         {
-            NewSectionLabel(parent, "AUTONOMIE");
+            NewSectionLabel(parent, MafiaCleanCity.I18n.Libelle.De("famille", "bloc", "AUTONOMIE"));
 
             // Rows container — RenderAutonomy fills it with one row per category band.
             GameObject rows = NewUI("AutonomyRows", parent);
