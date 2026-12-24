@@ -31,7 +31,7 @@ graphe est servi, les mots des bandes aussi (BACK-1), les noms aussi (`me/buildi
 3. **Liaison** (`.gr30-l`, fond `#1d1a16`, filet `#38332a` r 3) : origine, puis « → » destination (sans 7,4 px `#d8cfbb`) · si **`bypassed`** :
    filet TIRETÉ `#6f6656` + « contournée » (italique 7 px `#8a8069`) · à droite le mot de dette, encadré.
 4. **Couleurs de bande** (cadre) : critical/fractured `#d97a6a` · warm/stressed `#e08a4a` · mild/accruing = jeton `hudMoneyUnderlineGold`
-   (`#d9ab4e`, distance 0 : TD-612) · silent/fresh `#8fb59a`. Valeur hors domaine ⇒ `Repli.Etat` (jamais le mot anglais), triée en dernier.
+   (`#d9ab4e`, distance 0 : TD-612) · silent/fresh `#8fb59a`. Valeur hors domaine ⇒ `Repli.Etat` (jamais le mot anglais), triée avant `silent` / `fresh` (RÉP-R3).
 5. **Tri (règle du CLIENT)** : rang de bande (pire → meilleure), puis nom AFFICHÉ (`fr-FR`), puis l'id (stabilité). Liaisons : rang, origine,
    destination, `leg_id`.
 6. **Retraits** : la phrase provisoire (TD-985 FERMÉE), la phrase de la table 63 et `ToutSilencieux` (+ S3) — les clés servies
@@ -47,7 +47,7 @@ graphe est servi, les mots des bandes aussi (BACK-1), les noms aussi (`me/buildi
 - **G4 structurel** : la fenêtre est sous un `ListeDefilante`, tout `Graphic` porte son `CanvasRenderer`, le filet tireté existe sur la seule contournée.
 - **G5 défile** : 30 nœuds ⇒ `ContenuDepasse` vrai ; 1 nœud ⇒ faux.
 - **G6 clés** : chaque mot rendu passe par sa clé (`ValeurAttendue`), et les 18 clés non servies sont en DetteDatee de ZeroRepli.
-- **G7 hors domaine** (revue ⊥) : une 5ᵉ valeur ⇒ « état inconnu » (`commun.repli.etat_inconnu`, servie), rang dernier ; jamais la valeur brute.
+- **G7 hors domaine** (revue ⊥) : une 5ᵉ valeur ⇒ « état inconnu » (`commun.repli.etat_inconnu`, servie), rendue avant le résumé et les `silent` / `fresh` (RÉP-R3) ; jamais la valeur brute.
 - Le détecteur TD-985 (2 enfants) est REMPLACÉ par G1 ; E3 (vide) inchangé ; R1 lit `ValeurAttendue` au lieu du littéral.
 
 ## Statiques avant commit

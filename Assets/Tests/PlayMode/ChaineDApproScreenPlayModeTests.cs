@@ -944,7 +944,9 @@ namespace MafiaCleanCity.Operational.Tests
             foreach (string nom in new[] { "ResumeMaillons", "ResumeLiaisons" })
             {
                 Transform r = ContenuDeLaChaine().Find(nom);
-                Assert.AreEqual(0, r.childCount, nom + " : un texte simple, sans cadre");
+                // jamais `childCount` : en gras, TMP se crée un enfant `TMP SubMeshUI` au premier rendu (TD-1455)
+                Assert.IsEmpty(r.GetComponentsInChildren<Image>(true), nom + " : un texte simple, aucune Image");
+                Assert.IsNull(Trouver(r, MafiaCleanCity.Shell.Filets.NomConteneur), nom + " : sans cadre");
                 Assert.AreEqual(ChaineDApproGraphe.TeinteDeRang(ChaineDApproGraphe.RangSansBlocage).Resoudre(),
                     r.GetComponent<TMPro.TextMeshProUGUI>().color, nom + " : la teinte du rang");
             }

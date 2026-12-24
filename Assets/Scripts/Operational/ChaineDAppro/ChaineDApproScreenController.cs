@@ -690,7 +690,7 @@ namespace MafiaCleanCity.Operational
         // ★ CADRE 154 « La chaîne vue du graphe » (atelier `4ae50cca`, RATIFIÉ ; design `Tools/appro-maillons/DESIGN.md`, rulings f2 11/11 (A) et (a)) :
         //   l'en-tête « La chaîne » REMPLACE « LA CHAÎNE, EN REMONTANT » (le titre m-50 d'une trace que le graphe ne porte pas), puis une fenêtre
         //   qui DÉFILE : les maillons (`nodes`), puis les liaisons (`legs`). TD-985 FERMÉE : la phrase provisoire est retirée ; la phrase de la
-        //   table 63 aussi (dès ≥ 1 nœud, chaque maillon dit sa bande) — leurs clés servies n'ont plus de lecteur côté client, rien ne se renomme.
+        //   table 63 aussi (dès ≥ 1 nœud, la bande de chaque maillon se lit : pilule, ou résumé pour `silent`) — leurs clés servies n'ont plus de lecteur côté client, rien ne se renomme.
         //   0 nœud ET 0 liaison : « Rien à remonter… », inchangé.
         private void AppliquerChaine(GetSupplyChainGraphResponseDto dto)
         {
