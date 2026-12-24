@@ -19,12 +19,14 @@ namespace MafiaCleanCity.CityMap.Tests
     //   R1-1 deux cuisiniers au repos à la même phrase ⇒ UNE case ; deux phrases (LOW, HIGH) ⇒ deux cases
     //   R1-2 la case dit « La chaîne d'appro › » (clé servie) et l'appui mène à ㉚
     //   R1-3 un lieutenant qui n'est pas un cuisinier au repos n'a ni case ni rail : « Aucune équipe rattachée » n'est plus rendue
-    //   C-4  la case au repos porte un bouton et la ligne d'or ; aucune case inerte n'est rendue, SAUF « il manque un ingrédient » (R1-4)
-    //   R1-4 TD-1938 : ingrédient secondaire manquant ⇒ la phrase, sans ligne d'or, contour d'or ni bouton ; la case PRIMARY les garde
+    //   C-4  la case au repos porte un bouton et la ligne d'or ; seule case inerte : « il manque un ingrédient » à labo inconnu (R1-4)
+    //   R1-4 ingrédient secondaire manquant, labo inconnu ⇒ la phrase, sans ligne d'or, contour d'or ni bouton ; la case PRIMARY les garde
+    //   P1-P4 palier C3 : labo connu ⇒ « Labo › » et la fiche de CE labo ; deux labos ⇒ deux cases ; PRIMARY ⇒ ㉚ ; lu à `RefreshRoster`
     [Category("CuisinierAuRepos")]
     public class CuisinierAuReposPlayModeTests
     {
         private GameObject hote;
+        private OuvreurTemoin ouvreur;
 
         [TearDown]
         public void TearDown()
@@ -32,6 +34,7 @@ namespace MafiaCleanCity.CityMap.Tests
             var c = Object.FindFirstObjectByType<Canvas>();
             if (c != null) Object.Destroy(c.gameObject);
             if (hote != null) Object.Destroy(hote);
+            if (ouvreur != null) Object.DestroyImmediate(ouvreur.gameObject);
             I18nCatalog.Oublier();
         }
 
@@ -122,6 +125,167 @@ namespace MafiaCleanCity.CityMap.Tests
                 Object.Destroy(hote);
                 yield return null;
             }
+        }
+
+        // ── Palier C3 — « il manque un ingrédient » mène à la fiche du labo ─────────────────────────────────────────────────────────
+        // Contrôle positif (spec C3) : ouvrir ㉚ depuis la case secondaire doit rougir P1 (compteur de ㉚ inchangé ET fiche ouverte).
+
+        private sealed class OuvreurTemoin : MonoBehaviour, MafiaCleanCity.Shell.IOuvreurDeFicheOperationnelle
+        {
+            public readonly System.Collections.Generic.List<string> Ouvertes = new System.Collections.Generic.List<string>();
+            public bool OuvrirFicheOperationnelle(string buildingId) { Ouvertes.Add(buildingId); return true; }
+        }
+
+        private OuvreurTemoin PoserLOuvreur()
+        {
+            var go = new GameObject("OuvreurTemoin");
+            ouvreur = go.AddComponent<OuvreurTemoin>();
+            Assert.AreSame(ouvreur, MafiaCleanCity.Shell.OuvreurDeFicheOperationnelleLocator.Find(), "anti-vacuité : la case trouvera le témoin");
+            return ouvreur;
+        }
+
+        private static RosterRow SansIngredient(string id, string secondaire = "THALMITE")
+        {
+            RosterRow r = Lieutenant(id, "COOK", "LOW"); r.cook_blocker = secondaire;
+            return r;
+        }
+
+        private static MafiaCleanCity.Shell.BatimentPossedeDto Batiment(string id, params string[] lieutenants) =>
+            new MafiaCleanCity.Shell.BatimentPossedeDto { building = id, operational_type = "lab", lieutenant_ids = lieutenants };
+
+        [UnityTest]
+        public IEnumerator P1_LaboConnu_UnToucherOuvreLaFicheDeCeLabo_JamaisLAppro()
+        {
+            OuvreurTemoin temoin = PoserLOuvreur();
+            foreach (string secondaire in new[] { "THALMITE", "GARNET_SALT" })
+            {
+                LieutenantScreenController ecran = Monter();
+                temoin.Ouvertes.Clear();
+                ecran.RendreRosterDepuis(new[] { SansIngredient("lt-a", secondaire) },
+                    new[] { Batiment("labo-autre", "lt-z"), Batiment("labo-7", "lt-a") });
+                yield return null;
+                Transform c = Cases().Single();
+                Assert.AreEqual("Labo ›", c.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "VersLeLabo").text);
+                Assert.IsTrue(ContourDor(c), "contour d'or");
+                Assert.IsTrue(c.GetComponent<Image>().raycastTarget);
+                int avant = ecran.RenvoisALaChaineDAppro;
+                c.GetComponent<Button>().onClick.Invoke();
+                CollectionAssert.AreEqual(new[] { "labo-7" }, temoin.Ouvertes, secondaire);
+                Assert.AreEqual(avant, ecran.RenvoisALaChaineDAppro, "jamais ㉚");
+
+                Object.Destroy(Object.FindFirstObjectByType<Canvas>().gameObject);
+                Object.Destroy(hote);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator P2_DeuxCuisiniersDeuxLabos_DeuxCasesDeuxFiches_MemeLaboUneCase()
+        {
+            OuvreurTemoin temoin = PoserLOuvreur();
+            LieutenantScreenController ecran = Monter();
+            var deux = new[] { SansIngredient("lt-a"), SansIngredient("lt-b") };
+            ecran.RendreRosterDepuis(deux, new[] { Batiment("labo-1", "lt-a"), Batiment("labo-2", "lt-b") });
+            yield return null;
+            Assert.AreEqual(2, Cases().Length, "même phrase, deux labos : deux cases");
+            foreach (string nom in new[] { "EquipeSlot_0", "EquipeSlot_1" })
+                Cases().Single(t => t.name == nom).GetComponent<Button>().onClick.Invoke();
+            CollectionAssert.AreEqual(new[] { "labo-1", "labo-2" }, temoin.Ouvertes);
+
+            ecran.RendreRosterDepuis(deux, new[] { Batiment("labo-1", "lt-a", "lt-b") });
+            yield return null;
+            Assert.AreEqual(1, Cases().Length, "même phrase, même labo : dite une fois");
+        }
+
+        [UnityTest]
+        public IEnumerator P3_PrimaireToujoursLAppro_LaboInconnuInerte()
+        {
+            OuvreurTemoin temoin = PoserLOuvreur();
+            LieutenantScreenController ecran = Monter();
+            RosterRow primaire = Lieutenant("lt-a", "COOK", "LOW"); primaire.cook_blocker = "PRIMARY";
+            ecran.RendreRosterDepuis(new[] { primaire }, new[] { Batiment("labo-7", "lt-a") });
+            yield return null;
+            int avant = ecran.RenvoisALaChaineDAppro;
+            Cases().Single().GetComponent<Button>().onClick.Invoke();
+            Assert.AreEqual(avant + 1, ecran.RenvoisALaChaineDAppro, "PRIMARY : ㉚, même avec un labo connu");
+            Assert.IsEmpty(temoin.Ouvertes);
+
+            foreach (var batiments in new[]
+                     {
+                         null, new MafiaCleanCity.Shell.BatimentPossedeDto[0], new[] { Batiment("labo-7", "lt-z") },
+                         new[] { Batiment("labo-7", null) },
+                     })
+            {
+                ecran.RendreRosterDepuis(new[] { SansIngredient("lt-a") }, batiments);
+                yield return null;
+                Assert.IsNull(Cases().Single().GetComponent<Button>(), "labo inconnu ou non lu : inerte");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator P4_RefreshRosterLitLeLabo_PuisRedessine()
+        {
+            var sonde = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            sonde.Start();
+            int port = ((System.Net.IPEndPoint)sonde.LocalEndpoint).Port;
+            sonde.Stop();
+            var ecouteur = new System.Net.HttpListener();
+            ecouteur.Prefixes.Add($"http://127.0.0.1:{port}/");
+            ecouteur.Start();
+            try
+            {
+                const string roster = "{\"payload\":{\"data\":{\"lieutenants\":[{\"lieutenant_id\":\"lt-a\",\"name\":\"Lt. Tull\",\"archetype\":\"COOK\"," +
+                                      "\"op_state_band\":\"IDLE\",\"rule_count_band\":\"NONE\",\"precursor_stock_band\":\"LOW\",\"cook_blocker\":\"THALMITE\"," +
+                                      "\"tenure_bucket\":\"FRESH\"}]}}}";
+                Repondre(ecouteur, roster);
+                OuvreurTemoin temoin = PoserLOuvreur();
+                LieutenantScreenController ecran = Monter();
+                ecran.ClientDesDecisions.BaseUrl = $"http://127.0.0.1:{port}";
+                ecran.SetToken("jeton");
+
+                int lectures = 0;
+                ecran.LectureMesBatiments = (ok, err) => { lectures++; return Servis(ok, new[] { Batiment("labo-7", "lt-a") }); };
+                yield return ecran.RefreshRoster();
+                yield return null;
+                Assert.AreEqual(1, lectures);
+                Cases().Single().GetComponent<Button>().onClick.Invoke();
+                CollectionAssert.AreEqual(new[] { "labo-7" }, temoin.Ouvertes);
+
+                ecran.LectureMesBatiments = (ok, err) => Echoue(err);
+                yield return ecran.RefreshRoster();
+                yield return null;
+                Assert.IsNull(Cases().Single().GetComponent<Button>(), "lecture manquée : inerte, jamais le labo d'avant");
+            }
+            finally { ecouteur.Close(); }
+        }
+
+        private static IEnumerator Servis(System.Action<MafiaCleanCity.Shell.BatimentPossedeDto[]> ok, MafiaCleanCity.Shell.BatimentPossedeDto[] b)
+        {
+            yield return null;
+            ok(b);
+        }
+
+        private static IEnumerator Echoue(System.Action<long, string> err)
+        {
+            yield return null;
+            err(503, "indisponible");
+        }
+
+        private static void Repondre(System.Net.HttpListener ecouteur, string corps)
+        {
+            ecouteur.BeginGetContext(ar =>
+            {
+                try
+                {
+                    System.Net.HttpListenerContext ctx = ecouteur.EndGetContext(ar);
+                    byte[] octets = System.Text.Encoding.UTF8.GetBytes(corps);
+                    ctx.Response.ContentType = "application/json";
+                    ctx.Response.OutputStream.Write(octets, 0, octets.Length);
+                    ctx.Response.Close();
+                    Repondre(ecouteur, corps);
+                }
+                catch (System.Exception) { }   // écouteur fermé : fin du test
+            }, null);
         }
 
         /// <summary>La teinte du contour est CUITE dans le sprite : on lit son texel le plus opaque.</summary>
