@@ -839,6 +839,7 @@ namespace MafiaCleanCity.Operational
                 Libelle.Gabarit("appro.sous_titre.chaque_maillon_sa_pression_chaque_liaison_son_entretien", "Chaque maillon, sa pression\u202F; chaque liaison, son entretien."), 7f, EncreSousTitreChaine, false);
             sous.enableWordWrapping = true;
             TrackText(sous.text);
+            corps.PoserLEntete();   // détruit et refait à chaque rendu : le masquage se repose ici
         }
 
         /// <summary>`.abody.gr30-defile{overflow-y:auto}` (E2 du juge : N maillons, N liaisons, sans pagination) — la fenêtre prend la hauteur
@@ -1375,6 +1376,8 @@ namespace MafiaCleanCity.Operational
             corpsLe.preferredHeight = 0f;
             corpsGo.AddComponent<RectMask2D>();
             corps = corpsGo.AddComponent<CorpsAuMoinsPlein>();
+            corps.Racine = racinePleinEcran;
+            racine.AddComponent<SuiviDeLaCoupe>().Corps = corps;   // le seuil se relit quand le rect de la racine change
             GameObject contenuGo = NouveauUI("ContenuCorps", corpsGo.transform);
             var contenuCorps = (RectTransform)contenuGo.transform;
             corps.Contenu = contenuCorps;
@@ -1591,11 +1594,31 @@ namespace MafiaCleanCity.Operational
     /// demande (le corps défile). Quand le corps défile, la fenêtre de la chaîne prend TOUT son contenu et son défilement s'éteint : un seul défilement, jamais deux
     /// imbriqués (juge ㉚ r2 F1). Et si la première ligne de la chaîne passe de peu sous le bas du corps, les trois blancs qui la précèdent se resserrent pour qu'elle
     /// s'ouvre entière. Un `ILayoutGroup` : la hauteur se pose DANS la passe de mise en page (un changement d'une carte remonte jusqu'ici), sans `LateUpdate` (G10, liste
-    /// fermée).</summary>
+    /// fermée).
+    /// COUPE-APPRO (design `2026-12-24-coupe-ouverture.md` §5) : à 16:9 ou plus court, sous le chrome (<see cref="Cede"/>), l'en-tête « La chaîne » ne s'affiche pas et les trois
+    /// blancs sont à leur plancher, pour que la première carte s'ouvre sans glisser. Au-dessus du seuil, rien ne bouge.</summary>
     public sealed class CorpsAuMoinsPlein : MonoBehaviour, ILayoutGroup
     {
         public RectTransform Contenu, Fiche, Entete, Fenetre, TitronDeTete, ResumeDeTete, PremiereLigne;
         public VerticalLayoutGroup Pile, ContenuFenetre;
+        public RectTransform Racine;
+
+        /// <summary>Le seuil, recopié du lot commun (TD-2174) : un chrome au-dessus (`TopInsetPx` publié) et une racine pas plus haute que 16:9, à 0,5 unité près.</summary>
+        public bool Cede
+        {
+            get
+            {
+                if (Racine == null || MafiaCleanCity.Shell.ShellChrome.TopInsetPx <= 0f) return false;
+                Rect r = Racine.rect;
+                return r.width >= 1f && r.height >= 1f && r.height <= r.width * 16f / 9f + 0.5f;
+            }
+        }
+
+        /// <summary>Jamais depuis <see cref="SetLayoutVertical"/> : un `SetActive` pendant la passe de mise en page est interdit.</summary>
+        public void PoserLEntete()
+        {
+            if (Entete != null) Entete.gameObject.SetActive(!Cede);
+        }
         /// <summary>Les blancs de la maquette (unités du canvas) et le plancher sous lequel on ne les resserre pas.</summary>
         public float MargeDeTete, Ecart, MargeDeFenetre, Plancher;
 
@@ -1625,21 +1648,33 @@ namespace MafiaCleanCity.Operational
         }
 
         /// <summary>Calculé depuis les blancs NOMINAUX (jamais depuis ceux déjà posés) : deux passes donnent le même résultat. Rien ne se resserre si la ligne tient, ni
-        /// si le resserrement ne suffirait pas à la faire tenir.</summary>
+        /// si le resserrement ne suffirait pas à la faire tenir — sauf sous le seuil (<see cref="Cede"/>), où les blancs sont toujours au plancher.</summary>
         private void Resserrer(float vue)
         {
-            if (Pile == null || ContenuFenetre == null) return;
-            bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
-            float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
-                        + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
-            if (chaineRendue && ResumeDeTete != null) bas += LayoutUtility.GetPreferredHeight(ResumeDeTete) + ContenuFenetre.spacing;
-            float manque = bas - vue;
-            float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
-            float part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            if (Pile == null) return;
+            float part = 0f;
+            if (Cede) part = 1f;
+            else if (ContenuFenetre != null)
+            {
+                bool chaineRendue = Fiche != null && Entete != null && TitronDeTete != null && PremiereLigne != null;
+                float bas = !chaineRendue ? 0f : MargeDeTete + LayoutUtility.GetPreferredHeight(Fiche) + Ecart + LayoutUtility.GetPreferredHeight(Entete) + MargeDeFenetre
+                            + LayoutUtility.GetPreferredHeight(TitronDeTete) + ContenuFenetre.spacing + LayoutUtility.GetPreferredHeight(PremiereLigne);
+                if (chaineRendue && ResumeDeTete != null) bas += LayoutUtility.GetPreferredHeight(ResumeDeTete) + ContenuFenetre.spacing;
+                float manque = bas - vue;
+                float reserve = (MargeDeTete - Plancher) + (Ecart - Plancher) + (MargeDeFenetre - Plancher);
+                part = manque > 0f && manque <= reserve && reserve > 0f ? manque / reserve : 0f;
+            }
             Pile.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeTete, Plancher, part));
             Pile.spacing = Mathf.Lerp(Ecart, Plancher, part);
-            ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
+            if (ContenuFenetre != null) ContenuFenetre.padding.top = Mathf.FloorToInt(Mathf.Lerp(MargeDeFenetre, Plancher, part));
         }
+    }
+
+    /// <summary>Posé sur la racine de ㉚ (jamais sur le corps, dont le rect change PENDANT la mise en page) : au changement de son rect, l'en-tête de la chaîne se repose sur le seuil.</summary>
+    public sealed class SuiviDeLaCoupe : MonoBehaviour
+    {
+        public CorpsAuMoinsPlein Corps;
+        private void OnRectTransformDimensionsChange() { if (Corps != null) Corps.PoserLEntete(); }
     }
 
     /// <summary>La fenêtre de la chaîne : un `ScrollRect` qui, ÉTEINT, rend le glissé et la molette à la page qui le porte (un `ScrollRect` sans course les avalerait, et la page

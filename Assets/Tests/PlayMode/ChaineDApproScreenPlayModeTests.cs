@@ -35,6 +35,19 @@ namespace MafiaCleanCity.Operational.Tests
         // Mots servis comparés à du français : la classe épingle `fr` (lue dans `Amorcer`, l'épingle survit au boot).
         [SetUp] public void EpinglerLeFrancais() => MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue("fr");
 
+        // Les marges du chrome sont un global qui fuit d'une classe à l'autre, et le seuil de COUPE-APPRO les lit : chaque test part hors shell (0, 0) et rend ce qu'il a trouvé.
+        private float hautAvant, basAvant;
+
+        [SetUp]
+        public void PartirHorsShell()
+        {
+            hautAvant = MafiaCleanCity.Shell.ShellChrome.TopInsetPx;
+            basAvant = MafiaCleanCity.Shell.ShellChrome.BottomInsetPx;
+            MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, 0f);
+        }
+
+        [TearDown] public void RendreLesMarges() => MafiaCleanCity.Shell.ShellChrome.PublierInsets(hautAvant, basAvant);
+
         private GameObject hostGo;
         private HashSet<int> ecransAvant = new HashSet<int>();
 
@@ -881,6 +894,74 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(carte.rect.height, 50f, "anti-vacuité : la carte a une hauteur rendue");
             Assert.GreaterOrEqual(Monde(carte).yMin, Monde(corpsRt).yMin - 1f, "F1 : la première carte s'ouvre entière (hauteur de toile " + hauteur + ")");
             Assert.IsTrue(Trouver(racine, "FenetreChaine").GetComponent<DefilementEffacable>().Eteint, "F1 : le seul défilement est celui de la page");
+        }
+
+        // ═══ COUPE-APPRO (design `2026-12-24-coupe-ouverture.md` §6) ══════════════════════════════════
+
+        /// <summary>De haut à haut, dans les unités de `Corps`, liste au repos : premier maillon − `Corps`. Attend la passe de mise en page (les rendus précédents sont détruits en différé).</summary>
+        private IEnumerator MesurerLePremierMaillon(Transform racine, List<float> distances)
+        {
+            for (int f = 0; f < 6; f++) yield return null;
+            Canvas.ForceUpdateCanvases();
+            var corps = (RectTransform)Trouver(racine, "Corps");
+            var coins = new Vector3[4];
+            ((RectTransform)Enfants(Trouver(racine, "ContenuChaine"), "Maillon")[0]).GetWorldCorners(coins);
+            distances.Add(corps.rect.yMax - corps.InverseTransformPoint(coins[1]).y);
+        }
+
+        private static void RendreLeMondeDeLaCoupe(ChaineDApproScreenController ecran)
+        {
+            ecran.RendrePourTestChaine(GrapheDuCadre(), BatimentsDuCadre());
+            ecran.RendrePourTest(CorpsFabrique());   // pénurie comprise : les blancs d'aujourd'hui sont alors nominaux à toutes les hauteurs
+        }
+
+        /// <summary>G10 — à 1920 sous le chrome, le premier maillon remonte de 286 u (en-tête « La chaîne » masqué, trois blancs au plancher) ; à 1921 et 2400, rien ne bouge.
+        /// LA RÉFÉRENCE est le même écran à 1920 SANS chrome (`inset` = 0 : rien ne cède, et la bande de scène de 21 % y dépasse de toute façon l'inset) ; la distance ne dépend pas de la hauteur.
+        /// CONTRÔLE : l'en-tête rallumé à 1920, la distance attendue est manquée.</summary>
+        [UnityTest]
+        public IEnumerator EcranApproG10_A1920_LePremierMaillonRemonteDe286_EtRienAuDessus()
+        {
+            const float Retrait = 286f;
+            ServirLeNomDesBatiments();
+            var d = new List<float>();
+            using (var tel = new TelephoneDebout(1920))
+            {
+                MafiaCleanCity.Shell.ShellChrome.PublierInsets(0f, TelephoneDebout.BasDuChrome);
+                var ecran = tel.Monter<ChaineDApproScreenController>();
+                RendreLeMondeDeLaCoupe(ecran);
+                yield return MesurerLePremierMaillon(Trouver(tel.Cadre, "ChaineDApproRoot"), d);
+            }
+            float aujourdHui = d[0];
+            Assert.Greater(aujourdHui, Retrait, "anti-vacuité : le premier maillon est bien sous le bon");
+
+            foreach (int hauteur in new[] { 1920, 1921, 2400 })
+                using (var tel = new TelephoneDebout(hauteur))
+                {
+                    var ecran = tel.Monter<ChaineDApproScreenController>();
+                    RendreLeMondeDeLaCoupe(ecran);
+                    Transform racine = Trouver(tel.Cadre, "ChaineDApproRoot");
+                    float attendu = hauteur == 1920 ? aujourdHui - Retrait : aujourdHui;
+                    d.Clear();
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[0], 1f, "à " + hauteur);
+                    RendreLeMondeDeLaCoupe(ecran);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[1], 1f, "à " + hauteur + ", second rendu : le masquage se repose");
+                    if (hauteur != 1920) continue;
+
+                    // le seuil se relit quand le rect change, sans nouveau rendu
+                    Vector2 debout = tel.Cadre.sizeDelta;
+                    tel.Cadre.sizeDelta = new Vector2(TelephoneDebout.Largeur, TelephoneDebout.Largeur * 2400f / 1080f);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(aujourdHui, d[2], 1f, "1920 → 2400 : rien ne cède");
+                    tel.Cadre.sizeDelta = debout;
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.AreEqual(attendu, d[3], 1f, "2400 → 1920 : la cession revient");
+
+                    Trouver(racine, "EnteteChaine").gameObject.SetActive(true);
+                    yield return MesurerLePremierMaillon(racine, d);
+                    Assert.Greater(Mathf.Abs(d[4] - attendu), 1f, "CONTRÔLE : complément coupé (en-tête rallumé), la mesure le voit");
+                }
         }
 
         /// <summary>G7 — une bande HORS DOMAINE (5ᵉ valeur inventée) : le mot GÉNÉRIQUE « état inconnu » (`Repli.Etat`, jamais la valeur brute) et le
