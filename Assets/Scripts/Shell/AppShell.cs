@@ -170,11 +170,41 @@ namespace MafiaCleanCity.Shell
         public bool RegimeAppareilPourTest;
         /// <summary>B5 — l'issue de la dernière acquisition du compte d'appareil (gardes) ; null en régime existant.</summary>
         public IssueDuCompte DerniereIssueDuCompte { get; private set; }
-        /// <summary>B5 — l'écran « La partie n'a pas pu commencer », monté À LA PLACE de l'Accueil (gardes).</summary>
+        /// <summary>B5 — l'écran « La partie n'a pas pu commencer » : au lancement, et quand la session de jeu ne se reprend pas (gardes).</summary>
         public EcranEchecDeDemarrage EchecDeDemarrage { get; private set; }
+        // La VÉRITÉ sur « l'écran d'échec est affiché » : détruit par un autre, la référence vaut null alors que les verrous sont pris.
+        private bool verrousDEchec;
+        // L'échec du lancement, gardé jusqu'à « Réessayer » ou au coffre : c'est lui qui veut l'écran tant qu'il n'y a pas de jeton.
+        private bool lancementEchoue;
+        private IssueDuCompte echecDuLancement;
         /// <summary>B4 — nombre de retours au premier plan qui ont rouvert une session (test hook).</summary>
         public int SessionsRouvertesAuRetour { get; private set; }
+        /// <summary>Une séquence `close`/`open` est en vol (retour au premier plan ou jour servi).</summary>
         private bool retourEnCours;
+        // Tout retour au premier plan est DÛ jusqu'à sa séquence (R1) ; `remonteeDue` : une remontée R2 qui l'attend.
+        private bool retourDu, remonteeDue;
+
+        // C3-1 — la session renouvelable, en mémoire seulement ; le vol vit dans `VolDeRenouvellement`.
+        /// <summary>Le transport du refresh (null ⇒ HTTP).</summary>
+        public ITransportDeRenouvellement TransportDeRenouvellementPourTest;
+        public const float SondageDuRenouvellementS = 20f;
+        /// <summary>Cadence de la minuterie de renouvellement, en secondes RÉELLES.</summary>
+        public float CadenceDuRenouvellementS = SondageDuRenouvellementS;
+        private readonly SessionRenouvelable sessionRenouvelable = new SessionRenouvelable();
+        private VolDeRenouvellement volDeRenouvellement;
+        private RepriseDeSession repriseDeSession;
+        /// <summary>Ce qui sépare deux essais de reprise, en secondes RÉELLES.</summary>
+        public System.Func<float, object> AttenteDeRepriseS = s => new WaitForSecondsRealtime(s);
+        /// <summary>Test hooks : écrans remontés par une reprise hors session neuve, boucles de renouvellement parties.</summary>
+        public int RemonteesDeReprise { get; private set; }
+        public int BouclesDeRenouvellement { get; private set; }
+        private System.Func<string, string> substitutionDeLaSession;
+        private Coroutine coroutineRenouvellement;
+        public SessionRenouvelable SessionRenouvelablePourTest => sessionRenouvelable;
+        /// <summary>Ce que le dernier renouvellement a tranché ; null si la session n'en a pas connu.</summary>
+        public IssueDeReprise.Etat? DerniereIssueDuRenouvellement => volDeRenouvellement?.DerniereIssue;
+        /// <summary>La phrase servie d'un renouvellement sanctionné, sinon null.</summary>
+        public string PhraseServieDuRenouvellement => volDeRenouvellement?.PhraseServie;
 
         /// <summary>F14 — la phase affichée HORS district : celle que `session/open` projette (`day_phase`, figée à
         /// l'ouverture), jamais dérivée côté client (§6.3), jamais celle d'un district quitté. `null` (pas de session, ou
@@ -243,6 +273,8 @@ namespace MafiaCleanCity.Shell
         {
             UnmountCurrentTenant();
             MafiaCleanCity.I18n.I18nCatalog.ApresChargement -= ReappliquerLesMotsDuChrome;
+            // Seulement la nôtre : un autre shell a pu poser la sienne depuis.
+            if (ReferenceEquals(MafiaCleanCity.ClientHttp.Substitution, substitutionDeLaSession)) MafiaCleanCity.ClientHttp.Substitution = null;
             // La régie vit avec le shell : elle est sur ce GameObject (détruite avec lui, `Regie.OnDestroy` se retire du registre) ;
             // on retire ici la publication explicitement, sans toucher à celle d'un autre (une régie de test).
             if (RegieDeMouvement != null && ReferenceEquals(RegieMouvement.Courante, RegieDeMouvement)) RegieMouvement.Publier(null);
@@ -266,6 +298,8 @@ namespace MafiaCleanCity.Shell
             BuildLayout();
             EnsureEventSystem();
             MafiaCleanCity.I18n.I18nCatalog.ApresChargement += ReappliquerLesMotsDuChrome;   // rendu dans `OnDestroy`
+            substitutionDeLaSession = sessionRenouvelable.Substituer;   // les copies du jeton partent avec le courant ; rendu dans `OnDestroy`
+            MafiaCleanCity.ClientHttp.Substitution = substitutionDeLaSession;
         }
 
         /// <summary>Repose les mots du chrome persistant (barre haute et dock) dans la langue du catalogue chargé. Abonnée à
@@ -690,7 +724,8 @@ namespace MafiaCleanCity.Shell
         /// <summary>Le nom du niveau que `Depiler` va dépiler, SANS effet (appelée à chaque image par `SynchroniserLeRetour`).</summary>
         public string ProchainRetour()
         {
-            if (CoffreFermeAffiche) return "racine";   // la barre d'onglets est éteinte : le seul geste est « Rouvrir le coffre »
+            // Barre d'onglets éteinte (coffre fermé, écran d'échec) : ni le système, ni le clavier, ni le chevron ne quittent cet écran.
+            if (CoffreFermeAffiche || verrousDEchec) return "racine";
             // La leçon ouverte d'office, tant que rien n'a été monté au-dessus d'elle : elle se ferme seule, l'Accueil reste.
             // `SurimpressionOuverte` : après un changement d'onglet, `Destroy` est différé et l'hôte vit encore une image.
             if (SurimpressionOuverte && tutorielAuto != null && SurimpressionsMontees == rangDuTutorielAuto) return "lecon";
@@ -739,6 +774,7 @@ namespace MafiaCleanCity.Shell
         private void Update()
         {
             SynchroniserLePiedDeLaCarte();
+            SynchroniserLEcranDEchec();   // avant le retour : ses verrous décident du chevron et d'Escape
             SynchroniserLeRetour();
             // TD-956, le filet : la piste de `shell.entree` a disparu par un autre chemin (détachée, libérée hors champ) sans `quandFini` ⇒ ContentSlot ne reste JAMAIS sourd.
             if (appuisBloques && !RegieMouvement.EstVivant(entreeOnglet)) RendreLesAppuisAuContenu();
@@ -768,6 +804,7 @@ namespace MafiaCleanCity.Shell
         /// Rend vrai si un bandeau s'est affiché.</summary>
         public bool AnnoncerAuBandeau(bool descente, string ouDescente)
         {
+            if (verrousDEchec) return false;   // avant toute signature : l'annonce refusée pourra se redire
             if (TopBar == null || TopBar.Bandeau == null) return false;
             MafiaCleanCity.Operational.Exceptions.ExceptionCardDto premiere =
                 LastSessionOpen != null && LastSessionOpen.queue != null && LastSessionOpen.queue.Length > 0
@@ -855,18 +892,115 @@ namespace MafiaCleanCity.Shell
                 JetonDeStructure.Publier(dto.structural_budget.used, dto.structural_budget.cap_reached);
         }
 
-        /// <summary>B5 — « La partie n'a pas pu commencer » à la place de l'Accueil. « Réessayer » relance l'acquisition (la paire stockée
-        /// repasse par un SIGNIN d'abord) ; un compte SANCTIONNÉ (403) montre la phrase servie, sans « Réessayer ».</summary>
+        /// <summary>B5 — « La partie n'a pas pu commencer » à la place de l'Accueil : l'échec est mémorisé, l'écran suit.</summary>
         private void MonterEchecDeDemarrage(IssueDuCompte issue)
         {
-            if (EchecDeDemarrage != null) Destroy(EchecDeDemarrage.gameObject);
-            bool sanction = issue != null && issue.Quoi == IssueDuCompte.Etat.Sanctionne;
-            EchecDeDemarrage = EcranEchecDeDemarrage.Construire(ContentSlot, sanction ? issue.PhraseServie : null, sanction ? null : (System.Action)(() =>
+            lancementEchoue = true;
+            echecDuLancement = issue;
+            SynchroniserLEcranDEchec();
+        }
+
+        // ── L'écran d'échec est une FONCTION DE L'ÉTAT : un seul poseur, un seul retireur ─────────────────────────────────────
+
+        // Sans jeton : le lancement a échoué. Avec : la session est arrêtée, ou l'accès est mort pendant qu'on le reprend ; une fois
+        // affiché, l'écran tient jusqu'au succès.
+        private bool EcranDEchecVoulu()
+        {
+            if (CoffreFermeAffiche) return false;
+            if (string.IsNullOrEmpty(Token)) return lancementEchoue;
+            return repriseDeSession != null
+                && (repriseDeSession.Arretee || (repriseDeSession.EnCours && (verrousDEchec || repriseDeSession.EnS2Echue)));
+        }
+
+        /// <summary>Pose, garde au premier rang ou retire l'écran d'échec selon l'état ; jouée à chaque image. Coffre fermé : rien.
+        /// Une sanction (403) montre la phrase servie, sans « Réessayer ».</summary>
+        public void SynchroniserLEcranDEchec()
+        {
+            if (CoffreFermeAffiche || ContentSlot == null) return;
+            if (!EcranDEchecVoulu()) { RetirerLEcranDEchec(); return; }
+            bool auLancement = string.IsNullOrEmpty(Token);
+            bool sanction = auLancement
+                ? echecDuLancement != null && echecDuLancement.Quoi == IssueDuCompte.Etat.Sanctionne
+                : volDeRenouvellement.DerniereIssue == IssueDeReprise.Etat.Sanctionne;
+            if (EchecDeDemarrage == null || (EchecDeDemarrage.BoutonReessayer == null) != sanction)
             {
-                if (EchecDeDemarrage != null) Destroy(EchecDeDemarrage.gameObject);
-                EchecDeDemarrage = null;
-                StartCoroutine(AcquireSessionThenActivateHome());
-            }));
+                string phrase = !sanction ? null : auLancement ? echecDuLancement.PhraseServie : volDeRenouvellement.PhraseServie;
+                PoserLEcranDEchec(phrase, sanction ? null : (System.Action)ReessayerDepuisLEcranDEchec);
+            }
+            else if (EchecDeDemarrage.transform.GetSiblingIndex() != ContentSlot.childCount - 1)
+                EchecDeDemarrage.transform.SetAsLastSibling();   // rien ne le recouvre
+            // Un canvas trié (la feuille de la Filière) passerait devant quel que soit son rang. Rien à rendre : toute sortie de
+            // l'écran remonte l'écran courant ou rejoue le lancement.
+            foreach (Canvas c in ContentSlot.GetComponentsInChildren<Canvas>(true))
+                if (c.overrideSorting) c.overrideSorting = false;
+        }
+
+        // Les trois verrous : le retour (`ProchainRetour`), le bandeau (action de tête et annonce), la barre d'onglets.
+        private void PoserLEcranDEchec(string phraseServie, System.Action reessayer)
+        {
+            DetacherLEcranDEchec();
+            EchecDeDemarrage = EcranEchecDeDemarrage.Construire(ContentSlot, phraseServie, reessayer);
+            verrousDEchec = true;
+            if (TopBar != null)
+            {
+                TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);
+                if (TopBar.Bandeau != null) TopBar.Bandeau.Effacer();
+            }
+            ActiverBarreDOnglets(false);
+        }
+
+        private void RetirerLEcranDEchec()
+        {
+            if (!verrousDEchec) return;   // ne rallume pas une barre éteinte par le coffre
+            DetacherLEcranDEchec();
+            verrousDEchec = false;
+            ActiverBarreDOnglets(true);
+        }
+
+        private void DetacherLEcranDEchec()
+        {
+            if (EchecDeDemarrage != null)
+            {
+                EchecDeDemarrage.transform.SetParent(null, false);   // `Destroy` est différé
+                Destroy(EchecDeDemarrage.gameObject);
+            }
+            EchecDeDemarrage = null;
+        }
+
+        // Lu AU TOUCHER : ce que « Réessayer » rejoue dépend de l'état de cet instant.
+        private void ReessayerDepuisLEcranDEchec()
+        {
+            IssueDeReprise.Etat? issue = volDeRenouvellement?.DerniereIssue;
+            if (string.IsNullOrEmpty(Token) || issue == IssueDeReprise.Etat.Refuse || issue == IssueDeReprise.Etat.SansPaire)
+                RejouerLeLancement();
+            else repriseDeSession?.Reessayer();
+        }
+
+        // Le compte ne se reprend pas en silence : la session est oubliée et le chemin du lancement rejoué (inscription comprise).
+        // La dette « retour dû » reste : le lancement l'éteint là où il consomme l'heure.
+        private void RejouerLeLancement()
+        {
+            if (!verrousDEchec) return;   // second toucher
+            RetirerLEcranDEchec();
+            OublierLaSession();
+            relanceApresFermeture = true;
+            premierMontageFait = false;
+            StartCoroutine(AcquireSessionThenActivateHome());
+        }
+
+        // « Rien d'activé », comme avant le lancement : commun au coffre et au lancement rejoué.
+        private void OublierLaSession()
+        {
+            lancementEchoue = false;
+            echecDuLancement = null;
+            Token = null;
+            sessionRenouvelable.JeterTout();              // ni refresh_token ni échéance ; une réponse en vol sera jetée
+            repriseDeSession?.Oublier();
+            UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
+            CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
+            remonterLaRacine = null;                      // et rien à remonter : une reprise tardive rebâtirait l'écran fermé
+            surimpressionsALaRacine = SurimpressionsMontees;   // ni rien à dépiler : le retour monterait la carte sans jeton
+            CityTabDistrictId = -1;
         }
 
         /// <summary>B4 — le transport des deux requêtes du cycle : le double de test s'il est posé, sinon HTTP.</summary>
@@ -890,8 +1024,10 @@ namespace MafiaCleanCity.Shell
         private HorlogeLegereBoucle boucleHorloge;
         private Coroutine coroutineHorloge;
 
-        private ITransportDeLHorloge TransportDeLHorloge() =>
-            TransportDeLHorlogePourTest ?? new TransportDeLHorlogeHttp(new HorlogeLegereClient { BaseUrl = baseUrl, EnArrierePlan = () => enArrierePlan });
+        // Le transport réel comme celui d'un test passent par l'écoute du 401.
+        private ITransportDeLHorloge TransportDeLHorloge() => new HorlogeSousSurveillance(
+            TransportDeLHorlogePourTest ?? new TransportDeLHorlogeHttp(new HorlogeLegereClient { BaseUrl = baseUrl, EnArrierePlan = () => enArrierePlan }),
+            sessionRenouvelable, () => Token, StockageDeLAppareil, () => Reprise().Refuser401(), () => Reprise().LectureReussie());
 
         private HorlogeLegereBoucle BoucleDeLHorloge() =>
             boucleHorloge ?? (boucleHorloge = new HorlogeLegereBoucle(TransportDeLHorloge(), () => Token, () => enArrierePlan,
@@ -908,10 +1044,72 @@ namespace MafiaCleanCity.Shell
             coroutineHorloge = StartCoroutine(BoucleDeLHorloge().Executer());
         }
 
+        // ── C3-1 — la minuterie de renouvellement : au premier plan seulement ; en batchmode, elle ne part qu'avec un transport de test ───
+
+        private IAuthDuCompte AuthDeLAppareil() => AuthDuComptePourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl };
+        private IStockageDeCompte StockageDeLAppareil() => StockageDuComptePourTest ?? new StockagePlayerPrefs();
+
+        private VolDeRenouvellement Vol() =>
+            volDeRenouvellement ?? (volDeRenouvellement = new VolDeRenouvellement(sessionRenouvelable,
+                () => TransportDeRenouvellementPourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
+                AuthDeLAppareil, StockageDeLAppareil, () => Horloge(), () => this != null, jeton => Token = jeton));
+
+        private RepriseDeSession Reprise() =>
+            repriseDeSession ?? (repriseDeSession = new RepriseDeSession(sessionRenouvelable, Vol(), c => StartCoroutine(c),
+                () => enArrierePlan, () => Horloge(), s => AttenteDeRepriseS(s), AuSuccesDeLaReprise));
+
+        private void AuSuccesDeLaReprise(bool aRemonter)
+        {
+            RetirerLEcranDEchec();   // en premier : la séquence et la remontée ne se jouent pas sous lui
+            if (retourDu)
+            {
+                remonteeDue |= aRemonter;
+                StartCoroutine(SolderLeRetour());
+            }
+            else if (aRemonter) RemonterApresLaReprise();
+        }
+
+        private void RemonterApresLaReprise()
+        {
+            if (verrousDEchec || EcranDEchecVoulu()) return;   // on ne compte que ce qui remonte
+            RemonteesDeReprise++;
+            RemonterLEcranCourant();
+        }
+
+        /// <summary>L'essai de reprise en attente part tout de suite (S2) ; sinon rien.</summary>
+        public void RelancerLaReprise() => repriseDeSession?.Relancer();
+
+        /// <summary>C3-1 — UN contrôle : seuil atteint ⇒ la reprise ; sinon rien. Public : les tests le jouent sans attendre la cadence.</summary>
+        public IEnumerator UnControleDeRenouvellement()
+        {
+            System.DateTime? seuil = sessionRenouvelable.Seuil;
+            if (enArrierePlan || string.IsNullOrEmpty(Token) || !seuil.HasValue || Horloge() < seuil.Value) yield break;
+            // La reprise part sur le shell ; on n'attend que son premier vol. Pendant S2, ses paliers sont seuls à essayer.
+            RepriseDeSession.Episode episode = Reprise().Declencher(false);
+            while (episode != null && !episode.PremierVolFini) yield return null;
+        }
+
+        private void DemarrerLaBoucleDeRenouvellement()
+        {
+            if (coroutineRenouvellement != null) return;
+            if (Application.isBatchMode && TransportDeRenouvellementPourTest == null) return;
+            coroutineRenouvellement = StartCoroutine(BoucleDeRenouvellement());
+            BouclesDeRenouvellement++;
+        }
+
+        private IEnumerator BoucleDeRenouvellement()
+        {
+            while (true)
+            {
+                yield return new WaitForSecondsRealtime(CadenceDuRenouvellementS);
+                yield return UnControleDeRenouvellement();
+            }
+        }
+
         // ── B4 — arrière-plan et retour ───────────────────────────────────────────────────────────────────────────────
         // En arrière-plan on NE FERME PAS (un close pose `ended_at`, et `open` ne réutilise jamais une session fermée) : on note
-        // l'heure, persistée. Au retour : `CycleDeSession`. Android signale aussi la perte de FOCUS (et les deux arrivent au
-        // retour) : l'heure est consommée au premier, le second trouve null et ne fait rien. Pas de minuteur en arrière-plan.
+        // l'heure, persistée. Au retour : `CycleDeSession`, APRÈS la reprise de session s'il en faut une. Android signale aussi la
+        // perte de FOCUS (et les deux arrivent au retour) : le second signal retrouve la même dette. Pas de minuteur en arrière-plan.
         private void OnApplicationPause(bool enPause)
         {
             enArrierePlan = enPause;
@@ -934,37 +1132,74 @@ namespace MafiaCleanCity.Shell
         private void NoterSortie()
         {
             if (string.IsNullOrEmpty(Token)) return;   // pas de session : rien à reprendre
+            if (retourDu && HorodatageDeSortie.Lire().HasValue) return;   // l'absence qu'on doit encore n'est pas écrasée
             HorodatageDeSortie.Ecrire(Horloge());
         }
 
-        /// <summary>B4 — au retour au premier plan : le jour servi décide (relu par `open`), sinon le repli d'absence ; une NOUVELLE
-        /// session ⇒ bandeau et écran courant. Public : le test hors réseau le joue sans mettre l'app en pause.</summary>
+        /// <summary>B4 — au retour au premier plan : le retour est dû, avant toute garde, et S2 essaie tout de suite. Public et
+        /// attendable : accès vivant ⇒ la main est rendue séquence finie. Le test hors réseau le joue sans mettre l'app en pause.</summary>
         public IEnumerator AuRetourAuPremierPlan()
         {
-            if (retourEnCours || string.IsNullOrEmpty(Token)) yield break;
+            if (string.IsNullOrEmpty(Token)) yield break;
+            retourDu = true;
+            RelancerLaReprise();
+            yield return SolderLeRetour();
+        }
+
+        /// <summary>LE solde d'un retour dû, et le seul : la séquence (le jour servi décide, relu par `open`, sinon le repli
+        /// d'absence), au premier plan et une fois la session reprise. Hors lancement, l'heure de sortie n'est consommée qu'ici.</summary>
+        private IEnumerator SolderLeRetour()
+        {
+            if (enArrierePlan) yield break;   // jouée en fond, elle mangerait l'heure d'une absence qui commence : le retour rappellera
+            if (!retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
+            if (repriseDeSession != null && repriseDeSession.EnCours) yield break;            // son succès rappellera
+            if (repriseDeSession != null && repriseDeSession.Arretee) yield break;            // la dette reste
+            System.DateTime? seuil = sessionRenouvelable.Seuil;
+            if (seuil.HasValue && Horloge() >= seuil.Value)
+            {
+                Reprise().Declencher(false);
+                yield break;   // rien à relire ici : des transports synchrones ont pu solder DANS `Declencher`
+            }
+            retourEnCours = true;
+            int epoque = sessionRenouvelable.Epoque;
+            string t = Token;
             System.DateTime? sortie = HorodatageDeSortie.Lire();
             HorodatageDeSortie.Effacer();
             bool jourServi = CycleDeSession.JoursServis(LastSessionOpen);   // « servi null » compte comme servi : il dit « rien », pas « repli »
-            retourEnCours = true;
             SessionOpenDto neuve = null; string err = null;
-            string t = Token;
             yield return CycleDeSession.AuRetour(t, Transport(), jourServi, sortie, Horloge(), x => neuve = x, e => err = e,
                 DerniereHorloge != null ? DerniereHorloge.SeuilDeRepliMinutes : null);   // m4 : la durée servie remplace les 48 min si l'horloge a été lue
+            if (this == null) yield break;
             retourEnCours = false;
+            if (sessionRenouvelable.Epoque != epoque)
+            {
+                yield return SolderLeRetour();   // coffre fermé : la réponse est jetée ; un retour de la session rouverte reste à solder
+                yield break;
+            }
+            bool aRemonter = remonteeDue;   // lu APRÈS la séquence : une reprise a pu aboutir pendant elle
+            // Une heure écrite PENDANT la séquence : le joueur est ressorti, ce retour-là reste dû. Sinon c'était un second signal.
+            bool autre = HorodatageDeSortie.Lire().HasValue;
+            remonteeDue = false; retourDu = autre;   // avant toute remontée : si elle lève, rien ne reste pris
             yield return ApresNouvelleSession(t, neuve, err);
+            if (neuve == null && aRemonter) RemonterApresLaReprise();
+            if (autre) yield return SolderLeRetour();
         }
 
         /// <summary>B4 — à chaque lecture de l'horloge légère au premier plan (30 à 60 s) : ses deux jours servis. Différents ⇒ close
-        /// puis open, bandeau et écran courant. L'horloge légère (C4, `UneLectureDeLHorloge`) l'appelle avec ses deux jours servis.</summary>
+        /// puis open, bandeau et écran courant. L'horloge légère (C4, `UneLectureDeLHorloge`) l'appelle avec ses deux jours servis.
+        /// Un retour dû passe devant : sa séquence relit le jour.</summary>
         public IEnumerator SurLectureDuJourServi(int? jourServi, int? jourDOuverture)
         {
-            if (retourEnCours || string.IsNullOrEmpty(Token)) yield break;
+            if (verrousDEchec || retourDu || retourEnCours || string.IsNullOrEmpty(Token)) yield break;
             retourEnCours = true;
+            int epoque = sessionRenouvelable.Epoque;
             SessionOpenDto neuve = null; string err = null;
             string t = Token;
             yield return CycleDeSession.SurLecture(t, Transport(), jourServi, jourDOuverture, x => neuve = x, e => err = e);
+            if (this == null) yield break;
             retourEnCours = false;
-            yield return ApresNouvelleSession(t, neuve, err);
+            if (sessionRenouvelable.Epoque == epoque) yield return ApresNouvelleSession(t, neuve, err);
+            yield return SolderLeRetour();   // un retour arrivé pendant la séquence
         }
 
         private IEnumerator ApresNouvelleSession(string t, SessionOpenDto neuve, string err)
@@ -973,8 +1208,10 @@ namespace MafiaCleanCity.Shell
             if (neuve == null) { if (err != null) Debug.LogError($"[AppShell] session (B4) : {err}"); yield break; }
             SessionsRouvertesAuRetour++;
             boucleHorloge?.Rearmer();   // une nouvelle session : la route légère est relue à la cadence normale, sans attendre les 10 min d'un 404
+            int epoque = sessionRenouvelable.Epoque;
             yield return PublierOuverture(t, neuve);
-            if (this == null) yield break;
+            if (this == null || sessionRenouvelable.Epoque != epoque) yield break;   // coffre fermé : aucun écran dessous
+            remonteeDue = false;   // cette remontée-ci vaut celle qu'un retour attendait : jamais deux
             RemonterLEcranCourant();
         }
 
@@ -984,6 +1221,7 @@ namespace MafiaCleanCity.Shell
         /// Public pour la garde `RetourSerie6.F1` (le retour au premier plan passe par le réseau).</summary>
         public void RemonterLEcranCourant()
         {
+            if (verrousDEchec || EcranDEchecVoulu()) return;   // il serait rebâti sous l'écran d'échec, et le détruirait
             if (remonterLaRacine != null) remonterLaRacine();
             else if (CityTabDistrictId >= 0) EnterDistrict(CityTabDistrictId);
             else if (CurrentTab != (Tab)(-1)) ActivateTab(CurrentTab);
@@ -1006,13 +1244,15 @@ namespace MafiaCleanCity.Shell
             // B5 — dans un BUILD JOUEUR (et sans identité posée), le compte de l'APPAREIL ; jamais le compte de démo. Un échec monte
             // « La partie n'a pas pu commencer » À LA PLACE de l'Accueil — jamais un Accueil vide, jamais un repli sur la démo.
             bool regimeAppareil = RegimeDIdentite.Choisir(Application.isEditor && !RegimeAppareilPourTest, identityExplicitlySet) == RegimeDIdentite.Regime.Appareil;
+            IssueDuCompte issue = null;
+            System.DateTime envoiDuCompte = default;
             if (regimeAppareil)
             {
-                IssueDuCompte issue = null;
-                yield return CompteDeLAppareil.Acquerir(AuthDuComptePourTest ?? new AuthDuCompteHttp { BaseUrl = baseUrl },
-                    StockageDuComptePourTest ?? new StockagePlayerPrefs(), CompteDeLAppareil.GraineNeuve, CompteDeLAppareil.SecretNeuf,
-                    () => System.Guid.NewGuid().ToString(), x => issue = x);
-                if (this == null) yield break;
+                envoiDuCompte = Horloge();   // AVANT l'envoi : l'échéance tombe un peu tôt, jamais trop tard
+                int epoque = sessionRenouvelable.Epoque;
+                yield return CompteDeLAppareil.Acquerir(AuthDeLAppareil(), StockageDeLAppareil(),
+                    CompteDeLAppareil.GraineNeuve, CompteDeLAppareil.SecretNeuf, () => System.Guid.NewGuid().ToString(), x => issue = x);
+                if (this == null || sessionRenouvelable.Epoque != epoque) yield break;   // détruit, ou coffre fermé pendant l'acquisition
                 DerniereIssueDuCompte = issue;
                 if (issue == null || issue.Quoi != IssueDuCompte.Etat.Connecte)
                 {
@@ -1141,14 +1381,26 @@ namespace MafiaCleanCity.Shell
             }
 
             Token = t;
+            if (issue != null)
+            {
+                if (issue.CompteNeuf) sessionRenouvelable.JeterTout();   // un compte neuf : aucun ancien jeton ne mène à lui
+                sessionRenouvelable.Poser(t, issue.Refresh, issue.SessionId, issue.ExpiresInS, envoiDuCompte);
+                issue.Refresh = null;   // l'issue survit dans `DerniereIssueDuCompte` : le refresh_token n'y reste pas
+                repriseDeSession?.Oublier();
+            }
+            // La fin du lancement appartient à SA session : coffre fermé ou lancement rejoué pendant une attente ⇒ elle s'arrête là, sans
+            // consommer `relanceApresFermeture`. Lue APRÈS la pose : un compte neuf jette tout, et change l'époque.
+            int epoqueDuLancement = sessionRenouvelable.Epoque;
+            bool Perime() => this == null || sessionRenouvelable.Epoque != epoqueDuLancement;
             SessionOpenDto dto = null;
             string sessionErr = null;
             // B4 — au démarrage à froid : l'ouverture habituelle, puis, si le jour de la famille a changé (ou, en repli, si l'absence
             // notée atteint une journée de jeu), close PUIS open. L'heure de sortie est consommée ici, une fois.
             System.DateTime? sortie = HorodatageDeSortie.Lire();
             HorodatageDeSortie.Effacer();
+            retourDu = remonteeDue = false;   // le lancement joue la séquence d'un retour qui l'attendait
             yield return CycleDeSession.AuDemarrage(t, Transport(), sortie, Horloge(), d => dto = d, e => sessionErr = e);
-            if (this == null) yield break;
+            if (Perime()) yield break;
 
             // ⛔⛔ LE DICTIONNAIRE S'AMORCE ICI, UNE FOIS, AVANT TOUT RENDU — et c'est une mesure du
             // chantier B, pas une préférence : sur SEPT écrans convertis à `Libelle`, **ZÉRO**
@@ -1166,10 +1418,10 @@ namespace MafiaCleanCity.Shell
             if (!string.IsNullOrEmpty(t))
             {
                 yield return LireLaLangueDuCompte(t);   // avant l'amorce : la langue du compte choisit le bundle
-                if (this == null) yield break;
+                if (Perime()) yield break;
                 yield return MafiaCleanCity.I18n.I18nCatalog.Amorcer(
                     new MafiaCleanCity.I18n.I18nClient { BaseUrl = baseUrl }, t);
-                if (this == null) yield break;
+                if (Perime()) yield break;
                 // La GÉNÉRATION au moment de l'amorçage — la grandeur qu'une garde peut lire pour
                 // savoir si un écran a été monté AVANT. Un booléen « chargé » ne le dirait pas :
                 // il est vrai aussi quand on l'amorce trop tard. Même patron que
@@ -1180,13 +1432,14 @@ namespace MafiaCleanCity.Shell
             if (dto != null)
             {
                 yield return PublierOuverture(t, dto);
-                if (this == null) yield break;
+                if (Perime()) yield break;
             }
             else
             {
                 Debug.LogError($"[AppShell] session/open failed: {sessionErr}");
             }
             DemarrerLaBoucleDeLHorloge();   // C4 — l'horloge légère, au premier plan
+            DemarrerLaBoucleDeRenouvellement();
 
             // ActivateTab(Empire) juste APRÈS TopBar.Load — mesuré (pas supposé) : un appelant qui
             // attend `TopBar.Loaded` (poll par frame) doit trouver `MountedTenantGameObject` déjà
@@ -1253,7 +1506,7 @@ namespace MafiaCleanCity.Shell
                 //      les mêmes, et la première est VRAIE dans le cas exact qu'on veut exclure.
                 //    ⚠️ `UneSurimpressionAEteMontee` ne pouvait pas servir : le shell vient de le
                 //      mettre à vrai en montant l'Accueil. D'où la génération.
-                if (this == null) yield break; // shell torn down mid-fetch
+                if (Perime()) yield break; // shell torn down mid-fetch
                 if (CurrentTab == Tab.Empire && MontagesEffectues == generation) MonterPanneauxAccueil(dto);
                 // ㉕ (spec 2026-11-12-tutoriel-ouverture-auto) — le tutoriel s'ouvre SEUL, une fois par exécution du lancement : D1 régime
                 // Appareil seulement (le compte de démo a un `next_tutorial_id` non nul et poserait un voile opaque sur 36 suites), D2 le
@@ -1263,7 +1516,7 @@ namespace MafiaCleanCity.Shell
                 {
                     TutorielData etatTuto = null;
                     yield return (SourceDuTutorielPourTest ?? new SourceDuTutorielReseau { BaseUrl = baseUrl }).Lire(t, e => etatTuto = e);
-                    if (this == null) yield break;
+                    if (Perime()) yield break;
                     // le monde a-t-il bougé pendant l'aller-retour ? (même question que la garde des panneaux, plus haut)
                     if (etatTuto != null && CurrentTab == Tab.Empire && MontagesEffectues == generation
                         && TutorialScreenController.LeconMontrable(etatTuto, out _) != null)
@@ -1281,13 +1534,13 @@ namespace MafiaCleanCity.Shell
             yield return world.GetDistrictHeat(HeatProbeDistrictId, t,
                 heat => PublishCitywideHeat(heat.citywide_bucket),
                 errMsg => Debug.LogWarning($"[AppShell] sonde heat (best-effort) échouée : {errMsg}"));
-            if (this == null) yield break;
+            if (Perime()) yield break;
             // ①-3 (lot F) — le 1ᵉʳ rapport OUVERT, UNE fois par session : la route ne sert que les ouverts. Best-effort,
             // comme la sonde : un échec laisse le rapport muet, jamais un bandeau inventé.
             yield return new MafiaCleanCity.Operational.Autonomy.AutonomyClient { BaseUrl = baseUrl }.GetReports(t,
                 rapports => { nomDuRapport = AnnonceDuBandeau.NomDuPremierRapport(rapports, out idDuRapport); PoserPastilleFamille(rapports); },
                 (code, msg) => Debug.LogWarning($"[AppShell] rapports d'autonomie (best-effort) : {code} {msg}"));
-            if (this == null) yield break;
+            if (Perime()) yield break;
             // ①-3 — le premier bandeau de la session : la ville si elle chauffe, sinon la 1ʳᵉ carte de la file, sinon le
             // rapport. Jamais la descente ici : l'`escalated` de la sonde est celui d'un district que le joueur ne regarde pas.
             AnnoncerAuBandeau(false, null);
@@ -2115,10 +2368,10 @@ namespace MafiaCleanCity.Shell
         public void CoffreFerme()
         {
             EnsureInitialized();
+            RetirerLEcranDEchec();                        // une déconnexion peut être en vol quand l'écran d'échec arrive
             JetonAvantFermeture = Token;
-            Token = null;
-            UnmountCurrentTenant();                       // l'onglet ET les surimpressions : tous sont enfants de ContentSlot
-            CurrentTab = (Tab)(-1);                       // « rien d'activé » : c'est ce que le lancement rejoué attend
+            retourDu = remonteeDue = false;               // la dette de la session fermée ne passe pas à la suivante
+            OublierLaSession();
             if (TopBar != null) TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);
             ActiverBarreDOnglets(false);
             CoffreFermeAffiche = true;

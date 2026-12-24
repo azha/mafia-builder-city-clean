@@ -351,6 +351,8 @@ public static class MafiaCI
         // hors du client). Verte 4/4 au créneau de CLIENT-1 du 07/10 nuit (HEAD 2de97eb4, run par FILTRE de catégories avec CollecteMots, AccueilCanon, HorlogeLegere, LaSuite, SessionAuRetour,
         // GardeCategories, EcranFile : 137 déclarés = 137 comptés). PAS dans l'ordre d'un run complet : le prochain gate complet le dira. Filtre : 101 → 102 catégories, 981 → 985 tests.
         "ClientHttp",
+        // SessionRenouvelee (C3-1a, session de 15 min) — socle : substitution du jeton, dates, signin de reprise, table des anciens jetons. NON jouée.
+        "SessionRenouvelee",
         // ListeDefilante (CLIENT-1, 07/10, cause 7 du rapport de conformité de CLIENT-3) — le défilement + le fondu + l'ascenseur communs : calcul pur, effet sur une fenêtre, garde de classe
         // (tout RectMask2D passe par lui ou est une exception nommée). Catégorie NEUVE inscrite le jour où elle naît (garde I1) ; PAS ENCORE JOUÉE : verte au créneau, jamais déclarée avant.
         "ListeDefilante",
@@ -668,7 +670,10 @@ public static class MafiaCI
                 // Les seams de `Shell` que `ShellContracts` ne peut pas rendre (`EtatPublieParLeShell.RendusParMafiaCI`), TOUJOURS à la
                 // sortie d'une classe : la valeur par défaut est celle de la production.
                 if (result.Test.TypeInfo != null && result.Test.Method == null)
+                {
                     MafiaCleanCity.Shell.AppShell.SafeAreaProvider = () => Screen.safeArea;
+                    MafiaCleanCity.ClientHttp.Substitution = null;   // statique d'I18n, hors de la garde S1 : rendu à CHAQUE sortie de classe
+                }
                 return;
             }
             if (result.TestStatus == TestStatus.Failed)
