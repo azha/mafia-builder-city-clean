@@ -16,6 +16,7 @@ using MafiaCleanCity.Operational.Selling;
 using MafiaCleanCity.Shell;
 using MafiaCleanCity.Theme;
 using Object = UnityEngine.Object;
+using ValeurAttendue = MafiaCleanCity.Tests.ValeurAttendue;
 
 namespace MafiaCleanCity.CityMap.Tests
 {
@@ -532,8 +533,8 @@ namespace MafiaCleanCity.CityMap.Tests
             yield return null;
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "Un cabinet · " + DixMille));
             Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == TitreFiliere), "devis null : le titre seul");
-            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == "sous rétention · tarif contracté\u00A0: " + Montant(5000)));
-            Assert.AreEqual(2, ecran.RenderedTexts.Count(t => t == "sous rétention"), "tarif null ou absent : l'état seul");
+            Assert.AreEqual(1, ecran.RenderedTexts.Count(t => t == ValeurAttendue.Cle("loi.bloc.sous_retention", "sous contrat") + " · tarif contracté\u00A0: " + Montant(5000)));
+            Assert.AreEqual(2, ecran.RenderedTexts.Count(t => t == ValeurAttendue.Cle("loi.bloc.sous_retention", "sous contrat")), "tarif null ou absent : l'état seul");
             Assert.IsFalse(ecran.RenderedTexts.Any(t => t.StartsWith("Il vous reste")), "avant le geste : aucun solde");
 
             yield return ecran.RecruterAvocatEtRecharger("boutique");
