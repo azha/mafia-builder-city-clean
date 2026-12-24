@@ -2357,6 +2357,7 @@ namespace MafiaCleanCity.Shell
         // `session/open`, puis l'Accueil). Aucun écran de saisie inventé.
         // ⛔ GARDE DE VALEUR : entre les deux, AUCUN appel authentifié — le jeton est oublié, aucun locataire ne vit, et la barre
         //    d'onglets est éteinte (un onglet monterait un locataire qui, sans jeton, signerait lui-même : `IShellTenant`).
+        //    La barre du haut est masquée : elle porterait l'argent et le jour de la session fermée.
 
         /// <summary>Vrai tant que le coffre est fermé (entre la sortie et le geste).</summary>
         public bool CoffreFermeAffiche { get; private set; }
@@ -2368,12 +2369,14 @@ namespace MafiaCleanCity.Shell
         public void CoffreFerme()
         {
             EnsureInitialized();
+            if (CoffreFermeAffiche) return;               // un second appel oublierait le jeton d'avant et rebâtirait le panneau, catalogue rendu
             RetirerLEcranDEchec();                        // une déconnexion peut être en vol quand l'écran d'échec arrive
             JetonAvantFermeture = Token;
             retourDu = remonteeDue = false;               // la dette de la session fermée ne passe pas à la suivante
             OublierLaSession();
             if (TopBar != null) TopBar.SetLeadingAction(TopBarController.LeadingAction.None, null);
             ActiverBarreDOnglets(false);
+            AfficherBarreDuHaut(false);
             CoffreFermeAffiche = true;
 
             panneauCoffreFerme = new GameObject("CoffreFerme", typeof(RectTransform));
@@ -2385,10 +2388,14 @@ namespace MafiaCleanCity.Shell
             VerticalLayoutGroup v = panneauCoffreFerme.AddComponent<VerticalLayoutGroup>();
             v.childAlignment = TextAnchor.MiddleCenter;
             v.spacing = 24f;
+            v.padding = new RectOffset(48, 48, 0, 0);
             v.childControlWidth = true; v.childControlHeight = true;
             v.childForceExpandWidth = false; v.childForceExpandHeight = false;
             TexteDuCoffre("Phrase", MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", "Le coffre est fermé."), 44f,
                           DesignTokens.Current.hudCremeSecondary);
+            TexteDuCoffre("PartieGardee", MafiaCleanCity.I18n.Libelle.Gabarit("reglages.bloc.deconnecte_partie_gardee",
+                              "La session est fermée. Votre partie est gardée sur cet appareil\u00A0: rouvrir le coffre la reprend."),
+                          32f, DesignTokens.Current.hudCremeSecondary).enableWordWrapping = true;
             GameObject geste = new GameObject("RouvrirLeCoffre", typeof(RectTransform));
             geste.transform.SetParent(panneauCoffreFerme.transform, false);
             Image cadre = geste.AddComponent<Image>();
@@ -2420,6 +2427,7 @@ namespace MafiaCleanCity.Shell
             if (panneauCoffreFerme != null) { panneauCoffreFerme.transform.SetParent(null, false); Destroy(panneauCoffreFerme); }
             panneauCoffreFerme = null;
             ActiverBarreDOnglets(true);
+            AfficherBarreDuHaut(true);                    // AVANT la relance : rendue même si elle échoue
             relanceApresFermeture = true;
             premierMontageFait = false;   // L1 : la relance après fermeture est un cold-open (F4) — son premier onglet ne s'anime pas
             StartCoroutine(AcquireSessionThenActivateHome());
@@ -2432,6 +2440,16 @@ namespace MafiaCleanCity.Shell
             if (g == null) g = TabBarRoot.gameObject.AddComponent<CanvasGroup>();
             g.interactable = active;
             g.blocksRaycasts = active;
+        }
+
+        private void AfficherBarreDuHaut(bool visible)
+        {
+            if (TopBarSlot == null) return;
+            CanvasGroup g = TopBarSlot.GetComponent<CanvasGroup>();
+            if (g == null) g = TopBarSlot.gameObject.AddComponent<CanvasGroup>();
+            g.alpha = visible ? 1f : 0f;
+            g.interactable = visible;
+            g.blocksRaycasts = visible;
         }
 
         private TextMeshProUGUI TexteDuCoffre(string nom, string texte, float taille, Color couleur, Transform parent = null)

@@ -1,6 +1,8 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using NUnit.Framework;
 using TMPro;
@@ -20,6 +22,7 @@ namespace MafiaCleanCity.CityMap.Tests
     //   K1  sans réseau : le shell FERME — plus de jeton, plus aucun locataire, la barre d'onglets éteinte, l'onglet au sentinel, et UN
     //       seul geste « Rouvrir le coffre » : aucun appel authentifié ne peut partir tant qu'il n'est pas touché
     //   K2  RÉEL (pile dev) : la sortie par ⑲ (`signed_out: true`) ferme le coffre ; « Rouvrir » rejoue le lancement, et le jeton est NEUF
+    //   D2  le coffre fermé dit que la partie reste, AVANT le bouton, et masque la barre du haut ; rouvert, elle revient dans l'image
     //   K3  D17 : les deux lignes « pas encore » portent l'INSÉCABLE U+00A0 servi, à l'octet (repli aligné sur la table 38 de l'atelier)
     [Category("Reglages")]
     public class CoffrePlayModeTests
@@ -72,6 +75,65 @@ namespace MafiaCleanCity.CityMap.Tests
             Assert.Less(((RectTransform)Enfant<Button>(panneau, "RouvrirLeCoffre").transform).rect.height,
                         ((RectTransform)panneau).rect.height / 2f, "le geste a la taille de son libellé, pas celle de l'écran");
             Assert.AreEqual(1, panneau.GetComponentsInChildren<Button>(true).Length, "et un seul");
+        }
+
+        private sealed class StockageAvecPaire : IStockageDeCompte
+        {
+            public string Lire(string cle) => cle == CompteDeLAppareil.CleNom || cle == CompteDeLAppareil.CleSecret ? "coffre-d2" : null;
+            public void Ecrire(string cle, string valeur) { }
+        }
+
+        /// <summary>Une auth qui ne répond jamais : la relance part, rien n'atteint le réseau.</summary>
+        private sealed class AuthMuette : IAuthDuCompte
+        {
+            public IEnumerator SeConnecter(string identifiant, string secret, Action<ReponseDAuth> fin) { while (true) yield return null; }
+            public IEnumerator SInscrire(string nom, string secret, string cle, Action<ReponseDAuth> fin) { while (true) yield return null; }
+        }
+
+        private float AlphaDuHaut()
+        {
+            CanvasGroup g = shell.TopBarSlot.GetComponent<CanvasGroup>();
+            return g == null ? 1f : g.alpha;
+        }
+
+        private bool ClicsDuHaut()
+        {
+            CanvasGroup g = shell.TopBarSlot.GetComponent<CanvasGroup>();
+            return g == null || (g.blocksRaycasts && g.interactable);
+        }
+
+        [Test]
+        public void D2_LeCoffreFerme_DitQueLaPartieReste_EtMasqueLaBarreDuHaut()
+        {
+            shellGo = new GameObject("AppShell");
+            shell = shellGo.AddComponent<AppShell>();
+            shell.RegimeAppareilPourTest = true;
+            shell.StockageDuComptePourTest = new StockageAvecPaire();
+            shell.AuthDuComptePourTest = new AuthMuette();
+            typeof(AppShell).GetMethod("EnsureInitialized", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(shell, null);
+            Assert.AreEqual(1f, AlphaDuHaut(), "contrôle positif : la barre du haut se voit avant la fermeture");
+
+            shell.CoffreFerme();
+            shell.CoffreFerme();   // un second appel est sans effet
+
+            Assert.AreEqual(1, shell.ContentSlot.childCount, "un seul panneau");
+            Transform panneau = shell.ContentSlot.Find("CoffreFerme");
+            Transform ligne = panneau.Find("PartieGardee");
+            Assert.IsNotNull(ligne, "le coffre fermé explique");
+            Assert.Less(ligne.GetSiblingIndex(), panneau.Find("RouvrirLeCoffre").GetSiblingIndex(), "AVANT le bouton");
+            var t = ligne.GetComponent<TextMeshProUGUI>();
+            Assert.AreEqual("La session est fermée. Votre partie est gardée sur cet appareil\u00A0: rouvrir le coffre la reprend.", t.text);
+            Canvas.ForceUpdateCanvases();
+            float large = ((RectTransform)panneau).rect.width;
+            Assert.Greater(t.rectTransform.rect.height, 0f);
+            Assert.LessOrEqual(t.rectTransform.rect.width, large - 95f, "des marges latérales, le texte passe à la ligne");
+            Assert.LessOrEqual(t.preferredHeight, t.rectTransform.rect.height + 0.5f, "rien de coupé");
+            Assert.AreEqual(0f, AlphaDuHaut(), "la barre du haut est masquée");
+            Assert.IsFalse(ClicsDuHaut(), "et ne prend pas les clics");
+
+            shell.RouvrirLeCoffre();   // la relance attend l'auth : aucune réponse reçue
+            Assert.AreEqual(1f, AlphaDuHaut(), "rendue dans la même image");
+            Assert.IsTrue(ClicsDuHaut(), "avec ses clics");
         }
 
         /// <summary>RÉEL, au créneau : la sortie passe par ⑲ et le back ; la réouverture rejoue le lancement.</summary>

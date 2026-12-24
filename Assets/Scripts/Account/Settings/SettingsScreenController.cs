@@ -41,7 +41,7 @@ namespace MafiaCleanCity.Account.Settings
     //    · « On vous explique encore » — `tutorials_opt_out` (`GET /v1/ui/tutorial-state`, `PATCH /v1/ui/tutorial-opt-out`), la MÊME
     //      bascule que ㉕, par le même client (`TutorialClient`) et la même inversion (`BasculeTutoriels`, ShellContracts) ;
     //    · « Dire mes prix au marché » — `meta_market_visibility_enabled` (`GET /v1/me`, `PUT /v1/me/meta-market/visibility`, L1) ;
-    //    · « Fermer le coffre · cette session seulement » — `POST /v1/auth/signout` : « Se déconnecter — pas encore » était FAUX.
+    //    · « Fermer le coffre · vous déconnecte, la partie reste » — `POST /v1/auth/signout` : « Se déconnecter — pas encore » était FAUX.
     //    Restent éteints, avec leur raison, les gestes que le back NE sert PAS : « Fermer partout » (L11), « Tout effacer » (L10).
     // ⛔ NON REVU — jalon 2026-09-05.
     public class SettingsScreenController : MonoBehaviour, IShellTenant
@@ -218,19 +218,20 @@ namespace MafiaCleanCity.Account.Settings
                     () => StartCoroutine(DefinirVisibilite(!visible)));
             LigneMouvementReduit();
 
-            // La sortie : « Fermer le coffre · cette session seulement » (ratifié, cadres 95-96), VIVANTE (`POST /v1/auth/signout`).
+            // La sortie (cadres 95-96), VIVANTE (`POST /v1/auth/signout`) : la sous-ligne dit que la partie survit à la déconnexion.
             if (CoffreFerme)
                 Texte(corps, "CoffreFerme", Lib("Le coffre est fermé."), Px(11f), Creme2,
                       DesignTokens.Current.hudSerifFont, TextAlignmentOptions.Center);
             else
-                Geste("FermerLeCoffre", Lib("Fermer le coffre"), Lib("cette session seulement"),
+                Geste("FermerLeCoffre", Lib("Fermer le coffre"), MafiaCleanCity.I18n.Libelle.Gabarit(
+                          "reglages.bloc.vous_deconnecte_la_partie_reste", "vous déconnecte · la partie reste sur cet appareil"),
                       () => StartCoroutine(FermerLeCoffre()));
             // B5 (table 79 @f81ad7cb) : sans écran de connexion, la partie vit sur l'appareil — le dire, sans « compte » ni
             // « identifiant ». À retirer le jour où une connexion existera.
             Texte(corps, "PartieSurCetAppareil", MafiaCleanCity.I18n.Libelle.Gabarit(
                       "reglages.bloc.votre_partie_vit_sur_cet_appareil_desinstaller_l_appli_l_efface",
                       "Votre partie vit sur cet appareil : désinstaller l’appli l’efface."),
-                  Px(7.5f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+                  Px(8.5f), Hex("#d97a6a"), DesignTokens.Current.primaryFont, TextAlignmentOptions.Center).enableWordWrapping = true;
 
             // Ce que le back NE sert PAS : dessiné par la porte ratifiée, éteint, avec sa raison — le client dit vrai.
             Section(Lib("Ce qui ne s’ouvre pas encore"));
@@ -304,20 +305,38 @@ namespace MafiaCleanCity.Account.Settings
             b.onClick.AddListener(gesteNote);
         }
 
-        /// <summary>Un geste VIVANT de la porte (« Fermer le coffre ») : contour or, libellé, sous-ligne.</summary>
+        /// <summary>Un geste VIVANT de la porte (`.lev`, cadres 95-96) : plaque sombre OPAQUE au filet brun, libellé or, sous-ligne. Le fond
+        /// plein le distingue d'une ligne de langue, qui n'est qu'un contour.</summary>
         private void Geste(string nom, string libelle, string sous, UnityEngine.Events.UnityAction action)
         {
-            GameObject b = Bloc(nom, corps, false, Px(1f));
-            var v = b.GetComponent<VerticalLayoutGroup>();
-            v.childAlignment = TextAnchor.MiddleCenter;
-            v.padding = new RectOffset((int)Px(8f), (int)Px(8f), (int)Px(6f), (int)Px(6f));
-            Image bf = b.AddComponent<Image>();
-            bf.sprite = ProceduralUI.RoundedRectOutline((int)Px(9f), Px(1f), Or);
-            bf.type = Image.Type.Sliced;
-            TextMeshProUGUI l = Texte(b.transform, "L", libelle, Px(9f), Or, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
-            l.characterSpacing = 10f;
-            l.fontStyle = FontStyles.UpperCase;
-            Texte(b.transform, "R", sous, Px(6.8f), Creme2, DesignTokens.Current.primaryFont, TextAlignmentOptions.Center);
+            GameObject b = new GameObject(nom, typeof(RectTransform));
+            b.transform.SetParent(corps, false);
+            Image fond = b.AddComponent<Image>();
+            fond.sprite = ProceduralUI.RoundedRectMask((int)Px(3f));
+            fond.type = Image.Type.Sliced;
+            fond.color = Hex("#241c11");
+
+            GameObject bord = new GameObject("Bord", typeof(RectTransform));
+            bord.transform.SetParent(b.transform, false);
+            var brt = (RectTransform)bord.transform;
+            brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = brt.offsetMax = Vector2.zero;
+            bord.AddComponent<LayoutElement>().ignoreLayout = true;
+            Image filet = bord.AddComponent<Image>();
+            filet.sprite = ProceduralUI.RoundedRectOutline((int)Px(3f), Px(1f), Color.white);
+            filet.type = Image.Type.Sliced;
+            filet.color = Hex("#5a4a2a");
+            filet.raycastTarget = false;
+
+            TextMeshProUGUI l = Texte(b.transform, "L", libelle, Px(9f), Or, DesignTokens.Current.primaryFont);
+            l.fontStyle = FontStyles.Bold | FontStyles.UpperCase;   // la casse est au RENDU ; `preferredWidth` la mesure
+            l.characterSpacing = 0.6f / 9f * 100f;
+            l.enableWordWrapping = true;
+            TextMeshProUGUI r = Texte(b.transform, "R", sous, Px(6.5f), Hex("#9a8a6a"), DesignTokens.Current.primaryFont);
+            r.enableWordWrapping = true;
+
+            RangeeDeLevier rangee = b.AddComponent<RangeeDeLevier>();
+            rangee.padding = new RectOffset((int)Px(11f), (int)Px(11f), (int)Px(8f), (int)Px(8f));   // `7px 10px` + le filet
+            rangee.Poser(l, r, Px(8f), Px(2f), 2 * (int)Px(6f) + Px(1.5f));
             Retour.NouveauBouton(b).onClick.AddListener(action);
         }
 
@@ -508,5 +527,63 @@ namespace MafiaCleanCity.Account.Settings
         private static string Lib(string litteral) =>
             MafiaCleanCity.I18n.Libelle.De("reglages", "bloc", litteral);
 
+    }
+
+    /// <summary>`.lev` : libellé à gauche, sous-ligne à droite ; DESSOUS quand la largeur ne les tient pas côte à côte. La largeur n'est
+    /// connue qu'à la passe de mise en page : le choix s'y fait, jamais au rendu de l'écran.</summary>
+    public sealed class RangeeDeLevier : LayoutGroup
+    {
+        private TextMeshProUGUI gauche, droite;
+        private float ecart, interligne, margesDuPlancher;
+
+        /// <summary>`marges` : le remplissage vertical de l'ancien geste empilé (et le demi-point de sa sous-ligne, plus haute) — la hauteur ne descend jamais sous lui (cible tactile).</summary>
+        public void Poser(TextMeshProUGUI libelle, TextMeshProUGUI sous, float ecartEnLigne, float ecartEmpile, float marges)
+        {
+            gauche = libelle; droite = sous;
+            ecart = ecartEnLigne; interligne = ecartEmpile; margesDuPlancher = marges;
+            SetDirty();
+        }
+
+        private float Interieur => rectTransform.rect.width - padding.horizontal;
+        private float LargeurDuLibelle => Mathf.Ceil(gauche.preferredWidth) + 1f;   // +1 : un arrondi ne renvoie pas le dernier mot
+        private bool Dessous => LargeurDuLibelle + ecart + Mathf.Ceil(droite.preferredWidth) + 1f > Interieur;
+
+        public override void CalculateLayoutInputHorizontal()
+        {
+            base.CalculateLayoutInputHorizontal();
+            SetLayoutInputForAxis(0f, 0f, 1f, 0);
+        }
+
+        public override void CalculateLayoutInputVertical()
+        {
+            float g = gauche.preferredHeight, d = droite.preferredHeight;
+            float contenu = Dessous ? g + interligne + d : Mathf.Max(g, d);
+            float h = Mathf.Max(padding.vertical + contenu, margesDuPlancher + g + d);
+            SetLayoutInputForAxis(h, h, 0f, 1);
+        }
+
+        public override void SetLayoutHorizontal()
+        {
+            bool dessous = Dessous;
+            float l = dessous ? Interieur : LargeurDuLibelle;
+            droite.alignment = dessous ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
+            SetChildAlongAxis(gauche.rectTransform, 0, padding.left, l);
+            SetChildAlongAxis(droite.rectTransform, 0, dessous ? padding.left : padding.left + l + ecart,
+                              dessous ? Interieur : Interieur - l - ecart);
+        }
+
+        public override void SetLayoutVertical()
+        {
+            float g = gauche.preferredHeight, d = droite.preferredHeight, total = rectTransform.rect.height;
+            if (Dessous)
+            {
+                float haut = (total - g - interligne - d) * 0.5f;
+                SetChildAlongAxis(gauche.rectTransform, 1, haut, g);
+                SetChildAlongAxis(droite.rectTransform, 1, haut + g + interligne, d);
+                return;
+            }
+            SetChildAlongAxis(gauche.rectTransform, 1, (total - g) * 0.5f, g);
+            SetChildAlongAxis(droite.rectTransform, 1, (total - d) * 0.5f, d);
+        }
     }
 }
