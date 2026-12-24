@@ -333,14 +333,10 @@ namespace MafiaCleanCity.Operational
             sr.verticalNormalizedPosition = maxDecalage <= 0f ? 1f : 1f - Mathf.Clamp01((-yHaut - Px(6f)) / maxDecalage);
         }
 
-        /// <summary>Titre/sous-titre — AUCUN cadre de la maquette (m-67..m-72) ne montre cet écran
-        /// à l'état « aucune affaire », donc ce texte n'est PAS une citation : « le parloir » est
-        /// le nom que le chantier donne lui-même à cet écran (brief), le sous-titre est une
-        /// synthèse d'interface, même geste que « VOS COURRIERS » sur ㉘ (aucune maquette non
-        /// plus).</summary>
+        /// <summary>Titre : le mot du menu (nommer-pareil §5, ligne ㉛). Sous-titre : une synthèse d'interface.</summary>
         private void RendreTitre()
         {
-            titreTexte.text = Libelle.De("loi", "titre", "Le parloir");
+            titreTexte.text = Libelle.Gabarit("plus.entree.la_loi", "La loi");
             sousTitreTexte.text = Libelle.De("loi", "sous_titre",
                 "Vos avocats, et ce qu'ils peuvent faire pour vous.");
             TrackText(titreTexte.text);
@@ -446,8 +442,11 @@ namespace MafiaCleanCity.Operational
                 new System.Collections.Generic.Dictionary<string, string> { { "montant", montant } });
         }
 
+        /// <summary>Le compte d'affaires, par avocat comme pour la section : une seule source.</summary>
         private static string TexteCompteAffaires(int n) =>
-            n == 0 ? "0 affaire en cours" : n == 1 ? "1 affaire en cours" : $"{n} affaires en cours";
+            Libelle.Gabarit("loi.bloc.affaires_en_cours_compte",
+                "{n, plural, =0 {0 affaire en cours} one {# affaire en cours} other {# affaires en cours}}",
+                new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
 
         /// <summary>PRIX EXACTS — le devis d'embauche d'un palier : la carte servie par palier (roster vide compris), sinon l'avocat de ce palier
         /// au roster. Ni l'un ni l'autre ⇒ null ⇒ aucun montant sur la carte.</summary>
@@ -499,7 +498,7 @@ namespace MafiaCleanCity.Operational
             TextMeshProUGUI info = NouveauTexteFiche(avert.transform, "InfoFiliere",
                 MettreEnGras(Libelle.De("loi", "bloc",
                     "La filière fait classer une affaire sans procès — mais elle se sert de gens " +
-                    "qui, un jour, peuvent parler à leur tour."), "filière")
+                    "qui, un jour, peuvent parler à leur tour."), Libelle.De("loi", "bloc", "filière"))
                     .Replace("<b>", "<color=#" + ColorUtility.ToHtmlStringRGB(EncreDuDit) + "><b>").Replace("</b>", "</b></color>"),   // `.pl-rien b{color:#cdd6e0}`
                 6.9f, EncreSourde, false);
             info.enableWordWrapping = true;
@@ -625,9 +624,7 @@ namespace MafiaCleanCity.Operational
             }
 
             TextMeshProUGUI compte = NouveauTexteFiche(affairesRoot, "AffairesCompte",
-                Libelle.Gabarit("loi.bloc.affaires_en_cours_compte",
-                    "{n, plural, =0 {0 affaire en cours} one {# affaire en cours} other {# affaires en cours}}",
-                    new Dictionary<string, string> { { "n", n.ToString(System.Globalization.CultureInfo.InvariantCulture) } }),
+                TexteCompteAffaires(n),
                 9f, DesignTokens.Current.onSurfacePrimary, true);
             TrackText(compte.text);
 
@@ -1434,7 +1431,9 @@ namespace MafiaCleanCity.Operational
             }
         }
 
-        public static string TexteRetainer(bool retainer) => retainer ? "sous rétention" : "libre";
+        public static string TexteRetainer(bool retainer) => retainer
+            ? MafiaCleanCity.I18n.Libelle.De("loi", "bloc", "sous rétention")
+            : MafiaCleanCity.I18n.Libelle.De("accueil", "jeton", "libre");
 
         public static string TexteBoutonRetainer(bool retainer) => retainer ? "LIBÉRER" : "METTRE SOUS RÉTENTION";
     }

@@ -426,11 +426,11 @@ namespace MafiaCleanCity.Operational.Tests
             CollectionAssert.Contains(ecran.RenderedTexts, "EN PLACE");
             CollectionAssert.Contains(ecran.RenderedTexts, "Un cabinet");
             CollectionAssert.Contains(ecran.RenderedTexts, "DISPONIBLE");
-            CollectionAssert.Contains(ecran.RenderedTexts, "La filière");
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("loi", "bloc", "La filière"));
             CollectionAssert.Contains(ecran.RenderedTexts, "À VOS RISQUES");
-            CollectionAssert.Contains(ecran.RenderedTexts,
+            CollectionAssert.Contains(ecran.RenderedTexts, ValeurAttendue.De("loi", "bloc",
                 "La filière fait classer une affaire sans procès — mais elle se sert de gens qui, " +
-                "un jour, peuvent parler à leur tour.");
+                "un jour, peuvent parler à leur tour."));
         }
 
         private static Transform Trouver(Transform racine, string nom)
@@ -508,7 +508,7 @@ namespace MafiaCleanCity.Operational.Tests
             Assert.Greater(rg.height, ra.height * 0.95f, "B3 : …sur toute la hauteur du bloc");
             Assert.AreEqual(ra.xMin, rg.xMin, 0.5f, "B3 : …au bord gauche");
             var info = Trouver(avert, "InfoFiliere").GetComponent<TMPro.TextMeshProUGUI>();
-            StringAssert.Contains("<b>filière</b>", info.text, "B3 : « filière » en gras (`.pl-rien b`)");
+            StringAssert.Contains("<b>" + ValeurAttendue.De("loi", "bloc", "filière") + "</b>", info.text, "B3 : le mot nommé en gras (`.pl-rien b`)");
             CollectionAssert.DoesNotContain(ecran.RenderedTexts, info.text, "le corpus scanné est le texte SERVI, sans balise");
         }
 
@@ -522,6 +522,53 @@ namespace MafiaCleanCity.Operational.Tests
 
             CollectionAssert.Contains(ecran.RenderedTexts, "2 affaires en cours");
         }
+
+        // ═══ C2-6c — titre = mot du menu, gras et rétention sur les mots SERVIS (valeurs de la table à b5811246) ══════════════════════
+
+        private const string CleDeLaPhraseDuPassedroit = "loi.bloc.la_filiere_fait_classer_une_affaire_sans_proces_mais_elle_se_sert_de_gens_qui_un_jour_peuvent_parler_a_leur_tour";
+
+        private IEnumerator LesMotsServisSontRendus(string langue, string titre, string ancienTitre, string phrase, string mot,
+            string retenu, string libre, string liberer, string retenir, string compte)
+        {
+            MafiaCleanCity.I18n.I18nCatalog.EpinglerLaLangue(langue);
+            var ecran = MonterEcran();
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest(langue, new Dictionary<string, string>
+            {
+                { "plus.entree.la_loi", titre }, { "loi.titre.le_parloir", ancienTitre },
+                { CleDeLaPhraseDuPassedroit, phrase }, { "loi.bloc.filiere", mot },
+                { "loi.bloc.sous_retention", retenu }, { "accueil.jeton.libre", libre },
+                { "loi.bouton.liberer", liberer }, { "loi.bouton.mettre_sous_retention", retenir },
+                { "loi.bloc.affaires_en_cours_compte", compte },
+            });
+            MafiaCleanCity.I18n.Libelle.RemettreLesCompteurs();
+            ecran.RendrePourTest(Etat(roster: new[] { Avocat(retainer: true), Avocat(retainer: false) }));
+            yield return null;
+
+            CollectionAssert.Contains(ecran.RenderedTexts, titre, "le titre est le mot du menu");
+            CollectionAssert.DoesNotContain(ecran.RenderedTexts, ancienTitre);
+            CollectionAssert.Contains(ecran.RenderedTexts, retenu);
+            CollectionAssert.Contains(ecran.RenderedTexts, libre);
+            CollectionAssert.Contains(ecran.RenderedTexts, liberer);
+            CollectionAssert.Contains(ecran.RenderedTexts, retenir);
+            CollectionAssert.Contains(ecran.RenderedTexts, MafiaCleanCity.I18n.IcuFormat.Formater(compte, new Dictionary<string, string> { { "n", "0" } }));
+            var info = Trouver(RacineEcran().transform, "InfoFiliere").GetComponent<TMPro.TextMeshProUGUI>();
+            StringAssert.Contains("<b>" + mot + "</b>", info.text, "le mot servi est en gras dans la phrase servie");
+            // Une clé dérivée d'un mot DÉJÀ traduit (double passage par `Libelle`) manquerait au catalogue, sans rien changer à l'écran.
+            foreach (string cle in new[] { "loi.bouton.release", "loi.bouton.put_on_retainer", "loi.bloc.held", "accueil.jeton.free" })
+                CollectionAssert.DoesNotContain(MafiaCleanCity.I18n.Libelle.ClesEnRepli, cle);
+        }
+
+        [UnityTest]
+        public IEnumerator C26c_EnFrancais_LeTitreEstCeluiDuMenu_EtLePasseDroitEnGras() => LesMotsServisSontRendus("fr", "La loi", "Le parloir",
+            "Le passe-droit fait classer une affaire sans procès — mais il se sert de gens qui, un jour, peuvent parler à leur tour.", "passe-droit",
+            "sous rétention", "libre", "LIBÉRER", "METTRE SOUS RÉTENTION",
+            "{n, plural, =0 {0 affaire en cours} one {# affaire en cours} other {# affaires en cours}}");
+
+        [UnityTest]
+        public IEnumerator C26c_EnAnglais_LeTitreEstCeluiDuMenu_EtLeFixerEnGras() => LesMotsServisSontRendus("en", "The law", "The visiting room",
+            "The fixer gets a case dropped without trial — but relies on people who, one day, may talk in their turn.", "fixer",
+            "held", "free", "RELEASE", "PUT ON RETAINER",
+            "{n, plural, =0 {0 cases under way} one {# case under way} other {# cases under way}}");
 
         // ═══ C2-4b — embaucher débite : jamais deux fois (serveur de boucle, aucune pile ne répond ici) ════════════════════════════════
 
