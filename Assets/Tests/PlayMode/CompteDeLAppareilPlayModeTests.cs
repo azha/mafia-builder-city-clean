@@ -25,6 +25,8 @@ namespace MafiaCleanCity.Shell.Tests
     //   G5  ni le nom ni le secret dans AUCUN journal (contrôle positif : un log qui les porte est vu)
     //   G6  dans le vrai shell : échec ⇒ « La partie n'a pas pu commencer » À LA PLACE de l'Accueil ; « Réessayer » ⇒ l'Accueil
     //   G7  aucune clé d'idempotence ne franchit un lancement
+    //   P1  (TD-1922) premier signin : seul un refus DU JEU (code HTTP et code servi) touche à la paire ; P2 idem après SIGNUP_CALLSIGN_TAKEN ;
+    //   P3  la paire remplacée est copiée au secours, jamais écrasée ; P4 le `code` lu dans un corps par le vrai transport
     [Category("DemoIdentity")]
     public class CompteDeLAppareilPlayModeTests
     {
@@ -33,7 +35,9 @@ namespace MafiaCleanCity.Shell.Tests
         {
             public readonly Dictionary<string, string> D = new Dictionary<string, string>();
             public string Lire(string cle) => D.TryGetValue(cle, out string v) ? v : null;
-            public void Ecrire(string cle, string valeur) => D[cle] = valeur;
+            public readonly List<string> Ecritures = new List<string>();   // les clés, dans l'ordre
+            public void Ecrire(string cle, string valeur) { D[cle] = valeur; Ecritures.Add(cle); }
+            public string Photo() => string.Join("\n", D.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key + "=" + x.Value));
         }
 
         private sealed class Serveur : IAuthDuCompte
@@ -46,15 +50,19 @@ namespace MafiaCleanCity.Shell.Tests
             public bool PerdreLaReponse;       // le signup CRÉE le compte, puis la réponse se perd
             public long ForcerSignin;          // 0 = normal ; sinon ce code HTTP au signin
             public string CodeForce;
+            public Func<ReponseDAuth> PremierSignin, SecondSignin;   // force la réponse du 1er / du 2e signin seulement (null comprise)
+            private int signins;
             public Stockage AppareilVuAuSignup; public string NomStockeAuSignup;
 
-            private static ReponseDAuth Ko(long http, string code) =>
+            public static ReponseDAuth Ko(long http, string code) =>
                 new ReponseDAuth { Http = http, Code = code, Corps = "{\"payload\":{\"error\":{\"code\":\"" + code + "\"}}}" };
 
             public IEnumerator SeConnecter(string id, string secret, Action<ReponseDAuth> fin)
             {
                 Appels.Add("signin");
-                if (Coupe) fin(new ReponseDAuth { Http = 0 });
+                Func<ReponseDAuth> force = ++signins == 1 ? PremierSignin : signins == 2 ? SecondSignin : null;
+                if (force != null) fin(force());
+                else if (Coupe) fin(new ReponseDAuth { Http = 0 });
                 else if (ForcerSignin != 0) fin(Ko(ForcerSignin, CodeForce));
                 else if (Comptes.TryGetValue(id, out string s) && s == secret) fin(new ReponseDAuth { Http = 200, Jeton = "jwt-" + id.GetHashCode() });
                 else fin(Ko(401, "AUTH_INVALID_CREDENTIALS"));
@@ -226,6 +234,170 @@ namespace MafiaCleanCity.Shell.Tests
             a503.Ecrire(CompteDeLAppareil.CleNom, "Holm le Clou"); a503.Ecrire(CompteDeLAppareil.CleSecret, "x");
             Assert.AreEqual(IssueDuCompte.Etat.Echec, Lancer(s503, a503, 1).Quoi, "G4g 503 : échec");
             Assert.AreEqual(0, s503.Appels.Count(x => x == "signup"), "G4g : une panne ne fabrique pas de compte");
+        }
+
+        // ── P1 à P4 · TD-1922 : le compte ne se perd pas sur un refus qui ne vient pas du jeu ────────────────────────────────────
+        private const string Ancien = "Holm le Clou", Secours = "mafia.appareil.secours.";
+
+        private static Stockage AvecPaire(string nom = Ancien, string secret = "le-mien")
+        {
+            var a = new Stockage();
+            a.Ecrire(CompteDeLAppareil.CleNom, nom); a.Ecrire(CompteDeLAppareil.CleSecret, secret);
+            a.Ecritures.Clear();
+            return a;
+        }
+
+        private static ReponseDAuth Brut(long http, string corps = null, string code = null) =>
+            new ReponseDAuth { Http = http, Corps = corps, Code = code };
+
+        [TestCase(404, "", null)]
+        [TestCase(404, "<html><body>404 page not found</body></html>", null)]
+        [TestCase(404, "{}", "RESOURCE_NOT_FOUND")]
+        [TestCase(404, "{}", "AUTH_INVALID_CREDENTIALS")]
+        [TestCase(401, "<html>401 Unauthorized</html>", null)]
+        [TestCase(401, "{}", "ACCOUNT_NOT_FOUND")]
+        [TestCase(403, "<html>403 Forbidden</html>", null)]   // contrôle : déjà un échec avant TD-1922
+        public void P1_PremierSignin_RefusSansCodeConnu_Echec_RienNEstEcrit(int http, string corps, string code)
+        {
+            var s = new Serveur { PremierSignin = () => Brut(http, corps, code) }; var a = AvecPaire();
+            string avant = a.Photo();
+            Assert.AreEqual(IssueDuCompte.Etat.Echec, Lancer(s, a, 1).Quoi);
+            Assert.AreEqual(0, s.Appels.Count(x => x == "signup"), "aucune inscription");
+            Assert.AreEqual(avant, a.Photo(), "le stockage entier est intact");
+        }
+
+        /// <summary>Paire stockée dont le nom est pris : signin refusé par le jeu, signup TAKEN, puis le SECOND signin forcé.</summary>
+        private IssueDuCompte ApresTaken(Func<ReponseDAuth> second, out Serveur s, out Stockage a)
+        {
+            s = new Serveur { SecondSignin = second }; a = AvecPaire();
+            s.NomsPris.Add(Ancien);
+            return Lancer(s, a, 1);
+        }
+
+        [TestCase("reseau")]
+        [TestCase("503")]
+        [TestCase("200 sans jeton")]
+        [TestCase("404 de proxy")]
+        [TestCase("401 sans code")]
+        [TestCase("403 sans code")]
+        [TestCase("404 autre code")]
+        [TestCase("reponse nulle")]
+        public void P2_SecondSignin_SansRefusDuJeu_Echec_RienNEstEcrit(string cas)
+        {
+            ReponseDAuth Reponse()
+            {
+                switch (cas)
+                {
+                    case "reseau": return Brut(0);
+                    case "503": return Serveur.Ko(503, "SERVICE_UNAVAILABLE");
+                    case "200 sans jeton": return Brut(200, "<html>portail</html>");
+                    case "404 de proxy": return Brut(404, "404 page not found");
+                    case "401 sans code": return Brut(401);
+                    case "403 sans code": return Brut(403);
+                    case "404 autre code": return Serveur.Ko(404, "RESOURCE_NOT_FOUND");
+                    default: return null;
+                }
+            }
+            string avant = AvecPaire().Photo();
+            IssueDuCompte i = ApresTaken(Reponse, out Serveur s, out Stockage a);
+            Assert.AreEqual(IssueDuCompte.Etat.Echec, i.Quoi);
+            Assert.AreEqual(1, s.Appels.Count(x => x == "signup"), "aucun signup de plus");
+            Assert.AreEqual(avant, a.Photo(), "le stockage entier est intact");
+        }
+
+        [TestCase("ACCOUNT_SUSPENDED")]
+        [TestCase("ACCOUNT_BANNED")]
+        public void P2_SecondSignin_Sanction_PhraseServie_RienNEstEcrit(string code)
+        {
+            string cle = "error.auth." + code.ToLowerInvariant();
+            var refus = new ReponseDAuth { Http = 403, Code = code,
+                Corps = "{\"payload\":{\"error\":{\"code\":\"" + code + "\",\"user_facing_i18n_key\":\"" + cle + "\"}}}" };
+            MafiaCleanCity.I18n.I18nCatalog.ChargerPourTest("fr", new Dictionary<string, string> { { cle, "§sanction" } });
+            try
+            {
+                string avant = AvecPaire().Photo();
+                IssueDuCompte i = ApresTaken(() => refus, out Serveur s, out Stockage a);
+                Assert.AreEqual(IssueDuCompte.Etat.Sanctionne, i.Quoi);
+                Assert.AreEqual("§sanction", i.PhraseServie, "la phrase servie, comme au premier");
+                Assert.AreEqual(DemoIdentityResolver.Empreinte(Ancien), i.Empreinte);
+                Assert.AreEqual(1, s.Appels.Count(x => x == "signup"));
+                Assert.AreEqual(avant, a.Photo(), "le stockage entier est intact");
+            }
+            finally { MafiaCleanCity.I18n.I18nCatalog.Oublier(); }
+        }
+
+        [TestCase(401, "AUTH_INVALID_CREDENTIALS")]
+        [TestCase(404, "ACCOUNT_NOT_FOUND")]
+        public void P2_SecondSignin_RefusDuJeu_PaireNeuve(int http, string code)   // contrôle
+        {
+            IssueDuCompte i = ApresTaken(() => Serveur.Ko(http, code), out Serveur s, out Stockage a);
+            Assert.AreEqual(IssueDuCompte.Etat.Connecte, i.Quoi);
+            Assert.AreEqual(2, s.Appels.Count(x => x == "signup"));
+            Assert.AreNotEqual(Ancien, a.Lire(CompteDeLAppareil.CleNom));
+            CollectionAssert.AreEqual(new[] { Secours + "1.callsign", Secours + "1.secret", CompteDeLAppareil.CleNom, CompteDeLAppareil.CleSecret },
+                a.Ecritures, "la copie est écrite AVANT le remplacement, sur ce chemin aussi");
+        }
+
+        [Test]
+        public void P3_PaireRemplacee_AuSecoursAvant_JamaisEcrasee()
+        {
+            var s = new Serveur { PremierSignin = () => Serveur.Ko(404, "ACCOUNT_NOT_FOUND") }; var a = AvecPaire();
+            s.NomsPris.Add(Ancien);
+            Assert.AreEqual(IssueDuCompte.Etat.Connecte, Lancer(s, a, 1).Quoi);
+            string deuxieme = a.Lire(CompteDeLAppareil.CleNom), secretDeux = a.Lire(CompteDeLAppareil.CleSecret);
+            Assert.AreNotEqual(Ancien, deuxieme);
+            Assert.AreEqual(Ancien, a.Lire(Secours + "1.callsign"));
+            Assert.AreEqual("le-mien", a.Lire(Secours + "1.secret"));
+            CollectionAssert.AreEqual(new[] { Secours + "1.callsign", Secours + "1.secret", CompteDeLAppareil.CleNom, CompteDeLAppareil.CleSecret },
+                a.Ecritures, "la copie est écrite AVANT le remplacement");
+
+            var s2 = new Serveur { PremierSignin = () => Serveur.Ko(404, "ACCOUNT_NOT_FOUND") };   // seconde perte
+            s2.NomsPris.Add(deuxieme);
+            Assert.AreEqual(IssueDuCompte.Etat.Connecte, Lancer(s2, a, 2).Quoi);
+            Assert.AreEqual(Ancien, a.Lire(Secours + "1.callsign"), "la première copie n'est pas écrasée");
+            Assert.AreEqual(deuxieme, a.Lire(Secours + "2.callsign"));
+            Assert.AreEqual(secretDeux, a.Lire(Secours + "2.secret"));
+        }
+
+        [Test]
+        public void P3_NumeroAMoitiePris_NEstPasReutilise()
+        {
+            var s = new Serveur { PremierSignin = () => Serveur.Ko(404, "ACCOUNT_NOT_FOUND") }; var a = AvecPaire();
+            a.Ecrire(Secours + "1.secret", "orphelin d'une copie interrompue");
+            Lancer(s, a, 1);
+            Assert.AreEqual("orphelin d'une copie interrompue", a.Lire(Secours + "1.secret"));
+            Assert.AreEqual(Ancien, a.Lire(Secours + "2.callsign"));
+        }
+
+        [Test]
+        public void P3_DeuxPairesNeuvesDansUnLancement_SeuleCelleDuDebutEstCopiee()
+        {
+            var s = new Serveur(); var a = AvecPaire(NomsDeJoueur.Composer(0, A, B));
+            foreach (long g in new long[] { 0, 1 }) s.NomsPris.Add(NomsDeJoueur.Composer(g, A, B));
+            Assert.AreEqual(IssueDuCompte.Etat.Connecte, Lancer(s, a, 0).Quoi);
+            Assert.AreEqual(NomsDeJoueur.Composer(2, A, B), a.Lire(CompteDeLAppareil.CleNom));
+            Assert.AreEqual(NomsDeJoueur.Composer(0, A, B), a.Lire(Secours + "1.callsign"));
+            Assert.AreEqual(2, a.D.Keys.Count(k => k.StartsWith(Secours, StringComparison.Ordinal)), "une seule copie (nom + secret)");
+        }
+
+        [Test]
+        public void P3_PremierLancement_AucuneCleDeSecours()   // contrôle
+        {
+            var s = new Serveur(); var a = new Stockage();
+            s.NomsPris.Add(NomsDeJoueur.Composer(0, A, B));   // même avec un nom déjà pris
+            Assert.AreEqual(IssueDuCompte.Etat.Connecte, Lancer(s, a, 0).Quoi);
+            Assert.IsFalse(a.D.Keys.Any(k => k.StartsWith(Secours, StringComparison.Ordinal)));
+        }
+
+        [Test]
+        public void P4_LeCodeServi_EnveloppeDuJeuSeulement()
+        {
+            Assert.IsNull(AuthDuCompteHttp.LireCode(null));
+            Assert.IsNull(AuthDuCompteHttp.LireCode(""));
+            Assert.IsNull(AuthDuCompteHttp.LireCode("404 page not found"));
+            Assert.IsNull(AuthDuCompteHttp.LireCode("<html><head><title>404</title></head><body>code: 404</body></html>"));
+            Assert.AreEqual("ACCOUNT_NOT_FOUND", AuthDuCompteHttp.LireCode(
+                "{\"response_meta\":{},\"payload\":{\"error\":{\"code\":\"ACCOUNT_NOT_FOUND\",\"http_status\":404}}}"));
         }
 
         // ── G5 · journaux ────────────────────────────────────────────────────────────────────────────────────────────────────────
